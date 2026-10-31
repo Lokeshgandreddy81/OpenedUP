@@ -1,31 +1,15 @@
-import React, { useState } from "react";
+import React from "react";
 import { ResultsView } from "../components/ResultsView";
 import { useAppContext } from "../state/useAppContext";
 import { ChaptersIntroModal } from "../components/ChaptersIntroModal";
+import { useFeatureIntroModal } from "../../../app/hooks/useFeatureIntroModal";
 
 export interface ChatChaptersScreenProps {
   onClose?: () => void;
 }
 
-const CHAPTERS_INTRO_KEY = "sara_chapters_intro_seen_v1";
-
 export const ChatChaptersScreen: React.FC<ChatChaptersScreenProps> = ({ onClose }) => {
-  const [isIntroOpen, setIsIntroOpen] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem(CHAPTERS_INTRO_KEY) !== "true";
-    } catch {
-      return false;
-    }
-  });
-
-  const handleCloseIntro = () => {
-    try {
-      localStorage.setItem(CHAPTERS_INTRO_KEY, "true");
-    } catch {
-      // ignore
-    }
-    setIsIntroOpen(false);
-  };
+  const { isOpen: isIntroOpen, closeIntro: handleCloseIntro } = useFeatureIntroModal("chapters");
 
   const {
     photos,
