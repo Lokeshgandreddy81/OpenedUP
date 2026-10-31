@@ -327,11 +327,7 @@ export const WelcomeCinematicModal: React.FC<WelcomeCinematicModalProps> = ({
           W / 2 + (PR.x[i] - 0.5) * W * (0.18 + ph * 0.5) + Math.sin(t * 0.8 + PR.p[i]) * 14;
         const y = H * (1.02 - ph * 0.8);
         const al =
-          Math.sin(ph * Math.PI) *
-          z *
-          I *
-          a *
-          (0.5 + 0.5 * Math.sin(t * PR.f[i] * 2 + PR.p[i]));
+          Math.sin(ph * Math.PI) * z * I * a * (0.5 + 0.5 * Math.sin(t * PR.f[i] * 2 + PR.p[i]));
         g.fillStyle = rgba(c, al);
         g.fillRect(x, y, 1 + z * 2.2, 1 + z * 4);
       }
@@ -545,8 +541,10 @@ export const WelcomeCinematicModal: React.FC<WelcomeCinematicModalProps> = ({
       const p2 = [W * 0.17, H * 0.15];
       const p3 = [W * 0.095, H * 0.09];
       const v = 1 - u;
-      const x = v * v * v * p0[0] + 3 * v * v * u * p1[0] + 3 * v * u * u * p2[0] + u * u * u * p3[0];
-      const y = v * v * v * p0[1] + 3 * v * v * u * p1[1] + 3 * v * u * u * p2[1] + u * u * u * p3[1];
+      const x =
+        v * v * v * p0[0] + 3 * v * v * u * p1[0] + 3 * v * u * u * p2[0] + u * u * u * p3[0];
+      const y =
+        v * v * v * p0[1] + 3 * v * v * u * p1[1] + 3 * v * u * u * p2[1] + u * u * u * p3[1];
       const iconScale = lerp(1.08, 0.92, easeOut(u));
       const ringFade = 1 - sstep(0.76, 0.98, u);
       const logoResolve = sstep(0.78, 0.99, u);
@@ -1269,8 +1267,28 @@ export const WelcomeCinematicModal: React.FC<WelcomeCinematicModalProps> = ({
     let texts: TextLayout[] = [];
     function buildTexts() {
       texts = [
-        layout("See what’s possible", 0.73 * W, 0.303 * H, 0.235, [221, 228, 240], -0.3, 0.55, 2.9, 0.045),
-        layout("Shape what comes next", 0.27 * W, 0.362 * H, 0.3, [236, 240, 247], 7.1, 0.42, 8.35, 0.025),
+        layout(
+          "See what’s possible",
+          0.73 * W,
+          0.303 * H,
+          0.235,
+          [221, 228, 240],
+          -0.3,
+          0.55,
+          2.9,
+          0.045
+        ),
+        layout(
+          "Shape what comes next",
+          0.27 * W,
+          0.362 * H,
+          0.3,
+          [236, 240, 247],
+          7.1,
+          0.42,
+          8.35,
+          0.025
+        ),
       ];
     }
 
@@ -1344,7 +1362,11 @@ export const WelcomeCinematicModal: React.FC<WelcomeCinematicModalProps> = ({
       return clamp(f * 0.035, 0, 0.045);
     };
 
-    function down(m: { c: HTMLCanvasElement; g: CanvasRenderingContext2D }, src: CanvasImageSource, filter?: string) {
+    function down(
+      m: { c: HTMLCanvasElement; g: CanvasRenderingContext2D },
+      src: CanvasImageSource,
+      filter?: string
+    ) {
       m.g.save();
       m.g.globalCompositeOperation = "copy";
       m.g.filter = filter || "none";
@@ -1408,20 +1430,18 @@ export const WelcomeCinematicModal: React.FC<WelcomeCinematicModalProps> = ({
         t < CUTS[0]
           ? [T0, CUTS[0]]
           : t < CUTS[1]
-          ? [CUTS[0], CUTS[1]]
-          : t < CUTS[2]
-          ? [CUTS[1], CUTS[2]]
-          : [CUTS[2], SCENE_END];
+            ? [CUTS[0], CUTS[1]]
+            : t < CUTS[2]
+              ? [CUTS[1], CUTS[2]]
+              : [CUTS[2], SCENE_END];
       const endClean = sstep(9.8, 11.8, t);
       const zoom = lerp(
         1 + 0.03 * easeIO((t - seg[0]) / (seg[1] - seg[0])) + 0.06 * f,
         1,
         endClean
       );
-      const sx =
-        (Math.sin(t * 0.45) * 6 + Math.sin(t * 31) * 2.5 * f) * (1 - endClean);
-      const sy =
-        (Math.cos(t * 0.37) * 4 + Math.cos(t * 27) * 2.5 * f) * (1 - endClean);
+      const sx = (Math.sin(t * 0.45) * 6 + Math.sin(t * 31) * 2.5 * f) * (1 - endClean);
+      const sy = (Math.cos(t * 0.37) * 4 + Math.cos(t * 27) * 2.5 * f) * (1 - endClean);
 
       o.save();
       o.translate(W / 2 + sx, H / 2 + sy);
@@ -1496,7 +1516,7 @@ export const WelcomeCinematicModal: React.FC<WelcomeCinematicModalProps> = ({
       if (grain.length > 0) {
         o.fillStyle = grain[Math.floor(t * 24) % grain.length];
         o.save();
-        o.translate(((Math.floor(t * 24) * 53) % 256), ((Math.floor(t * 24) * 97) % 256));
+        o.translate((Math.floor(t * 24) * 53) % 256, (Math.floor(t * 24) * 97) % 256);
         o.fillRect(-256, -256, W + 512, H + 512);
         o.restore();
       }
@@ -1676,7 +1696,11 @@ export const WelcomeCinematicModal: React.FC<WelcomeCinematicModalProps> = ({
             aria-label={isPaused ? "Play" : "Pause"}
             className="w-6 h-6 rounded-full flex items-center justify-center text-white/80 hover:text-white transition-colors cursor-pointer"
           >
-            {isPaused ? <Play size={12} fill="currentColor" /> : <Pause size={12} fill="currentColor" />}
+            {isPaused ? (
+              <Play size={12} fill="currentColor" />
+            ) : (
+              <Pause size={12} fill="currentColor" />
+            )}
           </button>
 
           <input
