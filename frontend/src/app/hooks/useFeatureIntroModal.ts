@@ -10,10 +10,10 @@ export function useFeatureIntroModal(featureKey: string) {
   const { user } = useChatAuth();
   const userId = user?.uid ?? null;
 
-  // Key is scoped per user account and versioned (v3: compact toast-style intro).
+  // Key is scoped per user account and versioned (v4: optimized centered borderless spectacle card).
   const storageKey = userId
-    ? `sara_${featureKey}_intro_v3_${userId}`
-    : `sara_${featureKey}_intro_v3`;
+    ? `sara_${featureKey}_intro_v4_${userId}`
+    : `sara_${featureKey}_intro_v4`;
 
   const [isOpen, setIsOpen] = useState<boolean>(() => {
     try {
