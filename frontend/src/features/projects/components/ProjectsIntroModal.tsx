@@ -38,8 +38,7 @@ export const ProjectsIntroModal: React.FC<ProjectsIntroModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Projects - Structure for Deep Work"
-      className="fixed inset-0 z-50 flex items-end justify-end p-5 sm:p-6"
-      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-end justify-end p-5 sm:p-6 pointer-events-none"
     >
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500&display=swap');
@@ -51,8 +50,8 @@ export const ProjectsIntroModal: React.FC<ProjectsIntroModalProps> = ({
 
       {/* Compact Card */}
       <div
-        onClick={(e) => e.stopPropagation()}
-        className="relative w-[280px] sm:w-[310px] rounded-3xl overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.7)] isolate flex flex-col p-5 sm:p-6 select-none cursor-pointer"
+        onClick={onClose}
+        className="pointer-events-auto relative w-[280px] sm:w-[310px] rounded-3xl overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.7)] isolate flex flex-col p-5 sm:p-6 select-none cursor-pointer"
         style={{
           animation: "introSlideIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards",
           background: `
