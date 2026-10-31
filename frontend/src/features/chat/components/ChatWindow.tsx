@@ -19,6 +19,8 @@ import { base64ToBlob, uploadBlobForProcessing } from "../../../app/files/storag
 import type { ChatConversation, ChatMessage, AiModelId, EffortLevel } from "./chatTypes";
 import { getModelMeta, type ComputedRow } from "@charan-interiors/contracts";
 import { getConversationSkills, SkillsMenuModal, type SkillItem } from "../../skills";
+import { WelcomeCinematicModal } from "./WelcomeCinematicModal";
+import { useFeatureIntroModal } from "../../../app/hooks/useFeatureIntroModal";
 
 const DEFAULT_CHAT_MODEL: AiModelId = "openrouter-nemotron-3.5-lightning-free";
 
@@ -113,6 +115,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const [isSidebarOpen, setIsSidebarOpen] = useState(
     () => window.matchMedia("(min-width: 640px)").matches
   );
+  const { isOpen: isWelcomeIntroOpen, closeIntro: handleCloseWelcomeIntro } =
+    useFeatureIntroModal("welcome_screen");
   const [isScheduledTasksInternalOpen, setIsScheduledTasksInternalOpen] = useState(false);
   const [selectedModel, setSelectedModel] = useState<AiModelId>(
     "openrouter-nemotron-3.5-lightning-free"
@@ -1454,6 +1458,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         userId={user?.uid}
         enabledSkills={enabledSkills}
         onSkillsChange={setEnabledSkills}
+      />
+
+      <WelcomeCinematicModal
+        isOpen={isWelcomeIntroOpen && activeView === "chat"}
+        onClose={handleCloseWelcomeIntro}
       />
     </div>
   );
