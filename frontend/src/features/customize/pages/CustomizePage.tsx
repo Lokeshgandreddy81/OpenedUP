@@ -22,6 +22,9 @@ import { useProviderKeys } from "../services/keyStore";
 import { useChatAuth } from "../../../app/auth/useChatAuth";
 
 import { CustomizeSkillsTab } from "../../skills";
+import { CustomizeIntroModal } from "../components/CustomizeIntroModal";
+
+const CUSTOMIZE_INTRO_KEY = "sara_customize_intro_seen_v1";
 
 export type CustomizeCategory = "Skills" | "Connectors" | "Plugins" | "Providers";
 export type CustomizeSubTab = "Yours" | "Discover";
@@ -79,6 +82,22 @@ const PROVIDER_LOGO_CREATOR: Record<ProviderId, string> = {
 export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
   initialCategory = "Providers",
 }) => {
+  const [isIntroOpen, setIsIntroOpen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(CUSTOMIZE_INTRO_KEY) !== "true";
+    } catch {
+      return false;
+    }
+  });
+
+  const handleCloseIntro = () => {
+    try {
+      localStorage.setItem(CUSTOMIZE_INTRO_KEY, "true");
+    } catch {
+      // ignore
+    }
+    setIsIntroOpen(false);
+  };
   const { user } = useChatAuth();
   const userId = user?.uid;
   const currentUserIdRef = useRef<string | undefined>(userId);
@@ -1303,6 +1322,9 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
           </div>
         )}
       </div>
+
+      {/* First-Time Welcome Intro Modal */}
+      <CustomizeIntroModal isOpen={isIntroOpen} onClose={handleCloseIntro} />
     </div>
   );
 };
