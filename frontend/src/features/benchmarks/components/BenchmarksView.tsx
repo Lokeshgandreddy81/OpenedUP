@@ -9,6 +9,7 @@ import { resolveCodingAgentToModelId } from "./data/codingAgentBenchmarks";
 import { LLMLeaderboardView } from "./leaderboard/LLMLeaderboardView";
 import { ModelsOverviewView } from "./overview/ModelsOverviewView";
 import { BenchmarkCatalogView } from "./catalog/BenchmarkCatalogView";
+import { BenchmarksIntroModal } from "./BenchmarksIntroModal";
 
 export interface BenchmarksViewProps {
   isOpen: boolean;
@@ -24,6 +25,8 @@ const VALID_BENCHMARK_TABS: BenchmarkCategory[] = [
   "leaderboard",
   "compare",
 ];
+
+const BENCHMARKS_INTRO_KEY = "sara_benchmarks_intro_seen_v1";
 
 function getInitialBenchmarkTab(): BenchmarkCategory {
   try {
@@ -47,6 +50,22 @@ export const BenchmarksView: React.FC<BenchmarksViewProps> = ({
   const [activeTab, setActiveTab] = useState<BenchmarkCategory>(getInitialBenchmarkTab);
   const [selectedModel, setSelectedModel] = useState<AIModelBenchmark | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isIntroOpen, setIsIntroOpen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(BENCHMARKS_INTRO_KEY) !== "true";
+    } catch {
+      return false;
+    }
+  });
+
+  const handleCloseIntro = () => {
+    try {
+      localStorage.setItem(BENCHMARKS_INTRO_KEY, "true");
+    } catch {
+      // ignore
+    }
+    setIsIntroOpen(false);
+  };
 
   const [compareModelIds, setCompareModelIds] = useState<string[]>([
     "claude-opus-5-5-max-with-fallback",
@@ -86,12 +105,14 @@ export const BenchmarksView: React.FC<BenchmarksViewProps> = ({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         if (document.querySelector('[data-benchmark-modal="open"]')) return;
-        if (isModalOpen) {
+        if (isIntroOpen) {
+          handleCloseIntro();
+        } else if (isModalOpen) {
           setIsModalOpen(false);
         } else if (!isEmbedded && onClose) {
           onClose();
         }
-      } else if (e.key === "/" && !isModalOpen) {
+      } else if (e.key === "/" && !isModalOpen && !isIntroOpen) {
         const target = e.target as HTMLElement;
         if (target.tagName !== "INPUT" && target.tagName !== "TEXTAREA") {
           e.preventDefault();
@@ -333,6 +354,12 @@ export const BenchmarksView: React.FC<BenchmarksViewProps> = ({
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         onCompare={handleCompareSingle}
+      />
+
+      {/* First-Time Welcome Intro Modal */}
+      <BenchmarksIntroModal
+        isOpen={isOpen && isIntroOpen}
+        onClose={handleCloseIntro}
       />
     </div>
   );

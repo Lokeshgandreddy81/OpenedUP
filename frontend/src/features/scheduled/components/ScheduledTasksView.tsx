@@ -38,6 +38,7 @@ import {
 import { useChatAuth } from "../../../app/auth/useChatAuth";
 import { CreatorLogo } from "../../benchmarks/publicApi";
 import { ClockIcon } from "./ClockIcon";
+import { ScheduledIntroModal } from "./ScheduledIntroModal";
 import { AssistantResponse } from "../../chat";
 import {
   type ScheduledTask,
@@ -113,6 +114,8 @@ function getFriendlyTimezone(tz: string): string {
 
 const DAYS_OF_WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
+const SCHEDULED_INTRO_KEY = "sara_scheduled_intro_seen_v1";
+
 export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
   isOpen,
   onClose,
@@ -124,6 +127,22 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
   const [tasks, setTasks] = useState<ScheduledTask[]>([]);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [mobileShowTemplates, setMobileShowTemplates] = useState(false);
+  const [isIntroOpen, setIsIntroOpen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(SCHEDULED_INTRO_KEY) !== "true";
+    } catch {
+      return false;
+    }
+  });
+
+  const handleCloseIntro = () => {
+    try {
+      localStorage.setItem(SCHEDULED_INTRO_KEY, "true");
+    } catch {
+      // ignore
+    }
+    setIsIntroOpen(false);
+  };
   const { user, loading: authLoading } = useChatAuth();
   const currentUserId = user?.uid ?? null;
   const currentUserIdRef = useRef(currentUserId);
@@ -232,7 +251,9 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (taskPendingDelete) {
+        if (isIntroOpen) {
+          handleCloseIntro();
+        } else if (taskPendingDelete) {
           setTaskPendingDelete(null);
         } else if (isFilterMenuOpen) {
           setIsFilterMenuOpen(false);
@@ -2356,6 +2377,9 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
           </div>
         </div>
       )}
+
+      {/* First-Time Welcome Intro Modal */}
+      <ScheduledIntroModal isOpen={isOpen && isIntroOpen} onClose={handleCloseIntro} />
     </div>
   );
 };

@@ -41,6 +41,9 @@ import {
   saveAccountProjects,
   saveLocalProjects,
 } from "../../components/projectStore";
+import { ProjectsIntroModal } from "../../components/ProjectsIntroModal";
+
+const PROJECTS_INTRO_KEY = "sara_projects_intro_seen_v1";
 
 export const ProjectsScreen: React.FC<{
   onOpenProviders: () => void;
@@ -59,6 +62,22 @@ export const ProjectsScreen: React.FC<{
 }) => {
   const { user, loading: authLoading } = useChatAuth();
   const currentUserId = user?.uid ?? null;
+  const [isIntroOpen, setIsIntroOpen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(PROJECTS_INTRO_KEY) !== "true";
+    } catch {
+      return false;
+    }
+  });
+
+  const handleCloseIntro = () => {
+    try {
+      localStorage.setItem(PROJECTS_INTRO_KEY, "true");
+    } catch {
+      // ignore
+    }
+    setIsIntroOpen(false);
+  };
   // Avoid showing shared legacy data until auth has identified its owner.
   const [projects, setProjects] = useState<ProjectItem[]>(() =>
     authLoading ? [] : getLocalProjects(user?.uid ?? null)
@@ -303,7 +322,9 @@ export const ProjectsScreen: React.FC<{
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (isCreateModalOpen) {
+        if (isIntroOpen) {
+          handleCloseIntro();
+        } else if (isCreateModalOpen) {
           setIsCreateModalOpen(false);
         } else if (isSearchOpen) {
           setIsSearchOpen(false);
@@ -1296,6 +1317,9 @@ export const ProjectsScreen: React.FC<{
           </div>
         </div>
       )}
+
+      {/* First-Time Welcome Intro Modal */}
+      <ProjectsIntroModal isOpen={isIntroOpen} onClose={handleCloseIntro} />
     </div>
   );
 };

@@ -28,6 +28,9 @@ import { ArtifactCodeEditor } from "../components/ArtifactCodeEditor";
 import { getArtifactExtension, getArtifactFileInfo } from "../utils/artifactFormats";
 import { diffArtifactContent } from "../utils/artifactDiff";
 import { extractPdfText } from "../services/pdfTextImport";
+import { ArtifactsIntroModal } from "../components/ArtifactsIntroModal";
+
+const ARTIFACTS_INTRO_KEY = "sara_artifacts_intro_seen_v1";
 
 export type ArtifactCategory = "All" | "Code" | "Documents";
 
@@ -132,6 +135,22 @@ function artifactDraftKey(userId: string | undefined, artifactId: string | null)
 
 export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToChat }) => {
   const [activeCategory, setActiveCategory] = useState<ArtifactCategory>("All");
+  const [isIntroOpen, setIsIntroOpen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(ARTIFACTS_INTRO_KEY) !== "true";
+    } catch {
+      return false;
+    }
+  });
+
+  const handleCloseIntro = () => {
+    try {
+      localStorage.setItem(ARTIFACTS_INTRO_KEY, "true");
+    } catch {
+      // ignore
+    }
+    setIsIntroOpen(false);
+  };
   const [searchQuery, setSearchQuery] = useState("");
   const searchInputRef = useRef<HTMLInputElement>(null);
   const artifactFileInputRef = useRef<HTMLInputElement>(null);
@@ -2018,6 +2037,9 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
           </div>
         </div>
       )}
+
+      {/* First-Time Welcome Intro Modal */}
+      <ArtifactsIntroModal isOpen={isIntroOpen} onClose={handleCloseIntro} />
     </div>
   );
 };
