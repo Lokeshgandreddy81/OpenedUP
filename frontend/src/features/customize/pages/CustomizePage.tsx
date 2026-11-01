@@ -21,6 +21,7 @@ import { useProviderKeys } from "../services/keyStore";
 import { useChatAuth } from "../../../app/auth/useChatAuth";
 
 import { CustomizeSkillsTab } from "../../skills";
+import { CustomizePluginsTab } from "../../plugins";
 import { CustomizeIntroModal } from "../components/CustomizeIntroModal";
 import { useFeatureIntroModal } from "../../../app/hooks/useFeatureIntroModal";
 
@@ -141,6 +142,10 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
   const [directoryCount, setDirectoryCount] = useState<number>(0);
   const [isSkillCreatorOpen, setIsSkillCreatorOpen] = useState(false);
   const skillFileInputRef = useRef<HTMLInputElement>(null);
+
+  // Plugins synchronization
+  const [pluginsInstalledCount, setPluginsInstalledCount] = useState<number>(0);
+  const [pluginsTotalCount, setPluginsTotalCount] = useState<number>(0);
 
   // Filter menu state
   const [isFilterMenuOpen, setIsFilterMenuOpen] = useState(false);
@@ -428,6 +433,15 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
                           {connectedCount > 0 ? connectedCount : 8}
                         </span>
                       )}
+                      {cat === "Plugins" && pluginsInstalledCount > 0 && (
+                        <span
+                          className={`text-[10px] px-1.5 py-0.2 rounded-full font-semibold ${
+                            isActive ? "bg-white/20 text-white" : "bg-neutral-200 text-neutral-700"
+                          }`}
+                        >
+                          {pluginsInstalledCount}
+                        </span>
+                      )}
                     </button>
                   );
                 }
@@ -450,11 +464,15 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
                     ? tab === "Yours"
                       ? skillsCount
                       : directoryCount
-                    : activeCategory === "Providers"
+                    : activeCategory === "Plugins"
                       ? tab === "Yours"
-                        ? connectedCount
-                        : 8
-                      : 0;
+                        ? pluginsInstalledCount
+                        : pluginsTotalCount
+                      : activeCategory === "Providers"
+                        ? tab === "Yours"
+                          ? connectedCount
+                          : 8
+                        : 0;
                 return (
                   <button
                     key={tab}
@@ -1352,6 +1370,16 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
             sortBy={skillSortBy}
             onSortByChange={setSkillSortBy}
             onCategoriesLoaded={setSkillCategories}
+          />
+        ) : activeCategory === "Plugins" ? (
+          <CustomizePluginsTab
+            searchQuery={searchQuery}
+            onResetSearch={() => setSearchQuery("")}
+            subTab={subTab}
+            onPluginsCountChange={(installed, total) => {
+              setPluginsInstalledCount(installed);
+              setPluginsTotalCount(total);
+            }}
           />
         ) : (
           <div className="mt-7 flex min-h-[300px] flex-col items-center justify-center rounded-3xl bg-neutral-50/60 p-10 text-center border-0">
