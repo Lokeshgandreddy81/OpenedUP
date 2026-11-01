@@ -229,7 +229,7 @@ export const RoadmapExplorer: React.FC<RoadmapExplorerProps> = ({ onBack, isEmbe
         key={roadmap.id}
         type="button"
         onClick={() => selectRoadmapAndSyncUrl(roadmap)}
-        className="group flex min-h-11 min-w-0 items-center justify-between rounded-lg px-3 text-left text-[14px] font-medium leading-snug text-neutral-700 transition-colors duration-150 hover:bg-neutral-100/70 hover:text-neutral-950 active:bg-neutral-200/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500/70"
+        className="group flex min-h-11 min-w-0 items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-[13px] font-medium leading-snug text-neutral-700 transition-colors duration-150 hover:bg-neutral-100 hover:text-neutral-950 active:bg-neutral-200 border-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500/70"
       >
         <div className="flex items-center gap-1.5 min-w-0">
           <span className="truncate group-hover:translate-x-0.5 transition-transform duration-150">
@@ -252,7 +252,7 @@ export const RoadmapExplorer: React.FC<RoadmapExplorerProps> = ({ onBack, isEmbe
         <ArrowUpRight
           size={14}
           aria-hidden="true"
-          className="ml-2 shrink-0 text-neutral-500 opacity-0 transition-all duration-150 group-hover:translate-x-0.5 group-hover:opacity-100"
+          className="ml-2 shrink-0 text-neutral-400 opacity-0 transition-all duration-150 group-hover:translate-x-0.5 group-hover:opacity-100"
         />
       </button>
     );
@@ -267,8 +267,8 @@ export const RoadmapExplorer: React.FC<RoadmapExplorerProps> = ({ onBack, isEmbe
           data-roadmap-detail-open="true"
           className={
             isEmbedded
-              ? "flex-1 w-full h-full min-w-0 relative overflow-y-auto overscroll-contain bg-[#FFFFFF] font-sans text-[#0F172A]"
-              : "fixed inset-0 z-[60] overflow-y-auto overscroll-contain bg-[#FFFFFF] font-sans text-[#0F172A] animate-in fade-in duration-150"
+              ? "flex-1 w-full h-full min-w-0 relative overflow-y-auto overscroll-contain bg-white font-sans text-neutral-900"
+              : "fixed inset-0 z-[60] overflow-y-auto overscroll-contain bg-white font-sans text-neutral-900 animate-in fade-in duration-150"
           }
         >
           <Suspense fallback={<RoadmapPageSkeleton />}>
@@ -286,8 +286,8 @@ export const RoadmapExplorer: React.FC<RoadmapExplorerProps> = ({ onBack, isEmbe
         data-roadmap-detail-open="true"
         className={
           isEmbedded
-            ? "flex-1 w-full h-full min-w-0 relative overflow-y-auto overscroll-contain bg-[#FFFFFF] font-sans text-[#0F172A]"
-            : "fixed inset-0 z-[60] overflow-y-auto overscroll-contain bg-[#FFFFFF] font-sans text-[#0F172A] animate-in fade-in duration-150"
+            ? "flex-1 w-full h-full min-w-0 relative overflow-y-auto overscroll-contain bg-white font-sans text-neutral-900"
+            : "fixed inset-0 z-[60] overflow-y-auto overscroll-contain bg-white font-sans text-neutral-900 animate-in fade-in duration-150"
         }
       >
         <RoadmapPage roadmap={selectedRoadmap} onBack={() => selectRoadmapAndSyncUrl(null)} />
@@ -326,9 +326,9 @@ export const RoadmapExplorer: React.FC<RoadmapExplorerProps> = ({ onBack, isEmbe
               Explore {totalRoadmaps} paths for your next role, skill, or engineering challenge.
             </p>
           </div>
-          <div className="relative flex h-11 w-full max-w-[320px] shrink-0 items-center gap-3 text-neutral-500 transition-colors duration-200 focus-within:text-neutral-950 sm:mb-1">
+          <div className="relative flex h-10 w-full max-w-[320px] shrink-0 items-center gap-2.5 px-3 rounded-xl bg-neutral-100 text-neutral-500 transition-colors duration-200 focus-within:text-neutral-950 sm:mb-1">
             <Search
-              size={17}
+              size={16}
               strokeWidth={1.8}
               aria-hidden="true"
               className="shrink-0 transition-transform duration-200 group-focus-within:scale-105"
@@ -339,7 +339,7 @@ export const RoadmapExplorer: React.FC<RoadmapExplorerProps> = ({ onBack, isEmbe
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search all roadmaps"
               aria-label="Search roadmaps"
-              className="min-w-0 flex-1 bg-transparent text-[13px] text-neutral-950 outline-none transition-colors duration-200 placeholder:text-neutral-500 focus-visible:outline-none focus-visible:ring-0 [&::-webkit-search-cancel-button]:hidden"
+              className="min-w-0 flex-1 bg-transparent text-[12.5px] text-neutral-950 outline-none transition-colors duration-200 placeholder:text-neutral-400 focus-visible:outline-none focus-visible:ring-0 [&::-webkit-search-cancel-button]:hidden"
             />
             {query.trim().length > 0 && (
               <button
@@ -347,7 +347,7 @@ export const RoadmapExplorer: React.FC<RoadmapExplorerProps> = ({ onBack, isEmbe
                 onClick={() => setQuery("")}
                 aria-label="Clear search"
                 title="Clear (Esc)"
-                className="px-1.5 py-0.5 text-[11px] text-neutral-400 hover:text-black transition-colors cursor-pointer select-none font-mono"
+                className="px-1.5 py-0.5 text-[11px] text-neutral-400 hover:text-neutral-900 transition-colors cursor-pointer select-none font-mono border-0"
               >
                 ✕
               </button>
@@ -359,7 +359,7 @@ export const RoadmapExplorer: React.FC<RoadmapExplorerProps> = ({ onBack, isEmbe
         <div
           role="tablist"
           aria-label="Filter roadmaps by category"
-          className="mt-6 flex flex-wrap items-center gap-1 p-0.5 rounded-md bg-neutral-100/80 w-fit select-none"
+          className="mt-6 flex flex-wrap items-center gap-1 p-0.5 rounded-lg bg-neutral-100 w-fit select-none border-0"
         >
           {(
             [
@@ -377,10 +377,10 @@ export const RoadmapExplorer: React.FC<RoadmapExplorerProps> = ({ onBack, isEmbe
                 role="tab"
                 aria-selected={active}
                 onClick={() => setSelectedCategory(id)}
-                className={`px-2.5 py-1 text-[12px] rounded transition-all duration-150 cursor-pointer ${
+                className={`px-2.5 py-1 text-[11px] rounded-md transition-all duration-150 cursor-pointer border-0 ${
                   active
-                    ? "bg-white text-black font-medium shadow-2xs"
-                    : "text-neutral-500 hover:text-black font-normal"
+                    ? "bg-neutral-900 text-white font-medium shadow-none"
+                    : "text-neutral-500 hover:text-neutral-900 font-normal"
                 }`}
               >
                 {label}

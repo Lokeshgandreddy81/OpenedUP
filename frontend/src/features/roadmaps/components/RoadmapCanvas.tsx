@@ -453,7 +453,7 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
             <button
               type="button"
               onClick={() => setIsExploreOpen(true)}
-              className="absolute z-20 flex items-center gap-1.5 px-3 py-1.5 rounded-none border border-black bg-white text-[12px] font-semibold text-black cursor-pointer"
+              className="absolute z-20 flex items-center gap-1.5 px-3 py-1.5 rounded-full border-0 bg-neutral-100 hover:bg-neutral-200 text-[11px] font-medium text-neutral-900 transition-colors cursor-pointer"
               style={{
                 top: "5%",
                 right: "0px",
@@ -481,7 +481,7 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
                 markerHeight="7"
                 orient="auto"
               >
-                <path d="M 0 1 L 9 5 L 0 9 z" fill="#0047FF" />
+                <path d="M 0 1 L 9 5 L 0 9 z" fill="#171717" />
               </marker>
             </defs>
 
@@ -492,7 +492,7 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
                 y1={layout.headerBottomY}
                 x2={layout.centerX}
                 y2={layout.firstMilestoneY}
-                stroke="#0047FF"
+                stroke="#737373"
                 strokeWidth="2.5"
                 strokeDasharray="4 4"
               />
@@ -506,7 +506,7 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
                 y1={bb.y1}
                 x2={bb.x2}
                 y2={bb.y2}
-                stroke="#0047FF"
+                stroke="#171717"
                 strokeWidth="3"
                 markerEnd={bb.hasArrow ? "url(#roadmap-spine-arrow)" : undefined}
               />
@@ -523,8 +523,8 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
                 <path
                   key={br.id}
                   d={d}
-                  stroke={br.isCompleted ? "#000000" : "#64748B"}
-                  strokeWidth="2.5"
+                  stroke={br.isCompleted ? "#171717" : "#a3a3a3"}
+                  strokeWidth="2"
                   strokeDasharray="4 4"
                   fill="none"
                 />
@@ -537,7 +537,7 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
             ref={headerRef}
             className="w-[680px] flex flex-col items-center text-center select-none pt-2 pb-3 gap-2.5"
           >
-            <h1 className="text-xl md:text-2xl font-bold text-slate-900 tracking-tight font-sans leading-snug break-words max-w-[620px]">
+            <h1 className="text-xl md:text-2xl font-bold text-neutral-900 tracking-tight font-sans leading-snug break-words max-w-[620px]">
               {docTitle}
             </h1>
 
@@ -551,7 +551,7 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
                 </div>
                 <div className="w-full h-1 bg-neutral-100 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-black rounded-full transition-all duration-300 ease-out"
+                    className="h-full bg-neutral-900 rounded-full transition-all duration-300 ease-out"
                     style={{ width: `${graph.progressPercent}%` }}
                   />
                 </div>
@@ -562,7 +562,7 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
             <div
               role="tablist"
               aria-label="Filter chapters by status"
-              className="flex items-center p-0.5 rounded-md bg-neutral-100/80 mt-0.5"
+              className="flex items-center p-0.5 rounded-lg bg-neutral-100 mt-0.5 border-0"
             >
               {(
                 [
@@ -586,10 +586,10 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
                     role="tab"
                     aria-selected={active}
                     onClick={() => setFilterStatus(id)}
-                    className={`px-2 py-0.5 text-[11px] rounded transition-all duration-150 cursor-pointer ${
+                    className={`px-2.5 py-1 text-[11px] rounded-md transition-all duration-150 cursor-pointer border-0 ${
                       active
-                        ? "bg-white text-black font-medium shadow-2xs"
-                        : "text-neutral-500 hover:text-black font-normal"
+                        ? "bg-neutral-900 text-white font-medium shadow-none"
+                        : "text-neutral-500 hover:text-neutral-900 font-normal"
                     }`}
                   >
                     {label}
@@ -740,10 +740,10 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
               }}
             >
               <div className="w-full h-full px-3 py-2 bg-transparent border border-transparent rounded-xl shadow-none flex flex-col items-center text-center justify-center">
-                <div className="inline-flex items-center px-2 py-0.5 rounded-full bg-white border border-transparent text-[10px] font-mono font-bold text-[#0047FF] uppercase tracking-wider mb-1">
+                <div className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-neutral-100 text-[10px] font-mono font-semibold text-neutral-800 uppercase tracking-wider mb-1 border-0">
                   <span>{cp.badge}</span>
                 </div>
-                <p className="text-[11.5px] font-medium text-slate-600 leading-snug">
+                <p className="text-[11.5px] font-medium text-neutral-600 leading-snug">
                   {cp.message}
                 </p>
               </div>
@@ -754,7 +754,7 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
 
       {/* Floating Zoom Control Pill */}
       <div
-        className="fixed bottom-5 right-5 z-20 flex items-center gap-0.5 p-0.5 rounded-md bg-white/95 shadow-xs backdrop-blur-xs select-none"
+        className="fixed bottom-5 right-5 z-20 flex items-center gap-0.5 p-1 rounded-full bg-neutral-100/90 hover:bg-neutral-100 shadow-none backdrop-blur-xs select-none border-0"
         role="group"
         aria-label="Canvas zoom"
       >
@@ -765,7 +765,7 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
             e.stopPropagation();
             setZoomScale((z) => Math.max(0.6, Number((z - 0.1).toFixed(1))));
           }}
-          className="px-2 py-1 text-[11px] text-neutral-600 hover:text-black disabled:opacity-40 rounded transition-all duration-150 cursor-pointer font-mono"
+          className="w-7 h-7 flex items-center justify-center rounded-full text-[12px] text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200 disabled:opacity-40 transition-colors cursor-pointer font-mono border-0"
           aria-label="Zoom out"
         >
           −
@@ -776,7 +776,7 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
             e.stopPropagation();
             setZoomScale(1.0);
           }}
-          className="px-1.5 py-1 text-[11px] text-neutral-700 hover:text-black rounded transition-all duration-150 cursor-pointer font-mono tabular-nums"
+          className="px-2 py-1 text-[11px] text-neutral-700 hover:text-neutral-900 hover:bg-neutral-200 rounded-full transition-colors cursor-pointer font-mono tabular-nums border-0"
           aria-label="Reset zoom"
         >
           {Math.round(zoomScale * 100)}%
@@ -788,7 +788,7 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
             e.stopPropagation();
             setZoomScale((z) => Math.min(1.5, Number((z + 0.1).toFixed(1))));
           }}
-          className="px-2 py-1 text-[11px] text-neutral-600 hover:text-black disabled:opacity-40 rounded transition-all duration-150 cursor-pointer font-mono"
+          className="w-7 h-7 flex items-center justify-center rounded-full text-[12px] text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200 disabled:opacity-40 transition-colors cursor-pointer font-mono border-0"
           aria-label="Zoom in"
         >
           +
@@ -814,23 +814,23 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
             <div className="fixed inset-0 z-50 pointer-events-none transition-all select-none">
               {/* Subtle backdrop click-away dismiss */}
               <div
-                className="fixed inset-0 bg-slate-950/15 backdrop-blur-[1px] pointer-events-auto transition-opacity animate-in fade-in duration-150"
+                className="fixed inset-0 bg-black/20 backdrop-blur-[1px] pointer-events-auto transition-opacity animate-in fade-in duration-150"
                 onClick={() => setSelectedTopic(null)}
               />
 
               <aside
                 aria-label="Topic details"
                 onClick={(e) => e.stopPropagation()}
-                className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-48px)] sm:max-w-[640px] sm:w-full max-h-[92vh] bg-white border border-slate-200/90 rounded-none shadow-[0_20px_50px_rgba(0,0,0,0.14),0_2px_8px_rgba(0,0,0,0.04)] pointer-events-auto flex flex-col animate-in fade-in zoom-in-95 duration-150 overflow-hidden z-50"
+                className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-48px)] sm:max-w-[560px] sm:w-full max-h-[90vh] bg-white border-0 rounded-3xl shadow-[0_30px_90px_-20px_rgba(0,0,0,0.3)] pointer-events-auto flex flex-col animate-in fade-in zoom-in-95 duration-150 overflow-hidden z-50"
               >
                 {/* Compact Header */}
-                <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 shrink-0">
+                <div className="flex items-center justify-between px-5 py-3.5 border-b border-neutral-100 shrink-0">
                   <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10.5px] font-mono font-bold uppercase tracking-wider bg-slate-100 text-slate-700">
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10.5px] font-mono font-semibold uppercase tracking-wider bg-neutral-100 text-neutral-800 border-0">
                       Chapter {selectedTopic.chapterNumber || selectedTopic.row}
                     </span>
-                    <span className="text-slate-300 text-xs">/</span>
-                    <span className="text-[11.5px] font-medium text-slate-500">
+                    <span className="text-neutral-300 text-xs">/</span>
+                    <span className="text-[11.5px] font-medium text-neutral-500">
                       p. {selectedTopic.startPage || 1}–
                       {selectedTopic.endPage || selectedTopic.startPage || 1}
                     </span>
@@ -839,7 +839,7 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
                     type="button"
                     onClick={() => setSelectedTopic(null)}
                     title="Close (Esc)"
-                    className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+                    className="w-7 h-7 rounded-full flex items-center justify-center text-neutral-400 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0"
                     aria-label="Close"
                   >
                     <X size={15} />
@@ -849,27 +849,27 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
                 {/* Scrollable Content Body (Shrink-wrapped, Neat & Short) */}
                 <div className="flex-1 min-h-0 overflow-y-auto no-native-scrollbar no-scrollbar">
                   {/* Title & Metadata */}
-                  <div className="px-4 pt-3.5 pb-3">
-                    <h2 className="text-[15.5px] font-bold text-slate-900 tracking-tight leading-snug">
+                  <div className="px-5 pt-4 pb-3">
+                    <h2 className="text-[16px] font-semibold text-neutral-900 tracking-tight leading-snug">
                       {displayTitle}
                     </h2>
-                    <div className="flex items-center gap-2 mt-1.5 text-[11.5px] text-slate-500 font-medium">
-                      <span className="flex items-center gap-1.5 text-slate-700">
-                        <BookOpen size={12} className="text-slate-400" />~
+                    <div className="flex items-center gap-2 mt-2 text-[11.5px] text-neutral-500 font-medium">
+                      <span className="flex items-center gap-1.5 text-neutral-700">
+                        <BookOpen size={12} className="text-neutral-400" />~
                         {selectedTopic.estimatedMinutes || 10} min read
                       </span>
-                      <span className="text-slate-300">·</span>
-                      <span className="px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-700 text-[10.5px] font-semibold">
+                      <span className="text-neutral-300">·</span>
+                      <span className="px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-700 text-[10.5px] font-semibold border-0">
                         {selectedTopic.difficulty || "Core"}
                       </span>
                     </div>
                   </div>
 
                   {/* Status Switcher Strip */}
-                  <div className="px-4 py-2 border-y border-slate-100 bg-slate-50/50">
+                  <div className="px-5 py-2.5 border-y border-neutral-100 bg-neutral-50/50">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-medium text-slate-500">Status</span>
-                      <div className="inline-flex items-center gap-0.5 p-0.5 rounded-md bg-neutral-100 text-[11px]">
+                      <span className="text-[11px] font-medium text-neutral-500">Status</span>
+                      <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-neutral-100 text-[11px] border-0">
                         {(["todo", "in_progress", "completed"] as const).map((st) => {
                           const active =
                             (progress[selectedTopic.id] || selectedTopic.status) === st;
@@ -878,10 +878,10 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
                               key={st}
                               type="button"
                               onClick={() => handleUpdateStatus(selectedTopic.id, st)}
-                              className={`px-2.5 py-0.5 rounded text-[11px] font-medium transition-all duration-150 cursor-pointer ${
+                              className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-all duration-150 cursor-pointer border-0 ${
                                 active
-                                  ? "bg-black text-white shadow-2xs font-semibold"
-                                  : "text-neutral-500 hover:text-black font-normal"
+                                  ? "bg-neutral-900 text-white font-medium shadow-none"
+                                  : "text-neutral-500 hover:text-neutral-900 font-normal"
                               }`}
                             >
                               {st === "todo"
@@ -898,51 +898,57 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
 
                   {/* Overview */}
                   {cleanSummary && (
-                    <div className="px-4 py-2.5 border-b border-slate-100">
-                      <p className="text-[12px] text-slate-600 leading-relaxed font-normal">
+                    <div className="px-5 py-3 border-b border-neutral-100">
+                      <p className="text-[12px] text-neutral-600 leading-relaxed font-normal">
                         {cleanSummary}
                       </p>
                     </div>
                   )}
 
                   {/* Node information */}
-                  <div className="px-4 py-2.5">
-                    <div className="text-[10.5px] font-semibold text-slate-500 uppercase tracking-wider mb-2">
+                  <div className="px-5 py-3">
+                    <div className="text-[10.5px] font-semibold text-neutral-400 uppercase tracking-wider mb-2">
                       Node Info
                     </div>
-                    <div className="space-y-1.5 text-[11.5px] text-slate-700">
+                    <div className="space-y-1.5 text-[11.5px] text-neutral-700">
                       <div className="flex items-center justify-between">
-                        <span className="font-medium">Chapter</span>
-                        <span>{selectedTopic.chapterNumber || selectedTopic.row}</span>
+                        <span className="font-medium text-neutral-500">Chapter</span>
+                        <span className="text-neutral-900 font-medium">
+                          {selectedTopic.chapterNumber || selectedTopic.row}
+                        </span>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span className="font-medium">Pages</span>
-                        <span>
+                        <span className="font-medium text-neutral-500">Pages</span>
+                        <span className="text-neutral-900 font-medium">
                           p. {selectedTopic.startPage || 1}–
                           {selectedTopic.endPage || selectedTopic.startPage || 1}
                         </span>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span className="font-medium">Read time</span>
-                        <span>~{selectedTopic.estimatedMinutes || 10} min</span>
+                        <span className="font-medium text-neutral-500">Read time</span>
+                        <span className="text-neutral-900 font-medium">
+                          ~{selectedTopic.estimatedMinutes || 10} min
+                        </span>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span className="font-medium">Difficulty</span>
-                        <span>{selectedTopic.difficulty || "Core"}</span>
+                        <span className="font-medium text-neutral-500">Difficulty</span>
+                        <span className="text-neutral-900 font-medium">
+                          {selectedTopic.difficulty || "Core"}
+                        </span>
                       </div>
                     </div>
                   </div>
                 </div>
 
                 {/* Directly Pinned Compact Action Footer */}
-                <div className="p-3 px-4 border-t border-slate-100 bg-slate-50/50 shrink-0">
+                <div className="p-3.5 px-5 border-t border-neutral-100 bg-neutral-50/50 shrink-0">
                   <button
                     type="button"
                     onClick={() => {
                       onSelectChapter(selectedTopic.row);
                       onClose();
                     }}
-                    className="w-full h-9 rounded-xl bg-black hover:bg-neutral-800 active:scale-[0.99] text-white font-semibold text-[12.5px] shadow-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                    className="w-full h-10 rounded-2xl bg-neutral-900 hover:bg-black active:scale-[0.99] text-white font-medium text-[12.5px] flex items-center justify-center gap-2 transition-all cursor-pointer border-0"
                   >
                     <span>
                       Read Chapter {selectedTopic.chapterNumber || selectedTopic.row} (p.{" "}

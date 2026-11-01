@@ -32,18 +32,14 @@ export const SpineMilestoneNode = memo(({ data }: NodeProps & { data: SpineMiles
         className="!w-1 !h-1 !bg-transparent !border-none"
       />
 
-      {/* Milestone Box (Premium Black) */}
-      <div
-        className={`w-[240px] h-[44px] rounded-lg px-3.5 flex items-center justify-center border transition-all duration-150 shadow-sm hover:shadow-md hover:-translate-y-0.5 relative ${
-          isCompleted
-            ? "bg-[#10B981] text-white border-[#059669]"
-            : "bg-black text-white border-black hover:bg-neutral-800"
-        }`}
-      >
-        <span className="font-bold text-[13.5px] tracking-tight text-center truncate">{title}</span>
+      {/* Milestone Box (Monochrome) */}
+      <div className="w-[240px] h-[44px] rounded-xl px-3.5 flex items-center justify-center border-0 transition-all duration-150 shadow-none hover:-translate-y-0.5 relative bg-neutral-900 text-white">
+        <span className="font-semibold text-[13.5px] tracking-tight text-center truncate">
+          {title}
+        </span>
 
         {isCompleted && (
-          <span className="absolute right-2.5 w-[18px] h-[18px] rounded-full bg-white text-[#10B981] flex items-center justify-center shadow-xs">
+          <span className="absolute right-2.5 w-[18px] h-[18px] rounded-full bg-white text-neutral-900 flex items-center justify-center">
             <Check size={11} strokeWidth={3} />
           </span>
         )}

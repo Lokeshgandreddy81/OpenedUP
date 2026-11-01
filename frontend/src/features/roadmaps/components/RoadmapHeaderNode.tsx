@@ -13,26 +13,26 @@ export const RoadmapHeaderNode = memo(({ data }: NodeProps & { data: RoadmapHead
 
   return (
     <div className="w-[420px] flex flex-col items-center text-center select-none py-1">
-      {/* Top Dotted Stem (Roadmap.sh visual entry line) */}
-      <div className="w-0 h-5 border-l-2 border-dotted border-[#0047FF] mb-2" />
+      {/* Top Dotted Stem (Visual entry line) */}
+      <div className="w-0 h-5 border-l-2 border-dotted border-neutral-400 mb-2" />
 
       {/* Main Document Title */}
-      <h1 className="text-xl md:text-2xl font-black text-black tracking-tight font-sans leading-snug break-words max-w-[390px]">
+      <h1 className="text-xl md:text-2xl font-bold text-neutral-900 tracking-tight font-sans leading-snug break-words max-w-[390px]">
         {title}
       </h1>
 
-      <p className="text-xs text-slate-500 mt-1 max-w-[340px]">
+      <p className="text-xs text-neutral-500 mt-1 max-w-[340px]">
         {subtitle || "Step by step visual roadmap & study guide"}
       </p>
 
       {typeof totalChapters === "number" && totalChapters > 0 && (
-        <div className="mt-2.5 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-[#BEDBFF] text-[11.5px] font-mono text-slate-800 font-medium shadow-xs">
-          <span className="w-2 h-2 rounded-full bg-[#0047FF]" />
-          <span className="text-[#0047FF] font-semibold">
+        <div className="mt-2.5 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-neutral-100 border-0 text-[11px] font-mono text-neutral-800 font-medium">
+          <span className="w-2 h-2 rounded-full bg-neutral-900" />
+          <span className="text-neutral-900 font-semibold">
             {completedCount ?? 0} of {totalChapters} chapters completed
           </span>
-          <span className="text-slate-300">·</span>
-          <span className="text-slate-600 font-semibold">
+          <span className="text-neutral-400">·</span>
+          <span className="text-neutral-600 font-semibold">
             {Math.round(((completedCount ?? 0) / totalChapters) * 100)}%
           </span>
         </div>
