@@ -150,7 +150,7 @@ export const AppShell: React.FC = () => {
         <Route
           path="/sign-in"
           element={
-            <PageRoute name="Sign in" fallback={<div className="min-h-screen bg-[#fbfcfe]" />}>
+            <PageRoute name="Sign in" fallback={<div className="min-h-screen bg-white" />}>
               <AuthPage />
             </PageRoute>
           }
@@ -163,7 +163,7 @@ export const AppShell: React.FC = () => {
           element={
             <PageRoute
               name="Finishing sign in"
-              fallback={<div className="min-h-screen bg-[#fbfcfe]" />}
+              fallback={<div className="min-h-screen bg-white" />}
             >
               <AuthCallbackPage />
             </PageRoute>

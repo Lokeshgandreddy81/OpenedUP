@@ -80,7 +80,7 @@ export const AuthPage: React.FC = () => {
   };
 
   return (
-    <main className="flex min-h-screen w-full items-center justify-center bg-[#fbfcfe] px-5 py-10 text-slate-900 sm:px-6">
+    <main className="flex min-h-screen w-full items-center justify-center bg-white px-5 py-10 text-neutral-900 sm:px-6">
       <section className="feature-rise w-full max-w-[380px] text-center">
         <div className="mb-6 flex flex-col items-center">
           <Brand />
@@ -95,7 +95,7 @@ export const AuthPage: React.FC = () => {
         {signInError && (
           <p
             role="alert"
-            className="mb-4 rounded-xl border border-rose-200/70 bg-rose-50/70 px-3.5 py-2.5 text-left text-[12px] leading-5 text-rose-700"
+            className="mb-4 rounded-xl border-0 bg-neutral-100 px-3.5 py-2.5 text-left text-[12px] leading-5 text-neutral-800"
           >
             {signInErrorMessage(signInError)}
           </p>
@@ -106,9 +106,13 @@ export const AuthPage: React.FC = () => {
           onClick={handleGoogle}
           disabled={googleSubmitting || loading}
           aria-busy={googleSubmitting}
-          className="group flex h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-neutral-200 bg-white text-[14px] font-semibold text-neutral-800 shadow-[0_2px_5px_rgba(15,23,42,0.06)] transition-[transform,border-color,box-shadow,background-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-neutral-300 hover:bg-white hover:shadow-[0_7px_18px_rgba(15,23,42,0.10)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-100 focus-visible:border-blue-400 active:translate-y-0 active:scale-[0.99] disabled:cursor-wait disabled:opacity-60 disabled:hover:translate-y-0 disabled:hover:shadow-[0_2px_5px_rgba(15,23,42,0.06)] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+          className="group flex h-12 w-full items-center justify-center gap-2.5 rounded-2xl border-0 bg-neutral-100 hover:bg-neutral-200 text-[13.5px] font-medium text-neutral-900 transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 active:scale-[0.99] disabled:cursor-wait disabled:opacity-60"
         >
-          {googleSubmitting ? <LoaderCircle size={16} className="animate-spin" /> : <GoogleMark />}
+          {googleSubmitting ? (
+            <LoaderCircle size={16} className="animate-spin text-neutral-500" />
+          ) : (
+            <GoogleMark />
+          )}
           <span>Continue with Google</span>
         </button>
 

@@ -9,7 +9,7 @@ export const RequireAuth: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#fbfcfe] text-slate-500">
+      <div className="flex min-h-screen items-center justify-center bg-white text-neutral-400">
         <LoaderCircle aria-label="Checking your session" className="animate-spin" size={22} />
       </div>
     );

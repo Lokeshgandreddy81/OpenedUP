@@ -23,13 +23,18 @@ export const AuthCallbackPage: React.FC = () => {
 
   if (providerError) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#fbfcfe] px-6 text-center">
+      <main className="flex min-h-screen items-center justify-center bg-white px-6 text-center text-neutral-900">
         <section className="max-w-md">
-          <h1 className="font-serif text-3xl text-slate-950">Sign-in didn’t finish</h1>
-          <p className="mt-3 text-sm leading-6 text-slate-600">
+          <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
+            Sign-in didn’t finish
+          </h1>
+          <p className="mt-3 text-[13.5px] leading-relaxed text-neutral-500">
             {providerError.replaceAll("+", " ")}
           </p>
-          <Link className="mt-6 inline-flex font-semibold text-[#1746bf]" to="/sign-in">
+          <Link
+            className="mt-6 inline-flex font-medium text-neutral-900 hover:underline text-[13px]"
+            to="/sign-in"
+          >
             Return to sign in
           </Link>
         </section>
@@ -38,7 +43,7 @@ export const AuthCallbackPage: React.FC = () => {
   }
 
   return (
-    <main className="animate-view-fade flex min-h-screen items-center justify-center bg-[#fbfcfe] text-slate-500">
+    <main className="animate-view-fade flex min-h-screen items-center justify-center bg-white text-neutral-400">
       <LoaderCircle aria-label="Finishing sign-in" className="animate-spin" size={22} />
     </main>
   );
