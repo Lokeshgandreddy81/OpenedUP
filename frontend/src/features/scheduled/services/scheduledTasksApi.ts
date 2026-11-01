@@ -36,6 +36,7 @@ export function resolveModelCreator(modelId: string): string {
       if (prefix === "meta") return "meta";
       if (prefix === "deepseek") return "deepseek";
       if (prefix === "mistral") return "mistral";
+      if (prefix === "recursive") return "recursive";
       if (prefix === "moonshot" || prefix === "kimi") return "kimi";
       if (prefix === "alibaba" || prefix === "qwen") return "alibaba";
       if (prefix === "xai") return "xai";
@@ -61,6 +62,7 @@ export function resolveModelCreator(modelId: string): string {
   if (id.includes("kimi") || id.includes("moonshot")) return "kimi";
   if (id.includes("qwen") || id.includes("alibaba")) return "alibaba";
   if (id.includes("grok") || id.includes("xai")) return "xai";
+  if (id.includes("flint") || id.includes("recursive")) return "recursive";
   if (id.includes("llama") || id.includes("meta")) return "meta";
   if (id.includes("mistral")) return "mistral";
 

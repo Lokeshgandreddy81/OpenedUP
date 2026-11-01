@@ -4,6 +4,7 @@
 export const CREATOR_BRAND_COLORS: Record<string, string> = {
   anthropic: "#CC785C",
   openai: "#10A37F",
+  recursive: "#4C6971",
   openrouter: "#000000",
   google: "#4285F4",
   meta: "#0089F4",
@@ -80,6 +81,7 @@ export const CREATOR_BRAND_COLORS: Record<string, string> = {
 export const CREATOR_DISPLAY_NAMES: Record<string, string> = {
   anthropic: "Anthropic",
   openai: "OpenAI",
+  recursive: "Recursive",
   openrouter: "OpenRouter",
   google: "Google",
   meta: "Meta",
@@ -157,6 +159,7 @@ export const CREATOR_LOGO_MAP: Record<string, string> = {
   // Frontier labs
   anthropic: "/img/logos/anthropic.svg",
   openai: "/img/logos/openai.svg",
+  recursive: "/img/logos/recursive.png",
   openrouter: "/img/logos/openrouter.png",
   google: "/img/logos/google.svg",
   meta: "/img/logos/meta.svg",
