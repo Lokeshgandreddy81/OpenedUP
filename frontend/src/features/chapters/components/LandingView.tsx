@@ -1,6 +1,6 @@
 import React, { useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { ShieldCheck, KeyRound, Cpu, BookOpen, BarChart3, Check, Sparkles } from "lucide-react";
+import { siGooglecalendar, siGmail, siGithub, siFigma, siSupabase } from "simple-icons";
 import { usePrefersReducedMotion } from "../../../app/hooks/usePrefersReducedMotion";
 import { LandingNavbar } from "./landing/LandingNavbar";
 import { SaraFooter } from "./landing/SaraFooter";
@@ -152,22 +152,9 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
               </div>
             </div>
 
-            <div className="mt-8 sm:mt-10 inline-flex flex-wrap items-center justify-center gap-2.5 sm:gap-4 rounded-full border border-neutral-200/90 bg-white/85 px-4 sm:px-5 py-2 shadow-2xs backdrop-blur-xs text-[11.5px] sm:text-[12px] text-neutral-600">
-              <span className="flex items-center gap-1.5 text-neutral-900 font-medium">
-                <ShieldCheck size={14} className="text-neutral-900 stroke-[2.2]" />
-                Zero Data Retention
-              </span>
-              <span className="text-neutral-300 hidden sm:inline">•</span>
-              <span className="flex items-center gap-1.5 text-neutral-900 font-medium">
-                <KeyRound size={13} className="text-neutral-900 stroke-[2.2]" />
-                Direct BYOK Architecture
-              </span>
-              <span className="text-neutral-300 hidden sm:inline">•</span>
-              <span className="flex items-center gap-1.5 text-neutral-900 font-medium">
-                <Cpu size={14} className="text-neutral-900 stroke-[2.2]" />
-                Unified Frontier Routing
-              </span>
-            </div>
+            <p className="mt-10 text-[13.5px] font-semibold tracking-[-0.01em] text-center text-black sm:mt-12 sm:text-[14.5px]">
+              Build for zero data retention
+            </p>
 
             <div className="relative mt-12 sm:mt-14 w-full max-w-[1320px] mx-auto px-1 sm:px-3 lg:px-4">
               <HeroInteractiveMockup />
@@ -181,137 +168,69 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
         >
           <div className="mx-auto max-w-[1200px]">
             <div className="text-center">
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-50 px-3 py-1 text-[11px] font-medium text-neutral-700 mb-3">
-                <KeyRound size={12} className="text-neutral-900" />
-                <span>Transparent Model Access</span>
-              </div>
               <h2
-                className="text-[38px] sm:text-[46px] md:text-[52px] font-semibold text-neutral-950 tracking-[-0.035em] leading-tight"
+                className="text-[38px] sm:text-[46px] md:text-[52px] font-semibold text-black tracking-[-0.035em] leading-tight"
                 style={{ fontWeight: 600 }}
               >
-                Zero markup. Direct provider keys.
+                Get started
               </h2>
-              <p className="mt-3.5 text-[15px] sm:text-[16px] text-neutral-600 tracking-[-0.01em] max-w-xl mx-auto">
-                Connect your existing API keys to access leading frontier models and open weights
-                with unified routing and zero middleman fees.
+              <p className="mt-3.5 text-[15px] sm:text-[16px] text-neutral-600 tracking-[-0.01em]">
+                Switch models freely without breaking your workflow.
               </p>
             </div>
-            <div className="mt-12 sm:mt-14 mx-auto grid max-w-[920px] grid-cols-1 md:grid-cols-2 gap-6 sm:gap-7 items-stretch">
-              {/* Card 1: Commercial Frontier */}
-              <div className="relative flex h-full flex-col justify-between rounded-2xl border border-neutral-200 bg-white p-7 sm:p-8 shadow-xs hover:border-neutral-300 transition-colors">
+            <div className="mt-12 sm:mt-14 mx-auto grid max-w-[890px] grid-cols-1 md:grid-cols-2 gap-6 sm:gap-7 items-stretch">
+              <div className="relative flex h-full flex-col justify-between rounded-2xl border border-neutral-200 bg-white p-7 sm:p-8 shadow-xs">
                 <div>
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-0.5 text-[11px] font-medium text-neutral-800">
-                      Direct Provider API
-                    </span>
-                    <span className="text-[11px] font-mono text-neutral-400">Zero markup</span>
-                  </div>
-                  <h3 className="mt-4 text-[22px] sm:text-[24px] font-semibold tracking-[-0.02em] text-neutral-950">
-                    Commercial Frontier
+                  <h3 className="text-[21px] sm:text-[23px] font-semibold tracking-[-0.02em] text-neutral-950">
+                    Closed Source
                   </h3>
-                  <p className="mt-2 text-[13px] text-neutral-600 leading-relaxed">
-                    Connect your API keys from OpenAI, Anthropic, or Google with zero setup. Pay the
-                    provider directly at cost.
+                  <p className="mt-2.5 text-[13.5px] text-neutral-600 leading-[1.6]">
+                    Connect your API keys to access leading commercial frontier models with zero
+                    setup.
                   </p>
-
-                  <div className="mt-6 space-y-2.5 pt-4 border-t border-neutral-100">
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
-                      Included Capabilities
-                    </div>
-                    {[
-                      "Claude 3.7 Sonnet (Thinking & Regular)",
-                      "GPT-4o, o1, and o3-mini reasoning",
-                      "Gemini 2.5 Pro with multimodal analysis",
-                      "Full thinking effort and reasoning depth control",
-                    ].map((feature) => (
-                      <div
-                        key={feature}
-                        className="flex items-start gap-2 text-[12.5px] text-neutral-700"
-                      >
-                        <Check
-                          size={14}
-                          className="text-neutral-900 shrink-0 mt-0.5 stroke-[2.5]"
-                        />
-                        <span>{feature}</span>
-                      </div>
-                    ))}
-                  </div>
                 </div>
 
-                <div className="mt-8 pt-6 border-t border-neutral-100 flex flex-col gap-3">
+                <div className="mt-10 pt-6 border-t border-neutral-100 flex flex-col">
                   <div className="flex items-baseline gap-2">
-                    <span className="text-[28px] sm:text-[32px] font-semibold tracking-[-0.03em] text-neutral-950 font-mono">
+                    <span className="text-[30px] sm:text-[34px] font-semibold tracking-[-0.03em] text-neutral-950">
                       BYOK
                     </span>
-                    <span className="text-[12.5px] text-neutral-500 font-normal">
-                      / Provider Direct
+                    <span className="text-[13px] text-neutral-500 font-normal">/ Cloud API</span>
+                  </div>
+
+                  <div className="mt-3.5 flex items-center gap-2 text-[12px] text-neutral-500">
+                    <span className="inline-block text-neutral-400">Includes</span>
+                    <span className="font-medium text-neutral-700">
+                      ChatGPT Astra, Opus 5.5, and Argon
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => navigate("/chat")}
-                    className="flex h-10 w-full items-center justify-center rounded-xl bg-neutral-900 hover:bg-black text-[13px] font-medium text-white transition-colors cursor-pointer border-0 shadow-xs"
-                  >
-                    Connect Frontier Keys
-                  </button>
                 </div>
               </div>
-
-              {/* Card 2: Open Weight & OpenRouter */}
-              <div className="relative flex h-full flex-col justify-between rounded-2xl border border-neutral-200 bg-white p-7 sm:p-8 shadow-xs hover:border-neutral-300 transition-colors">
+              <div className="relative flex h-full flex-col justify-between rounded-2xl border border-neutral-200 bg-white p-7 sm:p-8 shadow-xs">
                 <div>
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-0.5 text-[11px] font-medium text-neutral-800">
-                      Unified Gateway
-                    </span>
-                    <span className="text-[11px] font-mono text-neutral-400">Pay per token</span>
-                  </div>
-                  <h3 className="mt-4 text-[22px] sm:text-[24px] font-semibold tracking-[-0.02em] text-neutral-950">
-                    Open Weight & OpenRouter
+                  <h3 className="text-[21px] sm:text-[23px] font-semibold tracking-[-0.02em] text-neutral-950">
+                    Open Weight
                   </h3>
-                  <p className="mt-2 text-[13px] text-neutral-600 leading-relaxed">
-                    One OpenRouter API key to route across all leading open architectures with
-                    unified prompt caching and fallback.
+                  <p className="mt-2.5 text-[13.5px] text-neutral-600 leading-[1.6]">
+                    Connect your OpenRouter API key to access leading open weights with unified
+                    routing.
                   </p>
-
-                  <div className="mt-6 space-y-2.5 pt-4 border-t border-neutral-100">
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
-                      Included Capabilities
-                    </div>
-                    {[
-                      "DeepSeek R1 & V3 reasoning models",
-                      "Meta Llama 3.3 70B & Llama 3.1 405B",
-                      "NVIDIA Nemotron & Qwen 2.5 Coder",
-                      "Streaming token responses with live metrics",
-                    ].map((feature) => (
-                      <div
-                        key={feature}
-                        className="flex items-start gap-2 text-[12.5px] text-neutral-700"
-                      >
-                        <Check
-                          size={14}
-                          className="text-neutral-900 shrink-0 mt-0.5 stroke-[2.5]"
-                        />
-                        <span>{feature}</span>
-                      </div>
-                    ))}
-                  </div>
                 </div>
 
-                <div className="mt-8 pt-6 border-t border-neutral-100 flex flex-col gap-3">
+                <div className="mt-10 pt-6 border-t border-neutral-100 flex flex-col">
                   <div className="flex items-baseline gap-2">
-                    <span className="text-[28px] sm:text-[32px] font-semibold tracking-[-0.03em] text-neutral-950 font-mono">
+                    <span className="text-[30px] sm:text-[34px] font-semibold tracking-[-0.03em] text-neutral-950">
                       OpenRouter
                     </span>
-                    <span className="text-[12.5px] text-neutral-500 font-normal">/ BYOK Key</span>
+                    <span className="text-[13px] text-neutral-500 font-normal">/ BYOK Key</span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => navigate("/chat")}
-                    className="flex h-10 w-full items-center justify-center rounded-xl border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 text-[13px] font-medium text-neutral-900 transition-colors cursor-pointer"
-                  >
-                    Connect OpenRouter Key
-                  </button>
+
+                  <div className="mt-3.5 flex items-center gap-2 text-[12px] text-neutral-500">
+                    <span className="inline-block text-neutral-400">Includes</span>
+                    <span className="font-medium text-neutral-700">
+                      Nemotron, Flint v1, and Llama 3
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -319,78 +238,49 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
         </section>
 
         <LandingAgentSection />
-
-        <section className="bg-white px-5 py-24 sm:px-8 sm:py-32 lg:px-12 border-t border-neutral-100">
-          <div className="mx-auto max-w-[1440px]">
-            <div className="text-center max-w-2xl mx-auto">
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-50 px-3 py-1 text-[11px] font-medium text-neutral-700 mb-3">
-                <Sparkles size={12} className="text-neutral-900" />
-                <span>Unified Intelligence Architecture</span>
-              </div>
-              <h2 className="text-[36px] sm:text-[46px] md:text-[54px] font-medium leading-[1.10] tracking-[-0.03em] text-neutral-950">
-                Engineered for serious <br className="hidden sm:inline" />
-                software development
-              </h2>
-              <p className="mt-4 text-[15px] sm:text-[16px] text-neutral-600 leading-[1.65]">
-                Everything you need to orchestrate frontier intelligence, review complex codebases,
-                and maintain complete privacy.
-              </p>
-            </div>
-
-            <div className="mt-16 sm:mt-20 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <section className="bg-white px-5 py-24 sm:px-8 sm:py-32 lg:px-12">
+          <div className="mx-auto max-w-[1440px] flex flex-col items-center text-center">
+            <h2 className="m-0 max-w-[640px] text-[36px] sm:text-[46px] md:text-[54px] font-medium leading-[1.10] tracking-[-0.03em] text-neutral-950">
+              Bring Sara directly to <br className="hidden sm:inline" />
+              your workflows
+            </h2>
+            <p className="mt-5 max-w-[560px] text-[15px] sm:text-[16px] text-neutral-600 leading-[1.65]">
+              Connect your tools and add specialized capabilities with plugins. Give Sara the
+              context and access it needs to take action across your apps and do more of the work
+              for you.
+            </p>
+            <div className="mt-16 sm:mt-20 flex items-center justify-center gap-14 sm:gap-20 lg:gap-28">
               {[
                 {
-                  title: "Multi-Model Switching",
-                  desc: "Switch between Claude 3.7 Thinking, GPT-4o, and Gemini 2.5 Pro dynamically in the same conversation without losing context.",
-                  badge: "Frontier Routing",
-                  icon: Cpu,
+                  si: siGooglecalendar,
+                  color: `#${siGooglecalendar.hex}`,
+                  label: "Google Calendar",
                 },
-                {
-                  title: "Zero Data Retention",
-                  desc: "Direct-to-provider BYOK architecture ensures your proprietary codebase and prompts never train third-party public models.",
-                  badge: "Private & Local",
-                  icon: ShieldCheck,
-                },
-                {
-                  title: "Chapter Document Retrieval",
-                  desc: "Index project documentation, APIs, and RFCs into clean chapters with semantic citations and instant retrieval.",
-                  badge: "Deep Context",
-                  icon: BookOpen,
-                },
-                {
-                  title: "Verified Benchmarks",
-                  desc: "Compare real-world coding latency, reasoning accuracy, and token throughput with transparent benchmark data.",
-                  badge: "Evaluated",
-                  icon: BarChart3,
-                },
+                { si: siGmail, color: `#${siGmail.hex}`, label: "Gmail" },
+                { si: siGithub, color: `#${siGithub.hex}`, label: "GitHub" },
+                { si: siFigma, color: `#${siFigma.hex}`, label: "Figma" },
+                { si: siSupabase, color: `#${siSupabase.hex}`, label: "Supabase" },
               ].map((item) => (
                 <div
-                  key={item.title}
-                  className="rounded-2xl border border-neutral-200 bg-neutral-50/50 p-6 flex flex-col justify-between transition-all hover:bg-neutral-50 hover:border-neutral-300"
+                  key={item.label}
+                  className="flex items-center justify-center"
+                  title={item.label}
                 >
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <div className="w-10 h-10 rounded-xl bg-white border border-neutral-200 flex items-center justify-center text-neutral-900 shadow-2xs">
-                        <item.icon size={18} strokeWidth={2} />
-                      </div>
-                      <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-400">
-                        {item.badge}
-                      </span>
-                    </div>
-                    <h3 className="mt-4 text-[16px] font-semibold text-neutral-950 tracking-tight">
-                      {item.title}
-                    </h3>
-                    <p className="mt-2 text-[12.5px] leading-relaxed text-neutral-600">
-                      {item.desc}
-                    </p>
-                  </div>
+                  <svg
+                    role="img"
+                    viewBox="0 0 24 24"
+                    className="h-6 w-6 sm:h-7 sm:w-7"
+                    fill={item.color}
+                    aria-label={item.label}
+                  >
+                    <path d={item.si.path} />
+                  </svg>
                 </div>
               ))}
             </div>
           </div>
         </section>
-
-        <section className="relative isolate overflow-hidden bg-white min-h-[420px] sm:min-h-[460px] flex flex-col items-center justify-center px-4 py-24 sm:py-32 select-none border-t border-neutral-100">
+        <section className="relative isolate overflow-hidden bg-white min-h-[380px] sm:min-h-[440px] md:min-h-[480px] flex flex-col items-center justify-center px-4 py-24 sm:py-32 select-none">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 -z-20 overflow-hidden"
@@ -430,35 +320,23 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
             <div className="absolute inset-x-0 top-0 h-36 bg-gradient-to-b from-white via-white/85 to-transparent" />
           </div>
 
-          <div className="relative z-10 flex flex-col items-center justify-center text-center max-w-3xl mx-auto px-4">
-            <div className="inline-flex items-center gap-2 rounded-full border border-neutral-200 bg-white/80 px-3.5 py-1 text-[11px] font-medium text-neutral-800 backdrop-blur-xs shadow-2xs mb-4">
-              <span className="h-1.5 w-1.5 rounded-full bg-neutral-900" />
-              <span>Full Intelligence Suite Available</span>
-            </div>
+          <div className="relative z-10 flex flex-col items-center justify-center text-center max-w-3xl mx-auto">
             <h2
               className="m-0 text-[38px] sm:text-[48px] md:text-[56px] font-medium tracking-[-0.035em] text-neutral-950 leading-[1.08]"
               style={{ fontWeight: 500 }}
             >
               Start building with Sara
             </h2>
-            <p className="mt-3.5 sm:mt-4 text-[15px] sm:text-[16px] text-neutral-700 font-normal tracking-[-0.01em] max-w-lg">
-              Bring your hardest engineering problems to life with frontier reasoning and unified
-              model control.
+            <p className="mt-3.5 sm:mt-4 text-[14.5px] sm:text-[16px] text-neutral-700 font-normal tracking-[-0.01em]">
+              Now available in the Sara app.
             </p>
-            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+            <div className="mt-6 sm:mt-7 flex items-center justify-center">
               <button
                 type="button"
                 onClick={handleStart}
-                className="inline-flex items-center justify-center rounded-full bg-neutral-950 hover:bg-black text-white px-6 py-2.5 text-[13.5px] font-medium shadow-sm transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer border-0"
+                className="inline-flex items-center justify-center rounded-full bg-[#0a0a0a] hover:bg-black text-white px-5 py-2.5 sm:px-6 sm:py-3 text-[13.5px] sm:text-[14px] font-medium shadow-sm transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
               >
-                Launch Workspace
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate("/benchmarks")}
-                className="inline-flex items-center justify-center rounded-full border border-neutral-200 bg-white/90 hover:bg-white text-neutral-900 px-6 py-2.5 text-[13.5px] font-medium shadow-2xs transition-colors cursor-pointer"
-              >
-                Explore Benchmarks
+                Get Started
               </button>
             </div>
           </div>

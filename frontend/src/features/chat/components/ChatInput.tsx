@@ -608,14 +608,14 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             setIsFileDragActive(false);
             void handleFilesSelected(event.dataTransfer.files);
           }}
-          className={`relative flex flex-col gap-0.5 rounded-2xl px-3.5 pt-2.5 pb-2 sm:px-4 sm:pt-3 sm:pb-2 border border-neutral-200 ${
+          className={`relative flex flex-col gap-0.5 rounded-2xl px-3.5 pt-2.5 pb-2 sm:px-4 sm:pt-3 sm:pb-2 border ${
             landingMode
-              ? "bg-neutral-100/90 shadow-sm transition-[background-color,border-color,box-shadow] duration-200 hover:border-neutral-300 focus-within:bg-neutral-100 focus-within:border-neutral-400 focus-within:shadow-md"
+              ? "bg-white border-neutral-200/90 shadow-[0_2px_14px_rgba(0,0,0,0.05),0_1px_3px_rgba(0,0,0,0.03)] transition-[background-color,border-color,box-shadow] duration-200 hover:border-neutral-300 focus-within:border-neutral-400 focus-within:shadow-[0_4px_20px_rgba(0,0,0,0.08),0_1px_4px_rgba(0,0,0,0.03)]"
               : stableFrame
-                ? "bg-neutral-100/70 shadow-xs hover:border-neutral-300"
+                ? "border-neutral-200 bg-neutral-100/70 shadow-xs hover:border-neutral-300"
                 : chapterContextLabel
-                  ? "bg-neutral-100/60 shadow-xs transition-[background-color,border-color,box-shadow] duration-200 hover:border-neutral-300 focus-within:bg-neutral-100 focus-within:border-neutral-400"
-                  : "bg-neutral-100/90 shadow-sm transition-[background-color,border-color,box-shadow] duration-200 hover:border-neutral-300 focus-within:bg-neutral-100 focus-within:border-neutral-400 focus-within:shadow-md"
+                  ? "border-neutral-200 bg-neutral-100/60 shadow-xs transition-[background-color,border-color,box-shadow] duration-200 hover:border-neutral-300 focus-within:bg-neutral-100 focus-within:border-neutral-400"
+                  : "border-neutral-200 bg-neutral-100/90 shadow-sm transition-[background-color,border-color,box-shadow] duration-200 hover:border-neutral-300 focus-within:bg-neutral-100 focus-within:border-neutral-400 focus-within:shadow-md"
           } ${isFileDragActive ? "bg-neutral-100 ring-2 ring-neutral-900 border-neutral-900" : ""}`}
         >
           {/* Hidden file input for plus/attachment */}
@@ -797,8 +797,10 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   disabled={visibleIsReadingFiles}
                   className={`h-7 w-7 rounded-full transition-all duration-150 cursor-pointer flex items-center justify-center disabled:cursor-wait disabled:opacity-40 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
                     isPlusMenuOpen
-                      ? "bg-neutral-200 text-neutral-900"
-                      : "text-neutral-400 hover:text-neutral-700 hover:bg-neutral-200/60"
+                      ? "bg-neutral-100 text-neutral-900"
+                      : landingMode
+                        ? "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
+                        : "text-neutral-400 hover:text-neutral-700 hover:bg-neutral-200/60"
                   }`}
                 >
                   <Plus size={16} strokeWidth={2} />
@@ -953,7 +955,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   aria-haspopup="menu"
                   aria-expanded={isModelDropdownOpen}
                   title={currentModelName}
-                  className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium text-neutral-600 transition-all duration-150 cursor-pointer hover:text-neutral-900 hover:bg-neutral-200/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 border-0 sm:gap-2 ${chapterContextLabel ? "max-w-[min(56vw,360px)]" : "max-w-[min(44vw,360px)]"}`}
+                  className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium text-neutral-600 transition-all duration-150 cursor-pointer hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 border-0 sm:gap-2 ${chapterContextLabel ? "max-w-[min(56vw,360px)]" : "max-w-[min(44vw,360px)]"} ${landingMode ? "hover:bg-neutral-100" : "hover:bg-neutral-200/60"}`}
                 >
                   <span className="truncate text-[12px]">{currentModelName}</span>
                   {supportsEffort && (
@@ -1290,7 +1292,9 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 className={`relative h-7 w-7 flex items-center justify-center rounded-full transition-all duration-150 cursor-pointer active:scale-95 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
                   isDictating
                     ? "text-neutral-900 bg-neutral-200 shadow-xs"
-                    : "text-neutral-400 hover:text-neutral-700 hover:bg-neutral-200/60"
+                    : landingMode
+                      ? "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
+                      : "text-neutral-400 hover:text-neutral-700 hover:bg-neutral-200/60"
                 }`}
               >
                 {isDictating && (
@@ -1340,7 +1344,9 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                     (Boolean(visibleText.trim()) || visibleAttachments.length > 0) &&
                     !isImageCapabilityBlocked
                       ? "bg-neutral-900 text-white shadow-sm hover:bg-black hover:scale-105 active:scale-95 cursor-pointer"
-                      : "bg-neutral-200/80 text-neutral-400 cursor-not-allowed scale-100 shadow-none"
+                      : landingMode
+                        ? "bg-neutral-100 text-neutral-400 cursor-not-allowed scale-100 shadow-none"
+                        : "bg-neutral-200/80 text-neutral-400 cursor-not-allowed scale-100 shadow-none"
                   }`}
                 >
                   {visibleIsReadingFiles ? (
@@ -1377,7 +1383,11 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 setTextForCurrentDraft(prompt);
                 textareaRef.current?.focus();
               }}
-              className="group inline-flex items-center gap-2 rounded-full border border-neutral-200/80 bg-neutral-100 px-3.5 py-2 text-[12px] font-medium text-neutral-700 shadow-2xs transition-all duration-150 hover:bg-neutral-200 hover:border-neutral-300 hover:text-neutral-950 active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+              className={`group inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-[12px] font-medium shadow-2xs transition-all duration-150 active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                landingMode
+                  ? "border-neutral-200/90 bg-white text-neutral-800 hover:bg-neutral-50 hover:border-neutral-300 hover:text-neutral-950"
+                  : "border-neutral-200/80 bg-neutral-100 text-neutral-700 hover:bg-neutral-200 hover:border-neutral-300 hover:text-neutral-950"
+              }`}
             >
               <span>{label}</span>
               <ArrowUpRight

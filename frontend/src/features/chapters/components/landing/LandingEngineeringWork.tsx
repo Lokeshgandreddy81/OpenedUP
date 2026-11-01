@@ -19,10 +19,10 @@ export const LandingEngineeringWork: React.FC = () => (
     </div>
 
     <div
-      className="relative w-full lg:w-[93%] lg:ml-auto min-h-[520px] sm:min-h-0 sm:aspect-[488/312] rounded-[14px] sm:rounded-[18px] overflow-hidden select-none border border-neutral-800 bg-neutral-950 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.25)]"
+      className="relative w-full lg:w-[93%] lg:ml-auto min-h-[520px] sm:min-h-0 sm:aspect-[488/312] rounded-[8px] sm:rounded-[10px] overflow-hidden select-none shadow-[0_20px_50px_rgba(0,0,0,0.12),0_6px_16px_rgba(0,0,0,0.06)]"
       style={{
         background:
-          "radial-gradient(ellipse at 80% 20%, rgba(255,255,255,0.06) 0%, transparent 50%), linear-gradient(135deg, #171717 0%, #0d0d0d 60%, #050505 100%)",
+          "linear-gradient(135deg, #2f91fd 0%, #3d93fe 25%, #62a2fc 60%, #8eaefd 85%, #9ebefd 100%)",
       }}
     >
       <div className="absolute left-[7%] top-[9.5%] w-[62%] h-[84%] rounded-[6px] sm:rounded-[8px] border border-black/[0.08] bg-white shadow-[0_8px_30px_rgba(0,0,0,0.06)] overflow-hidden text-[10px] sm:text-[11px] md:text-[11.5px] font-mono leading-[1.55] [mask-image:linear-gradient(to_bottom,black_82%,transparent)]">

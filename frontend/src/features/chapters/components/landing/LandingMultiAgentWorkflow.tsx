@@ -17,10 +17,10 @@ import { ChatGPTLogo } from "./LandingNavbar";
 export const LandingMultiAgentWorkflow: React.FC = () => (
   <div className="mt-24 sm:mt-32 grid grid-cols-1 lg:grid-cols-[1fr_270px] xl:grid-cols-[1fr_290px] gap-8 lg:gap-16 xl:gap-24 items-end">
     <div
-      className="order-2 lg:order-1 relative w-full lg:w-[93%] lg:mr-auto min-h-[520px] sm:min-h-0 sm:aspect-[488/312] rounded-[14px] sm:rounded-[18px] overflow-hidden select-none border border-neutral-800 bg-neutral-950 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.25)]"
+      className="order-2 lg:order-1 relative w-full lg:w-[93%] lg:mr-auto min-h-[520px] sm:min-h-0 sm:aspect-[488/312] rounded-[8px] sm:rounded-[10px] overflow-hidden select-none shadow-[0_20px_50px_rgba(0,0,0,0.12),0_6px_16px_rgba(0,0,0,0.06)]"
       style={{
         background:
-          "radial-gradient(ellipse at 80% 20%, rgba(255,255,255,0.06) 0%, transparent 50%), linear-gradient(135deg, #171717 0%, #0d0d0d 60%, #050505 100%)",
+          "linear-gradient(135deg, #2f91fd 0%, #3d93fe 25%, #62a2fc 60%, #8eaefd 85%, #9ebefd 100%)",
       }}
     >
       <div
