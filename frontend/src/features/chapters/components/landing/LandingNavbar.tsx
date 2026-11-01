@@ -28,37 +28,37 @@ export const BridgeMindLogoIcon: React.FC<{ className?: string }> = ({ className
   >
     <defs>
       <linearGradient
-        id="bm-mono-grad-1"
+        id="bm-amber-grad"
         x1="0"
         y1="4"
         x2="16"
         y2="28"
         gradientUnits="userSpaceOnUse"
       >
-        <stop offset="0%" stopColor="#737373" />
-        <stop offset="60%" stopColor="#404040" />
-        <stop offset="100%" stopColor="#171717" />
+        <stop offset="0%" stopColor="#FBBF24" />
+        <stop offset="60%" stopColor="#F59E0B" />
+        <stop offset="100%" stopColor="#D97706" />
       </linearGradient>
       <linearGradient
-        id="bm-mono-grad-2"
+        id="bm-blue-grad"
         x1="16"
         y1="4"
         x2="32"
         y2="28"
         gradientUnits="userSpaceOnUse"
       >
-        <stop offset="0%" stopColor="#262626" />
-        <stop offset="50%" stopColor="#0a0a0a" />
-        <stop offset="100%" stopColor="#000000" />
+        <stop offset="0%" stopColor="#38BDF8" />
+        <stop offset="50%" stopColor="#0066FF" />
+        <stop offset="100%" stopColor="#0047EB" />
       </linearGradient>
     </defs>
     <path
       d="M13.8 3.2C14.4 2.5 15.5 3 15.3 3.9L12.9 13.5H17.2C17.9 13.5 18.3 14.4 17.8 14.9L9.8 24.2C9.2 24.9 8.1 24.4 8.3 23.5L10.7 13.9H6.4C5.7 13.9 5.3 13 5.8 12.5L13.8 3.2Z"
-      fill="url(#bm-mono-grad-1)"
+      fill="url(#bm-amber-grad)"
     />
     <path
       d="M18.2 28.8C17.6 29.5 16.5 29 16.7 28.1L19.1 18.5H14.8C14.1 18.5 13.7 17.6 14.2 17.1L22.2 7.8C22.8 7.1 23.9 7.6 23.7 8.5L21.3 18.1H25.6C26.3 18.1 26.7 19 26.2 19.5L18.2 28.8Z"
-      fill="url(#bm-mono-grad-2)"
+      fill="url(#bm-blue-grad)"
     />
   </svg>
 );
@@ -200,7 +200,7 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="border-b border-neutral-200 bg-white/95 px-6 py-5 backdrop-blur-xl md:hidden shadow-lg rounded-b-2xl">
+        <div className="border-b border-black/10 bg-white/95 px-6 py-5 backdrop-blur-xl md:hidden shadow-lg rounded-b-2xl">
           <nav className="flex flex-col gap-3.5">
             {navLinks.map((link) => (
               <a
@@ -213,14 +213,14 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({
               </a>
             ))}
           </nav>
-          <div className="mt-5 flex flex-col gap-2 pt-5 border-t border-neutral-200">
+          <div className="mt-5 flex flex-col gap-2 pt-5 border-t border-slate-200">
             <button
               type="button"
               onClick={() => {
                 setMobileMenuOpen(false);
                 navigate("/sign-in");
               }}
-              className="flex h-10 w-full items-center justify-center rounded-full border-0 bg-neutral-100 hover:bg-neutral-200 text-[13px] font-medium text-neutral-900 transition-colors cursor-pointer"
+              className="flex h-10 w-full items-center justify-center rounded-full border border-slate-200 text-[13px] font-medium text-slate-800"
             >
               Sign in
             </button>
@@ -230,7 +230,7 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({
                 setMobileMenuOpen(false);
                 handleStart();
               }}
-              className="flex h-10 w-full items-center justify-center rounded-full border-0 bg-neutral-900 hover:bg-black text-[13px] font-medium text-white shadow-xs transition-colors cursor-pointer"
+              className="flex h-10 w-full items-center justify-center rounded-full bg-black text-[13px] font-medium text-white shadow"
             >
               Get Started
             </button>

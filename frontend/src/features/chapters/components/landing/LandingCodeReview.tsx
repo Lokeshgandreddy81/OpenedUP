@@ -20,7 +20,7 @@ export const LandingCodeReview: React.FC = () => (
     </div>
 
     <div
-      className="relative w-full lg:w-[93%] lg:ml-auto min-h-[520px] sm:min-h-0 sm:aspect-[488/312] rounded-[8px] sm:rounded-[10px] overflow-hidden select-none shadow-[0_20px_50px_rgba(0,0,0,0.12),0_6px_16px_rgba(0,0,0,0.06)]"
+      className="relative w-full lg:w-[93%] lg:ml-auto min-h-[520px] sm:min-h-0 sm:aspect-[488/312] rounded-[8px] sm:rounded-[10px] overflow-hidden select-none shadow-[0_20px_50px_rgba(47,145,253,0.25),0_6px_16px_rgba(47,145,253,0.12)]"
       style={{
         background:
           "linear-gradient(135deg, #2f91fd 0%, #3d93fe 25%, #62a2fc 60%, #8eaefd 85%, #9ebefd 100%)",
@@ -39,8 +39,8 @@ export const LandingCodeReview: React.FC = () => (
               Summary
             </span>
             <span className="flex items-center gap-1.5 px-2 py-1 text-[11px] font-medium text-neutral-600">
-              Changes <span className="font-mono text-neutral-900 font-semibold">+1,228</span>{" "}
-              <span className="font-mono text-neutral-500 font-semibold">-88</span>
+              Changes <span className="font-mono text-emerald-600 font-semibold">+1,228</span>{" "}
+              <span className="font-mono text-rose-500 font-semibold">-88</span>
             </span>
           </div>
           <button className="flex items-center gap-1.5 rounded-full bg-[#1b1c1e] hover:bg-black text-white px-3 py-1 text-[10.5px] font-medium shadow-xs transition-colors">
@@ -51,7 +51,7 @@ export const LandingCodeReview: React.FC = () => (
         <div className="flex-1 p-4 sm:p-5 overflow-hidden flex gap-6 text-[10.5px] sm:text-[11px]">
           <div className="w-[52%] sm:w-[50%] shrink-0 space-y-3">
             <div>
-              <span className="inline-flex items-center gap-1 rounded bg-neutral-100 px-2 py-0.5 text-[9.5px] font-medium text-neutral-800 border-0">
+              <span className="inline-flex items-center gap-1 rounded bg-neutral-100 px-2 py-0.5 text-[9.5px] font-medium text-neutral-700 border border-neutral-200/80">
                 <GitPullRequest className="h-2.5 w-2.5 text-neutral-600" /> Open
               </span>
               <h4 className="mt-1.5 text-[14px] sm:text-[15.5px] font-semibold text-neutral-950 tracking-tight leading-snug">
@@ -124,8 +124,8 @@ export const LandingCodeReview: React.FC = () => (
               Sara Code Review
             </span>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-neutral-100 px-2.5 py-0.5 text-[9.5px] font-medium text-neutral-900 border-0">
-            <Check className="h-2.5 w-2.5 text-neutral-900 stroke-[2.5]" /> Ready to merge
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-neutral-100/90 px-2.5 py-0.5 text-[9.5px] font-medium text-neutral-800 border border-neutral-200/80">
+            <Check className="h-2.5 w-2.5 text-emerald-600 stroke-[2.5]" /> Ready to merge
           </span>
         </div>
         <div className="py-2.5 space-y-2.5">
@@ -134,10 +134,10 @@ export const LandingCodeReview: React.FC = () => (
             verified.
           </p>
           <div className="space-y-1.5">
-            <div className="rounded-lg bg-neutral-50 border-0 p-2 space-y-0.5">
+            <div className="rounded-lg bg-neutral-50 border border-neutral-200/70 p-2 space-y-0.5">
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-neutral-900 text-[10px] flex items-center gap-1">
-                  <ShieldCheck className="h-3 w-3 text-neutral-900" /> Idempotency check
+                  <ShieldCheck className="h-3 w-3 text-[#2f91fd]" /> Idempotency check
                 </span>
                 <span className="text-[9px] text-neutral-400 font-mono">order_lock.ts</span>
               </div>
@@ -146,12 +146,12 @@ export const LandingCodeReview: React.FC = () => (
               </p>
             </div>
 
-            <div className="rounded-lg bg-neutral-50 border-0 p-2 space-y-0.5">
+            <div className="rounded-lg bg-neutral-50 border border-neutral-200/70 p-2 space-y-0.5">
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-neutral-900 text-[10px] flex items-center gap-1">
-                  <Check className="h-3 w-3 text-neutral-900" /> Test coverage pass
+                  <Check className="h-3 w-3 text-emerald-600" /> Test coverage pass
                 </span>
-                <span className="text-[9px] text-neutral-900 font-mono font-medium">+14 tests</span>
+                <span className="text-[9px] text-emerald-600 font-mono font-medium">+14 tests</span>
               </div>
               <p className="text-neutral-500 text-[9.5px] leading-normal">
                 Retries and double-clicks covered across classic and API checkout blocks.
@@ -160,7 +160,7 @@ export const LandingCodeReview: React.FC = () => (
           </div>
         </div>
         <div className="pt-1">
-          <div className="flex items-center justify-between rounded-full border border-neutral-200 bg-neutral-100 px-3 py-1.5 text-[10px] sm:text-[10.5px] text-neutral-600 shadow-xs">
+          <div className="flex items-center justify-between rounded-full border border-neutral-200/90 bg-[#f9f9fa] px-3 py-1.5 text-[10px] sm:text-[10.5px] text-neutral-500 shadow-xs">
             <div className="flex items-center gap-1.5 truncate">
               <span className="text-neutral-400 font-medium text-xs leading-none">+</span>
               <span className="truncate">Ask Sara about edge cases...</span>

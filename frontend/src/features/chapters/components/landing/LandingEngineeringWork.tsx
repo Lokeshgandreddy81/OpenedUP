@@ -19,7 +19,7 @@ export const LandingEngineeringWork: React.FC = () => (
     </div>
 
     <div
-      className="relative w-full lg:w-[93%] lg:ml-auto min-h-[520px] sm:min-h-0 sm:aspect-[488/312] rounded-[8px] sm:rounded-[10px] overflow-hidden select-none shadow-[0_20px_50px_rgba(0,0,0,0.12),0_6px_16px_rgba(0,0,0,0.06)]"
+      className="relative w-full lg:w-[93%] lg:ml-auto min-h-[520px] sm:min-h-0 sm:aspect-[488/312] rounded-[8px] sm:rounded-[10px] overflow-hidden select-none shadow-[0_20px_50px_rgba(47,145,253,0.25),0_6px_16px_rgba(47,145,253,0.12)]"
       style={{
         background:
           "linear-gradient(135deg, #2f91fd 0%, #3d93fe 25%, #62a2fc 60%, #8eaefd 85%, #9ebefd 100%)",
@@ -31,15 +31,11 @@ export const LandingEngineeringWork: React.FC = () => (
             <span className="text-[10.5px] sm:text-[11px] text-neutral-700 font-medium">
               Unstaged changes
             </span>
-            <span className="text-[9.5px] sm:text-[10px] font-medium text-neutral-900 font-mono">
-              +28
-            </span>
-            <span className="text-[9.5px] sm:text-[10px] font-medium text-neutral-500 font-mono">
-              -14
-            </span>
+            <span className="text-[9.5px] sm:text-[10px] font-medium text-emerald-600">+28</span>
+            <span className="text-[9.5px] sm:text-[10px] font-medium text-rose-500">-14</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <div className="flex items-center gap-1 rounded border-0 bg-neutral-100 px-1.5 py-0.5 text-[9.5px] sm:text-[10px] text-neutral-800 font-medium">
+            <div className="flex items-center gap-1 rounded border border-neutral-200 bg-neutral-50 px-1.5 py-0.5 text-[9.5px] sm:text-[10px] text-neutral-600">
               <span>&lt;&gt; Commit</span>
               <span className="text-[8.5px]">▾</span>
             </div>
@@ -61,8 +57,8 @@ export const LandingEngineeringWork: React.FC = () => (
         </div>
         <div className="border-b border-neutral-100 bg-neutral-50/70 px-3 sm:px-3.5 py-1 text-[9.5px] sm:text-[10px] text-neutral-500 flex items-center gap-1.5">
           <span>src/features/sara/renderEngine.ts</span>
-          <span className="text-neutral-900 font-mono">+28</span>
-          <span className="text-neutral-500 font-mono">-14</span>
+          <span className="text-emerald-600">+28</span>
+          <span className="text-rose-500">-14</span>
         </div>
         <div className="p-2 sm:p-2.5 font-mono space-y-0.5 select-text overflow-hidden">
           <div className="text-neutral-400">
@@ -83,101 +79,101 @@ export const LandingEngineeringWork: React.FC = () => (
             <span className="inline-block w-6">39</span>
             <span className="text-neutral-800">const logicalH = rect?.height ?? 600;</span>
           </div>
-          <div className="bg-neutral-100/90 text-neutral-700 -mx-2 sm:-mx-2.5 px-2 sm:px-2.5 py-0.5 border-l-2 border-neutral-400 space-y-0.5">
+          <div className="bg-[#fef2f2] text-[#991b1b] -mx-2 sm:-mx-2.5 px-2 sm:px-2.5 py-0.5 border-l-2 border-rose-400 space-y-0.5">
             <div>
-              <span className="inline-block w-6 text-neutral-400">40</span>
+              <span className="inline-block w-6 text-rose-400">40</span>
               <span>- const layoutCanvas = useCallback(</span>
             </div>
             <div>
-              <span className="inline-block w-6 text-neutral-400">41</span>
+              <span className="inline-block w-6 text-rose-400">41</span>
               <span>- (ctx: CanvasRenderingContext2D): void =&gt; &#123;</span>
             </div>
             <div>
-              <span className="inline-block w-6 text-neutral-400">42</span>
+              <span className="inline-block w-6 text-rose-400">42</span>
               <span>- measureCharSize(ctx);</span>
             </div>
             <div>
-              <span className="inline-block w-6 text-neutral-400">43</span>
+              <span className="inline-block w-6 text-rose-400">43</span>
               <span>- const pixelW = logicalW * dpr;</span>
             </div>
             <div>
-              <span className="inline-block w-6 text-neutral-400">44</span>
+              <span className="inline-block w-6 text-rose-400">44</span>
               <span>- const pixelH = logicalH * dpr;</span>
             </div>
             <div>
-              <span className="inline-block w-6 text-neutral-400">45</span>
+              <span className="inline-block w-6 text-rose-400">45</span>
               <span>- if (!canvasRef.current) return;</span>
             </div>
             <div>
-              <span className="inline-block w-6 text-neutral-400">46</span>
+              <span className="inline-block w-6 text-rose-400">46</span>
               <span>- canvasRef.current.width = pixelW;</span>
             </div>
             <div>
-              <span className="inline-block w-6 text-neutral-400">47</span>
+              <span className="inline-block w-6 text-rose-400">47</span>
               <span>- canvasRef.current.height = pixelH;</span>
             </div>
             <div>
-              <span className="inline-block w-6 text-neutral-400">48</span>
+              <span className="inline-block w-6 text-rose-400">48</span>
               <span>- &#125;,</span>
             </div>
             <div>
-              <span className="inline-block w-6 text-neutral-400">49</span>
+              <span className="inline-block w-6 text-rose-400">49</span>
               <span>- [logicalW, logicalH, dpr]</span>
             </div>
             <div>
-              <span className="inline-block w-6 text-neutral-400">50</span>
+              <span className="inline-block w-6 text-rose-400">50</span>
               <span>- );</span>
             </div>
           </div>
-          <div className="bg-neutral-200/60 text-neutral-950 font-medium -mx-2 sm:-mx-2.5 px-2 sm:px-2.5 py-0.5 border-l-2 border-neutral-900 space-y-0.5">
+          <div className="bg-[#f0fdf4] text-[#166534] -mx-2 sm:-mx-2.5 px-2 sm:px-2.5 py-0.5 border-l-2 border-emerald-400 space-y-0.5">
             <div>
-              <span className="inline-block w-6 text-neutral-500">40</span>
+              <span className="inline-block w-6 text-emerald-500">40</span>
               <span>+ const layoutCanvas = useCallback(</span>
             </div>
             <div>
-              <span className="inline-block w-6 text-neutral-500">41</span>
+              <span className="inline-block w-6 text-emerald-500">41</span>
               <span>
                 + (ctx: CanvasRenderingContext2D, coverScale: number): boolean =&gt; &#123;
               </span>
             </div>
             <div>
-              <span className="inline-block w-6 text-neutral-500">42</span>
+              <span className="inline-block w-6 text-emerald-500">42</span>
               <span>+ const canvasEl = canvasRef.current;</span>
             </div>
             <div>
-              <span className="inline-block w-6 text-neutral-500">43</span>
+              <span className="inline-block w-6 text-emerald-500">43</span>
               <span>+ if (!canvasEl || !containerRef.current) return false;</span>
             </div>
             <div>
-              <span className="inline-block w-6 text-neutral-500">44</span>
+              <span className="inline-block w-6 text-emerald-500">44</span>
               <span>+ const scale = Math.min(coverScale, dpr);</span>
             </div>
             <div>
-              <span className="inline-block w-6 text-neutral-500">45</span>
+              <span className="inline-block w-6 text-emerald-500">45</span>
               <span>+ canvasEl.width = Math.round(logicalW * scale);</span>
             </div>
             <div>
-              <span className="inline-block w-6 text-neutral-500">46</span>
+              <span className="inline-block w-6 text-emerald-500">46</span>
               <span>+ canvasEl.height = Math.round(logicalH * scale);</span>
             </div>
             <div>
-              <span className="inline-block w-6 text-neutral-500">47</span>
+              <span className="inline-block w-6 text-emerald-500">47</span>
               <span>+ ctx.scale(scale, scale);</span>
             </div>
             <div>
-              <span className="inline-block w-6 text-neutral-500">48</span>
+              <span className="inline-block w-6 text-emerald-500">48</span>
               <span>+ return true;</span>
             </div>
             <div>
-              <span className="inline-block w-6 text-neutral-500">49</span>
+              <span className="inline-block w-6 text-emerald-500">49</span>
               <span>+ &#125;,</span>
             </div>
             <div>
-              <span className="inline-block w-6 text-neutral-500">50</span>
+              <span className="inline-block w-6 text-emerald-500">50</span>
               <span>+ [logicalW, logicalH, dpr]</span>
             </div>
             <div>
-              <span className="inline-block w-6 text-neutral-500">51</span>
+              <span className="inline-block w-6 text-emerald-500">51</span>
               <span>+ );</span>
             </div>
           </div>

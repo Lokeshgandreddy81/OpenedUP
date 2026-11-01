@@ -9,7 +9,7 @@ interface Message {
 
 const ProjectsIcon: React.FC<{ size?: number; className?: string }> = ({
   size = 15,
-  className = "text-neutral-500 shrink-0",
+  className = "text-[#7185a4] shrink-0",
 }) => (
   <svg
     width={size}
@@ -31,35 +31,35 @@ const ProjectsIcon: React.FC<{ size?: number; className?: string }> = ({
 const navItems = [
   {
     name: "Scheduled tasks",
-    icon: <Clock size={15} strokeWidth={1.8} className="text-neutral-500 shrink-0" />,
+    icon: <Clock size={15} strokeWidth={1.8} className="text-[#7185a4] shrink-0" />,
   },
   {
     name: "New chat",
-    icon: <SquarePen size={15} strokeWidth={1.8} className="text-neutral-500 shrink-0" />,
+    icon: <SquarePen size={15} strokeWidth={1.8} className="text-[#7185a4] shrink-0" />,
   },
   {
     name: "Projects",
-    icon: <ProjectsIcon size={15} className="text-neutral-500 shrink-0" />,
+    icon: <ProjectsIcon size={15} className="text-[#7185a4] shrink-0" />,
   },
   {
     name: "Artifacts",
-    icon: <Shapes size={15} strokeWidth={1.8} className="text-neutral-500 shrink-0" />,
+    icon: <Shapes size={15} strokeWidth={1.8} className="text-[#7185a4] shrink-0" />,
   },
   {
     name: "Customize",
-    icon: <Briefcase size={15} strokeWidth={1.8} className="text-neutral-500 shrink-0" />,
+    icon: <Briefcase size={15} strokeWidth={1.8} className="text-[#7185a4] shrink-0" />,
   },
   {
     name: "Benchmarks",
-    icon: <BarChart3 size={15} strokeWidth={1.8} className="text-neutral-500 shrink-0" />,
+    icon: <BarChart3 size={15} strokeWidth={1.8} className="text-[#7185a4] shrink-0" />,
   },
   {
     name: "Chapters",
-    icon: <BookOpen size={15} strokeWidth={1.8} className="text-neutral-500 shrink-0" />,
+    icon: <BookOpen size={15} strokeWidth={1.8} className="text-[#7185a4] shrink-0" />,
   },
   {
     name: "Roadmaps",
-    icon: <GitFork size={15} strokeWidth={1.8} className="text-neutral-500 shrink-0" />,
+    icon: <GitFork size={15} strokeWidth={1.8} className="text-[#7185a4] shrink-0" />,
   },
 ];
 
@@ -151,9 +151,9 @@ export const HeroInteractiveMockup: React.FC = () => {
   };
 
   return (
-    <div className="relative w-full overflow-hidden rounded-[17px] border border-neutral-200 bg-white text-neutral-900 shadow-[0_16px_45px_rgba(0,0,0,0.08),0_2px_6px_rgba(0,0,0,0.04)] select-none">
+    <div className="relative w-full overflow-hidden rounded-[17px] border border-[rgba(208,217,232,0.95)] bg-[rgba(255,255,255,0.97)] text-[#182033] shadow-[0_16px_45px_rgba(51,68,105,0.15),0_2px_6px_rgba(35,48,75,0.08)] select-none">
       {/* macOS Title Bar */}
-      <header className="flex h-[36px] shrink-0 items-center border-b border-neutral-100 bg-white/95 px-[14px]">
+      <header className="flex h-[36px] shrink-0 items-center border-b border-[#f1f3f7] bg-[rgba(255,255,255,0.94)] px-[14px]">
         <div className="flex items-center gap-[8px]" aria-label="Window controls">
           <span className="h-[13px] w-[13px] rounded-full bg-[#ff5f57] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.13)]" />
           <span className="h-[13px] w-[13px] rounded-full bg-[#febc2e] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.13)]" />
@@ -165,12 +165,12 @@ export const HeroInteractiveMockup: React.FC = () => {
       <div className="flex h-[631px] sm:h-[698px] lg:h-[745px] w-full min-h-0 text-[13px]">
         {/* Sidebar */}
         <aside
-          className={`flex shrink-0 flex-col border-r border-neutral-200 bg-white transition-all duration-200 ${
+          className={`flex shrink-0 flex-col border-r border-[#e5eaf2] bg-white transition-all duration-200 ${
             sidebarCollapsed ? "w-[58px]" : "w-[194px]"
           }`}
         >
           {/* Back Row */}
-          <div className="flex h-[48px] items-center justify-between border-b border-neutral-200 px-[16px]">
+          <div className="flex h-[48px] items-center justify-between border-b border-[#e5eaf2] px-[16px]">
             <button
               type="button"
               onClick={() => {
@@ -179,7 +179,7 @@ export const HeroInteractiveMockup: React.FC = () => {
                 setActiveTab("New chat");
               }}
               title="Reset conversation"
-              className="flex items-center gap-[8px] bg-transparent p-0 text-[12px] text-neutral-700 hover:text-black cursor-pointer"
+              className="flex items-center gap-[8px] bg-transparent p-0 text-[12px] text-[#33435e] hover:text-black cursor-pointer"
             >
               <svg
                 width="14"
@@ -198,7 +198,7 @@ export const HeroInteractiveMockup: React.FC = () => {
               type="button"
               onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
               aria-label="Toggle sidebar"
-              className="flex items-center p-0 text-neutral-400 hover:text-neutral-900 cursor-pointer"
+              className="flex items-center p-0 text-[#7b8ca7] hover:text-[#33435e] cursor-pointer"
             >
               <svg
                 width="14"
@@ -215,7 +215,7 @@ export const HeroInteractiveMockup: React.FC = () => {
           </div>
 
           {/* Navigation */}
-          <nav className="border-b border-neutral-200 p-[7px_9px_10px] space-y-[2px]">
+          <nav className="border-b border-[#e5eaf2] p-[7px_9px_10px] space-y-[2px]">
             {navItems.map((item) => {
               const isActive = activeTab === item.name;
               return (
@@ -231,8 +231,8 @@ export const HeroInteractiveMockup: React.FC = () => {
                   }}
                   className={`flex w-full items-center gap-[9px] rounded-[6px] px-[7px] py-[5px] text-left text-[13px] transition-colors cursor-pointer ${
                     isActive
-                      ? "bg-neutral-100 text-neutral-950 font-medium"
-                      : "text-neutral-700 font-medium hover:bg-neutral-100/70 hover:text-neutral-950"
+                      ? "bg-[#edf1f8] text-[#020817] font-black"
+                      : "text-[#060d1e] font-black hover:bg-[#f3f6fa] hover:text-[#020817]"
                   }`}
                   title={item.name}
                 >
@@ -246,7 +246,7 @@ export const HeroInteractiveMockup: React.FC = () => {
           {/* Recents Section with Interactive Chat List */}
           {!sidebarCollapsed && (
             <section className="px-[9px] pt-[16px] pb-[12px] flex flex-col min-h-0 overflow-y-auto">
-              <h2 className="m-0 px-[6px] pb-[10px] text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+              <h2 className="m-0 px-[6px] pb-[10px] text-[10px] font-black tracking-[0.6px] text-[#3d5070]">
                 RECENTS
               </h2>
               <div className="flex flex-col gap-[3px]">
@@ -269,8 +269,8 @@ export const HeroInteractiveMockup: React.FC = () => {
                       }}
                       className={`w-full min-w-0 rounded-[6px] px-[8px] py-[7px] text-left text-[12px] transition-colors cursor-pointer ${
                         isCurrent
-                          ? "bg-neutral-100 text-neutral-950 font-medium"
-                          : "text-neutral-700 font-medium hover:bg-neutral-100/70 hover:text-neutral-950"
+                          ? "bg-[#edf1f8] text-[#020817] font-black"
+                          : "text-[#0f1c30] font-black hover:bg-[#f1f4f9] hover:text-[#020817]"
                       }`}
                     >
                       <span className="block truncate">{chat}</span>
@@ -282,8 +282,8 @@ export const HeroInteractiveMockup: React.FC = () => {
           )}
 
           {/* Sidebar Bottom (Guest / Account) */}
-          <div className="mt-auto flex min-h-[67px] items-center gap-[8px] border-t border-neutral-200 px-[13px] text-[11px] text-neutral-600">
-            <div className="grid h-[19px] w-[19px] shrink-0 place-items-center rounded-full bg-neutral-200 text-[10px] font-semibold text-neutral-700">
+          <div className="mt-auto flex min-h-[67px] items-center gap-[8px] border-t border-[#e5eaf2] px-[13px] text-[11px] text-[#37445a]">
+            <div className="grid h-[19px] w-[19px] shrink-0 place-items-center rounded-full bg-[#e7edf6] text-[10px] font-semibold text-[#62738d]">
               G
             </div>
             {!sidebarCollapsed && <span>Guest · Free</span>}
@@ -291,18 +291,18 @@ export const HeroInteractiveMockup: React.FC = () => {
         </aside>
 
         {/* Main Workspace */}
-        <main className="relative flex flex-1 flex-col min-w-0 min-h-0 bg-white">
+        <main className="relative flex flex-1 flex-col min-w-0 min-h-0 bg-gradient-to-br from-white via-white to-[#fdfdff]">
           {/* Topbar */}
-          <header className="flex h-[39px] shrink-0 items-center justify-between px-[17px] text-[11px] text-neutral-600 border-b border-neutral-100">
+          <header className="flex h-[39px] shrink-0 items-center justify-between px-[17px] text-[11px] text-[#4f607b] border-b border-[#f5f7fa]">
             <div className="flex items-center gap-[7px]">
               <span>Sara</span>
-              <span className="text-neutral-400">/</span>
-              <span className="text-neutral-400 truncate max-w-[220px]">
+              <span className="text-[#8795ac]">/</span>
+              <span className="text-[#8795ac] truncate max-w-[220px]">
                 {activeTab === "New chat" && activeRecent ? activeRecent : activeTab}
               </span>
             </div>
 
-            <div className="flex items-center gap-[6px] text-[10px] text-neutral-500">
+            <div className="flex items-center gap-[6px] text-[10px] text-[#71829e]">
               <svg
                 width="13"
                 height="13"
@@ -341,7 +341,7 @@ export const HeroInteractiveMockup: React.FC = () => {
                     <path d="M47 50 C32 66 15 65 3 42 C23 39 37 38 47 50Z" />
                   </g>
                 </svg>
-                <div className="text-[22px] font-medium tracking-[-0.5px] text-neutral-950 font-sans">
+                <div className="text-[22px] font-medium tracking-[-0.5px] text-[#182033] font-sans">
                   Ask Anything
                 </div>
               </div>
@@ -355,18 +355,18 @@ export const HeroInteractiveMockup: React.FC = () => {
                     key={m.id}
                     className={`max-w-[82%] px-4 py-2.5 text-[12.5px] leading-[1.6] ${
                       m.sender === "user"
-                        ? "ml-auto rounded-[16px_16px_4px_16px] bg-neutral-100 text-neutral-900 font-normal"
-                        : "mr-auto rounded-[16px_16px_16px_4px] bg-white border border-neutral-200 text-neutral-900 shadow-xs"
+                        ? "ml-auto rounded-[16px_16px_4px_16px] bg-[#f0f4fa] text-[#26354d]"
+                        : "mr-auto rounded-[16px_16px_16px_4px] bg-white border border-[#e5eaf2] text-[#182033] shadow-xs"
                     }`}
                   >
                     {m.text}
                   </div>
                 ))}
                 {isTypingReply && (
-                  <div className="mr-auto inline-flex items-center gap-1.5 rounded-[14px] bg-white border border-neutral-200 px-3 py-2 text-[11px] text-neutral-500">
-                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-neutral-400" />
-                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-neutral-400 [animation-delay:0.2s]" />
-                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-neutral-400 [animation-delay:0.4s]" />
+                  <div className="mr-auto inline-flex items-center gap-1.5 rounded-[14px] bg-white border border-[#e5eaf2] px-3 py-2 text-[11px] text-[#7c8ba5]">
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#7c9bc5]" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#7c9bc5] [animation-delay:0.2s]" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#7c9bc5] [animation-delay:0.4s]" />
                   </div>
                 )}
                 <div ref={messagesEndRef} />
@@ -378,7 +378,7 @@ export const HeroInteractiveMockup: React.FC = () => {
               {/* Form Input Container */}
               <form
                 onSubmit={handleSend}
-                className="group relative flex flex-col min-h-[96px] rounded-[21px] border border-neutral-200 bg-neutral-100/90 shadow-sm transition-all hover:border-neutral-300 focus-within:border-neutral-400 focus-within:bg-neutral-100 focus-within:shadow-md"
+                className="group relative flex flex-col min-h-[96px] rounded-[21px] border border-[#d7e2f1] bg-[rgba(255,255,255,0.96)] shadow-[0_0_0_1px_rgba(223,232,245,0.3),0_5px_16px_rgba(61,84,126,0.035)] transition-all focus-within:border-[#b5c9e5] focus-within:shadow-[0_0_0_3px_rgba(134,164,207,0.12)]"
               >
                 <textarea
                   ref={textareaRef}
@@ -388,7 +388,7 @@ export const HeroInteractiveMockup: React.FC = () => {
                   rows={1}
                   placeholder="Ask anything..."
                   aria-label="Your message"
-                  className="block w-full resize-none bg-transparent px-[20px] pt-[16px] pb-[5px] text-[13px] text-neutral-900 placeholder-neutral-400 outline-none"
+                  className="block w-full resize-none bg-transparent px-[20px] pt-[16px] pb-[5px] text-[13px] text-[#182033] placeholder-[#879bb9] outline-none"
                   style={{ height: "52px" }}
                 />
 
@@ -402,7 +402,7 @@ export const HeroInteractiveMockup: React.FC = () => {
                       );
                     }}
                     title="Attach file"
-                    className="grid h-[27px] w-[27px] shrink-0 place-items-center rounded-full text-neutral-400 hover:text-neutral-800 hover:bg-neutral-200/60 transition-colors cursor-pointer border-0"
+                    className="grid h-[27px] w-[27px] shrink-0 place-items-center rounded-full text-[#7189ad] hover:bg-[#f0f4fa] transition-colors cursor-pointer"
                   >
                     <svg
                       viewBox="0 0 24 24"
@@ -422,7 +422,7 @@ export const HeroInteractiveMockup: React.FC = () => {
                     type="button"
                     onClick={toggleModel}
                     title="Switch Model"
-                    className="flex items-center gap-[6px] text-[11.5px] font-medium text-neutral-700 hover:text-neutral-950 transition-colors cursor-pointer whitespace-nowrap border-0"
+                    className="flex items-center gap-[6px] text-[11.5px] font-semibold text-[#334155] hover:text-[#0f172a] transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <span>{availableModels[modelIndex]}</span>
                     <svg
@@ -440,7 +440,7 @@ export const HeroInteractiveMockup: React.FC = () => {
                   <button
                     type="button"
                     title="Voice input"
-                    className="grid h-[27px] w-[27px] shrink-0 place-items-center rounded-full text-neutral-400 hover:text-neutral-800 hover:bg-neutral-200/60 transition-colors cursor-pointer border-0"
+                    className="grid h-[27px] w-[27px] shrink-0 place-items-center rounded-full text-[#7189ad] hover:bg-[#f0f4fa] transition-colors cursor-pointer"
                   >
                     <svg
                       viewBox="0 0 24 24"
@@ -459,10 +459,10 @@ export const HeroInteractiveMockup: React.FC = () => {
                     type="submit"
                     aria-label="Send message"
                     disabled={!promptText.trim()}
-                    className={`grid h-[33px] w-[33px] shrink-0 place-items-center rounded-full transition-all cursor-pointer border-0 ${
+                    className={`grid h-[33px] w-[33px] shrink-0 place-items-center rounded-full transition-all cursor-pointer ${
                       promptText.trim()
-                        ? "bg-neutral-900 text-white shadow-xs hover:bg-black"
-                        : "bg-neutral-200/60 text-neutral-400 disabled:cursor-not-allowed"
+                        ? "bg-[#1c2638] text-white shadow-xs"
+                        : "bg-[#edf3fa] text-[#7d9cc3]"
                     }`}
                   >
                     <svg
@@ -478,12 +478,12 @@ export const HeroInteractiveMockup: React.FC = () => {
                 </div>
               </form>
 
-              {/* Suggestion Pills */}
-              <div className="flex flex-wrap items-center justify-center gap-x-[26px] gap-y-[10px] text-[12px] font-medium text-neutral-700">
+              {/* Suggestion Pills - Bolder text */}
+              <div className="flex flex-wrap items-center justify-center gap-x-[26px] gap-y-[10px] text-[12px] font-extrabold text-[#1e293b]">
                 <button
                   type="button"
                   onClick={() => handleSuggestion("Explain a concept")}
-                  className="inline-flex items-center gap-[5px] hover:text-black transition-colors cursor-pointer border-0"
+                  className="inline-flex items-center gap-[5px] hover:text-[#000000] transition-colors cursor-pointer"
                 >
                   Explain a concept
                   <svg
@@ -500,7 +500,7 @@ export const HeroInteractiveMockup: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleSuggestion("Help me write")}
-                  className="inline-flex items-center gap-[5px] hover:text-black transition-colors cursor-pointer border-0"
+                  className="inline-flex items-center gap-[5px] hover:text-[#000000] transition-colors cursor-pointer"
                 >
                   Help me write
                   <svg
@@ -510,14 +510,14 @@ export const HeroInteractiveMockup: React.FC = () => {
                     strokeWidth="2.5"
                     className="h-2.5 w-2.5"
                   >
-                    <path d="M7 17 17 7M8 7h9v9" />
+                    <path d="M7 17 7 17M8 7h9v9" />
                   </svg>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => handleSuggestion("Summarize a document")}
-                  className="inline-flex items-center gap-[5px] hover:text-black transition-colors cursor-pointer border-0"
+                  className="inline-flex items-center gap-[5px] hover:text-[#000000] transition-colors cursor-pointer"
                 >
                   Summarize a document
                   <svg
