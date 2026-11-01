@@ -19,7 +19,7 @@ export const FeatureIntroCard: React.FC<FeatureIntroCardProps> = ({
   title,
   subtitle,
   backgroundGradient,
-  autoDismissMs = 4500,
+  autoDismissMs = 5000,
 }) => {
   useEffect(() => {
     if (!isOpen) return;
@@ -47,34 +47,30 @@ export const FeatureIntroCard: React.FC<FeatureIntroCardProps> = ({
   return (
     <div
       role="dialog"
-      aria-modal="true"
+      aria-modal="false"
       aria-label={`${title} - ${subtitle}`}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-[2px] transition-opacity duration-300 pointer-events-auto"
-      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-end justify-end p-5 sm:p-7 pointer-events-none"
     >
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500&display=swap');
-        @keyframes introCardPopIn {
+        @keyframes introSlideIntoScreen {
           0% {
             opacity: 0;
-            transform: scale(0.92) translateY(14px);
+            transform: translateY(28px) scale(0.95);
           }
           100% {
             opacity: 1;
-            transform: scale(1) translateY(0);
+            transform: translateY(0) scale(1);
           }
         }
       `}</style>
 
-      {/* Optimized Vertical Poster Card */}
+      {/* In-Screen Non-blocking Portrait Spectacle Card */}
       <div
-        onClick={(e) => {
-          e.stopPropagation();
-          onClose();
-        }}
-        className="relative w-[320px] sm:w-[350px] aspect-[4/5] rounded-[28px] overflow-hidden shadow-[0_28px_80px_rgba(0,0,0,0.85)] isolate flex flex-col p-6 sm:p-7 select-none cursor-pointer border-0 outline-none"
+        onClick={onClose}
+        className="pointer-events-auto relative w-[285px] sm:w-[315px] aspect-[4/5] rounded-[26px] overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.75)] isolate flex flex-col p-5 sm:p-6 select-none cursor-pointer border-0 outline-none"
         style={{
-          animation: "introCardPopIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards",
+          animation: "introSlideIntoScreen 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards",
           background: backgroundGradient,
         }}
         role="button"
@@ -95,12 +91,12 @@ export const FeatureIntroCard: React.FC<FeatureIntroCardProps> = ({
         {/* Soft Vignette Overlay */}
         <div className="absolute inset-0 pointer-events-none z-0 bg-gradient-to-b from-black/10 via-transparent to-black/35" />
 
-        {/* Top Bar: Brand Logo & Subtle Close */}
+        {/* Top Bar: SARA Brand Logo & Subtle Close */}
         <div className="relative z-10 flex items-center justify-between w-full">
           <img
             src={SARA_WORDMARK_LOGO}
             alt="SARA"
-            className="h-4 sm:h-[18px] w-auto opacity-90 drop-shadow-[0_0_8px_rgba(255,255,255,0.2)] object-contain"
+            className="h-4 sm:h-[17px] w-auto opacity-90 drop-shadow-[0_0_8px_rgba(255,255,255,0.2)] object-contain"
           />
           <button
             type="button"
@@ -109,16 +105,16 @@ export const FeatureIntroCard: React.FC<FeatureIntroCardProps> = ({
               onClose();
             }}
             aria-label="Close"
-            className="w-7 h-7 rounded-full flex items-center justify-center text-white/40 hover:text-white/95 hover:bg-white/10 transition-colors cursor-pointer"
+            className="w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center text-white/40 hover:text-white/95 hover:bg-white/10 transition-colors cursor-pointer border-0"
           >
-            <X size={15} />
+            <X size={14} />
           </button>
         </div>
 
-        {/* Vertically & Horizontally Centered Content */}
-        <div className="relative z-10 flex-1 flex flex-col items-center justify-center text-center px-4">
+        {/* Centered Content: Title & Subtitle */}
+        <div className="relative z-10 flex-1 flex flex-col items-center justify-center text-center px-3">
           <h1
-            className="text-3xl sm:text-[38px] font-normal text-[#f7f9ff] tracking-[-0.035em] leading-tight"
+            className="text-2xl sm:text-[30px] font-normal text-[#f7f9ff] tracking-[-0.035em] leading-tight"
             style={{
               fontFamily: "'Outfit', 'Helvetica Neue', Arial, sans-serif",
               textShadow: "0 1px 0 rgba(255,255,255,0.25), 0 0 24px rgba(179,211,255,0.18)",

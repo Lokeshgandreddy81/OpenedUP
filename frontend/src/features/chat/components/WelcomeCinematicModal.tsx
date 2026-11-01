@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState, useCallback } from "react";
-import { X, Play, Pause, ArrowRight } from "lucide-react";
+import React, { useEffect, useRef, useCallback } from "react";
+import { X } from "lucide-react";
 
 export interface WelcomeCinematicModalProps {
   isOpen: boolean;
@@ -12,8 +12,6 @@ export const WelcomeCinematicModal: React.FC<WelcomeCinematicModalProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const animFrameIdRef = useRef<number | null>(null);
-  const [isPaused, setIsPaused] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
 
   // References for playback controls to be accessible in the render loop and events
   const playbackRef = useRef({
@@ -1554,13 +1552,11 @@ export const WelcomeCinematicModal: React.FC<WelcomeCinematicModalProps> = ({
     let ready = false;
     let lastNow = 0;
     let slow = 0;
-    let fast = 0;
 
     function setPaused(p: boolean) {
       if (p === paused) return;
       paused = p;
       playbackRef.current.paused = p;
-      setIsPaused(p);
       if (!p) {
         base = performance.now();
         offset = cur;
@@ -1572,7 +1568,6 @@ export const WelcomeCinematicModal: React.FC<WelcomeCinematicModalProps> = ({
       offset = cur;
       base = performance.now();
       if (ready) render(T0 + cur * PLAYBACK_RATE);
-      setCurrentTime(cur);
     }
 
     playbackRef.current.seek = seek;
@@ -1586,9 +1581,7 @@ export const WelcomeCinematicModal: React.FC<WelcomeCinematicModalProps> = ({
         if (dt > 0 && dt < 250) {
           if (dt > 26) {
             slow++;
-            fast = 0;
           } else {
-            fast++;
             slow = Math.max(0, slow - 1);
           }
           if (slow > 40 && QUALITY > 0) {
@@ -1598,7 +1591,6 @@ export const WelcomeCinematicModal: React.FC<WelcomeCinematicModalProps> = ({
         }
         cur = (offset + (now - base) / 1000) % LOOP;
         render(T0 + cur * PLAYBACK_RATE);
-        setCurrentTime(cur);
       }
       animFrameIdRef.current = requestAnimationFrame(frame);
     }
@@ -1644,10 +1636,10 @@ export const WelcomeCinematicModal: React.FC<WelcomeCinematicModalProps> = ({
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400&family=Manrope:wght@400;500&display=swap');
       `}</style>
 
-      {/* Main Cinematic Video Spectacle Card */}
+      {/* Main Cinematic Video Spectacle Card - Transparent borders, no badge, no enter button, no scrubber */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="group relative w-full max-w-[880px] aspect-[16/9] rounded-2xl sm:rounded-3xl overflow-hidden shadow-[0_30px_100px_rgba(0,0,0,0.9)] bg-black border border-white/10 isolate flex items-center justify-center select-none"
+        className="group relative w-full max-w-[880px] aspect-[16/9] rounded-2xl sm:rounded-3xl overflow-hidden shadow-[0_30px_100px_rgba(0,0,0,0.95)] bg-black border-0 isolate flex items-center justify-center select-none"
       >
         {/* Canvas Display */}
         <canvas
@@ -1657,69 +1649,15 @@ export const WelcomeCinematicModal: React.FC<WelcomeCinematicModalProps> = ({
           aria-label="Motion Video Welcome Animation"
         />
 
-        {/* Top Header: Brand Badge & Close Button */}
-        <div className="absolute top-3.5 sm:top-5 left-4 sm:left-6 right-4 sm:right-6 z-20 flex items-center justify-between pointer-events-none">
-          <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-black/40 backdrop-blur-md border border-white/10 text-white/70 text-xs font-medium tracking-wide">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            <span>Welcome to Sara</span>
-          </div>
-
-          <div className="flex items-center gap-2 pointer-events-auto">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium text-white/90 bg-white/10 hover:bg-white/20 border border-white/15 backdrop-blur-md transition-all active:scale-95 cursor-pointer"
-            >
-              <span>Enter Chat</span>
-              <ArrowRight size={13} />
-            </button>
-
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close"
-              className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-white/60 hover:text-white bg-black/40 hover:bg-black/70 border border-white/15 backdrop-blur-md transition-all cursor-pointer"
-            >
-              <X size={15} />
-            </button>
-          </div>
-        </div>
-
-        {/* Floating Minimal Scrubber Bar on Hover */}
-        <div
-          className="absolute left-1/2 bottom-3.5 sm:bottom-5 -translate-x-1/2 z-20 flex items-center gap-3 px-3.5 py-1.5 rounded-full bg-black/60 hover:bg-black/80 border border-white/15 backdrop-blur-md text-white/80 text-xs opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-auto w-[min(480px,calc(100%-2rem))]"
-          onClick={(e) => e.stopPropagation()}
+        {/* Minimal Transparent Floating Close Button */}
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="absolute top-3.5 sm:top-5 right-4 sm:right-6 z-20 w-8 h-8 rounded-full flex items-center justify-center text-white/50 hover:text-white bg-black/40 hover:bg-black/70 backdrop-blur-md transition-all cursor-pointer border-0"
         >
-          <button
-            type="button"
-            onClick={() => playbackRef.current.togglePlay()}
-            aria-label={isPaused ? "Play" : "Pause"}
-            className="w-6 h-6 rounded-full flex items-center justify-center text-white/80 hover:text-white transition-colors cursor-pointer"
-          >
-            {isPaused ? (
-              <Play size={12} fill="currentColor" />
-            ) : (
-              <Pause size={12} fill="currentColor" />
-            )}
-          </button>
-
-          <input
-            type="range"
-            min={0}
-            max={10}
-            step={0.01}
-            value={currentTime}
-            onChange={(e) => {
-              playbackRef.current.seek(+e.target.value);
-            }}
-            aria-label="Timeline scrubber"
-            className="flex-1 accent-indigo-400 h-1 bg-white/20 rounded-full cursor-pointer"
-          />
-
-          <span className="text-[11px] tabular-nums text-white/60 min-w-[70px] text-right">
-            {currentTime.toFixed(1)} / 10.0 s
-          </span>
-        </div>
+          <X size={15} />
+        </button>
       </div>
     </div>
   );
