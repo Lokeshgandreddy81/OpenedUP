@@ -1,7 +1,8 @@
 import React, { useState, useMemo } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { CreatorLogo } from "../ui/CreatorLogo";
-import { CAPABILITY_INDEXES } from "../data/capabilityIndexes";
+import { CAPABILITY_INDEXES, CapabilityIndexModel } from "../data/capabilityIndexes";
+import { BENCHMARK_MODELS, CREATOR_METADATA } from "../data/benchmarkModels";
 import {
   BenchmarkModelsFilterDropdown,
   BenchmarkFilterModelItem,
@@ -10,33 +11,101 @@ import { SaraLogoMark } from "../ui/SaraLogoMark";
 
 const CHART_HEIGHT = 330;
 
+const pickScore = (fallback: number, ...scores: (number | null | undefined)[]): number => {
+  for (const s of scores) {
+    if (typeof s === "number") return s;
+  }
+  return fallback;
+};
+
 export const CapabilityIndexesSection: React.FC = () => {
   const [activeId, setActiveId] = useState(CAPABILITY_INDEXES[0].id);
   const [selectedModelMap, setSelectedModelMap] = useState<Record<string, string[]>>({});
 
   const index = CAPABILITY_INDEXES.find((i) => i.id === activeId) ?? CAPABILITY_INDEXES[0];
-  const allModelIds = useMemo(() => index.models.map((m) => m.name), [index]);
-  const selectedIds = selectedModelMap[activeId] ?? allModelIds;
+  const defaultIds = useMemo(() => index.models.map((m) => m.name), [index]);
+
+  const fullDomainModels = useMemo<CapabilityIndexModel[]>(() => {
+    const curatedMap = new Map<string, CapabilityIndexModel>();
+    index.models.forEach((m) => {
+      curatedMap.set(m.name.toLowerCase().trim(), m);
+    });
+
+    const list: CapabilityIndexModel[] = [...index.models];
+
+    for (const bm of BENCHMARK_MODELS) {
+      const norm = bm.name.toLowerCase().trim();
+      if (!curatedMap.has(norm)) {
+        const q = bm.quality;
+        const fallbackScore = q?.intelligenceIndex ?? 50;
+        let score = fallbackScore;
+        if (q) {
+          switch (activeId) {
+            case "financeAndAccounting":
+              score = pickScore(
+                fallbackScore,
+                q.analystAgentAa,
+                q.gdpvalAa,
+                q.briefcaseV11
+              );
+              break;
+            case "strategyAndOps":
+              score = pickScore(fallbackScore, q.automationBenchAa, q.gdpvalAa);
+              break;
+            case "legal":
+              score = pickScore(fallbackScore, q.briefcaseV11, q.omniscienceAccuracy);
+              break;
+            case "healthcareAndMedical":
+              score = pickScore(fallbackScore, q.gpqaDiamond);
+              break;
+            case "engineering":
+              score = pickScore(
+                fallbackScore,
+                q.sweBenchVerified,
+                q.frontierCode11,
+                q.terminalBench40
+              );
+              break;
+            case "economics":
+              score = pickScore(fallbackScore, q.gdpvalAa, q.analystAgentAa);
+              break;
+            default:
+              score = fallbackScore;
+              break;
+          }
+        }
+        list.push({
+          name: bm.name,
+          creator: bm.creator,
+          color: CREATOR_METADATA[bm.creator]?.accentColor || "#64748B",
+          value: Math.round(score),
+        });
+      }
+    }
+    return list;
+  }, [index, activeId]);
+
+  const selectedIds = selectedModelMap[activeId] ?? defaultIds;
 
   const handleSelectIds = (ids: string[]) => {
     setSelectedModelMap((prev) => ({ ...prev, [activeId]: ids }));
   };
 
   const activeModels = useMemo(
-    () => index.models.filter((m) => selectedIds.includes(m.name)),
-    [index.models, selectedIds]
+    () => fullDomainModels.filter((m) => selectedIds.includes(m.name)),
+    [fullDomainModels, selectedIds]
   );
 
   const filterItems: BenchmarkFilterModelItem[] = useMemo(
     () =>
-      index.models.map((m) => ({
+      fullDomainModels.map((m) => ({
         id: m.name,
         name: m.name,
         creator: m.creator,
         color: m.color,
         badge: `${m.value}`,
       })),
-    [index.models]
+    [fullDomainModels]
   );
 
   const maxValue = activeModels.length > 0 ? Math.max(...activeModels.map((m) => m.value)) : 60;
@@ -101,8 +170,8 @@ export const CapabilityIndexesSection: React.FC = () => {
               items={filterItems}
               selectedIds={selectedIds}
               onChangeSelection={handleSelectIds}
-              totalCount={index.totalModels}
-              defaultIds={allModelIds}
+              totalCount={filterItems.length}
+              defaultIds={defaultIds}
               showProviderAction={true}
             />
           </div>

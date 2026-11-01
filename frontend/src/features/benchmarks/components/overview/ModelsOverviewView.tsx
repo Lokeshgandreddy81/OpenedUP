@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect } from "react";
 import { ChevronsUpDown, Filter, Minus, Plus, SlidersHorizontal } from "lucide-react";
 import { CreatorLogo } from "../ui/CreatorLogo";
 import { getCreatorColor } from "../ui/creatorBranding";
-import { BENCHMARK_MODELS } from "../data/benchmarkModels";
+import { BENCHMARK_MODELS, CREATOR_METADATA } from "../data/benchmarkModels";
 import { FrontierIntelligenceOverTimeChart } from "./FrontierIntelligenceOverTimeChart";
 import { CodingAgentIndexesFullChart } from "./CodingAgentIndexesFullChart";
 import { CapabilityIndexesSection } from "./CapabilityIndexesSection";
@@ -1524,28 +1524,54 @@ export const IntelligenceTaskMetricsFullChart: React.FC = () => {
 export const TokenUseFullSection: React.FC = () => {
   const CHART_HEIGHT = 290;
 
-  const [selectedIds, setSelectedIds] = useState<string[]>(() =>
-    TASK_TOKENS_MODELS.map((m) => m.name)
-  );
+  const allTaskTokenModels = useMemo<TaskTokensModelItem[]>(() => {
+    const curatedMap = new Map<string, TaskTokensModelItem>();
+    TASK_TOKENS_MODELS.forEach((m) => curatedMap.set(m.name.toLowerCase().trim(), m));
+
+    const list: TaskTokensModelItem[] = [...TASK_TOKENS_MODELS];
+
+    for (const bm of BENCHMARK_MODELS) {
+      const norm = bm.name.toLowerCase().trim();
+      if (!curatedMap.has(norm)) {
+        const cost = bm.pricing?.costPerTaskUsd || 0.1;
+        const blended = bm.pricing?.blendedPricePer1M || 1;
+        const est = Math.round((cost / blended) * 1000);
+        const totalK = Math.max(16, Math.min(180, est || 40));
+        const reasoningK = bm.isReasoningModel ? Math.round(totalK * 0.65) : 0;
+        const answerK = totalK - reasoningK;
+        list.push({
+          name: bm.name,
+          creator: bm.creator,
+          color: CREATOR_METADATA[bm.creator]?.accentColor || "#14532D",
+          totalK,
+          totalLabel: `${totalK}k`,
+          reasoningK,
+          answerK,
+        });
+      }
+    }
+    return list;
+  }, []);
+
+  const defaultIds = useMemo(() => TASK_TOKENS_MODELS.map((m) => m.name), []);
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => defaultIds);
 
   const activeModels = useMemo(
-    () => TASK_TOKENS_MODELS.filter((m) => selectedIds.includes(m.name)),
-    [selectedIds]
+    () => allTaskTokenModels.filter((m) => selectedIds.includes(m.name)),
+    [allTaskTokenModels, selectedIds]
   );
 
   const filterItems: BenchmarkFilterModelItem[] = useMemo(
     () =>
-      TASK_TOKENS_MODELS.map((m) => ({
+      allTaskTokenModels.map((m) => ({
         id: m.name,
         name: m.name,
         creator: m.creator,
         color: m.color,
         badge: `${m.totalLabel}`,
       })),
-    []
+    [allTaskTokenModels]
   );
-
-  const defaultIds = useMemo(() => TASK_TOKENS_MODELS.map((m) => m.name), []);
 
   const viewTabs: { label: string; available: boolean }[] = [
     { label: "Output Tokens per Task", available: true },
@@ -1604,7 +1630,7 @@ export const TokenUseFullSection: React.FC = () => {
               items={filterItems}
               selectedIds={selectedIds}
               onChangeSelection={setSelectedIds}
-              totalCount={BENCHMARK_MODELS.length}
+              totalCount={filterItems.length}
               defaultIds={defaultIds}
             />
           </div>
@@ -1743,28 +1769,48 @@ export const TokenUseFullSection: React.FC = () => {
 export const CostFullSection: React.FC = () => {
   const CHART_HEIGHT = 290;
 
-  const [selectedIds, setSelectedIds] = useState<string[]>(() =>
-    TASK_COST_MODELS.map((m) => m.name)
-  );
+  const allTaskCostModels = useMemo<TaskCostModelItem[]>(() => {
+    const curatedMap = new Map<string, TaskCostModelItem>();
+    TASK_COST_MODELS.forEach((m) => curatedMap.set(m.name.toLowerCase().trim(), m));
+
+    const list: TaskCostModelItem[] = [...TASK_COST_MODELS];
+
+    for (const bm of BENCHMARK_MODELS) {
+      const norm = bm.name.toLowerCase().trim();
+      if (!curatedMap.has(norm)) {
+        const total = bm.pricing?.costPerTaskUsd || 0.05;
+        list.push({
+          name: bm.name,
+          creator: bm.creator,
+          color: CREATOR_METADATA[bm.creator]?.accentColor || "#B25032",
+          totalCost: total,
+          totalLabel: `$${total.toFixed(2)}`,
+          segments: [{ value: total, label: `$${total.toFixed(2)}`, opacity: 1.0 }],
+        });
+      }
+    }
+    return list;
+  }, []);
+
+  const defaultIds = useMemo(() => TASK_COST_MODELS.map((m) => m.name), []);
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => defaultIds);
 
   const activeModels = useMemo(
-    () => TASK_COST_MODELS.filter((m) => selectedIds.includes(m.name)),
-    [selectedIds]
+    () => allTaskCostModels.filter((m) => selectedIds.includes(m.name)),
+    [allTaskCostModels, selectedIds]
   );
 
   const filterItems: BenchmarkFilterModelItem[] = useMemo(
     () =>
-      TASK_COST_MODELS.map((m) => ({
+      allTaskCostModels.map((m) => ({
         id: m.name,
         name: m.name,
         creator: m.creator,
         color: m.color,
         badge: `${m.totalLabel}`,
       })),
-    []
+    [allTaskCostModels]
   );
-
-  const defaultIds = useMemo(() => TASK_COST_MODELS.map((m) => m.name), []);
 
   const viewTabs: { label: string; available: boolean }[] = [
     { label: "Cost per Task", available: true },
@@ -1820,7 +1866,7 @@ export const CostFullSection: React.FC = () => {
               items={filterItems}
               selectedIds={selectedIds}
               onChangeSelection={setSelectedIds}
-              totalCount={BENCHMARK_MODELS.length}
+              totalCount={filterItems.length}
               defaultIds={defaultIds}
             />
           </div>
@@ -2030,28 +2076,45 @@ export const ContextWindowFullSection: React.FC = () => {
   const CHART_HEIGHT = 290;
   const maxContext = 1000000;
 
-  const [selectedIds, setSelectedIds] = useState<string[]>(() =>
-    TASK_CONTEXT_MODELS.map((m) => m.name)
-  );
+  const allTaskContextModels = useMemo<ContextWindowModelItem[]>(() => {
+    const curatedMap = new Map<string, ContextWindowModelItem>();
+    TASK_CONTEXT_MODELS.forEach((m) => curatedMap.set(m.name.toLowerCase().trim(), m));
+
+    const list: ContextWindowModelItem[] = [...TASK_CONTEXT_MODELS];
+
+    for (const bm of BENCHMARK_MODELS) {
+      const norm = bm.name.toLowerCase().trim();
+      if (!curatedMap.has(norm)) {
+        list.push({
+          name: bm.name,
+          creator: bm.creator,
+          color: CREATOR_METADATA[bm.creator]?.accentColor || "#14532D",
+          tokens: bm.contextWindowTokens,
+        });
+      }
+    }
+    return list;
+  }, []);
+
+  const defaultIds = useMemo(() => TASK_CONTEXT_MODELS.map((m) => m.name), []);
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => defaultIds);
 
   const activeModels = useMemo(
-    () => TASK_CONTEXT_MODELS.filter((m) => selectedIds.includes(m.name)),
-    [selectedIds]
+    () => allTaskContextModels.filter((m) => selectedIds.includes(m.name)),
+    [allTaskContextModels, selectedIds]
   );
 
   const filterItems: BenchmarkFilterModelItem[] = useMemo(
     () =>
-      TASK_CONTEXT_MODELS.map((m) => ({
+      allTaskContextModels.map((m) => ({
         id: m.name,
         name: m.name,
         creator: m.creator,
         color: m.color,
         badge: m.tokens >= 1000000 ? `${m.tokens / 1000000}M` : `${m.tokens / 1000}k`,
       })),
-    []
+    [allTaskContextModels]
   );
-
-  const defaultIds = useMemo(() => TASK_CONTEXT_MODELS.map((m) => m.name), []);
 
   const viewTabs: { label: string; available: boolean }[] = [
     { label: "Context Window", available: true },
@@ -2109,7 +2172,7 @@ export const ContextWindowFullSection: React.FC = () => {
               items={filterItems}
               selectedIds={selectedIds}
               onChangeSelection={setSelectedIds}
-              totalCount={BENCHMARK_MODELS.length}
+              totalCount={filterItems.length}
               defaultIds={defaultIds}
             />
           </div>
@@ -2449,18 +2512,66 @@ const smoothLinePath = (pts: { x: number; y: number }[]) => {
 export const ResponseTimeFullSection: React.FC = () => {
   const CHART_HEIGHT = 290;
 
-  const [selectedIds, setSelectedIds] = useState<string[]>(() =>
-    TASK_RESPONSE_MODELS.map((m) => m.name)
-  );
+  const allTaskResponseModels = useMemo<ResponseTimeModelItem[]>(() => {
+    const curatedMap = new Map<string, ResponseTimeModelItem>();
+    TASK_RESPONSE_MODELS.forEach((m) => curatedMap.set(m.name.toLowerCase().trim(), m));
+
+    const list: ResponseTimeModelItem[] = [...TASK_RESPONSE_MODELS];
+
+    for (const bm of BENCHMARK_MODELS) {
+      const norm = bm.name.toLowerCase().trim();
+      if (!curatedMap.has(norm)) {
+        const total = bm.performance?.endToEnd500TokensSec || 5.0;
+        const prompt = bm.performance?.ttftSeconds?.median || 0.8;
+        const reasoning = bm.performance?.reasoningDurationMedianSec || 0;
+        const output = Math.max(0.1, +(total - prompt - reasoning).toFixed(1));
+
+        list.push({
+          name: bm.name,
+          creator: bm.creator,
+          color: CREATOR_METADATA[bm.creator]?.accentColor || "#171717",
+          total: +total.toFixed(1),
+          ttft: +prompt.toFixed(1),
+          input: +output.toFixed(1),
+        });
+      }
+    }
+    return list;
+  }, []);
+
+  const allTaskPromptModels = useMemo<PromptTypeModelItem[]>(() => {
+    const curatedMap = new Map<string, PromptTypeModelItem>();
+    TASK_PROMPT_MODELS.forEach((m) => curatedMap.set(m.name.toLowerCase().trim(), m));
+
+    const list: PromptTypeModelItem[] = [...TASK_PROMPT_MODELS];
+
+    for (const bm of BENCHMARK_MODELS) {
+      const norm = bm.name.toLowerCase().trim();
+      if (!curatedMap.has(norm)) {
+        const total = bm.performance?.endToEnd500TokensSec || 5.0;
+        const segments = PROMPT_TYPE_FACTORS.map((f) => Math.round(total * f * 10) / 10);
+        list.push({
+          name: bm.name,
+          creator: bm.creator,
+          segments,
+          total: Math.round(segments.reduce((a, b) => a + b, 0) * 10) / 10,
+        });
+      }
+    }
+    return list;
+  }, []);
+
+  const defaultIds = useMemo(() => TASK_RESPONSE_MODELS.map((m) => m.name), []);
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => defaultIds);
 
   const activeResponseModels = useMemo(
-    () => TASK_RESPONSE_MODELS.filter((m) => selectedIds.includes(m.name)),
-    [selectedIds]
+    () => allTaskResponseModels.filter((m) => selectedIds.includes(m.name)),
+    [allTaskResponseModels, selectedIds]
   );
 
   const activePromptModels = useMemo(
-    () => TASK_PROMPT_MODELS.filter((m) => selectedIds.includes(m.name)),
-    [selectedIds]
+    () => allTaskPromptModels.filter((m) => selectedIds.includes(m.name)),
+    [allTaskPromptModels, selectedIds]
   );
 
   const activeOverTimeModels = useMemo(
@@ -2470,17 +2581,15 @@ export const ResponseTimeFullSection: React.FC = () => {
 
   const filterItems: BenchmarkFilterModelItem[] = useMemo(
     () =>
-      TASK_RESPONSE_MODELS.map((m) => ({
+      allTaskResponseModels.map((m) => ({
         id: m.name,
         name: m.name,
         creator: m.creator,
         color: m.color,
         badge: `${m.total.toFixed(1)}s`,
       })),
-    []
+    [allTaskResponseModels]
   );
-
-  const defaultIds = useMemo(() => TASK_RESPONSE_MODELS.map((m) => m.name), []);
 
   const maxTotal =
     activeResponseModels.length > 0 ? Math.max(...activeResponseModels.map((m) => m.total)) : 10;
@@ -2565,7 +2674,7 @@ export const ResponseTimeFullSection: React.FC = () => {
               items={filterItems}
               selectedIds={selectedIds}
               onChangeSelection={setSelectedIds}
-              totalCount={BENCHMARK_MODELS.length}
+              totalCount={filterItems.length}
               defaultIds={defaultIds}
             />
           </div>

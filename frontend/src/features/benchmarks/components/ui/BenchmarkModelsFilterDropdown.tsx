@@ -204,7 +204,7 @@ export const BenchmarkModelsFilterDropdown: React.FC<BenchmarkModelsFilterDropdo
                         onClick={handleResetDefault}
                         className="text-[11.5px] text-blue-600 hover:underline cursor-pointer font-medium"
                       >
-                        Default
+                        Default ({defaultIds.length})
                       </button>
                       <span className="text-neutral-300">·</span>
                     </>
@@ -214,7 +214,7 @@ export const BenchmarkModelsFilterDropdown: React.FC<BenchmarkModelsFilterDropdo
                     onClick={handleSelectAll}
                     className="text-[11.5px] text-blue-600 hover:underline cursor-pointer font-medium"
                   >
-                    All
+                    All ({items.length})
                   </button>
                   <span className="text-neutral-300">·</span>
                   <button
@@ -369,7 +369,7 @@ export const BenchmarkModelsFilterDropdown: React.FC<BenchmarkModelsFilterDropdo
                 className="w-full text-left px-2 py-1.5 hover:bg-neutral-50 rounded text-neutral-800 flex items-center gap-2 cursor-pointer"
               >
                 <Check size={13} className="text-neutral-400" />
-                <span>Show all {unitLabel}</span>
+                <span>Show all {items.length} {unitLabel}</span>
               </button>
               <button
                 type="button"
@@ -380,7 +380,7 @@ export const BenchmarkModelsFilterDropdown: React.FC<BenchmarkModelsFilterDropdo
                 className="w-full text-left px-2 py-1.5 hover:bg-neutral-50 rounded text-neutral-800 flex items-center gap-2 cursor-pointer"
               >
                 <ArrowUpDown size={13} className="text-neutral-400" />
-                <span>Reset to default selection</span>
+                <span>Reset to default selection ({defaultIds?.length ?? items.length})</span>
               </button>
             </div>
           )}
