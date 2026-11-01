@@ -184,7 +184,7 @@ export const ProjectWorkspaceView: React.FC<ProjectWorkspaceViewProps> = ({
         <div className="w-full max-w-[1600px] mx-auto px-5 sm:px-8 lg:px-10 pt-7 pb-10 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-8 xl:gap-10">
           {/* Left Column: Title, Subtitle, Large Input Box, Recents */}
           <div className="min-w-0 flex flex-col">
-            <p className="text-[11px] uppercase tracking-[0.12em] font-medium text-[#735e45] mb-1.5">
+            <p className="text-[11px] uppercase tracking-[0.12em] font-medium text-neutral-500 mb-1.5">
               Project workspace
             </p>
             <h1 className="text-[30px] md:text-[34px] font-serif text-neutral-900 tracking-tight font-normal leading-tight mb-1.5">

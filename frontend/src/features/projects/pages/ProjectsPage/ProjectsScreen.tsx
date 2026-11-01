@@ -876,31 +876,31 @@ export const ProjectsScreen: React.FC<{
             {/* Search Toggle / Input */}
             <div className="relative flex items-center">
               {isSearchOpen ? (
-                <div className="flex items-center gap-2 bg-white rounded-xl px-3 py-1.5 border border-neutral-200/90 transition-all duration-150 animate-in fade-in zoom-in-95 shadow-sm">
-                  <Search size={14} className="text-neutral-400 shrink-0" />
+                <div className="flex items-center gap-2 bg-neutral-100 rounded-full px-3 py-1 border-0 transition-colors animate-in fade-in zoom-in-95">
+                  <Search size={13} className="text-neutral-400 shrink-0" />
                   <input
                     ref={searchInputRef}
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search projects..."
-                    className="bg-transparent text-[13px] text-neutral-900 placeholder-neutral-400 outline-none w-36 md:w-56"
+                    className="bg-transparent text-[11px] text-neutral-900 placeholder-neutral-400 outline-none w-36 md:w-56"
                   />
                   {searchQuery ? (
                     <button
                       type="button"
                       onClick={() => setSearchQuery("")}
                       aria-label="Clear project search"
-                      className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/10"
+                      className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-neutral-400 transition-colors hover:bg-neutral-200/60 hover:text-neutral-700"
                     >
-                      <X size={13} />
+                      <X size={12} />
                     </button>
                   ) : (
                     <button
                       type="button"
                       onClick={() => setIsSearchOpen(false)}
                       aria-label="Close project search"
-                      className="cursor-pointer rounded-md px-1.5 py-0.5 text-[11px] font-medium text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/10"
+                      className="cursor-pointer rounded-full px-1.5 py-0.5 text-[10px] font-medium text-neutral-400 transition-colors hover:bg-neutral-200/60 hover:text-neutral-700"
                     >
                       esc
                     </button>
@@ -912,9 +912,9 @@ export const ProjectsScreen: React.FC<{
                   onClick={() => setIsSearchOpen(true)}
                   title="Search projects (⌘K)"
                   aria-label="Search projects"
-                  className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/10"
+                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-neutral-100 text-neutral-600 transition-colors hover:bg-neutral-200/60 hover:text-neutral-900 border-0"
                 >
-                  <Search size={16} strokeWidth={1.75} />
+                  <Search size={14} strokeWidth={1.75} />
                 </button>
               )}
             </div>
@@ -928,13 +928,14 @@ export const ProjectsScreen: React.FC<{
                 aria-label="Sort projects"
                 aria-expanded={isSortMenuOpen}
                 aria-controls="project-sort-options"
-                className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/10 ${
+                className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[11px] font-medium transition-colors cursor-pointer border-0 ${
                   isSortMenuOpen
-                    ? "bg-neutral-100 text-neutral-900"
-                    : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
+                    ? "bg-neutral-900 text-white"
+                    : "bg-neutral-100 text-neutral-700 hover:text-neutral-900 hover:bg-neutral-200/60"
                 }`}
               >
-                <ArrowUpDown size={15} strokeWidth={1.75} />
+                <span>Sort</span>
+                <ArrowUpDown size={12} strokeWidth={1.75} />
               </button>
 
               {/* Sort Popover Dropdown */}
@@ -943,9 +944,9 @@ export const ProjectsScreen: React.FC<{
                   id="project-sort-options"
                   role="group"
                   aria-label="Sort projects by"
-                  className="absolute right-0 top-full z-50 mt-2 w-52 rounded-2xl border border-neutral-200 bg-white py-1.5 text-[13px] shadow-[0_14px_36px_rgba(15,23,42,0.12)] animate-in fade-in duration-100"
+                  className="absolute right-0 top-full z-50 mt-2 w-48 rounded-xl border-0 bg-white p-1 text-[11px] shadow-[0_14px_36px_rgba(15,23,42,0.12)] animate-in fade-in duration-100"
                 >
-                  <div className="px-3 py-1 text-[11px] font-medium text-neutral-400 uppercase tracking-wider">
+                  <div className="px-2.5 py-1 text-[10px] font-medium text-neutral-400 uppercase tracking-wider">
                     Sort by
                   </div>
                   <button
@@ -955,10 +956,10 @@ export const ProjectsScreen: React.FC<{
                       setSortBy("updated");
                       setIsSortMenuOpen(false);
                     }}
-                    className="flex w-full cursor-pointer items-center justify-between px-3 py-2 text-left text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-950 focus-visible:outline-none focus-visible:bg-neutral-50"
+                    className="flex w-full cursor-pointer items-center justify-between px-2.5 py-1.5 rounded-lg text-left text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-950 border-0"
                   >
                     <span>Recently updated</span>
-                    {sortBy === "updated" && <Check size={14} className="text-neutral-900" />}
+                    {sortBy === "updated" && <Check size={12} className="text-neutral-900" />}
                   </button>
                   <button
                     type="button"
@@ -967,10 +968,10 @@ export const ProjectsScreen: React.FC<{
                       setSortBy("created");
                       setIsSortMenuOpen(false);
                     }}
-                    className="flex w-full cursor-pointer items-center justify-between px-3 py-2 text-left text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-950 focus-visible:outline-none focus-visible:bg-neutral-50"
+                    className="flex w-full cursor-pointer items-center justify-between px-2.5 py-1.5 rounded-lg text-left text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-950 border-0"
                   >
                     <span>Date created</span>
-                    {sortBy === "created" && <Check size={14} className="text-neutral-900" />}
+                    {sortBy === "created" && <Check size={12} className="text-neutral-900" />}
                   </button>
                   <button
                     type="button"
@@ -979,10 +980,10 @@ export const ProjectsScreen: React.FC<{
                       setSortBy("name");
                       setIsSortMenuOpen(false);
                     }}
-                    className="flex w-full cursor-pointer items-center justify-between px-3 py-2 text-left text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-950 focus-visible:outline-none focus-visible:bg-neutral-50"
+                    className="flex w-full cursor-pointer items-center justify-between px-2.5 py-1.5 rounded-lg text-left text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-950 border-0"
                   >
                     <span>Name (A to Z)</span>
-                    {sortBy === "name" && <Check size={14} className="text-neutral-900" />}
+                    {sortBy === "name" && <Check size={12} className="text-neutral-900" />}
                   </button>
                 </div>
               )}
@@ -994,7 +995,7 @@ export const ProjectsScreen: React.FC<{
               onClick={handleOpenCreateModal}
               title="Create new project"
               aria-label="New project"
-              className="inline-flex h-9 sm:h-10 items-center justify-center rounded-xl bg-neutral-950 px-4 text-[13px] font-medium text-white transition-colors duration-150 hover:bg-neutral-800 cursor-pointer shadow-xs shrink-0"
+              className="inline-flex h-8 items-center justify-center rounded-full bg-neutral-900 px-3.5 text-[11px] font-medium text-white hover:bg-neutral-800 transition-colors cursor-pointer border-0 shrink-0"
             >
               New project
             </button>
@@ -1003,6 +1004,23 @@ export const ProjectsScreen: React.FC<{
 
         {/* ── Main Body Canvas ── */}
         <main className="flex-1 w-full flex flex-col pb-12">
+          {projects.length > 0 && (
+            <div className="w-full flex items-center justify-between gap-2 pt-4 pb-1">
+              <span className="text-[11px] text-neutral-500 whitespace-nowrap">
+                Showing {filteredProjects.length} of {projects.length}{" "}
+                {projects.length === 1 ? "project" : "projects"}
+              </span>
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  className="px-2.5 py-1 rounded-full text-[11px] font-medium text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0"
+                >
+                  Reset search
+                </button>
+              )}
+            </div>
+          )}
           {projects.length === 0 ? (
             /* Empty state */
             <div className="flex flex-col items-center justify-center text-center max-w-md mx-auto select-none animate-in fade-in duration-200 my-auto py-16">
@@ -1032,7 +1050,7 @@ export const ProjectsScreen: React.FC<{
               <button
                 type="button"
                 onClick={handleOpenCreateModal}
-                className="mt-4 px-4 py-2 rounded-xl bg-neutral-950 text-white hover:bg-neutral-800 text-[13px] font-medium shadow-sm transition-all duration-150 cursor-pointer active:scale-98"
+                className="mt-4 px-4 py-1.5 rounded-full bg-neutral-900 text-white hover:bg-neutral-800 text-[11px] font-medium transition-colors cursor-pointer border-0"
               >
                 New project
               </button>
@@ -1048,7 +1066,7 @@ export const ProjectsScreen: React.FC<{
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="px-3.5 py-1.5 rounded-lg border border-neutral-200 text-neutral-700 hover:bg-neutral-50 text-xs font-medium cursor-pointer"
+                className="px-3.5 py-1.5 rounded-full bg-neutral-900 text-white hover:bg-neutral-800 text-[11px] font-medium transition-colors cursor-pointer border-0"
               >
                 Clear search
               </button>
@@ -1113,7 +1131,7 @@ export const ProjectsScreen: React.FC<{
                             {cardMenuOpenId === project.id && (
                               <div
                                 onClick={(e) => e.stopPropagation()}
-                                className="absolute right-0 top-full z-30 mt-1 w-40 rounded-xl border border-neutral-200 bg-white py-1.5 text-xs shadow-[0_12px_28px_rgba(0,0,0,0.08)] animate-in fade-in duration-100"
+                                className="absolute right-0 top-full z-30 mt-1 w-40 rounded-xl border-0 bg-white p-1 text-xs shadow-[0_12px_28px_rgba(0,0,0,0.08)] animate-in fade-in duration-100"
                               >
                                 <button
                                   type="button"
