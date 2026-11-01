@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { ChevronsUpDown, Filter, Minus, Plus, SlidersHorizontal } from "lucide-react";
 import { CreatorLogo } from "../ui/CreatorLogo";
 import { getCreatorColor } from "../ui/creatorBranding";
@@ -11,6 +11,11 @@ import {
   BenchmarkFilterModelItem,
 } from "../ui/BenchmarkModelsFilterDropdown";
 import { SaraLogoMark } from "../ui/SaraLogoMark";
+import {
+  IMAGE_MODELS_DATA,
+  VIDEO_MODELS_DATA,
+  SPEECH_MODELS_DATA,
+} from "../data/multimodalModelsData";
 
 // ─── Data Types ──────────────────────────────────────────────────────────────
 
@@ -3122,8 +3127,41 @@ const CREATOR_FILTER_OPTIONS = [
   { id: "meta", label: "Meta" },
 ] as const;
 
+export type OverviewTabId = "language" | "image" | "video" | "transcribe";
+
+const OVERVIEW_MODALITY_TABS: { id: OverviewTabId; label: string }[] = [
+  { id: "language", label: "Language Models" },
+  { id: "image", label: "Image" },
+  { id: "video", label: "Video" },
+  { id: "transcribe", label: "Transcribe & Speech" },
+];
+
+function getInitialModality(): OverviewTabId {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const m = params.get("modality") as OverviewTabId;
+    if (m && ["language", "image", "video", "transcribe"].includes(m)) {
+      return m;
+    }
+  } catch {}
+  return "language";
+}
+
 export const ModelsOverviewView: React.FC = () => {
+  const [activeModality, setActiveModality] = useState<OverviewTabId>(getInitialModality);
   const [creatorFilter, setCreatorFilter] = useState<string>("all");
+
+  useEffect(() => {
+    try {
+      const url = new URL(window.location.href);
+      if (activeModality === "language") {
+        url.searchParams.delete("modality");
+      } else {
+        url.searchParams.set("modality", activeModality);
+      }
+      window.history.replaceState({}, "", url.toString());
+    } catch {}
+  }, [activeModality]);
 
   const filterConfig = (config: MetricCardConfig): MetricCardConfig => {
     if (creatorFilter === "all") return config;
@@ -3141,11 +3179,76 @@ export const ModelsOverviewView: React.FC = () => {
   const filteredSpeed = useMemo(() => filterConfig(LANGUAGE_MODELS_DATA.speed), [creatorFilter]);
   const filteredCost = useMemo(() => filterConfig(LANGUAGE_MODELS_DATA.cost), [creatorFilter]);
 
+  // Image Models
+  const filteredTextToImage = useMemo(
+    () => filterConfig(IMAGE_MODELS_DATA.textToImage),
+    [creatorFilter]
+  );
+  const filteredTextToImageCost = useMemo(
+    () => filterConfig(IMAGE_MODELS_DATA.textToImageCost),
+    [creatorFilter]
+  );
+  const filteredImageEditing = useMemo(
+    () => filterConfig(IMAGE_MODELS_DATA.imageEditing),
+    [creatorFilter]
+  );
+
+  // Video Models
+  const filteredTextToVideo = useMemo(
+    () => filterConfig(VIDEO_MODELS_DATA.textToVideo),
+    [creatorFilter]
+  );
+  const filteredImageToVideo = useMemo(
+    () => filterConfig(VIDEO_MODELS_DATA.imageToVideo),
+    [creatorFilter]
+  );
+  const filteredVideoEditing = useMemo(
+    () => filterConfig(VIDEO_MODELS_DATA.videoEditing),
+    [creatorFilter]
+  );
+
+  // Speech / Transcribe Models
+  const filteredSpeechToText = useMemo(
+    () => filterConfig(SPEECH_MODELS_DATA.speechToText),
+    [creatorFilter]
+  );
+  const filteredTextToSpeech = useMemo(
+    () => filterConfig(SPEECH_MODELS_DATA.textToSpeech),
+    [creatorFilter]
+  );
+  const filteredSpeechToSpeech = useMemo(
+    () => filterConfig(SPEECH_MODELS_DATA.speechToSpeech),
+    [creatorFilter]
+  );
+
   return (
     <div className="flex flex-col items-center gap-10 w-full max-w-[1560px] mx-auto pb-16 animate-in fade-in duration-150 px-2 sm:px-6">
+      {/* Top Segmented Modality Selector (Language, Image, Video, Transcribe & Speech) */}
+      <div className="flex justify-center w-full pt-1 pb-1">
+        <div className="inline-flex items-center gap-1 bg-neutral-100 p-0.5 rounded-full select-none border-0 overflow-x-auto max-w-full">
+          {OVERVIEW_MODALITY_TABS.map((tab) => {
+            const isActive = activeModality === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveModality(tab.id)}
+                className={`px-3.5 py-1 rounded-full text-[11px] font-medium transition-colors duration-150 cursor-pointer border-0 select-none ${
+                  isActive
+                    ? "bg-neutral-900 text-white shadow-xs"
+                    : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Creator Filter Strip */}
-      <div className="w-full flex items-center justify-between flex-wrap gap-2 pt-2">
-        <div className="inline-flex items-center gap-1 bg-neutral-100 p-0.5 rounded-full select-none border-0">
+      <div className="w-full flex items-center justify-between flex-wrap gap-2">
+        <div className="inline-flex items-center gap-1 bg-neutral-100 p-0.5 rounded-full select-none border-0 overflow-x-auto max-w-full">
           {CREATOR_FILTER_OPTIONS.map((opt) => {
             const isActive = creatorFilter === opt.id;
             return (
@@ -3177,87 +3280,160 @@ export const ModelsOverviewView: React.FC = () => {
 
       {/* Alternating Staggered Layout (+10% width): Left 55% -> Right 55% -> Left 55% */}
       <div className="w-full flex flex-col gap-16">
-        {/* 1. Intelligence: 55% width on the left */}
-        <div className="w-full lg:w-[55%] self-start pr-0 lg:pr-6">
-          <BenchmarkBarCard config={filteredIntelligence} align="left" />
-        </div>
+        {activeModality === "language" && (
+          <>
+            {/* 1. Intelligence: 55% width on the left */}
+            <div className="w-full lg:w-[55%] self-start pr-0 lg:pr-6">
+              <BenchmarkBarCard config={filteredIntelligence} align="left" />
+            </div>
 
-        <div className="w-full border-b border-transparent" />
+            <div className="w-full border-b border-transparent" />
 
-        {/* 2. Speed: 55% width on the right */}
-        <div className="w-full lg:w-[55%] self-end pl-0 lg:pl-6">
-          <BenchmarkBarCard config={filteredSpeed} align="right" />
-        </div>
+            {/* 2. Speed: 55% width on the right */}
+            <div className="w-full lg:w-[55%] self-end pl-0 lg:pl-6">
+              <BenchmarkBarCard config={filteredSpeed} align="right" />
+            </div>
 
-        <div className="w-full border-b border-transparent" />
+            <div className="w-full border-b border-transparent" />
 
-        {/* 3. Cost per Task: 55% width concurrent back on the left */}
-        <div className="w-full lg:w-[55%] self-start pr-0 lg:pr-6">
-          <BenchmarkBarCard config={filteredCost} align="left" />
-        </div>
+            {/* 3. Cost per Task: 55% width concurrent back on the left */}
+            <div className="w-full lg:w-[55%] self-start pr-0 lg:pr-6">
+              <BenchmarkBarCard config={filteredCost} align="left" />
+            </div>
 
-        <div className="w-full border-b border-transparent" />
+            <div className="w-full border-b border-transparent" />
 
-        {/* 4. Sara Analysis Intelligence Index */}
-        <div className="w-full max-w-[1560px] mx-auto flex justify-center">
-          <IntelligenceIndexFullChart />
-        </div>
+            {/* 4. Sara Analysis Intelligence Index */}
+            <div className="w-full max-w-[1560px] mx-auto flex justify-center">
+              <IntelligenceIndexFullChart />
+            </div>
 
-        <div className="w-full border-b border-transparent" />
+            <div className="w-full border-b border-transparent" />
 
-        {/* 5. Task Metrics for the Intelligence Index: Down after intelligence */}
-        <div className="w-full max-w-[1560px] mx-auto flex justify-center">
-          <IntelligenceTaskMetricsFullChart />
-        </div>
+            {/* 5. Task Metrics for the Intelligence Index: Down after intelligence */}
+            <div className="w-full max-w-[1560px] mx-auto flex justify-center">
+              <IntelligenceTaskMetricsFullChart />
+            </div>
 
-        <div className="w-full border-b border-transparent my-6" />
+            <div className="w-full border-b border-transparent my-6" />
 
-        {/* 6. Frontier Language Model Intelligence, Over Time */}
-        <div className="w-full max-w-[1560px] mx-auto flex justify-center">
-          <FrontierIntelligenceOverTimeChart />
-        </div>
+            {/* 6. Frontier Language Model Intelligence, Over Time */}
+            <div className="w-full max-w-[1560px] mx-auto flex justify-center">
+              <FrontierIntelligenceOverTimeChart />
+            </div>
 
-        <div className="w-full border-b border-transparent my-6" />
+            <div className="w-full border-b border-transparent my-6" />
 
-        {/* 7. Sara Analysis Coding Agent Indexes */}
-        <div className="w-full max-w-[1560px] mx-auto flex justify-center">
-          <CodingAgentIndexesFullChart />
-        </div>
+            {/* 7. Sara Analysis Coding Agent Indexes */}
+            <div className="w-full max-w-[1560px] mx-auto flex justify-center">
+              <CodingAgentIndexesFullChart />
+            </div>
 
-        <div className="w-full border-b border-transparent my-6" />
+            <div className="w-full border-b border-transparent my-6" />
 
-        {/* 8. Capability Indexes (Finance & Accounting, Strategy & Ops, Legal, Healthcare & Medical, Engineering, Economics) */}
-        <div className="w-full">
-          <CapabilityIndexesSection />
-        </div>
+            {/* 8. Capability Indexes (Finance & Accounting, Strategy & Ops, Legal, Healthcare & Medical, Engineering, Economics) */}
+            <div className="w-full">
+              <CapabilityIndexesSection />
+            </div>
 
-        <div className="w-full border-b border-transparent my-6" />
+            <div className="w-full border-b border-transparent my-6" />
 
-        {/* 9. Token Use */}
-        <div className="w-full">
-          <TokenUseFullSection />
-        </div>
+            {/* 9. Token Use */}
+            <div className="w-full">
+              <TokenUseFullSection />
+            </div>
 
-        <div className="w-full border-b border-transparent my-6" />
+            <div className="w-full border-b border-transparent my-6" />
 
-        {/* 10. Cost */}
-        <div className="w-full">
-          <CostFullSection />
-        </div>
+            {/* 10. Cost */}
+            <div className="w-full">
+              <CostFullSection />
+            </div>
 
-        <div className="w-full border-b border-transparent my-6" />
+            <div className="w-full border-b border-transparent my-6" />
 
-        {/* 11. Context Window */}
-        <div className="w-full">
-          <ContextWindowFullSection />
-        </div>
+            {/* 11. Context Window */}
+            <div className="w-full">
+              <ContextWindowFullSection />
+            </div>
 
-        <div className="w-full border-b border-transparent my-6" />
+            <div className="w-full border-b border-transparent my-6" />
 
-        {/* 12. End-to-End Response Time */}
-        <div className="w-full">
-          <ResponseTimeFullSection />
-        </div>
+            {/* 12. End-to-End Response Time */}
+            <div className="w-full">
+              <ResponseTimeFullSection />
+            </div>
+          </>
+        )}
+
+        {activeModality === "image" && (
+          <>
+            {/* 1. Text to Image: 55% width on the left */}
+            <div className="w-full lg:w-[55%] self-start pr-0 lg:pr-6">
+              <BenchmarkBarCard config={filteredTextToImage} align="left" />
+            </div>
+
+            <div className="w-full border-b border-transparent" />
+
+            {/* 2. Text to Image Cost: 55% width on the right */}
+            <div className="w-full lg:w-[55%] self-end pl-0 lg:pl-6">
+              <BenchmarkBarCard config={filteredTextToImageCost} align="right" />
+            </div>
+
+            <div className="w-full border-b border-transparent" />
+
+            {/* 3. Image Editing: 55% width back on the left */}
+            <div className="w-full lg:w-[55%] self-start pr-0 lg:pr-6">
+              <BenchmarkBarCard config={filteredImageEditing} align="left" />
+            </div>
+          </>
+        )}
+
+        {activeModality === "video" && (
+          <>
+            {/* 1. Text to Video: 55% width on the left */}
+            <div className="w-full lg:w-[55%] self-start pr-0 lg:pr-6">
+              <BenchmarkBarCard config={filteredTextToVideo} align="left" />
+            </div>
+
+            <div className="w-full border-b border-transparent" />
+
+            {/* 2. Image to Video: 55% width on the right */}
+            <div className="w-full lg:w-[55%] self-end pl-0 lg:pl-6">
+              <BenchmarkBarCard config={filteredImageToVideo} align="right" />
+            </div>
+
+            <div className="w-full border-b border-transparent" />
+
+            {/* 3. Video Editing: 55% width back on the left */}
+            <div className="w-full lg:w-[55%] self-start pr-0 lg:pr-6">
+              <BenchmarkBarCard config={filteredVideoEditing} align="left" />
+            </div>
+          </>
+        )}
+
+        {activeModality === "transcribe" && (
+          <>
+            {/* 1. Speech to Text (Transcribe): 55% width on the left */}
+            <div className="w-full lg:w-[55%] self-start pr-0 lg:pr-6">
+              <BenchmarkBarCard config={filteredSpeechToText} align="left" />
+            </div>
+
+            <div className="w-full border-b border-transparent" />
+
+            {/* 2. Text to Speech: 55% width on the right */}
+            <div className="w-full lg:w-[55%] self-end pl-0 lg:pl-6">
+              <BenchmarkBarCard config={filteredTextToSpeech} align="right" />
+            </div>
+
+            <div className="w-full border-b border-transparent" />
+
+            {/* 3. Speech to Speech: 55% width back on the left */}
+            <div className="w-full lg:w-[55%] self-start pr-0 lg:pr-6">
+              <BenchmarkBarCard config={filteredSpeechToSpeech} align="left" />
+            </div>
+          </>
+        )}
       </div>
 
       <ModelsOverviewFaq />
