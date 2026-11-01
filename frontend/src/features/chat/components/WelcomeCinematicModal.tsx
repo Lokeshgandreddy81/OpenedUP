@@ -555,10 +555,12 @@ export const WelcomeCinematicModal: React.FC<WelcomeCinematicModalProps> = ({
 
       const nameIn = sstep(11.78, 12.04, t);
       if (nameIn > 0 && saraName.complete && saraName.naturalWidth) {
-        const iw = 184;
+        // Keep the wordmark readable after the 1920px animation canvas is
+        // scaled down to the modal's display width.
+        const iw = 260;
         const ih = (iw * saraName.naturalHeight) / saraName.naturalWidth;
         g.globalAlpha = reveal * nameIn;
-        g.drawImage(saraName, W * 0.095 + 42, H * 0.09 - ih / 2, iw, ih);
+        g.drawImage(saraName, W * 0.095 + 70, H * 0.09 - ih / 2, iw, ih);
       }
 
       const titleIn = sstep(11.95, 12.62, t);
