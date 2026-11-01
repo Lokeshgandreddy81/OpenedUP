@@ -21,7 +21,6 @@ import { useProviderKeys } from "../services/keyStore";
 import { useChatAuth } from "../../../app/auth/useChatAuth";
 
 import { CustomizeSkillsTab } from "../../skills";
-import { CustomizePluginsTab } from "../../plugins";
 import { CustomizeIntroModal } from "../components/CustomizeIntroModal";
 import { useFeatureIntroModal } from "../../../app/hooks/useFeatureIntroModal";
 
@@ -387,14 +386,16 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
                 ? "AI Providers & BYOK"
                 : activeCategory === "Skills"
                   ? "Skills"
-                  : "Customize"}
+                  : activeCategory}
             </h1>
             <p className="mt-1 text-[13px] text-neutral-500 line-clamp-2 sm:line-clamp-none">
               {activeCategory === "Providers"
                 ? "Bring your own API keys for frontier reasoning, coding, and multimodal intelligence."
                 : activeCategory === "Skills"
                   ? "Extend model capabilities with specialized tools, workflows, and domain intelligence."
-                  : "Configure and extend your workspace."}
+                  : activeCategory === "Plugins"
+                    ? "Extend your chat and workspace workflows with modular extensions."
+                    : "Connect external tools, integrations, and services."}
             </p>
           </div>
         </div>
@@ -448,58 +449,54 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
               )}
             </div>
 
-            {/* Vertical separator */}
-            <div className="w-[1px] h-4 bg-neutral-200 mx-1 sm:mx-3 shrink-0 hidden sm:block" />
-
             {/* Sub-tab segmented control: Yours | Discover */}
-            <div
-              className="bg-neutral-100 p-0.5 rounded-full inline-flex items-center border-0"
-              role="tablist"
-              aria-label="Provider views"
-            >
-              {(["Yours", "Discover"] as CustomizeSubTab[]).map((tab) => {
-                const isActive = subTab === tab;
-                const countBadge =
-                  activeCategory === "Skills"
-                    ? tab === "Yours"
-                      ? skillsCount
-                      : directoryCount
-                    : activeCategory === "Plugins"
-                      ? tab === "Yours"
-                        ? pluginsInstalledCount
-                        : pluginsTotalCount
-                      : activeCategory === "Providers"
+            {(activeCategory === "Skills" || activeCategory === "Providers") && (
+              <>
+                <div className="w-[1px] h-4 bg-neutral-200 mx-1 sm:mx-3 shrink-0 hidden sm:block" />
+                <div
+                  className="bg-neutral-100 p-0.5 rounded-full inline-flex items-center border-0"
+                  role="tablist"
+                  aria-label="Provider views"
+                >
+                  {(["Yours", "Discover"] as CustomizeSubTab[]).map((tab) => {
+                    const isActive = subTab === tab;
+                    const countBadge =
+                      activeCategory === "Skills"
                         ? tab === "Yours"
+                          ? skillsCount
+                          : directoryCount
+                        : tab === "Yours"
                           ? connectedCount
-                          : 8
-                        : 0;
-                return (
-                  <button
-                    key={tab}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    onClick={() => setSubTab(tab)}
-                    className={`text-[11px] transition-colors cursor-pointer flex items-center gap-1.5 border-0 px-3 py-1 rounded-full ${
-                      isActive
-                        ? "bg-neutral-900 text-white font-medium"
-                        : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60 font-normal"
-                    }`}
-                  >
-                    <span>{tab}</span>
-                    <span
-                      className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-                        isActive
-                          ? "bg-white/20 text-white"
-                          : "bg-neutral-200 text-neutral-700 font-medium"
-                      }`}
-                    >
-                      {countBadge}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+                          : 8;
+                    return (
+                      <button
+                        key={tab}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        onClick={() => setSubTab(tab)}
+                        className={`text-[11px] transition-colors cursor-pointer flex items-center gap-1.5 border-0 px-3 py-1 rounded-full ${
+                          isActive
+                            ? "bg-neutral-900 text-white font-medium"
+                            : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60 font-normal"
+                        }`}
+                      >
+                        <span>{tab}</span>
+                        <span
+                          className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+                            isActive
+                              ? "bg-white/20 text-white"
+                              : "bg-neutral-200 text-neutral-700 font-medium"
+                          }`}
+                        >
+                          {countBadge}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
           </div>
 
           {/* Right: Search, Filter icon, + Add button */}
@@ -1371,20 +1368,10 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
             onSortByChange={setSkillSortBy}
             onCategoriesLoaded={setSkillCategories}
           />
-        ) : activeCategory === "Plugins" ? (
-          <CustomizePluginsTab
-            searchQuery={searchQuery}
-            onResetSearch={() => setSearchQuery("")}
-            subTab={subTab}
-            onPluginsCountChange={(installed, total) => {
-              setPluginsInstalledCount(installed);
-              setPluginsTotalCount(total);
-            }}
-          />
         ) : (
           <div className="mt-7 flex min-h-[300px] flex-col items-center justify-center rounded-3xl bg-neutral-50/60 p-10 text-center border-0">
             <h2 className="text-[17px] font-semibold text-neutral-900">
-              {activeCategory} aren’t available yet
+              {activeCategory} are not available yet
             </h2>
             <p className="mt-2 max-w-md text-[13px] leading-relaxed text-neutral-500">
               This workspace doesn’t have any {activeCategory.toLowerCase()} to configure yet.
