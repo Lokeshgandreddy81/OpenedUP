@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useState } from "react";
 import { ArrowLeft, ArrowUpRight, Search, Star } from "lucide-react";
 import { RoadmapPage } from "./RoadmapPage";
 import { getRoadmapPageById } from "../pages/catalog/index";
@@ -15,6 +15,8 @@ interface CatalogRoadmap {
   isNew?: boolean;
   isStarred?: boolean;
 }
+
+type CatalogCategory = "all" | "roles" | "skills" | "best-practices";
 
 const ROLE_ROADMAPS: CatalogRoadmap[] = [
   { id: "frontend", title: "Frontend" },
@@ -130,8 +132,46 @@ const ROADMAP_GRID_CLASS =
 
 export const RoadmapExplorer: React.FC<RoadmapExplorerProps> = ({ onBack, isEmbedded = false }) => {
   const [query, setQuery] = useState("");
-  const [selectedRoadmap, setSelectedRoadmap] = useState<CatalogRoadmap | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<CatalogCategory>("all");
+  const [selectedRoadmap, setSelectedRoadmap] = useState<CatalogRoadmap | null>(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const initialId = params.get("roadmap");
+      if (initialId) {
+        return ALL_ROADMAPS.find((entry) => entry.id === initialId) ?? null;
+      }
+    }
+    return null;
+  });
   const totalRoadmaps = ALL_ROADMAPS.length;
+
+  const selectRoadmapAndSyncUrl = useCallback((roadmap: CatalogRoadmap | null) => {
+    setSelectedRoadmap(roadmap);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (roadmap) {
+        url.searchParams.set("roadmap", roadmap.id);
+      } else {
+        url.searchParams.delete("roadmap");
+      }
+      window.history.replaceState(null, "", url.toString());
+    }
+  }, []);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const params = new URLSearchParams(window.location.search);
+      const roadmapId = params.get("roadmap");
+      if (roadmapId) {
+        const found = ALL_ROADMAPS.find((entry) => entry.id === roadmapId);
+        setSelectedRoadmap(found ?? null);
+      } else {
+        setSelectedRoadmap(null);
+      }
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
 
   const needle = query.trim().toLowerCase();
   const filterRoadmaps = (roadmaps: CatalogRoadmap[]) => {
@@ -142,7 +182,7 @@ export const RoadmapExplorer: React.FC<RoadmapExplorerProps> = ({ onBack, isEmbe
   const handleSelectRoadmap = (roadmapId: string) => {
     const roadmap = ALL_ROADMAPS.find((entry) => entry.id === roadmapId);
     if (roadmap) {
-      setSelectedRoadmap(roadmap);
+      selectRoadmapAndSyncUrl(roadmap);
     }
   };
 
@@ -150,28 +190,45 @@ export const RoadmapExplorer: React.FC<RoadmapExplorerProps> = ({ onBack, isEmbe
   const filteredSkills = filterRoadmaps(SKILL_ROADMAPS);
   const filteredBestPractices = filterRoadmaps(BEST_PRACTICE_ROADMAPS);
   const isSearching = needle.length > 0;
-  const hasResults =
-    filteredRoles.length + filteredSkills.length + filteredBestPractices.length > 0;
+
+  const showRoles =
+    (selectedCategory === "all" || selectedCategory === "roles") &&
+    (!isSearching || filteredRoles.length > 0);
+  const showSkills =
+    (selectedCategory === "all" || selectedCategory === "skills") &&
+    (!isSearching || filteredSkills.length > 0);
+  const showBestPractices =
+    (selectedCategory === "all" || selectedCategory === "best-practices") &&
+    (!isSearching || filteredBestPractices.length > 0);
+
+  const totalFilteredResults =
+    (showRoles ? filteredRoles.length : 0) +
+    (showSkills ? filteredSkills.length : 0) +
+    (showBestPractices ? filteredBestPractices.length : 0);
+
+  const hasResults = totalFilteredResults > 0;
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (selectedRoadmap) {
-        setSelectedRoadmap(null);
+      if (query.trim().length > 0) {
+        setQuery("");
+      } else if (selectedRoadmap) {
+        selectRoadmapAndSyncUrl(null);
       } else if (!isEmbedded) {
         onBack();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [selectedRoadmap, isEmbedded, onBack]);
+  }, [selectedRoadmap, isEmbedded, onBack, query, selectRoadmapAndSyncUrl]);
 
   const renderRoadmapCard = (roadmap: CatalogRoadmap) => {
     return (
       <button
         key={roadmap.id}
         type="button"
-        onClick={() => setSelectedRoadmap(roadmap)}
+        onClick={() => selectRoadmapAndSyncUrl(roadmap)}
         className="group flex min-h-11 min-w-0 items-center justify-between rounded-lg px-3 text-left text-[14px] font-medium leading-snug text-neutral-700 transition-colors duration-150 hover:bg-neutral-100/70 hover:text-neutral-950 active:bg-neutral-200/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500/70"
       >
         <div className="flex items-center gap-1.5 min-w-0">
@@ -216,7 +273,7 @@ export const RoadmapExplorer: React.FC<RoadmapExplorerProps> = ({ onBack, isEmbe
         >
           <Suspense fallback={<RoadmapPageSkeleton />}>
             <CustomRoadmapPage
-              onBack={() => setSelectedRoadmap(null)}
+              onBack={() => selectRoadmapAndSyncUrl(null)}
               onSelectRoadmap={handleSelectRoadmap}
             />
           </Suspense>
@@ -233,7 +290,7 @@ export const RoadmapExplorer: React.FC<RoadmapExplorerProps> = ({ onBack, isEmbe
             : "fixed inset-0 z-[60] overflow-y-auto overscroll-contain bg-[#FFFFFF] font-sans text-[#0F172A] animate-in fade-in duration-150"
         }
       >
-        <RoadmapPage roadmap={selectedRoadmap} onBack={() => setSelectedRoadmap(null)} />
+        <RoadmapPage roadmap={selectedRoadmap} onBack={() => selectRoadmapAndSyncUrl(null)} />
       </div>
     );
   }
@@ -269,7 +326,7 @@ export const RoadmapExplorer: React.FC<RoadmapExplorerProps> = ({ onBack, isEmbe
               Explore {totalRoadmaps} paths for your next role, skill, or engineering challenge.
             </p>
           </div>
-          <label className="group flex h-11 w-full max-w-[320px] shrink-0 items-center gap-3 text-neutral-500 transition-colors duration-200 focus-within:text-neutral-950 sm:mb-1">
+          <div className="relative flex h-11 w-full max-w-[320px] shrink-0 items-center gap-3 text-neutral-500 transition-colors duration-200 focus-within:text-neutral-950 sm:mb-1">
             <Search
               size={17}
               strokeWidth={1.8}
@@ -284,11 +341,72 @@ export const RoadmapExplorer: React.FC<RoadmapExplorerProps> = ({ onBack, isEmbe
               aria-label="Search roadmaps"
               className="min-w-0 flex-1 bg-transparent text-[13px] text-neutral-950 outline-none transition-colors duration-200 placeholder:text-neutral-500 focus-visible:outline-none focus-visible:ring-0 [&::-webkit-search-cancel-button]:hidden"
             />
-          </label>
+            {query.trim().length > 0 && (
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                aria-label="Clear search"
+                title="Clear (Esc)"
+                className="px-1.5 py-0.5 text-[11px] text-neutral-400 hover:text-black transition-colors cursor-pointer select-none font-mono"
+              >
+                ✕
+              </button>
+            )}
+          </div>
         </header>
 
-        <main className="mt-12 space-y-14 sm:mt-16 sm:space-y-16">
-          {(!isSearching || filteredRoles.length > 0) && (
+        {/* Category Filter Tabs */}
+        <div
+          role="tablist"
+          aria-label="Filter roadmaps by category"
+          className="mt-6 flex flex-wrap items-center gap-1 p-0.5 rounded-md bg-neutral-100/80 w-fit select-none"
+        >
+          {(
+            [
+              { id: "all", label: `All (${totalRoadmaps})` },
+              { id: "roles", label: `Roles (${ROLE_ROADMAPS.length})` },
+              { id: "skills", label: `Skills (${SKILL_ROADMAPS.length})` },
+              { id: "best-practices", label: `Best practices (${BEST_PRACTICE_ROADMAPS.length})` },
+            ] as const
+          ).map(({ id, label }) => {
+            const active = selectedCategory === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setSelectedCategory(id)}
+                className={`px-2.5 py-1 text-[12px] rounded transition-all duration-150 cursor-pointer ${
+                  active
+                    ? "bg-white text-black font-medium shadow-2xs"
+                    : "text-neutral-500 hover:text-black font-normal"
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Live Search Count Feedback */}
+        {isSearching && (
+          <div className="mt-4 flex items-center justify-between text-[11px] text-neutral-500 font-mono tabular-nums">
+            <span>
+              Showing {totalFilteredResults} of {totalRoadmaps} roadmaps
+            </span>
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              className="text-neutral-500 hover:text-black underline underline-offset-2 transition-colors cursor-pointer"
+            >
+              Clear
+            </button>
+          </div>
+        )}
+
+        <main className="mt-10 space-y-14 sm:mt-12 sm:space-y-16">
+          {showRoles && (
             <section aria-label="Role-based roadmaps" className="py-1">
               <h2 className="font-serif text-[30px] font-medium tracking-tight text-neutral-950 sm:text-[34px]">
                 Roles
@@ -298,7 +416,7 @@ export const RoadmapExplorer: React.FC<RoadmapExplorerProps> = ({ onBack, isEmbe
             </section>
           )}
 
-          {(!isSearching || filteredSkills.length > 0) && (
+          {showSkills && (
             <section aria-label="Skills roadmaps" className="py-1">
               <h2 className="font-serif text-[30px] font-medium tracking-tight text-neutral-950 sm:text-[34px]">
                 Skills
@@ -307,7 +425,7 @@ export const RoadmapExplorer: React.FC<RoadmapExplorerProps> = ({ onBack, isEmbe
             </section>
           )}
 
-          {(!isSearching || filteredBestPractices.length > 0) && (
+          {showBestPractices && (
             <section aria-label="Best practices roadmaps" className="py-1">
               <h2 className="font-serif text-[30px] font-medium tracking-tight text-neutral-950 sm:text-[34px]">
                 Best practices
