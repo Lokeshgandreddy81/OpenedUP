@@ -608,15 +608,15 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             setIsFileDragActive(false);
             void handleFilesSelected(event.dataTransfer.files);
           }}
-          className={`relative flex flex-col gap-0.5 rounded-2xl px-3.5 pt-2.5 pb-2 sm:px-4 sm:pt-3 sm:pb-2 ${
+          className={`relative flex flex-col gap-0.5 rounded-2xl px-3.5 pt-2.5 pb-2 sm:px-4 sm:pt-3 sm:pb-2 border border-neutral-200 ${
             landingMode
-              ? "border-0 bg-neutral-100/90 shadow-sm transition-[background-color,box-shadow] duration-200 focus-within:bg-neutral-100 focus-within:shadow-md"
+              ? "bg-neutral-100/90 shadow-sm transition-[background-color,border-color,box-shadow] duration-200 hover:border-neutral-300 focus-within:bg-neutral-100 focus-within:border-neutral-400 focus-within:shadow-md"
               : stableFrame
-                ? "border-0 bg-neutral-100/70 shadow-xs"
+                ? "bg-neutral-100/70 shadow-xs hover:border-neutral-300"
                 : chapterContextLabel
-                  ? "border-0 bg-neutral-100/60 shadow-xs transition-[background-color,box-shadow] duration-200 focus-within:bg-neutral-100"
-                  : "border-0 bg-neutral-100/90 shadow-sm transition-[background-color,box-shadow] duration-200 focus-within:bg-neutral-100 focus-within:shadow-md"
-          } ${isFileDragActive ? "bg-neutral-100 ring-2 ring-neutral-900" : ""}`}
+                  ? "bg-neutral-100/60 shadow-xs transition-[background-color,border-color,box-shadow] duration-200 hover:border-neutral-300 focus-within:bg-neutral-100 focus-within:border-neutral-400"
+                  : "bg-neutral-100/90 shadow-sm transition-[background-color,border-color,box-shadow] duration-200 hover:border-neutral-300 focus-within:bg-neutral-100 focus-within:border-neutral-400 focus-within:shadow-md"
+          } ${isFileDragActive ? "bg-neutral-100 ring-2 ring-neutral-900 border-neutral-900" : ""}`}
         >
           {/* Hidden file input for plus/attachment */}
           <input
@@ -1377,7 +1377,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 setTextForCurrentDraft(prompt);
                 textareaRef.current?.focus();
               }}
-              className="group inline-flex items-center gap-2 rounded-full border-0 bg-neutral-100 px-3.5 py-2 text-[12px] font-medium text-neutral-700 shadow-2xs transition-all duration-150 hover:bg-neutral-200 hover:text-neutral-950 active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+              className="group inline-flex items-center gap-2 rounded-full border border-neutral-200/80 bg-neutral-100 px-3.5 py-2 text-[12px] font-medium text-neutral-700 shadow-2xs transition-all duration-150 hover:bg-neutral-200 hover:border-neutral-300 hover:text-neutral-950 active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
             >
               <span>{label}</span>
               <ArrowUpRight
