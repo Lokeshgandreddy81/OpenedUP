@@ -315,6 +315,15 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
     return activeDocParts.base || "Document";
   }, [activeDocParts]);
 
+  const totalDocPages = useMemo(() => {
+    let max = row.doc_total_pages ?? row.end_page ?? 1;
+    for (const r of allRowsInPhoto) {
+      if (r.end_page && r.end_page > max) max = r.end_page;
+      if (r.doc_total_pages && r.doc_total_pages > max) max = r.doc_total_pages;
+    }
+    return max;
+  }, [row, allRowsInPhoto]);
+
   const breadcrumbChapter = useMemo(() => {
     const rawChapterTitle =
       row.chapter_title ?? row.merchant ?? `Chapter ${row.chapter_number ?? row.row}`;
@@ -788,9 +797,20 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                 title={breadcrumbChapter}
                 startPage={row.start_page ?? 1}
                 endPage={row.end_page ?? row.start_page ?? 1}
+                documentTotalPages={totalDocPages}
+                documentTitle={activeDocParts.base || breadcrumbDoc}
                 history={chapterChatHistory[chapterChatKey] ?? []}
                 onHistoryChange={(history) =>
                   setChapterChatHistory((current) => ({ ...current, [chapterChatKey]: history }))
+                }
+                documentHistory={
+                  chapterChatHistory[`${photo?.id ?? "document"}:all-chapters`] ?? []
+                }
+                onDocumentHistoryChange={(history) =>
+                  setChapterChatHistory((current) => ({
+                    ...current,
+                    [`${photo?.id ?? "document"}:all-chapters`]: history,
+                  }))
                 }
                 onOpenProviders={() => onOpenProviders?.()}
                 onOpenCitation={(pageNumber) => {

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowRight, LoaderCircle } from "lucide-react";
+import { ArrowRight, BookOpen, Layers, LoaderCircle } from "lucide-react";
 import { getModelMeta, PROVIDER_CATALOG } from "@charan-interiors/contracts";
 import { authenticatedChatFetch } from "../../../app/api/chatApi";
 import { base64ToBlob, uploadBlobForProcessing } from "../../../app/files/storageUploads";
@@ -37,6 +37,8 @@ export interface ChapterChatMessage {
   generationStatus?: "stopped" | "error";
 }
 
+export type ChapterChatScope = "chapter" | "document";
+
 interface ChapterChatPanelProps {
   pdfUrl: string | undefined;
   documentId: string;
@@ -44,8 +46,12 @@ interface ChapterChatPanelProps {
   title: string;
   startPage: number;
   endPage: number;
+  documentTotalPages?: number;
+  documentTitle?: string;
   history: ChapterChatMessage[];
   onHistoryChange: (history: ChapterChatMessage[]) => void;
+  documentHistory?: ChapterChatMessage[];
+  onDocumentHistoryChange?: (history: ChapterChatMessage[]) => void;
   onOpenProviders: () => void;
   onOpenCitation: (pageNumber: number) => void;
 }
@@ -53,7 +59,7 @@ interface ChapterChatPanelProps {
 const DEFAULT_MODEL = "openrouter-nemotron-3.5-lightning-free";
 type ChapterChatPhase = "searching" | "thinking" | "responding";
 
-const STARTER_PROMPTS = [
+const CHAPTER_STARTER_PROMPTS = [
   {
     label: "Summarize key ideas",
     detail: "Get a concise overview of this chapter.",
@@ -68,6 +74,24 @@ const STARTER_PROMPTS = [
     label: "What should I remember?",
     detail: "Review the most important takeaways.",
     prompt: "What should I remember?",
+  },
+] as const;
+
+const DOCUMENT_STARTER_PROMPTS = [
+  {
+    label: "Document overview",
+    detail: "High-level summary across all chapters.",
+    prompt: "Provide an executive summary of the entire document across all chapters",
+  },
+  {
+    label: "Where are key topics?",
+    detail: "Locate main findings and conclusions.",
+    prompt: "Where in the document are the main conclusions and key findings discussed?",
+  },
+  {
+    label: "Synthesize key themes",
+    detail: "Connect ideas across different sections.",
+    prompt: "What are the core themes running through this entire document?",
   },
 ] as const;
 
@@ -134,14 +158,19 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
   title,
   startPage,
   endPage,
+  documentTotalPages,
+  documentTitle,
   history,
   onHistoryChange,
+  documentHistory,
+  onDocumentHistoryChange,
   onOpenProviders,
   onOpenCitation,
 }) => {
   const { user } = useChatAuth();
   const userId = user?.uid ?? null;
   const { hasKey } = useProviderKeys();
+  const [scope, setScope] = useState<ChapterChatScope>("chapter");
   const [selectedModel, setSelectedModel] = useState<AiModelId>(DEFAULT_MODEL);
   const supportsVision = getModelMeta(selectedModel).inputModalities?.includes("image") === true;
   const [source, setSource] = useState<ChapterSource | null>(null);
@@ -158,17 +187,36 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
   currentUserIdRef.current = userId;
   const previousUserIdRef = useRef(userId);
   const [historyUserId, setHistoryUserId] = useState(userId);
-  const visibleHistory = historyUserId === userId ? history : [];
+
+  const isDocumentScope = scope === "document";
+  const activeStartPage = isDocumentScope ? 1 : startPage;
+  const activeEndPage = isDocumentScope ? (documentTotalPages ?? endPage) : endPage;
+  const activeTitle = isDocumentScope
+    ? documentTitle
+      ? `${documentTitle} (All Chapters)`
+      : "Entire Document"
+    : title;
+  const activeChapterId = isDocumentScope ? `${documentId}:all-chapters` : chapterId;
+
+  const currentHistory = isDocumentScope ? (documentHistory ?? []) : history;
+  const currentOnHistoryChange = isDocumentScope
+    ? (onDocumentHistoryChange ?? onHistoryChange)
+    : onHistoryChange;
+
+  const visibleHistory = historyUserId === userId ? currentHistory : [];
 
   const publishHistory = (requestUserId: string | null, nextHistory: ChapterChatMessage[]) => {
     if (historyUserId !== requestUserId) return false;
     return commitForCurrentUser(requestUserId, currentUserIdRef.current, () =>
-      onHistoryChange(nextHistory)
+      currentOnHistoryChange(nextHistory)
     );
   };
 
-  const sourceKey = `${chapterId}:${startPage}:${endPage}`;
-  const pageRange = startPage === endPage ? `page ${startPage}` : `pages ${startPage}–${endPage}`;
+  const sourceKey = `${activeChapterId}:${activeStartPage}:${activeEndPage}`;
+  const pageRange =
+    activeStartPage === activeEndPage
+      ? `page ${activeStartPage}`
+      : `pages ${activeStartPage}–${activeEndPage}`;
 
   React.useEffect(() => {
     isMountedRef.current = true;
@@ -183,7 +231,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
     () => () => {
       activeRequestControllerRef.current?.abort();
     },
-    [chapterId, documentId, startPage, endPage]
+    [activeChapterId, documentId, activeStartPage, activeEndPage]
   );
 
   useEffect(() => {
@@ -224,9 +272,9 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
     setIsExtracting(true);
     void extractChapterSource({
       url: pdfUrl,
-      title,
-      startPage,
-      endPage,
+      title: activeTitle,
+      startPage: activeStartPage,
+      endPage: activeEndPage,
       documentId,
       chapterId: sourceKey,
       signal: controller.signal,
@@ -247,7 +295,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
       cancelled = true;
       controller.abort();
     };
-  }, [pdfUrl, title, startPage, endPage, sourceKey, chapterId, documentId]);
+  }, [pdfUrl, activeTitle, activeStartPage, activeEndPage, sourceKey, activeChapterId, documentId]);
 
   async function sendQuestion(
     question: string,
@@ -335,8 +383,9 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
           {
             id: crypto.randomUUID(),
             role: "assistant",
-            content:
-              "I couldn’t find a matching passage for that wording. Try asking with a term from the chapter.",
+            content: isDocumentScope
+              ? "I couldn’t find a matching passage across the document for that wording. Try asking with different terms."
+              : "I couldn’t find a matching passage for that wording. Try asking with a term from the chapter.",
             timestamp: new Date().toISOString(),
             model,
             effort,
@@ -358,9 +407,9 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
         signal: controller.signal,
         body: JSON.stringify({
           chapterId: source.chapterId,
-          chapterTitle: title,
-          startPage,
-          endPage,
+          chapterTitle: source.title,
+          startPage: source.startPage,
+          endPage: source.endPage,
           question: content,
           model,
           effort,
@@ -558,10 +607,16 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
         )}
         {chapterMessage?.abstained && (
           <div className="mt-4 flex flex-wrap gap-2" aria-label="Try asking another way">
-            {[
-              ["Summarize key ideas", "Summarize the chapter’s key ideas"],
-              ["Explain a key term", "Explain a key term from the chapter"],
-            ].map(([label, prompt]) => (
+            {(isDocumentScope
+              ? [
+                  ["Document summary", "Summarize the key ideas of the document"],
+                  ["Find key topics", "Where in the document are key findings discussed?"],
+                ]
+              : [
+                  ["Summarize key ideas", "Summarize the chapter’s key ideas"],
+                  ["Explain a key term", "Explain a key term from the chapter"],
+                ]
+            ).map(([label, prompt]) => (
               <button
                 key={label}
                 type="button"
@@ -603,8 +658,62 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
     void sendQuestion(retry.prompt, retry.model, retry.effort, previousMessages);
   };
 
+  const starterPrompts = isDocumentScope ? DOCUMENT_STARTER_PROMPTS : CHAPTER_STARTER_PROMPTS;
+
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col bg-white" aria-label="Chapter chat">
+      <div className="flex shrink-0 items-center justify-between border-b border-slate-100 bg-slate-50/70 px-4 py-2.5">
+        <div className="flex items-center gap-1.5 min-w-0">
+          {isDocumentScope ? (
+            <Layers size={14} className="shrink-0 text-[#006EFF]" />
+          ) : (
+            <BookOpen size={14} className="shrink-0 text-slate-500" />
+          )}
+          <span className="truncate text-[12px] font-medium text-slate-800">
+            {isDocumentScope
+              ? documentTitle
+                ? `${documentTitle} · All`
+                : "Entire Document"
+              : title}
+          </span>
+          <span className="shrink-0 rounded bg-slate-200/70 px-1.5 py-0.5 font-mono text-[10px] text-slate-600 tabular-nums">
+            {pageRange}
+          </span>
+        </div>
+        <div
+          className="flex items-center rounded-lg bg-slate-200/70 p-0.5 text-[11px] font-medium text-slate-600 shrink-0"
+          role="tablist"
+          aria-label="Chat scope"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!isDocumentScope}
+            onClick={() => setScope("chapter")}
+            className={`rounded-md px-2.5 py-1 transition-all ${
+              !isDocumentScope
+                ? "bg-white text-slate-900 shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            Chapter
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={isDocumentScope}
+            onClick={() => setScope("document")}
+            className={`rounded-md px-2.5 py-1 transition-all ${
+              isDocumentScope
+                ? "bg-white text-slate-900 shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            All Chapters
+          </button>
+        </div>
+      </div>
+
       <main className="relative flex min-h-0 flex-1 flex-col">
         {isExtracting && visibleHistory.length > 0 && (
           <p
@@ -612,7 +721,9 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
             className="mx-6 mt-3 inline-flex w-fit items-center gap-2 rounded-full bg-slate-50 px-3 py-1.5 text-xs text-slate-500"
           >
             <LoaderCircle size={13} className="animate-spin" />
-            Preparing this chapter’s searchable text…
+            {isDocumentScope
+              ? "Preparing searchable text for all chapters…"
+              : "Preparing this chapter’s searchable text…"}
           </p>
         )}
         {visibleHistory.length === 0 ? (
@@ -620,10 +731,10 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
             <div className="m-auto w-full max-w-[440px] animate-in fade-in duration-200">
               <div className="mb-5 px-1">
                 <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
-                  Chapter chat
+                  {isDocumentScope ? "Document chat" : "Chapter chat"}
                 </p>
                 <h2 className="text-[19px] font-semibold tracking-tight text-slate-900">
-                  Ask about this chapter
+                  {isDocumentScope ? "Ask about the entire document" : "Ask about this chapter"}
                 </h2>
                 <p className="mt-1.5 text-[13px] leading-5 text-slate-500">
                   Answers use {pageRange} and link back to the supporting pages.
@@ -633,12 +744,18 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
                 !isExtracting &&
                 !sourceError &&
                 (source.pages.some((page) => page.text.trim()) || supportsVision) && (
-                  <section aria-label="Suggested chapter questions">
+                  <section
+                    aria-label={
+                      isDocumentScope
+                        ? "Suggested document questions"
+                        : "Suggested chapter questions"
+                    }
+                  >
                     <p className="mb-2.5 px-1 text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500">
                       Try a prompt
                     </p>
                     <div className="overflow-hidden rounded-2xl border border-slate-200/75 bg-white/80 divide-y divide-slate-100/90">
-                      {STARTER_PROMPTS.map(({ label, detail, prompt }) => (
+                      {starterPrompts.map(({ label, detail, prompt }) => (
                         <button
                           key={label}
                           type="button"
@@ -670,7 +787,8 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
                   {isExtracting && !sourceError && (
                     <LoaderCircle size={13} className="animate-spin" />
                   )}
-                  {sourceError || "Preparing chapter text…"}
+                  {sourceError ||
+                    (isDocumentScope ? "Preparing document text…" : "Preparing chapter text…")}
                 </p>
               )}
               {source &&
@@ -694,9 +812,13 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
               chatPhase === "thinking" && thinkingElapsedSeconds >= 30
                 ? "Still waiting for the model"
                 : chatPhase === "searching"
-                  ? "Searching the selected chapter"
+                  ? isDocumentScope
+                    ? "Searching across all chapters"
+                    : "Searching the selected chapter"
                   : chatPhase === "thinking"
-                    ? "Thinking through the chapter"
+                    ? isDocumentScope
+                      ? "Thinking through the document"
+                      : "Thinking through the chapter"
                     : "Writing a grounded answer"
             }
             onSelectActionChip={(chip, messageId) => {
@@ -756,12 +878,20 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
               activeRequestControllerRef.current.abort();
             }
           }}
-          placeholder={isExtracting ? "Preparing this chapter…" : "Ask about this chapter…"}
+          placeholder={
+            isExtracting
+              ? isDocumentScope
+                ? "Preparing all chapters…"
+                : "Preparing this chapter…"
+              : isDocumentScope
+                ? "Ask about the whole document…"
+                : "Ask about this chapter…"
+          }
           selectedModel={selectedModel}
           onChangeModel={(model) => {
             setSelectedModel(model);
           }}
-          chapterContextLabel={title}
+          chapterContextLabel={activeTitle}
         />
       </div>
     </section>

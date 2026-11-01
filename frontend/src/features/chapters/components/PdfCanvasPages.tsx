@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { GlobalWorkerOptions } from "pdfjs-dist";
+import { GlobalWorkerOptions, TextLayer } from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { loadPdfDocument } from "../../../app/files/pdfDocumentCache";
@@ -162,6 +162,7 @@ const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
 }) => {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const textLayerRef = useRef<HTMLDivElement | null>(null);
   const [visible, setVisible] = useState<boolean>(false);
   const [aspect, setAspect] = useState<number>(aspectHint);
 
@@ -188,12 +189,17 @@ const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
       canvas.width = 0;
       canvas.height = 0;
     }
+    const textEl = textLayerRef.current;
+    if (textEl) {
+      textEl.innerHTML = "";
+    }
   }, [visible]);
 
   useEffect(() => {
     if (!visible) return;
     let cancelled = false;
     let renderTask: { cancel: () => void; promise: Promise<void> } | null = null;
+    let textLayerTask: { cancel: () => void; render: () => Promise<void> } | null = null;
 
     (async () => {
       const page = await doc.getPage(pageNumber);
@@ -222,6 +228,22 @@ const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
       await renderTask.promise;
       if (cancelled) return;
 
+      const textEl = textLayerRef.current;
+      if (textEl) {
+        textEl.innerHTML = "";
+        const cssViewport = page.getViewport({
+          scale: cssWidth / base.width,
+        });
+        const textContent = await page.getTextContent();
+        if (cancelled) return;
+        textLayerTask = new TextLayer({
+          textContentSource: textContent,
+          container: textEl,
+          viewport: cssViewport,
+        });
+        await textLayerTask.render();
+      }
+
       page.cleanup();
     })().catch(() => {
       // aborted or failed render; the sheet stays blank
@@ -231,6 +253,7 @@ const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
       cancelled = true;
       try {
         renderTask?.cancel();
+        textLayerTask?.cancel();
       } catch {
         // already finished
       }
@@ -245,6 +268,7 @@ const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
       style={{ width: `${zoom * 100}%`, aspectRatio: String(aspect) }}
     >
       <canvas ref={canvasRef} className="block w-full h-full rounded-xl" />
+      <div ref={textLayerRef} className="pdf-text-layer absolute inset-0 select-text" />
     </div>
   );
 };
