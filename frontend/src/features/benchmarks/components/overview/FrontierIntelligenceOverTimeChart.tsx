@@ -214,7 +214,7 @@ const TIMELINE_MODELS_DATA: TimelineModelPoint[] = [
     color: "#cc785c",
     dateStr: "2026-09-01",
     displayDate: "September 1, 2026",
-    score: 53,
+    score: 49,
   },
   {
     id: "anthropic-claude-opus-5-5-15",
@@ -468,7 +468,7 @@ const TIMELINE_MODELS_DATA: TimelineModelPoint[] = [
     color: "#1f1f1f",
     dateStr: "2026-09-03",
     displayDate: "September 3, 2026",
-    score: 53,
+    score: 57,
   },
   {
     id: "openai-gpt-6-1-sol-14",
@@ -478,7 +478,7 @@ const TIMELINE_MODELS_DATA: TimelineModelPoint[] = [
     color: "#1f1f1f",
     dateStr: "2026-09-29",
     displayDate: "September 29, 2026",
-    score: 52,
+    score: 55,
   },
 
   // ── Google (#34A853) ──

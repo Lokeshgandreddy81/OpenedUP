@@ -487,7 +487,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
     reasoningType: "extended-thinking",
     modalities: ["text", "vision"],
     quality: {
-      intelligenceIndex: 56,
+      intelligenceIndex: 54,
       mmluPro: 96,
       gpqaDiamond: 83.2,
       sweBenchVerified: 69.6,
@@ -541,7 +541,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
     reasoningType: "extended-thinking",
     modalities: ["text", "vision"],
     quality: {
-      intelligenceIndex: 56,
+      intelligenceIndex: 57,
       mmluPro: 96,
       gpqaDiamond: 83.2,
       sweBenchVerified: 69.6,
@@ -706,7 +706,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
     reasoningType: "extended-thinking",
     modalities: ["text", "vision"],
     quality: {
-      intelligenceIndex: 54,
+      intelligenceIndex: 52,
       mmluPro: 94.9,
       gpqaDiamond: 80.8,
       sweBenchVerified: 67.4,
@@ -760,7 +760,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
     reasoningType: "extended-thinking",
     modalities: ["text", "vision"],
     quality: {
-      intelligenceIndex: 53,
+      intelligenceIndex: 49,
       mmluPro: 93.6,
       gpqaDiamond: 79.6,
       sweBenchVerified: 66.3,
@@ -814,7 +814,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
     reasoningType: "extended-thinking",
     modalities: ["text", "vision"],
     quality: {
-      intelligenceIndex: 53,
+      intelligenceIndex: 50,
       mmluPro: 93.6,
       gpqaDiamond: 79.6,
       sweBenchVerified: 66.3,
@@ -868,7 +868,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
     reasoningType: "extended-thinking",
     modalities: ["text", "vision"],
     quality: {
-      intelligenceIndex: 53,
+      intelligenceIndex: 57,
       mmluPro: 93.6,
       gpqaDiamond: 79.6,
       sweBenchVerified: 66.3,
@@ -1030,7 +1030,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
     reasoningType: "extended-thinking",
     modalities: ["text", "vision"],
     quality: {
-      intelligenceIndex: 52,
+      intelligenceIndex: 55,
       mmluPro: 92.2,
       gpqaDiamond: 78.4,
       sweBenchVerified: 65.2,
@@ -1084,7 +1084,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
     reasoningType: "extended-thinking",
     modalities: ["text", "vision"],
     quality: {
-      intelligenceIndex: 52,
+      intelligenceIndex: 50,
       mmluPro: 92.2,
       gpqaDiamond: 78.4,
       sweBenchVerified: 65.2,
@@ -1138,7 +1138,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
     reasoningType: "extended-thinking",
     modalities: ["text", "vision"],
     quality: {
-      intelligenceIndex: 52,
+      intelligenceIndex: 55,
       mmluPro: 92.2,
       gpqaDiamond: 78.4,
       sweBenchVerified: 65.2,
@@ -1192,7 +1192,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
     reasoningType: "extended-thinking",
     modalities: ["text", "vision"],
     quality: {
-      intelligenceIndex: 51,
+      intelligenceIndex: 48,
       mmluPro: 90.9,
       gpqaDiamond: 77.2,
       sweBenchVerified: 64.1,
@@ -1246,7 +1246,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
     reasoningType: "extended-thinking",
     modalities: ["text", "vision"],
     quality: {
-      intelligenceIndex: 51,
+      intelligenceIndex: 47,
       mmluPro: 90.9,
       gpqaDiamond: 77.2,
       sweBenchVerified: 64.1,
@@ -1300,7 +1300,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
     reasoningType: "extended-thinking",
     modalities: ["text", "vision"],
     quality: {
-      intelligenceIndex: 51,
+      intelligenceIndex: 52,
       mmluPro: 90.9,
       gpqaDiamond: 77.2,
       sweBenchVerified: 64.1,
@@ -1354,7 +1354,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
     reasoningType: "extended-thinking",
     modalities: ["text", "vision"],
     quality: {
-      intelligenceIndex: 51,
+      intelligenceIndex: 55,
       mmluPro: 90.9,
       gpqaDiamond: 77.2,
       sweBenchVerified: 64.1,
@@ -1462,7 +1462,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
     reasoningType: "extended-thinking",
     modalities: ["text", "vision"],
     quality: {
-      intelligenceIndex: 50,
+      intelligenceIndex: 51,
       mmluPro: 89.5,
       gpqaDiamond: 76,
       sweBenchVerified: 63,
@@ -1516,7 +1516,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
     reasoningType: "extended-thinking",
     modalities: ["text", "vision"],
     quality: {
-      intelligenceIndex: 49,
+      intelligenceIndex: 43,
       mmluPro: 88.2,
       gpqaDiamond: 74.8,
       sweBenchVerified: 61.9,
@@ -1624,7 +1624,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
     reasoningType: "extended-thinking",
     modalities: ["text", "vision"],
     quality: {
-      intelligenceIndex: 48,
+      intelligenceIndex: 46,
       mmluPro: 86.8,
       gpqaDiamond: 73.6,
       sweBenchVerified: 60.8,
@@ -1678,7 +1678,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
     reasoningType: "standard",
     modalities: ["text", "vision"],
     quality: {
-      intelligenceIndex: 47,
+      intelligenceIndex: 38,
       mmluPro: 85.5,
       gpqaDiamond: 72.4,
       sweBenchVerified: 59.7,
@@ -1731,7 +1731,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
     reasoningType: "extended-thinking",
     modalities: ["text", "vision"],
     quality: {
-      intelligenceIndex: 47,
+      intelligenceIndex: 41,
       mmluPro: 85.5,
       gpqaDiamond: 72.4,
       sweBenchVerified: 59.7,
@@ -1946,7 +1946,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
     reasoningType: "standard",
     modalities: ["text", "vision"],
     quality: {
-      intelligenceIndex: 46,
+      intelligenceIndex: 43,
       mmluPro: 84.1,
       gpqaDiamond: 71.2,
       sweBenchVerified: 58.6,
@@ -2430,7 +2430,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
     reasoningType: "standard",
     modalities: ["text", "vision"],
     quality: {
-      intelligenceIndex: 42,
+      intelligenceIndex: 35,
       mmluPro: 78.7,
       gpqaDiamond: 66.4,
       sweBenchVerified: 54.2,
@@ -2536,7 +2536,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
     reasoningType: "standard",
     modalities: ["text", "vision"],
     quality: {
-      intelligenceIndex: 42,
+      intelligenceIndex: 35,
       mmluPro: 78.7,
       gpqaDiamond: 66.4,
       sweBenchVerified: 54.2,
@@ -2852,7 +2852,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
     reasoningType: "extended-thinking",
     modalities: ["text", "vision"],
     quality: {
-      intelligenceIndex: 41,
+      intelligenceIndex: 30,
       mmluPro: 77.3,
       gpqaDiamond: 65.2,
       sweBenchVerified: 53.1,
@@ -3491,7 +3491,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
     reasoningType: "standard",
     modalities: ["text"],
     quality: {
-      intelligenceIndex: 36,
+      intelligenceIndex: 25,
       mmluPro: 70.6,
       gpqaDiamond: 59.2,
       sweBenchVerified: 47.6,

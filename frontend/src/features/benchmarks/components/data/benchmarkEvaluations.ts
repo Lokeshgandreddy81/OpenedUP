@@ -131,11 +131,11 @@ export const BENCHMARK_EVALUATIONS: BenchmarkEvaluation[] = [
   },
   {
     id: "frontiercode-1-1",
-    name: "FrontierCode 1.1",
+    name: "FrontierCode 2.0",
     category: "Coding",
     subtitle: "Agentic software engineering in open-source repositories",
     unit: "percent",
-    badge: "NEW",
+    badge: "v2.0",
     metric: (model) => model.quality.frontierCode11,
   },
   {
