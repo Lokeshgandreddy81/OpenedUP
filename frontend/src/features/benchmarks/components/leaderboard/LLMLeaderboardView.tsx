@@ -8,7 +8,6 @@ import {
   ChevronDown,
   Plus,
   Minus,
-  RotateCcw,
   Check,
 } from "lucide-react";
 import { AIModelBenchmark, WeightsType, ReasoningType } from "../types";
@@ -481,45 +480,49 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
               ]}
             />
 
-            {/* Reset Filter Button */}
-            {(searchQuery ||
-              weightsFilter !== "all" ||
-              sizeFilter !== "all" ||
-              priceFilter !== "all" ||
-              reasoningFilter !== "all" ||
-              statusFilter !== "current") && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchQuery("");
-                  setWeightsFilter("all");
-                  setSizeFilter("all");
-                  setPriceFilter("all");
-                  setReasoningFilter("all");
-                  setStatusFilter("current");
-                }}
-                className="h-9 px-3 rounded-none border border-dashed border-neutral-300 text-xs font-bold text-neutral-600 flex items-center gap-1 cursor-pointer hover:border-neutral-400 hover:text-neutral-900 transition-colors"
-              >
-                <RotateCcw size={11} />
-                <span>Reset</span>
-              </button>
-            )}
+            {/* Live Count & Reset Filter Button */}
+            <div className="flex items-center gap-2 pl-1">
+              <span className="text-[11px] text-neutral-500 whitespace-nowrap">
+                Showing {sortedModels.length} of {models.length}
+              </span>
+              {(searchQuery ||
+                weightsFilter !== "all" ||
+                sizeFilter !== "all" ||
+                priceFilter !== "all" ||
+                reasoningFilter !== "all" ||
+                statusFilter !== "current") && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setWeightsFilter("all");
+                    setSizeFilter("all");
+                    setPriceFilter("all");
+                    setReasoningFilter("all");
+                    setStatusFilter("current");
+                  }}
+                  className="px-2.5 py-1 rounded-full text-[11px] font-medium text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0"
+                >
+                  Reset filters
+                </button>
+              )}
+            </div>
           </div>
 
           {/* 3. Mode Toggle Pills: All Models vs Top 10 (Right Corner) */}
-          <div className="inline-flex items-center gap-1 bg-neutral-100 p-1 rounded-full border border-neutral-200/50 shadow-2xs select-none shrink-0">
+          <div className="inline-flex items-center gap-1 bg-neutral-100 p-0.5 rounded-full select-none shrink-0 border-0">
             <button
               type="button"
               onClick={() => setActiveLeaderboardMode("all")}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-medium flex items-center gap-2 cursor-pointer transition-all duration-150 ${
+              className={`px-3 py-1 rounded-full text-[11px] font-medium flex items-center gap-1.5 cursor-pointer transition-colors duration-150 border-0 ${
                 activeLeaderboardMode === "all"
-                  ? "bg-[#0047FF] text-white shadow-xs"
-                  : "text-neutral-700 hover:text-neutral-900 hover:bg-neutral-200/60"
+                  ? "bg-neutral-900 text-white"
+                  : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60"
               }`}
             >
               <span>All Models</span>
               <span
-                className={`px-2 py-0.5 rounded-full text-[11px] font-medium leading-none ${
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-medium leading-none ${
                   activeLeaderboardMode === "all"
                     ? "bg-white/20 text-white"
                     : "bg-neutral-200 text-neutral-700"
@@ -532,15 +535,15 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
             <button
               type="button"
               onClick={() => setActiveLeaderboardMode("top10")}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-medium flex items-center gap-2 cursor-pointer transition-all duration-150 ${
+              className={`px-3 py-1 rounded-full text-[11px] font-medium flex items-center gap-1.5 cursor-pointer transition-colors duration-150 border-0 ${
                 activeLeaderboardMode === "top10"
-                  ? "bg-[#0047FF] text-white shadow-xs"
-                  : "text-neutral-700 hover:text-neutral-900 hover:bg-neutral-200/60"
+                  ? "bg-neutral-900 text-white"
+                  : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60"
               }`}
             >
               <span>Top 10</span>
               <span
-                className={`px-2 py-0.5 rounded-full text-[11px] font-medium leading-none ${
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-medium leading-none ${
                   activeLeaderboardMode === "top10"
                     ? "bg-white/20 text-white"
                     : "bg-neutral-200 text-neutral-700"
@@ -874,7 +877,7 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
                               e.stopPropagation();
                               onCompareSingle(m);
                             }}
-                            className="px-2.5 py-1 rounded-md text-xs font-medium text-neutral-600 bg-neutral-100   cursor-pointer flex items-center gap-0.5"
+                            className="px-2.5 py-1 rounded-full text-[11px] font-medium text-neutral-600 bg-neutral-100 hover:bg-neutral-900 hover:text-white transition-colors cursor-pointer border-0"
                             title="Compare in Head-to-Head Radar"
                           >
                             <span>Compare</span>

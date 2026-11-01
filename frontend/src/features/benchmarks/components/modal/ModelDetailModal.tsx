@@ -112,7 +112,7 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
                   onCompare(model);
                   onClose();
                 }}
-                className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors cursor-pointer shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
+                className="px-3 py-1 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white text-[11px] font-medium transition-colors cursor-pointer border-0"
               >
                 Compare
               </button>

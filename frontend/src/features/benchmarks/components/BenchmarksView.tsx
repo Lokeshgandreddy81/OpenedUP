@@ -40,6 +40,23 @@ function getInitialBenchmarkTab(): BenchmarkCategory {
   return "overview";
 }
 
+function getInitialCompareModels(): string[] {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const modelsParam = params.get("models");
+    if (modelsParam) {
+      const ids = modelsParam
+        .split(",")
+        .map((id) => id.trim())
+        .filter((id) => BENCHMARK_MODELS.some((m) => m.id === id));
+      if (ids.length >= 2) return ids.slice(0, 5);
+    }
+  } catch {
+    // fallback
+  }
+  return ["claude-opus-5-5-max-with-fallback", "gpt-6-astra-max", "deepseek-v4-1-flash-max"];
+}
+
 export const BenchmarksView: React.FC<BenchmarksViewProps> = ({
   isOpen,
   onClose,
@@ -51,32 +68,35 @@ export const BenchmarksView: React.FC<BenchmarksViewProps> = ({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const { isOpen: isIntroOpen, closeIntro: handleCloseIntro } = useFeatureIntroModal("benchmarks");
 
-  const [compareModelIds, setCompareModelIds] = useState<string[]>([
-    "claude-opus-5-5-max-with-fallback",
-    "gpt-6-astra-max",
-    "deepseek-v4-1-flash-max",
-  ]);
+  const [compareModelIds, setCompareModelIds] = useState<string[]>(getInitialCompareModels);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  // Sync tab with URL query parameter
+  // Sync tab and compare models with URL query parameter
   useEffect(() => {
     try {
       const url = new URL(window.location.href);
       if (activeTab === "overview") {
         url.searchParams.delete("tab");
+        url.searchParams.delete("models");
       } else {
         url.searchParams.set("tab", activeTab);
+        if (activeTab === "compare" && compareModelIds.length > 0) {
+          url.searchParams.set("models", compareModelIds.join(","));
+        } else {
+          url.searchParams.delete("models");
+        }
       }
       window.history.replaceState({}, "", url.toString());
     } catch {
       // ignore in environments without browser history
     }
-  }, [activeTab]);
+  }, [activeTab, compareModelIds]);
 
   // Handle browser back/forward buttons
   useEffect(() => {
     const handlePopState = () => {
       setActiveTab(getInitialBenchmarkTab());
+      setCompareModelIds(getInitialCompareModels());
     };
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
@@ -326,7 +346,11 @@ export const BenchmarksView: React.FC<BenchmarksViewProps> = ({
             )}
 
             {activeTab === "compare" && (
-              <ModelComparator models={BENCHMARK_MODELS} initialModelIds={compareModelIds} />
+              <ModelComparator
+                models={BENCHMARK_MODELS}
+                initialModelIds={compareModelIds}
+                onCompareChange={setCompareModelIds}
+              />
             )}
           </div>
         )}

@@ -3113,28 +3113,87 @@ const ModelsOverviewFaq: React.FC = () => {
 
 // ─── Main Models Overview View ────────────────────────────────────────────────
 
+const CREATOR_FILTER_OPTIONS = [
+  { id: "all", label: "All creators" },
+  { id: "anthropic", label: "Anthropic" },
+  { id: "openai", label: "OpenAI" },
+  { id: "google", label: "Google" },
+  { id: "deepseek", label: "DeepSeek" },
+  { id: "meta", label: "Meta" },
+] as const;
+
 export const ModelsOverviewView: React.FC = () => {
+  const [creatorFilter, setCreatorFilter] = useState<string>("all");
+
+  const filterConfig = (config: MetricCardConfig): MetricCardConfig => {
+    if (creatorFilter === "all") return config;
+    const filtered = config.items.filter((item) => item.creator.toLowerCase() === creatorFilter);
+    return {
+      ...config,
+      items: filtered.length > 0 ? filtered : config.items,
+    };
+  };
+
+  const filteredIntelligence = useMemo(
+    () => filterConfig(LANGUAGE_MODELS_DATA.intelligence),
+    [creatorFilter]
+  );
+  const filteredSpeed = useMemo(() => filterConfig(LANGUAGE_MODELS_DATA.speed), [creatorFilter]);
+  const filteredCost = useMemo(() => filterConfig(LANGUAGE_MODELS_DATA.cost), [creatorFilter]);
+
   return (
-    <div className="flex flex-col items-center gap-12 w-full max-w-[1560px] mx-auto pb-16 animate-in fade-in duration-150 px-2 sm:px-6">
+    <div className="flex flex-col items-center gap-10 w-full max-w-[1560px] mx-auto pb-16 animate-in fade-in duration-150 px-2 sm:px-6">
+      {/* Creator Filter Strip */}
+      <div className="w-full flex items-center justify-between flex-wrap gap-2 pt-2">
+        <div className="inline-flex items-center gap-1 bg-neutral-100 p-0.5 rounded-full select-none border-0">
+          {CREATOR_FILTER_OPTIONS.map((opt) => {
+            const isActive = creatorFilter === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setCreatorFilter(opt.id)}
+                className={`px-3 py-1 rounded-full text-[11px] font-medium transition-colors duration-150 cursor-pointer border-0 ${
+                  isActive
+                    ? "bg-neutral-900 text-white"
+                    : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60"
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+        {creatorFilter !== "all" && (
+          <button
+            type="button"
+            onClick={() => setCreatorFilter("all")}
+            className="px-2.5 py-1 rounded-full text-[11px] font-medium text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0"
+          >
+            Reset filter
+          </button>
+        )}
+      </div>
+
       {/* Alternating Staggered Layout (+10% width): Left 55% -> Right 55% -> Left 55% */}
       <div className="w-full flex flex-col gap-16">
         {/* 1. Intelligence: 55% width on the left */}
         <div className="w-full lg:w-[55%] self-start pr-0 lg:pr-6">
-          <BenchmarkBarCard config={LANGUAGE_MODELS_DATA.intelligence} align="left" />
+          <BenchmarkBarCard config={filteredIntelligence} align="left" />
         </div>
 
         <div className="w-full border-b border-transparent" />
 
         {/* 2. Speed: 55% width on the right */}
         <div className="w-full lg:w-[55%] self-end pl-0 lg:pl-6">
-          <BenchmarkBarCard config={LANGUAGE_MODELS_DATA.speed} align="right" />
+          <BenchmarkBarCard config={filteredSpeed} align="right" />
         </div>
 
         <div className="w-full border-b border-transparent" />
 
         {/* 3. Cost per Task: 55% width concurrent back on the left */}
         <div className="w-full lg:w-[55%] self-start pr-0 lg:pr-6">
-          <BenchmarkBarCard config={LANGUAGE_MODELS_DATA.cost} align="left" />
+          <BenchmarkBarCard config={filteredCost} align="left" />
         </div>
 
         <div className="w-full border-b border-transparent" />

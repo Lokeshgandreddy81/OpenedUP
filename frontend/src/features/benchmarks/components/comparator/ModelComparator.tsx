@@ -7,6 +7,7 @@ import { getCreatorColor } from "../ui/creatorBranding";
 export interface ModelComparatorProps {
   models: AIModelBenchmark[];
   initialModelIds?: string[];
+  onCompareChange?: (modelIds: string[]) => void;
 }
 
 // Colors for up to 5 comparison slots
@@ -24,7 +25,11 @@ function formatContextTokens(tokens: number): string {
   return `${Math.round(tokens / 1_000)}K tokens`;
 }
 
-export const ModelComparator: React.FC<ModelComparatorProps> = ({ models, initialModelIds }) => {
+export const ModelComparator: React.FC<ModelComparatorProps> = ({
+  models,
+  initialModelIds,
+  onCompareChange,
+}) => {
   // Determine smart initial selections
   const defaultModelA = useMemo(() => {
     if (initialModelIds?.[0]) {
@@ -90,6 +95,26 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({ models, initia
     }
     setSelectedModels(next);
   }, [defaultModelA, defaultModelB, initialModelIds, models]);
+
+  // Notify parent of compare selection changes
+  useEffect(() => {
+    onCompareChange?.(selectedModels.map((m) => m.id));
+  }, [selectedModels, onCompareChange]);
+
+  const [copied, setCopied] = useState(false);
+
+  const handleCopyLink = () => {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", "compare");
+      url.searchParams.set("models", selectedModels.map((m) => m.id).join(","));
+      navigator.clipboard.writeText(url.toString());
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // fallback
+    }
+  };
 
   const MAX_MODELS = 5;
   const canAddModel = selectedModels.length < MAX_MODELS;
@@ -261,26 +286,31 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({ models, initia
                 Model Comparator
               </h2>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleCopyLink}
+                className="h-8 px-3 rounded-full bg-neutral-100 hover:bg-neutral-200 text-neutral-800 text-[11px] font-medium transition-colors cursor-pointer border-0"
+              >
+                {copied ? "Link copied" : "Copy link"}
+              </button>
               {selectedModels.length > 2 && (
                 <button
                   type="button"
                   onClick={() => setSelectedModels((prev) => prev.slice(0, 2))}
-                  className="h-9 px-3 rounded-xl bg-transparent hover:bg-slate-100/60 text-slate-700 hover:text-slate-900 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer border border-transparent"
+                  className="h-8 px-3 rounded-full bg-neutral-100 hover:bg-neutral-200 text-neutral-800 text-[11px] font-medium transition-colors cursor-pointer border-0"
                   title="Keep only the first two models"
                 >
-                  <X size={12} strokeWidth={1.75} />
-                  <span>Clear extras</span>
+                  Clear extras
                 </button>
               )}
               {canAddModel && (
                 <button
                   type="button"
                   onClick={openAddPicker}
-                  className="h-10 px-4 rounded-xl bg-[#0047FF] hover:bg-[#0039CC] text-white text-[12px] font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-sm shadow-[#0047FF]/20"
+                  className="h-8 px-3.5 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white text-[11px] font-medium transition-colors cursor-pointer border-0"
                 >
-                  <Plus size={14} strokeWidth={1.75} />
-                  <span>Add model</span>
+                  Add model
                 </button>
               )}
             </div>
