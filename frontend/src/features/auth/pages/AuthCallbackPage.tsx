@@ -15,9 +15,9 @@ export const AuthCallbackPage: React.FC = () => {
   useEffect(() => {
     if (loading || providerError) return;
     if (!user) {
-      navigate("/sign-in", { replace: true, state: { from: redirectTo } });
+      navigate("/sign-in", { replace: true, state: { from: redirectTo }, viewTransition: true });
     } else {
-      navigate(redirectTo, { replace: true });
+      navigate(redirectTo, { replace: true, viewTransition: true });
     }
   }, [loading, navigate, providerError, redirectTo, user]);
 
@@ -38,7 +38,7 @@ export const AuthCallbackPage: React.FC = () => {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#fbfcfe] text-slate-500">
+    <main className="animate-view-fade flex min-h-screen items-center justify-center bg-[#fbfcfe] text-slate-500">
       <LoaderCircle aria-label="Finishing sign-in" className="animate-spin" size={22} />
     </main>
   );

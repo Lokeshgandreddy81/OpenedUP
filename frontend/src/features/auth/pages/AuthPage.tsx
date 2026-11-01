@@ -70,7 +70,7 @@ export const AuthPage: React.FC = () => {
   const [googleSubmitting, setGoogleSubmitting] = useState(false);
 
   useEffect(() => {
-    if (!loading && user) navigate(redirectTo, { replace: true });
+    if (!loading && user) navigate(redirectTo, { replace: true, viewTransition: true });
   }, [loading, navigate, redirectTo, user]);
 
   const handleGoogle = async () => {
@@ -80,15 +80,15 @@ export const AuthPage: React.FC = () => {
   };
 
   return (
-    <main className="flex min-h-screen w-full items-center justify-center bg-[#fbfcfe] px-4 py-12 text-slate-900 sm:px-6">
-      <section className="w-full max-w-[360px] text-center">
-        <div className="mb-7 flex flex-col items-center">
+    <main className="flex min-h-screen w-full items-center justify-center bg-[#fbfcfe] px-5 py-10 text-slate-900 sm:px-6">
+      <section className="feature-rise w-full max-w-[380px] text-center">
+        <div className="mb-6 flex flex-col items-center">
           <Brand />
-          <h1 className="mt-6 text-[22px] font-semibold tracking-[-0.025em] text-neutral-900">
+          <h1 className="mt-5 text-[24px] font-semibold tracking-[-0.03em] text-neutral-900">
             Welcome to Sara
           </h1>
-          <p className="mt-2 text-[13px] leading-5 text-neutral-500">
-            Use your Google account to create an account or sign in.
+          <p className="mt-2 text-[14px] leading-5 text-neutral-500">
+            Sign in or create an account with Google.
           </p>
         </div>
 
@@ -105,15 +105,15 @@ export const AuthPage: React.FC = () => {
           type="button"
           onClick={handleGoogle}
           disabled={googleSubmitting || loading}
-          className="flex h-[44px] w-full items-center justify-center gap-2.5 rounded-xl border border-neutral-200/90 bg-white text-[13.5px] font-medium text-neutral-800 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:border-neutral-300 hover:bg-neutral-50 active:scale-[0.99] disabled:cursor-wait disabled:opacity-60"
+          aria-busy={googleSubmitting}
+          className="group flex h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-neutral-200 bg-white text-[14px] font-semibold text-neutral-800 shadow-[0_2px_5px_rgba(15,23,42,0.06)] transition-[transform,border-color,box-shadow,background-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-neutral-300 hover:bg-white hover:shadow-[0_7px_18px_rgba(15,23,42,0.10)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-100 focus-visible:border-blue-400 active:translate-y-0 active:scale-[0.99] disabled:cursor-wait disabled:opacity-60 disabled:hover:translate-y-0 disabled:hover:shadow-[0_2px_5px_rgba(15,23,42,0.06)] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
         >
           {googleSubmitting ? <LoaderCircle size={16} className="animate-spin" /> : <GoogleMark />}
           <span>Continue with Google</span>
         </button>
 
-        <p className="mt-5 text-[11px] leading-5 text-neutral-400">
-          New here? Your account is created when you continue. Come back and use the same button to
-          sign in.
+        <p className="mt-4 text-[12px] leading-5 text-neutral-500">
+          New to Sara? Continuing creates your account.
         </p>
 
         <p className="mt-4 text-[11.5px] leading-relaxed text-neutral-400">
