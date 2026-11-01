@@ -307,7 +307,7 @@ export const SkillsMenuModal: React.FC<SkillsMenuModalProps> = ({
         <div className="px-6 pb-3 flex items-center gap-2.5">
           <div className="relative flex-1">
             <Search
-              size={14}
+              size={13}
               className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none"
             />
             <input
@@ -315,7 +315,7 @@ export const SkillsMenuModal: React.FC<SkillsMenuModalProps> = ({
               placeholder="Search custom skills…"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 bg-neutral-50 focus:bg-white text-[13px] text-neutral-900 placeholder-neutral-400 rounded-xl focus:ring-2 focus:ring-neutral-900/10 border-0 outline-none transition-all"
+              className="w-full pl-8 pr-3 py-1.5 bg-neutral-100 focus:bg-neutral-200/60 text-[11px] text-neutral-900 placeholder-neutral-400 rounded-full border-0 outline-none transition-colors"
             />
           </div>
 
@@ -331,12 +331,12 @@ export const SkillsMenuModal: React.FC<SkillsMenuModalProps> = ({
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={visibleIsUploading}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-neutral-950 hover:bg-neutral-800 text-white rounded-xl text-[12.5px] font-medium transition-colors shrink-0 disabled:opacity-50 cursor-pointer shadow-xs"
+            className="flex items-center gap-1.5 h-8 px-3.5 bg-neutral-900 hover:bg-neutral-800 text-white rounded-full text-[11px] font-medium transition-colors shrink-0 disabled:opacity-50 cursor-pointer border-0"
           >
             {visibleIsUploading ? (
-              <Loader2 size={13} className="animate-spin" />
+              <Loader2 size={12} className="animate-spin" />
             ) : (
-              <Upload size={13} />
+              <Upload size={12} />
             )}
             <span>Upload</span>
           </button>
@@ -344,15 +344,15 @@ export const SkillsMenuModal: React.FC<SkillsMenuModalProps> = ({
 
         {/* Upload error banner */}
         {visibleUploadError && (
-          <div className="mx-6 mb-3 p-3.5 bg-rose-50 rounded-2xl flex items-start gap-2 text-[12px] text-rose-700">
-            <AlertCircle size={15} className="shrink-0 mt-0.5" />
+          <div className="mx-6 mb-3 p-3 bg-neutral-100 rounded-2xl flex items-start gap-2 text-[11px] text-neutral-800 border-0">
+            <AlertCircle size={14} className="shrink-0 mt-0.5 text-neutral-800" />
             <div className="flex-1">{visibleUploadError}</div>
             <button
               type="button"
               onClick={() => setUploadError(null)}
-              className="text-rose-400 hover:text-rose-700"
+              className="text-neutral-500 hover:text-neutral-900 cursor-pointer border-0"
             >
-              <X size={14} />
+              <X size={13} />
             </button>
           </div>
         )}
@@ -361,17 +361,17 @@ export const SkillsMenuModal: React.FC<SkillsMenuModalProps> = ({
         <div className="flex-1 overflow-y-auto px-6 py-2 space-y-3">
           {visibleIsLoading ? (
             <div className="flex flex-col items-center justify-center py-12 text-neutral-400 gap-2">
-              <Loader2 size={24} className="animate-spin text-neutral-900" />
-              <span className="text-[13px]">Loading skills…</span>
+              <Loader2 size={20} className="animate-spin text-neutral-900" />
+              <span className="text-[11px]">Loading skills…</span>
             </div>
           ) : visibleError ? (
-            <div className="py-8 text-center text-rose-600 text-[13px]">{visibleError}</div>
+            <div className="py-8 text-center text-neutral-800 text-[11px]">{visibleError}</div>
           ) : userCreatedSkills.length === 0 ? (
-            <div className="py-12 text-center text-neutral-400 text-[13px]">
+            <div className="py-12 text-center text-neutral-400 text-[11px]">
               No custom skills yet. Upload a .md, .pdf, or .zip file to get started.
             </div>
           ) : filteredSkills.length === 0 ? (
-            <div className="py-12 text-center text-neutral-400 text-[13px]">
+            <div className="py-12 text-center text-neutral-400 text-[11px]">
               No custom skills match &ldquo;{searchQuery}&rdquo;.
             </div>
           ) : (
@@ -390,14 +390,14 @@ export const SkillsMenuModal: React.FC<SkillsMenuModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 flex items-center justify-between text-[12.5px] text-neutral-500">
+        <div className="px-6 py-4 flex items-center justify-between text-[11px] text-neutral-500">
           <span>
             {enabledUserSkillsCount} skill{enabledUserSkillsCount === 1 ? "" : "s"} enabled
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 bg-neutral-950 hover:bg-neutral-800 text-white rounded-xl font-medium transition-colors cursor-pointer text-[12.5px]"
+            className="h-8 px-4 bg-neutral-900 hover:bg-neutral-800 text-white rounded-full font-medium transition-colors cursor-pointer text-[11px] border-0"
           >
             Done
           </button>
@@ -455,17 +455,15 @@ const SkillRow: React.FC<SkillRowProps> = ({ skill, isEnabled, onToggle, onDelet
 
         {/* Switch Toggle */}
         <div
-          className={`w-9 h-5 rounded-full transition-colors relative shrink-0 flex items-center p-0.5 ${
-            isEnabled ? "bg-neutral-950" : "bg-neutral-200"
+          className={`w-9 h-5 rounded-full transition-colors relative shrink-0 flex items-center p-0.5 border-0 ${
+            isEnabled ? "bg-neutral-900" : "bg-neutral-200"
           }`}
         >
           <div
-            className={`w-4 h-4 rounded-full bg-white shadow-xs transform transition-transform duration-150 flex items-center justify-center ${
+            className={`w-4 h-4 rounded-full bg-white shadow-xs transform transition-transform duration-150 ${
               isEnabled ? "translate-x-4" : "translate-x-0"
             }`}
-          >
-            {isEnabled && <Check size={10} strokeWidth={3} className="text-neutral-950" />}
-          </div>
+          />
         </div>
       </div>
     </div>

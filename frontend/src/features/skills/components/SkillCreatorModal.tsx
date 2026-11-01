@@ -315,8 +315,7 @@ ${instructions}`;
 
   return (
     <div className="fixed inset-0 z-50 bg-neutral-950/40 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6 select-none animate-in fade-in duration-150">
-      {/* 30%+ bigger size: max-w-5xl h-[88vh] max-h-[860px] */}
-      <div className="bg-white rounded-3xl shadow-[0_30px_90px_-20px_rgba(0,0,0,0.3)] w-full max-w-5xl h-[88vh] max-h-[860px] flex flex-col overflow-hidden animate-in zoom-in-95 duration-150 border border-neutral-200/50">
+      <div className="bg-white rounded-3xl shadow-[0_30px_90px_-20px_rgba(0,0,0,0.3)] w-full max-w-5xl h-[88vh] max-h-[860px] flex flex-col overflow-hidden animate-in zoom-in-95 duration-150 border-0">
         {/* Hidden desktop file picker for .md, .pdf, .py, .txt, .json */}
         <input
           ref={desktopFileInputRef}
@@ -328,18 +327,18 @@ ${instructions}`;
         />
 
         {/* Clean Header */}
-        <div className="px-7 sm:px-8 py-5 flex items-center justify-between border-b border-neutral-100 shrink-0">
-          <h2 className="text-xl font-bold text-neutral-900 tracking-tight">Create Skill</h2>
+        <div className="px-7 sm:px-8 py-4 flex items-center justify-between border-b border-neutral-100 shrink-0">
+          <h2 className="text-lg font-medium text-neutral-900 tracking-tight">Create Skill</h2>
 
           <div className="flex items-center gap-3">
-            <div className="bg-neutral-100 p-0.5 rounded-xl inline-flex items-center text-xs sm:text-[13px]">
+            <div className="bg-neutral-200/50 p-0.5 rounded-full inline-flex items-center text-[11px] border-0">
               <button
                 type="button"
                 onClick={() => setActiveTab("editor")}
-                className={`px-3.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                className={`px-3 py-1 rounded-full transition-colors cursor-pointer border-0 ${
                   activeTab === "editor"
-                    ? "bg-white text-neutral-900 font-semibold shadow-xs"
-                    : "text-neutral-500 hover:text-neutral-900 font-medium"
+                    ? "bg-white text-neutral-900 font-medium shadow-xs"
+                    : "text-neutral-500 hover:text-neutral-900 font-normal"
                 }`}
               >
                 Package Editor
@@ -347,13 +346,13 @@ ${instructions}`;
               <button
                 type="button"
                 onClick={() => setActiveTab("test")}
-                className={`px-3.5 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
+                className={`px-3 py-1 rounded-full flex items-center gap-1.5 transition-colors cursor-pointer border-0 ${
                   activeTab === "test"
-                    ? "bg-white text-neutral-900 font-semibold shadow-xs"
-                    : "text-neutral-500 hover:text-neutral-900 font-medium"
+                    ? "bg-white text-neutral-900 font-medium shadow-xs"
+                    : "text-neutral-500 hover:text-neutral-900 font-normal"
                 }`}
               >
-                <Play size={12} className="text-neutral-700" />
+                <Play size={11} className="text-neutral-700" />
                 <span>Test Harness</span>
               </button>
             </div>
@@ -361,33 +360,33 @@ ${instructions}`;
             <button
               type="button"
               onClick={onClose}
-              className="p-2 text-neutral-400 hover:text-neutral-800 rounded-xl hover:bg-neutral-100 transition-colors cursor-pointer"
+              className="w-8 h-8 flex items-center justify-center text-neutral-400 hover:text-neutral-800 rounded-full hover:bg-neutral-100 transition-colors cursor-pointer border-0"
             >
-              <X size={18} />
+              <X size={16} />
             </button>
           </div>
         </div>
 
         {/* Content Body */}
-        <div className="flex-1 overflow-y-auto px-7 sm:px-8 py-6 space-y-5">
+        <div className="flex-1 overflow-y-auto px-7 sm:px-8 py-5 space-y-4">
           {saveError && (
-            <div className="p-3.5 bg-rose-50 rounded-2xl text-rose-700 text-xs flex items-center justify-between">
+            <div className="p-3 bg-neutral-100 rounded-2xl text-neutral-800 text-[11px] flex items-center justify-between border-0">
               <span>{saveError}</span>
               <button
                 onClick={() => setSaveError(null)}
-                className="text-rose-500 hover:text-rose-700"
+                className="text-neutral-500 hover:text-neutral-900 border-0"
               >
-                <X size={14} />
+                <X size={13} />
               </button>
             </div>
           )}
 
           {activeTab === "editor" ? (
-            <div className="space-y-5">
+            <div className="space-y-4">
               {/* Basic Metadata */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                  <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
                     Skill Name
                   </label>
                   <input
@@ -397,28 +396,28 @@ ${instructions}`;
                       setName(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))
                     }
                     placeholder="e.g. data-analyst-pro"
-                    className="w-full px-3.5 py-2.5 bg-[#F8F8FA] focus:bg-white text-neutral-900 text-xs sm:text-[13px] font-mono rounded-xl border border-neutral-200/70 focus:border-neutral-400 outline-none transition-colors placeholder:text-neutral-400"
+                    className="w-full px-3 py-2 bg-neutral-100/70 focus:bg-neutral-100 text-neutral-900 text-[11px] font-mono rounded-xl border-0 outline-none transition-colors placeholder:text-neutral-400"
                   />
                 </div>
 
-                {/* Scope & Visibility Dropdown - Clean & Sleek */}
+                {/* Scope & Visibility Dropdown */}
                 <div className="relative" ref={scopeDropdownRef}>
-                  <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                  <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
                     Scope & Visibility
                   </label>
                   <button
                     type="button"
                     onClick={() => setIsScopeDropdownOpen((prev) => !prev)}
-                    className="w-full h-[42px] px-3.5 rounded-xl bg-[#F8F8FA] hover:bg-neutral-100/80 border border-neutral-200/70 flex items-center justify-between text-left text-xs sm:text-[13px] text-neutral-900 font-medium transition-colors cursor-pointer"
+                    className="w-full h-8 px-3 rounded-xl bg-neutral-100/70 hover:bg-neutral-100 border-0 flex items-center justify-between text-left text-[11px] text-neutral-900 font-medium transition-colors cursor-pointer"
                   >
                     <div className="flex items-center gap-2">
                       <span>{scopeLabels[scope].title}</span>
-                      <span className="text-neutral-400 font-normal text-xs">
+                      <span className="text-neutral-400 font-normal text-[10px]">
                         ({scopeLabels[scope].subtitle})
                       </span>
                     </div>
                     <ChevronDown
-                      size={14}
+                      size={13}
                       className={`text-neutral-400 transition-transform duration-150 ${
                         isScopeDropdownOpen ? "rotate-180" : ""
                       }`}
@@ -426,7 +425,7 @@ ${instructions}`;
                   </button>
 
                   {isScopeDropdownOpen && (
-                    <div className="absolute left-0 right-0 top-full mt-1.5 rounded-2xl bg-white p-1.5 shadow-[0_16px_36px_-10px_rgba(0,0,0,0.18)] border border-neutral-200/80 z-50 animate-in fade-in zoom-in-95 duration-100 space-y-0.5">
+                    <div className="absolute left-0 right-0 top-full mt-1.5 rounded-2xl bg-white p-1.5 shadow-[0_14px_36px_rgba(15,23,42,0.12)] border-0 z-50 animate-in fade-in zoom-in-95 duration-100 space-y-0.5 text-[11px]">
                       {(["user", "org", "directory"] as SkillScope[]).map((s) => {
                         const isSelected = scope === s;
                         return (
@@ -437,20 +436,20 @@ ${instructions}`;
                               setScope(s);
                               setIsScopeDropdownOpen(false);
                             }}
-                            className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-left text-xs sm:text-[13px] transition-colors cursor-pointer ${
+                            className={`w-full flex items-center justify-between px-3 py-1.5 rounded-xl text-left text-[11px] transition-colors cursor-pointer border-0 ${
                               isSelected
-                                ? "bg-neutral-100 text-neutral-950 font-semibold"
+                                ? "bg-neutral-100 text-neutral-950 font-medium"
                                 : "text-neutral-700 hover:bg-neutral-50 hover:text-neutral-900 font-normal"
                             }`}
                           >
                             <div>
                               <span className="block font-medium">{scopeLabels[s].title}</span>
-                              <span className="block text-[11px] text-neutral-400">
+                              <span className="block text-[10px] text-neutral-400">
                                 {scopeLabels[s].subtitle}
                               </span>
                             </div>
                             {isSelected && (
-                              <Check size={14} className="text-neutral-900 shrink-0" />
+                              <Check size={12} className="text-neutral-900 shrink-0" />
                             )}
                           </button>
                         );
@@ -461,10 +460,10 @@ ${instructions}`;
               </div>
 
               {/* Description */}
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-neutral-700">Description</label>
-                  <span className="text-[11px] font-mono text-neutral-400">
+                  <label className="text-[11px] font-semibold text-neutral-700">Description</label>
+                  <span className="text-[10px] font-mono text-neutral-400">
                     {description.length}/1024
                   </span>
                 </div>
@@ -473,29 +472,29 @@ ${instructions}`;
                   onChange={(e) => setDescription(e.target.value)}
                   rows={2}
                   placeholder="e.g. Used for analyzing, inspecting, and computing summary statistics from CSV files..."
-                  className="w-full px-3.5 py-2.5 bg-[#F8F8FA] focus:bg-white text-neutral-900 text-xs sm:text-[13px] rounded-xl border border-neutral-200/70 focus:border-neutral-400 outline-none transition-colors leading-relaxed placeholder:text-neutral-400"
+                  className="w-full px-3 py-2 bg-neutral-100/70 focus:bg-neutral-100 text-neutral-900 text-[11px] rounded-xl border-0 outline-none transition-colors leading-relaxed placeholder:text-neutral-400 resize-none"
                 />
               </div>
 
               {/* Package Files & Code Editor */}
-              <div className="space-y-2.5 pt-1">
+              <div className="space-y-2 pt-1">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-neutral-700">
+                  <span className="text-[11px] font-semibold text-neutral-700">
                     Package Files & Instructions
                   </span>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => desktopFileInputRef.current?.click()}
                       disabled={isReadingFile}
-                      className="h-7 px-3 rounded-lg bg-neutral-100 hover:bg-neutral-200/70 text-neutral-800 text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors"
+                      className="h-6 px-2.5 rounded-full bg-neutral-100 hover:bg-neutral-200/70 text-neutral-800 text-[11px] font-medium flex items-center gap-1.5 cursor-pointer transition-colors border-0"
                       title="Upload .md, .pdf, or code from computer"
                     >
                       {isReadingFile ? (
-                        <Loader2 size={12} className="animate-spin text-neutral-600" />
+                        <Loader2 size={11} className="animate-spin text-neutral-600" />
                       ) : (
-                        <Upload size={12} className="text-neutral-600" />
+                        <Upload size={11} className="text-neutral-600" />
                       )}
                       <span>Add from desktop (.md, .pdf)</span>
                     </button>
@@ -503,26 +502,26 @@ ${instructions}`;
                     <button
                       type="button"
                       onClick={handleCreateEmptyFile}
-                      className="h-7 px-2.5 rounded-lg text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors"
+                      className="h-6 px-2.5 rounded-full text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 text-[11px] font-medium flex items-center gap-1 cursor-pointer transition-colors border-0"
                     >
-                      <Plus size={12} /> Empty script
+                      <span>+ Empty script</span>
                     </button>
                   </div>
                 </div>
 
-                {/* File Tabs - Normal Light Colors */}
+                {/* File Tabs */}
                 <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
                   <button
                     type="button"
                     onClick={() => setActiveFileIndex(-1)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-mono flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${
+                    className={`px-3 py-1 rounded-full text-[11px] font-mono flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 border-0 ${
                       activeFileIndex === -1
-                        ? "bg-white text-neutral-950 font-semibold shadow-xs border border-neutral-200/80"
-                        : "text-neutral-600 hover:bg-neutral-100 border border-transparent font-medium"
+                        ? "bg-white text-neutral-950 font-medium shadow-xs"
+                        : "text-neutral-600 hover:bg-neutral-100 font-normal"
                     }`}
                   >
                     <FileText
-                      size={12}
+                      size={11}
                       className={activeFileIndex === -1 ? "text-neutral-900" : "text-neutral-400"}
                     />
                     <span>SKILL.md</span>
@@ -532,14 +531,14 @@ ${instructions}`;
                     <div
                       key={file.relativePath}
                       onClick={() => setActiveFileIndex(idx)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-mono flex items-center gap-1.5 cursor-pointer transition-colors shrink-0 ${
+                      className={`px-3 py-1 rounded-full text-[11px] font-mono flex items-center gap-1.5 cursor-pointer transition-colors shrink-0 border-0 ${
                         activeFileIndex === idx
-                          ? "bg-white text-neutral-950 font-semibold shadow-xs border border-neutral-200/80"
-                          : "text-neutral-600 hover:bg-neutral-100 border border-transparent font-medium"
+                          ? "bg-white text-neutral-950 font-medium shadow-xs"
+                          : "text-neutral-600 hover:bg-neutral-100 font-normal"
                       }`}
                     >
                       <FileCode
-                        size={12}
+                        size={11}
                         className={
                           activeFileIndex === idx ? "text-neutral-900" : "text-neutral-400"
                         }
@@ -551,18 +550,18 @@ ${instructions}`;
                           e.stopPropagation();
                           handleRemoveFile(idx);
                         }}
-                        className="text-neutral-400 hover:text-rose-500 ml-0.5 p-0.5"
+                        className="text-neutral-400 hover:text-neutral-900 ml-0.5 p-0.5 border-0"
                       >
-                        <X size={11} />
+                        <X size={10} />
                       </button>
                     </div>
                   ))}
                 </div>
 
-                {/* Text Editor in Normal Light Color */}
-                <div className="rounded-2xl overflow-hidden border border-neutral-200/80 bg-[#FAFAFC] font-mono text-xs">
-                  <div className="bg-[#F4F4F6] border-b border-neutral-200/70 px-4 py-2.5 flex items-center justify-between text-neutral-500 text-xs shrink-0">
-                    <span className="text-neutral-800 font-semibold">
+                {/* Text Editor */}
+                <div className="rounded-2xl overflow-hidden border-0 bg-neutral-100/70 font-mono text-[11px]">
+                  <div className="bg-neutral-200/50 border-0 px-4 py-2 flex items-center justify-between text-neutral-500 text-[11px] shrink-0">
+                    <span className="text-neutral-800 font-medium">
                       {activeFileIndex === -1
                         ? "SKILL.md"
                         : extraFiles[activeFileIndex]?.relativePath}
@@ -575,7 +574,7 @@ ${instructions}`;
                       value={instructions}
                       onChange={(e) => setInstructions(e.target.value)}
                       rows={12}
-                      className="w-full p-4 bg-[#FAFAFC] text-neutral-850 font-mono text-xs focus:outline-none resize-y leading-relaxed"
+                      className="w-full p-4 bg-transparent text-neutral-900 font-mono text-[11px] focus:outline-none resize-y leading-relaxed border-0"
                     />
                   ) : (
                     <textarea
@@ -587,7 +586,7 @@ ${instructions}`;
                         );
                       }}
                       rows={12}
-                      className="w-full p-4 bg-[#FAFAFC] text-neutral-850 font-mono text-xs focus:outline-none resize-y leading-relaxed"
+                      className="w-full p-4 bg-transparent text-neutral-900 font-mono text-[11px] focus:outline-none resize-y leading-relaxed border-0"
                     />
                   )}
                 </div>
@@ -595,24 +594,26 @@ ${instructions}`;
             </div>
           ) : (
             /* Test This Skill Tab */
-            <div className="space-y-5">
-              <div className="p-5 bg-[#F8F8FA] border border-neutral-200/60 rounded-2xl space-y-3">
+            <div className="space-y-4">
+              <div className="p-4 bg-neutral-100/70 rounded-2xl space-y-3 border-0">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-semibold text-neutral-900 flex items-center gap-2">
-                    <Terminal size={15} className="text-neutral-700" />
+                  <span className="text-[12px] font-medium text-neutral-900 flex items-center gap-1.5">
+                    <Terminal size={14} className="text-neutral-700" />
                     Scratch Simulation Sandbox
                   </span>
-                  <span className="text-xs font-mono text-neutral-400">Ephemeral</span>
+                  <span className="text-[10px] font-mono text-neutral-400">Ephemeral</span>
                 </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-neutral-700 block">Test Prompt</label>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-medium text-neutral-700 block">
+                    Test Prompt
+                  </label>
                   <input
                     type="text"
                     value={testPrompt}
                     onChange={(e) => setTestPrompt(e.target.value)}
                     placeholder="Enter test prompt..."
-                    className="w-full px-3.5 py-2.5 bg-white text-neutral-900 text-xs sm:text-[13px] rounded-xl border border-neutral-200/70 focus:border-neutral-400 outline-none"
+                    className="w-full px-3 py-2 bg-white text-neutral-900 text-[11px] rounded-xl border-0 outline-none"
                   />
                 </div>
 
@@ -621,12 +622,12 @@ ${instructions}`;
                     type="button"
                     onClick={handleRunScratchTest}
                     disabled={isTesting}
-                    className="h-8 px-4 rounded-xl bg-neutral-950 hover:bg-neutral-800 text-white text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs disabled:opacity-50"
+                    className="h-7 px-3.5 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white text-[11px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer border-0 disabled:opacity-50"
                   >
                     {isTesting ? (
-                      <Loader2 size={13} className="animate-spin" />
+                      <Loader2 size={12} className="animate-spin" />
                     ) : (
-                      <Play size={13} />
+                      <Play size={11} />
                     )}
                     <span>{isTesting ? "Executing..." : "Run Test"}</span>
                   </button>
@@ -634,41 +635,35 @@ ${instructions}`;
               </div>
 
               {testError && (
-                <div className="p-3.5 bg-rose-50 rounded-2xl text-rose-700 text-xs">
+                <div className="p-3 bg-neutral-100 rounded-2xl text-neutral-800 text-[11px] border-0">
                   {testError}
                 </div>
               )}
 
               {testResult && (
-                <div className="space-y-4">
-                  <h3 className="text-xs font-semibold text-neutral-500 uppercase tracking-wider">
+                <div className="space-y-3">
+                  <h3 className="text-[10px] font-semibold text-neutral-400 uppercase tracking-wider">
                     Execution Trace ({testResult.toolTraces.length} steps)
                   </h3>
 
-                  <div className="space-y-2.5">
+                  <div className="space-y-2">
                     {testResult.toolTraces.map((trace, idx) => (
                       <div
                         key={idx}
-                        className="rounded-2xl overflow-hidden border border-neutral-200/70 bg-[#FAFAFC] text-neutral-800 text-xs font-mono"
+                        className="rounded-2xl overflow-hidden border-0 bg-neutral-100/70 text-neutral-800 text-[11px] font-mono"
                       >
-                        <div className="px-3.5 py-2 bg-[#F4F4F6] border-b border-neutral-200/60 flex items-center justify-between text-xs">
-                          <span className="font-semibold text-neutral-900">
+                        <div className="px-3 py-1.5 bg-neutral-200/50 border-0 flex items-center justify-between text-[11px]">
+                          <span className="font-medium text-neutral-900">
                             {idx + 1}. {trace.toolName}
                           </span>
-                          <span
-                            className={
-                              trace.isError
-                                ? "text-rose-600 font-medium"
-                                : "text-emerald-600 font-medium"
-                            }
-                          >
+                          <span className="text-neutral-700 font-medium">
                             {trace.isError ? "Error" : "Success"}
                           </span>
                         </div>
 
-                        <div className="p-3.5 space-y-2 text-xs">
+                        <div className="p-3 space-y-1.5 text-[11px]">
                           <div>
-                            <span className="text-neutral-400 block text-[11px] uppercase">
+                            <span className="text-neutral-400 block text-[10px] uppercase">
                               Input
                             </span>
                             <pre className="text-neutral-700 overflow-x-auto whitespace-pre-wrap mt-0.5">
@@ -677,7 +672,7 @@ ${instructions}`;
                           </div>
 
                           <div>
-                            <span className="text-neutral-400 block text-[11px] uppercase">
+                            <span className="text-neutral-400 block text-[10px] uppercase">
                               Output
                             </span>
                             <pre className="text-neutral-700 overflow-x-auto whitespace-pre-wrap mt-0.5">
@@ -689,11 +684,11 @@ ${instructions}`;
                     ))}
                   </div>
 
-                  <div className="p-4 bg-[#F8F8FA] border border-neutral-200/60 rounded-2xl space-y-1">
-                    <span className="text-xs font-semibold text-neutral-900 block">
+                  <div className="p-4 bg-neutral-100/70 rounded-2xl space-y-1 border-0">
+                    <span className="text-[11px] font-medium text-neutral-900 block">
                       Final Output
                     </span>
-                    <p className="text-xs sm:text-[13px] text-neutral-700 leading-relaxed whitespace-pre-wrap font-mono">
+                    <p className="text-[11px] text-neutral-700 leading-relaxed whitespace-pre-wrap font-mono">
                       {testResult.finalText}
                     </p>
                   </div>
@@ -704,23 +699,23 @@ ${instructions}`;
         </div>
 
         {/* Clean Footer Actions */}
-        <div className="px-7 sm:px-8 py-4 flex items-center justify-between border-t border-neutral-100 shrink-0">
+        <div className="px-7 sm:px-8 py-3.5 flex items-center justify-between border-t border-neutral-100 shrink-0">
           <button
             type="button"
             onClick={onClose}
-            className="text-xs sm:text-[13px] font-medium text-neutral-500 hover:text-neutral-900 transition-colors cursor-pointer"
+            className="text-[11px] font-medium text-neutral-500 hover:text-neutral-900 transition-colors cursor-pointer border-0"
           >
             Cancel
           </button>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => handleSave("draft")}
               disabled={isSubmitting || !name.trim()}
-              className="h-9 px-4 rounded-xl text-neutral-700 hover:bg-neutral-100 text-xs sm:text-[13px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40"
+              className="h-8 px-3.5 rounded-full text-neutral-700 hover:bg-neutral-100 text-[11px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40 border-0"
             >
-              <Save size={13} />
+              <Save size={12} />
               <span>Save draft</span>
             </button>
 
@@ -729,9 +724,9 @@ ${instructions}`;
                 type="button"
                 onClick={() => handleSave("approved")}
                 disabled={isSubmitting || !name.trim() || validationErrors.length > 0}
-                className="h-9 px-5 rounded-xl bg-neutral-950 hover:bg-neutral-800 text-white text-xs sm:text-[13px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs disabled:opacity-40"
+                className="h-8 px-4 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white text-[11px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer shadow-none disabled:opacity-40 border-0"
               >
-                {isSubmitting ? <Loader2 size={13} className="animate-spin" /> : null}
+                {isSubmitting ? <Loader2 size={12} className="animate-spin" /> : null}
                 <span>Save to Library</span>
               </button>
             ) : (
@@ -739,9 +734,9 @@ ${instructions}`;
                 type="button"
                 onClick={() => handleSave("pending_review")}
                 disabled={isSubmitting || !name.trim() || validationErrors.length > 0}
-                className="h-9 px-5 rounded-xl bg-neutral-950 hover:bg-neutral-800 text-white text-xs sm:text-[13px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs disabled:opacity-40"
+                className="h-8 px-4 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white text-[11px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer shadow-none disabled:opacity-40 border-0"
               >
-                {isSubmitting ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
+                {isSubmitting ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />}
                 <span>Submit for Review</span>
               </button>
             )}

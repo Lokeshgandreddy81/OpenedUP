@@ -1337,6 +1337,7 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
             subTab={subTab}
             onSubTabChange={setSubTab}
             searchQuery={searchQuery}
+            onResetSearch={() => setSearchQuery("")}
             onSkillsCountChange={(yoursCount, discoverCount) => {
               setSkillsCount(yoursCount);
               setDirectoryCount(discoverCount);
