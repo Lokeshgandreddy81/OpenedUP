@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import { Plus, X, Zap, Clock, Check, Trophy, ChevronDown, Search } from "lucide-react";
 import { AIModelBenchmark } from "../types";
 import { CreatorLogo } from "../ui/CreatorLogo";
@@ -59,21 +59,60 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
     );
   }, [models, initialModelIds]);
 
-  // Array-based model state: index 0 = Model A (left), index 1 = Model B (right), indices 2-4 = extras in between
+  // Array-based model state: [Model A, Model B, Model C, ...]
   const [selectedModels, setSelectedModels] = useState<AIModelBenchmark[]>(() => {
-    const list: AIModelBenchmark[] = [defaultModelA, defaultModelB];
-    if (initialModelIds) {
-      for (let i = 2; i < Math.min(initialModelIds.length, 5); i++) {
-        const found = models.find((m) => m.id === initialModelIds[i]);
-        if (found) list.push(found);
+    const list: AIModelBenchmark[] = [];
+    const seenIds = new Set<string>();
+
+    if (initialModelIds && initialModelIds.length >= 2) {
+      for (const id of initialModelIds.slice(0, 5)) {
+        const found = models.find((m) => m.id === id);
+        if (found && !seenIds.has(found.id)) {
+          list.push(found);
+          seenIds.add(found.id);
+        }
+      }
+    }
+
+    if (list.length < 2) {
+      for (const fallback of [defaultModelA, defaultModelB, ...models]) {
+        if (list.length >= 2) break;
+        if (fallback && !seenIds.has(fallback.id)) {
+          list.push(fallback);
+          seenIds.add(fallback.id);
+        }
       }
     }
     return list;
   });
 
-  // Synchronize when incoming initialModelIds changes dynamically
+  // Track previous notified IDs to avoid redundant callbacks to parent
+  const prevNotifiedIdsRef = useRef<string>("");
+
   useEffect(() => {
-    if (!initialModelIds) return;
+    const currentKey = selectedModels.map((m) => m.id).join(",");
+    if (currentKey !== prevNotifiedIdsRef.current) {
+      prevNotifiedIdsRef.current = currentKey;
+      onCompareChange?.(selectedModels.map((m) => m.id));
+    }
+  }, [selectedModels, onCompareChange]);
+
+  // Synchronize when incoming initialModelIds changes externally
+  const incomingIdsKey = initialModelIds?.slice(0, 5).join(",") ?? "";
+  const prevIncomingIdsKeyRef = useRef<string>(incomingIdsKey);
+
+  useEffect(() => {
+    if (!initialModelIds || initialModelIds.length < 2) return;
+    const currentKey = selectedModels.map((m) => m.id).join(",");
+    if (incomingIdsKey === currentKey) {
+      prevIncomingIdsKeyRef.current = incomingIdsKey;
+      return;
+    }
+    if (incomingIdsKey === prevIncomingIdsKeyRef.current) {
+      return;
+    }
+    prevIncomingIdsKeyRef.current = incomingIdsKey;
+
     const next: AIModelBenchmark[] = [];
     const seenIds = new Set<string>();
     for (const id of initialModelIds.slice(0, 5)) {
@@ -83,23 +122,10 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
         seenIds.add(found.id);
       }
     }
-
-    // The parent owns the requested selection. Rebuild it instead of merging it
-    // into the old list, so shortened selections cannot leave stale models behind.
-    for (const fallback of [defaultModelA, defaultModelB, ...models]) {
-      if (next.length >= 2) break;
-      if (fallback && !seenIds.has(fallback.id)) {
-        next.push(fallback);
-        seenIds.add(fallback.id);
-      }
+    if (next.length >= 2) {
+      setSelectedModels(next);
     }
-    setSelectedModels(next);
-  }, [defaultModelA, defaultModelB, initialModelIds, models]);
-
-  // Notify parent of compare selection changes
-  useEffect(() => {
-    onCompareChange?.(selectedModels.map((m) => m.id));
-  }, [selectedModels, onCompareChange]);
+  }, [incomingIdsKey, initialModelIds, models, selectedModels]);
 
   const [copied, setCopied] = useState(false);
 
@@ -119,9 +145,12 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
   const MAX_MODELS = 5;
   const canAddModel = selectedModels.length < MAX_MODELS;
 
-  // Remove a middle model (never A or B)
+  // Remove any model as long as at least 2 models remain
   const removeModel = (idx: number) => {
-    setSelectedModels((prev) => prev.filter((_, i) => i !== idx));
+    setSelectedModels((prev) => {
+      if (prev.length <= 2) return prev;
+      return prev.filter((_, i) => i !== idx);
+    });
   };
 
   // Update model at index
@@ -129,8 +158,8 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
     setSelectedModels((prev) => prev.map((m, i) => (i === idx ? model : m)));
   };
 
-  const openReplacePicker = (originalIdx: number) => {
-    setPickerTargetOriginalIdx(originalIdx);
+  const openReplacePicker = (targetIdx: number) => {
+    setPickerTargetOriginalIdx(targetIdx);
     setPickerAddMode(false);
     setPickerSearchQuery("");
     setIsPickerOpen(true);
@@ -158,29 +187,6 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
       setIsPickerOpen(false);
     }
   };
-
-  // Ordered display: A (0), extras (2..n-1), B (1)
-  const displayModels = useMemo(() => {
-    const [a, b, ...extras] = selectedModels;
-    const ordered = [a, ...extras, b];
-    return ordered.map((model, displayIdx) => {
-      // Map back to original index for updates/removes
-      const originalIdx =
-        displayIdx === 0 ? 0 : displayIdx === ordered.length - 1 ? 1 : displayIdx + 1;
-      // Slot label: A for first, B for last, C/D/E for middle
-      const slotLabel =
-        displayIdx === 0
-          ? "A"
-          : displayIdx === ordered.length - 1
-            ? "B"
-            : (SLOT_LABELS[displayIdx + 1] as SlotKey);
-      return {
-        model,
-        slotLabel,
-        originalIdx,
-      };
-    });
-  }, [selectedModels]);
 
   // Model Picker Modal states
   const [isPickerOpen, setIsPickerOpen] = useState(false);
@@ -321,39 +327,52 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
             </p>
           </div>
 
-          {/* Primary models: perfectly centered equal halves */}
+          {/* Primary models: grid layout perfectly matching comparison columns */}
           <div className="w-full overflow-x-auto no-scrollbar pb-2">
             <div
-              className="grid gap-3 sm:gap-5 max-w-4xl mx-auto mt-4 sm:mt-[5%]"
+              className="grid gap-3 sm:gap-5 max-w-4xl mx-auto mt-4 sm:mt-6"
               style={{
                 gridTemplateColumns: `repeat(${selectedModels.length}, minmax(${selectedModels.length > 2 ? "140px" : "120px"}, 1fr))`,
               }}
             >
-              {displayModels.map(({ model, slotLabel, originalIdx }) => {
-                const isEdge = originalIdx === 0 || originalIdx === 1;
+              {activeModels.map(({ model, slot }, idx) => {
+                const canRemove = selectedModels.length > 2;
                 return (
                   <div
-                    key={`${slotLabel}-${model.id}`}
-                    className="group relative flex flex-col items-center justify-center gap-3 p-6 rounded-2xl bg-transparent border border-transparent transition-all hover:bg-slate-50/60 aspect-square"
+                    key={`${slot}-${model.id}`}
+                    className="group relative flex flex-col items-center justify-center gap-3 p-6 rounded-2xl bg-neutral-100/70 border-0 transition-colors hover:bg-neutral-100 aspect-square select-none"
                   >
                     <CreatorLogo creator={model.creator} size={48} />
-                    <ChevronDown
-                      size={14}
-                      strokeWidth={1.75}
-                      className="absolute top-2 right-2 text-slate-300 group-hover:text-slate-500 transition-colors"
-                    />
+                    <span className="absolute top-2.5 left-3 text-[10px] font-bold text-neutral-400">
+                      {slot}
+                    </span>
+
+                    {canRemove && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          removeModel(idx);
+                        }}
+                        aria-label={`Remove ${model.name} from comparison`}
+                        className="absolute top-2.5 right-2.5 w-6 h-6 rounded-full flex items-center justify-center text-neutral-400 hover:text-neutral-900 hover:bg-neutral-200/80 transition-colors cursor-pointer opacity-0 group-hover:opacity-100 focus-visible:opacity-100 border-0"
+                        title="Remove this model"
+                      >
+                        <X size={12} />
+                      </button>
+                    )}
 
                     <button
                       type="button"
-                      onClick={() => openReplacePicker(originalIdx)}
-                      className="w-full text-center cursor-pointer relative"
+                      onClick={() => openReplacePicker(idx)}
+                      className="w-full text-center cursor-pointer relative border-0"
                       title="Click to change model"
                     >
-                      <div className="font-bold text-slate-900 group-hover:text-[#0047FF] transition-colors text-[15px] leading-tight">
+                      <div className="font-semibold text-neutral-900 hover:text-neutral-600 transition-colors text-[14px] leading-tight">
                         {model.name}
                       </div>
-                      <div className="text-[10.5px] text-slate-500 flex flex-col items-center gap-0.5 mt-2 tabular-nums">
-                        <span className="font-semibold text-slate-600">
+                      <div className="text-[10.5px] text-neutral-500 flex flex-col items-center gap-0.5 mt-2 tabular-nums">
+                        <span className="font-medium text-neutral-700">
                           Idx {model.quality.intelligenceIndex?.toFixed(1) ?? "—"}
                         </span>
                         <span>${model.pricing.blendedPricePer1M.toFixed(2)}/1M</span>
@@ -362,18 +381,6 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                         </span>
                       </div>
                     </button>
-
-                    {!isEdge && (
-                      <button
-                        type="button"
-                        onClick={() => removeModel(originalIdx)}
-                        aria-label={`Remove ${model.name} from comparison`}
-                        className="absolute top-2 right-2 w-6 h-6 rounded-full flex items-center justify-center text-slate-400 hover:text-rose-500 hover:bg-rose-50 transition-all cursor-pointer opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
-                        title="Remove this model"
-                      >
-                        <X size={12} />
-                      </button>
-                    )}
                   </div>
                 );
               })}
@@ -385,9 +392,9 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
               <button
                 type="button"
                 onClick={openAddPicker}
-                className="flex items-center justify-center gap-1.5 px-6 py-2.5 rounded-none bg-transparent hover:bg-slate-50/60 text-slate-600 hover:text-[#0047FF] text-[11px] font-semibold transition-all cursor-pointer border border-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
+                className="h-8 px-4 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white text-[11px] font-medium transition-colors cursor-pointer border-0 flex items-center gap-1.5"
               >
-                <Plus size={14} />
+                <Plus size={13} />
                 <span>Add a model</span>
               </button>
             </div>
@@ -399,7 +406,7 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
       {isPickerOpen && (
         <>
           <div
-            className="fixed inset-0 z-[60] bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-150"
+            className="fixed inset-0 z-[60] bg-neutral-950/40 backdrop-blur-xs animate-in fade-in duration-150"
             onClick={closePicker}
           />
           <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 pointer-events-none">
@@ -408,15 +415,15 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
               aria-modal="true"
               aria-label={pickerAddMode ? "Add a model to compare" : "Change model"}
               data-benchmark-modal="open"
-              className="pointer-events-auto w-[94vw] sm:w-[80vw] md:w-[70vw] h-auto max-w-[720px] max-h-[85vh] rounded-3xl border border-transparent bg-white shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+              className="pointer-events-auto w-[94vw] sm:w-[80vw] md:w-[70vw] h-auto max-w-[720px] max-h-[85vh] rounded-3xl border-0 bg-white shadow-[0_30px_90px_-20px_rgba(0,0,0,0.3)] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Modal header */}
-              <div className="relative px-4 sm:px-5 py-4 border-b border-transparent text-center">
-                <h3 className="text-[16px] font-extrabold text-slate-900">
+              <div className="relative px-6 py-4 border-b border-neutral-100 text-center">
+                <h3 className="text-base font-medium text-neutral-900 tracking-tight">
                   {pickerAddMode ? "Add a model to compare" : "Change model"}
                 </h3>
-                <p className="text-[10.5px] text-slate-500 mt-0.5">
+                <p className="text-[11px] text-neutral-400 mt-0.5">
                   {pickerAddMode
                     ? `Select an unused model (${selectedModels.length}/${MAX_MODELS} used)`
                     : "Pick a replacement for the selected slot"}
@@ -426,83 +433,74 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                   onClick={closePicker}
                   aria-label="Close model picker"
                   title="Close"
-                  className="absolute right-3 sm:right-4 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-neutral-400 hover:text-neutral-800 hover:bg-neutral-100 transition-colors cursor-pointer border-0"
                 >
                   <X size={16} />
                 </button>
               </div>
 
               {/* Search + sort */}
-              <div className="px-4 sm:px-5 py-3 border-b border-transparent space-y-2.5">
-                <div className="flex items-center gap-2">
-                  <div className="relative shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setIsSortOpen((v) => !v)}
-                      className="h-10 px-3 text-[11px] font-semibold rounded-xl border border-neutral-200/80 bg-white cursor-pointer outline-none flex items-center justify-center gap-1.5 hover:bg-neutral-50"
-                    >
-                      {pickerSort === "index"
-                        ? "Intelligence"
-                        : pickerSort === "price"
-                          ? "Price"
-                          : "Speed"}
-                      <ChevronDown size={12} strokeWidth={1.75} />
-                    </button>
-                    {isSortOpen && (
-                      <>
-                        <div
-                          className="fixed inset-0 z-[61]"
-                          onClick={() => setIsSortOpen(false)}
-                        />
-                        <div className="absolute left-0 top-full mt-1.5 z-[62] min-w-[110px] rounded-xl border border-neutral-200/80 bg-white shadow-lg overflow-hidden py-1">
-                          {(["index", "price", "speed"] as const).map((key) => (
-                            <button
-                              key={key}
-                              type="button"
-                              onClick={() => {
-                                setPickerSort(key);
-                                setIsSortOpen(false);
-                              }}
-                              className={`w-full text-left px-3 py-2 text-[10.5px] font-extrabold cursor-pointer transition-none ${
-                                pickerSort === key
-                                  ? "bg-slate-100 text-slate-900"
-                                  : "text-slate-600 hover:bg-slate-50"
-                              }`}
-                            >
-                              {key === "index"
-                                ? "Intelligence"
-                                : key === "price"
-                                  ? "Price"
-                                  : "Speed"}
-                            </button>
-                          ))}
-                        </div>
-                      </>
-                    )}
-                  </div>
-                  <div className="relative flex-1">
-                    <Search
-                      size={15}
-                      className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
-                    />
-                    <input
-                      type="text"
-                      value={pickerSearchQuery}
-                      onChange={(e) => setPickerSearchQuery(e.target.value)}
-                      placeholder="Search by name, creator, or id…"
-                      autoFocus
-                      className="w-full h-10 pl-9 pr-3 text-[12px] rounded-none border border-transparent bg-white focus:bg-white focus:border-transparent focus:ring-1 focus:ring-slate-200 outline-none transition-all"
-                    />
-                  </div>
-                  <span className="text-[10px] text-slate-400 tabular-nums shrink-0 hidden sm:inline">
-                    {filteredPickerModels.length} models
-                  </span>
+              <div className="px-6 py-3 border-b border-neutral-100 flex items-center gap-2.5">
+                <div className="relative shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setIsSortOpen((v) => !v)}
+                    className="h-8 px-3 text-[11px] font-medium rounded-full bg-neutral-100 text-neutral-800 border-0 cursor-pointer outline-none flex items-center justify-center gap-1.5 hover:bg-neutral-200/60 transition-colors"
+                  >
+                    {pickerSort === "index"
+                      ? "Intelligence"
+                      : pickerSort === "price"
+                        ? "Price"
+                        : "Speed"}
+                    <ChevronDown size={12} strokeWidth={1.75} />
+                  </button>
+                  {isSortOpen && (
+                    <>
+                      <div className="fixed inset-0 z-[61]" onClick={() => setIsSortOpen(false)} />
+                      <div className="absolute left-0 top-full mt-1.5 z-[62] min-w-[120px] rounded-2xl border-0 bg-white shadow-[0_14px_36px_rgba(15,23,42,0.12)] overflow-hidden p-1">
+                        {(["index", "price", "speed"] as const).map((key) => (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() => {
+                              setPickerSort(key);
+                              setIsSortOpen(false);
+                            }}
+                            className={`w-full text-left px-3 py-1.5 rounded-xl text-[11px] font-medium cursor-pointer transition-colors border-0 ${
+                              pickerSort === key
+                                ? "bg-neutral-100 text-neutral-900"
+                                : "text-neutral-600 hover:bg-neutral-50"
+                            }`}
+                          >
+                            {key === "index" ? "Intelligence" : key === "price" ? "Price" : "Speed"}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
                 </div>
+                <div className="relative flex-1">
+                  <Search
+                    size={13}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none"
+                  />
+                  <input
+                    type="text"
+                    value={pickerSearchQuery}
+                    onChange={(e) => setPickerSearchQuery(e.target.value)}
+                    placeholder="Search by name, creator, or id…"
+                    autoFocus
+                    className="w-full h-8 pl-8 pr-3 text-[11px] rounded-full bg-neutral-100 text-neutral-800 border-0 outline-none placeholder:text-neutral-400 transition-colors"
+                  />
+                </div>
+                <span className="text-[11px] text-neutral-400 tabular-nums shrink-0 hidden sm:inline">
+                  {filteredPickerModels.length} models
+                </span>
               </div>
 
               {/* Model list */}
-              <div className="max-h-[calc(85vh-140px)] overflow-y-auto p-2 sm:p-3">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              <div className="max-h-[calc(85vh-140px)] overflow-y-auto p-4 sm:p-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                   {filteredPickerModels.map((m) => {
                     const isSelected = selectedModels.some((s) => s.id === m.id);
                     const disabled = pickerAddMode && (isSelected || !canAddModel);
@@ -516,37 +514,37 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                           handlePickerSelect(m);
                         }}
                         title={`${m.name} · ${m.creatorDisplayName}`}
-                        className={`relative flex min-h-[148px] w-full flex-col items-center justify-center gap-1.5 p-3 rounded-2xl text-[10px] transition-all cursor-pointer ${
+                        className={`relative flex min-h-[148px] w-full flex-col items-center justify-center gap-1.5 p-3.5 rounded-2xl text-[10px] transition-colors border-0 cursor-pointer ${
                           isSelected
-                            ? "bg-slate-100 border border-transparent"
-                            : "hover:bg-slate-50 border border-transparent"
+                            ? "bg-neutral-200/80 text-neutral-900"
+                            : "bg-neutral-100/70 hover:bg-neutral-100 text-neutral-700"
                         } ${disabled && !isSelected ? "opacity-40 cursor-not-allowed" : ""}`}
                       >
-                        <CreatorLogo creator={m.creator} size={16} />
+                        <CreatorLogo creator={m.creator} size={20} />
                         <div className="w-full text-center min-w-0">
-                          <div className="font-semibold text-slate-900 text-[11px] leading-snug line-clamp-2 break-words">
+                          <div className="font-semibold text-neutral-900 text-[11px] leading-snug line-clamp-2 break-words">
                             {m.name}
                           </div>
-                          <div className="text-[8.5px] text-slate-400 truncate">
+                          <div className="text-[9px] text-neutral-400 truncate">
                             {m.creatorDisplayName}
                           </div>
                         </div>
-                        <div className="flex flex-col items-center gap-0.5 tabular-nums text-[9px]">
-                          <div className="font-bold text-slate-900">
+                        <div className="flex flex-col items-center gap-0.5 tabular-nums text-[9.5px]">
+                          <div className="font-semibold text-neutral-800">
                             {m.quality.intelligenceIndex?.toFixed(1) ?? "—"}{" "}
-                            <span className="text-slate-400 font-normal">Idx</span>
+                            <span className="text-neutral-400 font-normal">Idx</span>
                           </div>
-                          <div className="font-semibold text-slate-700">
+                          <div className="font-medium text-neutral-600">
                             ${m.pricing.blendedPricePer1M.toFixed(2)}{" "}
-                            <span className="text-slate-400 font-normal">/1M</span>
+                            <span className="text-neutral-400 font-normal">/1M</span>
                           </div>
-                          <div className="font-semibold text-slate-700">
+                          <div className="font-medium text-neutral-600">
                             {Math.round(m.performance.outputSpeedTokensPerSec.median)}{" "}
-                            <span className="text-slate-400 font-normal">t/s</span>
+                            <span className="text-neutral-400 font-normal">t/s</span>
                           </div>
                         </div>
                         {isSelected && (
-                          <span className="absolute top-2 right-2 w-5 h-5 rounded-full bg-black text-white flex items-center justify-center">
+                          <span className="absolute top-2 right-2 w-5 h-5 rounded-full bg-neutral-900 text-white flex items-center justify-center border-0">
                             <Check size={11} />
                           </span>
                         )}
@@ -554,7 +552,7 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                     );
                   })}
                   {filteredPickerModels.length === 0 && (
-                    <div className="py-12 text-center text-[11px] text-slate-400">
+                    <div className="col-span-full py-12 text-center text-[11px] text-neutral-400">
                       No models match your search.
                     </div>
                   )}

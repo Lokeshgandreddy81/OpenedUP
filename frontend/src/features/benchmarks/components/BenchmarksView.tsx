@@ -71,6 +71,15 @@ export const BenchmarksView: React.FC<BenchmarksViewProps> = ({
   const [compareModelIds, setCompareModelIds] = useState<string[]>(getInitialCompareModels);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
+  const handleCompareChange = (newIds: string[]) => {
+    setCompareModelIds((prev) => {
+      if (prev.length === newIds.length && prev.every((id, i) => id === newIds[i])) {
+        return prev;
+      }
+      return newIds;
+    });
+  };
+
   // Sync tab and compare models with URL query parameter
   useEffect(() => {
     try {
@@ -319,7 +328,7 @@ export const BenchmarksView: React.FC<BenchmarksViewProps> = ({
         {/* LEADERBOARD SECTIONS (LLM, Head-to-Head Compare) */}
         {isLeaderboardSection && (
           <div
-            className={`flex flex-col gap-6 w-full animate-in fade-in duration-150 ${
+            className={`flex flex-col gap-6 w-full ${
               activeTab === "leaderboard"
                 ? ""
                 : activeTab === "compare"
@@ -349,7 +358,7 @@ export const BenchmarksView: React.FC<BenchmarksViewProps> = ({
               <ModelComparator
                 models={BENCHMARK_MODELS}
                 initialModelIds={compareModelIds}
-                onCompareChange={setCompareModelIds}
+                onCompareChange={handleCompareChange}
               />
             )}
           </div>
