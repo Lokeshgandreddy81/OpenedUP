@@ -81,7 +81,7 @@ export const WelcomeCinematicModal: React.FC<WelcomeCinematicModalProps> = ({
     saraIcon.src =
       "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABBCAYAAABhNaJ7AAADkklEQVR42u2bX2hPYRjHP2cN2QWNFiYX2LJllH9Rwi7IMqVcIEXLn5JsF1ZczNAmhBqhFC4oEjUuyET5Mxf+rWSTRXPj3zKhzd/8+bnYq36dzvb7nfM+7+93/vyeu3POe97nfb7ned73+zzve6yvP2NEWbKIuAQRgJ2SnVkBCoG7wGygBxgSFQ+YD/wFYsp4gFdRCIFDyujrgGV71i6pKNtHRo9Vbp6foN2DsHnAWvW1XyZhPMC1sEyCC4EmL2MOQwh0AOP8EHfpAEDH5c5JDybVIaCrbCjQHdRJ8IdAH90ElArvAQZp9rHCxMBSFQISSiwCmgxVC/SRZ2pwqfAAXQUXgGVRBeCDya/v92zwu2nj/QxAB5BDRCtC24ECfFQSG6UGdV/Fc4zeqkyjSmik5I9a6upTiXZ/k2CTCwNPARUak2AlcCQd7mYHYCDwWmPycSIr94CZHgnOamCVyhw/A1fprRZ1mQJgF1AjzNgKgBcO7Z4CJQ73BwDvgOEJ9JRJFEecQmAOcEcYBLuSG8ACh/eeAUUu9HSqOUp0EmwG9moC8Mt2vcmW0dmNL1IgFbnUM9JBl9gk2AmM0FzO6h28wO4dR4GNmoD/VqEjToVjgqGQr5bOWQ7tJgFPNHUdBqqkeUCNYB7wtg/jAVoVWCc1dFWaIEK7BVaaSy7argP2a+j6aIIJ6u7DLQHWuGi/BXjoUVeuWxqdbDp8C5inCcR64ESK0mhLOhkqFQiF44rJ9SU5ivX9l9HobboYKYhIVU+agbm2e+8VBY//eleARSa9IMvDBqaElNmuK+Lyj9Nx98s1dGwzVRIbDHzzOKg2tebHSyHw3CWVFvOCLI+lKgt45GGGthu/0sF4pxieYmpZ1KkIzVBA7AC+ODz/BNSpNpZKZ+PlMnCmj74bbNePPe4L5CZK7NKxPT4VaNFw3zqgNkld54HlfgLgTZKHIJKJ3xLFLcqB8XFzTCNwTNUUfLM1Vg0c8MNWGGk4H9AGTMSnku0jlydsJ0Vv+914kwCUOlBdN9ITdABuar6/IcgA1Ar0cRYf7AyRpvMAi1UWGEgPmCCwZKbMeBMAHNR4t8shWQpcCHjtrBWYHNU/RqrSZbw0E3S7M9MOFIeJCE1Lsl2LSnSKCRkTLEzw/KIyfHpYqXBePwUMC1ga9mxwmO16K7DP78lQtoHT4A3AZgIikjxgDMK/tAU1FyDz62wGgAwAGQCCIv8AE8fRltTKlwAAAAAASUVORK5CYII=";
     saraName.src =
-      "/logos/sara-name-white.png";
+      "/logos/welcome-sara-wordmark-white-v2.png";
 
     const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
     const sstep = (a: number, b: number, x: number) => {
