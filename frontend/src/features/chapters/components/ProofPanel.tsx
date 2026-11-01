@@ -674,23 +674,23 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
             <div className="relative flex min-h-0 min-w-0 flex-1 basis-[46%] flex-col lg:basis-[60.5%]">
               <div
                 aria-label="Reading breadcrumb"
-                className="absolute inset-x-0 top-0 z-20 flex h-14 select-none items-center justify-center bg-white px-3 sm:px-6"
+                className="absolute inset-x-0 top-0 z-20 flex h-14 select-none items-center justify-center bg-white/95 backdrop-blur px-3 sm:px-6 border-b border-neutral-100"
               >
-                <div className="pointer-events-none flex w-full max-w-[90%] items-center justify-center gap-2 truncate pr-24 text-center text-[14.3px] tracking-normal sm:pr-0">
-                  <span className="hidden max-w-[320px] truncate font-medium text-slate-500 sm:inline sm:max-w-[460px]">
+                <div className="pointer-events-none flex w-full max-w-[90%] items-center justify-center gap-2 truncate pr-24 text-center text-[13px] tracking-normal sm:pr-0">
+                  <span className="hidden max-w-[320px] truncate font-medium text-neutral-400 sm:inline sm:max-w-[460px]">
                     {breadcrumbDoc}
                   </span>
-                  <span className="hidden select-none px-0.5 font-normal text-slate-400 sm:inline">
+                  <span className="hidden select-none px-0.5 font-normal text-neutral-300 sm:inline">
                     ›
                   </span>
-                  <span className="max-w-[360px] truncate font-semibold text-slate-800 sm:max-w-[540px]">
+                  <span className="max-w-[360px] truncate font-semibold text-neutral-900 sm:max-w-[540px]">
                     {breadcrumbChapter}
                   </span>
                 </div>
                 <div
                   role="group"
                   aria-label="PDF zoom controls"
-                  className="absolute right-2 top-2 inline-flex h-10 items-center gap-0.5 rounded-full border border-slate-200/80 bg-white/95 px-1 shadow-sm backdrop-blur sm:right-3"
+                  className="absolute right-2 top-2 inline-flex h-9 items-center gap-0.5 rounded-full border-0 bg-neutral-100 px-1 shadow-none sm:right-3"
                 >
                   <button
                     type="button"
@@ -701,9 +701,9 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                       hasManualChapterZoomRef.current = true;
                       setChapterZoom((zoom) => Math.max(0.8, Number((zoom - 0.1).toFixed(1))));
                     }}
-                    className="flex h-8 w-8 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 disabled:text-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
+                    className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-600 hover:bg-neutral-200 hover:text-neutral-900 disabled:text-neutral-300 transition-colors border-0 cursor-pointer"
                   >
-                    <Minus size={15} aria-hidden="true" />
+                    <Minus size={14} aria-hidden="true" />
                   </button>
                   <button
                     type="button"
@@ -713,7 +713,7 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                       hasManualChapterZoomRef.current = true;
                       setChapterZoom(1);
                     }}
-                    className="min-w-10 rounded-full px-1 text-center text-[11px] font-medium tabular-nums text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
+                    className="min-w-9 rounded-full px-1 text-center text-[10.5px] font-medium tabular-nums text-neutral-700 hover:bg-neutral-200 transition-colors border-0 cursor-pointer"
                   >
                     {Math.round(chapterZoom * 100)}%
                   </button>
@@ -726,9 +726,9 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                       hasManualChapterZoomRef.current = true;
                       setChapterZoom((zoom) => Math.min(1.8, Number((zoom + 0.1).toFixed(1))));
                     }}
-                    className="flex h-8 w-8 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 disabled:text-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
+                    className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-600 hover:bg-neutral-200 hover:text-neutral-900 disabled:text-neutral-300 transition-colors border-0 cursor-pointer"
                   >
-                    <Plus size={15} aria-hidden="true" />
+                    <Plus size={14} aria-hidden="true" />
                   </button>
                 </div>
               </div>
@@ -767,12 +767,12 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                       className="study-page relative w-full overflow-hidden"
                       style={{ aspectRatio: String(chapterAspect || 8.5 / 11) }}
                     >
-                      <div className="absolute inset-0 bg-gray-100/70" />
+                      <div className="absolute inset-0 bg-neutral-100" />
                       <div className="absolute inset-x-0 top-1/3 h-28 overflow-hidden">
                         <div className="study-shimmer h-full w-1/2 bg-gradient-to-r from-transparent via-white to-transparent" />
                       </div>
                       <div className="absolute inset-0 flex items-center justify-center">
-                        <span className="font-mono text-[10px] tracking-[0.22em] text-gray-400 uppercase">
+                        <span className="font-mono text-[10px] tracking-[0.22em] text-neutral-400 uppercase">
                           Extracting pages {row.start_page ?? 1}–
                           {row.end_page ?? row.start_page ?? 1}
                         </span>
@@ -781,14 +781,14 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                   </div>
                 ) : (
                   <div className="flex-1 flex items-center justify-center min-h-[300px]">
-                    <span className="font-mono text-[11px] tracking-[0.18em] text-slate-400 uppercase">
+                    <span className="font-mono text-[11px] tracking-[0.18em] text-neutral-400 uppercase">
                       PDF preview unavailable
                     </span>
                   </div>
                 )}
               </div>
             </div>
-            <div className="flex min-h-0 min-w-0 flex-1 basis-[54%] border-l border-slate-200/70 max-lg:border-l-0 max-lg:border-t lg:basis-[39.5%]">
+            <div className="flex min-h-0 min-w-0 flex-1 basis-[54%] border-l border-neutral-100 max-lg:border-l-0 max-lg:border-t lg:basis-[39.5%]">
               <ChapterChatPanel
                 key={chapterChatKey}
                 pdfUrl={photo?.objectUrl}

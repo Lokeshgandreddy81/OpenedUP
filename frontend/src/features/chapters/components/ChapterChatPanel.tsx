@@ -586,7 +586,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
     return (
       <>
         {chapterMessage?.citations && chapterMessage.citations.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2" aria-label="Jump to cited page">
+          <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Jump to cited page">
             {[
               ...new Map(
                 chapterMessage.citations.map((citation) => [citation.pageNumber, citation])
@@ -596,17 +596,17 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
                 key={citation.id}
                 type="button"
                 onClick={() => onOpenCitation(citation.pageNumber)}
-                className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 transition-colors hover:text-slate-900 focus-visible:outline-none focus-visible:underline"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-neutral-100 hover:bg-neutral-200 text-neutral-700 hover:text-neutral-900 text-[11px] font-medium transition-colors cursor-pointer border-0"
                 aria-label={`Go to page ${citation.pageNumber}`}
               >
-                Page {citation.pageNumber}
-                <ArrowRight size={12} aria-hidden="true" />
+                <span>Page {citation.pageNumber}</span>
+                <ArrowRight size={11} aria-hidden="true" />
               </button>
             ))}
           </div>
         )}
         {chapterMessage?.abstained && (
-          <div className="mt-4 flex flex-wrap gap-2" aria-label="Try asking another way">
+          <div className="mt-3.5 flex flex-wrap gap-1.5" aria-label="Try asking another way">
             {(isDocumentScope
               ? [
                   ["Document summary", "Summarize the key ideas of the document"],
@@ -621,7 +621,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
                 key={label}
                 type="button"
                 onClick={() => void sendQuestion(prompt, selectedModel)}
-                className="rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                className="rounded-full border-0 bg-neutral-100 hover:bg-neutral-200 px-3 py-1.5 text-[11px] font-medium text-neutral-700 hover:text-neutral-900 transition-colors cursor-pointer"
               >
                 {label}
               </button>
@@ -662,26 +662,26 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
 
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col bg-white" aria-label="Chapter chat">
-      <div className="flex shrink-0 items-center justify-between border-b border-slate-100 bg-slate-50/70 px-4 py-2.5">
-        <div className="flex items-center gap-1.5 min-w-0">
+      <div className="flex shrink-0 items-center justify-between border-b border-neutral-100 bg-white px-4 py-2.5">
+        <div className="flex items-center gap-2 min-w-0">
           {isDocumentScope ? (
-            <Layers size={14} className="shrink-0 text-[#006EFF]" />
+            <Layers size={14} className="shrink-0 text-neutral-900" />
           ) : (
-            <BookOpen size={14} className="shrink-0 text-slate-500" />
+            <BookOpen size={14} className="shrink-0 text-neutral-500" />
           )}
-          <span className="truncate text-[12px] font-medium text-slate-800">
+          <span className="truncate text-[12px] font-semibold text-neutral-900">
             {isDocumentScope
               ? documentTitle
                 ? `${documentTitle} · All`
                 : "Entire Document"
               : title}
           </span>
-          <span className="shrink-0 rounded bg-slate-200/70 px-1.5 py-0.5 font-mono text-[10px] text-slate-600 tabular-nums">
+          <span className="shrink-0 rounded-full bg-neutral-100 px-2 py-0.5 font-mono text-[10px] text-neutral-600 tabular-nums">
             {pageRange}
           </span>
         </div>
         <div
-          className="flex items-center rounded-lg bg-slate-200/70 p-0.5 text-[11px] font-medium text-slate-600 shrink-0"
+          className="flex items-center rounded-lg bg-neutral-100 p-0.5 text-[11px] font-medium text-neutral-600 shrink-0"
           role="tablist"
           aria-label="Chat scope"
         >
@@ -690,10 +690,10 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
             role="tab"
             aria-selected={!isDocumentScope}
             onClick={() => setScope("chapter")}
-            className={`rounded-md px-2.5 py-1 transition-all ${
+            className={`rounded-md px-2.5 py-1 text-[11px] transition-all cursor-pointer border-0 ${
               !isDocumentScope
-                ? "bg-white text-slate-900 shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
+                ? "bg-neutral-900 text-white font-medium shadow-none"
+                : "text-neutral-500 hover:text-neutral-900"
             }`}
           >
             Chapter
@@ -703,10 +703,10 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
             role="tab"
             aria-selected={isDocumentScope}
             onClick={() => setScope("document")}
-            className={`rounded-md px-2.5 py-1 transition-all ${
+            className={`rounded-md px-2.5 py-1 text-[11px] transition-all cursor-pointer border-0 ${
               isDocumentScope
-                ? "bg-white text-slate-900 shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
+                ? "bg-neutral-900 text-white font-medium shadow-none"
+                : "text-neutral-500 hover:text-neutral-900"
             }`}
           >
             All Chapters
@@ -718,9 +718,9 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
         {isExtracting && visibleHistory.length > 0 && (
           <p
             role="status"
-            className="mx-6 mt-3 inline-flex w-fit items-center gap-2 rounded-full bg-slate-50 px-3 py-1.5 text-xs text-slate-500"
+            className="mx-6 mt-3 inline-flex w-fit items-center gap-2 rounded-full bg-neutral-100 px-3 py-1.5 text-[11px] text-neutral-600 border-0"
           >
-            <LoaderCircle size={13} className="animate-spin" />
+            <LoaderCircle size={13} className="animate-spin text-neutral-500" />
             {isDocumentScope
               ? "Preparing searchable text for all chapters…"
               : "Preparing this chapter’s searchable text…"}
@@ -730,14 +730,14 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
           <div className="flex min-h-0 flex-1 overflow-y-auto px-5 py-6">
             <div className="m-auto w-full max-w-[440px] animate-in fade-in duration-200">
               <div className="mb-5 px-1">
-                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-400">
                   {isDocumentScope ? "Document chat" : "Chapter chat"}
                 </p>
-                <h2 className="text-[19px] font-semibold tracking-tight text-slate-900">
+                <h2 className="text-[18px] font-semibold tracking-tight text-neutral-900">
                   {isDocumentScope ? "Ask about the entire document" : "Ask about this chapter"}
                 </h2>
-                <p className="mt-1.5 text-[13px] leading-5 text-slate-500">
-                  Answers use {pageRange} and link back to the supporting pages.
+                <p className="mt-1 text-[12px] leading-relaxed text-neutral-500">
+                  Answers use {pageRange} and link directly to supporting citations.
                 </p>
               </div>
               {source &&
@@ -751,27 +751,26 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
                         : "Suggested chapter questions"
                     }
                   >
-                    <p className="mb-2.5 px-1 text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500">
-                      Try a prompt
+                    <p className="mb-2 px-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-400">
+                      Suggested prompts
                     </p>
-                    <div className="overflow-hidden rounded-2xl border border-slate-200/75 bg-white/80 divide-y divide-slate-100/90">
+                    <div className="flex flex-col gap-2">
                       {starterPrompts.map(({ label, detail, prompt }) => (
                         <button
                           key={label}
                           type="button"
                           onClick={() => void sendQuestion(prompt, selectedModel)}
-                          className="group flex min-h-[68px] w-full items-center justify-between gap-4 px-4 py-3 text-left text-[14px] font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-950 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-400"
+                          className="group flex min-h-[60px] w-full items-center justify-between gap-4 p-3.5 rounded-2xl bg-neutral-50 hover:bg-neutral-100 text-left text-[13px] font-medium text-neutral-900 transition-colors border-0 cursor-pointer"
                         >
                           <span className="flex min-w-0 flex-col gap-0.5">
-                            <span>{label}</span>
-                            <span className="text-[12px] font-normal leading-4 text-slate-500">
+                            <span className="font-semibold text-neutral-900">{label}</span>
+                            <span className="text-[11.5px] font-normal leading-4 text-neutral-500">
                               {detail}
                             </span>
                           </span>
                           <ArrowRight
-                            size={15}
-                            strokeWidth={1.75}
-                            className="shrink-0 text-slate-500 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-700"
+                            size={14}
+                            className="shrink-0 text-neutral-400 transition-transform group-hover:translate-x-0.5 group-hover:text-neutral-900"
                             aria-hidden="true"
                           />
                         </button>
@@ -782,10 +781,10 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
               {(isExtracting || sourceError) && (
                 <p
                   role={sourceError ? "alert" : "status"}
-                  className={`mt-4 inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs ${sourceError ? "bg-amber-50 text-amber-800" : "bg-slate-50 text-slate-500"}`}
+                  className={`mt-4 inline-flex items-center gap-2 rounded-xl px-3 py-2 text-[11.5px] border-0 ${sourceError ? "bg-amber-50 text-amber-800" : "bg-neutral-100 text-neutral-600"}`}
                 >
                   {isExtracting && !sourceError && (
-                    <LoaderCircle size={13} className="animate-spin" />
+                    <LoaderCircle size={13} className="animate-spin text-neutral-500" />
                   )}
                   {sourceError ||
                     (isDocumentScope ? "Preparing document text…" : "Preparing chapter text…")}
@@ -795,7 +794,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
                 !isExtracting &&
                 !source.pages.some((page) => page.text.trim()) &&
                 !supportsVision && (
-                  <p role="status" className="mt-4 max-w-sm text-center text-xs text-slate-500">
+                  <p role="status" className="mt-4 max-w-sm text-center text-xs text-neutral-500">
                     This scan needs a model with image support. Select a vision-capable model to ask
                     about it.
                   </p>

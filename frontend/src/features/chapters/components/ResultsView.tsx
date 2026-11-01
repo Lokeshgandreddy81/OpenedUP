@@ -1179,11 +1179,11 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
           }
         }}
         onClick={() => handleSelectReceiptRow(r.row)}
-        className={`group cursor-pointer transition-colors duration-100 flex items-center justify-between gap-2.5 select-none ${
+        className={`group cursor-pointer transition-colors duration-100 flex items-center justify-between gap-2.5 select-none border-0 ${
           isChapterRow
             ? isSelected || isCurrentChapter
-              ? "py-2 px-3 rounded-lg bg-[#ECECF1] text-slate-900 font-medium"
-              : "py-2 px-3 rounded-lg text-slate-700 hover:bg-black/[0.04] hover:text-slate-900"
+              ? "py-2 px-2.5 rounded-xl bg-neutral-100 text-neutral-900 font-medium"
+              : "py-2 px-2.5 rounded-xl text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900"
             : isSelected
               ? "py-1.5 px-2 -mx-1 rounded-md bg-white/20"
               : isCurrentChapter
@@ -1201,7 +1201,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
         }}
       >
         {isChapterRow ? (
-          <span className="truncate flex-1 min-w-0 text-[13.5px] leading-normal font-normal">
+          <span className="truncate flex-1 min-w-0 text-[13px] leading-normal font-normal">
             {formatDisplayTitle(
               stripChapterNumberPrefix(
                 r.chapter_title ?? r.merchant ?? "",
@@ -1478,7 +1478,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                             onClick={handleBackToChat}
                             title="Back to chat"
                             aria-label="Back to chat"
-                            className="w-7 h-7 -ml-1 rounded-md flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-200/50 transition-colors cursor-pointer shrink-0"
+                            className="w-7 h-7 -ml-1 rounded-lg flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer shrink-0 border-0"
                           >
                             <ArrowLeft size={16} strokeWidth={2} aria-hidden={true} />
                           </button>
@@ -1486,17 +1486,17 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                         <div
                           role="tablist"
                           aria-label="View mode"
-                          className="flex items-center p-0.5 rounded-md bg-neutral-100/80"
+                          className="flex items-center p-0.5 rounded-lg bg-neutral-100"
                         >
                           <button
                             type="button"
                             role="tab"
                             aria-selected={activeNavTab === "chapters"}
                             onClick={() => setActiveNavTab("chapters")}
-                            className={`px-2 py-0.5 text-[12px] rounded transition-all duration-150 cursor-pointer ${
+                            className={`px-2.5 py-1 text-[11px] rounded-md transition-all duration-150 cursor-pointer border-0 ${
                               activeNavTab === "chapters"
-                                ? "bg-white text-black font-medium shadow-2xs"
-                                : "text-neutral-500 hover:text-black font-normal"
+                                ? "bg-neutral-900 text-white font-medium shadow-none"
+                                : "text-neutral-500 hover:text-neutral-900 font-normal"
                             }`}
                           >
                             Chapters
@@ -1506,10 +1506,10 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                             role="tab"
                             aria-selected={activeNavTab === "roadmap"}
                             onClick={() => setActiveNavTab("roadmap")}
-                            className={`px-2 py-0.5 text-[12px] rounded transition-all duration-150 cursor-pointer ${
+                            className={`px-2.5 py-1 text-[11px] rounded-md transition-all duration-150 cursor-pointer border-0 ${
                               activeNavTab === "roadmap"
-                                ? "bg-white text-black font-medium shadow-2xs"
-                                : "text-neutral-500 hover:text-black font-normal"
+                                ? "bg-neutral-900 text-white font-medium shadow-none"
+                                : "text-neutral-500 hover:text-neutral-900 font-normal"
                             }`}
                           >
                             Roadmap
@@ -1522,9 +1522,9 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                           onClick={() => addFilesInputRef.current?.click()}
                           title="Add PDF"
                           aria-label="Add PDF"
-                          className="w-7 h-7 rounded-md flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-200/50 transition-colors cursor-pointer"
+                          className="w-7 h-7 rounded-lg flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0"
                         >
-                          <Plus size={17} strokeWidth={2} aria-hidden={true} />
+                          <Plus size={16} strokeWidth={2} aria-hidden={true} />
                         </button>
                         <button
                           type="button"
@@ -1541,32 +1541,32 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                           }}
                           title={isOutlineSearchOpen ? "Close search" : "Search outline"}
                           aria-label="Search outline"
-                          className={`w-7 h-7 rounded-md flex items-center justify-center transition-colors cursor-pointer ${
+                          className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer border-0 ${
                             isOutlineSearchOpen || outlineSearchQuery.trim()
-                              ? "bg-[#ECECF1] text-slate-900"
-                              : "text-slate-500 hover:text-slate-900 hover:bg-slate-200/50"
+                              ? "bg-neutral-200 text-neutral-900"
+                              : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
                           }`}
                         >
-                          <Search size={17} strokeWidth={1.8} aria-hidden={true} />
+                          <Search size={16} strokeWidth={1.8} aria-hidden={true} />
                         </button>
                         <button
                           type="button"
                           onClick={handleCloseSidebar}
                           title="Close sidebar"
                           aria-label="Close sidebar"
-                          className="w-7 h-7 rounded-md flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-200/50 transition-colors cursor-pointer"
+                          className="w-7 h-7 rounded-lg flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0"
                         >
-                          <PanelLeft size={18} strokeWidth={1.8} aria-hidden={true} />
+                          <PanelLeft size={16} strokeWidth={1.8} aria-hidden={true} />
                         </button>
                       </div>
                     </div>
                     {readingPhase !== "idle" && (
                       <div className="w-full px-1 mb-2 shrink-0 animate-in fade-in duration-150">
-                        <div className="flex items-center justify-between text-[11px] font-medium text-slate-500 mb-1">
+                        <div className="flex items-center justify-between text-[11px] font-medium text-neutral-500 mb-1">
                           <span className="animate-pulse">Parsing chapters…</span>
                         </div>
-                        <div className="w-full h-1 bg-slate-200 rounded-full overflow-hidden">
-                          <div className="h-full bg-[#0047FF] rounded-full animate-sweep" />
+                        <div className="w-full h-1 bg-neutral-100 rounded-full overflow-hidden">
+                          <div className="h-full bg-neutral-900 rounded-full animate-sweep" />
                         </div>
                       </div>
                     )}
@@ -1810,9 +1810,9 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                         value={outlineSearchQuery}
                         onChange={(e) => setOutlineSearchQuery(e.target.value)}
                         placeholder={isPdfDocument ? "Search outline..." : "Filter ledger items..."}
-                        className={`w-full h-8 pl-7.5 pr-6 text-[12.5px] rounded-lg transition-all focus:outline-none focus:ring-0 focus-visible:outline-none ${
+                        className={`w-full h-8 pl-7.5 pr-6 text-[12px] rounded-xl transition-all focus:outline-none focus:ring-0 focus-visible:outline-none border-0 ${
                           isPdfDocument
-                            ? "bg-white hover:bg-white focus:bg-white text-slate-900 placeholder-slate-400 border border-slate-200/80 shadow-2xs"
+                            ? "bg-neutral-100 hover:bg-neutral-100 focus:bg-neutral-100 text-neutral-900 placeholder-neutral-400"
                             : "bg-white/10 hover:bg-white/15 focus:bg-white/20 text-white placeholder-white/50 border border-white/15 focus:border-white/40"
                         }`}
                         style={{
@@ -1822,14 +1822,14 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                       />
                       <Search
                         size={13}
-                        className={`absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${isPdfDocument ? "text-slate-400" : "text-white/50"}`}
+                        className={`absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${isPdfDocument ? "text-neutral-400" : "text-white/50"}`}
                         aria-hidden={true}
                       />
                       {outlineSearchQuery && (
                         <button
                           type="button"
                           onClick={() => setOutlineSearchQuery("")}
-                          className={`absolute right-1.5 top-1/2 -translate-y-1/2 text-[11px] px-1 cursor-pointer ${isPdfDocument ? "text-slate-400 hover:text-black" : "text-white/60 hover:text-white"}`}
+                          className={`absolute right-1.5 top-1/2 -translate-y-1/2 text-[11px] px-1 cursor-pointer border-0 ${isPdfDocument ? "text-neutral-400 hover:text-neutral-900" : "text-white/60 hover:text-white"}`}
                           title="Clear search"
                         >
                           ✕
@@ -1840,7 +1840,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                 )}
 
                 {isPdfDocument && documentSections.length > 1 && (
-                  <div className="flex items-center justify-between text-[10px] font-mono text-slate-400 px-1 pt-0.5 mb-2 shrink-0">
+                  <div className="flex items-center justify-between text-[10px] font-mono text-neutral-400 px-1 pt-0.5 mb-2 shrink-0">
                     <span>
                       {outlineSearchQuery.trim()
                         ? `${filteredDocumentSections.length} OF ${documentSections.length}`
@@ -1849,7 +1849,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                     <button
                       type="button"
                       onClick={handleToggleCollapseAllDocs}
-                      className="text-slate-400 hover:text-slate-600 transition-colors cursor-pointer uppercase tracking-wider font-semibold"
+                      className="text-neutral-400 hover:text-neutral-700 transition-colors cursor-pointer uppercase tracking-wider font-semibold border-0"
                       title={
                         collapsedDocIndices.size === documentSections.length
                           ? "Expand all document sections"
@@ -1950,20 +1950,20 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                     </div>
                   ) : isPdfDocument && documentSections.length > 1 ? (
                     filteredDocumentSections.length === 0 ? (
-                      <div className="py-8 text-center text-slate-500">
-                        <p className="m-0 text-[13px] font-mono">
+                      <div className="py-8 text-center text-neutral-500">
+                        <p className="m-0 text-[12px] font-mono">
                           No chapters match &ldquo;{outlineSearchQuery}&rdquo;
                         </p>
                         <button
                           type="button"
                           onClick={() => setOutlineSearchQuery("")}
-                          className="mt-2 text-[12px] text-[#0047FF] hover:underline cursor-pointer"
+                          className="mt-2 text-[12px] text-neutral-900 font-medium hover:underline cursor-pointer border-0"
                         >
                           clear search
                         </button>
                       </div>
                     ) : (
-                      <div className="flex flex-col gap-2.5 py-1">
+                      <div className="flex flex-col gap-2 py-1">
                         {filteredDocumentSections.map((docSec) => {
                           const isCollapsed =
                             outlineSearchQuery.trim().length > 0
@@ -1976,35 +1976,35 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                           return (
                             <div
                               key={`doc-group-${docSec.docIndex}`}
-                              className="flex flex-col mb-2.5"
+                              className="flex flex-col mb-2"
                             >
                               {/* Document Section Header - Flat, borderless */}
                               <button
                                 type="button"
                                 onClick={() => toggleDocCollapse(docSec.docIndex)}
-                                className="w-full px-2.5 py-1.5 flex items-center justify-between text-left cursor-pointer rounded-lg hover:bg-slate-100/60 transition-colors select-none group"
+                                className="w-full px-2.5 py-1.5 flex items-center justify-between text-left cursor-pointer rounded-xl hover:bg-neutral-100/70 transition-colors select-none group border-0"
                                 title={`${isCollapsed ? "Expand" : "Collapse"} ${docSec.docName}`}
                                 aria-expanded={!isCollapsed}
                               >
                                 <div className="flex items-center gap-1.5 min-w-0 flex-1">
                                   <span
-                                    className={`truncate min-w-0 font-medium ${
+                                    className={`truncate min-w-0 font-semibold ${
                                       isDocActive
-                                        ? "text-slate-900"
-                                        : "text-slate-600 group-hover:text-slate-900"
+                                        ? "text-neutral-900"
+                                        : "text-neutral-600 group-hover:text-neutral-900"
                                     } ${
                                       tagAsTitle
-                                        ? "text-[11.5px] tracking-[0.04em] uppercase"
-                                        : "text-[12px]"
+                                        ? "text-[11px] tracking-[0.04em] uppercase"
+                                        : "text-[11.5px]"
                                     }`}
                                   >
                                     {tagAsTitle ? docParts.tag : docParts.base}
                                   </span>
-                                  <span className="text-[11px] font-mono text-slate-400">
+                                  <span className="text-[10.5px] font-mono text-neutral-400">
                                     ({docSec.totalChapters})
                                   </span>
                                 </div>
-                                <span className="text-slate-400 group-hover:text-slate-600 shrink-0">
+                                <span className="text-neutral-400 group-hover:text-neutral-700 shrink-0">
                                   {isCollapsed ? (
                                     <ChevronRight size={12} strokeWidth={2} aria-hidden={true} />
                                   ) : (
@@ -2028,18 +2028,18 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                     )
                   ) : filteredSidebarRows.length === 0 ? (
                     <div
-                      className={`py-8 text-center ${isPdfDocument ? "text-slate-500" : "text-white/80"}`}
+                      className={`py-8 text-center ${isPdfDocument ? "text-neutral-500" : "text-white/80"}`}
                     >
                       {outlineSearchQuery ? (
                         <>
-                          <p className="m-0 text-[13px] font-mono">
+                          <p className="m-0 text-[12px] font-mono">
                             {isPdfDocument ? "No chapters match " : "No items match "}
                             &ldquo;{outlineSearchQuery}&rdquo;
                           </p>
                           <button
                             type="button"
                             onClick={() => setOutlineSearchQuery("")}
-                            className={`mt-2 ${isPdfDocument ? "text-[#0047FF] hover:underline" : "shoebox-link text-white"} text-[12px] cursor-pointer`}
+                            className={`mt-2 ${isPdfDocument ? "text-neutral-900 font-medium hover:underline" : "shoebox-link text-white"} text-[12px] cursor-pointer border-0`}
                           >
                             clear search
                           </button>
@@ -2048,19 +2048,19 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                         "All flagged receipts have been checked ✓"
                       ) : isPdfDocument ? (
                         <div className="py-12 px-4 text-center select-none flex flex-col items-center">
-                          <div className="w-10 h-10 flex items-center justify-center mb-3 text-black border border-transparent shadow-none">
-                            <Plus size={20} strokeWidth={1.8} />
+                          <div className="w-9 h-9 flex items-center justify-center mb-3 text-neutral-800 rounded-full bg-neutral-100 border-0">
+                            <Plus size={18} strokeWidth={2} />
                           </div>
-                          <p className="m-0 text-[13px] font-medium text-slate-700">
+                          <p className="m-0 text-[12.5px] font-semibold text-neutral-900">
                             No documents yet
                           </p>
-                          <p className="m-0 mt-1 text-[11.5px] text-slate-400 leading-relaxed max-w-[200px]">
+                          <p className="m-0 mt-1 text-[11px] text-neutral-500 leading-relaxed max-w-[200px]">
                             Add a PDF to extract and view chapter outlines.
                           </p>
                           <button
                             type="button"
                             onClick={() => addFilesInputRef.current?.click()}
-                            className="mt-3.5 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-none bg-black hover:bg-neutral-800 text-white text-[12px] font-medium transition-colors cursor-pointer"
+                            className="mt-3.5 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white text-[11.5px] font-medium transition-colors cursor-pointer border-0"
                           >
                             <Plus size={13} strokeWidth={2} />
                             <span>Add PDF</span>
@@ -2111,9 +2111,9 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                 onClick={() => setIsSidebarOpen(true)}
                 title="Open sidebar"
                 aria-label="Open sidebar"
-                className={`w-8 h-8 rounded-md flex items-center justify-center transition-colors cursor-pointer border border-transparent shadow-none ${
+                className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer border-0 shadow-none ${
                   isPdfDocument
-                    ? "bg-transparent hover:bg-slate-100 text-slate-600 hover:text-slate-900"
+                    ? "bg-neutral-100 hover:bg-neutral-200 text-neutral-700 hover:text-neutral-900"
                     : "bg-transparent hover:bg-white/20 text-white"
                 }`}
               >
@@ -2181,26 +2181,26 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
             <div className="flex-1 w-full h-full flex flex-col items-center justify-center p-8 text-center bg-white select-none">
               {readingPhase !== "idle" ? (
                 <div className="flex flex-col items-center justify-center gap-3.5 max-w-sm animate-in fade-in duration-200">
-                  <div className="w-10 h-10 border-2 border-slate-200 border-t-[#0047FF] rounded-full animate-spin" />
+                  <div className="w-9 h-9 border-2 border-neutral-200 border-t-neutral-900 rounded-full animate-spin" />
                   <div className="space-y-1">
-                    <h3 className="text-[17px] font-semibold text-slate-900 tracking-tight">
+                    <h3 className="text-[16px] font-semibold text-neutral-900 tracking-tight">
                       Analyzing PDF &amp; extracting chapters...
                     </h3>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-[12px] text-neutral-500">
                       Reading document structure and table of contents
                     </p>
                   </div>
                 </div>
               ) : failedPdf ? (
                 <div className="flex flex-col items-center justify-center gap-3.5 max-w-md animate-in fade-in duration-200">
-                  <div className="w-14 h-14 flex items-center justify-center text-rose-600">
-                    <BookOpen size={30} strokeWidth={1.75} />
+                  <div className="w-12 h-12 flex items-center justify-center text-neutral-700 rounded-full bg-neutral-100">
+                    <BookOpen size={24} strokeWidth={1.75} />
                   </div>
-                  <div className="space-y-2">
-                    <h3 className="font-serif text-[22px] font-normal text-slate-800 tracking-tight">
+                  <div className="space-y-1.5">
+                    <h3 className="text-[18px] font-semibold text-neutral-900 tracking-tight">
                       Couldn&apos;t analyze this PDF
                     </h3>
-                    <p className="text-sm text-slate-600 break-words">
+                    <p className="text-[12.5px] text-neutral-600 break-words">
                       {failedPdf.errorText || "Chapter extraction failed. Please try again."}
                     </p>
                   </div>
@@ -2209,7 +2209,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                       <button
                         type="button"
                         onClick={onRetryFailedBatches}
-                        className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[13.5px] font-medium transition-colors cursor-pointer"
+                        className="px-4 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white text-[12px] font-medium transition-colors cursor-pointer border-0"
                       >
                         Try again
                       </button>
@@ -2218,7 +2218,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => addFilesInputRef.current?.click()}
-                        className="px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-[13.5px] font-medium transition-colors cursor-pointer"
+                        className="px-4 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-800 text-[12px] font-medium transition-colors cursor-pointer border-0"
                       >
                         Add another PDF
                       </button>
@@ -2227,18 +2227,18 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                 </div>
               ) : (
                 <>
-                  <div className="w-14 h-14 flex items-center justify-center mb-4 text-slate-800 border border-transparent shadow-none">
-                    <BookOpen size={30} strokeWidth={1.75} className="text-slate-800" />
+                  <div className="w-12 h-12 flex items-center justify-center mb-4 text-neutral-800 rounded-full bg-neutral-100 border-0">
+                    <BookOpen size={24} strokeWidth={1.75} />
                   </div>
-                  <h3 className="font-serif text-[22px] font-normal text-slate-800 m-0 mb-5 tracking-tight">
+                  <h3 className="text-[18px] font-semibold text-neutral-900 m-0 mb-4 tracking-tight">
                     No PDF loaded
                   </h3>
                   <button
                     type="button"
                     onClick={() => addFilesInputRef.current?.click()}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[13.5px] font-medium tracking-tight transition-colors cursor-pointer select-none shadow-xs"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white text-[12px] font-medium tracking-tight transition-colors cursor-pointer select-none border-0"
                   >
-                    <Plus size={16} strokeWidth={1.75} />
+                    <Plus size={14} strokeWidth={2} />
                     <span>Add PDF</span>
                   </button>
                 </>
@@ -2452,14 +2452,14 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center justify-between md:justify-end gap-4 lg:gap-6 shrink-0 text-[14px] lg:text-[15.5px] pb-0.5">
-              <label className="flex items-center gap-2 text-[12px] lg:text-[13px] text-slate-700">
+              <label className="flex items-center gap-2 text-[11px] lg:text-[12px] text-neutral-600">
                 <span className="whitespace-nowrap">Receipt model</span>
                 <select
                   aria-label="Receipt model"
                   value={receiptModel}
                   disabled={readingPhase !== "idle"}
                   onChange={(event) => onReceiptModelChange(event.target.value)}
-                  className="max-w-[190px] rounded border border-slate-300 bg-white px-2 py-1 text-slate-800 disabled:opacity-60"
+                  className="max-w-[190px] rounded-lg border-0 bg-neutral-100 px-2.5 py-1 text-neutral-900 disabled:opacity-50 text-[11px] outline-none"
                 >
                   {DUPLICATE_REVIEW_MODELS.map((model) => (
                     <option key={model.id} value={model.id}>
