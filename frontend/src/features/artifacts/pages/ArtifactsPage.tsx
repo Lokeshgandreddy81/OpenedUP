@@ -795,7 +795,7 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
             <div
               role="group"
               aria-label="Filter by artifact type"
-              className="flex items-center gap-1"
+              className="inline-flex items-center gap-1 bg-neutral-100 p-0.5 rounded-full select-none border-0"
             >
               {(["All", "Code", "Documents"] as ArtifactCategory[]).map((cat) => {
                 const isActive = activeCategory === cat;
@@ -805,10 +805,10 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
                     type="button"
                     onClick={() => setActiveCategory(cat)}
                     aria-pressed={isActive}
-                    className={`text-[13.5px] transition-colors cursor-pointer ${
+                    className={`text-[11px] transition-colors cursor-pointer border-0 px-3 py-1 rounded-full ${
                       isActive
-                        ? "bg-[#f0eee8] text-neutral-900 font-medium px-3 py-1 rounded-lg"
-                        : "text-neutral-500 hover:text-neutral-800 font-normal px-2.5 py-1 rounded-lg"
+                        ? "bg-neutral-900 text-white font-medium"
+                        : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60 font-normal"
                     }`}
                   >
                     {cat}
@@ -817,15 +817,15 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
               })}
             </div>
           </div>
-          <div className="flex w-full flex-wrap items-center justify-end gap-2.5 sm:w-auto">
+          <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
             {showEmptyLibrary ? (
               <button
                 type="button"
                 disabled={visibleImporting}
                 onClick={() => artifactFileInputRef.current?.click()}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-[13px] font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-950 disabled:opacity-50"
+                className="inline-flex h-8 items-center rounded-full px-3 text-[11px] font-medium text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0 disabled:opacity-50"
               >
-                <Upload size={14} /> {visibleImporting ? "Importing…" : "Import"}
+                {visibleImporting ? "Importing…" : "Import"}
               </button>
             ) : (
               <>
@@ -846,16 +846,16 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
                     aria-label="Search artifacts"
                     aria-keyshortcuts="Control+K Meta+K"
                     placeholder="Search titles and content"
-                    className="h-9 w-full rounded-xl border border-transparent bg-neutral-50 pl-8 pr-10 text-[13px] text-neutral-900 outline-none placeholder:text-neutral-500 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900/10 sm:w-60 md:w-64"
+                    className="h-8 w-full rounded-full border-0 bg-neutral-100 pl-8 pr-8 text-[11px] text-neutral-900 outline-none placeholder:text-neutral-400 focus:bg-neutral-200/60 transition-colors sm:w-56 md:w-60"
                   />
                   {searchQuery && (
                     <button
                       type="button"
                       aria-label="Clear search"
                       onClick={() => setSearchQuery("")}
-                      className="absolute right-2 inline-flex h-7 w-7 items-center justify-center rounded-lg text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                      className="absolute right-2 inline-flex h-6 w-6 items-center justify-center rounded-full text-neutral-400 transition-colors hover:bg-neutral-200/60 hover:text-neutral-800"
                     >
-                      <X size={14} />
+                      <X size={12} />
                     </button>
                   )}
                 </div>
@@ -863,9 +863,9 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
                   type="button"
                   disabled={visibleImporting}
                   onClick={() => artifactFileInputRef.current?.click()}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-[13px] font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-950 disabled:opacity-50"
+                  className="inline-flex h-8 items-center rounded-full px-3 text-[11px] font-medium text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0 disabled:opacity-50"
                 >
-                  <Upload size={14} /> {visibleImporting ? "Importing…" : "Import"}
+                  {visibleImporting ? "Importing…" : "Import"}
                 </button>
                 <div ref={createMenuRef} className="relative">
                   <button
@@ -875,13 +875,12 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
                     aria-expanded={isCreateMenuOpen}
                     aria-controls="artifact-create-menu"
                     onClick={() => setIsCreateMenuOpen((open) => !open)}
-                    className="inline-flex h-10 items-center gap-2.5 rounded-xl bg-neutral-950 px-4 text-[13px] font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2"
+                    className="inline-flex h-8 items-center gap-1 rounded-full bg-neutral-900 px-3.5 text-[11px] font-medium text-white hover:bg-neutral-800 transition-colors cursor-pointer border-0"
                   >
-                    <Plus size={16} strokeWidth={2} />
                     <span>New artifact</span>
                     <ChevronDown
-                      size={14}
-                      className={`ml-0.5 transition-transform duration-150 ${isCreateMenuOpen ? "rotate-180" : ""}`}
+                      size={12}
+                      className={`transition-transform duration-150 ${isCreateMenuOpen ? "rotate-180" : ""}`}
                     />
                   </button>
                   {isCreateMenuOpen && (
@@ -927,7 +926,7 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
 
         {!showEmptyLibrary && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex min-w-0 flex-1 flex-wrap items-start gap-3">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
               <div ref={sortMenuRef} className="relative flex flex-col items-start">
                 <button
                   ref={sortMenuTriggerRef}
@@ -936,7 +935,7 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
                   aria-expanded={isSortMenuOpen}
                   aria-controls="artifact-sort-menu"
                   onClick={() => setIsSortMenuOpen((open) => !open)}
-                  className="inline-flex h-9 items-center gap-2 rounded-xl border border-neutral-200 bg-white px-3 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-300"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full bg-neutral-100 px-3 text-[11px] font-medium text-neutral-700 hover:text-neutral-900 hover:bg-neutral-200/60 transition-colors cursor-pointer border-0"
                 >
                   <span className="text-neutral-500">Sort:</span>
                   <span>
@@ -947,8 +946,7 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
                         : "Title A–Z"}
                   </span>
                   <ChevronDown
-                    size={16}
-                    strokeWidth={2}
+                    size={13}
                     className={`shrink-0 text-neutral-400 transition-transform duration-150 motion-reduce:transition-none ${isSortMenuOpen ? "rotate-180" : ""}`}
                   />
                 </button>
@@ -958,7 +956,7 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
                   aria-label="Sort artifacts"
                   aria-hidden={!isSortMenuOpen}
                   inert={!isSortMenuOpen}
-                  className={`absolute left-0 top-full z-50 mt-2 w-52 origin-top-left rounded-xl border border-neutral-200 bg-white p-1.5 shadow-[0_12px_32px_rgba(15,23,42,0.12)] transition-[opacity,transform,visibility] duration-150 ease-out motion-reduce:transition-none ${
+                  className={`absolute left-0 top-full z-50 mt-2 w-52 origin-top-left rounded-xl border-0 bg-white p-1.5 shadow-[0_12px_32px_rgba(15,23,42,0.12)] transition-[opacity,transform,visibility] duration-150 ease-out motion-reduce:transition-none ${
                     isSortMenuOpen
                       ? "visible translate-y-0 scale-100 opacity-100"
                       : "invisible pointer-events-none -translate-y-1 scale-[0.98] opacity-0"
@@ -980,36 +978,50 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
                         setIsSortMenuOpen(false);
                         sortMenuTriggerRef.current?.focus();
                       }}
-                      className={`flex h-9 w-full items-center justify-between rounded-lg px-2.5 text-left text-xs transition-colors ${sortBy === value ? "bg-[#f0eee8] font-medium text-neutral-900" : "text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900"}`}
+                      className={`flex h-8 w-full items-center justify-between rounded-lg px-2.5 text-left text-[11px] transition-colors cursor-pointer border-0 ${
+                        sortBy === value
+                          ? "bg-neutral-100 font-medium text-neutral-900"
+                          : "text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900"
+                      }`}
                     >
                       {label}
-                      {sortBy === value && <Check size={14} className="text-neutral-600" />}
+                      {sortBy === value && <Check size={12} className="text-neutral-900" />}
                     </button>
                   ))}
                 </div>
               </div>
+
               <button
                 type="button"
                 aria-pressed={favoriteOnly}
                 onClick={() => setFavoriteOnly((value) => !value)}
-                className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs transition-colors duration-150 ${favoriteOnly ? "bg-[#f0eee8] font-medium text-[#66563e]" : "text-neutral-600 hover:bg-neutral-50"}`}
+                className={`inline-flex h-8 items-center gap-1 rounded-full px-3 text-[11px] transition-colors cursor-pointer border-0 ${
+                  favoriteOnly
+                    ? "bg-neutral-900 text-white font-medium"
+                    : "bg-neutral-100 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60 font-normal"
+                }`}
               >
-                <Star size={13} fill={favoriteOnly ? "currentColor" : "none"} /> Favorites
+                <span>Favorites</span>
               </button>
+
               {availableCollections.length > 0 && (
                 <div
                   role="group"
                   aria-label="Filter by collection"
-                  className="flex max-w-full items-center gap-1.5 overflow-x-auto py-1"
+                  className="flex max-w-full items-center gap-1 overflow-x-auto py-0.5"
                 >
-                  <span className="shrink-0 px-1 text-[11px] font-medium uppercase tracking-wide text-neutral-400">
-                    Collection
+                  <span className="shrink-0 px-1 text-[10px] font-medium uppercase tracking-wide text-neutral-400">
+                    Collection:
                   </span>
                   <button
                     type="button"
                     aria-pressed={!collectionFilter}
                     onClick={() => setCollectionFilter("")}
-                    className={`shrink-0 rounded-full px-2.5 py-1.5 text-xs transition-colors ${!collectionFilter ? "bg-[#f0eee8] font-medium text-[#66563e]" : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"}`}
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] transition-colors cursor-pointer border-0 ${
+                      !collectionFilter
+                        ? "bg-neutral-900 text-white font-medium"
+                        : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
+                    }`}
                   >
                     All
                   </button>
@@ -1021,27 +1033,36 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
                       onClick={() =>
                         setCollectionFilter(collectionFilter === collection ? "" : collection)
                       }
-                      className={`max-w-40 truncate shrink-0 rounded-full px-2.5 py-1.5 text-xs transition-colors ${collectionFilter === collection ? "bg-[#f0eee8] font-medium text-[#66563e]" : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"}`}
+                      className={`max-w-40 truncate shrink-0 rounded-full px-2.5 py-1 text-[11px] transition-colors cursor-pointer border-0 ${
+                        collectionFilter === collection
+                          ? "bg-neutral-900 text-white font-medium"
+                          : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
+                      }`}
                     >
                       {collection}
                     </button>
                   ))}
                 </div>
               )}
+
               {availableTags.length > 0 && (
                 <div
                   role="group"
                   aria-label="Filter by tag"
-                  className="flex max-w-full items-center gap-1.5 overflow-x-auto py-1"
+                  className="flex max-w-full items-center gap-1 overflow-x-auto py-0.5"
                 >
-                  <span className="shrink-0 px-1 text-[11px] font-medium uppercase tracking-wide text-neutral-400">
-                    Tag
+                  <span className="shrink-0 px-1 text-[10px] font-medium uppercase tracking-wide text-neutral-400">
+                    Tag:
                   </span>
                   <button
                     type="button"
                     aria-pressed={!tagFilter}
                     onClick={() => setTagFilter("")}
-                    className={`shrink-0 rounded-full px-2.5 py-1.5 text-xs transition-colors ${!tagFilter ? "bg-[#f0eee8] font-medium text-[#66563e]" : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"}`}
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] transition-colors cursor-pointer border-0 ${
+                      !tagFilter
+                        ? "bg-neutral-900 text-white font-medium"
+                        : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
+                    }`}
                   >
                     All
                   </button>
@@ -1051,12 +1072,42 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
                       type="button"
                       aria-pressed={tagFilter === tag}
                       onClick={() => setTagFilter(tagFilter === tag ? "" : tag)}
-                      className={`max-w-32 truncate shrink-0 rounded-full px-2.5 py-1.5 text-xs transition-colors ${tagFilter === tag ? "bg-[#f0eee8] font-medium text-[#66563e]" : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"}`}
+                      className={`max-w-32 truncate shrink-0 rounded-full px-2.5 py-1 text-[11px] transition-colors cursor-pointer border-0 ${
+                        tagFilter === tag
+                          ? "bg-neutral-900 text-white font-medium"
+                          : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
+                      }`}
                     >
                       {tag}
                     </button>
                   ))}
                 </div>
+              )}
+            </div>
+
+            {/* Live Count & Reset Filters */}
+            <div className="flex items-center gap-2 ml-auto shrink-0">
+              <span className="text-[11px] text-neutral-500 whitespace-nowrap">
+                Showing {filteredArtifacts.length} of {artifacts.length}
+              </span>
+              {(searchQuery ||
+                favoriteOnly ||
+                collectionFilter ||
+                tagFilter ||
+                activeCategory !== "All") && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setActiveCategory("All");
+                    setFavoriteOnly(false);
+                    setCollectionFilter("");
+                    setTagFilter("");
+                  }}
+                  className="px-2.5 py-1 rounded-full text-[11px] font-medium text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0"
+                >
+                  Reset filters
+                </button>
               )}
             </div>
           </div>
@@ -1133,9 +1184,7 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
                   <div className="flex min-h-[160px] flex-col p-4">
                     <div className="flex items-center justify-between gap-3 pr-10">
                       <div className="flex min-w-0 items-center gap-3">
-                        <div
-                          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${art.category === "Code" ? "bg-[#f0eee8] text-[#66563e]" : "bg-[#f4f1e9] text-[#756344]"}`}
-                        >
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-neutral-100 text-neutral-800">
                           {art.category === "Code" ? <Code2 size={17} /> : <FileText size={17} />}
                         </div>
                         <div className="min-w-0">
@@ -1186,7 +1235,7 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
                     disabled={organizationSavingId === art.id}
                     aria-pressed={Boolean(art.isFavorite)}
                     onClick={() => void handleToggleFavorite(art)}
-                    className={`absolute right-3 top-3 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full border border-transparent bg-transparent disabled:opacity-50 ${art.isFavorite ? "text-[#8a6b3e]" : "text-neutral-400"}`}
+                    className={`absolute right-3 top-3 z-10 inline-flex h-8 w-8 items-center justify-center rounded-full border border-transparent bg-transparent disabled:opacity-50 ${art.isFavorite ? "text-neutral-900" : "text-neutral-400"}`}
                   >
                     <Star size={15} fill={art.isFavorite ? "currentColor" : "none"} />
                   </button>
@@ -1223,7 +1272,7 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
                   setCollectionFilter("");
                   setTagFilter("");
                 }}
-                className="mt-5 rounded-xl border border-neutral-200 px-4 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50"
+                className="mt-5 rounded-full bg-neutral-900 text-white px-3.5 py-1.5 text-[11px] font-medium hover:bg-neutral-800 transition-colors cursor-pointer border-0"
               >
                 Clear filters
               </button>
