@@ -797,8 +797,8 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
       aria-label="Scheduled tasks"
       className={
         isEmbedded
-          ? "relative flex-1 w-full h-full min-w-0 min-h-0 flex font-sans select-none overflow-hidden text-slate-900 bg-[#F9F9F7]"
-          : "fixed inset-0 z-50 bg-[#F9F9F7] flex font-sans select-none overflow-hidden text-slate-900 animate-in fade-in duration-150"
+          ? "relative flex-1 w-full h-full min-w-0 min-h-0 flex font-sans select-none overflow-hidden text-neutral-900 bg-white"
+          : "fixed inset-0 z-50 bg-white flex font-sans select-none overflow-hidden text-neutral-900 animate-in fade-in duration-150"
       }
     >
       {/* Toast notification banner */}
@@ -806,9 +806,9 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
         <div
           role="status"
           aria-live="polite"
-          className="absolute top-4 left-1/2 -translate-x-1/2 z-[80] bg-slate-900/95 backdrop-blur-md text-white text-xs font-medium px-4 py-2 rounded-full shadow-lg flex items-center gap-2 animate-in fade-in slide-in-from-top-2 duration-200"
+          className="absolute top-4 left-1/2 -translate-x-1/2 z-[80] bg-neutral-900/95 backdrop-blur-md text-white text-[11px] font-medium px-4 py-2 rounded-full shadow-lg flex items-center gap-2 animate-in fade-in slide-in-from-top-2 duration-200"
         >
-          <CheckCircle2 size={14} className="text-emerald-400 shrink-0" />
+          <CheckCircle2 size={13} className="text-white shrink-0" />
           <span>{toastMessage}</span>
         </div>
       )}
@@ -816,7 +816,7 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
       {/* LEFT SIDEBAR: "Scheduled" - compact 2nd sidebar alongside main navbar */}
       <aside
         aria-label="Scheduled tasks sidebar"
-        className={`${selectedTaskId || mobileShowTemplates ? "hidden md:flex" : "flex"} w-full md:w-60 shrink-0 border-r border-[#EAEAE8] bg-[#F6F6F4] flex-col h-full select-none`}
+        className={`${selectedTaskId || mobileShowTemplates ? "hidden md:flex" : "flex"} w-full md:w-60 shrink-0 border-r border-neutral-200/60 bg-neutral-50/50 flex-col h-full select-none`}
       >
         {/* Header row: "Scheduled Tasks" title + Count + Search icon */}
         <div className="h-13 px-3 flex items-center justify-between border-b-0 shrink-0">
@@ -827,17 +827,17 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                 onClick={onClose}
                 title="Back to chat"
                 aria-label="Back to chat"
-                className="w-9 h-9 sm:w-7 sm:h-7 -ml-1 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-black/[0.04] transition-colors cursor-pointer shrink-0 min-h-[36px] min-w-[36px]"
+                className="w-7 h-7 -ml-1 rounded-full flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-200/60 transition-colors cursor-pointer shrink-0 border-0"
               >
-                <ArrowLeft size={15} strokeWidth={1.75} />
+                <ArrowLeft size={14} strokeWidth={1.75} />
               </button>
             )}
             <div className="flex items-center gap-1.5 min-w-0">
-              <h1 className="text-[14px] font-semibold text-slate-900 tracking-tight truncate">
+              <h1 className="text-[13px] font-medium text-neutral-900 tracking-tight truncate">
                 Scheduled Tasks
               </h1>
               {tasks.length > 0 && (
-                <span className="text-[12px] font-normal text-slate-500 shrink-0 tabular-nums font-mono">
+                <span className="text-[11px] font-normal text-neutral-400 shrink-0 tabular-nums">
                   {tasks.length}
                 </span>
               )}
@@ -853,13 +853,13 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
               }}
               title="Search scheduled tasks"
               aria-label="Search scheduled tasks"
-              className={`w-9 h-9 sm:w-7 sm:h-7 rounded-md flex items-center justify-center transition-colors cursor-pointer min-h-[36px] min-w-[36px] ${
+              className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors cursor-pointer border-0 ${
                 isSearchOpen || searchQuery
-                  ? "bg-[#ECECF1] text-slate-900"
-                  : "text-slate-500 hover:text-slate-900 hover:bg-black/[0.04]"
+                  ? "bg-neutral-200/80 text-neutral-900"
+                  : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-200/60"
               }`}
             >
-              <Search size={15} strokeWidth={1.75} />
+              <Search size={14} strokeWidth={1.75} />
             </button>
 
             <button
@@ -867,44 +867,58 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
               onClick={handleOpenNewTask}
               title="Create new task"
               aria-label="Create new task"
-              className="w-9 h-9 sm:w-7 sm:h-7 rounded-md flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-black/[0.04] transition-colors cursor-pointer min-h-[36px] min-w-[36px]"
+              className="w-7 h-7 rounded-full bg-neutral-900 text-white hover:bg-neutral-800 flex items-center justify-center transition-colors cursor-pointer border-0"
             >
-              <Plus size={16} strokeWidth={1.75} />
+              <Plus size={14} strokeWidth={1.75} />
             </button>
           </div>
         </div>
 
         {/* Expandable search bar */}
         {isSearchOpen && (
-          <div className="px-3.5 pt-2.5 pb-1.5 border-b border-[#EAEAE8]/60 animate-in fade-in duration-150">
-            <div className="relative flex items-center">
+          <div className="px-3 pt-2 pb-1.5 animate-in fade-in duration-150">
+            <div className="relative flex items-center bg-neutral-100 rounded-full px-2.5 py-1 border-0">
+              <Search size={12} className="text-neutral-400 shrink-0 mr-1.5" />
               <input
                 ref={searchInputRef}
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search tasks..."
-                className="w-full h-8 pl-8 pr-7 bg-white border border-[#EAEAE8] rounded-lg text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-slate-400 transition-colors"
+                className="w-full bg-transparent text-[11px] text-neutral-900 placeholder:text-neutral-400 outline-none border-0"
               />
-              <Search size={13} className="absolute left-2.5 text-slate-400 pointer-events-none" />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery("")}
-                  className="absolute right-2 w-4 h-4 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700"
+                  className="w-4 h-4 rounded-full flex items-center justify-center text-neutral-400 hover:text-neutral-700 cursor-pointer border-0"
                 >
-                  <X size={11} />
+                  <X size={10} />
                 </button>
               )}
             </div>
           </div>
         )}
 
-        {/* Upcoming Section Header with Filter Icon */}
+        {/* Upcoming Section Header with Filter Icon & Reset */}
         <div className="px-3 pt-2.5 pb-1 flex items-center justify-between shrink-0 relative">
-          <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-            Tasks ({filteredTasks.length})
-          </span>
+          <div className="flex items-center gap-1.5">
+            <span className="text-[11px] font-semibold text-neutral-500 uppercase tracking-wider">
+              Tasks ({filteredTasks.length})
+            </span>
+            {(searchQuery || filterMode !== "all") && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery("");
+                  setFilterMode("all");
+                }}
+                className="px-2 py-0.5 rounded-full text-[10px] font-medium text-neutral-500 hover:text-neutral-900 hover:bg-neutral-200/60 transition-colors cursor-pointer border-0"
+              >
+                Reset
+              </button>
+            )}
+          </div>
 
           <div className="relative" ref={filterMenuRef}>
             <button
@@ -912,18 +926,19 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
               onClick={() => setIsFilterMenuOpen((v) => !v)}
               title="Filter tasks"
               aria-label="Filter tasks"
-              className={`w-6 h-6 rounded-md flex items-center justify-center transition-colors cursor-pointer ${
+              className={`h-6 px-2 rounded-full flex items-center gap-1 text-[11px] font-medium transition-colors cursor-pointer border-0 ${
                 filterMode !== "all"
-                  ? "text-slate-900 bg-[#ECECF1] font-semibold"
-                  : "text-slate-400 hover:text-slate-700 hover:bg-black/[0.04]"
+                  ? "text-neutral-900 bg-neutral-200/80 font-semibold"
+                  : "text-neutral-500 hover:text-neutral-800 hover:bg-neutral-200/60"
               }`}
             >
-              <SlidersHorizontal size={12} strokeWidth={1.75} />
+              <SlidersHorizontal size={11} strokeWidth={1.75} />
+              {filterMode !== "all" && <span className="capitalize">{filterMode}</span>}
             </button>
 
             {/* Filter Menu Popover */}
             {isFilterMenuOpen && (
-              <div className="absolute right-0 top-full mt-1.5 w-36 bg-white rounded-xl shadow-xl border border-slate-200 p-1 z-30 text-xs">
+              <div className="absolute right-0 top-full mt-1.5 w-36 bg-white rounded-2xl shadow-[0_14px_36px_rgba(15,23,42,0.12)] border-0 p-1.5 z-30 text-[11px]">
                 {(["all", "active", "paused"] as const).map((mode) => (
                   <button
                     key={mode}
@@ -932,14 +947,14 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                       setFilterMode(mode);
                       setIsFilterMenuOpen(false);
                     }}
-                    className={`w-full px-3 py-1.5 text-left rounded-lg flex items-center justify-between capitalize transition-colors ${
+                    className={`w-full px-2.5 py-1.5 text-left rounded-lg flex items-center justify-between capitalize transition-colors cursor-pointer border-0 ${
                       filterMode === mode
-                        ? "bg-slate-100 font-semibold text-slate-900"
-                        : "text-slate-600 hover:bg-slate-50"
+                        ? "bg-neutral-100 font-semibold text-neutral-950"
+                        : "text-neutral-600 hover:bg-neutral-50 hover:text-neutral-950"
                     }`}
                   >
                     <span>{mode}</span>
-                    {filterMode === mode && <Check size={12} className="text-slate-900" />}
+                    {filterMode === mode && <Check size={11} className="text-neutral-900" />}
                   </button>
                 ))}
               </div>
@@ -953,23 +968,25 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
           <button
             type="button"
             onClick={() => setMobileShowTemplates(true)}
-            className="md:hidden w-full mb-2 px-3 py-2 text-xs font-medium text-slate-700 bg-white rounded-xl border border-[#EAEAE8] flex items-center justify-center gap-1.5 hover:bg-slate-50 transition-colors shadow-2xs cursor-pointer min-h-[38px]"
+            className="md:hidden w-full mb-2 px-3 py-2 text-[11px] font-medium text-neutral-700 bg-neutral-100 rounded-full border-0 flex items-center justify-center gap-1.5 hover:bg-neutral-200/60 transition-colors cursor-pointer"
           >
-            <Clock size={13} />
+            <Clock size={12} />
             <span>Browse task templates</span>
           </button>
 
           {isLoadingTasks ? (
-            <div className="p-4 text-center text-xs text-slate-400">Loading scheduled tasks...</div>
+            <div className="p-4 text-center text-[11px] text-neutral-400">
+              Loading scheduled tasks...
+            </div>
           ) : filteredTasks.length === 0 ? (
             <div className="p-6 text-center">
-              <div className="flex items-center justify-center mx-auto mb-2 text-slate-950">
-                <Clock size={22} strokeWidth={1.75} />
+              <div className="flex items-center justify-center mx-auto mb-2 text-neutral-900">
+                <Clock size={20} strokeWidth={1.75} />
               </div>
-              <p className="text-xs font-semibold text-slate-900">
+              <p className="text-[12px] font-medium text-neutral-900">
                 {searchQuery ? "No matching tasks found" : "No scheduled tasks yet"}
               </p>
-              <p className="text-[11px] text-slate-500 mt-1">
+              <p className="text-[11px] text-neutral-500 mt-1">
                 {searchQuery
                   ? "Try a different search term."
                   : "Click + above to create your first task."}
@@ -985,10 +1002,10 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                     setSelectedTaskId(task.id);
                     setMobileShowTemplates(false);
                   }}
-                  className={`group relative rounded-lg px-2.5 py-2 transition-colors duration-150 cursor-pointer ${
+                  className={`group relative rounded-xl px-2.5 py-2 transition-colors duration-150 cursor-pointer border-0 ${
                     isSelected
-                      ? "bg-[#ECECF1] text-slate-950 font-normal"
-                      : "hover:bg-black/[0.04] text-slate-700"
+                      ? "bg-neutral-200/70 text-neutral-950 font-normal"
+                      : "hover:bg-neutral-100 text-neutral-700"
                   }`}
                   role="button"
                   tabIndex={0}
@@ -1003,13 +1020,15 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                   <div className="flex items-center justify-between gap-1.5 min-w-0">
                     <div className="flex items-center gap-2 min-w-0 flex-1">
                       {/* Transparent icon */}
-                      <span className="text-[14px] shrink-0 select-none">{task.icon}</span>
+                      <span className="text-[13px] shrink-0 select-none">{task.icon}</span>
 
                       {/* Title & Frequency */}
                       <div className="min-w-0 flex-1">
                         <span
-                          className={`block truncate text-[13px] leading-tight ${
-                            isSelected ? "font-medium text-slate-950" : "font-normal text-slate-800"
+                          className={`block truncate text-[12px] leading-tight ${
+                            isSelected
+                              ? "font-medium text-neutral-950"
+                              : "font-normal text-neutral-800"
                           }`}
                         >
                           {task.title}
@@ -1029,7 +1048,7 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                         onClick={(e) => handleRunTask(task, e)}
                         title="Run now"
                         aria-label={`Run ${task.title} now`}
-                        className="flex h-5 w-5 items-center justify-center rounded hover:bg-black/[0.08] text-slate-500 hover:text-slate-900 transition-colors"
+                        className="flex h-5 w-5 items-center justify-center rounded-full hover:bg-neutral-200/70 text-neutral-500 hover:text-neutral-900 transition-colors border-0"
                       >
                         <Play size={10} className="fill-current" />
                       </button>
@@ -1038,7 +1057,7 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                         onClick={(e) => handleToggleTaskActive(task.id, e)}
                         title={task.isActive ? "Pause task" : "Resume task"}
                         aria-label={task.isActive ? `Pause ${task.title}` : `Resume ${task.title}`}
-                        className="flex h-5 w-5 items-center justify-center rounded hover:bg-black/[0.08] text-slate-500 hover:text-slate-900 transition-colors"
+                        className="flex h-5 w-5 items-center justify-center rounded-full hover:bg-neutral-200/70 text-neutral-500 hover:text-neutral-900 transition-colors border-0"
                       >
                         {task.isActive ? <Pause size={10} /> : <Play size={10} />}
                       </button>
@@ -1047,7 +1066,7 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                         onClick={() => handleEditTask(task)}
                         title="Edit task"
                         aria-label={`Edit ${task.title}`}
-                        className="flex h-5 w-5 items-center justify-center rounded hover:bg-black/[0.08] text-slate-500 hover:text-slate-900 transition-colors"
+                        className="flex h-5 w-5 items-center justify-center rounded-full hover:bg-neutral-200/70 text-neutral-500 hover:text-neutral-900 transition-colors border-0"
                       >
                         <Pencil size={10} />
                       </button>
@@ -1056,7 +1075,7 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                         onClick={() => setTaskPendingDelete(task)}
                         title="Delete task"
                         aria-label={`Delete ${task.title}`}
-                        className="flex h-5 w-5 items-center justify-center rounded hover:bg-rose-100/70 text-slate-500 hover:text-rose-600 transition-colors"
+                        className="flex h-5 w-5 items-center justify-center rounded-full hover:bg-neutral-200/70 text-neutral-500 hover:text-neutral-900 transition-colors border-0"
                       >
                         <Trash2 size={10} />
                       </button>
@@ -1064,14 +1083,14 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                   </div>
 
                   {/* Subtitle / Next schedule */}
-                  <div className="mt-0.5 pl-5.5 flex items-center gap-1.5 text-[11px] text-slate-500">
+                  <div className="mt-0.5 pl-5 flex items-center gap-1.5 text-[11px] text-neutral-500">
                     <span className="capitalize">{task.frequency}</span>
                     <span>·</span>
                     <span className="truncate">{task.time}</span>
                     {!task.isActive && (
                       <>
                         <span>·</span>
-                        <span className="text-slate-400">Paused</span>
+                        <span className="text-neutral-400">Paused</span>
                       </>
                     )}
                   </div>
@@ -1085,10 +1104,10 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
       {/* RIGHT MAIN CANVAS */}
       <main
         aria-label="Schedule main canvas"
-        className={`${!selectedTaskId && !mobileShowTemplates ? "hidden md:flex" : "flex"} flex-1 min-w-0 h-full flex-col bg-[#F9F9F7] relative overflow-y-auto cool-scrollbar`}
+        className={`${!selectedTaskId && !mobileShowTemplates ? "hidden md:flex" : "flex"} flex-1 min-w-0 h-full flex-col bg-white relative overflow-y-auto cool-scrollbar`}
       >
-        {/* Top Header Bar - Unified, professional SaaS/macOS Navbar */}
-        <div className="w-full h-13 px-4 sm:px-5 lg:px-8 flex items-center justify-between border-b border-[#EAEAE8]/80 shrink-0 bg-[#F9F9F7]">
+        {/* Top Header Bar */}
+        <div className="w-full h-13 px-4 sm:px-5 lg:px-8 flex items-center justify-between border-b border-neutral-100 shrink-0 bg-white">
           {selectedTask ? (
             <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
               <button
@@ -1096,21 +1115,21 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                 onClick={() => setSelectedTaskId(null)}
                 title="Back to task list"
                 aria-label="Back to task list"
-                className="md:hidden -ml-1 mr-0.5 w-9 h-9 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-black/[0.04] transition-colors cursor-pointer shrink-0 min-h-[36px] min-w-[36px]"
+                className="md:hidden -ml-1 mr-0.5 w-7 h-7 rounded-full flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer shrink-0 border-0"
               >
-                <ArrowLeft size={16} strokeWidth={2} />
+                <ArrowLeft size={15} strokeWidth={2} />
               </button>
               <button
                 type="button"
                 onClick={() => setSelectedTaskId(null)}
-                className="text-xs font-medium text-slate-500 hover:text-slate-900 transition-colors cursor-pointer shrink-0"
+                className="text-[11px] font-normal text-neutral-500 hover:text-neutral-900 transition-colors cursor-pointer shrink-0 border-0"
               >
                 Scheduled Tasks
               </button>
-              <ChevronRight size={13} className="text-slate-400 shrink-0" />
+              <ChevronRight size={12} className="text-neutral-400 shrink-0" />
               <div className="flex items-center gap-1.5 min-w-0">
-                <span className="text-sm select-none shrink-0">{selectedTask.icon}</span>
-                <span className="text-xs font-semibold text-slate-900 truncate max-w-[130px] sm:max-w-[320px]">
+                <span className="text-[13px] select-none shrink-0">{selectedTask.icon}</span>
+                <span className="text-[12px] font-medium text-neutral-900 truncate max-w-[130px] sm:max-w-[320px]">
                   {selectedTask.title}
                 </span>
               </div>
@@ -1122,13 +1141,13 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                 onClick={() => setMobileShowTemplates(false)}
                 title="Back to task list"
                 aria-label="Back to task list"
-                className="md:hidden -ml-1 mr-0.5 w-9 h-9 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-black/[0.04] transition-colors cursor-pointer shrink-0 min-h-[36px] min-w-[36px]"
+                className="md:hidden -ml-1 mr-0.5 w-7 h-7 rounded-full flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer shrink-0 border-0"
               >
-                <ArrowLeft size={16} strokeWidth={2} />
+                <ArrowLeft size={15} strokeWidth={2} />
               </button>
-              <span className="text-xs font-medium text-slate-500">Scheduled Tasks</span>
-              <ChevronRight size={13} className="text-slate-400 shrink-0" />
-              <span className="text-xs font-semibold text-slate-900 truncate">
+              <span className="text-[11px] font-normal text-neutral-500">Scheduled Tasks</span>
+              <ChevronRight size={12} className="text-neutral-400 shrink-0" />
+              <span className="text-[12px] font-medium text-neutral-900 truncate">
                 Browse Templates
               </span>
             </div>
@@ -1141,12 +1160,12 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                 type="button"
                 onClick={() => handleRunTask(selectedTask)}
                 disabled={isExecuting && executingTask?.id === selectedTask.id}
-                className="h-9 px-3.5 sm:h-8 sm:px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer disabled:opacity-50 min-h-[36px]"
+                className="h-8 px-3.5 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white text-[11px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 border-0 shadow-none shrink-0"
               >
                 {isExecuting && executingTask?.id === selectedTask.id ? (
-                  <RotateCw size={12} className="animate-spin" />
+                  <RotateCw size={11} className="animate-spin" />
                 ) : (
-                  <Play size={11} className="fill-current" />
+                  <Play size={10} className="fill-current" />
                 )}
                 <span>Run Now</span>
               </button>
@@ -1158,33 +1177,33 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                   onClick={() => setIsActionsMenuOpen((v) => !v)}
                   title="Task options"
                   aria-label="Task options"
-                  className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-lg border border-slate-200/70 bg-white flex items-center justify-center transition-colors cursor-pointer shadow-2xs ${
+                  className={`w-8 h-8 rounded-full bg-neutral-100 flex items-center justify-center transition-colors cursor-pointer border-0 ${
                     isActionsMenuOpen
-                      ? "bg-slate-100 text-slate-900 border-slate-300"
-                      : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                      ? "bg-neutral-200 text-neutral-900"
+                      : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60"
                   }`}
                 >
-                  <MoreHorizontal size={15} strokeWidth={1.75} />
+                  <MoreHorizontal size={14} strokeWidth={1.75} />
                 </button>
 
                 {isActionsMenuOpen && (
-                  <div className="absolute right-0 top-full mt-1.5 w-40 bg-white rounded-xl shadow-xl border border-slate-200 p-1 z-30 text-xs animate-in fade-in duration-100">
+                  <div className="absolute right-0 top-full mt-1.5 w-40 bg-white rounded-2xl shadow-[0_14px_36px_rgba(15,23,42,0.12)] border-0 p-1.5 z-30 text-[11px] animate-in fade-in duration-100">
                     <button
                       type="button"
                       onClick={() => {
                         setIsActionsMenuOpen(false);
                         void handleToggleTaskActive(selectedTask.id);
                       }}
-                      className="w-full px-2.5 py-1.5 rounded-lg text-left flex items-center gap-2 text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer"
+                      className="w-full px-2.5 py-1.5 rounded-lg text-left flex items-center gap-2 text-neutral-700 hover:bg-neutral-50 hover:text-neutral-950 transition-colors cursor-pointer border-0"
                     >
                       {selectedTask.isActive ? (
                         <>
-                          <Pause size={13} className="text-slate-500" />
+                          <Pause size={12} className="text-neutral-500" />
                           <span>Pause Task</span>
                         </>
                       ) : (
                         <>
-                          <Play size={13} className="text-slate-500" />
+                          <Play size={12} className="text-neutral-500" />
                           <span>Resume Task</span>
                         </>
                       )}
@@ -1196,13 +1215,13 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                         setIsActionsMenuOpen(false);
                         handleEditTask(selectedTask);
                       }}
-                      className="w-full px-2.5 py-1.5 rounded-lg text-left flex items-center gap-2 text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer"
+                      className="w-full px-2.5 py-1.5 rounded-lg text-left flex items-center gap-2 text-neutral-700 hover:bg-neutral-50 hover:text-neutral-950 transition-colors cursor-pointer border-0"
                     >
-                      <Pencil size={13} className="text-slate-500" />
+                      <Pencil size={12} className="text-neutral-500" />
                       <span>Edit Task</span>
                     </button>
 
-                    <div className="my-1 border-t border-slate-100" />
+                    <div className="my-1 border-t border-neutral-100" />
 
                     <button
                       type="button"
@@ -1210,9 +1229,9 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                         setIsActionsMenuOpen(false);
                         setTaskPendingDelete(selectedTask);
                       }}
-                      className="w-full px-2.5 py-1.5 rounded-lg text-left flex items-center gap-2 text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                      className="w-full px-2.5 py-1.5 rounded-lg text-left flex items-center gap-2 text-neutral-700 hover:bg-neutral-100 hover:text-neutral-950 transition-colors cursor-pointer border-0"
                     >
-                      <Trash2 size={13} className="text-rose-500" />
+                      <Trash2 size={12} className="text-neutral-500" />
                       <span>Delete Task</span>
                     </button>
                   </div>
@@ -1231,41 +1250,41 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
             {/* Task Hero Header */}
             <div className="group pt-4 pb-2">
               <div className="flex items-center gap-3">
-                <span className="text-3xl select-none leading-none shrink-0">
+                <span className="text-2xl select-none leading-none shrink-0">
                   {selectedTask.icon}
                 </span>
 
                 <div className="min-w-0 flex-1 flex items-center gap-2">
-                  <h2 className="font-serif text-xl sm:text-2xl font-normal text-slate-900 tracking-tight leading-tight truncate">
+                  <h2 className="font-serif text-xl sm:text-2xl font-normal text-neutral-900 tracking-tight leading-tight truncate">
                     {selectedTask.title}
                   </h2>
                   <button
                     type="button"
                     onClick={() => handleEditTask(selectedTask)}
                     title="Edit task"
-                    className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded-md hover:bg-black/[0.05] text-slate-400 hover:text-slate-700 cursor-pointer"
+                    className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded-full hover:bg-neutral-100 text-neutral-400 hover:text-neutral-700 cursor-pointer border-0"
                   >
-                    <Pencil size={13} strokeWidth={1.75} />
+                    <Pencil size={12} strokeWidth={1.75} />
                   </button>
                 </div>
               </div>
             </div>
 
             {/* 4 Stat Cards: Clean, flat, seamlessly into the screen */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 py-1 border-b border-slate-200/50">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 py-1 border-b border-neutral-100">
               {/* Schedule Card */}
               <div className="rounded-xl border-0 bg-transparent p-3 flex flex-col justify-between">
-                <div className="flex items-center justify-between text-slate-400 mb-1.5">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <div className="flex items-center justify-between text-neutral-400 mb-1.5">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
                     Schedule
                   </span>
-                  <Calendar size={14} strokeWidth={1.75} className="text-slate-500 shrink-0" />
+                  <Calendar size={13} strokeWidth={1.75} className="text-neutral-500 shrink-0" />
                 </div>
                 <div>
-                  <div className="text-[14px] font-semibold text-slate-900 capitalize leading-snug">
+                  <div className="text-[13px] font-medium text-neutral-900 capitalize leading-snug">
                     {selectedTask.frequency}
                   </div>
-                  <div className="text-[12px] text-slate-500 mt-0.5 truncate">
+                  <div className="text-[11px] text-neutral-500 mt-0.5 truncate">
                     {selectedTask.time} ({selectedTask.dayOfWeek || "Daily"})
                   </div>
                 </div>
@@ -1273,20 +1292,20 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
 
               {/* Model Card */}
               <div className="rounded-xl border-0 bg-transparent p-3 flex flex-col justify-between">
-                <div className="flex items-center justify-between text-slate-400 mb-1.5">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <div className="flex items-center justify-between text-neutral-400 mb-1.5">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
                     Model
                   </span>
                   <CreatorLogo
                     creator={resolveModelCreator(selectedTask.model || "gpt-6-astra")}
-                    size={15}
+                    size={14}
                   />
                 </div>
                 <div>
-                  <div className="text-[14px] font-semibold text-slate-900 truncate leading-snug">
+                  <div className="text-[13px] font-medium text-neutral-900 truncate leading-snug">
                     {scheduledModelName(selectedTask.model || "gpt-6-astra")}
                   </div>
-                  <div className="text-[12px] text-slate-500 mt-0.5">
+                  <div className="text-[11px] text-neutral-500 mt-0.5">
                     Effort: {selectedTask.effort || "Medium"}
                   </div>
                 </div>
@@ -1294,21 +1313,21 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
 
               {/* Delivery Card */}
               <div className="rounded-xl border-0 bg-transparent p-3 flex flex-col justify-between">
-                <div className="flex items-center justify-between text-slate-400 mb-1.5">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <div className="flex items-center justify-between text-neutral-400 mb-1.5">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
                     Delivery
                   </span>
                   <MessageSquarePlus
-                    size={14}
+                    size={13}
                     strokeWidth={1.75}
-                    className="text-slate-500 shrink-0"
+                    className="text-neutral-500 shrink-0"
                   />
                 </div>
                 <div>
-                  <div className="text-[14px] font-semibold text-slate-900 truncate leading-snug">
+                  <div className="text-[13px] font-medium text-neutral-900 truncate leading-snug">
                     {selectedTask.startInNewChat ? "New Chat" : "Thread"}
                   </div>
-                  <div className="text-[12px] text-slate-500 mt-0.5 truncate">
+                  <div className="text-[11px] text-neutral-500 mt-0.5 truncate">
                     {selectedTask.notifications || "All updates"}
                   </div>
                 </div>
@@ -1316,18 +1335,18 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
 
               {/* Executions Card */}
               <div className="rounded-xl border-0 bg-transparent p-3 flex flex-col justify-between">
-                <div className="flex items-center justify-between text-slate-400 mb-1.5">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <div className="flex items-center justify-between text-neutral-400 mb-1.5">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
                     Activity
                   </span>
-                  <Activity size={14} strokeWidth={1.75} className="text-slate-500 shrink-0" />
+                  <Activity size={13} strokeWidth={1.75} className="text-neutral-500 shrink-0" />
                 </div>
                 <div>
-                  <div className="text-[14px] font-semibold text-slate-900 leading-snug">
+                  <div className="text-[13px] font-medium text-neutral-900 leading-snug">
                     {runsForSelectedTask.length} execution
                     {runsForSelectedTask.length === 1 ? "" : "s"}
                   </div>
-                  <div className="text-[12px] text-slate-500 mt-0.5 truncate">
+                  <div className="text-[11px] text-neutral-500 mt-0.5 truncate">
                     {selectedTask.lastRun ? `Last: ${selectedTask.lastRun}` : "Not run yet"}
                   </div>
                 </div>
@@ -1337,21 +1356,21 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
             {/* Split Content: Left = Prompt / Instructions (38%), Right = Execution History (62%) across full canvas */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-0 items-start w-full pt-1">
               {/* Left Column: Prompt & Instructions */}
-              <div className="lg:col-span-5 flex flex-col gap-3 lg:pr-8 lg:border-r border-slate-200/70">
+              <div className="lg:col-span-5 flex flex-col gap-3 lg:pr-8 lg:border-r border-neutral-100">
                 <div className="p-0.5">
-                  <div className="flex items-center justify-between mb-2 pb-1.5 border-b border-slate-200/60">
-                    <h3 className="text-[13.5px] font-semibold text-slate-900 tracking-tight">
+                  <div className="flex items-center justify-between mb-2 pb-1.5 border-b border-neutral-100">
+                    <h3 className="text-[12px] font-medium text-neutral-900 tracking-tight">
                       Prompt & Instructions
                     </h3>
                     <button
                       type="button"
                       onClick={() => handleCopyText(selectedTask.prompt, selectedTask.id, "prompt")}
-                      className="px-2 py-0.5 rounded text-slate-500 hover:text-slate-900 hover:bg-black/[0.04] text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer"
+                      className="px-2 py-0.5 rounded-full text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer border-0"
                     >
                       {copiedPromptId === selectedTask.id ? (
                         <>
-                          <Check size={11} className="text-emerald-600" />
-                          <span className="text-emerald-600">Copied</span>
+                          <Check size={11} className="text-neutral-900" />
+                          <span className="text-neutral-900">Copied</span>
                         </>
                       ) : (
                         <>
@@ -1362,7 +1381,7 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                     </button>
                   </div>
 
-                  <div className="text-[13px] text-slate-800 font-sans whitespace-pre-wrap leading-relaxed select-text pt-0.5">
+                  <div className="text-[12px] text-neutral-800 font-sans whitespace-pre-wrap leading-relaxed select-text pt-0.5">
                     {selectedTask.prompt}
                   </div>
                 </div>
@@ -1371,13 +1390,13 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
               {/* Right Column: Execution History */}
               <div className="lg:col-span-7 flex flex-col gap-3 lg:pl-8 mt-6 lg:mt-0">
                 <div className="p-1">
-                  <div className="flex items-center justify-between mb-2.5 pb-1.5 border-b border-slate-200/60">
+                  <div className="flex items-center justify-between mb-2.5 pb-1.5 border-b border-neutral-100">
                     <div className="flex items-center gap-2">
-                      <History size={14} className="text-slate-500" />
-                      <h3 className="text-[13.5px] font-semibold text-slate-900 tracking-tight">
+                      <History size={13} className="text-neutral-500" />
+                      <h3 className="text-[12px] font-medium text-neutral-900 tracking-tight">
                         Execution History
                       </h3>
-                      <span className="text-[11.5px] font-normal text-slate-500">
+                      <span className="text-[11px] font-normal text-neutral-400">
                         ({runsForSelectedTask.length})
                       </span>
                     </div>
@@ -1390,34 +1409,34 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                         }
                         disabled={isLoadingRuns}
                         title="Refresh history"
-                        className="p-1 rounded-md text-slate-400 hover:text-slate-900 hover:bg-black/[0.04] transition-colors cursor-pointer"
+                        className="p-1 rounded-full text-neutral-400 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0"
                       >
-                        <RotateCw size={12} className={isLoadingRuns ? "animate-spin" : ""} />
+                        <RotateCw size={11} className={isLoadingRuns ? "animate-spin" : ""} />
                       </button>
                     </div>
                   </div>
 
                   {isLoadingRuns ? (
-                    <div className="py-12 text-center text-xs text-slate-400 flex flex-col items-center justify-center gap-2">
-                      <RotateCw size={15} className="animate-spin text-slate-500" />
+                    <div className="py-12 text-center text-[11px] text-neutral-400 flex flex-col items-center justify-center gap-2">
+                      <RotateCw size={14} className="animate-spin text-neutral-500" />
                       <span>Loading history...</span>
                     </div>
                   ) : runsForSelectedTask.length === 0 ? (
                     <div className="py-10 text-center flex flex-col items-center justify-center gap-2">
-                      <div className="flex items-center justify-center text-slate-950 mb-0.5">
-                        <History size={22} strokeWidth={1.75} />
+                      <div className="flex items-center justify-center text-neutral-900 mb-0.5">
+                        <History size={20} strokeWidth={1.75} />
                       </div>
-                      <p className="text-xs font-semibold text-slate-900">
+                      <p className="text-[12px] font-medium text-neutral-900">
                         No executions recorded yet
                       </p>
-                      <p className="text-[11.5px] text-slate-400 max-w-xs">
+                      <p className="text-[11px] text-neutral-400 max-w-xs">
                         Run this task manually with &quot;Run Now&quot; or wait for its scheduled
                         trigger.
                       </p>
                       <button
                         type="button"
                         onClick={() => handleRunTask(selectedTask)}
-                        className="mt-1 px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-medium hover:bg-slate-800 transition-colors cursor-pointer"
+                        className="mt-1 px-3.5 py-1.5 rounded-full bg-neutral-900 text-white text-[11px] font-medium hover:bg-neutral-800 transition-colors cursor-pointer border-0"
                       >
                         Run Task Now
                       </button>
@@ -1436,30 +1455,32 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                         return (
                           <div
                             key={run.id}
-                            className="pt-2 pb-3 border-b border-slate-200/50 last:border-b-0 transition-all"
+                            className="pt-2 pb-3 border-b border-neutral-100 last:border-b-0 transition-all"
                           >
                             {/* Run header */}
                             <div className="flex items-center justify-between flex-wrap gap-2 mb-1.5">
                               <div className="flex items-center gap-2">
-                                <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-slate-800">
+                                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-neutral-800">
                                   {isSuccess && (
-                                    <CheckCircle2 size={12} className="text-slate-700" />
+                                    <CheckCircle2 size={12} className="text-neutral-800" />
                                   )}
-                                  {isFailed && <AlertCircle size={12} className="text-slate-700" />}
+                                  {isFailed && (
+                                    <AlertCircle size={12} className="text-neutral-800" />
+                                  )}
                                   {isRunning && (
-                                    <RotateCw size={12} className="animate-spin text-slate-700" />
+                                    <RotateCw size={12} className="animate-spin text-neutral-800" />
                                   )}
                                   <span className="capitalize">{run.status}</span>
                                 </span>
 
-                                <span className="text-[11px] text-slate-300">·</span>
+                                <span className="text-[11px] text-neutral-300">·</span>
 
-                                <span className="text-[11.5px] text-slate-500 capitalize">
+                                <span className="text-[11px] text-neutral-500 capitalize">
                                   {run.trigger} trigger
                                 </span>
                               </div>
 
-                              <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
+                              <div className="text-[11px] text-neutral-500 flex items-center gap-1.5">
                                 {durationSec && <span>Duration: {durationSec}s</span>}
                                 <span>·</span>
                                 <span>
@@ -1477,18 +1498,18 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                             {run.output && (
                               <div className="mt-1.5">
                                 <div className="flex items-center justify-between mb-1">
-                                  <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wider">
+                                  <span className="text-[10px] font-medium text-neutral-400 uppercase tracking-wider">
                                     Model Response
                                   </span>
                                   <button
                                     type="button"
                                     onClick={() => handleCopyText(run.output!, run.id, "output")}
-                                    className="px-1.5 py-0.5 rounded text-[11px] text-slate-500 hover:text-slate-900 hover:bg-black/[0.04] transition-colors flex items-center gap-1 cursor-pointer"
+                                    className="px-2 py-0.5 rounded-full text-[11px] text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors flex items-center gap-1 cursor-pointer border-0"
                                   >
                                     {copiedRunOutputId === run.id ? (
                                       <>
-                                        <Check size={11} className="text-emerald-600" />
-                                        <span className="text-emerald-600">Copied</span>
+                                        <Check size={11} className="text-neutral-900" />
+                                        <span className="text-neutral-900 font-medium">Copied</span>
                                       </>
                                     ) : (
                                       <>
@@ -1499,20 +1520,20 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                                   </button>
                                 </div>
 
-                                <div className="text-[13px] text-slate-800 select-text leading-relaxed">
+                                <div className="text-[12px] text-neutral-800 select-text leading-relaxed">
                                   <AssistantResponse content={run.output} isStreaming={false} />
                                 </div>
                               </div>
                             )}
 
                             {run.error && (
-                              <div className="mt-2 p-2.5 bg-rose-50/50 rounded-md text-xs text-rose-800 font-mono flex items-center justify-between gap-3">
+                              <div className="mt-2 p-3 bg-neutral-100 rounded-xl text-[11px] text-neutral-800 font-mono flex items-center justify-between gap-3 border-0">
                                 <span className="flex-1">{run.error}</span>
                                 {run.error.includes("Customize → Providers") && (
                                   <button
                                     type="button"
                                     onClick={() => onNavigateToProviders()}
-                                    className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-semibold transition-all cursor-pointer shrink-0 flex items-center gap-1 shadow-xs active:scale-95"
+                                    className="px-3 py-1 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white text-[11px] font-medium transition-colors cursor-pointer shrink-0 flex items-center gap-1 border-0"
                                   >
                                     <KeyRound size={11} />
                                     <span>Connect Key</span>
@@ -1536,45 +1557,45 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
           <div className="w-full max-w-[780px] px-6 mx-auto my-auto flex flex-col items-center py-10 animate-in fade-in duration-200">
             {/* 3D Glossy Clock Icon */}
             <div className="mb-3">
-              <ClockIcon size={56} />
+              <ClockIcon size={52} />
             </div>
 
             {/* Heading */}
-            <h2 className="font-serif text-3xl md:text-4xl font-normal text-slate-900 tracking-tight text-center">
+            <h2 className="font-serif text-3xl md:text-4xl font-normal text-neutral-900 tracking-tight text-center">
               Automate with Scheduled Tasks
             </h2>
 
             {/* Subtitle */}
-            <p className="text-[13.5px] text-slate-500 text-center mt-1.5 mb-8 max-w-md leading-relaxed">
+            <p className="text-[12px] text-neutral-500 text-center mt-1.5 mb-8 max-w-md leading-relaxed">
               Set up automated background schedules to research, monitor, summarize, and draft on
               your time.
             </p>
 
             {/* 6 High-Craft Cards in 2 columns */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 w-full">
               {DEFAULT_TASK_TEMPLATES.map((tmpl) => (
                 <button
                   key={tmpl.id}
                   type="button"
                   onClick={() => handleOpenFromTemplate(tmpl)}
-                  className="group relative rounded-2xl border border-slate-200/80 bg-white p-4.5 flex items-start gap-3.5 text-left transition-[background-color,border-color,box-shadow,transform] duration-150 cursor-pointer hover:translate-y-px hover:border-slate-300 hover:bg-slate-50/70 hover:shadow-[inset_0_2px_5px_rgba(15,23,42,0.08)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-400 active:translate-y-px active:scale-[0.99] active:shadow-[inset_0_2px_6px_rgba(15,23,42,0.12)]"
+                  className="group relative rounded-2xl bg-neutral-100/70 p-4 flex items-start gap-3 text-left transition-colors duration-150 cursor-pointer hover:bg-neutral-100 border-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-neutral-400"
                 >
                   {/* Icon */}
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-2xl transition-[background-color,transform] duration-150 group-hover:bg-slate-200/70 group-hover:scale-[0.97]">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-xl transition-colors duration-150 group-hover:bg-neutral-50 shadow-2xs">
                     {tmpl.icon}
                   </span>
 
                   {/* Text Content */}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-1">
-                      <h3 className="text-[14px] font-semibold text-slate-900 tracking-tight group-hover:text-slate-950">
+                      <h3 className="text-[13px] font-medium text-neutral-900 tracking-tight group-hover:text-neutral-950 truncate">
                         {tmpl.title}
                       </h3>
-                      <span className="text-[10.5px] font-medium bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full capitalize">
+                      <span className="text-[10px] font-medium bg-neutral-200/70 text-neutral-700 px-2 py-0.5 rounded-full capitalize shrink-0 border-0">
                         {tmpl.suggestedFrequency}
                       </span>
                     </div>
-                    <p className="text-[12.5px] text-slate-500 leading-snug mt-1 line-clamp-2">
+                    <p className="text-[11.5px] text-neutral-500 leading-snug mt-1 line-clamp-2">
                       {tmpl.description}
                     </p>
                   </div>
@@ -1586,9 +1607,9 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
               <button
                 type="button"
                 onClick={handleOpenNewTask}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer active:scale-95"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white text-[11px] font-medium transition-colors cursor-pointer border-0"
               >
-                <Plus size={14} strokeWidth={1.75} />
+                <Plus size={13} strokeWidth={1.75} />
                 <span>Create Custom Task from Scratch</span>
               </button>
             </div>
@@ -1610,10 +1631,10 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
             }
           }}
         >
-          <div className="bg-white rounded-[26px] sm:rounded-[28px] shadow-2xl border border-zinc-200/80 w-full max-w-[560px] max-h-[90vh] overflow-y-auto cool-scrollbar p-6 sm:p-7 animate-in zoom-in-95 duration-150 relative text-left flex flex-col">
+          <div className="bg-white rounded-3xl shadow-2xl border-0 w-full max-w-[560px] max-h-[90vh] overflow-y-auto cool-scrollbar p-6 sm:p-7 animate-in zoom-in-95 duration-150 relative text-left flex flex-col">
             {/* Header: Title + Close Icon */}
             <div className="flex items-center justify-between mb-4">
-              <h2 className="font-serif text-xl sm:text-2xl font-normal text-zinc-900 tracking-tight">
+              <h2 className="font-serif text-xl sm:text-2xl font-normal text-neutral-900 tracking-tight">
                 {editingTaskId ? "Edit scheduled task" : "Schedule a task"}
               </h2>
               <button
@@ -1621,9 +1642,9 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                 onClick={() => setIsCreateModalOpen(false)}
                 title="Close"
                 aria-label="Close"
-                className="w-8 h-8 rounded-full flex items-center justify-center text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 transition-colors cursor-pointer -mr-1"
+                className="w-7 h-7 rounded-full flex items-center justify-center text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition-colors cursor-pointer -mr-1 border-0"
               >
-                <X size={18} strokeWidth={1.75} />
+                <X size={16} strokeWidth={1.75} />
               </button>
             </div>
 
@@ -1636,15 +1657,15 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                   value={modalPrompt}
                   onChange={(e) => setModalPrompt(e.target.value)}
                   placeholder="Instructions..."
-                  className="w-full min-h-[140px] rounded-2xl border border-zinc-200/90 bg-white p-4 sm:p-5 text-[14.5px] text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-400 leading-relaxed resize-none shadow-2xs transition-colors"
+                  className="w-full min-h-[130px] rounded-2xl border-0 bg-neutral-100/70 p-4 text-[13px] text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:bg-neutral-100 leading-relaxed resize-none transition-colors"
                 />
               </div>
 
               {/* Repeat & Time Container */}
-              <div className="mt-4 rounded-2xl border border-zinc-200/90 bg-white overflow-visible divide-y divide-zinc-100 shadow-2xs">
+              <div className="mt-4 rounded-2xl border-0 bg-neutral-100/70 overflow-visible divide-y divide-neutral-200/40">
                 {/* Row 1: Repeat */}
-                <div className="relative px-4 sm:px-5 py-3.5 flex items-center justify-between">
-                  <span className="text-[14px] font-normal text-zinc-800">Repeat</span>
+                <div className="relative px-4 sm:px-5 py-3 flex items-center justify-between">
+                  <span className="text-[13px] font-normal text-neutral-800">Repeat</span>
 
                   <div className="relative" ref={repeatDropdownRef}>
                     <button
@@ -1653,7 +1674,7 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                         setIsRepeatDropdownOpen((v) => !v);
                         setIsTimeDropdownOpen(false);
                       }}
-                      className="text-[14px] text-zinc-700 hover:text-zinc-950 flex items-center gap-1.5 transition-colors cursor-pointer select-none font-normal"
+                      className="text-[13px] text-neutral-700 hover:text-neutral-950 flex items-center gap-1.5 transition-colors cursor-pointer select-none font-normal border-0"
                     >
                       <span className="capitalize">
                         {modalFrequency === "daily"
@@ -1665,8 +1686,8 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                               : "Monthly"}
                       </span>
                       <ChevronDown
-                        size={14}
-                        className={`text-zinc-400 transition-transform duration-200 ${
+                        size={13}
+                        className={`text-neutral-400 transition-transform duration-200 ${
                           isRepeatDropdownOpen ? "rotate-180" : ""
                         }`}
                       />
@@ -1674,7 +1695,7 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
 
                     {/* Dropdown Menu */}
                     {isRepeatDropdownOpen && (
-                      <div className="absolute right-0 top-full mt-2 w-48 sm:w-52 bg-white rounded-2xl shadow-xl border border-zinc-200/90 p-1.5 z-50 text-[13px] animate-in fade-in zoom-in-95 duration-100 origin-top-right">
+                      <div className="absolute right-0 top-full mt-2 w-48 sm:w-52 bg-white rounded-2xl shadow-[0_14px_36px_rgba(15,23,42,0.12)] border-0 p-1.5 z-50 text-[11px] animate-in fade-in zoom-in-95 duration-100 origin-top-right">
                         {REPEAT_OPTIONS.map((opt) => {
                           const isSelected = modalFrequency === opt.value;
                           return (
@@ -1693,18 +1714,18 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                                 }
                                 setIsRepeatDropdownOpen(false);
                               }}
-                              className={`w-full px-3.5 py-2 text-left flex items-center justify-between rounded-xl transition-colors cursor-pointer text-[13px] ${
+                              className={`w-full px-3 py-1.5 text-left flex items-center justify-between rounded-xl transition-colors cursor-pointer text-[11px] border-0 ${
                                 isSelected
-                                  ? "bg-zinc-100 font-medium text-zinc-950"
-                                  : "text-zinc-800 hover:bg-zinc-50"
+                                  ? "bg-neutral-100 font-medium text-neutral-950"
+                                  : "text-neutral-700 hover:bg-neutral-50"
                               }`}
                             >
                               <span>{opt.label}</span>
                               {isSelected && (
                                 <Check
-                                  size={14}
+                                  size={12}
                                   strokeWidth={1.75}
-                                  className="text-zinc-800 shrink-0"
+                                  className="text-neutral-900 shrink-0"
                                 />
                               )}
                             </button>
@@ -1717,8 +1738,8 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
 
                 {/* Optional Weekly Day Selector */}
                 {modalFrequency === "weekly" && (
-                  <div className="relative px-4 sm:px-5 py-3 flex items-center justify-between bg-zinc-50/50">
-                    <span className="text-[13.5px] text-zinc-600 font-normal">Day of week</span>
+                  <div className="relative px-4 sm:px-5 py-3 flex items-center justify-between bg-neutral-100/40">
+                    <span className="text-[13px] text-neutral-600 font-normal">Day of week</span>
                     <div className="relative" ref={dayDropdownRef}>
                       <button
                         type="button"
@@ -1729,12 +1750,12 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                           setIsRepeatDropdownOpen(false);
                           setIsTimeDropdownOpen(false);
                         }}
-                        className="text-[13.5px] text-zinc-700 hover:text-zinc-950 flex items-center gap-1.5 cursor-pointer font-normal"
+                        className="text-[13px] text-neutral-700 hover:text-neutral-950 flex items-center gap-1.5 cursor-pointer font-normal border-0"
                       >
                         <span>Every {modalDay}</span>
                         <ChevronDown
-                          size={14}
-                          className={`text-zinc-400 transition-transform ${
+                          size={13}
+                          className={`text-neutral-400 transition-transform ${
                             isDayDropdownOpen ? "rotate-180" : ""
                           }`}
                         />
@@ -1743,7 +1764,7 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                         <div
                           role="listbox"
                           aria-label="Repeat day"
-                          className="absolute right-0 top-full z-50 mt-1.5 max-h-60 w-48 overflow-y-auto rounded-2xl border border-zinc-200/90 bg-white p-1.5 text-[13px] shadow-xl cool-scrollbar animate-in fade-in zoom-in-95 duration-100 origin-top-right"
+                          className="absolute right-0 top-full z-50 mt-1.5 max-h-60 w-48 overflow-y-auto rounded-2xl border-0 bg-white p-1.5 text-[11px] shadow-[0_14px_36px_rgba(15,23,42,0.12)] cool-scrollbar animate-in fade-in zoom-in-95 duration-100 origin-top-right"
                         >
                           {DAYS_OF_WEEK.map((day) => {
                             const isSelected = modalDay === day;
@@ -1757,18 +1778,18 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                                   setModalDay(day);
                                   setIsDayDropdownOpen(false);
                                 }}
-                                className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2 text-left transition-colors ${
+                                className={`flex w-full items-center justify-between rounded-xl px-3 py-1.5 text-left transition-colors border-0 cursor-pointer text-[11px] ${
                                   isSelected
-                                    ? "bg-zinc-100 font-medium text-zinc-950"
-                                    : "text-zinc-700 hover:bg-zinc-50"
+                                    ? "bg-neutral-100 font-medium text-neutral-950"
+                                    : "text-neutral-700 hover:bg-neutral-50"
                                 }`}
                               >
                                 <span>Every {day}</span>
                                 {isSelected && (
                                   <Check
-                                    size={14}
+                                    size={12}
                                     strokeWidth={1.75}
-                                    className="shrink-0 text-zinc-800"
+                                    className="shrink-0 text-neutral-900"
                                   />
                                 )}
                               </button>
@@ -1782,12 +1803,12 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
 
                 {/* Optional Monthly Day Selector */}
                 {modalFrequency === "monthly" && (
-                  <div className="relative px-4 sm:px-5 py-3 flex items-center justify-between bg-zinc-50/50">
-                    <span className="text-[13.5px] text-zinc-600 font-normal">Day of month</span>
+                  <div className="relative px-4 sm:px-5 py-3 flex items-center justify-between bg-neutral-100/40">
+                    <span className="text-[13px] text-neutral-600 font-normal">Day of month</span>
                     <select
                       value={modalDayOfMonth}
                       onChange={(e) => setModalDayOfMonth(Number(e.target.value))}
-                      className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[13px] text-zinc-800 focus:outline-none cursor-pointer"
+                      className="rounded-full border-0 bg-white px-2.5 py-1 text-[11px] text-neutral-800 focus:outline-none cursor-pointer shadow-2xs"
                     >
                       {Array.from({ length: 31 }, (_, i) => i + 1).map((dayNum) => (
                         <option key={dayNum} value={dayNum}>
@@ -1799,8 +1820,8 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                 )}
 
                 {/* Row 2: Time */}
-                <div className="relative px-4 sm:px-5 py-3.5 flex items-center justify-between">
-                  <span className="text-[14px] font-normal text-zinc-800">Time</span>
+                <div className="relative px-4 sm:px-5 py-3 flex items-center justify-between">
+                  <span className="text-[13px] font-normal text-neutral-800">Time</span>
 
                   <div className="relative" ref={timeDropdownRef}>
                     <button
@@ -1809,14 +1830,14 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                         setIsTimeDropdownOpen((v) => !v);
                         setIsRepeatDropdownOpen(false);
                       }}
-                      className="text-[14px] text-zinc-700 hover:text-zinc-950 flex items-center gap-1.5 transition-colors cursor-pointer select-none font-normal"
+                      className="text-[13px] text-neutral-700 hover:text-neutral-950 flex items-center gap-1.5 transition-colors cursor-pointer select-none font-normal border-0"
                     >
                       <span>
                         {modalTime} {friendlyTimezone}
                       </span>
                       <ChevronDown
-                        size={14}
-                        className={`text-zinc-400 transition-transform duration-200 ${
+                        size={13}
+                        className={`text-neutral-400 transition-transform duration-200 ${
                           isTimeDropdownOpen ? "rotate-180" : ""
                         }`}
                       />
@@ -1826,7 +1847,7 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                     {isTimeDropdownOpen && (
                       <div
                         ref={timeListRef}
-                        className="absolute right-0 top-full mt-2 w-52 sm:w-56 bg-white rounded-2xl shadow-xl border border-zinc-200/90 p-1.5 z-50 text-[13px] max-h-60 overflow-y-auto cool-scrollbar animate-in fade-in zoom-in-95 duration-100 origin-top-right"
+                        className="absolute right-0 top-full mt-2 w-48 sm:w-52 bg-white rounded-2xl shadow-[0_14px_36px_rgba(15,23,42,0.12)] border-0 p-1.5 z-50 text-[11px] max-h-60 overflow-y-auto cool-scrollbar animate-in fade-in zoom-in-95 duration-100 origin-top-right"
                       >
                         {TIME_OPTIONS.map((timeStr) => {
                           const isSelected = modalTime === timeStr;
@@ -1839,10 +1860,10 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                                 setModalTime(timeStr);
                                 setIsTimeDropdownOpen(false);
                               }}
-                              className={`w-full px-3.5 py-2 text-left rounded-xl transition-colors cursor-pointer text-[13px] ${
+                              className={`w-full px-3 py-1.5 text-left rounded-xl transition-colors cursor-pointer text-[11px] border-0 ${
                                 isSelected
-                                  ? "bg-zinc-100 font-medium text-zinc-950"
-                                  : "text-zinc-800 hover:bg-zinc-50"
+                                  ? "bg-neutral-100 font-medium text-neutral-950"
+                                  : "text-neutral-700 hover:bg-neutral-50"
                               }`}
                             >
                               <span>{timeStr}</span>
@@ -1860,13 +1881,13 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsAdvancedOpen((v) => !v)}
-                  className="flex items-center gap-1 text-[13.5px] text-zinc-600 hover:text-zinc-900 transition-colors cursor-pointer select-none font-normal"
+                  className="flex items-center gap-1 text-[12px] text-neutral-600 hover:text-neutral-900 transition-colors cursor-pointer select-none font-normal border-0"
                 >
                   <span>Advanced</span>
                   {isAdvancedOpen ? (
-                    <ChevronUp size={15} className="text-zinc-500" />
+                    <ChevronUp size={14} className="text-neutral-500" />
                   ) : (
-                    <ChevronDown size={15} className="text-zinc-500" />
+                    <ChevronDown size={14} className="text-neutral-500" />
                   )}
                 </button>
               </div>
@@ -1875,8 +1896,8 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
               {isAdvancedOpen && (
                 <div className="flex flex-col gap-2.5 animate-in fade-in duration-150">
                   {/* Item 1: Run on this computer */}
-                  <div className="w-full rounded-2xl border border-zinc-200/90 bg-white px-4 sm:px-5 py-3 flex items-center justify-between shadow-2xs">
-                    <span className="text-[14px] font-normal text-zinc-800">
+                  <div className="w-full rounded-2xl border-0 bg-neutral-100/70 px-4 sm:px-5 py-3 flex items-center justify-between">
+                    <span className="text-[13px] font-normal text-neutral-800">
                       Run on this computer
                     </span>
                     <button
@@ -1884,21 +1905,21 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                       role="switch"
                       aria-checked={runOnThisComputer}
                       onClick={() => setRunOnThisComputer((v) => !v)}
-                      className={`w-11 h-6.5 rounded-full transition-colors relative cursor-pointer shrink-0 ${
-                        runOnThisComputer ? "bg-[#C86D51]" : "bg-zinc-200"
+                      className={`w-10 h-6 rounded-full transition-colors relative cursor-pointer shrink-0 border-0 ${
+                        runOnThisComputer ? "bg-neutral-900" : "bg-neutral-200"
                       }`}
                     >
                       <div
-                        className={`w-5.5 h-5.5 rounded-full bg-white shadow-xs transition-transform absolute top-[2px] ${
-                          runOnThisComputer ? "translate-x-[20px]" : "translate-x-[2px]"
+                        className={`w-5 h-5 rounded-full bg-white shadow-xs transition-transform absolute top-[2px] ${
+                          runOnThisComputer ? "translate-x-[18px]" : "translate-x-[2px]"
                         }`}
                       />
                     </button>
                   </div>
 
                   {/* Item 2: Notifications */}
-                  <div className="relative w-full rounded-2xl border border-zinc-200/90 bg-white px-4 sm:px-5 py-3.5 flex items-center justify-between shadow-2xs">
-                    <span className="text-[14px] font-normal text-zinc-800">Notifications</span>
+                  <div className="relative w-full rounded-2xl border-0 bg-neutral-100/70 px-4 sm:px-5 py-3 flex items-center justify-between">
+                    <span className="text-[13px] font-normal text-neutral-800">Notifications</span>
 
                     <div className="relative" ref={notificationsDropdownRef}>
                       <button
@@ -1910,19 +1931,19 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                           setIsRepeatDropdownOpen(false);
                           setIsTimeDropdownOpen(false);
                         }}
-                        className="text-[14px] text-zinc-700 hover:text-zinc-950 flex items-center gap-1.5 cursor-pointer font-normal select-none"
+                        className="text-[13px] text-neutral-700 hover:text-neutral-950 flex items-center gap-1.5 cursor-pointer font-normal select-none border-0"
                       >
                         <span>{notificationsMode}</span>
                         <ChevronDown
-                          size={14}
-                          className={`text-zinc-400 transition-transform duration-200 ${
+                          size={13}
+                          className={`text-neutral-400 transition-transform duration-200 ${
                             isNotificationsDropdownOpen ? "rotate-180" : ""
                           }`}
                         />
                       </button>
 
                       {isNotificationsDropdownOpen && (
-                        <div className="absolute right-0 top-full mt-2 w-48 bg-white rounded-2xl shadow-xl border border-zinc-200/90 p-1.5 z-50 text-[13px] animate-in fade-in zoom-in-95 duration-100 origin-top-right">
+                        <div className="absolute right-0 top-full mt-2 w-48 bg-white rounded-2xl shadow-[0_14px_36px_rgba(15,23,42,0.12)] border-0 p-1.5 z-50 text-[11px] animate-in fade-in zoom-in-95 duration-100 origin-top-right">
                           {(["Important updates", "Failed runs only"] as const).map((mode) => {
                             const isSelected = notificationsMode === mode;
                             return (
@@ -1933,18 +1954,18 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                                   setNotificationsMode(mode);
                                   setIsNotificationsDropdownOpen(false);
                                 }}
-                                className={`w-full px-3.5 py-2 text-left flex items-center justify-between rounded-xl transition-colors cursor-pointer text-[13px] ${
+                                className={`w-full px-3 py-1.5 text-left flex items-center justify-between rounded-xl transition-colors cursor-pointer text-[11px] border-0 ${
                                   isSelected
-                                    ? "bg-zinc-100 font-medium text-zinc-950"
-                                    : "text-zinc-800 hover:bg-zinc-50"
+                                    ? "bg-neutral-100 font-medium text-neutral-950"
+                                    : "text-neutral-700 hover:bg-neutral-50"
                                 }`}
                               >
                                 <span>{mode}</span>
                                 {isSelected && (
                                   <Check
-                                    size={14}
+                                    size={12}
                                     strokeWidth={1.75}
-                                    className="text-zinc-800 shrink-0"
+                                    className="text-neutral-900 shrink-0"
                                   />
                                 )}
                               </button>
@@ -1956,8 +1977,8 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                   </div>
 
                   {/* Item 3: Start each run in new chat */}
-                  <div className="w-full rounded-2xl border border-zinc-200/90 bg-white px-4 sm:px-5 py-3 flex items-center justify-between shadow-2xs">
-                    <span className="text-[14px] font-normal text-zinc-800">
+                  <div className="w-full rounded-2xl border-0 bg-neutral-100/70 px-4 sm:px-5 py-3 flex items-center justify-between">
+                    <span className="text-[13px] font-normal text-neutral-800">
                       Start each run in new chat
                     </span>
                     <button
@@ -1965,21 +1986,21 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                       role="switch"
                       aria-checked={startInNewChat}
                       onClick={() => setStartInNewChat((v) => !v)}
-                      className={`w-11 h-6.5 rounded-full transition-colors relative cursor-pointer shrink-0 ${
-                        startInNewChat ? "bg-[#C86D51]" : "bg-zinc-200"
+                      className={`w-10 h-6 rounded-full transition-colors relative cursor-pointer shrink-0 border-0 ${
+                        startInNewChat ? "bg-neutral-900" : "bg-neutral-200"
                       }`}
                     >
                       <div
-                        className={`w-5.5 h-5.5 rounded-full bg-white shadow-xs transition-transform absolute top-[2px] ${
-                          startInNewChat ? "translate-x-[20px]" : "translate-x-[2px]"
+                        className={`w-5 h-5 rounded-full bg-white shadow-xs transition-transform absolute top-[2px] ${
+                          startInNewChat ? "translate-x-[18px]" : "translate-x-[2px]"
                         }`}
                       />
                     </button>
                   </div>
 
                   {/* Item 4: Model */}
-                  <div className="relative w-full rounded-2xl border border-zinc-200/90 bg-white px-4 sm:px-5 py-3.5 flex items-center justify-between shadow-2xs">
-                    <span className="text-[14px] font-normal text-zinc-800">Model</span>
+                  <div className="relative w-full rounded-2xl border-0 bg-neutral-100/70 px-4 sm:px-5 py-3 flex items-center justify-between">
+                    <span className="text-[13px] font-normal text-neutral-800">Model</span>
 
                     <div className="relative" ref={modelDropdownRef}>
                       <button
@@ -1991,12 +2012,12 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                           setIsRepeatDropdownOpen(false);
                           setIsTimeDropdownOpen(false);
                         }}
-                        className="text-[14px] text-zinc-700 hover:text-zinc-950 flex items-center gap-1.5 cursor-pointer font-normal select-none"
+                        className="text-[13px] text-neutral-700 hover:text-neutral-950 flex items-center gap-1.5 cursor-pointer font-normal select-none border-0"
                       >
                         <span>{scheduledModelName(selectedModel)}</span>
                         <ChevronDown
-                          size={14}
-                          className={`text-zinc-400 transition-transform duration-200 ${
+                          size={13}
+                          className={`text-neutral-400 transition-transform duration-200 ${
                             isModelDropdownOpen ? "rotate-180" : ""
                           }`}
                         />
@@ -2004,8 +2025,8 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
 
                       {/* Model Popover Menu */}
                       {isModelDropdownOpen && (
-                        <div className="absolute right-0 bottom-full mb-2 w-64 max-h-72 overflow-y-auto bg-white rounded-2xl shadow-xl border border-zinc-200/90 p-1.5 z-50 text-[13px] animate-in fade-in zoom-in-95 duration-100 origin-bottom-right cool-scrollbar">
-                          <div className="px-3 pt-1 pb-1.5 text-[11.5px] font-medium text-zinc-400 select-none">
+                        <div className="absolute right-0 bottom-full mb-2 w-60 max-h-72 overflow-y-auto bg-white rounded-2xl shadow-[0_14px_36px_rgba(15,23,42,0.12)] border-0 p-1.5 z-50 text-[11px] animate-in fade-in zoom-in-95 duration-100 origin-bottom-right cool-scrollbar">
+                          <div className="px-3 pt-1 pb-1.5 text-[10px] font-medium text-neutral-400 select-none uppercase tracking-wider">
                             Available Models
                           </div>
                           {SCHEDULED_MODEL_IDS.map((modelId) => {
@@ -2018,21 +2039,21 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                                   setIsModelDropdownOpen(false);
                                   setSelectedModel(modelId);
                                 }}
-                                className={`w-full px-3.5 py-2 text-left flex items-center justify-between rounded-xl transition-colors cursor-pointer text-[13px] ${
+                                className={`w-full px-3 py-1.5 text-left flex items-center justify-between rounded-xl transition-colors cursor-pointer text-[11px] border-0 ${
                                   isSelected
-                                    ? "bg-zinc-100 font-medium text-zinc-950"
-                                    : "text-zinc-800 hover:bg-zinc-50"
+                                    ? "bg-neutral-100 font-medium text-neutral-950"
+                                    : "text-neutral-700 hover:bg-neutral-50"
                                 }`}
                               >
-                                <div className="flex items-center gap-2.5 min-w-0">
-                                  <CreatorLogo creator={resolveModelCreator(modelId)} size={15} />
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <CreatorLogo creator={resolveModelCreator(modelId)} size={14} />
                                   <span className="truncate">{scheduledModelName(modelId)}</span>
                                 </div>
                                 {isSelected && (
                                   <Check
-                                    size={14}
+                                    size={12}
                                     strokeWidth={1.75}
-                                    className="text-zinc-800 shrink-0"
+                                    className="text-neutral-900 shrink-0"
                                   />
                                 )}
                               </button>
@@ -2044,8 +2065,8 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                   </div>
 
                   {/* Item 5: Effort */}
-                  <div className="relative w-full rounded-2xl border border-zinc-200/90 bg-white px-4 sm:px-5 py-3.5 flex items-center justify-between shadow-2xs">
-                    <span className="text-[14px] font-normal text-zinc-800">Effort</span>
+                  <div className="relative w-full rounded-2xl border-0 bg-neutral-100/70 px-4 sm:px-5 py-3 flex items-center justify-between">
+                    <span className="text-[13px] font-normal text-neutral-800">Effort</span>
 
                     <div className="relative" ref={effortDropdownRef}>
                       <button
@@ -2057,19 +2078,19 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                           setIsRepeatDropdownOpen(false);
                           setIsTimeDropdownOpen(false);
                         }}
-                        className="text-[14px] text-zinc-700 hover:text-zinc-950 flex items-center gap-1.5 cursor-pointer font-normal select-none"
+                        className="text-[13px] text-neutral-700 hover:text-neutral-950 flex items-center gap-1.5 cursor-pointer font-normal select-none border-0"
                       >
                         <span>{selectedEffort}</span>
                         <ChevronDown
-                          size={14}
-                          className={`text-zinc-400 transition-transform duration-200 ${
+                          size={13}
+                          className={`text-neutral-400 transition-transform duration-200 ${
                             isEffortDropdownOpen ? "rotate-180" : ""
                           }`}
                         />
                       </button>
 
                       {isEffortDropdownOpen && (
-                        <div className="absolute right-0 bottom-full mb-2 w-44 bg-white rounded-2xl shadow-xl border border-zinc-200/90 p-1.5 z-50 text-[13px] animate-in fade-in zoom-in-95 duration-100 origin-bottom-right">
+                        <div className="absolute right-0 bottom-full mb-2 w-44 bg-white rounded-2xl shadow-[0_14px_36px_rgba(15,23,42,0.12)] border-0 p-1.5 z-50 text-[11px] animate-in fade-in zoom-in-95 duration-100 origin-bottom-right">
                           {(["Low", "Medium", "High"] as const).map((eff) => {
                             const isSelected = selectedEffort === eff;
                             return (
@@ -2080,18 +2101,18 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                                   setSelectedEffort(eff);
                                   setIsEffortDropdownOpen(false);
                                 }}
-                                className={`w-full px-3.5 py-2 text-left flex items-center justify-between rounded-xl transition-colors cursor-pointer text-[13px] ${
+                                className={`w-full px-3 py-1.5 text-left flex items-center justify-between rounded-xl transition-colors cursor-pointer text-[11px] border-0 ${
                                   isSelected
-                                    ? "bg-zinc-100 font-medium text-zinc-950"
-                                    : "text-zinc-800 hover:bg-zinc-50"
+                                    ? "bg-neutral-100 font-medium text-neutral-950"
+                                    : "text-neutral-700 hover:bg-neutral-50"
                                 }`}
                               >
                                 <span>{eff}</span>
                                 {isSelected && (
                                   <Check
-                                    size={14}
+                                    size={12}
                                     strokeWidth={1.75}
-                                    className="text-zinc-800 shrink-0"
+                                    className="text-neutral-900 shrink-0"
                                   />
                                 )}
                               </button>
@@ -2105,21 +2126,21 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
               )}
 
               {/* Bottom Footer Row: Cancel + Create pills on right */}
-              <div className="mt-6 sm:mt-7 flex items-center justify-end gap-2.5">
+              <div className="mt-6 sm:mt-7 flex items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setIsCreateModalOpen(false)}
-                  className="px-5 py-2.5 rounded-full bg-zinc-100 hover:bg-zinc-200/80 text-[14px] font-medium text-zinc-800 transition-colors cursor-pointer"
+                  className="px-4 py-2 rounded-full bg-neutral-100 hover:bg-neutral-200/70 text-[11px] font-medium text-neutral-700 transition-colors cursor-pointer border-0"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={!modalPrompt.trim() || isSavingTask}
-                  className={`px-6 py-2.5 rounded-full text-[14px] font-medium transition-all ${
+                  className={`px-5 py-2 rounded-full text-[11px] font-medium transition-colors border-0 ${
                     modalPrompt.trim() && !isSavingTask
-                      ? "bg-zinc-900 hover:bg-zinc-800 text-white cursor-pointer active:scale-95 shadow-xs"
-                      : "bg-[#9E9E9E] text-white cursor-not-allowed"
+                      ? "bg-neutral-900 hover:bg-neutral-800 text-white cursor-pointer active:scale-95"
+                      : "bg-neutral-200 text-neutral-400 cursor-not-allowed"
                   }`}
                 >
                   {isSavingTask ? "Creating…" : editingTaskId ? "Save" : "Create"}
@@ -2137,28 +2158,28 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[70] bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150"
+          className="fixed inset-0 z-[70] bg-neutral-900/40 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150"
           onClick={(e) => {
             if (e.target === e.currentTarget && !isExecuting) {
               setExecutingTask(null);
             }
           }}
         >
-          <div className="bg-white rounded-3xl shadow-2xl border border-slate-200/80 w-full max-w-2xl overflow-hidden animate-in zoom-in-95 duration-150 flex flex-col max-h-[85vh]">
+          <div className="bg-white rounded-3xl shadow-2xl border-0 w-full max-w-2xl overflow-hidden animate-in zoom-in-95 duration-150 flex flex-col max-h-[85vh]">
             {/* Modal Header */}
-            <div className="px-6 py-4.5 border-b border-slate-100 flex items-center justify-between shrink-0 bg-slate-50/50">
+            <div className="px-6 py-4 border-b border-neutral-100 flex items-center justify-between shrink-0 bg-neutral-50/50">
               <div className="flex items-center gap-3">
-                <span className="w-10 h-10 rounded-xl bg-white border border-slate-200/70 shadow-2xs flex items-center justify-center text-xl shrink-0">
+                <span className="w-9 h-9 rounded-xl bg-white shadow-2xs flex items-center justify-center text-lg shrink-0 border-0">
                   {executingTask.icon}
                 </span>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900 leading-tight">
+                  <h3 className="text-[13px] font-semibold text-neutral-900 leading-tight">
                     {executingTask.title}
                   </h3>
-                  <div className="flex items-center gap-2 mt-0.5 text-[11px] text-slate-500">
+                  <div className="flex items-center gap-2 mt-0.5 text-[11px] text-neutral-500">
                     <CreatorLogo
                       creator={resolveModelCreator(executingTask.model || "gpt-6-astra")}
-                      size={13}
+                      size={12}
                     />
                     <span>{scheduledModelName(executingTask.model || "gpt-6-astra")}</span>
                     <span>•</span>
@@ -2171,9 +2192,9 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setExecutingTask(null)}
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+                  className="w-7 h-7 rounded-full flex items-center justify-center text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition-colors cursor-pointer border-0"
                 >
-                  <X size={16} />
+                  <X size={15} />
                 </button>
               )}
             </div>
@@ -2182,12 +2203,12 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
             <div className="p-6 flex-1 overflow-y-auto cool-scrollbar flex flex-col gap-4">
               {isExecuting ? (
                 <div className="py-12 flex flex-col items-center justify-center gap-4 text-center">
-                  <div className="w-12 h-12 rounded-full border-3 border-slate-200 border-t-slate-900 animate-spin" />
+                  <div className="w-10 h-10 rounded-full border-2 border-neutral-200 border-t-neutral-900 animate-spin" />
                   <div>
-                    <h4 className="text-sm font-semibold text-slate-900">
+                    <h4 className="text-[13px] font-medium text-neutral-900">
                       Executing Task ({executionTimerSeconds}s)
                     </h4>
-                    <p className="text-xs text-slate-500 mt-1 max-w-xs">
+                    <p className="text-[11px] text-neutral-500 mt-1 max-w-xs">
                       Running prompt and generating output in background...
                     </p>
                   </div>
@@ -2195,42 +2216,33 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
               ) : (
                 <>
                   {/* Status metadata banner */}
-                  <div
-                    className={`flex items-center justify-between px-4 py-2.5 rounded-xl ${
-                      executionRunRecord?.status === "failed" || !executionRunRecord
-                        ? "bg-rose-50/70 border border-rose-100/80"
-                        : executionRunRecord?.status === "queued" ||
-                            executionRunRecord?.status === "running"
-                          ? "bg-amber-50/70 border border-amber-100/80"
-                          : "bg-slate-50 border border-slate-100"
-                    }`}
-                  >
+                  <div className="flex items-center justify-between px-4 py-2.5 rounded-xl bg-neutral-100 border-0 text-neutral-800">
                     <div className="flex items-center gap-2">
                       {executionRunRecord?.status === "failed" || !executionRunRecord ? (
                         <>
-                          <AlertCircle size={13} className="text-rose-600" />
-                          <span className="text-xs font-semibold text-rose-700">
+                          <AlertCircle size={13} className="text-neutral-800" />
+                          <span className="text-[11px] font-semibold text-neutral-900">
                             Execution Failed
                           </span>
                         </>
                       ) : executionRunRecord?.status === "queued" ||
                         executionRunRecord?.status === "running" ? (
                         <>
-                          <Clock size={13} className="text-amber-700" />
-                          <span className="text-xs font-semibold text-amber-800">
+                          <Clock size={13} className="text-neutral-800" />
+                          <span className="text-[11px] font-semibold text-neutral-900">
                             Still Running
                           </span>
                         </>
                       ) : (
                         <>
-                          <CheckCircle2 size={13} className="text-slate-800" />
-                          <span className="text-xs font-semibold text-slate-800">
+                          <CheckCircle2 size={13} className="text-neutral-800" />
+                          <span className="text-[11px] font-semibold text-neutral-900">
                             Execution Completed
                           </span>
                         </>
                       )}
                       {executionRunRecord?.finishedAt && executionRunRecord?.startedAt && (
-                        <span className="text-[11px] text-slate-500">
+                        <span className="text-[11px] text-neutral-500">
                           in{" "}
                           {(
                             (executionRunRecord.finishedAt - executionRunRecord.startedAt) /
@@ -2244,16 +2256,16 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                     <button
                       type="button"
                       onClick={() => handleCopyText(executionOutput, "executing-task", "output")}
-                      className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 flex items-center gap-1.5 transition-colors cursor-pointer"
+                      className="px-2.5 py-1 rounded-full bg-white hover:bg-neutral-50 text-[11px] font-medium text-neutral-700 flex items-center gap-1.5 transition-colors cursor-pointer border-0 shadow-2xs"
                     >
                       {copiedRunOutputId === "executing-task" ? (
                         <>
-                          <Check size={12} className="text-emerald-600" />
-                          <span className="text-emerald-600">Copied</span>
+                          <Check size={11} className="text-neutral-900" />
+                          <span className="text-neutral-900 font-medium">Copied</span>
                         </>
                       ) : (
                         <>
-                          <Copy size={12} />
+                          <Copy size={11} />
                           <span>Copy Output</span>
                         </>
                       )}
@@ -2261,13 +2273,7 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                   </div>
 
                   {/* Rendered Output with markdown support */}
-                  <div
-                    className={`p-4 bg-white border rounded-2xl text-xs leading-relaxed shadow-2xs select-text ${
-                      executionRunRecord?.status === "failed"
-                        ? "border-rose-200/80 text-rose-900"
-                        : "border-slate-200/80 text-slate-800"
-                    }`}
-                  >
+                  <div className="p-4 bg-neutral-50/70 rounded-2xl text-[12px] leading-relaxed shadow-none select-text border-0 text-neutral-800">
                     <AssistantResponse content={executionOutput} isStreaming={false} />
                   </div>
                 </>
@@ -2276,8 +2282,8 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
 
             {/* Modal Footer */}
             {!isExecuting && (
-              <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between shrink-0">
-                <span className="text-[11px] text-slate-400">
+              <div className="px-6 py-3.5 border-t border-neutral-100 bg-neutral-50/50 flex items-center justify-between shrink-0">
+                <span className="text-[11px] text-neutral-400">
                   {executionRunRecord?.status === "queued" ||
                   executionRunRecord?.status === "running"
                     ? "This run is still active. Its history will update when it finishes."
@@ -2286,7 +2292,7 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                       : "No run was created. Fix the issue and try again."}
                 </span>
 
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2">
                   {(executionRunRecord?.status === "failed" || !executionRunRecord) &&
                     executionOutput.includes("Customize → Providers") && (
                       <button
@@ -2295,16 +2301,16 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                           setExecutingTask(null);
                           onNavigateToProviders();
                         }}
-                        className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition-all cursor-pointer shadow-xs active:scale-95 flex items-center gap-1.5"
+                        className="px-3.5 py-1.5 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white text-[11px] font-medium transition-colors cursor-pointer border-0 flex items-center gap-1.5"
                       >
-                        <KeyRound size={12} />
+                        <KeyRound size={11} />
                         <span>Connect API Key</span>
                       </button>
                     )}
                   <button
                     type="button"
                     onClick={() => setExecutingTask(null)}
-                    className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-all cursor-pointer shadow-xs active:scale-95"
+                    className="px-4 py-1.5 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white text-[11px] font-medium transition-colors cursor-pointer border-0"
                   >
                     Done
                   </button>
@@ -2324,18 +2330,18 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
           aria-modal="true"
           className="fixed inset-0 z-[75] bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
         >
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/80 w-full max-w-sm p-6 text-left flex flex-col gap-4 animate-in zoom-in-95 duration-150">
+          <div className="bg-white rounded-2xl shadow-2xl border-0 w-full max-w-sm p-6 text-left flex flex-col gap-4 animate-in zoom-in-95 duration-150">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
-                <Trash2 size={18} />
+              <div className="w-9 h-9 rounded-full bg-neutral-100 text-neutral-800 flex items-center justify-center shrink-0 border-0">
+                <Trash2 size={16} />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-slate-900">Delete Scheduled Task?</h4>
-                <p className="text-xs text-slate-500 mt-0.5">This action cannot be undone.</p>
+                <h4 className="text-[13px] font-medium text-neutral-900">Delete Scheduled Task?</h4>
+                <p className="text-[11px] text-neutral-500 mt-0.5">This action cannot be undone.</p>
               </div>
             </div>
 
-            <p className="text-xs text-slate-600 leading-relaxed">
+            <p className="text-[11.5px] text-neutral-600 leading-relaxed">
               Are you sure you want to remove &quot;{taskPendingDelete.title}&quot; from your
               schedule? All future scheduled executions will be cancelled.
             </p>
@@ -2345,7 +2351,7 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                 type="button"
                 onClick={() => setTaskPendingDelete(null)}
                 disabled={isDeleting}
-                className="px-3.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors cursor-pointer"
+                className="px-3.5 py-1.5 rounded-full bg-neutral-100 hover:bg-neutral-200/70 text-[11px] font-medium text-neutral-700 transition-colors cursor-pointer border-0"
               >
                 Cancel
               </button>
@@ -2353,7 +2359,7 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                 type="button"
                 onClick={confirmDeleteTask}
                 disabled={isDeleting}
-                className="px-4 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                className="px-4 py-1.5 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50 border-0"
               >
                 {isDeleting ? "Deleting..." : "Delete Task"}
               </button>
