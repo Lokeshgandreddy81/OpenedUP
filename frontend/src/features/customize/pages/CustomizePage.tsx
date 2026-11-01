@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   Search,
-  Plus,
   ChevronDown,
   Eye,
   EyeOff,
@@ -90,6 +89,9 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
   const [subTab, setSubTab] = useState<CustomizeSubTab>("Discover");
   const [expandedProviderId, setExpandedProviderId] = useState<ProviderId | null>("anthropic");
   const [searchQuery, setSearchQuery] = useState("");
+  const [providerStatusFilter, setProviderStatusFilter] = useState<
+    "all" | "connected" | "unconnected"
+  >("all");
   const [isAddMenuOpen, setIsAddMenuOpen] = useState(false);
 
   const {
@@ -161,7 +163,7 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
   const hasActiveFilters =
     activeCategory === "Skills"
       ? selectedSkillCategory !== "All" || skillScopeFilter !== "all" || skillSortBy !== "popular"
-      : Boolean(searchQuery);
+      : Boolean(searchQuery) || providerStatusFilter !== "all";
 
   const resetFilters = () => {
     if (activeCategory === "Skills") {
@@ -170,6 +172,7 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
       setSkillSortBy("popular");
     } else {
       setSearchQuery("");
+      setProviderStatusFilter("all");
     }
   };
 
@@ -321,6 +324,12 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
       if (subTab === "Yours" && !hasKey(provider.id)) {
         return false;
       }
+      if (providerStatusFilter === "connected" && !hasKey(provider.id)) {
+        return false;
+      }
+      if (providerStatusFilter === "unconnected" && hasKey(provider.id)) {
+        return false;
+      }
       if (!searchQuery.trim()) return true;
       const q = searchQuery.toLowerCase().trim();
       const models = getChatModelsForProvider(provider.id);
@@ -340,7 +349,7 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
         )
       );
     });
-  }, [subTab, hasKey, searchQuery, customModelId]);
+  }, [subTab, hasKey, searchQuery, customModelId, providerStatusFilter]);
 
   // Handle switching tabs smoothly
   useEffect(() => {
@@ -399,19 +408,21 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
                       key={cat}
                       type="button"
                       onClick={() => setActiveCategory(cat)}
-                      className={`text-[13px] sm:text-[13.5px] transition-colors cursor-pointer flex items-center gap-1.5 min-h-[38px] sm:min-h-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
+                      className={`text-[11px] sm:text-[12px] transition-colors cursor-pointer flex items-center gap-1.5 border-0 rounded-full px-3 py-1 ${
                         isActive
-                          ? "bg-[#ECECF1] text-neutral-900 font-medium px-3 py-1.5 sm:py-1 rounded-lg"
-                          : "text-neutral-600 hover:text-neutral-900 font-normal px-2.5 py-1.5 sm:py-1 rounded-lg"
+                          ? "bg-neutral-900 text-white font-medium"
+                          : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 font-normal"
                       }`}
                     >
                       <span>{cat}</span>
                       {cat === "Providers" && (
                         <span
-                          className={`text-[10.5px] px-1.5 py-0.2 rounded-full font-semibold ${
-                            connectedCount > 0
-                              ? "bg-neutral-900 text-white"
-                              : "bg-neutral-200 text-neutral-700"
+                          className={`text-[10px] px-1.5 py-0.2 rounded-full font-semibold ${
+                            isActive
+                              ? "bg-white/20 text-white"
+                              : connectedCount > 0
+                                ? "bg-neutral-900 text-white"
+                                : "bg-neutral-200 text-neutral-700"
                           }`}
                         >
                           {connectedCount > 0 ? connectedCount : 8}
@@ -428,7 +439,7 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
 
             {/* Sub-tab segmented control: Yours | Discover */}
             <div
-              className="bg-[#F1F1F4] p-0.5 rounded-lg inline-flex items-center"
+              className="bg-neutral-100 p-0.5 rounded-full inline-flex items-center border-0"
               role="tablist"
               aria-label="Provider views"
             >
@@ -451,18 +462,18 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
                     role="tab"
                     aria-selected={isActive}
                     onClick={() => setSubTab(tab)}
-                    className={`text-[12.5px] transition-all cursor-pointer flex items-center gap-1.5 min-h-[38px] sm:min-h-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
+                    className={`text-[11px] transition-colors cursor-pointer flex items-center gap-1.5 border-0 px-3 py-1 rounded-full ${
                       isActive
-                        ? "bg-white text-neutral-900 font-medium px-3 py-1.5 sm:py-1 rounded-md shadow-xs"
-                        : "text-neutral-600 hover:text-neutral-900 font-normal px-2.5 py-1.5 sm:py-1 rounded-md"
+                        ? "bg-neutral-900 text-white font-medium"
+                        : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60 font-normal"
                     }`}
                   >
                     <span>{tab}</span>
                     <span
-                      className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
+                      className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
                         isActive
-                          ? "bg-neutral-100 text-neutral-800 font-semibold"
-                          : "text-neutral-600 font-medium"
+                          ? "bg-white/20 text-white"
+                          : "bg-neutral-200 text-neutral-700 font-medium"
                       }`}
                     >
                       {countBadge}
@@ -681,19 +692,18 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
                 )}
               </div>
 
-              {/* + Add Button with Chevron Dropdown */}
+              {/* Add Button with Chevron Dropdown */}
               <div className="relative shrink-0" data-add-button>
                 <button
                   type="button"
                   aria-expanded={isAddMenuOpen}
                   aria-controls="customize-add-options"
                   onClick={() => setIsAddMenuOpen((v) => !v)}
-                  className="h-10 sm:h-9 bg-neutral-950 text-white hover:bg-neutral-800 text-[13px] font-medium px-3.5 sm:px-4 rounded-xl flex items-center gap-1.5 sm:gap-2 transition-colors cursor-pointer shadow-sm active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2"
+                  className="h-8 bg-neutral-900 text-white hover:bg-neutral-800 text-[11px] font-medium px-3 rounded-full flex items-center gap-1 transition-colors cursor-pointer border-0"
                 >
-                  <Plus size={15} strokeWidth={1.75} />
                   <span>Add</span>
                   <ChevronDown
-                    size={14}
+                    size={13}
                     strokeWidth={1.75}
                     className={`text-white/80 transition-transform ${isAddMenuOpen ? "rotate-180" : ""}`}
                   />
@@ -771,10 +781,55 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
 
         {/* Main Content Area */}
         {activeCategory === "Providers" ? (
-          <div className="mt-10 flex flex-col gap-4">
+          <div className="mt-8 flex flex-col gap-4">
+            {/* Quick status filter strip & live count */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-2">
+              <div className="inline-flex items-center gap-1 bg-neutral-100 p-0.5 rounded-full select-none border-0">
+                {[
+                  { id: "all", label: "All providers" },
+                  { id: "connected", label: "Connected" },
+                  { id: "unconnected", label: "Not connected" },
+                ].map((opt) => {
+                  const isActive = providerStatusFilter === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setProviderStatusFilter(opt.id as any)}
+                      className={`px-3 py-1 rounded-full text-[11px] font-medium transition-colors duration-150 cursor-pointer border-0 ${
+                        isActive
+                          ? "bg-neutral-900 text-white"
+                          : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] text-neutral-500 whitespace-nowrap">
+                  Showing {filteredProviders.length} of {PROVIDER_ORDER.length} providers
+                </span>
+                {(searchQuery || providerStatusFilter !== "all") && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery("");
+                      setProviderStatusFilter("all");
+                    }}
+                    className="px-2.5 py-1 rounded-full text-[11px] font-medium text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0"
+                  >
+                    Reset filters
+                  </button>
+                )}
+              </div>
+            </div>
+
             {/* Empty State: When "Yours" tab has zero connected keys */}
             {subTab === "Yours" && connectedCount === 0 && (
-              <div className="flex flex-col items-center justify-center p-12 text-center bg-white rounded-3xl border border-neutral-200/80 shadow-2xs">
+              <div className="flex flex-col items-center justify-center p-12 text-center bg-neutral-50/60 rounded-3xl border-0">
                 <div className="w-12 h-12 rounded-2xl bg-neutral-100 flex items-center justify-center text-neutral-600 mb-3">
                   <KeyRound size={22} />
                 </div>
@@ -788,7 +843,7 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => setSubTab("Discover")}
-                  className="mt-5 px-4 py-2 rounded-xl bg-neutral-950 text-white text-[13px] font-medium hover:bg-neutral-800 transition-colors shadow-xs cursor-pointer"
+                  className="mt-5 px-4 py-1.5 rounded-full bg-neutral-900 text-white text-[11px] font-medium hover:bg-neutral-800 transition-colors cursor-pointer border-0"
                 >
                   Explore 8 available providers
                 </button>
@@ -797,21 +852,23 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
 
             {/* Empty State: Search Query returned no matches */}
             {filteredProviders.length === 0 && (subTab === "Discover" || connectedCount > 0) && (
-              <div className="flex flex-col items-center justify-center p-10 text-center bg-white rounded-3xl border border-neutral-200/80">
+              <div className="flex flex-col items-center justify-center p-10 text-center bg-neutral-50/60 rounded-3xl border-0">
                 <Search size={22} className="text-neutral-400 mb-2.5" />
                 <h3 className="text-[15px] font-medium text-neutral-900">
                   No providers or models matching &ldquo;{searchQuery}&rdquo;
                 </h3>
                 <p className="mt-1 text-[12.5px] text-neutral-500">
-                  Try searching by provider name, model tag (e.g. &ldquo;Top&rdquo;,
-                  &ldquo;Fast&rdquo;, &ldquo;Free&rdquo;), or model ID.
+                  Try searching by provider name, model tag, or model ID.
                 </p>
                 <button
                   type="button"
-                  onClick={() => setSearchQuery("")}
-                  className="mt-4 px-3.5 py-1.5 rounded-lg border border-neutral-200 text-neutral-700 text-[12.5px] font-medium hover:bg-neutral-50 transition-colors cursor-pointer"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setProviderStatusFilter("all");
+                  }}
+                  className="mt-4 px-3.5 py-1.5 rounded-full bg-neutral-900 text-white text-[11px] font-medium hover:bg-neutral-800 transition-colors cursor-pointer border-0"
                 >
-                  Clear search query
+                  Clear filters
                 </button>
               </div>
             )}
@@ -1296,7 +1353,7 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
             onCategoriesLoaded={setSkillCategories}
           />
         ) : (
-          <div className="mt-7 flex min-h-[300px] flex-col items-center justify-center rounded-3xl border border-neutral-200/80 bg-white p-10 text-center">
+          <div className="mt-7 flex min-h-[300px] flex-col items-center justify-center rounded-3xl bg-neutral-50/60 p-10 text-center border-0">
             <h2 className="text-[17px] font-semibold text-neutral-900">
               {activeCategory} aren’t available yet
             </h2>
