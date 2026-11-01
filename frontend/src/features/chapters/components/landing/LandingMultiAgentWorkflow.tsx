@@ -17,7 +17,7 @@ import { ChatGPTLogo } from "./LandingNavbar";
 export const LandingMultiAgentWorkflow: React.FC = () => (
   <div className="mt-24 sm:mt-32 grid grid-cols-1 lg:grid-cols-[1fr_270px] xl:grid-cols-[1fr_290px] gap-8 lg:gap-16 xl:gap-24 items-end">
     <div
-      className="order-2 lg:order-1 relative w-full lg:w-[93%] lg:mr-auto min-h-[520px] sm:min-h-0 sm:aspect-[488/312] rounded-[8px] sm:rounded-[10px] overflow-hidden select-none shadow-[0_20px_50px_rgba(47,145,253,0.25),0_6px_16px_rgba(47,145,253,0.12)]"
+      className="order-2 lg:order-1 relative w-full lg:w-[93%] lg:mr-auto min-h-[520px] sm:min-h-0 sm:aspect-[488/312] rounded-[8px] sm:rounded-[10px] overflow-hidden select-none shadow-[0_20px_50px_rgba(0,0,0,0.12),0_6px_16px_rgba(0,0,0,0.06)]"
       style={{
         background:
           "linear-gradient(135deg, #2f91fd 0%, #3d93fe 25%, #62a2fc 60%, #8eaefd 85%, #9ebefd 100%)",
@@ -45,7 +45,7 @@ export const LandingMultiAgentWorkflow: React.FC = () => (
           </div>
         </div>
         <div className="flex flex-1 min-h-0 overflow-hidden">
-          <div className="w-[210px] sm:w-[250px] shrink-0 bg-[#fbfbfb] border-r border-neutral-200/70 flex flex-col p-3.5 sm:p-4 overflow-hidden text-[10.5px] sm:text-[11px]">
+          <div className="w-[210px] sm:w-[250px] shrink-0 bg-neutral-50 border-r border-neutral-200/70 flex flex-col p-3.5 sm:p-4 overflow-hidden text-[10.5px] sm:text-[11px]">
             <div className="flex items-center justify-between pb-2 text-neutral-800 font-medium">
               <div className="flex items-center gap-1.5 cursor-pointer">
                 <ChatGPTLogo className="h-3.5 w-3.5 text-neutral-900 shrink-0" />
@@ -86,7 +86,7 @@ export const LandingMultiAgentWorkflow: React.FC = () => (
                     <GitPullRequest className="h-2.5 w-2.5" />
                   </div>
                 </div>
-                <div className="flex items-center justify-between px-2 py-1.5 bg-[#ebebeb] rounded-md text-neutral-950 font-medium text-[10.5px]">
+                <div className="flex items-center justify-between px-2 py-1.5 bg-neutral-200/80 rounded-md text-neutral-950 font-medium text-[10.5px]">
                   <span className="truncate">Refine merge conflict UI</span>
                   <div className="flex items-center gap-1 text-neutral-600 shrink-0">
                     <ArrowUpRight className="h-2.5 w-2.5" />
@@ -103,7 +103,7 @@ export const LandingMultiAgentWorkflow: React.FC = () => (
                 <div className="flex items-center justify-between px-1.5 py-1 text-neutral-600 text-[10px] hover:bg-neutral-200/40 rounded cursor-pointer">
                   <span className="truncate">Account recovery changes</span>
                   <div className="flex items-center gap-1 shrink-0">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#2f91fd]" />
+                    <span className="h-1.5 w-1.5 rounded-full bg-neutral-900" />
                     <Clock className="h-2.5 w-2.5 text-neutral-400" />
                   </div>
                 </div>
@@ -123,7 +123,7 @@ export const LandingMultiAgentWorkflow: React.FC = () => (
           </div>
           <div className="flex-1 bg-white px-5 sm:px-6 pt-24 sm:pt-28 pb-4 flex flex-col justify-start overflow-hidden">
             <div className="flex flex-col items-end">
-              <div className="max-w-[270px] sm:max-w-[320px] rounded-2xl rounded-tr-xs bg-[#f4f4f5] px-4 py-3 text-[11px] sm:text-[11.5px] leading-relaxed text-neutral-800 shadow-xs -mr-1 sm:-mr-2">
+              <div className="max-w-[270px] sm:max-w-[320px] rounded-2xl rounded-tr-xs bg-neutral-100 px-4 py-3 text-[11px] sm:text-[11.5px] leading-relaxed text-neutral-800 shadow-xs -mr-1 sm:-mr-2">
                 can you make comment ux in the diff composer borderless, ie drop the border, go full
                 width, and add quick cancel/send buttons
               </div>
@@ -140,7 +140,7 @@ export const LandingMultiAgentWorkflow: React.FC = () => (
                 Committed as{" "}
                 <span className="font-mono text-neutral-800 font-medium">ba67351a</span>. The update
                 to{" "}
-                <span className="inline-flex items-center gap-1 text-[#2f91fd] font-medium">
+                <span className="inline-flex items-center gap-1 text-neutral-900 font-medium">
                   <GitPullRequest className="h-3 w-3 inline" /> PR #1539494
                 </span>{" "}
                 is ready for staging and auto-review.
