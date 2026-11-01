@@ -175,7 +175,7 @@ export const AppShell: React.FC = () => {
         <Route
           path="/privacy"
           element={
-            <PageRoute name="Privacy Policy" fallback={<div className="min-h-screen bg-black" />}>
+            <PageRoute name="Privacy Policy" fallback={<div className="h-screen h-dvh bg-black" />}>
               <PrivacyPolicyPage />
             </PageRoute>
           }
@@ -184,7 +184,10 @@ export const AppShell: React.FC = () => {
         <Route
           path="/terms"
           element={
-            <PageRoute name="Terms of Service" fallback={<div className="min-h-screen bg-black" />}>
+            <PageRoute
+              name="Terms of Service"
+              fallback={<div className="h-screen h-dvh bg-black" />}
+            >
               <TermsOfServicePage />
             </PageRoute>
           }

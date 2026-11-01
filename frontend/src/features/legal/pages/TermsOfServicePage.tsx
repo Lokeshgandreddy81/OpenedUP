@@ -1,16 +1,29 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Scale, Mail, Globe, CheckCircle2, ShieldAlert } from "lucide-react";
+import { ArrowLeft, Scale, Mail, Globe, ShieldAlert } from "lucide-react";
 
 export const TermsOfServicePage: React.FC = () => {
+  const containerRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     document.title = "Terms of Service - Sara";
+    containerRef.current?.scrollTo({ top: 0, behavior: "instant" });
     window.scrollTo(0, 0);
+
+    const origBg = document.body.style.backgroundColor;
+    document.body.style.backgroundColor = "#000000";
+    return () => {
+      document.body.style.backgroundColor = origBg;
+    };
   }, []);
 
   return (
-    <div className="min-h-screen bg-black text-white antialiased selection:bg-neutral-800 selection:text-white">
-      <div className="mx-auto max-w-4xl px-6 py-16 sm:py-20">
+    <div
+      ref={containerRef}
+      tabIndex={-1}
+      className="legal-scroll-container bg-black text-white antialiased selection:bg-neutral-800 selection:text-white focus:outline-none"
+    >
+      <div className="mx-auto max-w-4xl px-6 py-16 sm:py-20 pb-28 sm:pb-36">
         {/* Top Navigation Row */}
         <div className="mb-10 flex flex-wrap items-center justify-between gap-4">
           <Link
