@@ -41,7 +41,11 @@ export class ScheduledTaskService {
     return await this.tasks.list(userId);
   }
 
-  async create(userId: string, input: ScheduledTaskInput, headerBaseUrl?: string): Promise<ScheduledTaskRecord> {
+  async create(
+    userId: string,
+    input: ScheduledTaskInput,
+    headerBaseUrl?: string
+  ): Promise<ScheduledTaskRecord> {
     this.assertModel(input.model);
     const provider = getModelMeta(input.model).provider as ProviderId;
     const existing = await this.loadCredential(userId, provider);
@@ -125,7 +129,7 @@ export class ScheduledTaskService {
   }
 
   async listRuns(userId: string, taskId: string): Promise<ScheduledTaskRunRecord[] | null> {
-    if (!await this.tasks.get(userId, taskId)) return null;
+    if (!(await this.tasks.get(userId, taskId))) return null;
     return await this.tasks.listRuns(userId, taskId);
   }
 
@@ -243,7 +247,7 @@ export class ScheduledTaskService {
           ? await this.conversations.get(task.userId, task.conversationId)
           : null;
       const conversation =
-        reusable ?? await this.conversations.create(task.userId, task.title, task.model);
+        reusable ?? (await this.conversations.create(task.userId, task.title, task.model));
       await this.conversations.appendMessage(task.userId, conversation.id, {
         role: "user",
         content: task.prompt,

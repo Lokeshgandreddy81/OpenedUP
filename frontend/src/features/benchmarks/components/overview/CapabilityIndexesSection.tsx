@@ -2,7 +2,10 @@ import React, { useState, useMemo } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { CreatorLogo } from "../ui/CreatorLogo";
 import { CAPABILITY_INDEXES } from "../data/capabilityIndexes";
-import { BenchmarkModelsFilterDropdown, BenchmarkFilterModelItem } from "../ui/BenchmarkModelsFilterDropdown";
+import {
+  BenchmarkModelsFilterDropdown,
+  BenchmarkFilterModelItem,
+} from "../ui/BenchmarkModelsFilterDropdown";
 import { SaraLogoMark } from "../ui/SaraLogoMark";
 
 const CHART_HEIGHT = 330;

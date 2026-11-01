@@ -18,9 +18,17 @@ import {
 
 export const conversationRouter = Router();
 conversationRouter.get("/", asyncHandler(listConversations));
-conversationRouter.post("/", validateBody(CreateConversationRequestSchema), asyncHandler(createConversation));
+conversationRouter.post(
+  "/",
+  validateBody(CreateConversationRequestSchema),
+  asyncHandler(createConversation)
+);
 conversationRouter.get("/:id", asyncHandler(getConversation));
-conversationRouter.patch("/:id", validateBody(UpdateConversationRequestSchema), asyncHandler(updateConversation));
+conversationRouter.patch(
+  "/:id",
+  validateBody(UpdateConversationRequestSchema),
+  asyncHandler(updateConversation)
+);
 conversationRouter.delete("/:id", asyncHandler(deleteConversation));
 conversationRouter.delete("/:id/messages/:messageId", asyncHandler(deleteMessagesFrom));
 conversationRouter.post(

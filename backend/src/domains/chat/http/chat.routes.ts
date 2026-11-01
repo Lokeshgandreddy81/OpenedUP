@@ -20,7 +20,11 @@ export const chatRouter = Router();
 
 chatRouter.post("/chat", validateBody(ChatRequestSchema), asyncHandler(handleChat));
 chatRouter.post("/chat/stream", validateBody(ChatRequestSchema), asyncHandler(handleChatStream));
-chatRouter.post("/chat/chapter", validateBody(ChapterChatRequestSchema), asyncHandler(handleChapterChat));
+chatRouter.post(
+  "/chat/chapter",
+  validateBody(ChapterChatRequestSchema),
+  asyncHandler(handleChapterChat)
+);
 chatRouter.post(
   "/chat/chapter/stream",
   validateBody(ChapterChatRequestSchema),

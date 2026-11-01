@@ -70,13 +70,13 @@ export class ArtifactRepository {
   }
 
   async list(userId: string): Promise<StoredArtifact[]> {
-    const rows = await this.db
+    const rows = (await this.db
       .prepare(
         `SELECT id, user_id, legacy_id, title, category, content, language, model_used, is_shared,
                 is_favorite, collection, tags_json, created_at, updated_at
          FROM chat_artifacts WHERE user_id = ? OR is_shared = 1 ORDER BY updated_at DESC`
       )
-      .all(userId) as Array<Record<string, unknown>>;
+      .all(userId)) as Array<Record<string, unknown>>;
     return rows.map((row) => this.map(row, userId));
   }
 
@@ -127,7 +127,10 @@ export class ArtifactRepository {
     };
   }
 
-  async import(userId: string, request: ImportArtifactsRequest): Promise<{ imported: number; skipped: number }> {
+  async import(
+    userId: string,
+    request: ImportArtifactsRequest
+  ): Promise<{ imported: number; skipped: number }> {
     const insert = this.db.prepare(
       `INSERT INTO chat_artifacts(id, user_id, legacy_id, title, category, content, language, model_used,
                                   is_shared, is_favorite, collection, tags_json, created_at, updated_at)
@@ -169,12 +172,12 @@ export class ArtifactRepository {
 
   async update(userId: string, id: string, input: ArtifactRequest): Promise<StoredArtifact | null> {
     const update = this.db.transaction(async () => {
-      const current = await this.db
+      const current = (await this.db
         .prepare(
           `SELECT title, category, content, language, model_used, is_favorite, collection, tags_json
            FROM chat_artifacts WHERE user_id = ? AND id = ?`
         )
-        .get(userId, id) as Record<string, unknown> | undefined;
+        .get(userId, id)) as Record<string, unknown> | undefined;
       if (!current) return false;
       await this.db
         .prepare(
@@ -226,7 +229,7 @@ export class ArtifactRepository {
         );
       return true;
     });
-    if (!await update()) return null;
+    if (!(await update())) return null;
     return (await this.list(userId)).find((artifact) => artifact.id === id) || null;
   }
 
@@ -235,12 +238,12 @@ export class ArtifactRepository {
     id: string,
     input: ArtifactOrganizationRequest
   ): Promise<StoredArtifact | null> {
-    const current = await this.db
+    const current = (await this.db
       .prepare(
         `SELECT is_favorite, collection, tags_json
          FROM chat_artifacts WHERE user_id = ? AND id = ?`
       )
-      .get(userId, id) as Record<string, unknown> | undefined;
+      .get(userId, id)) as Record<string, unknown> | undefined;
     if (!current) return null;
 
     await this.db
@@ -265,12 +268,12 @@ export class ArtifactRepository {
       .prepare("SELECT 1 FROM chat_artifacts WHERE user_id = ? AND id = ?")
       .get(userId, artifactId);
     if (!owned) return null;
-    const rows = await this.db
+    const rows = (await this.db
       .prepare(
         `SELECT id, title, category, content, language, model_used, created_at
          FROM chat_artifact_versions WHERE user_id = ? AND artifact_id = ? ORDER BY created_at DESC, id DESC LIMIT 50`
       )
-      .all(userId, artifactId) as Array<Record<string, unknown>>;
+      .all(userId, artifactId)) as Array<Record<string, unknown>>;
     return rows.map((row) => ({
       id: String(row["id"]),
       title: String(row["title"]),

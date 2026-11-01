@@ -3,10 +3,7 @@ import { trustCards } from "../../data/featuresContent";
 import { Reveal } from "./Reveal";
 
 export const TrustSection: React.FC = () => (
-  <section
-    id="privacy"
-    className="scroll-mt-24 px-5 py-12 sm:px-8 sm:py-16 lg:px-12"
-  >
+  <section id="privacy" className="scroll-mt-24 px-5 py-12 sm:px-8 sm:py-16 lg:px-12">
     <div className="mx-auto w-full max-w-[1200px]">
       <Reveal className="mx-auto max-w-3xl text-center">
         <h2 className="text-[26px] font-medium leading-[1.14] tracking-[-0.03em] text-neutral-950 sm:text-[36px] md:text-[42px]">

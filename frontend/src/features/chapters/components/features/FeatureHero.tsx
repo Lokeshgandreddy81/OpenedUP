@@ -161,7 +161,9 @@ const HeroChatMockup: React.FC = () => (
 
       {/* Recents Section */}
       <div className="mt-3 px-3 pt-2">
-        <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">RECENTS</p>
+        <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+          RECENTS
+        </p>
         <div className="mt-1.5 space-y-0.5 text-[12.5px]">
           <div className="truncate rounded-lg bg-slate-100 px-2.5 py-1 font-semibold text-slate-950">
             Quarterly risk analysis
@@ -186,7 +188,8 @@ const HeroChatMockup: React.FC = () => (
             </div>
           </div>
           <div className="rounded-2xl rounded-tr-sm bg-[#f4f4f4] px-4 py-2.5 text-[13px] leading-relaxed text-neutral-900 sm:text-[14px]">
-            Analyze our 2025 supplier disclosures for single-source dependencies and cross-reference Chapter 3.
+            Analyze our 2025 supplier disclosures for single-source dependencies and cross-reference
+            Chapter 3.
           </div>
         </div>
 
@@ -203,13 +206,16 @@ const HeroChatMockup: React.FC = () => (
           </div>
 
           <div className="text-[13.5px] leading-relaxed text-neutral-800 sm:text-[14.5px]">
-            Based on <span className="font-semibold text-slate-900">annual-report-2025.pdf</span> (Page 48):
+            Based on <span className="font-semibold text-slate-900">annual-report-2025.pdf</span>{" "}
+            (Page 48):
             <ul className="mt-1.5 list-disc space-y-1 pl-5 text-neutral-700">
               <li>
-                <strong className="text-slate-950">High concentration:</strong> Two suppliers account for 61% of total component volume.
+                <strong className="text-slate-950">High concentration:</strong> Two suppliers
+                account for 61% of total component volume.
               </li>
               <li>
-                <strong className="text-slate-950">Q3 vulnerability:</strong> Any regional shipping slowdown limits assembly capacity.
+                <strong className="text-slate-950">Q3 vulnerability:</strong> Any regional shipping
+                slowdown limits assembly capacity.
               </li>
             </ul>
           </div>

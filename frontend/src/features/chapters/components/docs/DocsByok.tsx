@@ -16,8 +16,8 @@ export const DocsByok: React.FC = () => {
         Supported providers: {docProviders.join(", ")}.
       </p>
       <p className="mt-2 text-[14px] leading-6 text-neutral-600">
-        Text PDFs are parsed locally when possible. Scanned pages may be sent to your selected vision
-        provider.
+        Text PDFs are parsed locally when possible. Scanned pages may be sent to your selected
+        vision provider.
       </p>
     </section>
   );

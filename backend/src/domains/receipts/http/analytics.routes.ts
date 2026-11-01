@@ -13,7 +13,11 @@ import { asyncHandler } from "../../../platform/http/middleware/asyncHandler.js"
 
 export const analyticsRouter = Router();
 
-analyticsRouter.post("/read-receipts", validateBody(ReadReceiptsRequestSchema), asyncHandler(handleReadReceipts));
+analyticsRouter.post(
+  "/read-receipts",
+  validateBody(ReadReceiptsRequestSchema),
+  asyncHandler(handleReadReceipts)
+);
 
 analyticsRouter.post(
   "/check-duplicates",

@@ -197,7 +197,11 @@ test("2. AES-256-GCM cipher setup, 12-byte random nonces, auth tags, and CRUD", 
     assert.equal(endpointFetched?.baseUrl, "https://proxy.anthropic.internal");
 
     // Updating non-existent returns null
-    const nonExistent = await updateProviderEndpoint(userId, "deepseek", "https://api.deepseek.com");
+    const nonExistent = await updateProviderEndpoint(
+      userId,
+      "deepseek",
+      "https://api.deepseek.com"
+    );
     assert.equal(nonExistent, null);
   } finally {
     cleanup();
@@ -320,13 +324,19 @@ test("4. Tampering resistance and AAD cross-user/cross-provider swapping protect
       "UPDATE provider_credentials SET nonce = ? WHERE user_id = ? AND provider_id = ?"
     ).run(Buffer.alloc(8, 0), aliceId, "openai");
 
-    await assert.rejects(async () => await getProviderCredential(aliceId, "openai"), /Invalid nonce length/);
+    await assert.rejects(
+      async () => await getProviderCredential(aliceId, "openai"),
+      /Invalid nonce length/
+    );
 
     db.prepare(
       "UPDATE provider_credentials SET nonce = ?, auth_tag = ? WHERE user_id = ? AND provider_id = ?"
     ).run(aliceRow.nonce, Buffer.alloc(8, 0), aliceId, "openai");
 
-    await assert.rejects(async () => await getProviderCredential(aliceId, "openai"), /Invalid auth tag length/);
+    await assert.rejects(
+      async () => await getProviderCredential(aliceId, "openai"),
+      /Invalid auth tag length/
+    );
   } finally {
     cleanup();
   }

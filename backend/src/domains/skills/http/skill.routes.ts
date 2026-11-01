@@ -58,7 +58,12 @@ skillRouter.get("/skills/:id", asyncHandler(getSkill));
 skillRouter.get("/skills/:id/versions", asyncHandler(getSkillVersions));
 skillRouter.get("/skills/:id/contents", asyncHandler(getSkillContents));
 skillRouter.post("/skills", skillUploadLimiter, upload.single("file"), asyncHandler(createSkill));
-skillRouter.put("/skills/:id", skillUploadLimiter, upload.single("file"), asyncHandler(updateSkill));
+skillRouter.put(
+  "/skills/:id",
+  skillUploadLimiter,
+  upload.single("file"),
+  asyncHandler(updateSkill)
+);
 skillRouter.delete("/skills/:id", asyncHandler(deleteSkill));
 
 // Admin & Approval workflow
@@ -70,7 +75,10 @@ skillRouter.get("/admin/skills/queue", asyncHandler(getAdminQueue));
 // Conversation skills
 skillRouter.get("/conversations/:id/skills", asyncHandler(getConversationSkills));
 skillRouter.put("/conversations/:id/skills", asyncHandler(setConversationSkills));
-skillRouter.post("/conversations/:id/skills/sync-project", asyncHandler(syncConversationProjectSkills));
+skillRouter.post(
+  "/conversations/:id/skills/sync-project",
+  asyncHandler(syncConversationProjectSkills)
+);
 
 // Project skills
 skillRouter.get("/projects/:id/skills", asyncHandler(getProjectSkills));

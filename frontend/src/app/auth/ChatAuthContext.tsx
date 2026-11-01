@@ -1,6 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import type { User } from "@supabase/supabase-js";
-import { logout, signInForChat, subscribeToChatAuth, getSupabaseAccessToken } from "../integrations/supabaseAuth";
+import {
+  logout,
+  signInForChat,
+  subscribeToChatAuth,
+  getSupabaseAccessToken,
+} from "../integrations/supabaseAuth";
 import { ChatAuthContext, type ChatIdentity } from "./chatAuthState";
 
 function toIdentity(user: User | null): ChatIdentity | null {
@@ -56,14 +61,7 @@ export const ChatAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       signOut,
       getIdToken,
     }),
-    [
-      user,
-      loading,
-      signInError,
-      signIn,
-      signOut,
-      getIdToken,
-    ]
+    [user, loading, signInError, signIn, signOut, getIdToken]
   );
 
   return <ChatAuthContext.Provider value={value}>{children}</ChatAuthContext.Provider>;

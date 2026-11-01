@@ -650,9 +650,7 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
                         <ArrowUpDown size={11} className="text-neutral-400" />
                       )}
                     </div>
-                    <span className="text-[11px] font-normal text-neutral-400">
-                      Sara Analysis
-                    </span>
+                    <span className="text-[11px] font-normal text-neutral-400">Sara Analysis</span>
                   </button>
                 </th>
 

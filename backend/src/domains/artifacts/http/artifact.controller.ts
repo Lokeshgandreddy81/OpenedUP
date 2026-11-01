@@ -60,7 +60,7 @@ export async function importArtifacts(req: Request, res: Response): Promise<void
 
 export async function setArtifactShared(req: Request, res: Response): Promise<void> {
   const isShared = (req.body as { isShared: boolean }).isShared;
-  if (!await artifacts.setShared(req.principal!.uid, req.params["id"]!, isShared)) {
+  if (!(await artifacts.setShared(req.principal!.uid, req.params["id"]!, isShared))) {
     res.status(404).json({ error: "Artifact not found.", requestId: req.id });
     return;
   }

@@ -19,7 +19,11 @@ import {
 
 export const scheduledTaskRouter = Router();
 scheduledTaskRouter.get("/", asyncHandler(listScheduledTasks));
-scheduledTaskRouter.post("/", validateBody(ScheduledTaskInputSchema), asyncHandler(createScheduledTask));
+scheduledTaskRouter.post(
+  "/",
+  validateBody(ScheduledTaskInputSchema),
+  asyncHandler(createScheduledTask)
+);
 scheduledTaskRouter.post(
   "/import",
   validateBody(ImportScheduledTasksRequestSchema),

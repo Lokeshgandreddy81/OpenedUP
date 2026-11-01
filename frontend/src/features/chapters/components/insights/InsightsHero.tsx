@@ -32,10 +32,9 @@ export const InsightsHero: React.FC = () => (
           <br className="hidden sm:block" /> taught us.
         </h1>
         <p className="mx-auto mt-5 max-w-2xl text-[15px] leading-relaxed text-neutral-600 sm:mt-6 sm:text-[17px]">
-          Sara began as a simple idea: put the right reading in front of a student in
-          seconds. Three versions later, it has grown from a curated library into a
-          workspace for questions, documents, and work that ships — and then into an engine
-          that builds the path itself.
+          Sara began as a simple idea: put the right reading in front of a student in seconds. Three
+          versions later, it has grown from a curated library into a workspace for questions,
+          documents, and work that ships — and then into an engine that builds the path itself.
         </p>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-[12px] text-neutral-500">
           <span>Product retrospective</span>
@@ -47,7 +46,10 @@ export const InsightsHero: React.FC = () => (
       </Reveal>
     </div>
 
-    <Reveal delay={120} className="mx-auto mt-12 w-full max-w-[1180px] px-4 sm:mt-16 sm:px-6 lg:px-8">
+    <Reveal
+      delay={120}
+      className="mx-auto mt-12 w-full max-w-[1180px] px-4 sm:mt-16 sm:px-6 lg:px-8"
+    >
       <div className="grid grid-cols-2 rounded-[24px] bg-white/75 backdrop-blur-sm sm:grid-cols-4">
         {heroMetrics.map((metric) => (
           <div key={metric.id} className="px-5 py-6 sm:px-7 sm:py-8">

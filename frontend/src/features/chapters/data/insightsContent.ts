@@ -178,12 +178,7 @@ export const insightVersions: InsightVersion[] = [
     tagline: "An adaptive orchestration engine for personalized education.",
     summary:
       "A system that builds the course around you: synthesised roadmaps, grounded sources, and an interactive study session.",
-    features: [
-      "Generative roadmaps",
-      "Cortex sandbox",
-      "Neural concept maps",
-      "Smartboard media",
-    ],
+    features: ["Generative roadmaps", "Cortex sandbox", "Neural concept maps", "Smartboard media"],
     accent: "neutral",
     throughline: "From a chatbot to an engine.",
     github: "https://github.com/Lokeshgandreddy81/Vidhyalaya",
@@ -193,14 +188,8 @@ export const insightVersions: InsightVersion[] = [
     version: "Version 2",
     name: "Sara library",
     tagline: "The right reading in front of a student in seconds.",
-    summary:
-      "A curated library by branch, subject, and module, returned with no page reloads.",
-    features: [
-      "PDFs by module",
-      "YouTube integration",
-      "Branch-specific",
-      "Real-time responses",
-    ],
+    summary: "A curated library by branch, subject, and module, returned with no page reloads.",
+    features: ["PDFs by module", "YouTube integration", "Branch-specific", "Real-time responses"],
     accent: "neutral",
     throughline: "From a chatbot to a library.",
     github: "https://github.com/Lokeshgandreddy81/Sara",
@@ -210,14 +199,8 @@ export const insightVersions: InsightVersion[] = [
     version: "Version 1",
     name: "Sara chatbot",
     tagline: "A conversational layer over your documents.",
-    summary:
-      "Chat that keeps sources attached and turns PDFs into chapters.",
-    features: [
-      "Multi-model chat",
-      "Source citations",
-      "PDF chapters",
-      "YouTube redirects",
-    ],
+    summary: "Chat that keeps sources attached and turns PDFs into chapters.",
+    features: ["Multi-model chat", "Source citations", "PDF chapters", "YouTube redirects"],
     accent: "muted",
     throughline: "From an idea to a chatbot.",
   },

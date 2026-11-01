@@ -44,7 +44,11 @@ export async function listScheduledTasks(req: Request, res: Response): Promise<v
   res.json({ tasks: await scheduledTasks.list(getUserId(req)) });
 }
 
-export async function createScheduledTask(req: Request, res: Response, next: NextFunction): Promise<void> {
+export async function createScheduledTask(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
   try {
     const { headerBaseUrl } = extractHeaderCredential(req);
     const task = await scheduledTasks.create(
@@ -58,7 +62,11 @@ export async function createScheduledTask(req: Request, res: Response, next: Nex
   }
 }
 
-export async function updateScheduledTask(req: Request, res: Response, next: NextFunction): Promise<void> {
+export async function updateScheduledTask(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
   try {
     const { headerBaseUrl } = extractHeaderCredential(req);
     const task = await scheduledTasks.update(
@@ -85,7 +93,11 @@ export async function deleteScheduledTask(req: Request, res: Response): Promise<
   res.status(204).end();
 }
 
-export async function importScheduledTasks(req: Request, res: Response, next: NextFunction): Promise<void> {
+export async function importScheduledTasks(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
   try {
     res.json(await scheduledTasks.import(getUserId(req), req.body as ImportScheduledTasksRequest));
   } catch (error) {

@@ -95,10 +95,9 @@ export async function queryPostgres<Row extends object = Record<string, unknown>
   values: readonly unknown[] = [],
   executor: SqlExecutor = getPostgresPool()
 ): Promise<QueryResult<Row>> {
-  return (transactionClient.getStore()?.client ?? executor).query<Row>(
-    postgresPlaceholders(sql),
-    [...values]
-  );
+  return (transactionClient.getStore()?.client ?? executor).query<Row>(postgresPlaceholders(sql), [
+    ...values,
+  ]);
 }
 
 export async function withPostgresTransaction<T>(
@@ -122,7 +121,9 @@ export async function withPostgresTransaction<T>(
   const client = await getPostgresPool().connect();
   try {
     await client.query("BEGIN");
-    const result = await transactionClient.run({ client, nextSavepoint: 0 }, () => operation(client));
+    const result = await transactionClient.run({ client, nextSavepoint: 0 }, () =>
+      operation(client)
+    );
     await client.query("COMMIT");
     return result;
   } catch (error) {

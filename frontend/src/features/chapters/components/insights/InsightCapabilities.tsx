@@ -13,8 +13,7 @@ export const InsightCapabilities: React.FC = () => (
           Four things version two did well.
         </h2>
         <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-neutral-600 sm:text-[16px]">
-          A small surface area, deliberately chosen. Each decision shaped how Sara works
-          today.
+          A small surface area, deliberately chosen. Each decision shaped how Sara works today.
         </p>
       </Reveal>
 

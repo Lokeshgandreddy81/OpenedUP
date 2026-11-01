@@ -30,18 +30,20 @@ export function buildSkillsPrompt(
   }
 
   const skillBlocks = enabledSkills
-    .map(
-      (entry) => {
-        const skill = "skill" in entry ? entry.skill : entry;
-        const content = "skill" in entry ? entry.content : "";
-        return `  <skill>
+    .map((entry) => {
+      const skill = "skill" in entry ? entry.skill : entry;
+      const content = "skill" in entry ? entry.content : "";
+      return `  <skill>
     <name>${escapeXml(skill.name)}</name>
     <description>${escapeXml(skill.description)}</description>
-    <location>/mnt/skills/${escapeXml(skill.scope)}/${escapeXml(skill.name)}/SKILL.md</location>${content ? `
-    <instructions>${escapeXml(content)}</instructions>` : ""}
-  </skill>`
-      }
-    )
+    <location>/mnt/skills/${escapeXml(skill.scope)}/${escapeXml(skill.name)}/SKILL.md</location>${
+      content
+        ? `
+    <instructions>${escapeXml(content)}</instructions>`
+        : ""
+    }
+  </skill>`;
+    })
     .join("\n");
 
   return `<available_skills>

@@ -13,8 +13,8 @@ export const InsightMetrics: React.FC = () => (
           A small audience, a clear signal.
         </h2>
         <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-neutral-600 sm:text-[16px]">
-          Version two ran for a single semester. The numbers were modest, but the pattern
-          behind them was not.
+          Version two ran for a single semester. The numbers were modest, but the pattern behind
+          them was not.
         </p>
       </Reveal>
 
@@ -28,8 +28,8 @@ export const InsightMetrics: React.FC = () => (
             Usage rose exactly when the stakes did.
           </p>
           <p className="mt-3 max-w-2xl text-[13.5px] leading-relaxed text-neutral-600 sm:text-[14px]">
-            Exam weeks produced the sharpest spikes in v1 traffic — the clearest evidence
-            that students reached for Sara when it mattered most.
+            Exam weeks produced the sharpest spikes in v1 traffic — the clearest evidence that
+            students reached for Sara when it mattered most.
           </p>
         </div>
       </Reveal>

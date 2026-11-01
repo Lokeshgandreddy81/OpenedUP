@@ -24,8 +24,8 @@ export const InsightsCta: React.FC<InsightsCtaProps> = ({ onExplore, onStart }) 
           Your support fuels our vision.
         </h2>
         <p className="mx-auto mt-4 max-w-lg text-[14.5px] leading-relaxed text-neutral-600 sm:text-[16px]">
-          Version one was a library. What came next is a workspace for questions, documents,
-          and work that ships.
+          Version one was a library. What came next is a workspace for questions, documents, and
+          work that ships.
         </p>
         <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:mt-8 sm:flex-row sm:gap-4">
           <button

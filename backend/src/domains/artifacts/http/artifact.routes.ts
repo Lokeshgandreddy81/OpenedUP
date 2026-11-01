@@ -28,6 +28,14 @@ artifactRouter.patch(
   asyncHandler(updateArtifactOrganization)
 );
 artifactRouter.get("/:id/versions", asyncHandler(listArtifactVersions));
-artifactRouter.post("/import", validateBody(ImportArtifactsRequestSchema), asyncHandler(importArtifacts));
-artifactRouter.put("/:id/share", validateBody(SetArtifactSharingRequestSchema), asyncHandler(setArtifactShared));
+artifactRouter.post(
+  "/import",
+  validateBody(ImportArtifactsRequestSchema),
+  asyncHandler(importArtifacts)
+);
+artifactRouter.put(
+  "/:id/share",
+  validateBody(SetArtifactSharingRequestSchema),
+  asyncHandler(setArtifactShared)
+);
 artifactRouter.delete("/:id", asyncHandler(deleteArtifact));

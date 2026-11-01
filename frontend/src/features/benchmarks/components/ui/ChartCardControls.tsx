@@ -102,7 +102,9 @@ export const ModelsFilterControl = <M extends FilterableModel>({
           type="button"
           onClick={() => setIsOpen((prev) => !prev)}
           className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer border-0 shadow-2xs ${
-            isOpen ? "bg-neutral-300 text-neutral-900" : "text-neutral-700 bg-[#F1F3F5] hover:bg-neutral-200/70"
+            isOpen
+              ? "bg-neutral-300 text-neutral-900"
+              : "text-neutral-700 bg-[#F1F3F5] hover:bg-neutral-200/70"
           }`}
         >
           <span>
@@ -191,7 +193,9 @@ export const ModelsFilterControl = <M extends FilterableModel>({
         onClick={() => setIsOpen((prev) => !prev)}
         title="Filter models"
         className={`p-1.5 rounded-lg transition-colors cursor-pointer border-0 shadow-2xs ${
-          isOpen ? "bg-neutral-300 text-neutral-900" : "text-neutral-600 bg-[#F1F3F5] hover:bg-neutral-200/70"
+          isOpen
+            ? "bg-neutral-300 text-neutral-900"
+            : "text-neutral-600 bg-[#F1F3F5] hover:bg-neutral-200/70"
         }`}
       >
         <SlidersHorizontal size={14} />

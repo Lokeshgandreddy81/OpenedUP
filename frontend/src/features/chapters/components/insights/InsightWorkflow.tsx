@@ -27,9 +27,9 @@ export const InsightWorkflow: React.FC = () => (
           Four choices, one screen.
         </h2>
         <p className="mt-4 max-w-md text-[14.5px] leading-relaxed text-neutral-600 sm:text-[16px]">
-          Students picked a branch, a subject, a way to learn, and a module. Sara returned
-          curated PDFs or videos through a low-latency Flask and AJAX interface — no page
-          reloads between steps.
+          Students picked a branch, a subject, a way to learn, and a module. Sara returned curated
+          PDFs or videos through a low-latency Flask and AJAX interface — no page reloads between
+          steps.
         </p>
 
         <ol className="mt-8 space-y-5">

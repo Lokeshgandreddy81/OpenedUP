@@ -55,7 +55,10 @@ function remoteObjectPath(storagePath: string, relativePath: string): string {
   return `skills/${prefix}/${segments.join("/")}`;
 }
 
-export async function persistSkillFiles(storagePath: string, files: SkillFileEntry[]): Promise<void> {
+export async function persistSkillFiles(
+  storagePath: string,
+  files: SkillFileEntry[]
+): Promise<void> {
   if (!storagePath.startsWith(REMOTE_SKILL_PREFIX)) {
     writeSkillFilesToDisk(storagePath, files);
     return;
@@ -65,15 +68,22 @@ export async function persistSkillFiles(storagePath: string, files: SkillFileEnt
     const contentType = file.relativePath.toLowerCase().endsWith(".md")
       ? "text/markdown"
       : "application/octet-stream";
-    const { error } = await bucket.upload(remoteObjectPath(storagePath, file.relativePath), file.content, {
-      contentType,
-      upsert: true,
-    });
+    const { error } = await bucket.upload(
+      remoteObjectPath(storagePath, file.relativePath),
+      file.content,
+      {
+        contentType,
+        upsert: true,
+      }
+    );
     if (error) throw new Error("Could not persist skill package content to Supabase Storage.");
   }
 }
 
-export async function readSkillFile(storagePath: string, relativePath: string): Promise<Buffer | null> {
+export async function readSkillFile(
+  storagePath: string,
+  relativePath: string
+): Promise<Buffer | null> {
   if (!storagePath.startsWith(REMOTE_SKILL_PREFIX)) {
     return readSkillFileFromDisk(storagePath, relativePath);
   }

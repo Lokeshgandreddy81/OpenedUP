@@ -1,5 +1,14 @@
 import React, { useMemo, useState, useRef, useEffect } from "react";
-import { Check, ChevronsUpDown, Filter, Plus, Search, SlidersHorizontal, ArrowUpDown, X } from "lucide-react";
+import {
+  Check,
+  ChevronsUpDown,
+  Filter,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  ArrowUpDown,
+  X,
+} from "lucide-react";
 import { CreatorLogo } from "./CreatorLogo";
 import type { CreatorId } from "../types";
 
@@ -25,14 +34,54 @@ export interface BenchmarkModelsFilterDropdownProps {
 }
 
 const PROVIDERS: { id: string; name: string; tag: string; creators: string[] }[] = [
-  { id: "vertex", name: "Google Cloud Vertex AI", tag: "TPU / GPU", creators: ["google", "anthropic", "meta", "mistral"] },
-  { id: "azure", name: "Azure OpenAI Service", tag: "Cloud", creators: ["openai", "meta", "mistral", "cohere"] },
-  { id: "bedrock", name: "AWS Bedrock", tag: "Enterprise", creators: ["anthropic", "meta", "mistral", "cohere", "nvidia"] },
-  { id: "groq", name: "Groq Cloud", tag: "LPU Ultra-fast", creators: ["meta", "google", "deepseek", "alibaba"] },
-  { id: "cerebras", name: "Cerebras Inference", tag: "CS-3 Wafer", creators: ["meta", "alibaba", "deepseek"] },
-  { id: "together", name: "Together AI", tag: "Open Source", creators: ["meta", "alibaba", "deepseek", "google", "nvidia", "xiaomi"] },
-  { id: "fireworks", name: "Fireworks AI", tag: "Compound AI", creators: ["meta", "alibaba", "deepseek", "google", "nvidia", "mistral"] },
-  { id: "deepinfra", name: "DeepInfra", tag: "Serverless", creators: ["meta", "alibaba", "deepseek", "google", "nvidia", "mistral", "xiaomi"] },
+  {
+    id: "vertex",
+    name: "Google Cloud Vertex AI",
+    tag: "TPU / GPU",
+    creators: ["google", "anthropic", "meta", "mistral"],
+  },
+  {
+    id: "azure",
+    name: "Azure OpenAI Service",
+    tag: "Cloud",
+    creators: ["openai", "meta", "mistral", "cohere"],
+  },
+  {
+    id: "bedrock",
+    name: "AWS Bedrock",
+    tag: "Enterprise",
+    creators: ["anthropic", "meta", "mistral", "cohere", "nvidia"],
+  },
+  {
+    id: "groq",
+    name: "Groq Cloud",
+    tag: "LPU Ultra-fast",
+    creators: ["meta", "google", "deepseek", "alibaba"],
+  },
+  {
+    id: "cerebras",
+    name: "Cerebras Inference",
+    tag: "CS-3 Wafer",
+    creators: ["meta", "alibaba", "deepseek"],
+  },
+  {
+    id: "together",
+    name: "Together AI",
+    tag: "Open Source",
+    creators: ["meta", "alibaba", "deepseek", "google", "nvidia", "xiaomi"],
+  },
+  {
+    id: "fireworks",
+    name: "Fireworks AI",
+    tag: "Compound AI",
+    creators: ["meta", "alibaba", "deepseek", "google", "nvidia", "mistral"],
+  },
+  {
+    id: "deepinfra",
+    name: "DeepInfra",
+    tag: "Serverless",
+    creators: ["meta", "alibaba", "deepseek", "google", "nvidia", "mistral", "xiaomi"],
+  },
 ];
 
 export const BenchmarkModelsFilterDropdown: React.FC<BenchmarkModelsFilterDropdownProps> = ({
@@ -89,9 +138,7 @@ export const BenchmarkModelsFilterDropdown: React.FC<BenchmarkModelsFilterDropdo
     if (!query.trim()) return items;
     const q = query.toLowerCase();
     return items.filter(
-      (m) =>
-        m.name.toLowerCase().includes(q) ||
-        (m.creator && m.creator.toLowerCase().includes(q))
+      (m) => m.name.toLowerCase().includes(q) || (m.creator && m.creator.toLowerCase().includes(q))
     );
   }, [items, query]);
 

@@ -6,7 +6,10 @@ import { BENCHMARK_MODELS } from "../data/benchmarkModels";
 import { FrontierIntelligenceOverTimeChart } from "./FrontierIntelligenceOverTimeChart";
 import { CodingAgentIndexesFullChart } from "./CodingAgentIndexesFullChart";
 import { CapabilityIndexesSection } from "./CapabilityIndexesSection";
-import { BenchmarkModelsFilterDropdown, BenchmarkFilterModelItem } from "../ui/BenchmarkModelsFilterDropdown";
+import {
+  BenchmarkModelsFilterDropdown,
+  BenchmarkFilterModelItem,
+} from "../ui/BenchmarkModelsFilterDropdown";
 import { SaraLogoMark } from "../ui/SaraLogoMark";
 
 // ─── Data Types ──────────────────────────────────────────────────────────────
@@ -2459,13 +2462,9 @@ export const ResponseTimeFullSection: React.FC = () => {
   const defaultIds = useMemo(() => TASK_RESPONSE_MODELS.map((m) => m.name), []);
 
   const maxTotal =
-    activeResponseModels.length > 0
-      ? Math.max(...activeResponseModels.map((m) => m.total))
-      : 10;
+    activeResponseModels.length > 0 ? Math.max(...activeResponseModels.map((m) => m.total)) : 10;
   const maxPromptTotal =
-    activePromptModels.length > 0
-      ? Math.max(...activePromptModels.map((m) => m.total))
-      : 10;
+    activePromptModels.length > 0 ? Math.max(...activePromptModels.map((m) => m.total)) : 10;
 
   const [view, setView] = useState<"response" | "prompt" | "time">("response");
 
@@ -2619,7 +2618,9 @@ export const ResponseTimeFullSection: React.FC = () => {
                                   {item.ttft.toFixed(1)}
                                 </span>
                               )}
-                              <div style={{ height: `${outputH}px`, backgroundColor: item.color }} />
+                              <div
+                                style={{ height: `${outputH}px`, backgroundColor: item.color }}
+                              />
                               <div
                                 style={{
                                   height: `${thinkingH}px`,
@@ -2627,7 +2628,10 @@ export const ResponseTimeFullSection: React.FC = () => {
                                 }}
                               />
                               <div
-                                style={{ height: `${inputH}px`, backgroundColor: `${item.color}55` }}
+                                style={{
+                                  height: `${inputH}px`,
+                                  backgroundColor: `${item.color}55`,
+                                }}
                               />
                             </div>
                           </div>

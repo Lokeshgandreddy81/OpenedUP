@@ -14,7 +14,9 @@ export type DatabaseTransaction<T> = (() => Promise<T>) & {
 export interface DatabaseClient {
   prepare(sql: string): {
     all<Row extends object = Record<string, unknown>>(...values: unknown[]): Promise<Row[]>;
-    get<Row extends object = Record<string, unknown>>(...values: unknown[]): Promise<Row | undefined>;
+    get<Row extends object = Record<string, unknown>>(
+      ...values: unknown[]
+    ): Promise<Row | undefined>;
     run(...values: unknown[]): Promise<DatabaseResult>;
   };
   all<Row extends object = Record<string, unknown>>(
@@ -61,10 +63,14 @@ function createSqliteClient(database: BetterSqliteDatabase): DatabaseClient {
         run: (...values) => client.run(sql, values),
       };
     },
-    all: <Row extends object = Record<string, unknown>>(sql: string, values: readonly unknown[] = []) =>
-      execute(() => database.prepare(sql).all(...values) as unknown as Row[]),
-    get: <Row extends object = Record<string, unknown>>(sql: string, values: readonly unknown[] = []) =>
-      execute(() => database.prepare(sql).get(...values) as unknown as Row | undefined),
+    all: <Row extends object = Record<string, unknown>>(
+      sql: string,
+      values: readonly unknown[] = []
+    ) => execute(() => database.prepare(sql).all(...values) as unknown as Row[]),
+    get: <Row extends object = Record<string, unknown>>(
+      sql: string,
+      values: readonly unknown[] = []
+    ) => execute(() => database.prepare(sql).get(...values) as unknown as Row | undefined),
     run: (sql, values = []) =>
       execute(() => ({ changes: database.prepare(sql).run(...values).changes })),
     transaction: (operation) => {
@@ -88,7 +94,9 @@ function createSqliteClient(database: BetterSqliteDatabase): DatabaseClient {
         return mutex.run(async () => {
           database.exec("BEGIN IMMEDIATE");
           try {
-            const result = await transactionContext.run({ nextSavepoint: 0 }, () => operation(client));
+            const result = await transactionContext.run({ nextSavepoint: 0 }, () =>
+              operation(client)
+            );
             database.exec("COMMIT");
             return result;
           } catch (error) {
@@ -154,9 +162,7 @@ export function resetDatabaseClientForTests(): void {
   client = undefined;
 }
 
-export function asDatabaseClient(
-  input?: DatabaseClient | BetterSqliteDatabase
-): DatabaseClient {
+export function asDatabaseClient(input?: DatabaseClient | BetterSqliteDatabase): DatabaseClient {
   if (!input) return getDatabaseClient();
   if ("all" in input && typeof input.all === "function") return input as DatabaseClient;
   return createSqliteClient(input as BetterSqliteDatabase);

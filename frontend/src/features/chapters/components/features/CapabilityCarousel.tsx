@@ -25,8 +25,7 @@ export const CapabilityCarousel: React.FC = () => {
     updateEdges();
     el.addEventListener("scroll", updateEdges, { passive: true });
 
-    const observer =
-      typeof ResizeObserver !== "undefined" ? new ResizeObserver(updateEdges) : null;
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(updateEdges) : null;
     observer?.observe(el);
 
     return () => {

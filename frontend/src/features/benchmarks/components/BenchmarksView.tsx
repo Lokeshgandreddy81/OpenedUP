@@ -341,10 +341,7 @@ export const BenchmarksView: React.FC<BenchmarksViewProps> = ({
       />
 
       {/* First-Time Welcome Intro Modal */}
-      <BenchmarksIntroModal
-        isOpen={isOpen && isIntroOpen}
-        onClose={handleCloseIntro}
-      />
+      <BenchmarksIntroModal isOpen={isOpen && isIntroOpen} onClose={handleCloseIntro} />
     </div>
   );
 };

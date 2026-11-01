@@ -125,8 +125,15 @@ export class VercelSandboxExecutor implements SandboxExecutor {
     return process.env["VERCEL"] === "1";
   }
 
-  async execute(command: string, paths: SandboxPaths, options?: SandboxExecutionOptions): Promise<ExecutionResult> {
-    const conversationId = path.basename(paths.baseDir).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48);
+  async execute(
+    command: string,
+    paths: SandboxPaths,
+    options?: SandboxExecutionOptions
+  ): Promise<ExecutionResult> {
+    const conversationId = path
+      .basename(paths.baseDir)
+      .replace(/[^a-zA-Z0-9_-]/g, "")
+      .slice(0, 48);
     return this.serialized(conversationId, async () => {
       const sandbox = await this.getSandbox(conversationId);
       const result = await sandbox.runCommand({
@@ -144,7 +151,10 @@ export class VercelSandboxExecutor implements SandboxExecutor {
     });
   }
 
-  async withConversation<T>(conversationId: string, work: (sandbox: Sandbox) => Promise<T>): Promise<T> {
+  async withConversation<T>(
+    conversationId: string,
+    work: (sandbox: Sandbox) => Promise<T>
+  ): Promise<T> {
     return this.serialized(conversationId, async () => work(await this.getSandbox(conversationId)));
   }
 

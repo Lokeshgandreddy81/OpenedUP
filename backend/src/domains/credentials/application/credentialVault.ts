@@ -378,15 +378,17 @@ export async function saveProviderCredential(
 
   const db = getDatabaseClient();
   await db.transaction(async (tx) => {
-    await tx.prepare(
-      `INSERT INTO provider_credentials(user_id, provider_id, nonce, auth_tag, ciphertext, updated_at)
+    await tx
+      .prepare(
+        `INSERT INTO provider_credentials(user_id, provider_id, nonce, auth_tag, ciphertext, updated_at)
        VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT(user_id, provider_id) DO UPDATE SET
          nonce = excluded.nonce,
          auth_tag = excluded.auth_tag,
          ciphertext = excluded.ciphertext,
          updated_at = excluded.updated_at`
-    ).run(userId, provider, nonce, authTag, ciphertext, Date.now());
+      )
+      .run(userId, provider, nonce, authTag, ciphertext, Date.now());
   })();
 
   // Invalidate any cached material for this user
@@ -444,11 +446,11 @@ export async function getProviderCredential(
   userId: string,
   provider: ProviderId
 ): Promise<ProviderCredential | null> {
-  const row = await getDatabaseClient()
+  const row = (await getDatabaseClient()
     .prepare(
       "SELECT nonce, auth_tag, ciphertext FROM provider_credentials WHERE user_id = ? AND provider_id = ?"
     )
-    .get(userId, provider) as { nonce: Buffer; auth_tag: Buffer; ciphertext: Buffer } | undefined;
+    .get(userId, provider)) as { nonce: Buffer; auth_tag: Buffer; ciphertext: Buffer } | undefined;
   if (!row) return null;
 
   if (!Buffer.isBuffer(row.nonce) || row.nonce.length !== 12) {
@@ -518,15 +520,18 @@ export async function updateProviderEndpoint(
 
 export async function listProviderCredentials(userId: string): Promise<ProviderId[]> {
   return (
-    await getDatabaseClient()
+    (await getDatabaseClient()
       .prepare(
         "SELECT provider_id FROM provider_credentials WHERE user_id = ? ORDER BY provider_id ASC"
       )
-      .all(userId) as Array<{ provider_id: ProviderId }>
+      .all(userId)) as Array<{ provider_id: ProviderId }>
   ).map((row) => row.provider_id);
 }
 
-export async function deleteProviderCredential(userId: string, provider: ProviderId): Promise<boolean> {
+export async function deleteProviderCredential(
+  userId: string,
+  provider: ProviderId
+): Promise<boolean> {
   const db = getDatabaseClient();
   return db.transaction(async (tx) => {
     const zeroNonce = Buffer.alloc(12, 0);
@@ -534,11 +539,13 @@ export async function deleteProviderCredential(userId: string, provider: Provide
     const zeroCiphertext = Buffer.alloc(0);
 
     // Secure shredding prior to row removal
-    await tx.prepare(
-      `UPDATE provider_credentials
+    await tx
+      .prepare(
+        `UPDATE provider_credentials
        SET nonce = ?, auth_tag = ?, ciphertext = ?, updated_at = ?
        WHERE user_id = ? AND provider_id = ?`
-    ).run(zeroNonce, zeroAuthTag, zeroCiphertext, Date.now(), userId, provider);
+      )
+      .run(zeroNonce, zeroAuthTag, zeroCiphertext, Date.now(), userId, provider);
 
     const result = await tx
       .prepare("DELETE FROM provider_credentials WHERE user_id = ? AND provider_id = ?")
@@ -565,7 +572,9 @@ export async function reencryptAllCredentialsWithPrimaryKey(userId?: string): Pr
     ? "SELECT user_id, provider_id, nonce, auth_tag, ciphertext FROM provider_credentials WHERE user_id = ?"
     : "SELECT user_id, provider_id, nonce, auth_tag, ciphertext FROM provider_credentials";
 
-  const rows = (userId ? await db.prepare(query).all(userId) : await db.prepare(query).all()) as Array<{
+  const rows = (
+    userId ? await db.prepare(query).all(userId) : await db.prepare(query).all()
+  ) as Array<{
     user_id: string;
     provider_id: ProviderId;
     nonce: Buffer;

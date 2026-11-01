@@ -28,7 +28,9 @@ export async function handleReadReceipts(req: Request, res: Response): Promise<v
   const timeoutSignal = AbortSignal.timeout(CHAT_GENERATION_TIMEOUT_MS);
   try {
     let payload = req.body as ReadReceiptsRequest;
-    const uploadedPaths = payload.photos.flatMap((photo) => (photo.storagePath ? [photo.storagePath] : []));
+    const uploadedPaths = payload.photos.flatMap((photo) =>
+      photo.storagePath ? [photo.storagePath] : []
+    );
     if (uploadedPaths.length && req.principal?.uid) {
       res.once("finish", () => void deleteUserUploads(req.principal!.uid, uploadedPaths));
     }
@@ -61,7 +63,11 @@ export async function handleReadReceipts(req: Request, res: Response): Promise<v
         photos: await Promise.all(
           payload.photos.map(async (photo) => {
             if (!photo.storagePath) return photo;
-            const bytes = await downloadUserImage(req.principal!.uid, photo.storagePath, photo.mimeType);
+            const bytes = await downloadUserImage(
+              req.principal!.uid,
+              photo.storagePath,
+              photo.mimeType
+            );
             return { ...photo, base64Data: bytes.toString("base64") };
           })
         ),

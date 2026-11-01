@@ -87,7 +87,8 @@ File: `frontend/src/features/chapters/components/features/CapabilityCarousel.tsx
 The scroller currently has:
 
 ```tsx
-className="mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto px-1 pb-3 [scrollbar-width:none] sm:-mx-8 sm:px-8 lg:-mx-12 lg:px-12 [&::-webkit-scrollbar]:hidden"
+className =
+  "mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto px-1 pb-3 [scrollbar-width:none] sm:-mx-8 sm:px-8 lg:-mx-12 lg:px-12 [&::-webkit-scrollbar]:hidden";
 ```
 
 Because of `snap-start`, the browser auto-scrolls to `scrollLeft: 48`, which cancels the left padding and makes the first card sit flush at the viewport edge (`x: 0` at 1440px). The heading is inset, so this looks broken.
@@ -95,7 +96,7 @@ Because of `snap-start`, the browser auto-scrolls to `scrollLeft: 48`, which can
 Fix: add matching scroll padding:
 
 ```tsx
-className="... scroll-pl-1 sm:scroll-pl-8 lg:scroll-pl-12 ..."
+className = "... scroll-pl-1 sm:scroll-pl-8 lg:scroll-pl-12 ...";
 ```
 
 Keep the existing negative margins and padding so the carousel still bleeds off the right edge. After the fix, the first card should start at the same left inset as the section heading (48px at 1440px).
@@ -110,7 +111,8 @@ Files:
 Current card class:
 
 ```tsx
-className="flex min-h-[470px] w-[290px] shrink-0 snap-start flex-col rounded-[24px] bg-[#f5f5f5] p-6 ... sm:min-h-[500px] sm:w-[360px] sm:p-8 lg:w-[400px]"
+className =
+  "flex min-h-[470px] w-[290px] shrink-0 snap-start flex-col rounded-[24px] bg-[#f5f5f5] p-6 ... sm:min-h-[500px] sm:w-[360px] sm:p-8 lg:w-[400px]";
 ```
 
 Current visual wrapper in `CapabilityVisuals.tsx`:
@@ -120,10 +122,12 @@ Current visual wrapper in `CapabilityVisuals.tsx`:
 ```
 
 Problems:
+
 - The visuals sit at the top of a flexible area and leave a large empty strip at the bottom of each card.
 - The cards are taller than they need to be.
 
 Fix:
+
 1. Change the visual wrapper to bottom-align:
 
 ```tsx
@@ -191,7 +195,8 @@ between.
 The single-word last line looks weak. Fix by reducing the base size (keep the responsive sizes):
 
 ```tsx
-className="mt-4 text-[28px] font-medium leading-[1.1] tracking-[-0.04em] text-neutral-950 sm:text-[46px] md:text-[54px]"
+className =
+  "mt-4 text-[28px] font-medium leading-[1.1] tracking-[-0.04em] text-neutral-950 sm:text-[46px] md:text-[54px]";
 ```
 
 The existing `<br className="hidden sm:block" />` after `study,` should stay. Check at 390px and 360px that the heading is balanced (ideally two lines, no single-word orphan).
@@ -270,10 +275,11 @@ The previous floating PR/agent card was intentionally removed because it covered
 The remaining audit card is positioned at:
 
 ```tsx
-className="absolute -right-36 top-6 hidden w-[190px] rotate-[2deg] ... min-[1400px]:block"
+className = "absolute -right-36 top-6 hidden w-[190px] rotate-[2deg] ... min-[1400px]:block";
 ```
 
 Verify at 1440px:
+
 - It sits mostly to the right of the product window.
 - It does not cover the chapter rail, risk rows, or composer.
 - It is hidden below 1400px (this is intentional).
@@ -342,6 +348,7 @@ cd frontend && npm run build
 ```
 
 Notes:
+
 - `LandingView.tsx` has pre-existing unused-import warnings. Do not treat those as new failures.
 - Your new files must produce **zero** new lint warnings or errors.
 - `npm run build` must pass.
@@ -431,19 +438,19 @@ await browser.close();
 
 Use the browser or a Playwright script to verify:
 
-| Interaction | Expected |
-| --- | --- |
-| Click `Study` in the mode accordion | Study panel expands, Chat collapses, right visual swaps to the PDF/chapter view |
-| Click `Build` | Build panel expands, right visual swaps to the dark agent/diff view |
-| Use keyboard Tab + Enter on the mode triggers | Each mode switches; focus ring is visible |
-| Click carousel right arrow | Cards scroll one card width; left arrow enabled, right disabled at the end |
-| Click carousel left arrow | Returns to first card; first card remains inset, not flush at x=0 |
-| Click `See how it works` | Smooth-scrolls to `#modes` |
-| Click `View pricing` | Navigates to `/` and scrolls to `#pricing` |
-| Click `Get Started` / `Go to Cloud` | Navigate to `/chat` |
-| Open mobile menu | Drawer opens and closes; links navigate correctly |
-| Resize to 390px | No page-level horizontal scroll (`document.documentElement.scrollWidth <= innerWidth`) |
-| Check console | No uncaught errors or React warnings |
+| Interaction                                   | Expected                                                                               |
+| --------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Click `Study` in the mode accordion           | Study panel expands, Chat collapses, right visual swaps to the PDF/chapter view        |
+| Click `Build`                                 | Build panel expands, right visual swaps to the dark agent/diff view                    |
+| Use keyboard Tab + Enter on the mode triggers | Each mode switches; focus ring is visible                                              |
+| Click carousel right arrow                    | Cards scroll one card width; left arrow enabled, right disabled at the end             |
+| Click carousel left arrow                     | Returns to first card; first card remains inset, not flush at x=0                      |
+| Click `See how it works`                      | Smooth-scrolls to `#modes`                                                             |
+| Click `View pricing`                          | Navigates to `/` and scrolls to `#pricing`                                             |
+| Click `Get Started` / `Go to Cloud`           | Navigate to `/chat`                                                                    |
+| Open mobile menu                              | Drawer opens and closes; links navigate correctly                                      |
+| Resize to 390px                               | No page-level horizontal scroll (`document.documentElement.scrollWidth <= innerWidth`) |
+| Check console                                 | No uncaught errors or React warnings                                                   |
 
 The carousel itself may scroll horizontally; the document must not.
 

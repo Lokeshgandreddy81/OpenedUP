@@ -18,7 +18,9 @@ export const DocsConcepts: React.FC = () => {
             id={concept.id}
             className="scroll-mt-28 py-4 first:pt-0 last:pb-0"
           >
-            {concept.id === "concept-agents" && <span id="sandbox-isolation" className="scroll-mt-28" />}
+            {concept.id === "concept-agents" && (
+              <span id="sandbox-isolation" className="scroll-mt-28" />
+            )}
             <h3
               id={concept.id === "concept-agents" ? "concept-skills" : undefined}
               className="text-[15px] font-medium text-neutral-950"

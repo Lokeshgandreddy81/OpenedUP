@@ -1441,10 +1441,7 @@ export const FrontierIntelligenceOverTimeChart: React.FC = () => {
   useEffect(() => {
     if (!isCreatorDropdownOpen) return;
     const handleClickOutside = (e: MouseEvent) => {
-      if (
-        creatorDropdownRef.current &&
-        !creatorDropdownRef.current.contains(e.target as Node)
-      ) {
+      if (creatorDropdownRef.current && !creatorDropdownRef.current.contains(e.target as Node)) {
         setIsCreatorDropdownOpen(false);
       }
     };
@@ -1558,14 +1555,17 @@ export const FrontierIntelligenceOverTimeChart: React.FC = () => {
           </div>
 
           <p className="text-[11px] sm:text-[11.5px] text-neutral-500 mt-1 max-w-2xl leading-relaxed">
-            Sara Analysis Intelligence Index v4.3.2 incorporates 10 evaluations: AA-Briefcase
-            v1.1, GDPval-AA v2.1, AutomationBench-AA, Terminal-Bench 4.0, SciCode, Humanity's Last
-            Exam, GDP.pdf, CritPt, AA-Omniscience, AA-LCR v1.1
+            Sara Analysis Intelligence Index v4.3.2 incorporates 10 evaluations: AA-Briefcase v1.1,
+            GDPval-AA v2.1, AutomationBench-AA, Terminal-Bench 4.0, SciCode, Humanity's Last Exam,
+            GDP.pdf, CritPt, AA-Omniscience, AA-LCR v1.1
           </p>
         </div>
 
         {/* Right: Controls (Creator Dropdown, Filter) */}
-        <div ref={creatorDropdownRef} className="flex items-center gap-2 self-start md:self-auto shrink-0 relative">
+        <div
+          ref={creatorDropdownRef}
+          className="flex items-center gap-2 self-start md:self-auto shrink-0 relative"
+        >
           {/* Creators Count Dropdown Trigger */}
           <div className="relative">
             <button

@@ -14,7 +14,10 @@ import {
   providerForModelRequest,
   resolveRequestProviderCredential,
 } from "../../credentials/application/requestCredential.js";
-import { deleteUserUploads, downloadUserUpload } from "../../../platform/storage/supabaseStorage.js";
+import {
+  deleteUserUploads,
+  downloadUserUpload,
+} from "../../../platform/storage/supabaseStorage.js";
 
 export async function handleParsePdfChapters(req: Request, res: Response): Promise<void> {
   const startTime = Date.now();
