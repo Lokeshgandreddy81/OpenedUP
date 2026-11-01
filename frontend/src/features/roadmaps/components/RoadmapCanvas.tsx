@@ -346,6 +346,8 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
     getStoredRoadmapProgress(docKey)
   );
 
+  const [zoomScale, setZoomScale] = useState<number>(1.0);
+  const [filterStatus, setFilterStatus] = useState<"all" | NodeStatus>("all");
   const [selectedTopic, setSelectedTopic] = useState<LayoutTopic | null>(null);
   const [isExploreOpen, setIsExploreOpen] = useState(false);
 
@@ -445,7 +447,7 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
       >
         <div
           className="min-w-[1280px] max-w-[1280px] mx-auto py-8 px-4 relative flex flex-col items-center"
-          style={{ height: `${layout.totalHeight}px`, zoom: 1.15 }}
+          style={{ height: `${layout.totalHeight}px`, zoom: zoomScale }}
         >
           {showExploreButton && (
             <button
@@ -521,7 +523,7 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
                 <path
                   key={br.id}
                   d={d}
-                  stroke={br.isCompleted ? "#10B981" : "#0047FF"}
+                  stroke={br.isCompleted ? "#000000" : "#64748B"}
                   strokeWidth="2.5"
                   strokeDasharray="4 4"
                   fill="none"
@@ -530,14 +532,71 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
             })}
           </svg>
 
-          {/* Clean Document Title Header */}
+          {/* Clean Document Title Header with Progress & Filter */}
           <div
             ref={headerRef}
-            className="w-[680px] flex flex-col items-center text-center select-none pt-2 pb-3"
+            className="w-[680px] flex flex-col items-center text-center select-none pt-2 pb-3 gap-2.5"
           >
             <h1 className="text-xl md:text-2xl font-bold text-slate-900 tracking-tight font-sans leading-snug break-words max-w-[620px]">
               {docTitle}
             </h1>
+
+            {graph.totalChapters > 0 && (
+              <div className="flex flex-col items-center gap-1.5 w-full max-w-[340px]">
+                <div className="flex items-center justify-between w-full text-[11px] text-neutral-500 font-mono tabular-nums">
+                  <span>
+                    {graph.totalCompleted} of {graph.totalChapters} completed
+                  </span>
+                  <span>{graph.progressPercent}%</span>
+                </div>
+                <div className="w-full h-1 bg-neutral-100 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-black rounded-full transition-all duration-300 ease-out"
+                    style={{ width: `${graph.progressPercent}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Filter pills */}
+            <div
+              role="tablist"
+              aria-label="Filter chapters by status"
+              className="flex items-center p-0.5 rounded-md bg-neutral-100/80 mt-0.5"
+            >
+              {(
+                [
+                  { id: "all", label: `All (${graph.totalChapters})` },
+                  {
+                    id: "todo",
+                    label: `To do (${graph.allNodes.filter((n) => (progress[n.id] || n.status) === "todo").length})`,
+                  },
+                  {
+                    id: "in_progress",
+                    label: `In progress (${graph.allNodes.filter((n) => (progress[n.id] || n.status) === "in_progress").length})`,
+                  },
+                  { id: "completed", label: `Done (${graph.totalCompleted})` },
+                ] as const
+              ).map(({ id, label }) => {
+                const active = filterStatus === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setFilterStatus(id)}
+                    className={`px-2 py-0.5 text-[11px] rounded transition-all duration-150 cursor-pointer ${
+                      active
+                        ? "bg-white text-black font-medium shadow-2xs"
+                        : "text-neutral-500 hover:text-black font-normal"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Spine Milestone Nodes */}
@@ -552,18 +611,14 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
                 height: `${m.height}px`,
               }}
             >
-              <div
-                className={`w-full h-full rounded-xl px-3.5 flex items-center justify-center border border-transparent relative cursor-default ${
-                  m.isCompleted ? "bg-[#10B981] text-white" : "bg-black text-white"
-                }`}
-              >
+              <div className="w-full h-full rounded-xl px-3.5 flex items-center justify-center border border-transparent relative cursor-default bg-black text-white">
                 <span className="font-bold text-[14px] tracking-tight text-center truncate">
                   {m.title}
                 </span>
 
                 {m.isCompleted && (
-                  <span className="absolute right-2.5 w-5 h-5 rounded-full bg-white text-[#10B981] flex items-center justify-center shadow-xs">
-                    <Check size={12} strokeWidth={3} />
+                  <span className="absolute right-2.5 w-5 h-5 rounded-full bg-white text-black flex items-center justify-center shadow-xs">
+                    <Check size={11} strokeWidth={3} />
                   </span>
                 )}
               </div>
@@ -572,6 +627,8 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
 
           {/* Topic Capsules */}
           {layout.topics.map((t) => {
+            const matchesFilter =
+              filterStatus === "all" || (progress[t.id] || t.status) === filterStatus;
             const imp = (t.importance ? String(t.importance) : "").toLowerCase();
             const isRecommended = imp === "recommended" || imp === "essential";
             const isAlternative =
@@ -590,23 +647,19 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
                 className="shrink-0 w-5 h-5 rounded-full flex items-center justify-center transition-transform active:scale-85 cursor-pointer"
               >
                 {t.status === "completed" ? (
-                  <span className="w-5 h-5 rounded-full bg-[#10B981] text-white flex items-center justify-center shadow-xs">
+                  <span className="w-5 h-5 rounded-full bg-black text-white flex items-center justify-center shadow-xs">
                     <Check size={11} strokeWidth={3} />
                   </span>
                 ) : t.status === "in_progress" ? (
                   <span className="w-5 h-5 rounded-full bg-black text-white flex items-center justify-center shadow-xs animate-pulse">
                     <span className="w-1.5 h-1.5 rounded-full bg-white" />
                   </span>
-                ) : isRecommended ? (
+                ) : isRecommended || isAlternative ? (
                   <span className="w-5 h-5 rounded-full bg-black text-white flex items-center justify-center shadow-xs hover:bg-neutral-800">
                     <Check size={11} strokeWidth={3} />
                   </span>
-                ) : isAlternative ? (
-                  <span className="w-5 h-5 rounded-full bg-[#10B981] text-white flex items-center justify-center shadow-xs hover:brightness-110">
-                    <Check size={11} strokeWidth={3} />
-                  </span>
                 ) : (
-                  <span className="w-5 h-5 rounded-full border-2 border-[#BEDBFF] bg-white hover:border-black" />
+                  <span className="w-5 h-5 rounded-full border-2 border-slate-300 bg-white hover:border-black" />
                 )}
               </button>
             );
@@ -614,7 +667,9 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
             return (
               <div
                 key={t.id}
-                className="absolute select-none z-10"
+                className={`absolute select-none z-10 transition-opacity duration-150 ${
+                  matchesFilter ? "opacity-100" : "opacity-25"
+                }`}
                 style={{
                   left: `${t.x}px`,
                   top: `${t.y}px`,
@@ -628,13 +683,13 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
                     setSelectedTopic(t);
                   }}
                   title={`p. ${t.startPage || 1} · Click for topic details`}
-                  className={`w-full h-full rounded-xl px-2.5 flex items-center border border-transparent cursor-pointer ${
+                  className={`w-full h-full rounded-xl px-2.5 flex items-center border border-transparent cursor-pointer transition-colors duration-150 ${
                     isSelected
-                      ? "bg-white text-[#0047FF] font-semibold"
+                      ? "bg-white text-black font-semibold ring-1 ring-black/10"
                       : t.status === "completed"
-                        ? "bg-[#F0FDF4] text-[#166534]"
+                        ? "bg-neutral-100 text-neutral-600"
                         : t.status === "in_progress"
-                          ? "bg-[#F0F5FF] text-[#0047FF] ring-1 ring-[#0047FF]/20"
+                          ? "bg-neutral-50 text-black ring-1 ring-black/10"
                           : "bg-white text-slate-800"
                   }`}
                 >
@@ -695,6 +750,49 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
             </div>
           ))}
         </div>
+      </div>
+
+      {/* Floating Zoom Control Pill */}
+      <div
+        className="fixed bottom-5 right-5 z-20 flex items-center gap-0.5 p-0.5 rounded-md bg-white/95 shadow-xs backdrop-blur-xs select-none"
+        role="group"
+        aria-label="Canvas zoom"
+      >
+        <button
+          type="button"
+          disabled={zoomScale <= 0.6}
+          onClick={(e) => {
+            e.stopPropagation();
+            setZoomScale((z) => Math.max(0.6, Number((z - 0.1).toFixed(1))));
+          }}
+          className="px-2 py-1 text-[11px] text-neutral-600 hover:text-black disabled:opacity-40 rounded transition-all duration-150 cursor-pointer font-mono"
+          aria-label="Zoom out"
+        >
+          −
+        </button>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setZoomScale(1.0);
+          }}
+          className="px-1.5 py-1 text-[11px] text-neutral-700 hover:text-black rounded transition-all duration-150 cursor-pointer font-mono tabular-nums"
+          aria-label="Reset zoom"
+        >
+          {Math.round(zoomScale * 100)}%
+        </button>
+        <button
+          type="button"
+          disabled={zoomScale >= 1.5}
+          onClick={(e) => {
+            e.stopPropagation();
+            setZoomScale((z) => Math.min(1.5, Number((z + 0.1).toFixed(1))));
+          }}
+          className="px-2 py-1 text-[11px] text-neutral-600 hover:text-black disabled:opacity-40 rounded transition-all duration-150 cursor-pointer font-mono"
+          aria-label="Zoom in"
+        >
+          +
+        </button>
       </div>
 
       {/* Sleek Floating Topic Inspector (Neat, Cool, Compact & Short) */}
@@ -771,7 +869,7 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
                   <div className="px-4 py-2 border-y border-slate-100 bg-slate-50/50">
                     <div className="flex items-center justify-between">
                       <span className="text-[11px] font-medium text-slate-500">Status</span>
-                      <div className="inline-flex items-center gap-1 p-1 rounded-full bg-slate-100/80 border border-slate-200/60 shadow-inner text-[11px]">
+                      <div className="inline-flex items-center gap-0.5 p-0.5 rounded-md bg-neutral-100 text-[11px]">
                         {(["todo", "in_progress", "completed"] as const).map((st) => {
                           const active =
                             (progress[selectedTopic.id] || selectedTopic.status) === st;
@@ -780,14 +878,10 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
                               key={st}
                               type="button"
                               onClick={() => handleUpdateStatus(selectedTopic.id, st)}
-                              className={`px-3 py-1 rounded-full text-[11px] font-medium transition-all cursor-pointer ${
+                              className={`px-2.5 py-0.5 rounded text-[11px] font-medium transition-all duration-150 cursor-pointer ${
                                 active
-                                  ? st === "completed"
-                                    ? "bg-[#10B981] text-white shadow-sm font-semibold"
-                                    : st === "in_progress"
-                                      ? "bg-black text-white shadow-sm font-semibold"
-                                      : "bg-white text-slate-900 shadow-sm font-semibold"
-                                  : "text-slate-500 hover:text-slate-900 hover:bg-white/60"
+                                  ? "bg-black text-white shadow-2xs font-semibold"
+                                  : "text-neutral-500 hover:text-black font-normal"
                               }`}
                             >
                               {st === "todo"

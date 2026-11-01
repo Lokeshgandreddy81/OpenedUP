@@ -1483,9 +1483,38 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                             <ArrowLeft size={16} strokeWidth={2} aria-hidden={true} />
                           </button>
                         )}
-                        <span className="shrink-0 text-[15px] font-semibold tracking-tight text-slate-900">
-                          Chapters
-                        </span>
+                        <div
+                          role="tablist"
+                          aria-label="View mode"
+                          className="flex items-center p-0.5 rounded-md bg-neutral-100/80"
+                        >
+                          <button
+                            type="button"
+                            role="tab"
+                            aria-selected={activeNavTab === "chapters"}
+                            onClick={() => setActiveNavTab("chapters")}
+                            className={`px-2 py-0.5 text-[12px] rounded transition-all duration-150 cursor-pointer ${
+                              activeNavTab === "chapters"
+                                ? "bg-white text-black font-medium shadow-2xs"
+                                : "text-neutral-500 hover:text-black font-normal"
+                            }`}
+                          >
+                            Chapters
+                          </button>
+                          <button
+                            type="button"
+                            role="tab"
+                            aria-selected={activeNavTab === "roadmap"}
+                            onClick={() => setActiveNavTab("roadmap")}
+                            className={`px-2 py-0.5 text-[12px] rounded transition-all duration-150 cursor-pointer ${
+                              activeNavTab === "roadmap"
+                                ? "bg-white text-black font-medium shadow-2xs"
+                                : "text-neutral-500 hover:text-black font-normal"
+                            }`}
+                          >
+                            Roadmap
+                          </button>
+                        </div>
                       </div>
                       <div className="flex shrink-0 items-center gap-0.5">
                         <button
