@@ -10,10 +10,10 @@ export function useFeatureIntroModal(featureKey: string) {
   const { user } = useChatAuth();
   const userId = user?.uid ?? null;
 
-  // Key is scoped per user account and versioned (v6: full-fidelity complete SARA wordmark logo).
+  // Key is scoped per user account and versioned so the refreshed intro branding is shown once.
   const storageKey = userId
-    ? `sara_${featureKey}_intro_v6_${userId}`
-    : `sara_${featureKey}_intro_v6`;
+    ? `sara_${featureKey}_intro_v7_${userId}`
+    : `sara_${featureKey}_intro_v7`;
 
   const [isOpen, setIsOpen] = useState<boolean>(() => {
     try {
