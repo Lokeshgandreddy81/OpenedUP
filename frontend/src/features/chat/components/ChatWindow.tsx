@@ -30,7 +30,7 @@ function getSelectableChatModel(model?: AiModelId): AiModelId {
 
 const GhostIcon: React.FC<{ size?: number; className?: string }> = ({
   size = 18,
-  className = "text-slate-700",
+  className = "text-neutral-700",
 }) => (
   <svg
     width={size}
@@ -1123,7 +1123,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Chat"
-      className="fixed inset-0 z-50 bg-white flex font-sans select-none overflow-hidden text-slate-900 animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 bg-white flex font-sans select-none overflow-hidden text-neutral-900 animate-in fade-in duration-150"
     >
       {/* Left history and navigation drawer */}
       <ChatSidebar
@@ -1196,7 +1196,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           type="button"
           onClick={() => setIsSidebarOpen(false)}
           aria-label="Close navigation"
-          className="absolute inset-0 z-30 bg-slate-950/20 backdrop-blur-[1px] sm:hidden"
+          className="absolute inset-0 z-30 bg-neutral-950/20 backdrop-blur-[1px] sm:hidden"
         />
       )}
 
@@ -1210,12 +1210,12 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             {/* Left: Brand Title + Conversation Breadcrumb */}
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="font-semibold text-[14px] tracking-tight text-slate-900 shrink-0">
+                <span className="font-semibold text-[13px] tracking-tight text-neutral-950 shrink-0">
                   Sara
                 </span>
-                <span className="text-slate-300 text-[13px] select-none">/</span>
+                <span className="text-neutral-300 text-[12px] select-none">/</span>
                 <p
-                  className="truncate text-[13px] font-medium text-slate-600 max-w-[160px] sm:max-w-[280px] md:max-w-[400px]"
+                  className="truncate text-[12px] font-medium text-neutral-600 max-w-[160px] sm:max-w-[280px] md:max-w-[400px]"
                   title={
                     isTemporaryChat ? "Temporary chat" : activeConversation?.title || "New chat"
                   }
@@ -1242,15 +1242,15 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     : "Turn on temporary chat (history not saved)"
                 }
                 aria-label="Temporary chat"
-                className={`h-8 px-2 sm:px-2.5 rounded-lg flex items-center gap-1.5 text-[12px] font-medium transition-all duration-150 cursor-pointer ${
+                className={`h-8 px-2 sm:px-2.5 rounded-lg flex items-center gap-1.5 text-[12px] font-medium transition-all duration-150 cursor-pointer border-0 ${
                   isTemporaryChat
-                    ? "bg-slate-900 text-white hover:bg-slate-800 shadow-xs ring-1 ring-slate-950"
-                    : "text-slate-600 hover:text-slate-950 hover:bg-slate-100"
+                    ? "bg-neutral-900 text-white hover:bg-neutral-800 shadow-xs"
+                    : "text-neutral-600 hover:text-neutral-950 hover:bg-neutral-100"
                 }`}
               >
                 <GhostIcon
                   size={16}
-                  className={isTemporaryChat ? "text-white" : "text-slate-600"}
+                  className={isTemporaryChat ? "text-white" : "text-neutral-600"}
                 />
                 <span className="hidden md:inline">
                   {isTemporaryChat ? "Temporary On" : "Temporary"}
@@ -1265,23 +1265,23 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 {/* Hero Heading */}
                 {isTemporaryChat ? (
                   <div className="mb-8 text-center">
-                    <div className="w-12 h-12 rounded-full bg-slate-900 text-white flex items-center justify-center mx-auto mb-4 shadow-xs">
+                    <div className="w-12 h-12 rounded-full bg-neutral-900 text-white flex items-center justify-center mx-auto mb-4 shadow-xs">
                       <GhostIcon size={22} className="text-white" />
                     </div>
-                    <h2 className="font-serif text-[32px] md:text-[38px] font-normal tracking-tight text-slate-900 leading-tight">
+                    <h2 className="font-serif text-[32px] md:text-[38px] font-normal tracking-tight text-neutral-950 leading-tight">
                       Temporary Chat
                     </h2>
-                    <p className="mt-3 text-[15px] leading-6 text-slate-500 max-w-md mx-auto">
+                    <p className="mt-3 text-[14px] leading-6 text-neutral-500 max-w-md mx-auto">
                       Chats in this mode won&apos;t be saved in your history, won&apos;t use
                       memories, and disappear when you leave.
                     </p>
                   </div>
                 ) : (
                   <div className="mb-8 text-center">
-                    <h2 className="font-serif text-[34px] md:text-[42px] font-normal tracking-[-0.035em] text-slate-950 leading-[1.12]">
+                    <h2 className="font-serif text-[34px] md:text-[42px] font-normal tracking-[-0.035em] text-neutral-950 leading-[1.12]">
                       What can I help with?
                     </h2>
-                    <p className="mt-3 text-[15px] leading-6 text-slate-500">
+                    <p className="mt-3 text-[14px] leading-6 text-neutral-500">
                       Ask a question or drop in a file to get started.
                     </p>
                   </div>
@@ -1410,7 +1410,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               {artifactActionError && (
                 <p
                   role="alert"
-                  className="mx-auto mb-3 w-[min(800px,calc(100%-2.5rem))] rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+                  className="mx-auto mb-3 w-[min(800px,calc(100%-2.5rem))] rounded-xl border-0 bg-neutral-100 px-4 py-3 text-xs font-medium text-neutral-900"
                 >
                   {artifactActionError}
                 </p>
@@ -1418,7 +1418,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               {retryActionError && (
                 <p
                   role="alert"
-                  className="mx-auto mb-3 w-[min(800px,calc(100%-2.5rem))] rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+                  className="mx-auto mb-3 w-[min(800px,calc(100%-2.5rem))] rounded-xl border-0 bg-neutral-100 px-4 py-3 text-xs font-medium text-neutral-900"
                 >
                   {retryActionError}
                 </p>

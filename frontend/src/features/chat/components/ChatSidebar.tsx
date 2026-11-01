@@ -22,7 +22,7 @@ import { useChatAuth } from "../../../app/auth/useChatAuth";
 
 const ProjectsIcon: React.FC<{ size?: number; className?: string }> = ({
   size = 14,
-  className = "text-slate-500 shrink-0",
+  className = "text-neutral-500 shrink-0",
 }) => (
   <svg
     width={size}
@@ -161,14 +161,14 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
 
   if (!isOpen) {
     return (
-      <div className="hidden sm:flex h-full w-11 shrink-0 flex-col items-center gap-2 border-r border-slate-200/80 bg-white py-3 select-none">
+      <div className="hidden sm:flex h-full w-11 shrink-0 flex-col items-center gap-2 border-0 bg-white py-3 select-none">
         {/* Sidebar toggle — always visible, works in every feature */}
         <button
           type="button"
           onClick={onToggleOpen}
           title="Open sidebar"
           aria-label="Open sidebar"
-          className="w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
+          className="w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
         >
           <PanelLeft size={16} strokeWidth={1.75} />
         </button>
@@ -180,7 +180,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
           }}
           title="New chat"
           aria-label="New chat"
-          className="w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
+          className="w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
         >
           <SquarePen size={16} strokeWidth={1.75} />
         </button>
@@ -189,10 +189,10 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
           onClick={onOpenScheduledTasks}
           title="Scheduled tasks"
           aria-label="Scheduled tasks"
-          className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
+          className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
             activeView === "scheduled"
-              ? "bg-[#ECECF1] text-slate-950 font-medium"
-              : "text-slate-500 hover:text-slate-900 hover:bg-slate-100"
+              ? "bg-neutral-100 text-neutral-950 font-medium"
+              : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
           }`}
         >
           <Clock size={16} strokeWidth={1.75} />
@@ -202,10 +202,10 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
           onClick={() => onSelectView?.("projects")}
           title="Projects"
           aria-label="Projects"
-          className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
+          className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
             activeView === "projects"
-              ? "bg-[#ECECF1] text-slate-950 font-medium"
-              : "text-slate-500 hover:text-slate-900 hover:bg-slate-100"
+              ? "bg-neutral-100 text-neutral-950 font-medium"
+              : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
           }`}
         >
           <ProjectsIcon size={16} />
@@ -215,10 +215,10 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
           onClick={() => onSelectView?.("artifacts")}
           title="Artifacts"
           aria-label="Artifacts"
-          className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
+          className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
             activeView === "artifacts"
-              ? "bg-[#ECECF1] text-slate-950 font-medium"
-              : "text-slate-500 hover:text-slate-900 hover:bg-slate-100"
+              ? "bg-neutral-100 text-neutral-950 font-medium"
+              : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
           }`}
         >
           <Shapes size={16} strokeWidth={1.75} />
@@ -228,10 +228,10 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
           onClick={() => onSelectView?.("customize")}
           title="Customize"
           aria-label="Customize"
-          className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
+          className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
             activeView === "customize"
-              ? "bg-[#ECECF1] text-slate-950 font-medium"
-              : "text-slate-500 hover:text-slate-900 hover:bg-slate-100"
+              ? "bg-neutral-100 text-neutral-950 font-medium"
+              : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
           }`}
         >
           <Briefcase size={16} strokeWidth={1.75} />
@@ -241,10 +241,10 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
           onClick={() => onSelectView?.("benchmarks")}
           title="Benchmarks"
           aria-label="Benchmarks"
-          className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
+          className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
             activeView === "benchmarks"
-              ? "bg-[#ECECF1] text-slate-950 font-medium"
-              : "text-slate-500 hover:text-slate-900 hover:bg-slate-100"
+              ? "bg-neutral-100 text-neutral-950 font-medium"
+              : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
           }`}
         >
           <BarChart3 size={16} strokeWidth={1.75} />
@@ -254,10 +254,10 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
           onClick={() => onSelectView?.("chapters")}
           title="Chapters"
           aria-label="Chapters"
-          className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
+          className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
             activeView === "chapters"
-              ? "bg-[#ECECF1] text-slate-950 font-medium"
-              : "text-slate-500 hover:text-slate-900 hover:bg-slate-100"
+              ? "bg-neutral-100 text-neutral-950 font-medium"
+              : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
           }`}
         >
           <BookOpen size={16} strokeWidth={1.75} />
@@ -267,10 +267,10 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
           onClick={() => onSelectView?.("roadmaps")}
           title="Roadmaps"
           aria-label="Roadmaps"
-          className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
+          className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
             activeView === "roadmaps"
-              ? "bg-[#ECECF1] text-slate-950 font-medium"
-              : "text-slate-500 hover:text-slate-900 hover:bg-slate-100"
+              ? "bg-neutral-100 text-neutral-950 font-medium"
+              : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
           }`}
         >
           <GitFork size={16} strokeWidth={1.75} />
@@ -283,7 +283,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             onClick={onToggleOpen}
             title={`${accountLabel} · Free plan`}
             aria-label={`${accountLabel} (Free plan)`}
-            className="w-8 h-8 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-[12px] font-medium hover:ring-2 hover:ring-slate-300 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
+            className="w-8 h-8 rounded-full bg-neutral-200 text-neutral-700 flex items-center justify-center text-[12px] font-medium hover:ring-2 hover:ring-neutral-300 transition-all cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
           >
             {accountInitial}
           </button>
@@ -298,16 +298,16 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
     <aside
       ref={sidebarRef}
       aria-label="Chat history"
-      className="absolute inset-y-0 left-0 z-40 flex h-full w-[min(84vw,280px)] shrink-0 flex-col border-r border-slate-200/80 bg-white py-3 select-none shadow-[12px_0_36px_-28px_rgba(15,23,42,0.36)] transition-all duration-150 sm:static sm:w-56 sm:shadow-none md:w-60"
+      className="absolute inset-y-0 left-0 z-40 flex h-full w-[min(84vw,280px)] shrink-0 flex-col border-0 bg-white py-3 select-none shadow-[12px_0_36px_-28px_rgba(0,0,0,0.12)] transition-all duration-150 sm:static sm:w-56 sm:shadow-none md:w-60"
     >
       {/* Top action row: Back navigation + Collapse sidebar */}
-      <div className="flex items-center justify-between px-3 pb-3 mb-1 border-b border-slate-100">
+      <div className="flex items-center justify-between px-3 pb-3 mb-1 border-b border-neutral-100">
         <button
           type="button"
           onClick={onBack}
           title="Go back"
           aria-label="Go back"
-          className="flex items-center gap-1.5 text-[14px] text-slate-900 hover:text-black px-2.5 py-1.5 sm:px-2 sm:py-1 rounded-md hover:bg-slate-100 transition-colors cursor-pointer font-bold min-h-[36px] sm:min-h-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
+          className="flex items-center gap-1.5 text-[13px] text-neutral-900 hover:text-black px-2.5 py-1.5 sm:px-2 sm:py-1 rounded-md hover:bg-neutral-100 transition-colors cursor-pointer font-bold min-h-[36px] sm:min-h-0 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
         >
           <ArrowLeft size={18} strokeWidth={2} />
           <span>Back</span>
@@ -318,7 +318,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
           onClick={onToggleOpen}
           title="Collapse sidebar"
           aria-label="Collapse sidebar"
-          className="w-9 h-9 sm:w-7 sm:h-7 rounded-md flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer min-h-[36px] min-w-[36px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
+          className="w-9 h-9 sm:w-7 sm:h-7 rounded-md flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0 min-h-[36px] min-w-[36px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
         >
           <PanelLeft size={16} strokeWidth={1.75} />
         </button>
@@ -329,13 +329,13 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
         <button
           type="button"
           onClick={onOpenScheduledTasks}
-          className={`w-full flex items-center gap-2.5 px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg text-[14px] transition-colors cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
+          className={`w-full flex items-center gap-2.5 px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg text-[13px] transition-colors cursor-pointer border-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
             activeView === "scheduled"
-              ? "bg-slate-100 text-slate-950 font-extrabold"
-              : "text-slate-900 hover:text-slate-950 hover:bg-slate-100/70 font-bold"
+              ? "bg-neutral-100 text-neutral-950 font-bold"
+              : "text-neutral-900 hover:text-neutral-950 hover:bg-neutral-100/70 font-medium"
           }`}
         >
-          <Clock size={15} strokeWidth={2} className="text-slate-600 shrink-0" />
+          <Clock size={15} strokeWidth={2} className="text-neutral-600 shrink-0" />
           <span className="truncate">Scheduled tasks</span>
         </button>
 
@@ -345,100 +345,100 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             onSelectView?.("chat");
             onNewChat();
           }}
-          className="w-full flex items-center gap-2.5 px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg text-[14px] font-bold text-slate-900 hover:text-slate-950 hover:bg-slate-100/70 transition-colors cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
+          className="w-full flex items-center gap-2.5 px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg text-[13px] font-bold text-neutral-900 hover:text-neutral-950 hover:bg-neutral-100/70 transition-colors cursor-pointer border-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
         >
-          <SquarePen size={15} strokeWidth={2} className="text-slate-600 shrink-0" />
+          <SquarePen size={15} strokeWidth={2} className="text-neutral-600 shrink-0" />
           <span>New chat</span>
         </button>
 
         <button
           type="button"
           onClick={() => onSelectView?.("projects")}
-          className={`w-full flex items-center gap-2.5 px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg text-[14px] transition-colors cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
+          className={`w-full flex items-center gap-2.5 px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg text-[13px] transition-colors cursor-pointer border-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
             activeView === "projects"
-              ? "bg-slate-100 text-slate-950 font-extrabold"
-              : "text-slate-900 hover:text-slate-950 hover:bg-slate-100/70 font-bold"
+              ? "bg-neutral-100 text-neutral-950 font-bold"
+              : "text-neutral-900 hover:text-neutral-950 hover:bg-neutral-100/70 font-medium"
           }`}
         >
-          <ProjectsIcon size={15} className="text-slate-600 shrink-0" />
+          <ProjectsIcon size={15} className="text-neutral-600 shrink-0" />
           <span>Projects</span>
         </button>
 
         <button
           type="button"
           onClick={() => onSelectView?.("artifacts")}
-          className={`w-full flex items-center gap-2.5 px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg text-[14px] transition-colors cursor-pointer text-left ${
+          className={`w-full flex items-center gap-2.5 px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg text-[13px] transition-colors cursor-pointer border-0 text-left ${
             activeView === "artifacts"
-              ? "bg-slate-100 text-slate-950 font-extrabold"
-              : "text-slate-900 hover:text-slate-950 hover:bg-slate-100/70 font-bold"
+              ? "bg-neutral-100 text-neutral-950 font-bold"
+              : "text-neutral-900 hover:text-neutral-950 hover:bg-neutral-100/70 font-medium"
           }`}
         >
-          <Shapes size={15} strokeWidth={2} className="text-slate-600 shrink-0" />
+          <Shapes size={15} strokeWidth={2} className="text-neutral-600 shrink-0" />
           <span>Artifacts</span>
         </button>
 
         <button
           type="button"
           onClick={() => onSelectView?.("customize")}
-          className={`w-full flex items-center gap-2.5 px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg text-[14px] transition-colors cursor-pointer text-left ${
+          className={`w-full flex items-center gap-2.5 px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg text-[13px] transition-colors cursor-pointer border-0 text-left ${
             activeView === "customize"
-              ? "bg-slate-100 text-slate-950 font-extrabold"
-              : "text-slate-900 hover:text-slate-950 hover:bg-slate-100/70 font-bold"
+              ? "bg-neutral-100 text-neutral-950 font-bold"
+              : "text-neutral-900 hover:text-neutral-950 hover:bg-neutral-100/70 font-medium"
           }`}
         >
-          <Briefcase size={15} strokeWidth={2} className="text-slate-600 shrink-0" />
+          <Briefcase size={15} strokeWidth={2} className="text-neutral-600 shrink-0" />
           <span>Customize</span>
         </button>
 
         <button
           type="button"
           onClick={() => onSelectView?.("benchmarks")}
-          className={`w-full flex items-center gap-2.5 px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg text-[14px] transition-colors cursor-pointer text-left ${
+          className={`w-full flex items-center gap-2.5 px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg text-[13px] transition-colors cursor-pointer border-0 text-left ${
             activeView === "benchmarks"
-              ? "bg-slate-100 text-slate-950 font-extrabold"
-              : "text-slate-900 hover:text-slate-950 hover:bg-slate-100/70 font-bold"
+              ? "bg-neutral-100 text-neutral-950 font-bold"
+              : "text-neutral-900 hover:text-neutral-950 hover:bg-neutral-100/70 font-medium"
           }`}
         >
-          <BarChart3 size={15} strokeWidth={2} className="text-slate-600 shrink-0" />
+          <BarChart3 size={15} strokeWidth={2} className="text-neutral-600 shrink-0" />
           <span>Benchmarks</span>
         </button>
 
         <button
           type="button"
           onClick={() => onSelectView?.("chapters")}
-          className={`w-full flex items-center gap-2.5 px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg text-[14px] transition-colors cursor-pointer text-left ${
+          className={`w-full flex items-center gap-2.5 px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg text-[13px] transition-colors cursor-pointer border-0 text-left ${
             activeView === "chapters"
-              ? "bg-slate-100 text-slate-950 font-extrabold"
-              : "text-slate-900 hover:text-slate-950 hover:bg-slate-100/70 font-bold"
+              ? "bg-neutral-100 text-neutral-950 font-bold"
+              : "text-neutral-900 hover:text-neutral-950 hover:bg-neutral-100/70 font-medium"
           }`}
         >
-          <BookOpen size={15} strokeWidth={2} className="text-slate-600 shrink-0" />
+          <BookOpen size={15} strokeWidth={2} className="text-neutral-600 shrink-0" />
           <span>Chapters</span>
         </button>
 
         <button
           type="button"
           onClick={() => onSelectView?.("roadmaps")}
-          className={`w-full flex items-center gap-2.5 px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg text-[14px] transition-colors cursor-pointer text-left ${
+          className={`w-full flex items-center gap-2.5 px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg text-[13px] transition-colors cursor-pointer border-0 text-left ${
             activeView === "roadmaps"
-              ? "bg-slate-100 text-slate-950 font-extrabold"
-              : "text-slate-900 hover:text-slate-950 hover:bg-slate-100/70 font-bold"
+              ? "bg-neutral-100 text-neutral-950 font-bold"
+              : "text-neutral-900 hover:text-neutral-950 hover:bg-neutral-100/70 font-medium"
           }`}
         >
-          <GitFork size={15} strokeWidth={2} className="text-slate-600 shrink-0" />
+          <GitFork size={15} strokeWidth={2} className="text-neutral-600 shrink-0" />
           <span>Roadmaps</span>
         </button>
       </div>
 
       {/* Recents section */}
-      <div className="mt-1 flex-1 min-h-0 flex flex-col overflow-y-auto border-t border-slate-100 px-2 pt-2 pb-3 no-native-scrollbar no-scrollbar">
-        <div className="px-2.5 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.08em] text-slate-800 select-none">
+      <div className="mt-1 flex-1 min-h-0 flex flex-col overflow-y-auto border-t border-neutral-100 px-2 pt-2 pb-3 no-native-scrollbar no-scrollbar">
+        <div className="px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-400 select-none">
           Recents
         </div>
 
         <div className="flex flex-col gap-0.5 mt-0.5">
           {conversations.filter((c) => !c.isArchived).length === 0 ? (
-            <div className="px-2.5 py-4 text-[13px] text-slate-700 font-semibold select-none">
+            <div className="px-2.5 py-4 text-[12px] text-neutral-500 font-medium select-none">
               No recent chats
             </div>
           ) : (
@@ -457,10 +457,10 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                     key={conv.id}
                     role="group"
                     aria-label={`Conversation: ${conv.title}`}
-                    className={`group relative flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[14px] transition-colors select-none ${
+                    className={`group relative flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[13px] transition-colors select-none ${
                       isActive
-                        ? "bg-slate-100 text-slate-950 font-extrabold"
-                        : "text-slate-800 hover:text-slate-950 hover:bg-slate-50 font-semibold"
+                        ? "bg-neutral-100 text-neutral-950 font-semibold"
+                        : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-50 font-normal"
                     }`}
                   >
                     <div className="flex items-center gap-2 min-w-0 flex-1 pr-1">
@@ -486,7 +486,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                             }
                             setEditingId(null);
                           }}
-                          className="w-full bg-white border border-slate-300 rounded px-1.5 py-0.5 text-[13px] text-slate-900 outline-none"
+                          className="w-full bg-white border-0 ring-1 ring-neutral-300 rounded px-1.5 py-0.5 text-[12px] text-neutral-900 outline-none"
                         />
                       ) : (
                         <button
@@ -496,7 +496,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                             onSelectConversation(conv.id);
                           }}
                           aria-current={isActive ? "true" : undefined}
-                          className="min-w-0 flex-1 truncate rounded-sm text-left text-[14px] outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-1"
+                          className="min-w-0 flex-1 truncate rounded-sm text-left text-[13px] outline-none border-0 focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-1"
                         >
                           {conv.title}
                         </button>
@@ -505,20 +505,20 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
 
                     <div className="shrink-0 flex items-center gap-1">
                       {conv.isLoading && (
-                        <Loader2 size={12} className="animate-spin text-slate-400 shrink-0" />
+                        <Loader2 size={12} className="animate-spin text-neutral-400 shrink-0" />
                       )}
 
                       {conv.hasDot && (
-                        <span className="w-1.5 h-1.5 rounded-full bg-amber-600 shrink-0" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-neutral-900 shrink-0" />
                       )}
 
                       {conv.badge && (
-                        <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-amber-100/90 text-amber-800 shrink-0">
+                        <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-neutral-100 text-neutral-700 shrink-0">
                           {conv.badge}
                         </span>
                       )}
 
-                      {/* Three dots (...) and Pin actions (matching Image 1) */}
+                      {/* Three dots (...) and Pin actions */}
                       <div
                         className={`flex items-center gap-0.5 ${
                           isActive || isMenuOpen || conv.isPinned
@@ -553,7 +553,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                           }}
                           title="More options"
                           aria-label="More options"
-                          className="w-7 h-7 sm:w-6 sm:h-6 rounded-md flex items-center justify-center text-slate-400 hover:text-slate-800 hover:bg-slate-200/60 transition-colors cursor-pointer"
+                          className="w-7 h-7 sm:w-6 sm:h-6 rounded-md flex items-center justify-center text-neutral-400 hover:text-neutral-800 hover:bg-neutral-200/60 transition-colors cursor-pointer border-0"
                         >
                           <MoreHorizontal size={14} />
                         </button>
@@ -567,16 +567,16 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                           }}
                           title={conv.isPinned ? "Unpin chat" : "Pin chat"}
                           aria-label={conv.isPinned ? "Unpin chat" : "Pin chat"}
-                          className={`w-7 h-7 sm:w-6 sm:h-6 rounded-md flex items-center justify-center transition-colors cursor-pointer ${
+                          className={`w-7 h-7 sm:w-6 sm:h-6 rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 ${
                             conv.isPinned
-                              ? "text-slate-900 bg-slate-200/70"
-                              : "text-slate-400 hover:text-slate-800 hover:bg-slate-200/60"
+                              ? "text-neutral-900 bg-neutral-200/70"
+                              : "text-neutral-400 hover:text-neutral-800 hover:bg-neutral-200/60"
                           }`}
                         >
                           <Pin
                             size={14}
                             strokeWidth={1.75}
-                            className={conv.isPinned ? "fill-slate-900" : ""}
+                            className={conv.isPinned ? "fill-neutral-900" : ""}
                           />
                         </button>
                       </div>
@@ -591,7 +591,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
       {/* Account identity */}
       <div
         ref={accountMenuRef}
-        className="relative mt-auto min-w-0 border-t border-slate-200/80 px-2 pt-2 pb-1 select-none"
+        className="relative mt-auto min-w-0 border-t border-neutral-100 px-2 pt-2 pb-1 select-none"
       >
         <div className="flex min-w-0 items-center gap-1">
           <button
@@ -600,17 +600,17 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             aria-haspopup="menu"
             aria-expanded={accountMenuOpen}
             aria-label={`Account menu for ${accountLabel}`}
-            className={`flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 py-1.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${
-              activeView === "archived" ? "bg-slate-100/80" : "hover:bg-slate-100/80"
+            className={`flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 py-1.5 text-left transition-colors border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+              activeView === "archived" ? "bg-neutral-100/80" : "hover:bg-neutral-100/80"
             }`}
           >
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-200 text-[11px] font-semibold text-slate-800">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-neutral-200 text-[11px] font-semibold text-neutral-800">
               {accountInitial}
             </span>
-            <span className="flex min-w-0 items-center gap-1.5 text-[14px]">
-              <span className="truncate font-extrabold text-slate-950">{accountLabel}</span>
-              <span className="text-slate-500 font-medium">·</span>
-              <span className="shrink-0 text-slate-800 font-semibold">Free</span>
+            <span className="flex min-w-0 items-center gap-1.5 text-[13px]">
+              <span className="truncate font-bold text-neutral-950">{accountLabel}</span>
+              <span className="text-neutral-400 font-medium">·</span>
+              <span className="shrink-0 text-neutral-600 font-medium">Free</span>
             </span>
           </button>
           {user && (
@@ -619,7 +619,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
               onClick={() => void signOut()}
               title="Sign out"
               aria-label="Sign out"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-900 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
             >
               <LogOut size={15} />
             </button>
@@ -629,13 +629,13 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
           <div
             role="menu"
             aria-label="Account menu"
-            className="absolute bottom-full left-2 right-2 z-50 mb-2 overflow-hidden rounded-xl border border-slate-200/90 bg-white p-1.5 text-[13px] text-slate-700 shadow-xl animate-in fade-in zoom-in-95 duration-100"
+            className="absolute bottom-full left-2 right-2 z-50 mb-2 overflow-hidden rounded-xl border-0 bg-white p-1.5 text-[12px] text-neutral-700 shadow-xl ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-100"
           >
             <div className="px-2.5 py-2">
-              <p className="truncate text-[13px] font-semibold text-slate-900">{accountLabel}</p>
-              <p className="mt-0.5 text-[11px] text-slate-500">Your account</p>
+              <p className="truncate text-[13px] font-semibold text-neutral-900">{accountLabel}</p>
+              <p className="mt-0.5 text-[11px] text-neutral-500">Your account</p>
             </div>
-            <div className="my-1 border-t border-slate-100" />
+            <div className="my-1 border-t border-neutral-100" />
             <button
               type="button"
               role="menuitem"
@@ -643,12 +643,12 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                 setAccountMenuOpen(false);
                 onSelectView?.("archived");
               }}
-              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left font-medium text-neutral-700 transition-colors border-0 hover:bg-neutral-50 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
             >
-              <Archive size={15} strokeWidth={1.8} className="shrink-0 text-slate-500" />
+              <Archive size={15} strokeWidth={1.8} className="shrink-0 text-neutral-500" />
               <span className="flex-1">Archive</span>
               {archivedCount > 0 && (
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] tabular-nums text-slate-500">
+                <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] tabular-nums text-neutral-500">
                   {archivedCount}
                 </span>
               )}
@@ -667,7 +667,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             top: `${menuPosition.top}px`,
             left: `${menuPosition.left}px`,
           }}
-          className="w-48 rounded-2xl bg-white border border-slate-200/90 shadow-2xl py-1.5 z-50 text-[13px] animate-in fade-in zoom-in-95 duration-100 select-none text-slate-700"
+          className="w-48 rounded-2xl bg-white border-0 shadow-2xl ring-1 ring-black/5 py-1.5 z-50 text-[12px] animate-in fade-in zoom-in-95 duration-100 select-none text-neutral-700"
         >
           {/* Rename */}
           <button
@@ -678,9 +678,9 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
               setMenuOpenId(null);
               setMenuPosition(null);
             }}
-            className="w-full text-left px-3 py-1.5 flex items-center gap-2.5 hover:bg-slate-50 transition-colors cursor-pointer"
+            className="w-full text-left px-3 py-1.5 flex items-center gap-2.5 hover:bg-neutral-50 transition-colors cursor-pointer border-0"
           >
-            <Pencil size={14} strokeWidth={1.75} className="text-slate-600 shrink-0" />
+            <Pencil size={14} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
             <span>Rename</span>
           </button>
 
@@ -692,13 +692,13 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
               setMenuOpenId(null);
               setMenuPosition(null);
             }}
-            className="w-full text-left px-3 py-1.5 flex items-center gap-2.5 hover:bg-slate-50 transition-colors cursor-pointer"
+            className="w-full text-left px-3 py-1.5 flex items-center gap-2.5 hover:bg-neutral-50 transition-colors cursor-pointer border-0"
           >
-            <Pin size={14} strokeWidth={1.75} className="text-slate-600 shrink-0" />
+            <Pin size={14} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
             <span>{menuConv.isPinned ? "Unpin" : "Pin"}</span>
           </button>
 
-          <div className="my-1 border-t border-slate-100" />
+          <div className="my-1 border-t border-neutral-100" />
 
           {/* Archive */}
           <button
@@ -708,9 +708,9 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
               setMenuOpenId(null);
               setMenuPosition(null);
             }}
-            className="w-full text-left px-3 py-1.5 flex items-center gap-2.5 hover:bg-slate-50 transition-colors cursor-pointer"
+            className="w-full text-left px-3 py-1.5 flex items-center gap-2.5 hover:bg-neutral-50 transition-colors cursor-pointer border-0"
           >
-            <Archive size={14} strokeWidth={1.75} className="text-slate-600 shrink-0" />
+            <Archive size={14} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
             <span>Archive</span>
           </button>
 
@@ -722,9 +722,9 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
               setMenuOpenId(null);
               setMenuPosition(null);
             }}
-            className="w-full text-left px-3 py-1.5 flex items-center gap-2.5 hover:bg-rose-50/80 text-rose-600 transition-colors cursor-pointer"
+            className="w-full text-left px-3 py-1.5 flex items-center gap-2.5 hover:bg-neutral-100 text-neutral-900 transition-colors cursor-pointer border-0"
           >
-            <Trash2 size={14} strokeWidth={1.75} className="text-rose-600 shrink-0" />
+            <Trash2 size={14} strokeWidth={1.75} className="text-neutral-900 shrink-0" />
             <span>Delete</span>
           </button>
         </div>

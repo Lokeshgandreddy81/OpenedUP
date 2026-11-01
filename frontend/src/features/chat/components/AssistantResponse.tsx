@@ -249,14 +249,14 @@ const AssistantCodeBlock = React.memo(function AssistantCodeBlock({
             onClick={copyCode}
             aria-label={copied ? "Code copied to clipboard" : "Copy code"}
             title={copied ? "Copied!" : "Copy code"}
-            className={`assistant-code-copy ${copied ? "!text-emerald-600 bg-emerald-50/80" : ""}`}
+            className={`assistant-code-copy border-0 ${copied ? "!text-neutral-900 bg-neutral-200/80 font-medium" : ""}`}
           >
             {copied ? (
-              <Check size={14} aria-hidden="true" strokeWidth={1.75} className="text-emerald-600" />
+              <Check size={14} aria-hidden="true" strokeWidth={2} className="text-neutral-900" />
             ) : (
               <Copy size={14} aria-hidden="true" strokeWidth={1.75} />
             )}
-            <span className={copied ? "text-emerald-700 font-medium" : ""}>
+            <span className={copied ? "text-neutral-900 font-medium" : ""}>
               {copied ? "Copied" : "Copy code"}
             </span>
           </button>

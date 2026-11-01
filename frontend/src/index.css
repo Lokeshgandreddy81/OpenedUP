@@ -1088,10 +1088,11 @@ select:focus-visible,
   color: #737b87;
 }
 .assistant-markdown a {
-  color: #2858bc;
+  color: #171717;
   text-decoration: underline;
-  text-decoration-color: #a9badc;
+  text-decoration-color: #a3a3a3;
   text-underline-offset: 3px;
+  font-weight: 500;
 }
 .assistant-markdown a:hover {
   text-decoration-color: currentColor;
@@ -1099,8 +1100,8 @@ select:focus-visible,
 .assistant-markdown :not(pre) > code {
   padding: 0.15rem 0.38rem;
   border-radius: 0.4rem;
-  background: #f1f2f4;
-  color: #343b46;
+  background: #f5f5f5;
+  color: #171717;
   font-size: 0.88em;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
@@ -1109,10 +1110,10 @@ select:focus-visible,
   min-width: 0;
   margin: 0.9rem 0 1.2rem;
   overflow: hidden;
-  border: 1px solid #e4e7eb;
-  border-radius: 0.85rem;
-  background: #fff;
-  box-shadow: 0 1px 2px rgb(15 23 42 / 3%);
+  border: 0;
+  border-radius: 1rem;
+  background: #f5f5f5;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 2%);
 }
 .assistant-code-toolbar {
   display: flex;
@@ -1121,11 +1122,11 @@ select:focus-visible,
   justify-content: space-between;
   gap: 1rem;
   padding: 0.45rem 0.8rem 0.45rem 1rem;
-  border-bottom: 1px solid #eceef1;
-  background: #fafafa;
+  border-bottom: 1px solid #e5e5e5;
+  background: #f5f5f5;
 }
 .assistant-code-language {
-  color: #697384;
+  color: #737373;
   font:
     500 11px/1.4 "Figtree",
     "DM Sans",
@@ -1143,7 +1144,7 @@ select:focus-visible,
   border-radius: 0.45rem;
   padding: 0.35rem 0.65rem;
   background: transparent;
-  color: #687386;
+  color: #737373;
   font:
     500 11px/1 "Figtree",
     "DM Sans",
@@ -1154,11 +1155,11 @@ select:focus-visible,
     color 140ms ease;
 }
 .assistant-code-copy:hover {
-  background: #eef1f5;
-  color: #303948;
+  background: #e5e5e5;
+  color: #171717;
 }
 .assistant-code-copy:focus-visible {
-  outline: 2px solid #9aacc4;
+  outline: 2px solid #737373;
   outline-offset: 2px;
 }
 .assistant-markdown pre {
@@ -1170,10 +1171,10 @@ select:focus-visible,
   overflow: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: thin;
-  scrollbar-color: #cbd5e1 transparent;
+  scrollbar-color: #d4d4d4 transparent;
   padding: 0.95rem 1rem 1.05rem;
-  background: #fff;
-  color: #303846;
+  background: #f5f5f5;
+  color: #171717;
   font:
     13px/1.65 ui-monospace,
     SFMono-Regular,
@@ -1181,7 +1182,7 @@ select:focus-visible,
     monospace;
 }
 .assistant-markdown pre:focus-visible {
-  outline: 2px solid #9aacc4;
+  outline: 2px solid #737373;
   outline-offset: -2px;
 }
 .assistant-markdown pre code {

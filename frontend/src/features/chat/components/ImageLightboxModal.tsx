@@ -34,7 +34,7 @@ export const ImageLightboxModal: React.FC<ImageLightboxModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={fileName || alt || "Image preview"}
-      className="fixed inset-0 z-[120] flex flex-col items-center justify-between bg-slate-950/85 backdrop-blur-md p-4 sm:p-6 animate-in fade-in duration-200 select-none"
+      className="fixed inset-0 z-[120] flex flex-col items-center justify-between bg-neutral-950/90 backdrop-blur-md p-4 sm:p-6 animate-in fade-in duration-200 select-none"
       onClick={onClose}
     >
       {/* Top action header bar */}
@@ -43,10 +43,10 @@ export const ImageLightboxModal: React.FC<ImageLightboxModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex flex-col min-w-0 pr-4">
-          <span className="text-sm font-medium text-slate-100 truncate" title={fileName || alt}>
+          <span className="text-sm font-medium text-neutral-100 truncate" title={fileName || alt}>
             {fileName || alt || "Image preview"}
           </span>
-          {fileSize && <span className="text-xs text-slate-400">{fileSize}</span>}
+          {fileSize && <span className="text-xs text-neutral-400">{fileSize}</span>}
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <button
@@ -54,7 +54,7 @@ export const ImageLightboxModal: React.FC<ImageLightboxModalProps> = ({
             onClick={() => setIsZoomed((prev) => !prev)}
             title={isZoomed ? "Zoom out" : "Zoom in"}
             aria-label={isZoomed ? "Zoom out" : "Zoom in"}
-            className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-slate-200 hover:bg-white/20 hover:text-white transition-colors cursor-pointer"
+            className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-neutral-200 hover:bg-white/20 hover:text-white transition-colors cursor-pointer border-0"
           >
             {isZoomed ? (
               <ZoomOut size={16} strokeWidth={1.75} />
@@ -67,7 +67,7 @@ export const ImageLightboxModal: React.FC<ImageLightboxModalProps> = ({
             download={fileName || "image-preview"}
             title="Download image"
             aria-label="Download image"
-            className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-slate-200 hover:bg-white/20 hover:text-white transition-colors cursor-pointer"
+            className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-neutral-200 hover:bg-white/20 hover:text-white transition-colors cursor-pointer border-0"
           >
             <Download size={16} strokeWidth={1.75} />
           </a>
@@ -76,7 +76,7 @@ export const ImageLightboxModal: React.FC<ImageLightboxModalProps> = ({
             onClick={onClose}
             title="Close (Esc)"
             aria-label="Close image preview"
-            className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-slate-200 hover:bg-white/20 hover:text-white transition-colors cursor-pointer"
+            className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-neutral-200 hover:bg-white/20 hover:text-white transition-colors cursor-pointer border-0"
           >
             <X size={18} strokeWidth={1.75} />
           </button>
@@ -105,11 +105,12 @@ export const ImageLightboxModal: React.FC<ImageLightboxModalProps> = ({
 
       {/* Bottom hint */}
       <div
-        className="text-[12px] text-slate-400 pt-2 text-center"
+        className="text-[11px] text-neutral-400 pt-2 text-center"
         onClick={(e) => e.stopPropagation()}
       >
-        Press <kbd className="px-1.5 py-0.5 rounded bg-white/15 text-slate-200 font-mono">Esc</kbd>{" "}
-        or click outside to close · Click image to zoom
+        Press{" "}
+        <kbd className="px-1.5 py-0.5 rounded bg-white/15 text-neutral-200 font-mono">Esc</kbd> or
+        click outside to close · Click image to zoom
       </div>
     </div>,
     document.body

@@ -39,19 +39,19 @@ export class ChatPageErrorBoundary extends Component<Props, State> {
           role="alert"
           className="min-h-screen bg-white flex flex-col items-center justify-center p-6 text-center"
         >
-          <div className="w-14 h-14 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mb-4">
+          <div className="w-14 h-14 rounded-2xl bg-neutral-100 text-neutral-900 flex items-center justify-center mb-4">
             <AlertCircle size={28} />
           </div>
-          <h2 className="text-xl font-semibold text-slate-800 mb-2">
+          <h2 className="text-xl font-semibold text-neutral-900 mb-2">
             Failed to render Chat interface
           </h2>
-          <p className="text-sm text-slate-500 max-w-md mb-6">
+          <p className="text-xs text-neutral-500 max-w-md mb-6">
             {this.state.error?.message || "An unexpected error occurred while loading chat."}
           </p>
           <button
             type="button"
             onClick={this.handleReset}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 text-white text-sm font-medium hover:bg-slate-800 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-neutral-900 text-white text-xs font-medium hover:bg-black transition-colors cursor-pointer border-0"
           >
             <RotateCcw size={16} />
             Try again

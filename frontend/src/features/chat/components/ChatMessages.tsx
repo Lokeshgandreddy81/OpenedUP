@@ -26,7 +26,7 @@ const MessageTimestamp: React.FC<{ timestamp?: string }> = ({ timestamp }) => {
     <time
       dateTime={isValidDate ? timestamp : undefined}
       title={isValidDate ? date.toLocaleString() : undefined}
-      className="ml-1 text-[11px] leading-none text-slate-400 tabular-nums font-mono"
+      className="ml-1 text-[11px] leading-none text-neutral-400 tabular-nums font-mono"
     >
       {isValidDate
         ? date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
@@ -194,7 +194,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                   <div className="flex flex-col items-end max-w-[min(76%,620px)] w-full">
                     {isEditing ? (
                       /* ─── Inline edit mode: textarea with Cancel / Send ─── */
-                      <div className="w-full rounded-2xl border border-slate-300 bg-white shadow-sm overflow-hidden">
+                      <div className="w-full rounded-2xl border-0 bg-neutral-100 shadow-sm overflow-hidden">
                         <textarea
                           ref={editTextareaRef}
                           value={editingText}
@@ -218,7 +218,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                               setEditingText("");
                             }
                           }}
-                          className="w-full bg-transparent text-[15px] text-slate-900 leading-relaxed font-normal resize-none outline-none px-5 py-3.5 min-h-[44px] max-h-[220px]"
+                          className="w-full bg-transparent text-[14px] text-neutral-900 leading-relaxed font-normal resize-none outline-none px-5 py-3.5 min-h-[44px] max-h-[220px]"
                           autoFocus
                         />
                         <div className="flex items-center justify-end gap-2 px-4 pb-3 pt-1">
@@ -228,7 +228,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                               setEditingMessageId(null);
                               setEditingText("");
                             }}
-                            className="px-3 py-1.5 text-[13px] font-medium text-slate-600 hover:text-slate-900 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+                            className="px-3 py-1.5 text-[12px] font-medium text-neutral-600 hover:text-neutral-900 rounded-lg hover:bg-neutral-200 transition-colors cursor-pointer border-0"
                           >
                             Cancel
                           </button>
@@ -243,7 +243,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                               }
                             }}
                             disabled={!editingText.trim()}
-                            className="px-4 py-1.5 text-[13px] font-medium text-white bg-slate-900 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed rounded-lg transition-colors cursor-pointer"
+                            className="px-4 py-1.5 text-[12px] font-medium text-white bg-neutral-900 hover:bg-black disabled:opacity-40 disabled:cursor-not-allowed rounded-lg transition-colors cursor-pointer border-0"
                           >
                             Send
                           </button>
@@ -252,7 +252,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                     ) : (
                       /* ─── Normal display mode ─── */
                       <>
-                        <div className="max-w-full rounded-[22px] rounded-br-[6px] border border-slate-200/60 bg-[#f2f2f0] px-5 py-3 text-[15.5px] font-normal leading-[1.6] text-slate-900 shadow-2xs select-text break-words whitespace-pre-wrap">
+                        <div className="max-w-full rounded-[22px] rounded-br-[6px] border-0 bg-neutral-100 px-5 py-3 text-[14.5px] font-normal leading-[1.6] text-neutral-900 shadow-xs select-text break-words whitespace-pre-wrap">
                           {message.attachments && message.attachments.length > 0 && (
                             <div className="mb-2.5 flex flex-wrap gap-2.5">
                               {message.attachments.map((file, index) => {
@@ -278,7 +278,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                                           fileSize: formatFileSize(file.size),
                                         })
                                       }
-                                      className="group/img relative rounded-xl overflow-hidden border border-slate-200/90 bg-white shadow-2xs cursor-zoom-in transition-all duration-150 hover:shadow-md hover:border-slate-300"
+                                      className="group/img relative rounded-xl overflow-hidden border-0 bg-neutral-200/60 shadow-xs cursor-zoom-in transition-all duration-150 hover:shadow-md"
                                       title={`Click to preview: ${file.name}`}
                                     >
                                       <img
@@ -286,8 +286,8 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                                         alt={file.name}
                                         className="max-h-60 max-w-xs rounded-xl object-contain block transition-transform duration-200 group-hover/img:scale-[1.02]"
                                       />
-                                      <div className="absolute inset-0 bg-slate-950/20 opacity-0 group-hover/img:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
-                                        <span className="flex items-center gap-1.5 rounded-lg bg-slate-900/80 px-2.5 py-1 text-xs font-medium text-white shadow-sm backdrop-blur-xs">
+                                      <div className="absolute inset-0 bg-black/20 opacity-0 group-hover/img:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
+                                        <span className="flex items-center gap-1.5 rounded-lg bg-neutral-900/80 px-2.5 py-1 text-xs font-medium text-white shadow-sm backdrop-blur-xs">
                                           <ZoomIn size={13} />
                                           Preview
                                         </span>
@@ -298,24 +298,24 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                                 return (
                                   <span
                                     key={file.id ?? `${file.name}-${index}`}
-                                    className="inline-flex max-w-full items-center gap-2 rounded-xl border border-slate-200/80 bg-white/90 px-3 py-1.5 text-[12.5px] font-medium leading-4 text-slate-700 shadow-2xs"
+                                    className="inline-flex max-w-full items-center gap-2 rounded-xl border-0 bg-neutral-200/70 px-3 py-1.5 text-[12px] font-medium leading-4 text-neutral-800 shadow-xs"
                                     title={`${file.name} · ${formatFileSize(file.size)}`}
                                   >
                                     {isImg ? (
                                       <ImageIcon
                                         size={14}
-                                        className="shrink-0 text-slate-500"
+                                        className="shrink-0 text-neutral-500"
                                         aria-hidden="true"
                                       />
                                     ) : (
                                       <FileText
                                         size={14}
-                                        className="shrink-0 text-slate-500"
+                                        className="shrink-0 text-neutral-500"
                                         aria-hidden="true"
                                       />
                                     )}
                                     <span className="max-w-56 truncate">{file.name}</span>
-                                    <span className="shrink-0 text-[11px] font-normal text-slate-400">
+                                    <span className="shrink-0 text-[11px] font-normal text-neutral-400">
                                       {formatFileSize(file.size)}
                                     </span>
                                   </span>
@@ -326,7 +326,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                           {message.content}
                         </div>
                         {/* Action buttons down below the input text: edit & copy */}
-                        <div className="mt-1.5 flex h-7 items-center gap-1 select-none text-slate-500 opacity-100 transition-opacity sm:opacity-0 sm:group-hover/user-msg:opacity-100 sm:group-focus-within/user-msg:opacity-100">
+                        <div className="mt-1.5 flex h-7 items-center gap-1 select-none text-neutral-400 opacity-100 transition-opacity sm:opacity-0 sm:group-hover/user-msg:opacity-100 sm:group-focus-within/user-msg:opacity-100">
                           <button
                             type="button"
                             onClick={() => {
@@ -346,7 +346,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                             }}
                             title="Edit input"
                             aria-label="Edit input"
-                            className="p-1 rounded-md hover:bg-slate-100 hover:text-slate-800 transition-colors cursor-pointer"
+                            className="p-1 rounded-md hover:bg-neutral-200/60 hover:text-neutral-900 transition-colors cursor-pointer border-0"
                           >
                             <Pencil size={13} strokeWidth={1.75} />
                           </button>
@@ -367,18 +367,25 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                                   ? "Copy failed"
                                   : "Copy input"
                             }
-                            className="p-1 rounded-md hover:bg-slate-100 hover:text-slate-800 transition-colors cursor-pointer"
+                            className="p-1 rounded-md hover:bg-neutral-200/60 hover:text-neutral-900 transition-colors cursor-pointer border-0"
                           >
                             {isCopied ? (
-                              <Check size={12} className="text-emerald-600" strokeWidth={1.75} />
+                              <Check size={12} className="text-neutral-900" strokeWidth={2} />
                             ) : copyFailedId === message.id ? (
-                              <CircleAlert size={13} className="text-rose-600" strokeWidth={1.75} />
+                              <CircleAlert
+                                size={13}
+                                className="text-neutral-900"
+                                strokeWidth={1.75}
+                              />
                             ) : (
                               <Copy size={13} strokeWidth={1.75} />
                             )}
                           </button>
                           {copyFailedId === message.id && (
-                            <span role="status" className="text-[11px] text-rose-600">
+                            <span
+                              role="status"
+                              className="text-[11px] text-neutral-900 font-medium"
+                            >
                               Copy failed
                             </span>
                           )}
@@ -428,19 +435,19 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                         </div>
                       ) : isError ? (
                         <div
-                          className="chat-thinking-status inline-flex items-center gap-1.5 text-[12.5px] text-rose-700"
+                          className="chat-thinking-status inline-flex items-center gap-1.5 text-[12px] text-neutral-900 font-medium"
                           role="alert"
                         >
                           <CircleAlert size={14} aria-hidden="true" />
                           <span>Couldn’t complete this response</span>
                         </div>
                       ) : isStopped ? (
-                        <div className="chat-thinking-status inline-flex items-center gap-1.5 text-[12.5px] text-slate-500">
+                        <div className="chat-thinking-status inline-flex items-center gap-1.5 text-[12px] text-neutral-500">
                           <Square size={12} aria-hidden="true" />
                           <span>Response stopped</span>
                         </div>
                       ) : (
-                        <div className="inline-flex items-center gap-1.5 py-0.5 text-[12px] font-medium text-neutral-400 select-none leading-none">
+                        <div className="inline-flex items-center gap-1.5 py-0.5 text-[11px] font-medium text-neutral-400 select-none leading-none">
                           <TosaraThinkingAnimation size="inline" fixedStage={8} color="#9ca3af" />
                           <span className="leading-none">Thought for {thinkingDuration}</span>
                         </div>
@@ -449,7 +456,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                   )}
                   {/* Assistant prose and structured Markdown */}
                   <div
-                    className={`w-full select-text ${isError ? "rounded-lg border border-rose-100 bg-rose-50/60 px-3 py-2 text-rose-900" : ""}`}
+                    className={`w-full select-text ${isError ? "rounded-xl border-0 bg-neutral-100 px-4 py-3 text-xs font-medium text-neutral-900" : ""}`}
                   >
                     <AssistantResponse
                       content={message.content}
@@ -459,7 +466,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                   {renderMessageSupplement?.(message)}
 
                   <div
-                    className={`mt-2 -ml-2 flex h-8 items-center gap-1 text-[13px] text-slate-500 ${hasCompletedResponse ? "" : "invisible"}`}
+                    className={`mt-2 -ml-2 flex h-8 items-center gap-1 text-[13px] text-neutral-500 ${hasCompletedResponse ? "" : "invisible"}`}
                     aria-hidden={!hasCompletedResponse}
                   >
                     {hasCompletedResponse && !isError && onSaveArtifact && (
@@ -490,10 +497,10 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                             ? "Saved to Artifacts"
                             : "Save response to Artifacts"
                         }
-                        className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-slate-600 transition-colors hover:bg-white hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 disabled:cursor-default disabled:opacity-80"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-default disabled:opacity-80"
                       >
                         {savedArtifactIds.has(message.id) ? (
-                          <Check size={14} className="text-emerald-600" />
+                          <Check size={14} className="text-neutral-900" />
                         ) : (
                           <BookmarkPlus size={14} />
                         )}
@@ -513,7 +520,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                         disabled={isThinking}
                         title="Retry response"
                         aria-label="Retry response"
-                        className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-slate-600 transition-colors hover:bg-white hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         <RotateCcw size={13} strokeWidth={1.75} />
                         <span className="text-xs">Retry</span>
@@ -536,25 +543,25 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                             ? "Copy failed"
                             : "Copy response"
                       }
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-white hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                     >
                       {copiedId === message.id ? (
-                        <Check size={14} className="text-emerald-600" strokeWidth={1.75} />
+                        <Check size={14} className="text-neutral-900" strokeWidth={2} />
                       ) : copyFailedId === message.id ? (
-                        <CircleAlert size={14} className="text-rose-600" strokeWidth={1.75} />
+                        <CircleAlert size={14} className="text-neutral-900" strokeWidth={1.75} />
                       ) : (
                         <Copy size={14} strokeWidth={1.75} />
                       )}
                     </button>
                     {copyFailedId === message.id && (
-                      <span role="status" className="text-[11px] text-rose-600">
+                      <span role="status" className="text-[11px] text-neutral-900 font-medium">
                         Copy failed
                       </span>
                     )}
                     <MessageTimestamp timestamp={message.timestamp} />
                   </div>
                   {artifactSaveErrorId === message.id && (
-                    <p className="text-xs text-rose-700" role="alert">
+                    <p className="text-xs text-neutral-900 font-medium" role="alert">
                       Could not save this response. Your chat is still here; retry when your
                       connection is available.
                     </p>
@@ -568,10 +575,10 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                           key={cIdx}
                           type="button"
                           onClick={() => onSelectActionChip?.(chip, message.id)}
-                          className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-[13px] font-semibold transition-[background-color,color,box-shadow,transform] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 active:scale-[0.98] ${
+                          className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-[12px] font-semibold transition-[background-color,color,box-shadow,transform] duration-150 cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 active:scale-[0.98] ${
                             chip === "Connect API Key"
-                              ? "bg-slate-950 text-white shadow-[0_2px_6px_rgba(15,23,42,0.16)] hover:-translate-y-0.5 hover:bg-slate-800 hover:shadow-[0_5px_12px_rgba(15,23,42,0.18)]"
-                              : "border border-slate-200/90 bg-white text-slate-700 shadow-2xs hover:bg-slate-50 hover:border-slate-300 hover:text-slate-950 hover:-translate-y-0.5"
+                              ? "bg-neutral-950 text-white shadow-xs hover:-translate-y-0.5 hover:bg-neutral-800"
+                              : "bg-neutral-100 text-neutral-800 shadow-2xs hover:bg-neutral-200 hover:text-neutral-950 hover:-translate-y-0.5"
                           }`}
                         >
                           {chip === "Connect API Key" && <KeyRound size={14} strokeWidth={1.75} />}
@@ -587,19 +594,19 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
 
           {isThinking && latestMessage?.role === "user" && !hasStreamingAssistant && (
             <div
-              className="chat-thinking-status chat-thinking-pill inline-flex max-w-full self-start items-center gap-2 text-[13px] font-medium text-slate-700 animate-in fade-in duration-200 leading-none"
+              className="chat-thinking-status chat-thinking-pill inline-flex max-w-full self-start items-center gap-2 text-[12px] font-medium text-neutral-700 animate-in fade-in duration-200 leading-none"
               role="timer"
               aria-label={`${thinkingLabel} for ${thinkingElapsedSeconds} seconds`}
             >
-              <TosaraThinkingAnimation size="inline" color="#64748b" />
+              <TosaraThinkingAnimation size="inline" color="#737373" />
               <span className="inline-flex items-center gap-1.5 leading-none">
                 {thinkingLabel}
                 {thinkingElapsedSeconds > 0 ? (
                   <>
-                    <span aria-hidden="true" className="text-slate-300">
+                    <span aria-hidden="true" className="text-neutral-300">
                       ·
                     </span>
-                    <span className="tabular-nums font-mono text-[11px] font-semibold text-slate-500">
+                    <span className="tabular-nums font-mono text-[11px] font-semibold text-neutral-500">
                       {thinkingElapsedSeconds}s
                     </span>
                   </>
