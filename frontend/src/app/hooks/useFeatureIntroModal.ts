@@ -10,10 +10,10 @@ export function useFeatureIntroModal(featureKey: string) {
   const { user } = useChatAuth();
   const userId = user?.uid ?? null;
 
-  // Key is scoped per user account and versioned (v5: in-screen non-blocking poster card).
+  // Key is scoped per user account and versioned (v6: full-fidelity complete SARA wordmark logo).
   const storageKey = userId
-    ? `sara_${featureKey}_intro_v5_${userId}`
-    : `sara_${featureKey}_intro_v5`;
+    ? `sara_${featureKey}_intro_v6_${userId}`
+    : `sara_${featureKey}_intro_v6`;
 
   const [isOpen, setIsOpen] = useState<boolean>(() => {
     try {
