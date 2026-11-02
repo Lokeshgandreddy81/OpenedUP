@@ -30,11 +30,17 @@ export function assertProductionConfig(): void {
     );
   }
 
-  // 3. CHAT_DB_PATH must be set and must point to persistent, non-temporary storage
+  // 3. Database configuration: EITHER DATABASE_URL (preferred) OR non-temp CHAT_DB_PATH
+  const databaseUrl = process.env["DATABASE_URL"]?.trim();
+  if (databaseUrl) {
+    // DATABASE_URL is provided (PostgreSQL driver). CHAT_DB_PATH is not required.
+    return;
+  }
+
   const dbPath = process.env["CHAT_DB_PATH"]?.trim();
   if (!dbPath) {
     throw new Error(
-      "FATAL: CHAT_DB_PATH environment variable is unset. A persistent storage file path is required in production (e.g. /data/chat.sqlite)."
+      "FATAL: Production database is unconfigured. Either DATABASE_URL (for PostgreSQL) or a persistent CHAT_DB_PATH (for SQLite) is required in production."
     );
   }
 

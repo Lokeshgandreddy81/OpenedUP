@@ -65,20 +65,47 @@ test("assertProductionConfig throws in production if BYOK_ENCRYPTION_KEY is miss
   }
 });
 
-test("assertProductionConfig throws in production if CHAT_DB_PATH is unset or temporary", () => {
+test("assertProductionConfig succeeds in production when DATABASE_URL is set without CHAT_DB_PATH", () => {
   const oldNodeEnv = process.env["NODE_ENV"];
   const oldKey = process.env["BYOK_ENCRYPTION_KEY"];
+  const oldDbUrl = process.env["DATABASE_URL"];
+  const oldDbPath = process.env["CHAT_DB_PATH"];
+  process.env["NODE_ENV"] = "production";
+  delete process.env["ALLOW_DEV_HEADER_AUTH"];
+  process.env["BYOK_ENCRYPTION_KEY"] = Buffer.alloc(32, 1).toString("base64");
+  process.env["DATABASE_URL"] = "postgresql://user:pass@ep-test.pooler.supabase.com:6543/postgres";
+  delete process.env["CHAT_DB_PATH"];
+
+  try {
+    assert.doesNotThrow(() => assertProductionConfig());
+  } finally {
+    if (oldNodeEnv === undefined) delete process.env["NODE_ENV"];
+    else process.env["NODE_ENV"] = oldNodeEnv;
+    if (oldKey === undefined) delete process.env["BYOK_ENCRYPTION_KEY"];
+    else process.env["BYOK_ENCRYPTION_KEY"] = oldKey;
+    if (oldDbUrl === undefined) delete process.env["DATABASE_URL"];
+    else process.env["DATABASE_URL"] = oldDbUrl;
+    if (oldDbPath === undefined) delete process.env["CHAT_DB_PATH"];
+    else process.env["CHAT_DB_PATH"] = oldDbPath;
+  }
+});
+
+test("assertProductionConfig throws in production if database is unconfigured or SQLite path is temporary", () => {
+  const oldNodeEnv = process.env["NODE_ENV"];
+  const oldKey = process.env["BYOK_ENCRYPTION_KEY"];
+  const oldDbUrl = process.env["DATABASE_URL"];
   const oldDb = process.env["CHAT_DB_PATH"];
   process.env["NODE_ENV"] = "production";
   delete process.env["ALLOW_DEV_HEADER_AUTH"];
   process.env["BYOK_ENCRYPTION_KEY"] = Buffer.alloc(32, 1).toString("base64");
+  delete process.env["DATABASE_URL"];
   delete process.env["CHAT_DB_PATH"];
 
   try {
-    // Unset
+    // Unset both DATABASE_URL and CHAT_DB_PATH
     assert.throws(
       () => assertProductionConfig(),
-      /CHAT_DB_PATH environment variable is unset/
+      /Production database is unconfigured. Either DATABASE_URL .* or a persistent CHAT_DB_PATH/
     );
 
     // Memory
@@ -103,6 +130,8 @@ test("assertProductionConfig throws in production if CHAT_DB_PATH is unset or te
     else process.env["NODE_ENV"] = oldNodeEnv;
     if (oldKey === undefined) delete process.env["BYOK_ENCRYPTION_KEY"];
     else process.env["BYOK_ENCRYPTION_KEY"] = oldKey;
+    if (oldDbUrl === undefined) delete process.env["DATABASE_URL"];
+    else process.env["DATABASE_URL"] = oldDbUrl;
     if (oldDb === undefined) delete process.env["CHAT_DB_PATH"];
     else process.env["CHAT_DB_PATH"] = oldDb;
   }
