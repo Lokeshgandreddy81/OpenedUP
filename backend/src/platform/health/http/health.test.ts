@@ -3,6 +3,8 @@ import test from "node:test";
 import type { Request, Response } from "express";
 import { getHealthz } from "./health.controller.js";
 import { openChatDatabase, closeChatDatabase } from "../../database/chatDatabase.js";
+import { resetDatabaseClientForTests } from "../../database/databaseClient.js";
+import { closePostgresPool } from "../../database/postgres.js";
 
 function mockRes() {
   let statusCode = 200;
@@ -26,19 +28,44 @@ function mockRes() {
   };
 }
 
-test("/health returns 200 when database opens successfully", () => {
-  // Ensure DB is open and accessible
+test("/health returns 200 when database client connects successfully", async () => {
+  resetDatabaseClientForTests();
+  // Ensure DB is open and accessible via SQLite adapter
   openChatDatabase(":memory:");
   const { res, getStatus, getBody } = mockRes();
 
-  getHealthz({} as unknown as Request, res);
+  await getHealthz({} as unknown as Request, res);
 
   assert.equal(getStatus(), 200);
   assert.equal(getBody()["status"], "ok");
   assert.equal(getBody()["database"], "ok");
 });
 
+test("/health returns 503 via Postgres path when DATABASE_URL is unreachable", async () => {
+  const oldDbUrl = process.env["DATABASE_URL"];
+  process.env["DATABASE_URL"] = "postgresql://invalid_user:invalid_pass@127.0.0.1:54329/invalid_db";
+  resetDatabaseClientForTests();
+
+  try {
+    const { res, getStatus, getBody } = mockRes();
+    await getHealthz({} as unknown as Request, res);
+
+    assert.equal(getStatus(), 503);
+    assert.equal(getBody()["status"], "unhealthy");
+    assert.equal(getBody()["database"], "error");
+  } finally {
+    await closePostgresPool();
+    if (oldDbUrl === undefined) {
+      delete process.env["DATABASE_URL"];
+    } else {
+      process.env["DATABASE_URL"] = oldDbUrl;
+    }
+    resetDatabaseClientForTests();
+  }
+});
+
 test("/health route responds without authentication", async () => {
+  resetDatabaseClientForTests();
   const { createApp } = await import("../../../app.js");
   const app = createApp();
   const server = app.listen(0);
@@ -57,6 +84,7 @@ test("/health route responds without authentication", async () => {
     assert.equal(body.database, "ok");
   } finally {
     closeChatDatabase();
+    resetDatabaseClientForTests();
     if (server.listening) {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }

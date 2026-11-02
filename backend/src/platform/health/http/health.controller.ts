@@ -7,16 +7,15 @@ import {
   getVaultAttestationFingerprint,
 } from "../../../domains/credentials/application/credentialVault.js";
 import { getDatabaseClient } from "../../database/databaseClient.js";
-import { getChatDatabase } from "../../database/chatDatabase.js";
 
 const execFileAsync = promisify(execFile);
 
-export function getHealthz(_req: Request, res: Response): void {
+export async function getHealthz(_req: Request, res: Response): Promise<void> {
   let dbOk = false;
   try {
-    const db = getChatDatabase();
-    const row = db.prepare("SELECT 1 AS ok").get() as { ok?: number } | undefined;
-    dbOk = row?.ok === 1;
+    const db = getDatabaseClient();
+    const row = await db.get<{ ok?: number | string }>("SELECT 1 AS ok");
+    dbOk = row !== undefined && (row.ok === 1 || row.ok === "1");
   } catch {
     dbOk = false;
   }
