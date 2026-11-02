@@ -949,6 +949,17 @@ export class SkillRepository {
       throw new Error("Directory skill not found.");
     }
 
+    const isBuiltin = dirSkill.scope === "builtin";
+    const isApprovedDirectory =
+      dirSkill.scope === "directory" &&
+      dirSkill.isActive &&
+      dirSkill.approvalStatus === "approved";
+    const isOwner = dirSkill.ownerId === userId;
+
+    if (!isBuiltin && !isApprovedDirectory && !isOwner) {
+      throw new Error("Directory skill not found.");
+    }
+
     // Check if user already has a copy in their library
     const existing = await this.getByNameAndScope(dirSkill.name, "user", userId);
     if (existing) return existing;
