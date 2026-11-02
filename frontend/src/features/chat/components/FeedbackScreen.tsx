@@ -435,7 +435,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
           </div>
 
           <div className="mt-3" data-visibility-dropdown>
-            <span className="mb-1 block text-[10px] font-medium text-neutral-400">Visibility</span>
+            <span className="mb-1 block text-[10px] font-medium text-neutral-500">Visibility</span>
             <div className="relative">
               <button
                 id="feedback-visibility"
@@ -463,7 +463,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
                   <span className="block text-[11px] font-medium text-neutral-700">
                     {selectedVisibility === "private" ? "Private" : "Public"}
                   </span>
-                  <span className="block text-[10px] leading-snug text-neutral-400">
+                  <span className="block text-[10px] leading-snug text-neutral-500">
                     {selectedVisibility === "private"
                       ? "Only you and the Sara team can see this"
                       : "Visible to everyone on the feedback board"}
@@ -545,7 +545,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
             }}
             placeholder="Write a thought, bug, or idea..."
             rows={2}
-            className="mt-2 w-full resize-none border-0 bg-transparent p-0 text-[12px] leading-relaxed text-neutral-800 placeholder:text-neutral-400 focus:outline-none focus:ring-0"
+            className="mt-2 w-full resize-none rounded-lg border-0 bg-neutral-50/80 px-2.5 py-2 text-[12px] leading-relaxed text-neutral-800 placeholder:text-neutral-500 transition-colors focus:bg-neutral-50 focus:outline-none focus:ring-0"
           />
 
           {/* Attached image preview in composer */}
