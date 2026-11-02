@@ -7,7 +7,7 @@ import test, { after } from "node:test";
 
 const testDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "openedup-feedback-routes-"));
 process.env["CHAT_DB_PATH"] = path.join(testDirectory, "feedback.sqlite");
-process.env["FEEDBACK_DESTINATION_EMAIL"] = "founders@tosara.in";
+process.env["FEEDBACK_DESTINATION_EMAIL"] = "saraversion4@gmail.com";
 
 const [{ createApp }, { closeChatDatabase }] = await Promise.all([
   import("../../../app.js"),
@@ -66,7 +66,7 @@ test("Feedback API supports submission, listing, discussion replies, and reactio
     assert.equal(createData.feedback.category, "idea");
     assert.equal(createData.feedback.sentiment, "love");
     assert.equal(createData.feedback.status, "received");
-    assert.equal(createData.targetEmailConfigured, "founders@tosara.in");
+    assert.equal(createData.targetEmailConfigured, "saraversion4@gmail.com");
 
     const feedbackId = createData.feedback.id;
 

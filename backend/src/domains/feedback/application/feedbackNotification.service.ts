@@ -7,7 +7,7 @@ import { logger } from "../../../platform/observability/logger.js";
  * or updated with the founder's designated address.
  */
 export const TARGET_FEEDBACK_EMAIL =
-  process.env["FEEDBACK_DESTINATION_EMAIL"]?.trim() || "founders@tosara.in";
+  process.env["FEEDBACK_DESTINATION_EMAIL"]?.trim() || "saraversion4@gmail.com";
 
 export interface FeedbackEmailPayload {
   to: string;

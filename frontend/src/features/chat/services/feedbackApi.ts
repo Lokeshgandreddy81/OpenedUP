@@ -42,7 +42,7 @@ export async function fetchFeedbackList(): Promise<{
         saveLocalFeedback(data.feedbacks);
         return {
           feedbacks: data.feedbacks,
-          targetEmail: data.targetEmailConfigured || "founders@tosara.in",
+          targetEmail: data.targetEmailConfigured || "saraversion4@gmail.com",
         };
       }
     }
@@ -52,7 +52,7 @@ export async function fetchFeedbackList(): Promise<{
 
   return {
     feedbacks: getLocalFeedback(),
-    targetEmail: "founders@tosara.in",
+    targetEmail: "saraversion4@gmail.com",
   };
 }
 
@@ -87,7 +87,7 @@ export async function submitFeedbackApi(
 
   return {
     feedback: data.feedback,
-    targetEmail: data.targetEmailConfigured || "founders@tosara.in",
+    targetEmail: data.targetEmailConfigured || "saraversion4@gmail.com",
   };
 }
 

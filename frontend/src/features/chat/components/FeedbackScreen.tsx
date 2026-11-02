@@ -107,7 +107,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
 
   // Submissions & Activity
   const [feedbacks, setFeedbacks] = useState<FeedbackItem[]>([]);
-  const [targetEmail, setTargetEmail] = useState("founders@tosara.in");
+  const [targetEmail, setTargetEmail] = useState("saraversion4@gmail.com");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedBanner, setSubmittedBanner] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
