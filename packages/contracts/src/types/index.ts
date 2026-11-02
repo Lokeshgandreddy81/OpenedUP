@@ -294,3 +294,44 @@ export interface ParsedPdfResult {
   /** Ordered list of chapters/sections. */
   chapters: PdfChapter[];
 }
+
+export type FeedbackCategory = "idea" | "bug" | "speed" | "general";
+export type FeedbackSentiment = "love" | "good" | "neutral" | "bad";
+export type FeedbackStatus = "received" | "under_discussion" | "in_review" | "planned" | "resolved";
+
+export interface FeedbackSubmissionRequest {
+  category: FeedbackCategory;
+  title: string;
+  message: string;
+  sentiment?: FeedbackSentiment | undefined;
+  userEmail?: string | undefined;
+  userName?: string | undefined;
+  tags?: string[] | undefined;
+  metadata?: Record<string, unknown> | undefined;
+}
+
+export interface FeedbackComment {
+  id: string;
+  authorName: string;
+  authorEmail?: string | undefined;
+  content: string;
+  createdAt: number;
+}
+
+export interface FeedbackItem {
+  id: string;
+  userId: string;
+  userEmail?: string | undefined;
+  userName?: string | undefined;
+  category: FeedbackCategory;
+  sentiment?: FeedbackSentiment | undefined;
+  title: string;
+  message: string;
+  tags: string[];
+  metadata: Record<string, unknown>;
+  status: FeedbackStatus;
+  likesCount: number;
+  comments: FeedbackComment[];
+  createdAt: number;
+  updatedAt: number;
+}

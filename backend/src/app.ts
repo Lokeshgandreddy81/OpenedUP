@@ -18,6 +18,7 @@ import { credentialRouter } from "./domains/credentials/http/credential.routes.j
 import { projectRouter } from "./domains/projects/http/project.routes.js";
 import { scheduledTaskRouter } from "./domains/scheduled/http/scheduledTask.routes.js";
 import { skillRouter } from "./domains/skills/http/skill.routes.js";
+import { feedbackRouter } from "./domains/feedback/http/feedback.routes.js";
 import { cronRouter } from "./platform/cron/cron.routes.js";
 import { seedBuiltinSkills } from "./domains/skills/application/seedBuiltinSkills.js";
 import { uploadRouter } from "./platform/storage/upload.routes.js";
@@ -100,6 +101,7 @@ export function createApp(): Express {
   app.use("/api", chatRouter);
   app.use("/api", benchmarksRouter);
   app.use("/api", skillRouter);
+  app.use("/api/feedback", feedbackRouter);
   app.use("/api/scheduled-tasks", scheduledTaskRouter);
   app.use("/api/conversations", requireSupabaseUser, conversationRouter);
   app.use("/api/artifacts", requireSupabaseUser, artifactRouter);
