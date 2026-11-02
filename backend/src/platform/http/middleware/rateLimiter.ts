@@ -1,15 +1,47 @@
 import type { Request, Response, NextFunction } from "express";
 
-interface RateLimitRecord {
+export interface RateLimitRecord {
   count: number;
   resetTime: number;
 }
 
 export interface RateLimiterOptions {
   windowMs: number;
-  maxRequests: number;
+  maxRequests: number | (() => number);
   message?: string;
   keyGenerator?: (req: Request) => string;
+}
+
+export function getChatRateLimitPerMinute(): number {
+  const envVal = process.env["CHAT_RATE_LIMIT_PER_MINUTE"];
+  if (envVal) {
+    const parsed = parseInt(envVal, 10);
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  }
+  return 30;
+}
+
+export function getChatMaxConcurrentStreams(): number {
+  const envVal = process.env["CHAT_MAX_CONCURRENT_STREAMS"];
+  if (envVal) {
+    const parsed = parseInt(envVal, 10);
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  }
+  return 5;
+}
+
+export function getChatUserKey(req: Request): string {
+  const allowDevHeaders =
+    process.env["NODE_ENV"] !== "production" &&
+    process.env["ALLOW_DEV_HEADER_AUTH"] === "true";
+
+  return (
+    req.principal?.uid ||
+    (allowDevHeaders && (req.headers["x-user-id"] as string)) ||
+    req.ip ||
+    req.socket.remoteAddress ||
+    "global"
+  );
 }
 
 export function createRateLimiter(options: RateLimiterOptions) {
@@ -42,7 +74,7 @@ export function createRateLimiter(options: RateLimiterOptions) {
     cleanupInterval.unref();
   }
 
-  return function rateLimiterMiddleware(req: Request, res: Response, next: NextFunction): void {
+  const middleware = function rateLimiterMiddleware(req: Request, res: Response, next: NextFunction): void {
     const key = keyGenerator(req);
     const now = Date.now();
     let record = hits.get(key);
@@ -54,14 +86,16 @@ export function createRateLimiter(options: RateLimiterOptions) {
       record.count += 1;
     }
 
-    const remaining = Math.max(0, maxRequests - record.count);
+    const resolvedMaxRequests =
+      typeof maxRequests === "function" ? maxRequests() : maxRequests;
+    const remaining = Math.max(0, resolvedMaxRequests - record.count);
     const resetSeconds = Math.max(1, Math.ceil((record.resetTime - now) / 1000));
 
-    res.setHeader("RateLimit-Limit", String(maxRequests));
+    res.setHeader("RateLimit-Limit", String(resolvedMaxRequests));
     res.setHeader("RateLimit-Remaining", String(remaining));
     res.setHeader("RateLimit-Reset", String(resetSeconds));
 
-    if (record.count > maxRequests) {
+    if (record.count > resolvedMaxRequests) {
       res.setHeader("Retry-After", String(resetSeconds));
       res.status(429).json({
         error: message,
@@ -73,4 +107,86 @@ export function createRateLimiter(options: RateLimiterOptions) {
 
     next();
   };
+
+  middleware.reset = (): void => hits.clear();
+  middleware.getRecord = (key: string): RateLimitRecord | undefined => hits.get(key);
+
+  return middleware;
+}
+
+export function createChatRateLimiter(options?: {
+  maxRequests?: number | (() => number);
+  windowMs?: number;
+}) {
+  return createRateLimiter({
+    windowMs: options?.windowMs ?? 60_000,
+    maxRequests: options?.maxRequests ?? getChatRateLimitPerMinute,
+    message: "Too many chat requests. Please wait and try again.",
+    keyGenerator: getChatUserKey,
+  });
+}
+
+export interface ConcurrentStreamLimiterOptions {
+  maxStreams?: number | (() => number);
+  keyGenerator?: (req: Request) => string;
+  message?: string;
+}
+
+export function createConcurrentStreamLimiter(options?: ConcurrentStreamLimiterOptions) {
+  const getMaxStreams: () => number =
+    typeof options?.maxStreams === "function"
+      ? options.maxStreams
+      : () => (typeof options?.maxStreams === "number" ? options.maxStreams : getChatMaxConcurrentStreams());
+
+  const keyGenerator = options?.keyGenerator ?? getChatUserKey;
+  const message =
+    options?.message ??
+    "Too many concurrent streaming requests. Please wait for an existing stream to complete.";
+
+  const activeStreams = new Map<string, number>();
+
+  const middleware = function concurrentStreamLimiter(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): void {
+    const key = keyGenerator(req);
+    const max = getMaxStreams();
+    const current = activeStreams.get(key) || 0;
+
+    if (current >= max) {
+      res.setHeader("Retry-After", "1");
+      res.status(429).json({
+        error: message,
+        requestId: req.id,
+        retryAfter: 1,
+      });
+      return;
+    }
+
+    activeStreams.set(key, current + 1);
+
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      const count = activeStreams.get(key) || 1;
+      if (count <= 1) {
+        activeStreams.delete(key);
+      } else {
+        activeStreams.set(key, count - 1);
+      }
+    };
+
+    res.on("finish", release);
+    res.on("close", release);
+    res.on("error", release);
+
+    next();
+  };
+
+  middleware.getActiveCount = (key: string): number => activeStreams.get(key) || 0;
+  middleware.reset = (): void => activeStreams.clear();
+
+  return middleware;
 }
