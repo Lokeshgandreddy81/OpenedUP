@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ArrowDown,
   BookmarkPlus,
@@ -132,6 +132,16 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
   const scrollContainerRef = React.useRef<HTMLDivElement>(null);
   const shouldFollowLatestRef = React.useRef(true);
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
+  const [closedPreviewId, setClosedPreviewId] = useState<string | null>(null);
+  const latestStructuredMessage = [...messages]
+    .reverse()
+    .find((message) => message.role === "assistant" && /```|^\s*\|.+\|\s*$/m.test(message.content));
+  const isPreviewOpen = Boolean(
+    latestStructuredMessage && latestStructuredMessage.id !== closedPreviewId
+  );
+  useEffect(() => {
+    if (!latestStructuredMessage) setClosedPreviewId(null);
+  }, [latestStructuredMessage?.id]);
   const [savingArtifactId, setSavingArtifactId] = useState<string | null>(null);
   const [savedArtifactIds, setSavedArtifactIds] = useState<Set<string>>(() => new Set());
   const [artifactSaveErrorId, setArtifactSaveErrorId] = useState<string | null>(null);
@@ -287,7 +297,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
   };
 
   return (
-    <div className="relative flex-1 min-h-0">
+    <div className={`relative flex-1 min-h-0 ${isPreviewOpen ? "chat-preview-split" : ""}`}>
       <div
         ref={scrollContainerRef}
         onScroll={handleMessagesScroll}
@@ -296,9 +306,11 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
         role="log"
         aria-live="off"
         aria-label="Chat messages"
-        className="absolute inset-0 overflow-y-auto px-5 sm:px-8 lg:px-10 pt-10 pb-8 md:pt-14 select-text flex flex-col justify-start no-native-scrollbar no-scrollbar"
+        className={`absolute inset-y-0 left-0 overflow-y-auto px-5 sm:px-8 lg:px-10 pt-10 pb-8 md:pt-14 select-text flex flex-col justify-start no-native-scrollbar no-scrollbar ${isPreviewOpen ? "w-1/2 border-r border-neutral-200" : "right-0"}`}
       >
-        <div className="w-full max-w-[1400px] mx-auto flex flex-col gap-6 pb-10 flex-1">
+        <div
+          className={`w-full mx-auto flex flex-col gap-6 pb-10 flex-1 ${isPreviewOpen ? "max-w-[900px]" : "max-w-[1400px]"}`}
+        >
           {messages.map((message, messageIndex) => {
             const date = conversationDate(message.timestamp);
             const previousDate = conversationDate(messages[messageIndex - 1]?.timestamp);
@@ -601,6 +613,9 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                         content={message.content}
                         isStreaming={Boolean(message.isStreaming)}
                         isLatestResponse={message.id === lastAssistantMessageId}
+                        hideStructuredPreview={
+                          isPreviewOpen && message.id === latestStructuredMessage?.id
+                        }
                       />
                     </div>
                     {renderMessageSupplement?.(message)}
@@ -802,6 +817,33 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
           )}
         </div>
       </div>
+      {isPreviewOpen && latestStructuredMessage && (
+        <section
+          className="absolute inset-y-0 right-0 flex w-1/2 min-w-0 flex-col bg-white"
+          aria-label="Structured response preview"
+        >
+          <header className="flex h-14 shrink-0 items-center justify-between border-b border-neutral-200 px-5">
+            <span className="truncate text-sm font-medium text-neutral-800">Response preview</span>
+            <button
+              type="button"
+              onClick={() => setClosedPreviewId(latestStructuredMessage.id)}
+              aria-label="Close preview"
+              title="Close"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
+            >
+              <X size={17} />
+            </button>
+          </header>
+          <div className="min-h-0 flex-1 overflow-auto px-5 py-5">
+            <AssistantResponse
+              content={latestStructuredMessage.content}
+              isStreaming={Boolean(latestStructuredMessage.isStreaming)}
+              isLatestResponse={false}
+              previewOnly
+            />
+          </div>
+        </section>
+      )}
       {selectedResponse && (
         <div
           className="fixed z-40 inline-flex items-center gap-1 rounded-xl border-0 bg-white/95 p-1 shadow-lg backdrop-blur-sm animate-in fade-in zoom-in-95 duration-100"

@@ -7,12 +7,16 @@ interface AssistantResponseProps {
   content: string;
   isStreaming: boolean;
   isLatestResponse: boolean;
+  previewOnly?: boolean;
+  hideStructuredPreview?: boolean;
 }
 
 export const AssistantResponse: React.FC<AssistantResponseProps> = ({
   content,
   isStreaming,
   isLatestResponse,
+  previewOnly = false,
+  hideStructuredPreview = false,
 }) => {
   const [isSettling, setIsSettling] = useState(false);
 
@@ -44,13 +48,28 @@ export const AssistantResponse: React.FC<AssistantResponseProps> = ({
         <span className="assistant-response-glow" aria-hidden="true" />
       )}
       <div className="assistant-response-content">
-        <MarkdownBlocks content={content} isStreaming={isStreaming} />
+        <MarkdownBlocks
+          content={content}
+          isStreaming={isStreaming}
+          previewOnly={previewOnly}
+          hideStructuredPreview={hideStructuredPreview}
+        />
       </div>
     </div>
   );
 };
 
-function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming: boolean }) {
+function MarkdownBlocks({
+  content,
+  isStreaming,
+  previewOnly,
+  hideStructuredPreview,
+}: {
+  content: string;
+  isStreaming: boolean;
+  previewOnly: boolean;
+  hideStructuredPreview: boolean;
+}) {
   if (!content.trim() && isStreaming) {
     return null;
   }
@@ -224,16 +243,10 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
     );
   }
 
-  if (previewBlocks.length > 0) {
-    return (
-      <div className="assistant-structured-answer">
-        <div className="assistant-code-answer-prose">{proseBlocks}</div>
-        <div className="assistant-code-answer-editor">{previewBlocks}</div>
-      </div>
-    );
-  }
+  if (previewOnly) return <>{previewBlocks}</>;
+  if (hideStructuredPreview && previewBlocks.length > 0) return <>{proseBlocks}</>;
 
-  return <>{proseBlocks}</>;
+  return <>{[...proseBlocks, ...previewBlocks]}</>;
 }
 
 const codeLanguageAliases: Record<string, string> = {
