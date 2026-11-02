@@ -125,6 +125,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const [artifactDraftNonce, setArtifactDraftNonce] = useState(0);
   const [artifactActionError, setArtifactActionError] = useState("");
   const [retryActionError, setRetryActionError] = useState("");
+  const [saveMessageWarning, setSaveMessageWarning] = useState("");
 
   useEffect(() => {
     if (processedInitialViewRef.current === initialView) return;
@@ -549,8 +550,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       let pendingStreamMessageId: string | null = null;
       let streamedAssistantMessage: ChatMessage | null = null;
       let targetId = activeConversationId;
+      let userMessageSavePromise: Promise<void> | null = null;
 
       try {
+        setSaveMessageWarning("");
         const userMessage: ChatMessage = {
           id: `msg-u-${Date.now()}`,
           role: "user",
@@ -655,71 +658,105 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           );
         }
         if (user && !isTemporaryChat && !targetId.startsWith("chat-")) {
-          try {
-            // A brand-new conversation was already created with this title in POST /api/conversations above.
-            // Only pre-existing empty conversations (e.g. created via "New chat" button) need their placeholder title updated.
-            if (!isNewConversation && (!activeConversation || activeConversation.messages.length === 0))
-              await authenticatedChatFetch(
-                `/api/conversations/${encodeURIComponent(targetId)}`,
+          const currentTargetId = targetId;
+          const currentClientId = userMessage.id;
+          const savePayload = {
+            role: "user" as const,
+            content: text,
+            ...(userMessage.attachments?.length
+              ? {
+                  metadata: {
+                    attachments: userMessage.attachments.map(({ name, size, type }) => ({
+                      name,
+                      size,
+                      type,
+                    })),
+                  },
+                }
+              : {}),
+          };
+
+          userMessageSavePromise = (async () => {
+            if (stoppedForIdentityChange()) return;
+
+            // Pre-existing empty conversation title update if needed
+            if (!isNewConversation && (!activeConversation || activeConversation.messages.length === 0)) {
+              try {
+                await authenticatedChatFetch(
+                  `/api/conversations/${encodeURIComponent(currentTargetId)}`,
+                  {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ title: text.slice(0, 200) || "New chat" }),
+                  },
+                  user.uid
+                );
+              } catch (e) {
+                console.warn("Failed to update conversation title:", e);
+              }
+            }
+
+            const attemptSave = async () => {
+              const res = await authenticatedChatFetch(
+                `/api/conversations/${encodeURIComponent(currentTargetId)}/messages`,
                 {
-                  method: "PATCH",
+                  method: "POST",
                   headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ title: text.slice(0, 200) || "New chat" }),
-                  signal: controller.signal,
+                  body: JSON.stringify(savePayload),
                 },
                 user.uid
               );
-            const savedUserMsgResponse = await authenticatedChatFetch(
-              `/api/conversations/${encodeURIComponent(targetId)}/messages`,
-              {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  role: "user",
-                  content: text,
-                  ...(userMessage.attachments?.length
-                    ? {
-                        metadata: {
-                          attachments: userMessage.attachments.map(({ name, size, type }) => ({
-                            name,
-                            size,
-                            type,
-                          })),
-                        },
-                      }
-                    : {}),
-                }),
-                signal: controller.signal,
-              },
-              user.uid
-            );
-            if (stoppedForIdentityChange()) return;
-            if (savedUserMsgResponse.ok) {
-              const savedData = (await savedUserMsgResponse.json()) as {
-                message?: { id?: string };
-              };
+              if (!res.ok) {
+                throw new Error(`Failed to save user message: HTTP ${res.status}`);
+              }
+              return res;
+            };
+
+            let res: Response | null = null;
+            try {
+              res = await attemptSave();
+            } catch (err) {
+              console.warn("User message save failed, retrying in 1s...", err);
+              await new Promise((resolve) => setTimeout(resolve, 1000));
               if (stoppedForIdentityChange()) return;
-              const savedId = savedData.message?.id;
-              if (savedId) {
-                const clientId = userMessage.id;
-                userMessage.id = savedId;
-                setConversations((prev) =>
-                  prev.map((conv) =>
-                    conv.id === targetId
-                      ? {
-                          ...conv,
-                          messages: conv.messages.map((m) =>
-                            m.id === clientId ? { ...m, id: savedId } : m
-                          ),
-                        }
-                      : conv
-                  )
-                );
+              try {
+                res = await attemptSave();
+              } catch (retryErr) {
+                console.warn("User message save failed after retry:", retryErr);
+                if (!stoppedForIdentityChange()) {
+                  setSaveMessageWarning("User message could not be saved to conversation history.");
+                }
+                return;
               }
             }
-          } catch {
-            /* continue the live response; the server may be temporarily unavailable */
-          }
+
+            if (res && res.ok && !stoppedForIdentityChange()) {
+              try {
+                const savedData = (await res.json()) as {
+                  message?: { id?: string };
+                };
+                if (stoppedForIdentityChange()) return;
+                const savedId = savedData.message?.id;
+                if (savedId) {
+                  userMessage.id = savedId;
+                  setConversations((prev) =>
+                    prev.map((conv) =>
+                      conv.id === currentTargetId
+                        ? {
+                            ...conv,
+                            messages: conv.messages.map((m) =>
+                              m.id === currentClientId ? { ...m, id: savedId } : m
+                            ),
+                          }
+                        : conv
+                    )
+                  );
+                }
+              } catch (e) {
+                console.warn("Error parsing saved message response:", e);
+              }
+            }
+          })();
         }
 
         const priorMessages =
@@ -843,6 +880,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             thinkingTime: `${elapsedThinking}s`,
           });
           pendingStreamMessageId = null;
+          if (userMessageSavePromise) {
+            await userMessageSavePromise;
+          }
           if (
             user &&
             !isTemporaryChat &&
@@ -941,6 +981,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 )
               );
               if (user && !targetId.startsWith("chat-") && stoppedMessage.content) {
+                if (userMessageSavePromise) {
+                  await userMessageSavePromise;
+                }
                 await authenticatedChatFetch(
                   `/api/conversations/${encodeURIComponent(targetId)}/messages`,
                   {
@@ -1453,6 +1496,14 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                   className="mx-auto mb-3 w-[min(800px,calc(100%-2.5rem))] rounded-xl border-0 bg-neutral-100 px-4 py-3 text-xs font-medium text-neutral-900"
                 >
                   {retryActionError}
+                </p>
+              )}
+              {saveMessageWarning && (
+                <p
+                  role="alert"
+                  className="mx-auto mb-3 w-[min(800px,calc(100%-2.5rem))] rounded-xl border-0 bg-neutral-100 px-4 py-3 text-xs font-medium text-neutral-900"
+                >
+                  {saveMessageWarning}
                 </p>
               )}
 
