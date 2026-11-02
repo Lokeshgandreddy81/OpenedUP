@@ -1058,42 +1058,67 @@ select:focus-visible,
   overflow-wrap: anywhere;
 }
 
-@keyframes assistant-response-glow {
-  0%,
-  100% {
-    opacity: 0.42;
-    transform: translate3d(-2%, -1%, 0) scale(0.96);
-  }
-  50% {
-    opacity: 0.78;
-    transform: translate3d(2%, 2%, 0) scale(1.04);
-  }
-}
-
-.assistant-response-streaming {
+.assistant-response-streaming,
+.assistant-response-settling {
   position: relative;
   isolation: isolate;
 }
 
-.assistant-response-streaming::before {
+.assistant-response-content {
+  position: relative;
+  z-index: 1;
+}
+
+.assistant-response-glow {
   position: absolute;
-  z-index: -1;
-  inset: -1.5rem -2rem;
-  border-radius: 50%;
+  z-index: 0;
+  inset: -2.5rem -3.5rem;
+  border-radius: 46%;
   background:
-    radial-gradient(ellipse at 24% 42%, rgb(103 164 255 / 12%), transparent 46%),
-    radial-gradient(ellipse at 58% 52%, rgb(144 137 255 / 10%), transparent 48%),
-    radial-gradient(ellipse at 82% 44%, rgb(255 180 203 / 8%), transparent 42%);
+    radial-gradient(ellipse at 18% 34%, rgb(111 174 255 / 29%), transparent 48%),
+    radial-gradient(ellipse at 54% 52%, rgb(169 143 255 / 24%), transparent 51%),
+    radial-gradient(ellipse at 84% 35%, rgb(255 165 195 / 23%), transparent 46%),
+    radial-gradient(ellipse at 48% 92%, rgb(102 207 255 / 17%), transparent 48%);
   content: "";
-  filter: blur(32px);
+  filter: blur(38px);
+  opacity: 0;
   pointer-events: none;
-  animation: assistant-response-glow 7s ease-in-out infinite;
+  transition: opacity 650ms ease-out;
+}
+
+.assistant-response-streaming .assistant-response-glow {
+  opacity: 1;
+  animation: assistant-response-color-drift 8s ease-in-out infinite alternate;
+}
+
+.assistant-response-settling .assistant-response-glow {
+  opacity: 0;
+}
+
+@keyframes assistant-response-color-drift {
+  0% {
+    transform: translate3d(-3%, -2%, 0) scale(0.92);
+    filter: blur(38px) hue-rotate(-8deg);
+  }
+  50% {
+    transform: translate3d(1%, 2%, 0) scale(1.06);
+    filter: blur(46px) hue-rotate(8deg);
+  }
+  100% {
+    transform: translate3d(3%, -1%, 0) scale(0.98);
+    filter: blur(40px) hue-rotate(0deg);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .assistant-response-streaming::before {
+  .assistant-response-streaming .assistant-response-glow {
     animation: none;
-    opacity: 0.58;
+    opacity: 0.82;
+    filter: blur(38px);
+  }
+
+  .assistant-response-glow {
+    transition: none;
   }
 }
 
@@ -1285,25 +1310,6 @@ select:focus-visible,
 .assistant-markdown pre code .token {
   font: inherit;
 }
-@keyframes assistantCaretBlink {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.15;
-  }
-}
-.assistant-streaming-caret {
-  display: inline-block;
-  width: 7px;
-  height: 1.15em;
-  margin-left: 3px;
-  vertical-align: -0.16em;
-  border-radius: 2px;
-  background-color: #0f172a;
-  animation: assistantCaretBlink 800ms cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
 
 /* Tosara Signature Thinking Spin Animation */
 @keyframes tosaraCoreSpin {
@@ -1387,15 +1393,6 @@ select:focus-visible,
   animation: tosaraOrbitSwirl 2.4s ease-in-out infinite;
 }
 
-.assistant-code-caret {
-  display: inline-block;
-  width: 2px;
-  height: 1.1em;
-  margin-left: 2px;
-  vertical-align: -0.15em;
-  background: #0f172a;
-  animation: assistantCaretBlink 800ms cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
 .assistant-markdown .token.comment,
 .assistant-markdown .token.prolog,
 .assistant-markdown .token.doctype,

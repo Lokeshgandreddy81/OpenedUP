@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import Prism from "prismjs";
 import "../../../app/rendering/registerPrismLanguages";
@@ -9,19 +9,41 @@ interface AssistantResponseProps {
 }
 
 export const AssistantResponse: React.FC<AssistantResponseProps> = ({ content, isStreaming }) => {
+  const [isSettling, setIsSettling] = useState(false);
+
+  useEffect(() => {
+    if (isStreaming || !content.trim()) {
+      setIsSettling(false);
+      return;
+    }
+
+    setIsSettling(true);
+    const timeout = window.setTimeout(() => setIsSettling(false), 650);
+    return () => window.clearTimeout(timeout);
+  }, [isStreaming, content]);
+
+  const responseState = isStreaming
+    ? "assistant-response-streaming"
+    : isSettling
+      ? "assistant-response-settling"
+      : "";
+
   return (
     <div
-      className={`assistant-markdown min-w-0 w-full ${isStreaming ? "assistant-response-streaming" : ""}`}
+      className={`assistant-markdown min-w-0 w-full ${responseState}`}
       aria-live={isStreaming ? "off" : undefined}
     >
-      <MarkdownBlocks content={content} isStreaming={isStreaming} />
+      {(isStreaming || isSettling) && <span className="assistant-response-glow" aria-hidden="true" />}
+      <div className="assistant-response-content">
+        <MarkdownBlocks content={content} isStreaming={isStreaming} />
+      </div>
     </div>
   );
 };
 
 function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming: boolean }) {
   if (!content.trim() && isStreaming) {
-    return <span className="assistant-streaming-caret" aria-hidden="true" />;
+    return null;
   }
 
   const lines = content.replace(/\r\n/g, "\n").split("\n");
@@ -65,7 +87,6 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
         index += 1;
       }
       const [header, ...body] = tableRows;
-      const isLastBlock = index >= lines.length && isStreaming;
       blocks.push(
         <div key={`table-${index}`} className="assistant-table-scroll">
           <table>
@@ -90,7 +111,6 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
               ))}
             </tbody>
           </table>
-          {isLastBlock && <span className="assistant-streaming-caret" aria-hidden="true" />}
         </div>
       );
       continue;
@@ -99,11 +119,9 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
     const heading = /^(#{1,6})\s+(.+)$/.exec(line);
     if (heading) {
       const Tag = heading[1]?.length === 1 ? "h2" : heading[1]?.length === 2 ? "h3" : "h4";
-      const isLastBlock = index + 1 >= lines.length && isStreaming;
       blocks.push(
         <Tag key={`heading-${index}`}>
           <InlineMarkdown text={heading[2] ?? ""} />
-          {isLastBlock && <span className="assistant-streaming-caret" aria-hidden="true" />}
         </Tag>
       );
       index += 1;
@@ -122,18 +140,13 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
         items.push((lines[index] ?? "").replace(/^\s*[-*+]\s+/, ""));
         index += 1;
       }
-      const isLastBlock = index >= lines.length && isStreaming;
       blocks.push(
         <ul key={`list-${index}`}>
-          {items.map((item, itemIndex) => {
-            const isLastItem = isLastBlock && itemIndex === items.length - 1;
-            return (
-              <li key={itemIndex}>
-                <InlineMarkdown text={item} />
-                {isLastItem && <span className="assistant-streaming-caret" aria-hidden="true" />}
-              </li>
-            );
-          })}
+          {items.map((item, itemIndex) => (
+            <li key={itemIndex}>
+              <InlineMarkdown text={item} />
+            </li>
+          ))}
         </ul>
       );
       continue;
@@ -145,18 +158,13 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
         items.push((lines[index] ?? "").replace(/^\s*\d+[.)]\s+/, ""));
         index += 1;
       }
-      const isLastBlock = index >= lines.length && isStreaming;
       blocks.push(
         <ol key={`ordered-${index}`}>
-          {items.map((item, itemIndex) => {
-            const isLastItem = isLastBlock && itemIndex === items.length - 1;
-            return (
-              <li key={itemIndex}>
-                <InlineMarkdown text={item} />
-                {isLastItem && <span className="assistant-streaming-caret" aria-hidden="true" />}
-              </li>
-            );
-          })}
+          {items.map((item, itemIndex) => (
+            <li key={itemIndex}>
+              <InlineMarkdown text={item} />
+            </li>
+          ))}
         </ol>
       );
       continue;
@@ -168,11 +176,9 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
         quote.push((lines[index] ?? "").slice(2));
         index += 1;
       }
-      const isLastBlock = index >= lines.length && isStreaming;
       blocks.push(
         <blockquote key={`quote-${index}`}>
           <InlineMarkdown text={quote.join("\n")} />
-          {isLastBlock && <span className="assistant-streaming-caret" aria-hidden="true" />}
         </blockquote>
       );
       continue;
@@ -184,11 +190,9 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
       paragraph.push(lines[index] ?? "");
       index += 1;
     }
-    const isLastBlock = index >= lines.length && isStreaming;
     blocks.push(
       <p key={`paragraph-${index}`}>
         <InlineMarkdown text={paragraph.join("\n")} />
-        {isLastBlock && <span className="assistant-streaming-caret" aria-hidden="true" />}
       </p>
     );
   }
@@ -271,9 +275,6 @@ const AssistantCodeBlock = React.memo(function AssistantCodeBlock({
       >
         <code>
           {renderCodeTokens(tokens)}
-          {isStreaming && !isCodeComplete && (
-            <span className="assistant-code-caret" aria-hidden="true" />
-          )}
         </code>
       </pre>
     </div>
