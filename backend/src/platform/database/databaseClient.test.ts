@@ -59,6 +59,36 @@ test("getDatabaseClient allows CHAT_DB_PATH when VERCEL is not 1", () => {
   }
 });
 
+test("getDatabaseClient throws when REQUIRE_DATABASE_URL=1 and DATABASE_URL is unset", () => {
+  const oldRequire = process.env["REQUIRE_DATABASE_URL"];
+  const oldVercel = process.env["VERCEL"];
+  const oldDbUrl = process.env["DATABASE_URL"];
+  const oldChatDb = process.env["CHAT_DB_PATH"];
+
+  process.env["REQUIRE_DATABASE_URL"] = "1";
+  delete process.env["VERCEL"];
+  delete process.env["DATABASE_URL"];
+  process.env["CHAT_DB_PATH"] = "/var/data/journal/chat.sqlite";
+  resetDatabaseClientForTests();
+
+  try {
+    assert.throws(
+      () => getDatabaseClient(),
+      /DATABASE_URL is required for persistent production storage/
+    );
+  } finally {
+    if (oldRequire === undefined) delete process.env["REQUIRE_DATABASE_URL"];
+    else process.env["REQUIRE_DATABASE_URL"] = oldRequire;
+    if (oldVercel === undefined) delete process.env["VERCEL"];
+    else process.env["VERCEL"] = oldVercel;
+    if (oldDbUrl === undefined) delete process.env["DATABASE_URL"];
+    else process.env["DATABASE_URL"] = oldDbUrl;
+    if (oldChatDb === undefined) delete process.env["CHAT_DB_PATH"];
+    else process.env["CHAT_DB_PATH"] = oldChatDb;
+    resetDatabaseClientForTests();
+  }
+});
+
 test("getDatabaseClient throws in production when neither DATABASE_URL nor CHAT_DB_PATH is set", () => {
   const oldVercel = process.env["VERCEL"];
   const oldNodeEnv = process.env["NODE_ENV"];

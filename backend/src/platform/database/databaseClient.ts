@@ -150,6 +150,7 @@ export function getDatabaseClient(): DatabaseClient {
   if (client) return client;
 
   const isVercel = process.env["VERCEL"] === "1";
+  const requireDatabaseUrl = isVercel || process.env["REQUIRE_DATABASE_URL"] === "1";
   const databaseUrl = process.env["DATABASE_URL"]?.trim();
 
   if (databaseUrl) {
@@ -157,9 +158,13 @@ export function getDatabaseClient(): DatabaseClient {
     return client;
   }
 
-  // On Vercel, DATABASE_URL is strictly required; no SQLite fallback is permitted.
-  if (isVercel) {
-    throw new Error("DATABASE_URL is required for persistent production storage on Vercel.");
+  // On Vercel or when REQUIRE_DATABASE_URL=1, DATABASE_URL is strictly required; no SQLite fallback is permitted.
+  if (requireDatabaseUrl) {
+    throw new Error(
+      isVercel
+        ? "DATABASE_URL is required for persistent production storage on Vercel."
+        : "DATABASE_URL is required for persistent production storage."
+    );
   }
 
   // Non-Vercel environments (e.g. self-hosted containers or local dev):

@@ -37,7 +37,6 @@ WORKDIR /app/backend
 ENV NODE_ENV=production
 ENV PORT=3000
 ENV OPENEDUP_CONTAINER_RUNTIME=1
-ENV VERCEL=1
 ENV PATH="/opt/pdf-venv/bin:${PATH}"
 
 # PyMuPDF publishes Linux wheels for glibc-based images, not Alpine's musl libc.
