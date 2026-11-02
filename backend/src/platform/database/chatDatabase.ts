@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import Database, { type Database as BetterSqliteDatabase } from "better-sqlite3";
+import { assertProductionConfig } from "../config/startupCheck.js";
 
 export type ChatDatabase = BetterSqliteDatabase;
 
@@ -528,6 +529,7 @@ function defaultDatabasePath(): string {
 }
 
 export function openChatDatabase(databasePath = defaultDatabasePath()): ChatDatabase {
+  assertProductionConfig();
   if (databasePath !== ":memory:") fs.mkdirSync(path.dirname(databasePath), { recursive: true });
   const database = new Database(databasePath);
   database.exec("PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA secure_delete = ON;");

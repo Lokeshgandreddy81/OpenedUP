@@ -150,8 +150,10 @@ export function getDatabaseClient(): DatabaseClient {
   if (client) return client;
   if (process.env["DATABASE_URL"]?.trim()) {
     client = createPostgresClient();
+  } else if (process.env["CHAT_DB_PATH"]?.trim()) {
+    client = createSqliteClient(getSqliteDatabase());
   } else if (process.env["VERCEL"] === "1" || process.env["NODE_ENV"] === "production") {
-    throw new Error("DATABASE_URL is required for persistent production storage.");
+    throw new Error("DATABASE_URL or CHAT_DB_PATH is required for persistent production storage.");
   } else {
     client = createSqliteClient(getSqliteDatabase());
   }
