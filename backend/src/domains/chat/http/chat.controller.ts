@@ -31,11 +31,7 @@ import { actionableProviderError, classifyProviderFailure } from "../providers/p
 import { deleteUserUploads, downloadUserImage } from "../../../platform/storage/supabaseStorage.js";
 import { AppError } from "../../../platform/errors/errors.js";
 import { getRequestIdentity } from "../../../platform/auth/identity.js";
-
-function isLoopbackRequest(req: Request): boolean {
-  const address = req.socket.remoteAddress?.replace(/^::ffff:/, "");
-  return address === "127.0.0.1" || address === "::1";
-}
+import { checkAdminAccess } from "../../../platform/auth/adminAuth.js";
 
 function requireUserCredential(
   req: Request,
@@ -417,8 +413,7 @@ export function handleGetSkills(_req: Request, res: Response): void {
 }
 
 export function handleGetRules(req: Request, res: Response): void {
-  if (!isLoopbackRequest(req)) {
-    res.status(403).json({ error: "Workspace rules are available only to local requests." });
+  if (!checkAdminAccess(req, res)) {
     return;
   }
   const rules = getWorkspaceRules();
@@ -426,12 +421,7 @@ export function handleGetRules(req: Request, res: Response): void {
 }
 
 export function handleSaveRules(req: Request, res: Response): void {
-  const address = req.socket.remoteAddress?.replace(/^::ffff:/, "");
-  const isLoopback = address === "127.0.0.1" || address === "::1";
-  if (process.env["NODE_ENV"] === "production" || !isLoopback) {
-    res
-      .status(403)
-      .json({ error: "Workspace rules can only be changed from a local development session." });
+  if (!checkAdminAccess(req, res)) {
     return;
   }
   const { scope, content } = req.body as WorkspaceRulesRequest;

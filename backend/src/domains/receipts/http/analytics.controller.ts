@@ -23,6 +23,7 @@ import {
   resolveRequestProviderCredential,
 } from "../../credentials/application/requestCredential.js";
 import { deleteUserUploads, downloadUserImage } from "../../../platform/storage/supabaseStorage.js";
+import { checkAdminAccess } from "../../../platform/auth/adminAuth.js";
 
 export async function handleReadReceipts(req: Request, res: Response): Promise<void> {
   const timeoutSignal = AbortSignal.timeout(CHAT_GENERATION_TIMEOUT_MS);
@@ -180,10 +181,7 @@ export async function handleCheckDuplicates(req: Request, res: Response): Promis
 }
 
 export function handleGetLogs(req: Request, res: Response): void {
-  const address = req.socket.remoteAddress?.replace(/^::ffff:/, "");
-  const isLoopback = address === "127.0.0.1" || address === "::1";
-  if (process.env["NODE_ENV"] === "production" && !isLoopback) {
-    res.status(403).json({ error: "Server logs are available only to local requests." });
+  if (!checkAdminAccess(req, res)) {
     return;
   }
   try {
