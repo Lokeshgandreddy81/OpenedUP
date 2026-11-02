@@ -54,7 +54,7 @@ export async function getReadyz(_req: Request, res: Response): Promise<void> {
   const vaultAttestation = getVaultAttestationFingerprint();
   let persistentStorageReady = false;
   try {
-    await getDatabaseClient().get("SELECT 1 AS ready");
+    await getDatabaseClient().get("SELECT 1 FROM conversations LIMIT 1");
     persistentStorageReady = true;
   } catch {
     persistentStorageReady = false;

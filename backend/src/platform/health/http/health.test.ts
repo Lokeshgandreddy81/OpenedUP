@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Request, Response } from "express";
-import { getHealthz } from "./health.controller.js";
-import { openChatDatabase, closeChatDatabase } from "../../database/chatDatabase.js";
+import { getHealthz, getReadyz } from "./health.controller.js";
+import { getChatDatabase, openChatDatabase, closeChatDatabase } from "../../database/chatDatabase.js";
 import { resetDatabaseClientForTests } from "../../database/databaseClient.js";
 import { closePostgresPool } from "../../database/postgres.js";
 
@@ -63,6 +63,38 @@ test("/health returns 503 via Postgres path when DATABASE_URL is unreachable", a
       process.env["DATABASE_URL"] = oldDbUrl;
     }
     resetDatabaseClientForTests();
+  }
+});
+
+test("/readyz returns 503 when the conversations table is missing", async () => {
+  const oldDbUrl = process.env["DATABASE_URL"];
+  const oldChatDbPath = process.env["CHAT_DB_PATH"];
+  delete process.env["DATABASE_URL"];
+  process.env["CHAT_DB_PATH"] = ":memory:";
+  resetDatabaseClientForTests();
+  const database = getChatDatabase();
+  database.exec("DROP TABLE conversations");
+
+  try {
+    const { res, getStatus, getBody } = mockRes();
+    await getReadyz({} as unknown as Request, res);
+
+    assert.equal(getStatus(), 503);
+    assert.equal(getBody()["status"], "degraded");
+    assert.equal(getBody()["persistentStorageReady"], false);
+  } finally {
+    closeChatDatabase();
+    resetDatabaseClientForTests();
+    if (oldDbUrl === undefined) {
+      delete process.env["DATABASE_URL"];
+    } else {
+      process.env["DATABASE_URL"] = oldDbUrl;
+    }
+    if (oldChatDbPath === undefined) {
+      delete process.env["CHAT_DB_PATH"];
+    } else {
+      process.env["CHAT_DB_PATH"] = oldChatDbPath;
+    }
   }
 });
 
