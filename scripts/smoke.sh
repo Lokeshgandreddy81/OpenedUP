@@ -5,9 +5,14 @@
 
 set -euo pipefail
 
-BASE_URL="${1:-http://localhost:3000}"
+BASE_URL="${1:-${BASE_URL:-http://localhost:3000}}"
 # Strip any trailing slash
 BASE_URL="${BASE_URL%/}"
+
+IS_LOCALHOST=0
+if [[ "${BASE_URL}" == *"localhost"* ]] || [[ "${BASE_URL}" == *"127.0.0.1"* ]]; then
+  IS_LOCALHOST=1
+fi
 
 echo "========================================================"
 echo "Starting smoke tests against: ${BASE_URL}"
@@ -33,7 +38,11 @@ HEALTH_BODY=$(echo "${HEALTH_RESPONSE}" | sed '$d')
 
 if [[ "${HEALTH_HTTP_CODE}" == "200" ]] && [[ "${HEALTH_BODY}" == *"\"database\":\"ok\""* ]]; then
   DRIVER=$(echo "${HEALTH_BODY}" | grep -o '"driver":"[^"]*"' | cut -d':' -f2 | tr -d '"' || echo "unknown")
-  pass_test "/health returned HTTP 200 with database:ok [DATABASE DRIVER: ${DRIVER}]"
+  if [[ "${IS_LOCALHOST}" -eq 0 ]] && [[ "${DRIVER}" != "postgres" ]]; then
+    fail_test "Remote deployment (${BASE_URL}) reported database driver '${DRIVER}' instead of 'postgres'! Production deployments must connect to PostgreSQL via DATABASE_URL."
+  else
+    pass_test "/health returned HTTP 200 with database:ok [DATABASE DRIVER: ${DRIVER}]"
+  fi
 else
   fail_test "/health expected HTTP 200 with 'database:ok', got HTTP ${HEALTH_HTTP_CODE}: ${HEALTH_BODY}"
 fi
@@ -107,11 +116,6 @@ print_header "Permissions-Policy"
 print_header "Content-Security-Policy-Report-Only"
 
 # Enforcement for remote targets (non-localhost)
-IS_LOCALHOST=0
-if [[ "${BASE_URL}" == *"localhost"* ]] || [[ "${BASE_URL}" == *"127.0.0.1"* ]]; then
-  IS_LOCALHOST=1
-fi
-
 if [[ "${IS_LOCALHOST}" -eq 0 ]]; then
   echo ""
   echo "--- Remote Target Header Enforcement ---"
