@@ -148,18 +148,47 @@ let client: DatabaseClient | undefined;
 /** One repository-facing async interface with local SQLite and production Postgres drivers. */
 export function getDatabaseClient(): DatabaseClient {
   if (client) return client;
-  if (process.env["DATABASE_URL"]?.trim()) {
+
+  const isVercel = process.env["VERCEL"] === "1";
+  const requireDatabaseUrl = isVercel || process.env["REQUIRE_DATABASE_URL"] === "1";
+  const databaseUrl = process.env["DATABASE_URL"]?.trim();
+
+  if (databaseUrl) {
     client = createPostgresClient();
-  } else if (process.env["VERCEL"] === "1" || process.env["NODE_ENV"] === "production") {
-    throw new Error("DATABASE_URL is required for persistent production storage.");
-  } else {
-    client = createSqliteClient(getSqliteDatabase());
+    return client;
   }
+
+  // On Vercel or when REQUIRE_DATABASE_URL=1, DATABASE_URL is strictly required; no SQLite fallback is permitted.
+  if (requireDatabaseUrl) {
+    throw new Error(
+      isVercel
+        ? "DATABASE_URL is required for persistent production storage on Vercel."
+        : "DATABASE_URL is required for persistent production storage."
+    );
+  }
+
+  // Non-Vercel environments (e.g. self-hosted containers or local dev):
+  const chatDbPath = process.env["CHAT_DB_PATH"]?.trim();
+  if (chatDbPath) {
+    client = createSqliteClient(getSqliteDatabase());
+    return client;
+  }
+
+  if (process.env["NODE_ENV"] === "production") {
+    throw new Error("DATABASE_URL or CHAT_DB_PATH is required for persistent production storage.");
+  }
+
+  client = createSqliteClient(getSqliteDatabase());
   return client;
 }
 
 export function resetDatabaseClientForTests(): void {
   client = undefined;
+}
+
+export function getDatabaseDriverName(): "postgres" | "sqlite" {
+  if (process.env["DATABASE_URL"]?.trim()) return "postgres";
+  return "sqlite";
 }
 
 export function asDatabaseClient(input?: DatabaseClient | BetterSqliteDatabase): DatabaseClient {

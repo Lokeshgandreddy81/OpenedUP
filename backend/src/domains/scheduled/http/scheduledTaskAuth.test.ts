@@ -5,13 +5,15 @@ import path from "node:path";
 import test from "node:test";
 
 test("production scheduled task routes require a verified signed-in user", async () => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "scheduled-task-auth-"));
+  const directory = fs.mkdtempSync(path.join(os.homedir(), ".scheduled-task-auth-"));
   const originalDatabasePath = process.env["CHAT_DB_PATH"];
   const originalNodeEnv = process.env["NODE_ENV"];
   const originalDatabaseUrl = process.env["DATABASE_URL"];
+  const originalByokKey = process.env["BYOK_ENCRYPTION_KEY"];
   process.env["CHAT_DB_PATH"] = path.join(directory, "chat.sqlite");
   process.env["NODE_ENV"] = "production";
   process.env["DATABASE_URL"] = "postgres://test:test@127.0.0.1:5432/test";
+  process.env["BYOK_ENCRYPTION_KEY"] = Buffer.alloc(32, 1).toString("base64");
 
   let server: ReturnType<(typeof import("node:http"))["createServer"]> | undefined;
   try {
@@ -55,6 +57,8 @@ test("production scheduled task routes require a verified signed-in user", async
     else process.env["NODE_ENV"] = originalNodeEnv;
     if (originalDatabaseUrl === undefined) delete process.env["DATABASE_URL"];
     else process.env["DATABASE_URL"] = originalDatabaseUrl;
+    if (originalByokKey === undefined) delete process.env["BYOK_ENCRYPTION_KEY"];
+    else process.env["BYOK_ENCRYPTION_KEY"] = originalByokKey;
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });

@@ -230,3 +230,45 @@ test("worker startup recovery makes an expired run claimable again", async () =>
     db.close();
   }
 });
+
+test("atomic task claim guarantees two overlapping calls never run the same task twice", async () => {
+  const db = openChatDatabase(":memory:");
+  try {
+    const tasks = new ScheduledTaskRepository(db);
+    const task = await tasks.create("schedule-atomic-user", {
+      title: "Atomic Claim Check",
+      prompt: "Generate an atomic test report",
+      icon: "atom",
+      frequency: "daily",
+      time: "09:00",
+      timezone: "UTC",
+      isActive: true,
+      model: "google/gemini-2.5-flash",
+      effort: "Low",
+      notifications: "Failed runs only",
+      startInNewChat: true,
+    });
+
+    const run = await tasks.createManualRun("schedule-atomic-user", task.id);
+    assert.ok(run);
+
+    const now = Date.now();
+    const leaseMs = 5 * 60_000;
+
+    // Fire two parallel claim attempts at the exact same moment
+    const [claimA, claimB] = await Promise.all([
+      tasks.claimNextRun(now, leaseMs),
+      tasks.claimNextRun(now, leaseMs),
+    ]);
+
+    // Exactly one must succeed, and the other must receive null
+    const claimedRuns = [claimA, claimB].filter(Boolean);
+    assert.equal(claimedRuns.length, 1, "Exactly one parallel worker claimed the task run");
+    assert.equal(claimedRuns[0]?.id, run.id);
+
+    // Further claims while running return null
+    assert.equal(await tasks.claimNextRun(now, leaseMs), null);
+  } finally {
+    db.close();
+  }
+});

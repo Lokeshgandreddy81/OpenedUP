@@ -1,0 +1,271 @@
+# Production Deployment Guide: Vercel + Supabase Postgres
+
+This document details the operational configuration, environment variables, Supabase connection settings, GoDaddy DNS setup, and pre-launch checklist for deploying Charan Interiors (`journal`) on **Vercel** with a **Supabase PostgreSQL** database.
+
+---
+
+## 1. Architecture Overview
+
+- **Frontend**: Single-Page Application (SPA) built with Vite and React, served directly via Vercel Edge Network with asset caching and client-side routing.
+- **Backend**: Container service running Node.js 24 on Vercel (`runtime: "container"` with `Dockerfile`), providing the REST and SSE streaming API (`/api/*`).
+- **Database**: Managed Supabase PostgreSQL accessed via `DATABASE_URL` through the **Supabase Transaction Pooler (PgBouncer on port 6543)**.
+- **File Storage**: User documents, images, skill packages, and project snapshots reside in private Supabase Storage buckets.
+- **Per-Instance In-Memory Limits**:
+  - Chat rate limiting (`CHAT_RATE_LIMIT_PER_MINUTE`) and stream concurrency caps (`CHAT_MAX_CONCURRENT_STREAMS`) operate in-memory on each running instance.
+  - This design provides effective, low-latency DDoS and abuse protection on each instance without introducing external Redis bottlenecks or network hops during high-throughput chat streaming.
+- **Scheduled Tasks & Cleanup via Vercel Cron**:
+  - Continuous background loops are disabled on Vercel (`process.env["VERCEL"] === "1"`).
+  - Background work is executed via authenticated Vercel Cron endpoints:
+    - `GET /api/cron/scheduled-tasks`: Claims and executes up to `CRON_MAX_TASKS` due tasks (default 10) within a 25-second time budget.
+    - `GET /api/cron/upload-cleanup`: Sweeps orphaned/expired file uploads (once per day).
+  - Both endpoints require authentication via `CRON_SECRET` using constant-time comparison (`crypto.timingSafeEqual`).
+  - **Hobby Plan Schedule Constraint**: Vercel accounts on the Hobby plan restrict cron jobs to running at most **once per day**; sub-daily schedules (like every minute or hourly) trigger a deployment error and require a Pro or Enterprise plan. To enable more frequent scheduled task execution on Hobby, use an external scheduler (see Section 6.2).
+
+---
+
+## 2. Environment Variables Specification
+
+Set these in **Vercel Project Settings > Environment Variables** for the `Production` environment.
+
+### Required Production Variables
+
+| Variable Name | Purpose | Example Value | What Breaks If Missing / Insecure |
+|---|---|---|---|
+| `NODE_ENV` | Sets production runtime | `production` | If left unset or `development`, security assertions are bypassed. |
+| `DATABASE_URL` | Supabase Postgres Transaction Pooler connection URI | `postgresql://postgres.[project-ref]:[db-pw]@aws-0-[region].pooler.supabase.com:6543/postgres?pgbouncer=true` | **Fatal error on boot**. Backend cannot start or connect to persistent storage. Must use port `6543`. |
+| `BYOK_ENCRYPTION_KEY` | AES-256-GCM primary encryption key for user API keys | `(32-byte random base64 string)` | **Fatal error on boot**. If missing or invalid length, server halts. If lost, stored user credentials become permanently unrecoverable. |
+| `CRON_SECRET` | Secret token used by Vercel Cron to trigger background tasks | `(random 32+ character string)` | Vercel Cron jobs fail with `401 Unauthorized`. |
+| `SUPABASE_URL` | Supabase project API URL | `https://xyzproject.supabase.co` | User authentication token validation and storage uploads fail. |
+| `SUPABASE_ANON_KEY` | Supabase public/publishable API key | `eyJhbGciOi...` | Frontend authentication and client-side token acquisition fail. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase administrative service role key | `eyJhbGciOi...` | Pre-signed upload URLs and background storage cleanup fail. |
+
+### Recommended & Optional Production Variables
+
+| Variable Name | Purpose | Default | Example Value | Notes |
+|---|---|---|---|---|
+| `TRUST_PROXY` | Reverse proxy hop count for IP detection | `unset` | `1` | **Set to `1` on Vercel.** Informs Express to read client IP from `X-Forwarded-For`, preventing shared IP rate-limiting. |
+| `ALLOW_DEV_HEADER_AUTH` | Enables insecure `x-user-id` mocking | `false` | `false` | **Must never be true in production.** If set to `true` with `NODE_ENV=production`, process halts immediately on startup. |
+| `CHAT_RATE_LIMIT_PER_MINUTE` | Per-user rate limit on chat endpoints | `30` | `60` | Applied per container instance. |
+| `CHAT_MAX_CONCURRENT_STREAMS` | Max concurrent streaming responses per user | `5` | `3` | Caps parallel LLM streams opened by a single account. |
+| `USER_UPLOADS_PER_HOUR` | Max custom skill uploads per hour | `3` | `10` | Limits custom package uploads. |
+| `BYOK_FALLBACK_ENCRYPTION_KEYS` | Secondary decryption keys for zero-downtime rotation | `unset` | `key1,key2` | Required only during encryption key rotation cycles. |
+| `GEMINI_API_KEY` | Server-side Gemini key for document OCR fallback | `unset` | `AIzaSy...` | Server PDF text extraction fallback. User chats utilize user BYOK keys. |
+| `DATABASE_SSL_CA` | Custom CA certificate for Postgres SSL | `unset` | `-----BEGIN CERTIFICATE...` | Built-in Supabase Root CA is used automatically if unset. |
+
+---
+
+## 3. Supabase Configuration
+
+### 3.1 Transaction Pooler (Port 6543)
+
+> [!IMPORTANT]
+> Always configure `DATABASE_URL` with the **Transaction Pooler (port 6543)** and `pgbouncer=true`. **Do NOT use direct connection (port 5432)**.
+
+1. In Supabase Dashboard: Navigate to **Project Settings > Database > Connection parameters**.
+2. Select **Connection Pooling** and choose **Mode: Transaction**.
+3. Copy the URI. It will have the format:
+   ```
+   postgresql://postgres.[project-ref]:[YOUR-PASSWORD]@aws-0-[region].pooler.supabase.com:6543/postgres?pgbouncer=true
+   ```
+4. **Why Transaction Pooling?** Serverless and containerized instances dynamically scale. Direct connections (port 5432) will quickly exhaust Postgres' connection limits (`max_connections=60-100` on standard tiers). In `postgres.ts`, the backend client configures `max: 1` per instance with `allowExitOnIdle: true`, ensuring each instance claims a connection only for the duration of a transaction or query.
+
+### 3.2 Supabase Auth Redirect URLs
+
+1. In Supabase Dashboard: Navigate to **Authentication > URL Configuration**.
+2. **Site URL**: Set to your production custom domain:
+   ```
+   https://journal.charaninteriors.com
+   ```
+3. **Redirect URLs**: Add the following patterns to allow OAuth sign-in and email confirmation redirects:
+   ```
+   https://journal.charaninteriors.com/**
+   https://*-your-team.vercel.app/**
+   https://*.vercel.app/**
+   http://localhost:5173/**
+   ```
+
+### 3.3 Storage Buckets
+
+Ensure the following private buckets exist in Supabase Storage (created automatically by database migrations):
+- `openedup-pdfs` (Private, 100MB limit)
+- `openedup-images` (Private, 10MB limit)
+- `openedup-skill-packages` (Private, 20MB limit)
+- `openedup-skill-files` (Private, 20MB limit)
+- `openedup-generated-files` (Private, 25MB limit)
+- `openedup-project-snapshots` (Private, 20MB limit)
+
+---
+
+## 4. GoDaddy Custom Domain DNS Setup
+
+To route your domain (e.g. `charaninteriors.com` or `journal.charaninteriors.com`) to Vercel:
+
+### Option A: Subdomain Setup (Recommended, e.g. `journal.charaninteriors.com`)
+
+1. Go to **GoDaddy > My Products > Domains > Manage DNS**.
+2. Add a `CNAME` record:
+   - **Type**: `CNAME`
+   - **Name**: `journal` (or your subdomain prefix)
+   - **Value**: `cname.vercel-dns.com.`
+   - **TTL**: `1/2 Hour` (or 600 seconds)
+3. In Vercel Project Settings: Navigate to **Domains**, enter `journal.charaninteriors.com`, and click **Add**.
+
+### Option B: Apex / Root Domain Setup (e.g. `charaninteriors.com`)
+
+1. Go to **GoDaddy > Manage DNS**.
+2. Add or update the `A` record for the apex:
+   - **Type**: `A`
+   - **Name**: `@`
+   - **Value**: `76.76.21.21` (Vercel Anycast IP)
+   - **TTL**: `1/2 Hour` (or 600 seconds)
+3. Add a `CNAME` record for `www`:
+   - **Type**: `CNAME`
+   - **Name**: `www`
+   - **Value**: `cname.vercel-dns.com.`
+   - **TTL**: `1/2 Hour`
+4. In Vercel: Add both `charaninteriors.com` and `www.charaninteriors.com`. Configure Vercel to redirect `www` to apex (or vice versa).
+5. Vercel automatically provisions and renews SSL certificates via Let's Encrypt once DNS records propagate.
+
+---
+
+## 5. Startup Sequence & Health Probes
+
+### Startup Verification Sequence
+
+When the application boots (`node dist/server.js`), the following checks occur:
+
+```
+1. assertProductionConfig()
+   ├── Validates ALLOW_DEV_HEADER_AUTH !== "true"
+   ├── Validates BYOK_ENCRYPTION_KEY is present & 32-byte base64 string
+   └── Driver-aware DB check: EITHER DATABASE_URL OR non-temp CHAT_DB_PATH
+2. Express App Initialization (createApp)
+   ├── Sets security headers (nosniff, SAMEORIGIN, strict-origin)
+   ├── Configures app.set("trust proxy", 1) via TRUST_PROXY
+   ├── Mounts /health, /healthz, /readyz without authentication
+   ├── Mounts /api/cron/* with CRON_SECRET constant-time verification
+   └── Attaches requireSupabaseUser middleware to all client /api/* routes
+3. Database Connection
+   └── Uses getDatabaseClient() (Postgres driver via pg pool when DATABASE_URL is set)
+```
+
+### Health Check Endpoints
+
+| Endpoint | Auth Required | Success Response | Failure Response | Usage |
+|---|---|---|---|---|
+| `GET /health` (or `/healthz`) | **None** | `200 OK`<br>`{"status":"ok","database":"ok"}` | `503 Service Unavailable`<br>`{"status":"unhealthy","database":"error"}` | Vercel & container liveness probe. Executes `SELECT 1 AS ok` against `getDatabaseClient()`. |
+| `GET /readyz` | **None** | `200 OK`<br>`{"status":"ready",...}` | `503 Service Unavailable`<br>`{"status":"degraded",...}` | Readiness probe verifying database queries, encryption vault status, and Python tool environment. |
+
+---
+
+## 6. Execution Limits & Scheduled Tasks
+
+### 6.1 Vercel Cron Limits & vercel.json
+
+In `vercel.json`:
+```json
+{
+  "crons": [
+    {
+      "path": "/api/cron/scheduled-tasks",
+      "schedule": "0 2 * * *"
+    },
+    {
+      "path": "/api/cron/upload-cleanup",
+      "schedule": "0 3 * * *"
+    }
+  ]
+}
+```
+
+- **Hobby Plan Limit**: Vercel allows crons to run at most **once per day** on Hobby accounts. Expressions that run more frequently will cause deployment to fail.
+- **Batch Execution**: Each invocation of `/api/cron/scheduled-tasks` processes up to `CRON_MAX_TASKS` (default: 10) due runs in a loop within a 25-second time budget before gracefully exiting with HTTP 200.
+- **Atomic Locking**: Task runs are locked inside database transactions using optimistic lease acquisition (`UPDATE scheduled_task_runs SET status = 'running' ... WHERE status = 'queued'`). Concurrent cron invocations will never execute the same run twice.
+
+### 6.2 External Scheduler Alternative (for Frequent Schedules on Hobby)
+
+If your workload requires tasks to execute every few minutes without upgrading to Vercel Pro, trigger the endpoint using an external runner:
+
+#### Exact Curl Command
+```bash
+curl -X GET "https://www.tosara.in/api/cron/scheduled-tasks" \
+  -H "Authorization: Bearer <YOUR_CRON_SECRET>" \
+  -H "User-Agent: external-scheduler/1.0"
+```
+
+#### GitHub Actions Workflow Example (Document Only — Do Not Enable in Repo)
+Create `.github/workflows/external-cron.yml`:
+```yaml
+name: External Task Cron Trigger
+on:
+  schedule:
+    # Runs every 10 minutes (valid on GitHub free tier)
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  trigger-tasks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Scheduled Task Processing
+        run: |
+          curl -f -X GET "https://www.tosara.in/api/cron/scheduled-tasks" \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            -H "User-Agent: github-actions-cron/1.0"
+```
+
+### 6.3 Timeout Limits & User Experience
+- **Request Duration**: Container services run under Vercel Fluid Compute with standard function timeouts (300 seconds default on Hobby; up to 800 seconds on Pro). Top-level `"functions"` maxDuration does not apply to container images because routes are delegated via `"destination": { "service": "backend" }`.
+- **User Experience on Exceeded Timeout**:
+  - If an AI generation stream exceeds the gateway limit, the edge proxy terminates the HTTP connection with `504 Gateway Timeout`.
+  - The frontend client (`ChatWindow.tsx`) detects socket closure (`AbortError`), halts the response spinner, and retains the partial message tokens accumulated up to that point without corrupting conversation history.
+
+---
+
+## 7. Pre-Launch Production Checklist
+
+- [ ] **Supabase Transaction Pooler URI configured**: `DATABASE_URL` contains port `6543` and `pgbouncer=true`.
+- [ ] **BYOK Encryption Key Generated**: 32-byte key generated (`openssl rand -base64 32`) and set in `BYOK_ENCRYPTION_KEY`.
+- [ ] **Cron Secret Set**: Random 32+ character string configured in both Vercel Environment Variables (`CRON_SECRET`).
+- [ ] **Trust Proxy Enabled**: `TRUST_PROXY=1` configured in Vercel environment variables.
+- [ ] **Dev Header Auth Disabled**: `ALLOW_DEV_HEADER_AUTH` is unset or `false`.
+- [ ] **Supabase Auth Redirect URLs Added**: Custom domain and Vercel preview domains whitelisted in Supabase Dashboard.
+- [ ] **GoDaddy DNS Records Propagated**: `CNAME` or `A` records verified with `dig` or `nslookup`.
+- [ ] **Health Check Responding**: `curl -f https://yourdomain.com/health` returns `{"status":"ok","database":"ok"}` with HTTP 200.
+- [ ] **Database Migrations Applied**: All migrations in `supabase/migrations/` executed against Supabase Postgres.
+
+---
+
+## Appendix: Single-Server SQLite + Litestream Deployment
+
+For self-hosted single-server deployments (e.g. AWS EC2, DigitalOcean Droplet, Hetzner VPS) using SQLite instead of Supabase Postgres:
+
+### Configuration (`/etc/litestream.yml`)
+
+```yaml
+dbs:
+  - path: /var/data/journal/chat.sqlite
+    replicas:
+      - type: s3
+        bucket: journal-sqlite-backups
+        path: db
+        endpoint: https://s3.amazonaws.com
+        access-key-id: ${AWS_ACCESS_KEY_ID}
+        secret-access-key: ${AWS_SECRET_ACCESS_KEY}
+```
+
+### Entrypoint Script
+```bash
+#!/bin/sh
+set -e
+if [ ! -f /var/data/journal/chat.sqlite ]; then
+  litestream restore -if-replica-exists -config /etc/litestream.yml /var/data/journal/chat.sqlite
+fi
+litestream replicate -config /etc/litestream.yml &
+exec node dist/server.js
+```
+
+### Disaster Recovery Restore Command
+```bash
+litestream restore -config /etc/litestream.yml -o /var/data/journal/chat.sqlite https://journal-sqlite-backups.s3.amazonaws.com/db
+```

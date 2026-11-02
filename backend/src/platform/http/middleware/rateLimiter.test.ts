@@ -3,6 +3,7 @@ import test from "node:test";
 import { EventEmitter } from "node:events";
 import type { Request, Response } from "express";
 import {
+  createRateLimiter,
   createChatRateLimiter,
   createConcurrentStreamLimiter,
 } from "./rateLimiter.js";
@@ -193,3 +194,48 @@ test("FIX 4: A failing stream releases the slot on error / finish", () => {
   responses[2]!.emit("finish");
   assert.equal(streamLimiter.getActiveCount(user), 4);
 });
+
+test("Rate limiter ignores spoofed X-Forwarded-For headers when unauthenticated", () => {
+  const limiter = createRateLimiter({ maxRequests: 2, windowMs: 60_000 });
+
+  // Request 1 from 127.0.0.1 with spoofed header X-Forwarded-For: 1.1.1.1
+  const req1 = {
+    id: "r1",
+    headers: { "x-forwarded-for": "1.1.1.1" },
+    socket: { remoteAddress: "127.0.0.1" },
+  } as unknown as Request;
+  const res1 = new MockResponse();
+  let next1 = false;
+  limiter(req1, res1 as unknown as Response, () => {
+    next1 = true;
+  });
+  assert.equal(next1, true);
+
+  // Request 2 from same socket 127.0.0.1 with spoofed header X-Forwarded-For: 2.2.2.2
+  const req2 = {
+    id: "r2",
+    headers: { "x-forwarded-for": "2.2.2.2" },
+    socket: { remoteAddress: "127.0.0.1" },
+  } as unknown as Request;
+  const res2 = new MockResponse();
+  let next2 = false;
+  limiter(req2, res2 as unknown as Response, () => {
+    next2 = true;
+  });
+  assert.equal(next2, true);
+
+  // Request 3 from same socket with spoofed header X-Forwarded-For: 3.3.3.3 must NOT bypass limiter
+  const req3 = {
+    id: "r3",
+    headers: { "x-forwarded-for": "3.3.3.3" },
+    socket: { remoteAddress: "127.0.0.1" },
+  } as unknown as Request;
+  const res3 = new MockResponse();
+  let next3 = false;
+  limiter(req3, res3 as unknown as Response, () => {
+    next3 = true;
+  });
+  assert.equal(next3, false, "Spoofed X-Forwarded-For must not bypass rate limiter");
+  assert.equal(res3.statusCode, 429);
+});
+

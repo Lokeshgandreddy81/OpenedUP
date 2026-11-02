@@ -51,7 +51,7 @@ export function createRateLimiter(options: RateLimiterOptions) {
     message = "Too many requests. Please wait and try again.",
     keyGenerator = (req: Request) =>
       req.principal?.uid ||
-      (req.headers["x-forwarded-for"] as string)?.split(",")[0]?.trim() ||
+      req.ip ||
       req.socket.remoteAddress ||
       "unknown",
   } = options;

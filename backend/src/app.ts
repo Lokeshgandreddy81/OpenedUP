@@ -18,15 +18,32 @@ import { credentialRouter } from "./domains/credentials/http/credential.routes.j
 import { projectRouter } from "./domains/projects/http/project.routes.js";
 import { scheduledTaskRouter } from "./domains/scheduled/http/scheduledTask.routes.js";
 import { skillRouter } from "./domains/skills/http/skill.routes.js";
+import { cronRouter } from "./platform/cron/cron.routes.js";
 import { seedBuiltinSkills } from "./domains/skills/application/seedBuiltinSkills.js";
 import { uploadRouter } from "./platform/storage/upload.routes.js";
 import { asyncHandler } from "./platform/http/middleware/asyncHandler.js";
 import { assertSafeEnvironment } from "./platform/auth/identity.js";
+import { assertProductionConfig } from "./platform/config/startupCheck.js";
 
 export function createApp(): Express {
   assertSafeEnvironment();
+  assertProductionConfig();
   const app = express();
   app.disable("x-powered-by");
+
+  const trustProxyEnv = process.env["TRUST_PROXY"]?.trim();
+  if (trustProxyEnv) {
+    const numeric = parseInt(trustProxyEnv, 10);
+    if (!isNaN(numeric) && String(numeric) === trustProxyEnv) {
+      app.set("trust proxy", numeric);
+    } else if (trustProxyEnv.toLowerCase() === "true") {
+      app.set("trust proxy", true);
+    } else if (trustProxyEnv.toLowerCase() === "false") {
+      app.set("trust proxy", false);
+    } else {
+      app.set("trust proxy", trustProxyEnv);
+    }
+  }
 
   app.use((_req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
@@ -46,6 +63,9 @@ export function createApp(): Express {
 
   // Health check routes at root
   app.use(healthRouter);
+
+  // Authenticated cron jobs (authenticated via CRON_SECRET, not Supabase user tokens)
+  app.use("/api/cron", cronRouter);
 
   // API domain routes
   if (process.env["NODE_ENV"] === "production") {
@@ -95,6 +115,8 @@ export function createApp(): Express {
       if (
         req.path.startsWith("/api") ||
         req.path === "/healthz" ||
+        req.path === "/health" ||
+        req.path === "/readyz" ||
         req.path.startsWith("/assets/") ||
         Boolean(path.extname(req.path))
       ) {
