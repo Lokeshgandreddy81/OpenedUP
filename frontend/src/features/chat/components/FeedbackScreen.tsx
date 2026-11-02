@@ -377,12 +377,12 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
 
       {/* Main Stream Container */}
       <div
-        className={`mx-auto grid w-full ${feedbacks.length === 0 ? "max-w-2xl grid-cols-1 items-center" : "max-w-7xl grid-cols-1 lg:grid-cols-[minmax(18rem,23rem)_minmax(0,1fr)]"} gap-5 px-4 py-5 sm:px-6 sm:py-6 lg:gap-8 xl:px-10`}
+        className={`mx-auto grid w-full ${feedbacks.length === 0 ? "max-w-3xl grid-cols-1 content-center" : "max-w-7xl grid-cols-1 lg:grid-cols-[minmax(18rem,23rem)_minmax(0,1fr)]"} gap-5 px-4 py-5 sm:px-6 sm:py-6 lg:gap-8 xl:px-10`}
       >
         {/* Top Minimalist Composer Card */}
         <form
           onSubmit={handlePostFeedback}
-          className={`mb-5 bg-transparent p-0 ${feedbacks.length > 0 ? "lg:sticky lg:top-5 lg:row-start-1 lg:mb-0 lg:self-start" : "w-full self-center"}`}
+          className={`mb-5 bg-transparent p-0 ${feedbacks.length > 0 ? "lg:sticky lg:top-5 lg:row-start-1 lg:mb-0 lg:self-start" : "w-full"}`}
         >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -652,9 +652,9 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
         {/* Feed of Linear-Style Thread Cards */}
         <div className="space-y-4 lg:col-start-2 lg:row-start-1">
           {feedbacks.length === 0 ? (
-            <div className="self-center rounded-xl px-1 py-2 text-center">
-              <p className="text-[12px] font-medium text-neutral-500">No feedback threads yet</p>
-              <p className="mt-1 text-[11px] text-neutral-500">
+            <div className="w-full rounded-xl px-1 py-3 text-center">
+              <p className="text-base font-medium text-neutral-700">No feedback threads yet</p>
+              <p className="mt-1.5 text-sm text-neutral-500">
                 Post above to start a discussion or send a note to the Sara team.
               </p>
             </div>
