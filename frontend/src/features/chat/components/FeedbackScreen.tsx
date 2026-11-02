@@ -358,9 +358,9 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
   const activeCategory = CATEGORIES.find((c) => c.id === selectedCategory) || CATEGORIES[0];
 
   return (
-    <main className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-[#f6f7f9] text-neutral-900 select-text">
+    <main className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-white text-neutral-900 select-text">
       {/* Top Navigation Bar: Green pill removed */}
-      <header className="flex h-12 shrink-0 items-center justify-between border-b border-neutral-200/60 bg-white/80 px-4 sm:px-6 backdrop-blur-xs">
+      <header className="flex h-12 shrink-0 items-center justify-between border-b border-neutral-100/70 bg-white px-4 sm:px-6">
         <button
           type="button"
           onClick={onBack}
@@ -376,18 +376,18 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
       </header>
 
       {/* Main Stream Container */}
-      <div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-5 px-4 py-6 sm:px-6 sm:py-8 lg:grid-cols-[minmax(18rem,24rem)_minmax(0,1fr)] lg:gap-8 xl:px-10">
+      <div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-5 px-4 py-5 sm:px-6 sm:py-6 lg:grid-cols-[minmax(18rem,23rem)_minmax(0,1fr)] lg:gap-8 xl:px-10">
         {/* Top Minimalist Composer Card */}
         <form
           onSubmit={handlePostFeedback}
-          className="mb-5 rounded-2xl border border-neutral-200/80 bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.03)] lg:sticky lg:top-5 lg:row-start-1 lg:mb-0 lg:self-start lg:p-5"
+          className="mb-5 bg-transparent p-0 lg:sticky lg:top-5 lg:row-start-1 lg:mb-0 lg:self-start"
         >
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#3d332a] text-[11px] font-semibold text-white">
+            <div className="flex items-center gap-2">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-neutral-200 text-[10px] font-medium text-neutral-700">
                 {userInitial}
               </span>
-              <span className="text-[13px] font-medium text-neutral-900">{userDisplayName}</span>
+              <span className="text-[12px] font-medium text-neutral-800">{userDisplayName}</span>
             </div>
 
             {/* Category Dropdown Picker */}
@@ -395,7 +395,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
               <button
                 type="button"
                 onClick={() => setIsCategoryDropdownOpen((prev) => !prev)}
-                className="inline-flex h-6.5 items-center gap-1 rounded-lg border border-neutral-200/80 bg-neutral-50/80 px-2 text-[11.5px] font-medium text-neutral-700 transition hover:bg-neutral-100 hover:text-neutral-900 cursor-pointer"
+                className="inline-flex h-6 items-center gap-1 rounded-md border-0 bg-transparent px-1.5 text-[11px] font-medium text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-900 cursor-pointer"
                 aria-label="Select feedback category"
                 aria-haspopup="true"
                 aria-expanded={isCategoryDropdownOpen}
@@ -408,7 +408,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
               {isCategoryDropdownOpen && (
                 <div
                   role="menu"
-                  className="absolute right-0 top-full mt-1.5 z-50 w-36 overflow-hidden rounded-xl border border-black/[0.08] bg-white p-1 text-[12px] text-neutral-800 shadow-[0_8px_24px_rgba(0,0,0,0.1)] animate-in fade-in zoom-in-95 duration-100"
+                  className="absolute right-0 top-full mt-1.5 z-50 w-36 overflow-hidden rounded-xl border-0 bg-white p-1 text-[12px] text-neutral-800 shadow-lg ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-100"
                 >
                   {CATEGORIES.map((cat) => (
                     <button
@@ -434,45 +434,43 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
             </div>
           </div>
 
-          <div className="mt-4" data-visibility-dropdown>
-            <span className="mb-1.5 block text-[11px] font-medium text-neutral-600">
-              Visibility
-            </span>
+          <div className="mt-3" data-visibility-dropdown>
+            <span className="mb-1 block text-[10px] font-medium text-neutral-400">Visibility</span>
             <div className="relative">
               <button
                 id="feedback-visibility"
                 type="button"
                 onClick={() => setIsVisibilityDropdownOpen((open) => !open)}
-                className="flex w-full items-center gap-3 rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-left transition hover:border-neutral-300 hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-neutral-300/70"
+                className="flex w-full items-center gap-2 rounded-lg border-0 bg-neutral-50/70 px-2 py-1.5 text-left transition hover:bg-neutral-100/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-300/70"
                 aria-label="Choose who can see this feedback"
                 aria-haspopup="menu"
                 aria-expanded={isVisibilityDropdownOpen}
               >
                 <span
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${
                     selectedVisibility === "private"
                       ? "bg-amber-50 text-amber-700"
                       : "bg-sky-50 text-sky-700"
                   }`}
                 >
                   {selectedVisibility === "private" ? (
-                    <LockKeyhole size={15} />
+                    <LockKeyhole size={13} />
                   ) : (
-                    <Globe2 size={15} />
+                    <Globe2 size={13} />
                   )}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[12px] font-semibold text-neutral-800">
+                  <span className="block text-[11px] font-medium text-neutral-700">
                     {selectedVisibility === "private" ? "Private" : "Public"}
                   </span>
-                  <span className="mt-0.5 block text-[10.5px] leading-snug text-neutral-500">
+                  <span className="block text-[10px] leading-snug text-neutral-400">
                     {selectedVisibility === "private"
                       ? "Only you and the Sara team can see this"
                       : "Visible to everyone on the feedback board"}
                   </span>
                 </span>
                 <ChevronDown
-                  size={15}
+                  size={13}
                   className={`shrink-0 text-neutral-400 transition-transform ${
                     isVisibilityDropdownOpen ? "rotate-180" : ""
                   }`}
@@ -483,7 +481,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
                 <div
                   role="menu"
                   aria-labelledby="feedback-visibility"
-                  className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-xl border border-neutral-200 bg-white p-1.5 shadow-[0_12px_32px_rgba(15,23,42,0.14)] animate-in fade-in zoom-in-95 duration-100"
+                  className="absolute left-0 right-0 top-full z-50 mt-1.5 overflow-hidden rounded-xl border-0 bg-white p-1 shadow-lg ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-100"
                 >
                   {(
                     [
@@ -510,18 +508,18 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
                         setSelectedVisibility(value);
                         setIsVisibilityDropdownOpen(false);
                       }}
-                      className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition ${
+                      className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition ${
                         selectedVisibility === value ? "bg-neutral-50" : "hover:bg-neutral-50"
                       }`}
                     >
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-neutral-600 ring-1 ring-neutral-200">
-                        <Icon size={15} />
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-neutral-50 text-neutral-500">
+                        <Icon size={14} />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block text-[12px] font-semibold text-neutral-800">
+                        <span className="block text-[11px] font-medium text-neutral-800">
                           {label}
                         </span>
-                        <span className="mt-0.5 block text-[10.5px] leading-snug text-neutral-500">
+                        <span className="block text-[10px] leading-snug text-neutral-500">
                           {description}
                         </span>
                       </span>
@@ -547,7 +545,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
             }}
             placeholder="Write a thought, bug, or idea..."
             rows={2}
-            className="mt-2.5 w-full resize-none border-0 p-0 text-[13px] leading-relaxed text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:ring-0"
+            className="mt-2 w-full resize-none border-0 bg-transparent p-0 text-[12px] leading-relaxed text-neutral-800 placeholder:text-neutral-400 focus:outline-none focus:ring-0"
           />
 
           {/* Attached image preview in composer */}
@@ -585,7 +583,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
             </p>
           )}
 
-          <div className="mt-3 flex items-center justify-between border-t border-neutral-100 pt-2.5">
+          <div className="mt-2 flex items-center justify-between pt-1.5">
             <div className="flex items-center gap-2 text-neutral-400">
               {/* Hidden file input for photo upload */}
               <input
@@ -642,7 +640,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
             <button
               type="submit"
               disabled={isPosting || (!composerText.trim() && !composerImage)}
-              className="inline-flex h-7 items-center justify-center gap-1.5 rounded-lg bg-neutral-900 px-3 text-[12px] font-medium text-white transition hover:bg-black disabled:opacity-40 border-0 cursor-pointer"
+              className="inline-flex h-7 items-center justify-center gap-1.5 rounded-md bg-neutral-900 px-2.5 text-[11px] font-medium text-white transition hover:bg-black disabled:opacity-40 border-0 cursor-pointer"
             >
               {isPosting ? <Loader2 size={12} className="animate-spin" /> : "Post"}
             </button>
@@ -652,9 +650,9 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
         {/* Feed of Linear-Style Thread Cards */}
         <div className="space-y-4 lg:col-start-2 lg:row-start-1">
           {feedbacks.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-neutral-300/80 bg-white/60 p-8 text-center">
-              <p className="text-[13px] font-medium text-neutral-600">No feedback threads yet</p>
-              <p className="mt-1 text-[12px] text-neutral-400">
+            <div className="rounded-xl px-1 py-2 text-left">
+              <p className="text-[12px] font-medium text-neutral-500">No feedback threads yet</p>
+              <p className="mt-1 text-[11px] text-neutral-400">
                 Post above to start a discussion or send a note to the Sara team.
               </p>
             </div>
@@ -672,7 +670,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
               return (
                 <div
                   key={item.id}
-                  className="rounded-2xl border border-neutral-200/80 bg-white shadow-[0_1px_3px_rgba(0,0,0,0.03)]"
+                  className="border-0 border-b border-neutral-100 bg-transparent pb-3"
                 >
                   {/* Top Header & Content Area */}
                   <div className="p-4 sm:p-5">
