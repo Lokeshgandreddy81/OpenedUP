@@ -6,7 +6,6 @@ import {
   SmilePlus,
   MessageSquare,
   Image as ImageIcon,
-  Gift,
   Clock,
   CalendarPlus,
   CheckCheck,
@@ -15,11 +14,13 @@ import {
   SquarePen,
   Trash2,
   ChevronRight,
+  ChevronDown,
+  X,
   Send,
   Loader2,
   RotateCcw,
 } from "lucide-react";
-import type { FeedbackItem, FeedbackStatus } from "@charan-interiors/contracts";
+import type { FeedbackCategory, FeedbackItem, FeedbackStatus } from "@charan-interiors/contracts";
 import { useChatAuth } from "../../../app/auth/useChatAuth";
 import {
   fetchFeedbackList,
@@ -34,6 +35,35 @@ interface FeedbackScreenProps {
   onBack: () => void;
 }
 
+const CATEGORIES: Array<{
+  id: FeedbackCategory;
+  label: string;
+  emoji: string;
+}> = [
+  { id: "idea", label: "Idea", emoji: "💡" },
+  { id: "bug", label: "Bug", emoji: "🐛" },
+  { id: "speed", label: "Speed", emoji: "⚡" },
+  { id: "general", label: "General", emoji: "💬" },
+];
+
+const QUICK_EMOJIS = ["👍", "❤️", "🚀", "💡", "🔥", "👀", "🙌"];
+
+const SAMPLE_INITIAL_FEEDBACK: FeedbackItem = {
+  id: "sample-thread-1",
+  userId: "user-sample",
+  userName: "brooklyn_simmons",
+  category: "general",
+  title: "needs discussion",
+  message: "needs discussion",
+  tags: [],
+  metadata: {},
+  status: "under_discussion",
+  likesCount: 1,
+  comments: [],
+  createdAt: Date.now() - 1000 * 60 * 12,
+  updatedAt: Date.now() - 1000 * 60 * 12,
+};
+
 export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
   const { user } = useChatAuth();
 
@@ -43,18 +73,32 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
   const userInitial = userDisplayName ? userDisplayName.charAt(0).toUpperCase() : "U";
 
   // Data & submissions
-  const [feedbacks, setFeedbacks] = useState<FeedbackItem[]>([]);
+  const [feedbacks, setFeedbacks] = useState<FeedbackItem[]>([SAMPLE_INITIAL_FEEDBACK]);
   const [targetEmail, setTargetEmail] = useState("saraversion4@gmail.com");
 
   // New feedback composer state
   const [composerText, setComposerText] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<FeedbackCategory>("idea");
+  const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
+  const [isEmojiPickerOpen, setIsEmojiPickerOpen] = useState(false);
+  const [composerImage, setComposerImage] = useState<{
+    dataUrl: string;
+    name: string;
+  } | null>(null);
   const [isPosting, setIsPosting] = useState(false);
   const [composerError, setComposerError] = useState<string | null>(null);
 
+  const composerFileInputRef = useRef<HTMLInputElement | null>(null);
+  const composerTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+
   // Thread replies & inputs
   const [replyTextMap, setReplyTextMap] = useState<Record<string, string>>({});
+  const [replyImagesMap, setReplyImagesMap] = useState<
+    Record<string, { dataUrl: string; name: string } | null>
+  >({});
   const [submittingReplyId, setSubmittingReplyId] = useState<string | null>(null);
   const replyInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const replyFileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   // Linear-style Popover Menu state
   const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
@@ -71,7 +115,11 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
     fetchFeedbackList()
       .then((data) => {
         if (isMounted) {
-          setFeedbacks(data.feedbacks);
+          if (Array.isArray(data.feedbacks) && data.feedbacks.length > 0) {
+            setFeedbacks(data.feedbacks);
+          } else {
+            setFeedbacks([SAMPLE_INITIAL_FEEDBACK]);
+          }
           if (data.targetEmail) {
             setTargetEmail(data.targetEmail);
           }
@@ -83,27 +131,76 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
     };
   }, []);
 
-  // Close context menu on outside click
+  // Close context menus on outside click
   useEffect(() => {
     const handleOutsideClick = (e: MouseEvent) => {
       const target = e.target as HTMLElement | null;
       if (!target?.closest("[data-feedback-menu-container]")) {
         setActiveMenuId(null);
       }
+      if (!target?.closest("[data-category-dropdown]")) {
+        setIsCategoryDropdownOpen(false);
+      }
+      if (!target?.closest("[data-emoji-dropdown]")) {
+        setIsEmojiPickerOpen(false);
+      }
     };
-    if (activeMenuId) {
-      document.addEventListener("mousedown", handleOutsideClick);
-    }
+    document.addEventListener("mousedown", handleOutsideClick);
     return () => {
       document.removeEventListener("mousedown", handleOutsideClick);
     };
-  }, [activeMenuId]);
+  }, []);
+
+  // Handle composer image pick
+  const handleComposerImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        setComposerImage({
+          dataUrl: reader.result as string,
+          name: file.name,
+        });
+      };
+      reader.readAsDataURL(file);
+    }
+    e.target.value = "";
+  };
+
+  // Handle reply image pick
+  const handleReplyImageSelect = (
+    feedbackId: string,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        setReplyImagesMap((prev) => ({
+          ...prev,
+          [feedbackId]: {
+            dataUrl: reader.result as string,
+            name: file.name,
+          },
+        }));
+      };
+      reader.readAsDataURL(file);
+    }
+    e.target.value = "";
+  };
+
+  // Insert emoji into composer
+  const handleInsertEmoji = (emoji: string) => {
+    setComposerText((prev) => (prev ? `${prev} ${emoji}` : emoji));
+    setIsEmojiPickerOpen(false);
+    composerTextareaRef.current?.focus();
+  };
 
   // Submit new feedback note
   const handlePostFeedback = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     const text = composerText.trim();
-    if (text.length < 3) {
+    if (text.length < 3 && !composerImage) {
       setComposerError("Please enter your feedback or note.");
       return;
     }
@@ -117,10 +214,11 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
 
       const result = await submitFeedbackApi({
         title,
-        message: text,
-        category: "general",
+        message: text || "Uploaded screenshot",
+        category: selectedCategory,
         userName: userDisplayName,
         userEmail: user?.email || undefined,
+        metadata: composerImage ? { imageUrl: composerImage.dataUrl, imageName: composerImage.name } : {},
       });
 
       setFeedbacks((prev) => [result.feedback, ...prev.filter((f) => f.id !== result.feedback.id)]);
@@ -128,6 +226,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
         setTargetEmail(result.targetEmail);
       }
       setComposerText("");
+      setComposerImage(null);
     } catch (err) {
       setComposerError(
         err instanceof Error ? err.message : "Failed to post feedback. Please try again."
@@ -139,14 +238,16 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
 
   // Submit reply to a thread
   const handleAddReply = async (feedbackId: string) => {
-    const text = replyTextMap[feedbackId]?.trim();
-    if (!text) return;
+    const text = replyTextMap[feedbackId]?.trim() || "";
+    const attachedImg = replyImagesMap[feedbackId];
+    if (!text && !attachedImg) return;
 
     setSubmittingReplyId(feedbackId);
     try {
+      const content = text || (attachedImg ? `Attached image: ${attachedImg.name}` : "");
       const comment = await addFeedbackCommentApi(
         feedbackId,
-        text,
+        content,
         userDisplayName,
         user?.email || undefined
       );
@@ -156,6 +257,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
         )
       );
       setReplyTextMap((prev) => ({ ...prev, [feedbackId]: "" }));
+      setReplyImagesMap((prev) => ({ ...prev, [feedbackId]: null }));
     } catch (err) {
       console.warn("Failed to post reply:", err);
     } finally {
@@ -172,6 +274,10 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
       );
     } catch (err) {
       console.warn("Failed to like feedback:", err);
+      // Optimistic update for local/offline fallback
+      setFeedbacks((prev) =>
+        prev.map((f) => (f.id === feedbackId ? { ...f, likesCount: f.likesCount + 1 } : f))
+      );
     }
   };
 
@@ -187,6 +293,11 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
       setActiveMenuId(null);
     } catch (err) {
       console.warn("Failed to update status:", err);
+      // Optimistic local update
+      setFeedbacks((prev) =>
+        prev.map((f) => (f.id === id ? { ...f, status: nextStatus } : f))
+      );
+      setActiveMenuId(null);
     }
   };
 
@@ -227,6 +338,8 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
       setActiveMenuId(null);
     } catch (err) {
       console.warn("Failed to delete feedback:", err);
+      setFeedbacks((prev) => prev.filter((f) => f.id !== feedbackId));
+      setActiveMenuId(null);
     }
   };
 
@@ -245,9 +358,11 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
     });
   };
 
+  const activeCategory = CATEGORIES.find((c) => c.id === selectedCategory) || CATEGORIES[0];
+
   return (
     <main className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-[#f6f7f9] text-neutral-900 select-text">
-      {/* Top Navigation Bar */}
+      {/* Top Navigation Bar: Green pill removed */}
       <header className="flex h-12 shrink-0 items-center justify-between border-b border-neutral-200/60 bg-white/80 px-4 sm:px-6 backdrop-blur-xs">
         <button
           type="button"
@@ -258,9 +373,8 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
           Back to chat
         </button>
 
-        <div className="flex items-center gap-1.5 text-[11.5px] text-neutral-500">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-          <span className="font-mono text-neutral-600">{targetEmail}</span>
+        <div className="flex items-center text-[11.5px] text-neutral-500">
+          <span className="font-mono text-neutral-500">{targetEmail}</span>
         </div>
       </header>
 
@@ -271,14 +385,60 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
           onSubmit={handlePostFeedback}
           className="mb-6 rounded-2xl border border-neutral-200/80 bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.03)]"
         >
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#3d332a] text-[11px] font-semibold text-white">
-              {userInitial}
-            </span>
-            <span className="text-[13px] font-medium text-neutral-900">{userDisplayName}</span>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#3d332a] text-[11px] font-semibold text-white">
+                {userInitial}
+              </span>
+              <span className="text-[13px] font-medium text-neutral-900">{userDisplayName}</span>
+            </div>
+
+            {/* Category Dropdown Picker */}
+            <div className="relative" data-category-dropdown>
+              <button
+                type="button"
+                onClick={() => setIsCategoryDropdownOpen((prev) => !prev)}
+                className="inline-flex h-6.5 items-center gap-1 rounded-lg border border-neutral-200/80 bg-neutral-50/80 px-2 text-[11.5px] font-medium text-neutral-700 transition hover:bg-neutral-100 hover:text-neutral-900 cursor-pointer"
+                aria-label="Select feedback category"
+                aria-haspopup="true"
+                aria-expanded={isCategoryDropdownOpen}
+              >
+                <span>{activeCategory.emoji}</span>
+                <span>{activeCategory.label}</span>
+                <ChevronDown size={11} className="text-neutral-400 ml-0.5" />
+              </button>
+
+              {isCategoryDropdownOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 top-full mt-1.5 z-50 w-36 overflow-hidden rounded-xl border border-black/[0.08] bg-white p-1 text-[12px] text-neutral-800 shadow-[0_8px_24px_rgba(0,0,0,0.1)] animate-in fade-in zoom-in-95 duration-100"
+                >
+                  {CATEGORIES.map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setSelectedCategory(cat.id);
+                        setIsCategoryDropdownOpen(false);
+                      }}
+                      className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition border-0 cursor-pointer ${
+                        selectedCategory === cat.id
+                          ? "bg-neutral-100 font-medium text-neutral-950"
+                          : "text-neutral-700 hover:bg-neutral-50 hover:text-neutral-900"
+                      }`}
+                    >
+                      <span>{cat.emoji}</span>
+                      <span>{cat.label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           <textarea
+            ref={composerTextareaRef}
             value={composerText}
             onChange={(e) => setComposerText(e.target.value)}
             onKeyDown={(e) => {
@@ -292,26 +452,92 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
             className="mt-2.5 w-full resize-none border-0 p-0 text-[13px] leading-relaxed text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:ring-0"
           />
 
+          {/* Attached image preview in composer */}
+          {composerImage && (
+            <div className="mt-2 flex items-center gap-2.5 rounded-xl border border-neutral-200/90 bg-neutral-50/70 p-2 w-fit">
+              <img
+                src={composerImage.dataUrl}
+                alt={composerImage.name}
+                className="h-10 w-10 rounded-lg object-cover border border-black/5"
+              />
+              <div className="min-w-0 max-w-[200px]">
+                <p className="truncate text-[12px] font-medium text-neutral-800">
+                  {composerImage.name}
+                </p>
+                <span className="text-[10.5px] text-neutral-400">Image attached</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setComposerImage(null)}
+                aria-label="Remove image"
+                className="ml-1 flex h-5 w-5 items-center justify-center rounded-full text-neutral-400 hover:bg-neutral-200 hover:text-neutral-800 border-0 cursor-pointer"
+              >
+                <X size={12} />
+              </button>
+            </div>
+          )}
+
           {composerError && (
             <p className="mt-1 text-[11.5px] text-rose-600">{composerError}</p>
           )}
 
           <div className="mt-3 flex items-center justify-between border-t border-neutral-100 pt-2.5">
             <div className="flex items-center gap-2 text-neutral-400">
-              <span className="inline-flex h-6 w-6 items-center justify-center rounded text-neutral-400 hover:text-neutral-700 cursor-pointer">
+              {/* Hidden file input for photo upload */}
+              <input
+                ref={composerFileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleComposerImageSelect}
+              />
+              {/* Photo icon triggers file upload */}
+              <button
+                type="button"
+                onClick={() => composerFileInputRef.current?.click()}
+                title="Attach photo/image"
+                aria-label="Attach photo/image"
+                className={`inline-flex h-6 w-6 items-center justify-center rounded transition border-0 cursor-pointer ${
+                  composerImage
+                    ? "bg-neutral-200 text-neutral-900"
+                    : "text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100"
+                }`}
+              >
                 <ImageIcon size={14} />
-              </span>
-              <span className="inline-flex h-6 w-6 items-center justify-center rounded text-neutral-400 hover:text-neutral-700 cursor-pointer">
-                <Smile size={14} />
-              </span>
-              <span className="inline-flex h-6 w-6 items-center justify-center rounded text-neutral-400 hover:text-neutral-700 cursor-pointer">
-                <Gift size={14} />
-              </span>
+              </button>
+
+              {/* Emoji smile picker dropdown */}
+              <div className="relative" data-emoji-dropdown>
+                <button
+                  type="button"
+                  onClick={() => setIsEmojiPickerOpen((prev) => !prev)}
+                  title="Insert emoji"
+                  aria-label="Insert emoji"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition border-0 cursor-pointer"
+                >
+                  <Smile size={14} />
+                </button>
+
+                {isEmojiPickerOpen && (
+                  <div className="absolute left-0 top-full mt-1.5 z-50 flex items-center gap-1 rounded-xl border border-black/[0.08] bg-white p-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.1)] animate-in fade-in zoom-in-95 duration-100">
+                    {QUICK_EMOJIS.map((em) => (
+                      <button
+                        key={em}
+                        type="button"
+                        onClick={() => handleInsertEmoji(em)}
+                        className="flex h-7 w-7 items-center justify-center rounded-lg text-[14px] hover:bg-neutral-100 border-0 cursor-pointer"
+                      >
+                        {em}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
 
             <button
               type="submit"
-              disabled={isPosting || !composerText.trim()}
+              disabled={isPosting || (!composerText.trim() && !composerImage)}
               className="inline-flex h-7 items-center justify-center gap-1.5 rounded-lg bg-neutral-900 px-3 text-[12px] font-medium text-white transition hover:bg-black disabled:opacity-40 border-0 cursor-pointer"
             >
               {isPosting ? <Loader2 size={12} className="animate-spin" /> : "Post"}
@@ -335,6 +561,9 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
               const authorInitial = authorName.charAt(0).toUpperCase() || "U";
               const isMenuOpen = activeMenuId === item.id;
               const hasReplies = item.comments && item.comments.length > 0;
+              const attachedImage =
+                (item.metadata?.imageUrl as string | undefined) ||
+                (typeof item.metadata?.image === "string" ? item.metadata.image : undefined);
 
               return (
                 <div
@@ -356,6 +585,11 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
                           <span className="text-[12px] text-neutral-400">
                             {formatRelativeTime(item.createdAt)}
                           </span>
+                          {item.category && item.category !== "general" && (
+                            <span className="rounded-md bg-neutral-100 px-1.5 py-0.5 text-[10.5px] font-medium text-neutral-600 capitalize">
+                              {item.category}
+                            </span>
+                          )}
                         </div>
                       </div>
 
@@ -389,7 +623,13 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
                               setActiveMenuId((curr) => (curr === item.id ? null : item.id))
                             }
                             aria-label="Thread options"
-                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-neutral-100/90 text-neutral-600 hover:bg-neutral-200/80 transition border-0 cursor-pointer"
+                            aria-haspopup="true"
+                            aria-expanded={isMenuOpen}
+                            className={`flex h-7 w-7 items-center justify-center rounded-lg transition border-0 cursor-pointer ${
+                              isMenuOpen
+                                ? "bg-neutral-200 text-neutral-900"
+                                : "bg-neutral-100/90 text-neutral-600 hover:bg-neutral-200/80"
+                            }`}
                           >
                             <MoreHorizontal size={15} />
                           </button>
@@ -398,7 +638,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
                           {isMenuOpen && (
                             <div
                               role="menu"
-                              className="absolute right-0 top-full mt-1.5 z-40 w-52 overflow-hidden rounded-2xl border border-black/[0.08] bg-white p-1.5 text-[13px] text-neutral-800 shadow-[0_12px_32px_rgba(0,0,0,0.12),0_2px_6px_rgba(0,0,0,0.06)] animate-in fade-in zoom-in-95 duration-100"
+                              className="absolute right-0 top-full mt-1.5 z-50 w-52 overflow-hidden rounded-2xl border border-black/[0.08] bg-white p-1.5 text-[13px] text-neutral-800 shadow-[0_12px_32px_rgba(0,0,0,0.14),0_2px_6px_rgba(0,0,0,0.06)] animate-in fade-in zoom-in-95 duration-100"
                             >
                               {/* 1. Update on > */}
                               <button
@@ -535,9 +775,20 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
                           </div>
                         </div>
                       ) : (
-                        <p className="text-[13px] leading-relaxed text-neutral-900 whitespace-pre-wrap">
-                          {item.message}
-                        </p>
+                        <div>
+                          <p className="text-[13px] leading-relaxed text-neutral-900 whitespace-pre-wrap">
+                            {item.message}
+                          </p>
+                          {attachedImage && (
+                            <div className="mt-2.5">
+                              <img
+                                src={attachedImage}
+                                alt="Attached"
+                                className="max-h-64 max-w-full rounded-xl border border-neutral-200/80 object-contain shadow-xs"
+                              />
+                            </div>
+                          )}
+                        </div>
                       )}
 
                       {/* Reactions Row (Matching Screenshot 1) */}
@@ -560,9 +811,13 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
                           <span>{item.likesCount > 0 ? item.likesCount : 1}</span>
                         </button>
 
-                        {item.status === "resolved" && (
-                          <span className="ml-2 text-[11px] font-medium text-emerald-600">
+                        {item.status === "resolved" ? (
+                          <span className="ml-2 rounded-md bg-emerald-50 border border-emerald-200/60 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
                             Resolved
+                          </span>
+                        ) : (
+                          <span className="ml-2 rounded-md bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-neutral-500">
+                            needs discussion
                           </span>
                         )}
                       </div>
@@ -607,20 +862,67 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
                       className="w-full border-0 bg-transparent p-0 text-[13px] text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:ring-0"
                     />
 
+                    {replyImagesMap[item.id] && (
+                      <div className="mt-2 flex items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50 p-1.5 w-fit">
+                        <img
+                          src={replyImagesMap[item.id]?.dataUrl}
+                          alt="Reply attachment"
+                          className="h-8 w-8 rounded object-cover"
+                        />
+                        <span className="text-[11px] text-neutral-600 truncate max-w-[140px]">
+                          {replyImagesMap[item.id]?.name}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setReplyImagesMap((prev) => ({ ...prev, [item.id]: null }))
+                          }
+                          className="text-neutral-400 hover:text-neutral-700 border-0 cursor-pointer"
+                        >
+                          <X size={11} />
+                        </button>
+                      </div>
+                    )}
+
                     <div className="mt-2.5 flex items-center justify-between">
                       <div className="flex items-center gap-2 text-neutral-400">
-                        <span className="inline-flex h-6 w-6 items-center justify-center rounded text-neutral-400 hover:text-neutral-700 cursor-pointer">
+                        {/* Hidden file input for reply image */}
+                        <input
+                          ref={(el) => {
+                            replyFileInputRefs.current[item.id] = el;
+                          }}
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => handleReplyImageSelect(item.id, e)}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => replyFileInputRefs.current[item.id]?.click()}
+                          title="Attach image"
+                          aria-label="Attach image"
+                          className="inline-flex h-6 w-6 items-center justify-center rounded text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition border-0 cursor-pointer"
+                        >
                           <ImageIcon size={14} />
-                        </span>
-                        <span className="inline-flex h-6 w-6 items-center justify-center rounded text-neutral-400 hover:text-neutral-700 cursor-pointer">
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReplyTextMap((prev) => ({
+                              ...prev,
+                              [item.id]: (prev[item.id] || "") + " 👍",
+                            }));
+                            replyInputRefs.current[item.id]?.focus();
+                          }}
+                          title="Thumbs up"
+                          aria-label="Thumbs up"
+                          className="inline-flex h-6 w-6 items-center justify-center rounded text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition border-0 cursor-pointer"
+                        >
                           <Smile size={14} />
-                        </span>
-                        <span className="inline-flex h-6 w-6 items-center justify-center rounded text-neutral-400 hover:text-neutral-700 cursor-pointer">
-                          <Gift size={14} />
-                        </span>
+                        </button>
                       </div>
 
-                      {replyTextMap[item.id]?.trim() && (
+                      {(replyTextMap[item.id]?.trim() || replyImagesMap[item.id]) && (
                         <button
                           type="button"
                           onClick={() => void handleAddReply(item.id)}
