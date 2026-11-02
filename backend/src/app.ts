@@ -111,6 +111,8 @@ export function createApp(): Express {
       if (
         req.path.startsWith("/api") ||
         req.path === "/healthz" ||
+        req.path === "/health" ||
+        req.path === "/readyz" ||
         req.path.startsWith("/assets/") ||
         Boolean(path.extname(req.path))
       ) {
