@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import Prism from "prismjs";
 import "../../../app/rendering/registerPrismLanguages";
@@ -6,12 +6,44 @@ import "../../../app/rendering/registerPrismLanguages";
 interface AssistantResponseProps {
   content: string;
   isStreaming: boolean;
+  isLatestResponse: boolean;
 }
 
-export const AssistantResponse: React.FC<AssistantResponseProps> = ({ content, isStreaming }) => {
+export const AssistantResponse: React.FC<AssistantResponseProps> = ({
+  content,
+  isStreaming,
+  isLatestResponse,
+}) => {
+  const [isSettling, setIsSettling] = useState(false);
+
+  useEffect(() => {
+    if (!isLatestResponse || isStreaming || !content.trim()) {
+      setIsSettling(false);
+      return;
+    }
+
+    setIsSettling(true);
+    const timeout = window.setTimeout(() => setIsSettling(false), 650);
+    return () => window.clearTimeout(timeout);
+  }, [content, isLatestResponse, isStreaming]);
+
+  const responseState = isLatestResponse
+    ? isStreaming
+      ? "assistant-response-streaming"
+      : isSettling
+        ? "assistant-response-settling"
+        : ""
+    : "";
+
   return (
-    <div className="assistant-markdown min-w-0 w-full" aria-live={isStreaming ? "off" : undefined}>
-      <div>
+    <div
+      className={`assistant-markdown min-w-0 w-full ${responseState}`}
+      aria-live={isStreaming ? "off" : undefined}
+    >
+      {((isStreaming && isLatestResponse) || isSettling) && (
+        <span className="assistant-response-glow" aria-hidden="true" />
+      )}
+      <div className="assistant-response-content">
         <MarkdownBlocks content={content} isStreaming={isStreaming} />
       </div>
     </div>

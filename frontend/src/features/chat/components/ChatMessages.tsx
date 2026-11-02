@@ -80,6 +80,9 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
   } | null>(null);
 
   const lastUserMessageId = [...messages].reverse().find((message) => message.role === "user")?.id;
+  const lastAssistantMessageId = [...messages]
+    .reverse()
+    .find((message) => message.role === "assistant")?.id;
   const lastUserMessageIdRef = React.useRef(lastUserMessageId);
   const latestMessage = messages[messages.length - 1];
   const hasStreamingAssistant = messages.some(
@@ -252,13 +255,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                     ) : (
                       /* ─── Normal display mode ─── */
                       <>
-                        <div
-                          className={`relative inline-block max-w-full self-end ${message.id === lastUserMessageId ? "latest-user-message-glow" : ""}`}
-                        >
-                          {message.id === lastUserMessageId && (
-                            <span className="latest-user-message-color-wash" aria-hidden="true" />
-                          )}
-                          <div className="relative z-[1] max-w-full rounded-[22px] rounded-br-[6px] border-0 bg-neutral-100 px-5 py-3 text-[14.5px] font-normal leading-[1.6] text-neutral-900 shadow-xs select-text break-words whitespace-pre-wrap">
+                        <div className="max-w-full rounded-[22px] rounded-br-[6px] border-0 bg-neutral-100 px-5 py-3 text-[14.5px] font-normal leading-[1.6] text-neutral-900 shadow-xs select-text break-words whitespace-pre-wrap">
                             {message.attachments && message.attachments.length > 0 && (
                               <div className="mb-2.5 flex flex-wrap gap-2.5">
                                 {message.attachments.map((file, index) => {
@@ -329,8 +326,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                                 })}
                               </div>
                             )}
-                            {message.content}
-                          </div>
+                          {message.content}
                         </div>
                         {/* Action buttons down below the input text: edit & copy */}
                         <div className="mt-1.5 flex h-7 items-center gap-1 select-none text-neutral-400 opacity-100 transition-opacity sm:opacity-0 sm:group-hover/user-msg:opacity-100 sm:group-focus-within/user-msg:opacity-100">
@@ -468,6 +464,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                     <AssistantResponse
                       content={message.content}
                       isStreaming={Boolean(message.isStreaming)}
+                      isLatestResponse={message.id === lastAssistantMessageId}
                     />
                   </div>
                   {renderMessageSupplement?.(message)}
