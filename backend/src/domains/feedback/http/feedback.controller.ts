@@ -14,7 +14,16 @@ function getFeedbackIdentity(req: Request): { userId?: string; isAdmin: boolean 
     return { isAdmin: false };
   }
   const identity = getRequestIdentity(req);
-  return { userId: identity.userId, isAdmin: identity.role === "admin" };
+  const feedbackAdmins = new Set(
+    (process.env["FEEDBACK_ADMIN_USER_IDS"] || "")
+      .split(",")
+      .map((userId) => userId.trim())
+      .filter(Boolean)
+  );
+  return {
+    userId: identity.userId,
+    isAdmin: identity.role === "admin" || feedbackAdmins.has(identity.userId),
+  };
 }
 
 async function getAccessibleFeedback(
@@ -85,6 +94,7 @@ export async function listFeedback(req: Request, res: Response, next: NextFuncti
     res.json({
       feedbacks,
       targetEmailConfigured: notificationService.getDestinationEmail(),
+      canManageFeedback: identity.isAdmin,
     });
   } catch (error) {
     next(error);

@@ -24,6 +24,7 @@ async function getAuthHeaders(): Promise<Record<string, string>> {
 export async function fetchFeedbackList(): Promise<{
   feedbacks: FeedbackItem[];
   targetEmail: string;
+  canManageFeedback: boolean;
 }> {
   try {
     const authHeaders = await getAuthHeaders();
@@ -37,22 +38,25 @@ export async function fetchFeedbackList(): Promise<{
       const data = (await res.json()) as {
         feedbacks: FeedbackItem[];
         targetEmailConfigured?: string;
+        canManageFeedback?: boolean;
       };
       if (Array.isArray(data.feedbacks)) {
         return {
           feedbacks: data.feedbacks,
           targetEmail: data.targetEmailConfigured || "saraversion4@gmail.com",
+          canManageFeedback: Boolean(data.canManageFeedback),
         };
       }
     }
   } catch (err) {
-    console.warn("Feedback network fetch failed, using local cache", err);
+    console.warn("Feedback network fetch failed", err);
   }
 
   return {
     // Never fall back to browser-wide cached feedback, which could belong to another user.
     feedbacks: [],
     targetEmail: "saraversion4@gmail.com",
+    canManageFeedback: false,
   };
 }
 

@@ -56,7 +56,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
   // Active user identity
   const userDisplayName = user?.displayName || (user?.email ? user.email.split("@")[0] : "You");
   const userInitial = userDisplayName ? userDisplayName.charAt(0).toUpperCase() : "U";
-  const isTeamMember = user?.role === "admin";
+  const [canManageFeedback, setCanManageFeedback] = useState(user?.role === "admin");
 
   // Data & submissions
   const [feedbacks, setFeedbacks] = useState<FeedbackItem[]>([]);
@@ -106,6 +106,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
           if (Array.isArray(data.feedbacks)) {
             setFeedbacks(data.feedbacks);
           }
+          setCanManageFeedback(data.canManageFeedback || user?.role === "admin");
           if (data.targetEmail) {
             setTargetEmail(data.targetEmail);
           }
@@ -115,7 +116,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [user?.role, user?.uid]);
 
   // Close context menus on outside click
   useEffect(() => {
@@ -696,7 +697,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
                               </button>
 
                               {/* 3. Resolve comment */}
-                              {isTeamMember && (
+                              {canManageFeedback && (
                                 <button
                                   type="button"
                                   role="menuitem"
@@ -759,7 +760,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
                               </button>
 
                               {/* 7. Delete */}
-                              {(isTeamMember || item.userId === user?.uid) && (
+                              {(canManageFeedback || item.userId === user?.uid) && (
                                 <button
                                   type="button"
                                   role="menuitem"
