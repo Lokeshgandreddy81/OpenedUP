@@ -6,7 +6,7 @@ import {
   verifyVaultHealth,
   getVaultAttestationFingerprint,
 } from "../../../domains/credentials/application/credentialVault.js";
-import { getDatabaseClient } from "../../database/databaseClient.js";
+import { getDatabaseClient, getDatabaseDriverName } from "../../database/databaseClient.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -24,6 +24,7 @@ export async function getHealthz(_req: Request, res: Response): Promise<void> {
     res.status(503).json({
       status: "unhealthy",
       database: "error",
+      driver: getDatabaseDriverName(),
       timestamp: new Date().toISOString(),
     });
     return;
@@ -32,6 +33,7 @@ export async function getHealthz(_req: Request, res: Response): Promise<void> {
   res.status(200).json({
     status: "ok",
     database: "ok",
+    driver: getDatabaseDriverName(),
     version: "0.1.0",
     timestamp: new Date().toISOString(),
     uptime: process.uptime(),

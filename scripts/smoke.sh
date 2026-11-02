@@ -32,7 +32,8 @@ HEALTH_HTTP_CODE=$(echo "${HEALTH_RESPONSE}" | tail -n 1)
 HEALTH_BODY=$(echo "${HEALTH_RESPONSE}" | sed '$d')
 
 if [[ "${HEALTH_HTTP_CODE}" == "200" ]] && [[ "${HEALTH_BODY}" == *"\"database\":\"ok\""* ]]; then
-  pass_test "/health returned HTTP 200 with database:ok"
+  DRIVER=$(echo "${HEALTH_BODY}" | grep -o '"driver":"[^"]*"' | cut -d':' -f2 | tr -d '"' || echo "unknown")
+  pass_test "/health returned HTTP 200 with database:ok [DATABASE DRIVER: ${DRIVER}]"
 else
   fail_test "/health expected HTTP 200 with 'database:ok', got HTTP ${HEALTH_HTTP_CODE}: ${HEALTH_BODY}"
 fi
@@ -57,10 +58,19 @@ echo "--- 3. Probing Unauthenticated API Routes ---"
 for ROUTE in "/api/conversations" "/api/credentials" "/api/skills"; do
   ROUTE_RESPONSE=$(curl -s -w "\n%{http_code}" "${BASE_URL}${ROUTE}" || true)
   ROUTE_HTTP_CODE=$(echo "${ROUTE_RESPONSE}" | tail -n 1)
+  ROUTE_BODY=$(echo "${ROUTE_RESPONSE}" | sed '$d')
+
   if [[ "${ROUTE_HTTP_CODE}" == "401" ]]; then
-    pass_test "${ROUTE} blocked unauthenticated request with HTTP 401"
+    # Check if the 401 is actually a Vercel Deployment Protection HTML page
+    if echo "${ROUTE_BODY}" | grep -qiE "<html|<!DOCTYPE|Vercel Authentication|Deployment Protection|_vercel_jwt"; then
+      fail_test "Deployment Protection is blocking the test on ${ROUTE}. Got Vercel protection page instead of application API 401."
+    elif echo "${ROUTE_BODY}" | grep -q "\"error\""; then
+      pass_test "${ROUTE} blocked unauthenticated request with application error JSON (HTTP 401)"
+    else
+      fail_test "${ROUTE} returned HTTP 401, but response body did not contain application error: ${ROUTE_BODY}"
+    fi
   else
-    fail_test "${ROUTE} expected HTTP 401, got HTTP ${ROUTE_HTTP_CODE}"
+    fail_test "${ROUTE} expected HTTP 401, got HTTP ${ROUTE_HTTP_CODE}: ${ROUTE_BODY}"
   fi
 done
 
@@ -86,7 +96,7 @@ print_header() {
   if [[ -n "${VAL}" ]]; then
     echo "  [FOUND] ${VAL}"
   else
-    echo "  [OPTIONAL/EDGE-ONLY] ${HEADER_NAME}: not emitted directly by origin (expected if injected at Vercel edge)"
+    echo "  [MISSING/EDGE-ONLY] ${HEADER_NAME}"
   fi
 }
 
@@ -95,6 +105,32 @@ print_header "X-Frame-Options"
 print_header "Referrer-Policy"
 print_header "Permissions-Policy"
 print_header "Content-Security-Policy-Report-Only"
+
+# Enforcement for remote targets (non-localhost)
+IS_LOCALHOST=0
+if [[ "${BASE_URL}" == *"localhost"* ]] || [[ "${BASE_URL}" == *"127.0.0.1"* ]]; then
+  IS_LOCALHOST=1
+fi
+
+if [[ "${IS_LOCALHOST}" -eq 0 ]]; then
+  echo ""
+  echo "--- Remote Target Header Enforcement ---"
+  
+  # Check X-Content-Type-Options: nosniff
+  if echo "${SERVER_HEADERS}" | grep -i "^X-Content-Type-Options:" | grep -iq "nosniff"; then
+    pass_test "Remote target serves X-Content-Type-Options: nosniff"
+  else
+    fail_test "Remote target is missing X-Content-Type-Options: nosniff"
+  fi
+
+  # Check X-Frame-Options: DENY
+  if echo "${SERVER_HEADERS}" | grep -i "^X-Frame-Options:" | grep -iq "DENY"; then
+    pass_test "Remote target serves X-Frame-Options: DENY"
+  else
+    XFO_VAL=$(echo "${SERVER_HEADERS}" | grep -i "^X-Frame-Options:" | tr -d '\r' || echo "missing")
+    fail_test "Remote target must serve X-Frame-Options: DENY (got '${XFO_VAL}')"
+  fi
+fi
 
 echo ""
 echo "========================================================"

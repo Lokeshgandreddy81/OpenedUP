@@ -16,9 +16,10 @@ This document details the operational configuration, environment variables, Supa
 - **Scheduled Tasks & Cleanup via Vercel Cron**:
   - Continuous background loops are disabled on Vercel (`process.env["VERCEL"] === "1"`).
   - Background work is executed via authenticated Vercel Cron endpoints:
-    - `GET /api/cron/scheduled-tasks`: Claims and executes one task cycle (every minute).
-    - `GET /api/cron/upload-cleanup`: Sweeps orphaned/expired file uploads (hourly).
+    - `GET /api/cron/scheduled-tasks`: Claims and executes up to `CRON_MAX_TASKS` due tasks (default 10) within a 25-second time budget.
+    - `GET /api/cron/upload-cleanup`: Sweeps orphaned/expired file uploads (once per day).
   - Both endpoints require authentication via `CRON_SECRET` using constant-time comparison (`crypto.timingSafeEqual`).
+  - **Hobby Plan Schedule Constraint**: Vercel accounts on the Hobby plan restrict cron jobs to running at most **once per day**; sub-daily schedules (like every minute or hourly) trigger a deployment error and require a Pro or Enterprise plan. To enable more frequent scheduled task execution on Hobby, use an external scheduler (see Section 6.2).
 
 ---
 
@@ -157,36 +158,67 @@ When the application boots (`node dist/server.js`), the following checks occur:
 
 ---
 
-## 6. Execution Limits & Streaming (`maxDuration`)
+## 6. Execution Limits & Scheduled Tasks
+
+### 6.1 Vercel Cron Limits & vercel.json
 
 In `vercel.json`:
 ```json
 {
-  "functions": {
-    "api/**": {
-      "maxDuration": 300
-    }
-  },
   "crons": [
     {
       "path": "/api/cron/scheduled-tasks",
-      "schedule": "*/1 * * * *"
+      "schedule": "0 2 * * *"
     },
     {
       "path": "/api/cron/upload-cleanup",
-      "schedule": "0 * * * *"
+      "schedule": "0 3 * * *"
     }
   ]
 }
 ```
 
-### Timeout Limits & User Experience
-- **Max Stream Duration**: 300 seconds (5 minutes), which aligns with the Vercel Pro function execution ceiling.
-- **Container Runtime vs Serverless**: For container services (`runtime: "container"`), the container process itself remains alive, but Vercel's edge HTTP proxy enforces the gateway timeout on individual client HTTP requests.
+- **Hobby Plan Limit**: Vercel allows crons to run at most **once per day** on Hobby accounts. Expressions that run more frequently will cause deployment to fail.
+- **Batch Execution**: Each invocation of `/api/cron/scheduled-tasks` processes up to `CRON_MAX_TASKS` (default: 10) due runs in a loop within a 25-second time budget before gracefully exiting with HTTP 200.
+- **Atomic Locking**: Task runs are locked inside database transactions using optimistic lease acquisition (`UPDATE scheduled_task_runs SET status = 'running' ... WHERE status = 'queued'`). Concurrent cron invocations will never execute the same run twice.
+
+### 6.2 External Scheduler Alternative (for Frequent Schedules on Hobby)
+
+If your workload requires tasks to execute every few minutes without upgrading to Vercel Pro, trigger the endpoint using an external runner:
+
+#### Exact Curl Command
+```bash
+curl -X GET "https://www.tosara.in/api/cron/scheduled-tasks" \
+  -H "Authorization: Bearer <YOUR_CRON_SECRET>" \
+  -H "User-Agent: external-scheduler/1.0"
+```
+
+#### GitHub Actions Workflow Example (Document Only — Do Not Enable in Repo)
+Create `.github/workflows/external-cron.yml`:
+```yaml
+name: External Task Cron Trigger
+on:
+  schedule:
+    # Runs every 10 minutes (valid on GitHub free tier)
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  trigger-tasks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Scheduled Task Processing
+        run: |
+          curl -f -X GET "https://www.tosara.in/api/cron/scheduled-tasks" \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            -H "User-Agent: github-actions-cron/1.0"
+```
+
+### 6.3 Timeout Limits & User Experience
+- **Request Duration**: Container services run under Vercel Fluid Compute with standard function timeouts (300 seconds default on Hobby; up to 800 seconds on Pro). Top-level `"functions"` maxDuration does not apply to container images because routes are delegated via `"destination": { "service": "backend" }`.
 - **User Experience on Exceeded Timeout**:
-  - If an AI generation stream exceeds 300 seconds, the Vercel edge gateway closes the SSE connection.
-  - The frontend client (`ChatWindow.tsx`) detects socket closure or `AbortError`, terminates the response spinner, and retains the partial message tokens accumulated up to that point.
-  - The user is notified with an error state without page reload or database corruption.
+  - If an AI generation stream exceeds the gateway limit, the edge proxy terminates the HTTP connection with `504 Gateway Timeout`.
+  - The frontend client (`ChatWindow.tsx`) detects socket closure (`AbortError`), halts the response spinner, and retains the partial message tokens accumulated up to that point without corrupting conversation history.
 
 ---
 

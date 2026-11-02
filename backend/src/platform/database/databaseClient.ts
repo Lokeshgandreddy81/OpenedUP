@@ -181,6 +181,11 @@ export function resetDatabaseClientForTests(): void {
   client = undefined;
 }
 
+export function getDatabaseDriverName(): "postgres" | "sqlite" {
+  if (process.env["DATABASE_URL"]?.trim()) return "postgres";
+  return "sqlite";
+}
+
 export function asDatabaseClient(input?: DatabaseClient | BetterSqliteDatabase): DatabaseClient {
   if (!input) return getDatabaseClient();
   if ("all" in input && typeof input.all === "function") return input as DatabaseClient;

@@ -88,6 +88,7 @@ test("Cron endpoints return 200 when authenticated with valid CRON_SECRET", asyn
     const bodyTaskGet = await resTaskGet.json();
     assert.equal(bodyTaskGet.status, "ok");
     assert.equal(typeof bodyTaskGet.executed, "boolean");
+    assert.equal(typeof bodyTaskGet.tasksProcessed, "number");
 
     // 2. POST /api/cron/scheduled-tasks with x-cron-secret header
     const resTaskPost = await fetch(`${baseUrl}/api/cron/scheduled-tasks`, {

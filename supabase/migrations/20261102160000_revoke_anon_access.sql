@@ -1,6 +1,20 @@
--- Defense-in-depth: Revoke all direct table access from PostgREST roles (anon, authenticated).
--- All application data access is mediated through the trusted backend API (Express service role connection).
--- The browser frontend only uses Supabase Auth and Supabase Storage directly.
+-- ==============================================================================
+-- POST-LAUNCH MANUAL MIGRATION: REVOKE DIRECT POSTGREST ACCESS
+-- ==============================================================================
+-- APPLICATION INSTRUCTIONS:
+-- 1. Apply MANUALLY AFTER LAUNCH via the Supabase Dashboard SQL Editor or Supabase CLI.
+-- 2. VERIFY FIRST that your backend DATABASE_URL connects as the 'postgres' role
+--    (which possesses BYPASSRLS / superuser permissions to read and mutate these tables).
+--    If the backend connection uses 'anon' or 'authenticated', applying this script
+--    will break backend database access.
+--
+-- LIMITATION OF ALTER DEFAULT PRIVILEGES:
+-- In PostgreSQL, ALTER DEFAULT PRIVILEGES only applies to future objects created by
+-- the role executing this statement (typically 'postgres'). If future tables are created
+-- by a different database user (e.g. 'supabase_admin' or a custom service role), they
+-- will NOT inherit this revocation. Future schema migrations must ensure any new tables
+-- also explicitly execute REVOKE ALL FROM anon, authenticated.
+-- ==============================================================================
 
 BEGIN;
 

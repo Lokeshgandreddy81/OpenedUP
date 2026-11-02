@@ -39,6 +39,7 @@ test("/health returns 200 when database client connects successfully", async () 
   assert.equal(getStatus(), 200);
   assert.equal(getBody()["status"], "ok");
   assert.equal(getBody()["database"], "ok");
+  assert.equal(getBody()["driver"], "sqlite");
 });
 
 test("/health returns 503 via Postgres path when DATABASE_URL is unreachable", async () => {
@@ -53,6 +54,7 @@ test("/health returns 503 via Postgres path when DATABASE_URL is unreachable", a
     assert.equal(getStatus(), 503);
     assert.equal(getBody()["status"], "unhealthy");
     assert.equal(getBody()["database"], "error");
+    assert.equal(getBody()["driver"], "postgres");
   } finally {
     await closePostgresPool();
     if (oldDbUrl === undefined) {
@@ -82,6 +84,7 @@ test("/health route responds without authentication", async () => {
     const body = await res.json();
     assert.equal(body.status, "ok");
     assert.equal(body.database, "ok");
+    assert.equal(body.driver, "sqlite");
   } finally {
     closeChatDatabase();
     resetDatabaseClientForTests();

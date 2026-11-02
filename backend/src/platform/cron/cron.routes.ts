@@ -42,10 +42,27 @@ export function requireCronSecret(req: Request, res: Response, next: NextFunctio
 
 export async function handleScheduledTasksCron(_req: Request, res: Response): Promise<void> {
   const service = new ScheduledTaskService();
-  const executed = await service.executeNext();
+  const maxTasksEnv = process.env["CRON_MAX_TASKS"]?.trim();
+  const maxTasks = maxTasksEnv ? Math.max(1, parseInt(maxTasksEnv, 10) || 10) : 10;
+  const timeBudgetMs = 25_000; // 25s budget ensures clean return before serverless/proxy timeouts
+  const startTime = Date.now();
+
+  let executedCount = 0;
+  while (executedCount < maxTasks) {
+    if (Date.now() - startTime >= timeBudgetMs) {
+      break;
+    }
+    const hasMore = await service.executeNext();
+    if (!hasMore) {
+      break;
+    }
+    executedCount += 1;
+  }
+
   res.status(200).json({
     status: "ok",
-    executed,
+    tasksProcessed: executedCount,
+    executed: executedCount > 0,
     timestamp: new Date().toISOString(),
   });
 }
