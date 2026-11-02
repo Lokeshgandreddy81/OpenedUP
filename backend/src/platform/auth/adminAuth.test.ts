@@ -165,3 +165,95 @@ test("FIX 3: /api/chat/rules POST enforces unauthenticated -> 401, user -> 403, 
     assert.equal(getBody().projectRules, "Test workspace rules");
   }
 });
+
+test("FIX 3: Route-level HTTP /api/logs and /api/chat/rules enforce 401, 403, 200", async () => {
+  const originalDevAuth = process.env["ALLOW_DEV_HEADER_AUTH"];
+  process.env["ALLOW_DEV_HEADER_AUTH"] = "true";
+
+  const { createApp } = await import("../../app.js");
+  const { closeChatDatabase } = await import("../../platform/database/chatDatabase.js");
+
+  const app = createApp();
+  const server = app.listen(0);
+  await new Promise<void>((resolve, reject) => {
+    server.once("listening", resolve);
+    server.once("error", reject);
+  });
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+
+  try {
+    // 1. GET /api/logs
+    // 1a. Unauthenticated -> 401
+    const unauthLogs = await fetch(`${baseUrl}/api/logs`);
+    assert.equal(unauthLogs.status, 401);
+
+    // 1b. Normal user -> 403
+    const userLogs = await fetch(`${baseUrl}/api/logs`, {
+      headers: { "x-user-id": "user-test", "x-role": "user" },
+    });
+    assert.equal(userLogs.status, 403);
+
+    // 1c. Admin user -> 200
+    const adminLogs = await fetch(`${baseUrl}/api/logs`, {
+      headers: { "x-user-id": "admin-test", "x-role": "admin" },
+    });
+    assert.equal(adminLogs.status, 200);
+
+    // 2. GET /api/chat/rules
+    // 2a. Unauthenticated -> 401
+    const unauthGetRules = await fetch(`${baseUrl}/api/chat/rules`);
+    assert.equal(unauthGetRules.status, 401);
+
+    // 2b. Normal user -> 403
+    const userGetRules = await fetch(`${baseUrl}/api/chat/rules`, {
+      headers: { "x-user-id": "user-test", "x-role": "user" },
+    });
+    assert.equal(userGetRules.status, 403);
+
+    // 2c. Admin user -> 200
+    const adminGetRules = await fetch(`${baseUrl}/api/chat/rules`, {
+      headers: { "x-user-id": "admin-test", "x-role": "admin" },
+    });
+    assert.equal(adminGetRules.status, 200);
+
+    // 3. POST /api/chat/rules
+    const rulePayload = JSON.stringify({ scope: "project", content: "Route test rules" });
+    const headers = { "Content-Type": "application/json" };
+
+    // 3a. Unauthenticated -> 401
+    const unauthPostRules = await fetch(`${baseUrl}/api/chat/rules`, {
+      method: "POST",
+      headers,
+      body: rulePayload,
+    });
+    assert.equal(unauthPostRules.status, 401);
+
+    // 3b. Normal user -> 403
+    const userPostRules = await fetch(`${baseUrl}/api/chat/rules`, {
+      method: "POST",
+      headers: { ...headers, "x-user-id": "user-test", "x-role": "user" },
+      body: rulePayload,
+    });
+    assert.equal(userPostRules.status, 403);
+
+    // 3c. Admin user -> 200
+    const adminPostRules = await fetch(`${baseUrl}/api/chat/rules`, {
+      method: "POST",
+      headers: { ...headers, "x-user-id": "admin-test", "x-role": "admin" },
+      body: rulePayload,
+    });
+    assert.equal(adminPostRules.status, 200);
+  } finally {
+    closeChatDatabase();
+    if (server.listening) {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+    if (originalDevAuth === undefined) {
+      delete process.env["ALLOW_DEV_HEADER_AUTH"];
+    } else {
+      process.env["ALLOW_DEV_HEADER_AUTH"] = originalDevAuth;
+    }
+  }
+});
