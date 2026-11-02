@@ -162,6 +162,11 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const [text, setText] = useState(initialText);
   const [attachments, setAttachments] = useState<ChatAttachmentFile[]>([]);
   const [isReadingFiles, setIsReadingFiles] = useState(false);
+  const [fileReadProgress, setFileReadProgress] = useState<{
+    current: number;
+    total: number;
+    fileName: string;
+  } | null>(null);
   const [fileError, setFileError] = useState("");
   const [isFileDragActive, setIsFileDragActive] = useState(false);
   const [isModelDropdownOpen, setIsModelDropdownOpen] = useState(false);
@@ -527,7 +532,11 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     setIsReadingFiles(true);
     setFileError("");
     try {
-      const result = await readChatAttachments(Array.from(files), visibleAttachments);
+      const result = await readChatAttachments(
+        Array.from(files),
+        visibleAttachments,
+        setFileReadProgress
+      );
       if (!isCurrentDraftIdentity(requestUserId, requestUserGeneration)) {
         revokeChatAttachmentPreviewUrls(result.files);
         return;
@@ -541,7 +550,10 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         );
       }
     } finally {
-      if (isCurrentDraftIdentity(requestUserId, requestUserGeneration)) setIsReadingFiles(false);
+      if (isCurrentDraftIdentity(requestUserId, requestUserGeneration)) {
+        setIsReadingFiles(false);
+        setFileReadProgress(null);
+      }
     }
   };
 
@@ -719,7 +731,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   role="status"
                 >
                   <LoaderCircle size={14} className="animate-spin" />
-                  Reading files…
+                  Reading file {fileReadProgress?.current ?? 1} of {fileReadProgress?.total ?? 1}
+                  {fileReadProgress?.fileName ? " · " + fileReadProgress.fileName : "…"}
                 </div>
               )}
             </div>

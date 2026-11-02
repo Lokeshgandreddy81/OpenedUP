@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, CircleAlert, Copy } from "lucide-react";
 import Prism from "prismjs";
 import "../../../app/rendering/registerPrismLanguages";
 
@@ -57,6 +57,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
 
   const lines = content.replace(/\r\n/g, "\n").split("\n");
   const blocks: React.ReactNode[] = [];
+  let precedingParagraph = "";
   let index = 0;
   while (index < lines.length) {
     const line = lines[index] ?? "";
@@ -76,6 +77,8 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
       }
       const isCodeComplete = index < lines.length || !isStreaming;
       if (index < lines.length) index += 1;
+      const lineReference = parseLineReference(precedingParagraph, code.length);
+      precedingParagraph = "";
       blocks.push(
         <AssistantCodeBlock
           key={`code-${startIndex}`}
@@ -83,6 +86,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
           code={code.join("\n")}
           isCodeComplete={isCodeComplete}
           isStreaming={isStreaming}
+          lineReference={lineReference}
         />
       );
       continue;
@@ -96,8 +100,15 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
         index += 1;
       }
       const [header, ...body] = tableRows;
+      precedingParagraph = "";
       blocks.push(
-        <div key={`table-${index}`} className="assistant-table-scroll">
+        <div
+          key={`table-${index}`}
+          className="assistant-table-scroll"
+          role="region"
+          aria-label="Scrollable table"
+          tabIndex={0}
+        >
           <table>
             <thead>
               <tr>
@@ -127,6 +138,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
 
     const heading = /^(#{1,6})\s+(.+)$/.exec(line);
     if (heading) {
+      precedingParagraph = "";
       const Tag = heading[1]?.length === 1 ? "h2" : heading[1]?.length === 2 ? "h3" : "h4";
       blocks.push(
         <Tag key={`heading-${index}`}>
@@ -138,12 +150,14 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
     }
 
     if (/^\s*([-*_])(?:\s*\1){2,}\s*$/.test(line)) {
+      precedingParagraph = "";
       blocks.push(<hr key={`rule-${index}`} />);
       index += 1;
       continue;
     }
 
     if (/^\s*[-*+]\s+/.test(line)) {
+      precedingParagraph = "";
       const items: string[] = [];
       while (index < lines.length && /^\s*[-*+]\s+/.test(lines[index] ?? "")) {
         items.push((lines[index] ?? "").replace(/^\s*[-*+]\s+/, ""));
@@ -162,6 +176,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
     }
 
     if (/^\s*\d+[.)]\s+/.test(line)) {
+      precedingParagraph = "";
       const items: string[] = [];
       while (index < lines.length && /^\s*\d+[.)]\s+/.test(lines[index] ?? "")) {
         items.push((lines[index] ?? "").replace(/^\s*\d+[.)]\s+/, ""));
@@ -180,6 +195,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
     }
 
     if (line.startsWith("> ")) {
+      precedingParagraph = "";
       const quote: string[] = [];
       while (index < lines.length && lines[index]?.startsWith("> ")) {
         quote.push((lines[index] ?? "").slice(2));
@@ -199,6 +215,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
       paragraph.push(lines[index] ?? "");
       index += 1;
     }
+    precedingParagraph = paragraph.join("\n");
     blocks.push(
       <p key={`paragraph-${index}`}>
         <InlineMarkdown text={paragraph.join("\n")} />
@@ -231,77 +248,218 @@ const AssistantCodeBlock = React.memo(function AssistantCodeBlock({
   code,
   isCodeComplete,
   isStreaming,
+  lineReference,
 }: {
   language: string;
   code: string;
   isCodeComplete: boolean;
   isStreaming: boolean;
+  lineReference: CodeLineReference | null;
 }) {
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
+  const [wrapLongLines, setWrapLongLines] = useState(false);
+  const [showLineNumbers, setShowLineNumbers] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
   const requestedLanguage = language.trim().split(/\s+/, 1)[0]?.toLowerCase() ?? "";
   const prismLanguage = codeLanguageAliases[requestedLanguage] ?? requestedLanguage;
+  const codeLines = code.split("\n");
+  if (code.endsWith("\n")) codeLines.pop();
+  const lineCount = Math.max(1, codeLines.length);
+  const canCollapse = !isStreaming && lineCount > 18;
+  const isCollapsed = canCollapse && !isExpanded;
+  const visibleCode = isCollapsed ? codeLines.slice(0, 18).join("\n") : code;
   const grammar = isCodeComplete
     ? (Prism.languages[prismLanguage] as Prism.Grammar | undefined)
     : undefined;
-  const tokens = grammar ? Prism.tokenize(code, grammar) : [code];
+  const tokens = grammar ? Prism.tokenize(visibleCode, grammar) : [visibleCode];
 
   const copyCode = async () => {
     try {
-      await navigator.clipboard.writeText(code);
+      await writeTextToClipboard(code);
       setCopied(true);
+      setCopyFailed(false);
       window.setTimeout(() => setCopied(false), 1600);
     } catch {
-      // Clipboard access can be unavailable outside a secure browser context.
+      setCopied(false);
+      setCopyFailed(true);
     }
   };
 
   return (
-    <div className="assistant-code-block">
+    <div
+      className={`assistant-code-block ${wrapLongLines ? "assistant-code-wrap" : ""} ${showLineNumbers ? "assistant-code-with-line-numbers" : ""}`}
+    >
       <div className="assistant-code-toolbar">
         <span className="assistant-code-language">{requestedLanguage || "code"}</span>
-        {!isStreaming && (
+        <div className="assistant-code-actions">
           <button
             type="button"
-            onClick={copyCode}
-            aria-label={copied ? "Code copied to clipboard" : "Copy code"}
-            title={copied ? "Copied!" : "Copy code"}
-            className={`assistant-code-copy border-0 ${copied ? "!text-neutral-900 bg-neutral-200/80 font-medium" : ""}`}
+            onClick={() => setWrapLongLines((current) => !current)}
+            aria-pressed={wrapLongLines}
+            className="assistant-code-toggle"
+            title={wrapLongLines ? "Keep long lines on one line" : "Wrap long lines"}
           >
-            {copied ? (
-              <Check size={14} aria-hidden="true" strokeWidth={2} className="text-neutral-900" />
-            ) : (
-              <Copy size={14} aria-hidden="true" strokeWidth={1.75} />
-            )}
-            <span className={copied ? "text-neutral-900 font-medium" : ""}>
-              {copied ? "Copied" : "Copy code"}
-            </span>
+            {wrapLongLines ? "No wrap" : "Wrap"}
           </button>
-        )}
+          <button
+            type="button"
+            onClick={() => setShowLineNumbers((current) => !current)}
+            aria-pressed={showLineNumbers}
+            aria-label={showLineNumbers ? "Hide line numbers" : "Show line numbers"}
+            className="assistant-code-toggle"
+            title={showLineNumbers ? "Hide line numbers" : "Show line numbers"}
+          >
+            Numbers
+          </button>
+          {!isStreaming && (
+            <button
+              type="button"
+              onClick={copyCode}
+              aria-label={
+                copied ? "Code copied to clipboard" : copyFailed ? "Copy code failed" : "Copy code"
+              }
+              title={copied ? "Copied!" : copyFailed ? "Copy failed" : "Copy code"}
+              className={`assistant-code-copy border-0 ${copied ? "!text-neutral-900 bg-neutral-200/80 font-medium" : ""}`}
+            >
+              {copied ? (
+                <Check size={14} aria-hidden="true" strokeWidth={2} className="text-neutral-900" />
+              ) : (
+                <Copy size={14} aria-hidden="true" strokeWidth={1.75} />
+              )}
+              <span className={copied ? "text-neutral-900 font-medium" : ""}>
+                {copied ? "Copied" : copyFailed ? "Try copy" : "Copy code"}
+              </span>
+            </button>
+          )}
+        </div>
       </div>
       <pre
         tabIndex={0}
-        aria-label={`${requestedLanguage || "Code"} code. Scroll horizontally to read long lines.`}
+        aria-label={`${requestedLanguage || "Code"} code. ${wrapLongLines ? "Long lines wrap." : "Scroll horizontally to read long lines."}`}
       >
-        <code>{renderCodeTokens(tokens)}</code>
+        <code>
+          {renderCodeLines(tokens).map((line, index) => {
+            const lineNumber = index + 1;
+            const isReferenced = Boolean(
+              lineReference && lineNumber >= lineReference.start && lineNumber <= lineReference.end
+            );
+            return (
+              <span
+                key={lineNumber}
+                className={`assistant-code-line ${isReferenced ? `assistant-code-line-${lineReference?.kind}` : ""}`}
+              >
+                {showLineNumbers && (
+                  <span className="assistant-code-line-number" aria-hidden="true">
+                    {lineNumber}
+                  </span>
+                )}
+                <span className="assistant-code-line-content">
+                  {line.length ? line : "\u00a0"}
+                  {isReferenced && (
+                    <span className="sr-only">
+                      {lineReference?.kind === "issue"
+                        ? "Referenced issue line"
+                        : "Referenced line"}
+                    </span>
+                  )}
+                </span>
+              </span>
+            );
+          })}
+        </code>
       </pre>
+      {canCollapse && (
+        <button
+          type="button"
+          className="assistant-code-expand"
+          aria-expanded={!isCollapsed}
+          onClick={() => setIsExpanded((current) => !current)}
+        >
+          {isCollapsed ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
+          {isCollapsed ? `Show all ${lineCount} lines` : "Show less"}
+        </button>
+      )}
     </div>
   );
 });
 
-function renderCodeTokens(tokens: Prism.TokenStream): React.ReactNode {
-  if (!Array.isArray(tokens)) {
-    if (typeof tokens === "string") return tokens;
-    const aliases = Array.isArray(tokens.alias) ? tokens.alias : tokens.alias ? [tokens.alias] : [];
-    return (
-      <span className={["token", tokens.type, ...aliases].join(" ")}>
-        {renderCodeTokens(tokens.content)}
-      </span>
-    );
+interface CodeLineReference {
+  start: number;
+  end: number;
+  kind: "issue" | "reference";
+}
+
+function parseLineReference(text: string, lineCount: number): CodeLineReference | null {
+  const match = /\b(?:lines?|l)\s*(\d+)(?:\s*(?:-|–|—|to)\s*(\d+))?\b/i.exec(text);
+  if (!match || lineCount === 0) return null;
+  const first = Math.min(lineCount, Number(match[1]));
+  const last = Math.min(lineCount, Number(match[2] ?? match[1]));
+  return {
+    start: Math.min(first, last),
+    end: Math.max(first, last),
+    kind: /\b(?:bug|error|issue|exception|invalid|fail(?:s|ed|ing)?)\b/i.test(text)
+      ? "issue"
+      : "reference",
+  };
+}
+
+function renderCodeLines(tokens: Prism.TokenStream): React.ReactNode[][] {
+  const lines: React.ReactNode[][] = [[]];
+  const items = Array.isArray(tokens) ? tokens : [tokens];
+
+  for (const [tokenIndex, token] of items.entries()) {
+    const contentLines =
+      typeof token === "string"
+        ? token.split("\n").map((part) => [part])
+        : renderCodeLines(token.content).map((part, lineIndex) => {
+            const aliases = Array.isArray(token.alias)
+              ? token.alias
+              : token.alias
+                ? [token.alias]
+                : [];
+            return [
+              <span
+                key={`${tokenIndex}-${lineIndex}`}
+                className={["token", token.type, ...aliases].join(" ")}
+              >
+                {part}
+              </span>,
+            ];
+          });
+
+    for (const [lineIndex, content] of contentLines.entries()) {
+      if (lineIndex > 0) lines.push([]);
+      lines[lines.length - 1]?.push(...content);
+    }
   }
 
-  return tokens.map((token, index) => (
-    <React.Fragment key={index}>{renderCodeTokens(token)}</React.Fragment>
-  ));
+  return lines;
+}
+
+async function writeTextToClipboard(text: string) {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return;
+    } catch {
+      // Fall through to the legacy copy command when browser clipboard access is denied.
+    }
+  }
+  const fallback = document.createElement("textarea");
+  fallback.value = text;
+  fallback.setAttribute("readonly", "");
+  fallback.style.position = "fixed";
+  fallback.style.opacity = "0";
+  document.body.appendChild(fallback);
+  let copied = false;
+  try {
+    fallback.select();
+    copied = document.execCommand("copy");
+  } finally {
+    fallback.remove();
+  }
+  if (!copied) throw new Error("Clipboard copy was unavailable");
 }
 
 function startsBlock(lines: string[], index: number): boolean {
@@ -334,7 +492,13 @@ function parseTableRow(line: string): string[] {
 }
 
 function InlineMarkdown({ text }: { text: string }) {
-  const tokens = text.split(/(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|~~[^~]+~~|\[[^\]]+\]\([^)]+\))/g);
+  const markdownText = text
+    .replace(/ {2,}\n|\\\n/g, "\u0000")
+    .replace(/\n/g, " ")
+    .replace(/\u0000/g, "\n");
+  const tokens = markdownText.split(
+    /(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|~~[^~]+~~|\[[^\]]+\]\([^)]+\))/g
+  );
   return (
     <>
       {tokens.map((token, index) => {

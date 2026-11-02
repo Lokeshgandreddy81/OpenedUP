@@ -1054,7 +1054,7 @@ select:focus-visible,
   font-family: "Figtree", "DM Sans", sans-serif;
   font-size: 16px;
   font-weight: 400;
-  line-height: 1.72;
+  line-height: 1.78;
   overflow-wrap: anywhere;
 }
 
@@ -1184,8 +1184,17 @@ select:focus-visible,
   margin-bottom: 0;
 }
 .assistant-markdown p {
+  max-width: 72ch;
   margin: 0 0 1rem;
-  white-space: pre-wrap;
+  white-space: normal;
+}
+.assistant-markdown h2,
+.assistant-markdown h3,
+.assistant-markdown h4,
+.assistant-markdown ul,
+.assistant-markdown ol,
+.assistant-markdown blockquote {
+  max-width: 72ch;
 }
 .assistant-markdown h2,
 .assistant-markdown h3,
@@ -1280,6 +1289,45 @@ select:focus-visible,
   letter-spacing: 0.025em;
   text-transform: lowercase;
 }
+.assistant-code-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.2rem;
+}
+.assistant-code-toggle,
+.assistant-code-expand {
+  display: inline-flex;
+  min-height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  border: 0;
+  border-radius: 0.45rem;
+  padding: 0.35rem 0.6rem;
+  background: transparent;
+  color: #737373;
+  font:
+    500 11px/1 "Figtree",
+    "DM Sans",
+    sans-serif;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+.assistant-code-toggle:hover,
+.assistant-code-toggle[aria-pressed="true"],
+.assistant-code-expand:hover {
+  background: #e5e5e5;
+  color: #171717;
+}
+.assistant-code-toggle:focus-visible,
+.assistant-code-expand:focus-visible {
+  outline: 2px solid #737373;
+  outline-offset: 2px;
+}
 .assistant-code-copy {
   display: inline-flex;
   min-height: 2.25rem;
@@ -1339,6 +1387,48 @@ select:focus-visible,
 }
 .assistant-markdown pre code .token {
   font: inherit;
+}
+.assistant-markdown pre code .assistant-code-line {
+  position: relative;
+  display: block;
+  min-height: 1.65em;
+  white-space: inherit;
+}
+.assistant-markdown pre code .assistant-code-line-number {
+  display: none;
+}
+.assistant-code-with-line-numbers pre code .assistant-code-line {
+  padding-left: 3.1rem;
+}
+.assistant-code-with-line-numbers pre code .assistant-code-line-number {
+  position: absolute;
+  left: 0;
+  display: inline-block;
+  width: 2.4rem;
+  padding-right: 0.55rem;
+  border-right: 1px solid #e5e5e5;
+  color: #a3a3a3;
+  text-align: right;
+  user-select: none;
+}
+.assistant-markdown pre code .assistant-code-line-reference {
+  border-radius: 0.2rem;
+  background: #eeede9;
+  box-shadow: inset 2px 0 #a8a29e;
+}
+.assistant-markdown pre code .assistant-code-line-issue {
+  border-radius: 0.2rem;
+  background: #f4e9e7;
+  box-shadow: inset 2px 0 #b98178;
+}
+.assistant-code-wrap pre code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.assistant-code-expand {
+  min-height: 2rem;
+  margin: 0 0.65rem 0.4rem;
+  padding-inline: 0.5rem;
 }
 
 /* Tosara Signature Thinking Spin Animation */
@@ -1519,18 +1609,25 @@ select:focus-visible,
 }
 .assistant-table-scroll {
   width: 100%;
-  overflow-x: auto;
+  max-height: min(28rem, 60vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   margin: 0.9rem 0 1.25rem;
   border: 1px solid #e5e7eb;
   border-radius: 0.9rem;
 }
 .assistant-table-scroll table {
-  width: 100%;
+  width: max-content;
+  min-width: 100%;
   border-collapse: collapse;
-  font-size: 0.92em;
-  line-height: 1.55;
+  font-size: 0.875em;
+  line-height: 1.5;
 }
 .assistant-table-scroll th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   background: #f7f8fa;
   color: #242a33;
   font-weight: 600;
@@ -1538,7 +1635,7 @@ select:focus-visible,
 }
 .assistant-table-scroll th,
 .assistant-table-scroll td {
-  padding: 0.7rem 0.9rem;
+  padding: 0.5rem 0.7rem;
   border-bottom: 1px solid #eceef1;
   vertical-align: top;
   min-width: 7rem;

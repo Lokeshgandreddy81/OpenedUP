@@ -74,7 +74,11 @@ async function readFileDataUrl(file: File): Promise<string> {
   });
 }
 
-export async function readChatAttachments(files: File[], existing: ChatAttachmentFile[] = []) {
+export async function readChatAttachments(
+  files: File[],
+  existing: ChatAttachmentFile[] = [],
+  onProgress?: (progress: { current: number; total: number; fileName: string }) => void
+) {
   let remaining = Math.max(
     0,
     MAX_CONTEXT_CHARS - existing.reduce((total, file) => total + (file.content?.length || 0), 0)
@@ -82,7 +86,8 @@ export async function readChatAttachments(files: File[], existing: ChatAttachmen
   const attachments: ChatAttachmentFile[] = [];
   const errors: string[] = [];
 
-  for (const file of files) {
+  for (const [index, file] of files.entries()) {
+    onProgress?.({ current: index + 1, total: files.length, fileName: file.name });
     if (existing.length + attachments.length >= 20) {
       errors.push(`${file.name}: you can attach up to 20 files per message.`);
       continue;

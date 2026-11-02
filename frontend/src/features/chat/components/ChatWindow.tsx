@@ -171,8 +171,13 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const [selectedModel, setSelectedModel] = useState<AiModelId>(
     "openrouter-nemotron-3.5-lightning-free"
   );
-  const [artifactDraftPrompt, setArtifactDraftPrompt] = useState("");
-  const [artifactDraftNonce, setArtifactDraftNonce] = useState(0);
+  const [composerDraftPrompt, setComposerDraftPrompt] = useState("");
+  const [composerDraftNonce, setComposerDraftNonce] = useState(0);
+  const [imageUploadProgress, setImageUploadProgress] = useState<{
+    messageId: string;
+    total: number;
+    completed: number;
+  } | null>(null);
   const [artifactActionError, setArtifactActionError] = useState("");
   const [retryActionError, setRetryActionError] = useState("");
   const [saveMessageWarning, setSaveMessageWarning] = useState("");
@@ -637,6 +642,14 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               }
             : {}),
         };
+        const imageCount = chatImageAttachments(attachments).length;
+        if (imageCount > 0) {
+          setImageUploadProgress({
+            messageId: userMessage.id,
+            total: imageCount,
+            completed: 0,
+          });
+        }
 
         let isNewConversation = false;
         if (isTemporaryChat) {
@@ -690,8 +703,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               setConversations((prev) => prev.filter((c) => c.id !== tempId));
               setActiveConversationId((prev) => (prev === tempId ? "" : prev));
               setIsThinking(false);
-              setArtifactDraftPrompt(text);
-              setArtifactDraftNonce((n) => n + 1);
+              setComposerDraftPrompt(text);
+              setComposerDraftNonce((n) => n + 1);
               return;
             }
 
@@ -814,6 +827,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 if (stoppedForIdentityChange()) return;
                 const savedId = savedData.message?.id;
                 if (savedId) {
+                  setImageUploadProgress((progress) =>
+                    progress?.messageId === currentClientId
+                      ? { ...progress, messageId: savedId }
+                      : progress
+                  );
                   userMessage.id = savedId;
                   setConversations((prev) =>
                     prev.map((conv) =>
@@ -843,18 +861,24 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         const providerConfig = getProviderChatRequestConfig(model, user?.uid ?? null);
         const { providerName, modelName } = providerConfig;
 
+        let uploadedImageCount = 0;
         const imageAttachments = await Promise.all(
           chatImageAttachments(attachments).map(async (image) => {
             const blob = base64ToBlob(image.base64Data, image.mimeType);
+            const storagePath = await uploadBlobForProcessing(
+              blob,
+              image.name || "chat-image",
+              "image",
+              user?.uid
+            );
+            uploadedImageCount += 1;
+            setImageUploadProgress((progress) =>
+              progress ? { ...progress, completed: uploadedImageCount } : progress
+            );
             return {
               name: image.name,
               mimeType: image.mimeType,
-              storagePath: await uploadBlobForProcessing(
-                blob,
-                image.name || "chat-image",
-                "image",
-                user?.uid
-              ),
+              storagePath,
             };
           })
         );
@@ -1141,6 +1165,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         }
       } finally {
         if (requestTimeoutId) clearTimeout(requestTimeoutId);
+        setImageUploadProgress(null);
         if (currentUserIdRef.current === ownerUserId) {
           if (activeRequestControllerRef.current === controller)
             activeRequestControllerRef.current = null;
@@ -1338,7 +1363,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         onRestoreConversation={handleRestoreConversation}
         onOpenArchivedConversation={handleOpenArchivedConversation}
         onNavigateToChat={(prompt) => {
-          setArtifactDraftPrompt(prompt || "");
+          setComposerDraftPrompt(prompt || "");
+          setComposerDraftNonce((n) => n + 1);
           handleSelectView("chat");
         }}
         onCloseScheduledTasks={() => setIsScheduledTasksInternalOpen(false)}
@@ -1457,11 +1483,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 <div className="w-full">
                   <ChatInput
                     landingMode
-                    initialText={artifactDraftPrompt}
-                    initialTextNonce={artifactDraftNonce}
+                    initialText={composerDraftPrompt}
+                    initialTextNonce={composerDraftNonce}
                     isTemporaryChat={isTemporaryChat}
                     onSendMessage={(msg, m, eff, files) => {
-                      setArtifactDraftPrompt("");
+                      setComposerDraftPrompt("");
                       void handleSendMessage(msg, m, eff, undefined, files);
                     }}
                     isThinking={isThinking}
@@ -1492,6 +1518,14 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 isThinking={isThinking}
                 isResponding={isResponding}
                 thinkingElapsedSeconds={thinkingElapsedSeconds}
+                imageUploadProgress={imageUploadProgress}
+                onContinueFromSelection={(selection) => {
+                  setComposerDraftPrompt("Continue from this passage:\n\n“" + selection + "”\n\n");
+                  setComposerDraftNonce((n) => n + 1);
+                }}
+                onSelectFollowUp={(prompt) => {
+                  void handleSendMessage(prompt, selectedModel);
+                }}
                 onSaveArtifact={handleSaveAssistantArtifact}
                 onSelectActionChip={(chip, messageId) => {
                   if (chip === "Export findings" || chip === "Export sequence") {
@@ -1602,11 +1636,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               {/* Centered Floating Bottom Input */}
               <div className="animate-in fade-in duration-150 pb-6">
                 <ChatInput
-                  initialText={artifactDraftPrompt}
-                  initialTextNonce={artifactDraftNonce}
+                  initialText={composerDraftPrompt}
+                  initialTextNonce={composerDraftNonce}
                   isTemporaryChat={isTemporaryChat}
                   onSendMessage={(msg, m, eff, files) => {
-                    setArtifactDraftPrompt("");
+                    setComposerDraftPrompt("");
                     handleSendMessage(msg, m, eff, undefined, files);
                   }}
                   isThinking={isThinking}

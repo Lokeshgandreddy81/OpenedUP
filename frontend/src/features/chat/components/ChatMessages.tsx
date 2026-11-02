@@ -11,6 +11,7 @@ import {
   Pencil,
   RotateCcw,
   Square,
+  X,
   ZoomIn,
 } from "lucide-react";
 import type { ChatMessage } from "./chatTypes";
@@ -35,13 +36,64 @@ const MessageTimestamp: React.FC<{ timestamp?: string }> = ({ timestamp }) => {
   );
 };
 
+const ConversationDateDivider: React.FC<{ date: { label: string; iso: string } }> = ({ date }) => (
+  <div
+    className="my-1 flex justify-center"
+    role="separator"
+    aria-label={`Messages from ${date.label}`}
+  >
+    <time
+      dateTime={date.iso}
+      className="rounded-full bg-neutral-50 px-3 py-1 text-[11px] font-medium text-neutral-400"
+    >
+      {date.label}
+    </time>
+  </div>
+);
+
+function conversationDate(timestamp?: string) {
+  if (!timestamp) return null;
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return null;
+  const key = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+  const today = new Date();
+  const todayKey = `${today.getFullYear()}-${today.getMonth()}-${today.getDate()}`;
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  const yesterdayKey = `${yesterday.getFullYear()}-${yesterday.getMonth()}-${yesterday.getDate()}`;
+  const label =
+    key === todayKey
+      ? "Today"
+      : key === yesterdayKey
+        ? "Yesterday"
+        : date.toLocaleDateString([], {
+            month: "short",
+            day: "numeric",
+            ...(date.getFullYear() !== today.getFullYear() ? { year: "numeric" } : {}),
+          });
+  const iso = [
+    String(date.getFullYear()).padStart(4, "0"),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0"),
+  ].join("-");
+  return { key, label, iso };
+}
+
+type MessageUploadProgress = {
+  messageId: string;
+  total: number;
+  completed: number;
+};
+
 interface ChatMessagesProps {
   messages: ChatMessage[];
   isThinking: boolean;
   isResponding: boolean;
   thinkingElapsedSeconds: number;
   thinkingLabel?: string;
+  imageUploadProgress?: MessageUploadProgress | null;
   onSelectActionChip?: (chipText: string, messageId: string) => void;
+  onSelectFollowUp?: (prompt: string, messageId: string) => void;
+  onContinueFromSelection?: (text: string, messageId: string) => void;
   onEditMessage?: (messageId: string, currentContent: string) => void;
   onRetryMessage?: (messageId: string, payload: NonNullable<ChatMessage["retryPayload"]>) => void;
   onSaveArtifact?: (message: ChatMessage) => Promise<void>;
@@ -54,7 +106,10 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
   isResponding,
   thinkingElapsedSeconds,
   thinkingLabel = "Thinking",
+  imageUploadProgress,
   onSelectActionChip,
+  onSelectFollowUp,
+  onContinueFromSelection,
   onEditMessage,
   onRetryMessage,
   onSaveArtifact,
@@ -62,6 +117,14 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
 }) => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copyFailedId, setCopyFailedId] = useState<string | null>(null);
+  const [selectionCopied, setSelectionCopied] = useState(false);
+  const [selectionCopyFailed, setSelectionCopyFailed] = useState(false);
+  const [selectedResponse, setSelectedResponse] = useState<{
+    text: string;
+    messageId: string;
+    left: number;
+    top: number;
+  } | null>(null);
   const copyFeedbackTimerRef = React.useRef<number | null>(null);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState<string>("");
@@ -78,6 +141,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
     fileName?: string;
     fileSize?: string;
   } | null>(null);
+  const [dismissedFollowUpId, setDismissedFollowUpId] = useState<string | null>(null);
 
   const lastUserMessageId = [...messages].reverse().find((message) => message.role === "user")?.id;
   const lastAssistantMessageId = [...messages]
@@ -120,6 +184,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
       scrollContainer.scrollHeight - scrollContainer.scrollTop - scrollContainer.clientHeight < 112;
     shouldFollowLatestRef.current = isNearLatest;
     setShowJumpToLatest(!isNearLatest);
+    updateSelectedResponse();
   };
 
   const jumpToLatest = () => {
@@ -139,26 +204,44 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
     []
   );
 
+  const updateSelectedResponse = () => {
+    const selection = window.getSelection();
+    if (!selection || selection.isCollapsed || !selection.toString().trim()) {
+      setSelectedResponse(null);
+      return;
+    }
+    const range = selection.getRangeAt(0);
+    const node = range.commonAncestorContainer;
+    const element = node instanceof Element ? node : node.parentElement;
+    const response = element?.closest(".assistant-response-content");
+    const message = response?.closest<HTMLElement>("[data-message-id]");
+    const rect = range.getBoundingClientRect();
+    if (!response || !message?.dataset.messageId || rect.width === 0 || rect.height === 0) {
+      setSelectedResponse(null);
+      return;
+    }
+    const toolbarWidth = 240;
+    setSelectedResponse({
+      text: selection.toString().trim(),
+      messageId: message.dataset.messageId,
+      left: Math.min(
+        Math.max(rect.left + rect.width / 2 - toolbarWidth / 2, 12),
+        Math.max(12, window.innerWidth - toolbarWidth - 12)
+      ),
+      top: Math.max(rect.top - 50, 8),
+    });
+  };
+
+  const clearSelectedResponse = () => {
+    window.getSelection()?.removeAllRanges();
+    setSelectedResponse(null);
+    setSelectionCopied(false);
+    setSelectionCopyFailed(false);
+  };
+
   const handleCopy = async (id: string, text: string) => {
     try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
-      } else {
-        const fallback = document.createElement("textarea");
-        fallback.value = text;
-        fallback.setAttribute("readonly", "");
-        fallback.style.position = "fixed";
-        fallback.style.opacity = "0";
-        document.body.appendChild(fallback);
-        let copied = false;
-        try {
-          fallback.select();
-          copied = document.execCommand("copy");
-        } finally {
-          fallback.remove();
-        }
-        if (!copied) throw new Error("Clipboard copy was unavailable");
-      }
+      await writeTextToClipboard(text);
       setCopiedId(id);
       setCopyFailedId(null);
     } catch {
@@ -171,8 +254,36 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
     copyFeedbackTimerRef.current = window.setTimeout(() => {
       setCopiedId(null);
       setCopyFailedId(null);
+      setSelectionCopied(false);
+      setSelectionCopyFailed(false);
       copyFeedbackTimerRef.current = null;
     }, 2000);
+  };
+
+  const handleCopySelection = async () => {
+    if (!selectedResponse) return;
+    try {
+      await writeTextToClipboard(selectedResponse.text);
+      setSelectionCopied(true);
+      setSelectionCopyFailed(false);
+    } catch {
+      setSelectionCopied(false);
+      setSelectionCopyFailed(true);
+    }
+    if (copyFeedbackTimerRef.current !== null) {
+      window.clearTimeout(copyFeedbackTimerRef.current);
+    }
+    copyFeedbackTimerRef.current = window.setTimeout(() => {
+      setSelectionCopied(false);
+      setSelectionCopyFailed(false);
+      copyFeedbackTimerRef.current = null;
+    }, 2000);
+  };
+
+  const handleContinueFromSelection = () => {
+    if (!selectedResponse) return;
+    onContinueFromSelection?.(selectedResponse.text, selectedResponse.messageId);
+    clearSelectedResponse();
   };
 
   return (
@@ -180,82 +291,89 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
       <div
         ref={scrollContainerRef}
         onScroll={handleMessagesScroll}
+        onMouseUp={updateSelectedResponse}
+        onKeyUp={updateSelectedResponse}
         role="log"
         aria-live="off"
         aria-label="Chat messages"
         className="absolute inset-0 overflow-y-auto px-5 sm:px-8 lg:px-10 pt-10 pb-8 md:pt-14 select-text flex flex-col justify-start no-native-scrollbar no-scrollbar"
       >
         <div className="w-full max-w-[800px] mx-auto flex flex-col gap-6 pb-10 flex-1">
-          {messages.map((message) => {
+          {messages.map((message, messageIndex) => {
+            const date = conversationDate(message.timestamp);
+            const previousDate = conversationDate(messages[messageIndex - 1]?.timestamp);
+            const showDateDivider = Boolean(date && date.key !== previousDate?.key);
             if (message.role === "user") {
               // Keep user prompts visually distinct while preserving a compact conversation rhythm.
               const isCopied = copiedId === message.id;
               const isEditing = editingMessageId === message.id;
 
               return (
-                <div key={message.id} className="flex justify-end w-full group/user-msg">
-                  <div className="flex flex-col items-end max-w-[min(76%,620px)] w-full">
-                    {isEditing ? (
-                      /* ─── Inline edit mode: textarea with Cancel / Send ─── */
-                      <div className="w-full rounded-2xl border-0 bg-neutral-100 shadow-sm overflow-hidden">
-                        <textarea
-                          ref={editTextareaRef}
-                          value={editingText}
-                          onChange={(e) => {
-                            setEditingText(e.target.value);
-                            e.target.style.height = "auto";
-                            e.target.style.height = `${Math.min(220, e.target.scrollHeight)}px`;
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" && !e.shiftKey) {
-                              e.preventDefault();
-                              const trimmed = editingText.trim();
-                              if (trimmed) {
-                                onEditMessage?.(message.id, trimmed);
-                                setEditingMessageId(null);
-                                setEditingText("");
-                              }
-                            }
-                            if (e.key === "Escape") {
-                              setEditingMessageId(null);
-                              setEditingText("");
-                            }
-                          }}
-                          className="w-full bg-transparent text-[14px] text-neutral-900 leading-relaxed font-normal resize-none outline-none px-5 py-3.5 min-h-[44px] max-h-[220px]"
-                          autoFocus
-                        />
-                        <div className="flex items-center justify-end gap-2 px-4 pb-3 pt-1">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingMessageId(null);
-                              setEditingText("");
+                <React.Fragment key={message.id}>
+                  {showDateDivider && date && <ConversationDateDivider date={date} />}
+                  <div className="flex justify-end w-full group/user-msg">
+                    <div className="flex flex-col items-end max-w-[min(76%,620px)] w-full">
+                      {isEditing ? (
+                        /* ─── Inline edit mode: textarea with Cancel / Send ─── */
+                        <div className="w-full rounded-2xl border-0 bg-neutral-100 shadow-sm overflow-hidden">
+                          <textarea
+                            ref={editTextareaRef}
+                            value={editingText}
+                            onChange={(e) => {
+                              setEditingText(e.target.value);
+                              e.target.style.height = "auto";
+                              e.target.style.height = `${Math.min(220, e.target.scrollHeight)}px`;
                             }}
-                            className="px-3 py-1.5 text-[12px] font-medium text-neutral-600 hover:text-neutral-900 rounded-lg hover:bg-neutral-200 transition-colors cursor-pointer border-0"
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const trimmed = editingText.trim();
-                              if (trimmed) {
-                                onEditMessage?.(message.id, trimmed);
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" && !e.shiftKey) {
+                                e.preventDefault();
+                                const trimmed = editingText.trim();
+                                if (trimmed) {
+                                  onEditMessage?.(message.id, trimmed);
+                                  setEditingMessageId(null);
+                                  setEditingText("");
+                                }
+                              }
+                              if (e.key === "Escape") {
                                 setEditingMessageId(null);
                                 setEditingText("");
                               }
                             }}
-                            disabled={!editingText.trim()}
-                            className="px-4 py-1.5 text-[12px] font-medium text-white bg-neutral-900 hover:bg-black disabled:opacity-40 disabled:cursor-not-allowed rounded-lg transition-colors cursor-pointer border-0"
-                          >
-                            Send
-                          </button>
+                            className="w-full bg-transparent text-[14px] text-neutral-900 leading-relaxed font-normal resize-none outline-none px-5 py-3.5 min-h-[44px] max-h-[220px]"
+                            autoFocus
+                          />
+                          <div className="flex items-center justify-end gap-2 px-4 pb-3 pt-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingMessageId(null);
+                                setEditingText("");
+                              }}
+                              className="px-3 py-1.5 text-[12px] font-medium text-neutral-600 hover:text-neutral-900 rounded-lg hover:bg-neutral-200 transition-colors cursor-pointer border-0"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const trimmed = editingText.trim();
+                                if (trimmed) {
+                                  onEditMessage?.(message.id, trimmed);
+                                  setEditingMessageId(null);
+                                  setEditingText("");
+                                }
+                              }}
+                              disabled={!editingText.trim()}
+                              className="px-4 py-1.5 text-[12px] font-medium text-white bg-neutral-900 hover:bg-black disabled:opacity-40 disabled:cursor-not-allowed rounded-lg transition-colors cursor-pointer border-0"
+                            >
+                              Send
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    ) : (
-                      /* ─── Normal display mode ─── */
-                      <>
-                        <div className="max-w-full rounded-[22px] rounded-br-[6px] border-0 bg-neutral-100 px-5 py-3 text-[14.5px] font-normal leading-[1.6] text-neutral-900 shadow-xs select-text break-words whitespace-pre-wrap">
+                      ) : (
+                        /* ─── Normal display mode ─── */
+                        <>
+                          <div className="max-w-full rounded-[22px] rounded-br-[6px] border-0 bg-neutral-100 px-5 py-3 text-[14.5px] font-normal leading-[1.6] text-neutral-900 shadow-xs select-text break-words whitespace-pre-wrap">
                             {message.attachments && message.attachments.length > 0 && (
                               <div className="mb-2.5 flex flex-wrap gap-2.5">
                                 {message.attachments.map((file, index) => {
@@ -326,78 +444,92 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                                 })}
                               </div>
                             )}
-                          {message.content}
-                        </div>
-                        {/* Action buttons down below the input text: edit & copy */}
-                        <div className="mt-1.5 flex h-7 items-center gap-1 select-none text-neutral-400 opacity-100 transition-opacity sm:opacity-0 sm:group-hover/user-msg:opacity-100 sm:group-focus-within/user-msg:opacity-100">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingMessageId(message.id);
-                              setEditingText(message.content);
-                              // Auto-resize textarea on next tick after render
-                              setTimeout(() => {
-                                if (editTextareaRef.current) {
-                                  editTextareaRef.current.style.height = "auto";
-                                  editTextareaRef.current.style.height = `${Math.min(220, editTextareaRef.current.scrollHeight)}px`;
-                                  editTextareaRef.current.focus();
-                                  // Place cursor at end
-                                  const len = editTextareaRef.current.value.length;
-                                  editTextareaRef.current.setSelectionRange(len, len);
-                                }
-                              }, 0);
-                            }}
-                            title="Edit input"
-                            aria-label="Edit input"
-                            className="p-1 rounded-md hover:bg-neutral-200/60 hover:text-neutral-900 transition-colors cursor-pointer border-0"
-                          >
-                            <Pencil size={13} strokeWidth={1.75} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleCopy(message.id, message.content)}
-                            title={
-                              isCopied
-                                ? "Copied!"
-                                : copyFailedId === message.id
-                                  ? "Copy failed"
-                                  : "Copy input"
-                            }
-                            aria-label={
-                              isCopied
-                                ? "Copied input"
-                                : copyFailedId === message.id
-                                  ? "Copy failed"
-                                  : "Copy input"
-                            }
-                            className="p-1 rounded-md hover:bg-neutral-200/60 hover:text-neutral-900 transition-colors cursor-pointer border-0"
-                          >
-                            {isCopied ? (
-                              <Check size={12} className="text-neutral-900" strokeWidth={2} />
-                            ) : copyFailedId === message.id ? (
-                              <CircleAlert
-                                size={13}
-                                className="text-neutral-900"
-                                strokeWidth={1.75}
-                              />
-                            ) : (
-                              <Copy size={13} strokeWidth={1.75} />
-                            )}
-                          </button>
-                          {copyFailedId === message.id && (
-                            <span
-                              role="status"
-                              className="text-[11px] text-neutral-900 font-medium"
+                            {message.content}
+                          </div>
+                          {/* Action buttons down below the input text: edit & copy */}
+                          <div className="mt-1.5 flex h-7 items-center gap-1 select-none text-neutral-400 opacity-100 transition-opacity sm:opacity-0 sm:group-hover/user-msg:opacity-100 sm:group-focus-within/user-msg:opacity-100">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingMessageId(message.id);
+                                setEditingText(message.content);
+                                // Auto-resize textarea on next tick after render
+                                setTimeout(() => {
+                                  if (editTextareaRef.current) {
+                                    editTextareaRef.current.style.height = "auto";
+                                    editTextareaRef.current.style.height = `${Math.min(220, editTextareaRef.current.scrollHeight)}px`;
+                                    editTextareaRef.current.focus();
+                                    // Place cursor at end
+                                    const len = editTextareaRef.current.value.length;
+                                    editTextareaRef.current.setSelectionRange(len, len);
+                                  }
+                                }, 0);
+                              }}
+                              title="Edit input"
+                              aria-label="Edit input"
+                              className="p-1 rounded-md hover:bg-neutral-200/60 hover:text-neutral-900 transition-colors cursor-pointer border-0"
                             >
-                              Copy failed
-                            </span>
-                          )}
-                          <MessageTimestamp timestamp={message.timestamp} />
+                              <Pencil size={13} strokeWidth={1.75} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleCopy(message.id, message.content)}
+                              title={
+                                isCopied
+                                  ? "Copied!"
+                                  : copyFailedId === message.id
+                                    ? "Copy failed"
+                                    : "Copy input"
+                              }
+                              aria-label={
+                                isCopied
+                                  ? "Copied input"
+                                  : copyFailedId === message.id
+                                    ? "Copy failed"
+                                    : "Copy input"
+                              }
+                              className="p-1 rounded-md hover:bg-neutral-200/60 hover:text-neutral-900 transition-colors cursor-pointer border-0"
+                            >
+                              {isCopied ? (
+                                <Check size={12} className="text-neutral-900" strokeWidth={2} />
+                              ) : copyFailedId === message.id ? (
+                                <CircleAlert
+                                  size={13}
+                                  className="text-neutral-900"
+                                  strokeWidth={1.75}
+                                />
+                              ) : (
+                                <Copy size={13} strokeWidth={1.75} />
+                              )}
+                            </button>
+                            {copyFailedId === message.id && (
+                              <span
+                                role="status"
+                                className="text-[11px] text-neutral-900 font-medium"
+                              >
+                                Copy failed
+                              </span>
+                            )}
+                            <MessageTimestamp timestamp={message.timestamp} />
+                          </div>
+                        </>
+                      )}
+                      {imageUploadProgress?.messageId === message.id && (
+                        <div
+                          className="mt-2 flex w-full max-w-56 items-center gap-2 text-[11px] text-neutral-500"
+                          role="status"
+                          aria-label={`Uploading images: ${imageUploadProgress.completed} of ${imageUploadProgress.total} ready`}
+                        >
+                          <TosaraThinkingAnimation size="inline" color="#737373" />
+                          <span className="truncate">
+                            Uploading images · {imageUploadProgress.completed}/
+                            {imageUploadProgress.total}
+                          </span>
                         </div>
-                      </>
-                    )}
+                      )}
+                    </div>
                   </div>
-                </div>
+                </React.Fragment>
               );
             }
 
@@ -409,190 +541,238 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
             const isStopped = message.generationStatus === "stopped";
             const isError = message.generationStatus === "error";
             return (
-              <div
-                key={message.id}
-                className="group/assistant flex items-start w-full max-w-[800px]"
-              >
-                <div className="min-w-0 flex-1">
-                  {(isThinkingOnThisResponse ||
-                    (hasCompletedResponse && thinkingDuration) ||
-                    isStopped ||
-                    isError) && (
-                    <div className="mb-2.5">
-                      {isThinkingOnThisResponse ? (
-                        <div
-                          className="chat-thinking-status chat-thinking-active inline-flex items-center gap-1.5 py-0.5 text-[12px] font-medium text-neutral-600 select-none leading-none"
-                          role="status"
-                        >
-                          <TosaraThinkingAnimation size="inline" color="#737373" />
-                          <span
-                            role="timer"
-                            aria-label={`${isRespondingOnThisResponse ? "Responding" : "Thinking"} for ${thinkingElapsedSeconds} seconds`}
-                            className="leading-none"
+              <React.Fragment key={message.id}>
+                {showDateDivider && date && <ConversationDateDivider date={date} />}
+                <div
+                  data-message-id={message.id}
+                  className="group/assistant flex items-start w-full max-w-[800px]"
+                >
+                  <div className="min-w-0 flex-1">
+                    {(isThinkingOnThisResponse ||
+                      (hasCompletedResponse && thinkingDuration) ||
+                      isStopped ||
+                      isError) && (
+                      <div className="mb-2.5">
+                        {isThinkingOnThisResponse ? (
+                          <div
+                            className="chat-thinking-status chat-thinking-active inline-flex items-center gap-1.5 py-0.5 text-[12px] font-medium text-neutral-600 select-none leading-none"
+                            role="status"
                           >
-                            {isRespondingOnThisResponse
-                              ? "Responding"
-                              : thinkingLabel || "Thinking"}{" "}
-                            · {thinkingElapsedSeconds}s
-                          </span>
-                        </div>
-                      ) : isError ? (
-                        <div
-                          className="chat-thinking-status inline-flex items-center gap-1.5 text-[12px] text-neutral-900 font-medium"
-                          role="alert"
-                        >
-                          <CircleAlert size={14} aria-hidden="true" />
-                          <span>Couldn’t complete this response</span>
-                        </div>
-                      ) : isStopped ? (
-                        <div className="chat-thinking-status inline-flex items-center gap-1.5 text-[12px] text-neutral-500">
-                          <Square size={12} aria-hidden="true" />
-                          <span>Response stopped</span>
-                        </div>
-                      ) : (
-                        <div className="chat-thinking-status chat-thinking-complete inline-flex items-center gap-1.5 py-0.5 text-[12px] font-medium text-neutral-600 select-none leading-none">
-                          <TosaraThinkingAnimation size="inline" fixedStage={8} color="#737373" />
-                          <span className="leading-none">Thought for {thinkingDuration}</span>
-                        </div>
-                      )}
+                            <TosaraThinkingAnimation size="inline" color="#737373" />
+                            <span
+                              role="timer"
+                              aria-label={`${isRespondingOnThisResponse ? "Responding" : "Thinking"} for ${thinkingElapsedSeconds} seconds`}
+                              className="leading-none"
+                            >
+                              {isRespondingOnThisResponse
+                                ? "Responding"
+                                : thinkingLabel || "Thinking"}{" "}
+                              · {thinkingElapsedSeconds}s
+                            </span>
+                          </div>
+                        ) : isError ? (
+                          <div
+                            className="chat-thinking-status inline-flex items-center gap-1.5 text-[12px] text-neutral-900 font-medium"
+                            role="alert"
+                          >
+                            <CircleAlert size={14} aria-hidden="true" />
+                            <span>Couldn’t complete this response</span>
+                          </div>
+                        ) : isStopped ? (
+                          <div className="chat-thinking-status inline-flex items-center gap-1.5 text-[12px] text-neutral-500">
+                            <Square size={12} aria-hidden="true" />
+                            <span>Response stopped</span>
+                          </div>
+                        ) : (
+                          <div
+                            className={`${message.id === lastAssistantMessageId ? "chat-thinking-status" : ""} chat-thinking-complete inline-flex items-center gap-1.5 py-0.5 text-[12px] font-medium text-neutral-600 select-none leading-none`}
+                          >
+                            <TosaraThinkingAnimation size="inline" fixedStage={8} color="#737373" />
+                            <span className="leading-none">Thought for {thinkingDuration}</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    {/* Assistant prose and structured Markdown */}
+                    <div
+                      className={`w-full select-text ${isError ? "rounded-xl border-0 bg-neutral-100 px-4 py-3 text-xs font-medium text-neutral-900" : ""}`}
+                    >
+                      <AssistantResponse
+                        content={message.content}
+                        isStreaming={Boolean(message.isStreaming)}
+                        isLatestResponse={message.id === lastAssistantMessageId}
+                      />
                     </div>
-                  )}
-                  {/* Assistant prose and structured Markdown */}
-                  <div
-                    className={`w-full select-text ${isError ? "rounded-xl border-0 bg-neutral-100 px-4 py-3 text-xs font-medium text-neutral-900" : ""}`}
-                  >
-                    <AssistantResponse
-                      content={message.content}
-                      isStreaming={Boolean(message.isStreaming)}
-                      isLatestResponse={message.id === lastAssistantMessageId}
-                    />
-                  </div>
-                  {renderMessageSupplement?.(message)}
+                    {renderMessageSupplement?.(message)}
 
-                  <div
-                    className={`mt-2 -ml-2 flex h-8 items-center gap-1 text-[13px] text-neutral-500 ${hasCompletedResponse ? "" : "invisible"}`}
-                    aria-hidden={!hasCompletedResponse}
-                  >
-                    {hasCompletedResponse && !isError && onSaveArtifact && (
+                    <div
+                      className={`mt-2 -ml-2 flex h-8 items-center gap-1 text-[13px] text-neutral-500 ${hasCompletedResponse ? "" : "invisible"}`}
+                      aria-hidden={!hasCompletedResponse}
+                    >
+                      {hasCompletedResponse && !isError && onSaveArtifact && (
+                        <button
+                          type="button"
+                          disabled={
+                            savingArtifactId === message.id || savedArtifactIds.has(message.id)
+                          }
+                          onClick={async () => {
+                            setSavingArtifactId(message.id);
+                            setArtifactSaveErrorId(null);
+                            try {
+                              await onSaveArtifact(message);
+                              setSavedArtifactIds((current) => new Set(current).add(message.id));
+                            } catch {
+                              setArtifactSaveErrorId(message.id);
+                            } finally {
+                              setSavingArtifactId(null);
+                            }
+                          }}
+                          title={
+                            savedArtifactIds.has(message.id)
+                              ? "Saved to Artifacts"
+                              : "Save to Artifacts"
+                          }
+                          aria-label={
+                            savedArtifactIds.has(message.id)
+                              ? "Saved to Artifacts"
+                              : "Save response to Artifacts"
+                          }
+                          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-default disabled:opacity-80"
+                        >
+                          {savedArtifactIds.has(message.id) ? (
+                            <Check size={14} className="text-neutral-900" />
+                          ) : (
+                            <BookmarkPlus size={14} />
+                          )}
+                          <span className="text-xs">
+                            {savingArtifactId === message.id
+                              ? "Saving…"
+                              : savedArtifactIds.has(message.id)
+                                ? "Saved"
+                                : "Save"}
+                          </span>
+                        </button>
+                      )}
+                      {message.retryPayload && (
+                        <button
+                          type="button"
+                          onClick={() => onRetryMessage?.(message.id, message.retryPayload!)}
+                          disabled={isThinking}
+                          title="Retry response"
+                          aria-label="Retry response"
+                          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          <RotateCcw size={13} strokeWidth={1.75} />
+                          <span className="text-xs">Retry</span>
+                        </button>
+                      )}
                       <button
                         type="button"
-                        disabled={
-                          savingArtifactId === message.id || savedArtifactIds.has(message.id)
-                        }
-                        onClick={async () => {
-                          setSavingArtifactId(message.id);
-                          setArtifactSaveErrorId(null);
-                          try {
-                            await onSaveArtifact(message);
-                            setSavedArtifactIds((current) => new Set(current).add(message.id));
-                          } catch {
-                            setArtifactSaveErrorId(message.id);
-                          } finally {
-                            setSavingArtifactId(null);
-                          }
-                        }}
+                        onClick={() => handleCopy(message.id, message.content)}
                         title={
-                          savedArtifactIds.has(message.id)
-                            ? "Saved to Artifacts"
-                            : "Save to Artifacts"
+                          copiedId === message.id
+                            ? "Copied!"
+                            : copyFailedId === message.id
+                              ? "Copy failed"
+                              : "Copy response"
                         }
                         aria-label={
-                          savedArtifactIds.has(message.id)
-                            ? "Saved to Artifacts"
-                            : "Save response to Artifacts"
+                          copiedId === message.id
+                            ? "Copied response"
+                            : copyFailedId === message.id
+                              ? "Copy failed"
+                              : "Copy response"
                         }
-                        className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-default disabled:opacity-80"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                       >
-                        {savedArtifactIds.has(message.id) ? (
-                          <Check size={14} className="text-neutral-900" />
+                        {copiedId === message.id ? (
+                          <Check size={14} className="text-neutral-900" strokeWidth={2} />
+                        ) : copyFailedId === message.id ? (
+                          <CircleAlert size={14} className="text-neutral-900" strokeWidth={1.75} />
                         ) : (
-                          <BookmarkPlus size={14} />
+                          <Copy size={14} strokeWidth={1.75} />
                         )}
-                        <span className="text-xs">
-                          {savingArtifactId === message.id
-                            ? "Saving…"
-                            : savedArtifactIds.has(message.id)
-                              ? "Saved"
-                              : "Save"}
+                      </button>
+                      {copyFailedId === message.id && (
+                        <span role="status" className="text-[11px] text-neutral-900 font-medium">
+                          Copy failed
                         </span>
-                      </button>
-                    )}
-                    {message.retryPayload && (
-                      <button
-                        type="button"
-                        onClick={() => onRetryMessage?.(message.id, message.retryPayload!)}
-                        disabled={isThinking}
-                        title="Retry response"
-                        aria-label="Retry response"
-                        className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        <RotateCcw size={13} strokeWidth={1.75} />
-                        <span className="text-xs">Retry</span>
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => handleCopy(message.id, message.content)}
-                      title={
-                        copiedId === message.id
-                          ? "Copied!"
-                          : copyFailedId === message.id
-                            ? "Copy failed"
-                            : "Copy response"
-                      }
-                      aria-label={
-                        copiedId === message.id
-                          ? "Copied response"
-                          : copyFailedId === message.id
-                            ? "Copy failed"
-                            : "Copy response"
-                      }
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-                    >
-                      {copiedId === message.id ? (
-                        <Check size={14} className="text-neutral-900" strokeWidth={2} />
-                      ) : copyFailedId === message.id ? (
-                        <CircleAlert size={14} className="text-neutral-900" strokeWidth={1.75} />
-                      ) : (
-                        <Copy size={14} strokeWidth={1.75} />
                       )}
-                    </button>
-                    {copyFailedId === message.id && (
-                      <span role="status" className="text-[11px] text-neutral-900 font-medium">
-                        Copy failed
-                      </span>
-                    )}
-                    <MessageTimestamp timestamp={message.timestamp} />
-                  </div>
-                  {artifactSaveErrorId === message.id && (
-                    <p className="text-xs text-neutral-900 font-medium" role="alert">
-                      Could not save this response. Your chat is still here; retry when your
-                      connection is available.
-                    </p>
-                  )}
-
-                  {/* Action suggestion chips */}
-                  {message.actionChips && message.actionChips.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-2 mt-4 select-none">
-                      {message.actionChips.map((chip, cIdx) => (
-                        <button
-                          key={cIdx}
-                          type="button"
-                          onClick={() => onSelectActionChip?.(chip, message.id)}
-                          className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-[12px] font-semibold transition-[background-color,color,box-shadow,transform] duration-150 cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 active:scale-[0.98] ${
-                            chip === "Connect API Key"
-                              ? "bg-neutral-950 text-white shadow-xs hover:-translate-y-0.5 hover:bg-neutral-800"
-                              : "bg-neutral-100 text-neutral-800 shadow-2xs hover:bg-neutral-200 hover:text-neutral-950 hover:-translate-y-0.5"
-                          }`}
-                        >
-                          {chip === "Connect API Key" && <KeyRound size={14} strokeWidth={1.75} />}
-                          <span>{chip}</span>
-                        </button>
-                      ))}
+                      <MessageTimestamp timestamp={message.timestamp} />
                     </div>
-                  )}
+                    {artifactSaveErrorId === message.id && (
+                      <p className="text-xs text-neutral-900 font-medium" role="alert">
+                        Could not save this response. Your chat is still here; retry when your
+                        connection is available.
+                      </p>
+                    )}
+
+                    {/* Action suggestion chips */}
+                    {message.actionChips && message.actionChips.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-2 mt-4 select-none">
+                        {message.actionChips.map((chip, cIdx) => (
+                          <button
+                            key={cIdx}
+                            type="button"
+                            onClick={() => onSelectActionChip?.(chip, message.id)}
+                            className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-[12px] font-semibold transition-[background-color,color,box-shadow,transform] duration-150 cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 active:scale-[0.98] ${
+                              chip === "Connect API Key"
+                                ? "bg-neutral-950 text-white shadow-xs hover:-translate-y-0.5 hover:bg-neutral-800"
+                                : "bg-neutral-100 text-neutral-800 shadow-2xs hover:bg-neutral-200 hover:text-neutral-950 hover:-translate-y-0.5"
+                            }`}
+                          >
+                            {chip === "Connect API Key" && (
+                              <KeyRound size={14} strokeWidth={1.75} />
+                            )}
+                            <span>{chip}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {message.id === lastAssistantMessageId &&
+                      latestMessage?.id === message.id &&
+                      hasCompletedResponse &&
+                      !isError &&
+                      !isStopped &&
+                      !isThinking &&
+                      !message.actionChips?.length &&
+                      dismissedFollowUpId !== message.id &&
+                      onSelectFollowUp && (
+                        <div className="mt-3 flex flex-wrap items-center gap-2 select-none">
+                          {[
+                            {
+                              label: "Example",
+                              prompt: "Give a concrete example of your last answer.",
+                            },
+                            { label: "Simpler", prompt: "Explain your last answer more simply." },
+                            {
+                              label: "Summary",
+                              prompt: "Summarize the key points of your last answer.",
+                            },
+                          ].map((suggestion) => (
+                            <button
+                              key={suggestion.label}
+                              type="button"
+                              onClick={() => onSelectFollowUp?.(suggestion.prompt, message.id)}
+                              className="inline-flex h-8 items-center rounded-full border-0 bg-neutral-100 px-3 text-[12px] font-medium text-neutral-700 transition-colors hover:bg-neutral-200 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                            >
+                              {suggestion.label}
+                            </button>
+                          ))}
+                          <button
+                            type="button"
+                            onClick={() => setDismissedFollowUpId(message.id)}
+                            aria-label="Dismiss follow-up suggestions"
+                            title="Dismiss suggestions"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-full border-0 text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                          >
+                            <X size={13} aria-hidden="true" />
+                          </button>
+                        </div>
+                      )}
+                  </div>
                 </div>
-              </div>
+              </React.Fragment>
             );
           })}
 
@@ -622,6 +802,32 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
           )}
         </div>
       </div>
+      {selectedResponse && (
+        <div
+          className="fixed z-40 inline-flex items-center gap-1 rounded-xl border-0 bg-white/95 p-1 shadow-lg backdrop-blur-sm animate-in fade-in zoom-in-95 duration-100"
+          style={{ left: selectedResponse.left, top: selectedResponse.top }}
+          role="toolbar"
+          aria-label="Selected response actions"
+        >
+          <button
+            type="button"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => void handleCopySelection()}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border-0 px-2.5 text-[12px] font-medium text-neutral-700 transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+          >
+            {selectionCopied ? <Check size={13} /> : <Copy size={13} />}
+            {selectionCopied ? "Copied" : selectionCopyFailed ? "Copy failed" : "Copy selection"}
+          </button>
+          <button
+            type="button"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={handleContinueFromSelection}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border-0 bg-neutral-100 px-2.5 text-[12px] font-medium text-neutral-800 transition-colors hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+          >
+            Continue from this
+          </button>
+        </div>
+      )}
       {showJumpToLatest && (
         <button
           type="button"
@@ -646,6 +852,27 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
     </div>
   );
 };
+
+async function writeTextToClipboard(text: string) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const fallback = document.createElement("textarea");
+  fallback.value = text;
+  fallback.setAttribute("readonly", "");
+  fallback.style.position = "fixed";
+  fallback.style.opacity = "0";
+  document.body.appendChild(fallback);
+  let copied = false;
+  try {
+    fallback.select();
+    copied = document.execCommand("copy");
+  } finally {
+    fallback.remove();
+  }
+  if (!copied) throw new Error("Clipboard copy was unavailable");
+}
 
 function formatFileSize(bytes: number) {
   if (bytes < 1_000) return `${bytes} B`;
