@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
 import type { Request, Response } from "express";
 import { handleGetLogs } from "../../domains/receipts/http/analytics.controller.js";
@@ -121,54 +124,70 @@ test("FIX 3: /api/chat/rules GET enforces unauthenticated -> 401, user -> 403, a
 });
 
 test("FIX 3: /api/chat/rules POST enforces unauthenticated -> 401, user -> 403, admin -> 200", () => {
-  const sampleBody = { scope: "project", content: "Test workspace rules" };
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "rules-unit-test-"));
+  const originalWorkspaceDir = process.env["OPENEDUP_WORKSPACE_DIR"];
+  process.env["OPENEDUP_WORKSPACE_DIR"] = tempDir;
 
-  // 1. Unauthenticated request -> 401
-  {
-    const { res, getStatus, getBody } = mockRes();
-    const req = {
-      headers: {},
-      body: sampleBody,
-      socket: { remoteAddress: "127.0.0.1" },
-    } as unknown as Request;
+  try {
+    const sampleBody = { scope: "project", content: "Test workspace rules" };
 
-    handleSaveRules(req, res);
-    assert.equal(getStatus(), 401);
-    assert.match(String(getBody().error), /Authentication required/i);
-  }
+    // 1. Unauthenticated request -> 401
+    {
+      const { res, getStatus, getBody } = mockRes();
+      const req = {
+        headers: {},
+        body: sampleBody,
+        socket: { remoteAddress: "127.0.0.1" },
+      } as unknown as Request;
 
-  // 2. Authenticated normal user -> 403
-  {
-    const { res, getStatus, getBody } = mockRes();
-    const req = {
-      headers: {},
-      body: sampleBody,
-      principal: { uid: "user-123", role: "user" },
-    } as unknown as Request;
+      handleSaveRules(req, res);
+      assert.equal(getStatus(), 401);
+      assert.match(String(getBody().error), /Authentication required/i);
+    }
 
-    handleSaveRules(req, res);
-    assert.equal(getStatus(), 403);
-    assert.match(String(getBody().error), /administrator privileges required/i);
-  }
+    // 2. Authenticated normal user -> 403
+    {
+      const { res, getStatus, getBody } = mockRes();
+      const req = {
+        headers: {},
+        body: sampleBody,
+        principal: { uid: "user-123", role: "user" },
+      } as unknown as Request;
 
-  // 3. Authenticated admin -> 200
-  {
-    const { res, getStatus, getBody } = mockRes();
-    const req = {
-      headers: {},
-      body: sampleBody,
-      principal: { uid: "admin-999", role: "admin" },
-    } as unknown as Request;
+      handleSaveRules(req, res);
+      assert.equal(getStatus(), 403);
+      assert.match(String(getBody().error), /administrator privileges required/i);
+    }
 
-    handleSaveRules(req, res);
-    assert.equal(getStatus(), 200);
-    assert.equal(getBody().projectRules, "Test workspace rules");
+    // 3. Authenticated admin -> 200
+    {
+      const { res, getStatus, getBody } = mockRes();
+      const req = {
+        headers: {},
+        body: sampleBody,
+        principal: { uid: "admin-999", role: "admin" },
+      } as unknown as Request;
+
+      handleSaveRules(req, res);
+      assert.equal(getStatus(), 200);
+      assert.equal(getBody().projectRules, "Test workspace rules");
+    }
+  } finally {
+    if (originalWorkspaceDir === undefined) {
+      delete process.env["OPENEDUP_WORKSPACE_DIR"];
+    } else {
+      process.env["OPENEDUP_WORKSPACE_DIR"] = originalWorkspaceDir;
+    }
+    fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });
 
 test("FIX 3: Route-level HTTP /api/logs and /api/chat/rules enforce 401, 403, 200", async () => {
   const originalDevAuth = process.env["ALLOW_DEV_HEADER_AUTH"];
+  const originalWorkspaceDir = process.env["OPENEDUP_WORKSPACE_DIR"];
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "rules-route-test-"));
   process.env["ALLOW_DEV_HEADER_AUTH"] = "true";
+  process.env["OPENEDUP_WORKSPACE_DIR"] = tempDir;
 
   const { createApp } = await import("../../app.js");
   const { closeChatDatabase } = await import("../../platform/database/chatDatabase.js");
@@ -255,5 +274,11 @@ test("FIX 3: Route-level HTTP /api/logs and /api/chat/rules enforce 401, 403, 20
     } else {
       process.env["ALLOW_DEV_HEADER_AUTH"] = originalDevAuth;
     }
+    if (originalWorkspaceDir === undefined) {
+      delete process.env["OPENEDUP_WORKSPACE_DIR"];
+    } else {
+      process.env["OPENEDUP_WORKSPACE_DIR"] = originalWorkspaceDir;
+    }
+    fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });
