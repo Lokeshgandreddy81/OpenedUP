@@ -75,6 +75,7 @@ interface ChatInputProps {
   onOpenBenchmarks?: () => void;
   onOpenProviders?: () => void;
   initialText?: string;
+  initialTextNonce?: number;
   chapterContextLabel?: string;
   starterPrompts?: Array<{ label: string; prompt: string }>;
   stableFrame?: boolean;
@@ -149,6 +150,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   onOpenSkills,
   onOpenProviders,
   initialText = "",
+  initialTextNonce = 0,
   chapterContextLabel,
   starterPrompts = [],
   stableFrame = false,
@@ -259,7 +261,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       return;
     setText(initialText);
     textareaRef.current?.focus();
-  }, [initialText, userId, userGeneration]);
+  }, [initialText, initialTextNonce, userId, userGeneration]);
 
   const [modelMenuDirection, setModelMenuDirection] = useState<"up" | "down">("down");
   const [dropdownMaxHeight, setDropdownMaxHeight] = useState<number>(460);

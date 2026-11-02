@@ -122,6 +122,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     "openrouter-nemotron-3.5-lightning-free"
   );
   const [artifactDraftPrompt, setArtifactDraftPrompt] = useState("");
+  const [artifactDraftNonce, setArtifactDraftNonce] = useState(0);
   const [artifactActionError, setArtifactActionError] = useState("");
   const [retryActionError, setRetryActionError] = useState("");
 
@@ -620,6 +621,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               setActiveConversationId((prev) => (prev === tempId ? "" : prev));
               setIsThinking(false);
               setArtifactDraftPrompt(text);
+              setArtifactDraftNonce((n) => n + 1);
               return;
             }
 
@@ -1321,6 +1323,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                   <ChatInput
                     landingMode
                     initialText={artifactDraftPrompt}
+                    initialTextNonce={artifactDraftNonce}
                     isTemporaryChat={isTemporaryChat}
                     onSendMessage={(msg, m, eff, files) => {
                       setArtifactDraftPrompt("");
@@ -1457,6 +1460,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               <div className="animate-in fade-in duration-150 pb-6">
                 <ChatInput
                   initialText={artifactDraftPrompt}
+                  initialTextNonce={artifactDraftNonce}
                   isTemporaryChat={isTemporaryChat}
                   onSendMessage={(msg, m, eff, files) => {
                     setArtifactDraftPrompt("");
