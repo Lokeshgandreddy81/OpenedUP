@@ -5,7 +5,6 @@ import type {
   ImportArtifactsRequest,
 } from "@charan-interiors/contracts";
 import { ArtifactRepository } from "../repositories/artifactRepository.js";
-import { asyncHandler } from "../../../platform/http/middleware/asyncHandler.js";
 
 const artifacts = new ArtifactRepository();
 

@@ -1,7 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Search,
-  Plus,
   Code2,
   FileText,
   Trash2,
@@ -14,7 +13,6 @@ import {
   Copy,
   Check,
   Star,
-  Upload,
   ChevronDown,
   MoreHorizontal,
   Share2,

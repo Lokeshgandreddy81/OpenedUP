@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import { Search, Upload, X, Check, Loader2, AlertCircle, Trash2 } from "lucide-react";
+import { Search, Upload, X, Loader2, AlertCircle, Trash2 } from "lucide-react";
 import {
   getSkills,
   setConversationSkills,

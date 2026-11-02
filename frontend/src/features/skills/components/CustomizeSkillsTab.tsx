@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useChatAuth } from "../../../app/auth/useChatAuth";
 import {
-  Plus,
   Trash2,
   Loader2,
   AlertCircle,

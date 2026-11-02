@@ -4,7 +4,6 @@ import {
   X,
   Play,
   Save,
-  Plus,
   Loader2,
   Terminal,
   Send,

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { X, Plus, Check, FileCode, Loader2, Wrench, Bot, Copy, Trash2 } from "lucide-react";
+import { X, FileCode, Loader2, Wrench, Bot, Copy, Trash2 } from "lucide-react";
 import { useChatAuth } from "../../../app/auth/useChatAuth";
 import {
   getSkillContents,

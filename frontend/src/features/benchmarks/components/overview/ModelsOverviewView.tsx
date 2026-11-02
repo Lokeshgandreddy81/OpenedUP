@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from "react";
-import { ChevronsUpDown, Filter, Minus, Plus, SlidersHorizontal } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import { CreatorLogo } from "../ui/CreatorLogo";
 import { getCreatorColor } from "../ui/creatorBranding";
 import { BENCHMARK_MODELS, CREATOR_METADATA } from "../data/benchmarkModels";
@@ -3252,7 +3252,9 @@ function getInitialModality(): OverviewTabId {
     if (m && ["language", "image", "video", "transcribe"].includes(m)) {
       return m;
     }
-  } catch {}
+  } catch {
+    // Ignore location search errors in SSR/sandboxed environments
+  }
   return "language";
 }
 
@@ -3269,7 +3271,9 @@ export const ModelsOverviewView: React.FC = () => {
         url.searchParams.set("modality", activeModality);
       }
       window.history.replaceState({}, "", url.toString());
-    } catch {}
+    } catch {
+      // Ignore URL state replacement errors in restricted environments
+    }
   }, [activeModality]);
 
   const filterConfig = (config: MetricCardConfig): MetricCardConfig => {
