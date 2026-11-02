@@ -1,103 +1,212 @@
-# Production Deployment Guide
+# Production Deployment Guide: Vercel + Supabase Postgres
 
-This document covers operational prerequisites, configuration, architecture constraints, and a pre-launch checklist for deploying Charan Interiors (`journal`).
+This document details the operational configuration, environment variables, Supabase connection settings, GoDaddy DNS setup, and pre-launch checklist for deploying Charan Interiors (`journal`) on **Vercel** with a **Supabase PostgreSQL** database.
 
 ---
 
-## 1. Architecture & Single-Instance Constraint
+## 1. Architecture Overview
 
-> [!IMPORTANT]
-> **The backend service MUST run as exactly ONE instance (single container / single process).**
-
-- **In-Memory Rate Limiting & Concurrency**: Chat rate limits (`CHAT_RATE_LIMIT_PER_MINUTE`) and concurrent streaming response caps (`CHAT_MAX_CONCURRENT_STREAMS`) track active tokens and slots in process memory. Running multiple replicas without a shared Redis store splits limits across nodes.
-- **SQLite Single-Writer**: The database uses SQLite in WAL mode. Running multiple application containers against a shared network filesystem (such as NFS or EFS) will cause database lock timeouts (`SQLITE_BUSY`) or database corruption.
-- **Horizontal Scaling Path**: If multiple replicas are required in the future, migrate the SQLite database to managed Supabase PostgreSQL (see Section 6) and introduce Redis for distributed rate limiting.
+- **Frontend**: Single-Page Application (SPA) built with Vite and React, served directly via Vercel Edge Network with asset caching and client-side routing.
+- **Backend**: Container service running Node.js 24 on Vercel (`runtime: "container"` with `Dockerfile`), providing the REST and SSE streaming API (`/api/*`).
+- **Database**: Managed Supabase PostgreSQL accessed via `DATABASE_URL` through the **Supabase Transaction Pooler (PgBouncer on port 6543)**.
+- **File Storage**: User documents, images, skill packages, and project snapshots reside in private Supabase Storage buckets.
+- **Per-Instance In-Memory Limits**:
+  - Chat rate limiting (`CHAT_RATE_LIMIT_PER_MINUTE`) and stream concurrency caps (`CHAT_MAX_CONCURRENT_STREAMS`) operate in-memory on each running instance.
+  - This design provides effective, low-latency DDoS and abuse protection on each instance without introducing external Redis bottlenecks or network hops during high-throughput chat streaming.
+- **Scheduled Tasks & Cleanup via Vercel Cron**:
+  - Continuous background loops are disabled on Vercel (`process.env["VERCEL"] === "1"`).
+  - Background work is executed via authenticated Vercel Cron endpoints:
+    - `GET /api/cron/scheduled-tasks`: Claims and executes one task cycle (every minute).
+    - `GET /api/cron/upload-cleanup`: Sweeps orphaned/expired file uploads (hourly).
+  - Both endpoints require authentication via `CRON_SECRET` using constant-time comparison (`crypto.timingSafeEqual`).
 
 ---
 
 ## 2. Environment Variables Specification
 
-All variables are loaded from the environment (or a `.env` file in local development). In production (`NODE_ENV=production`), the application validates critical settings on boot and **fails fast** if required variables are missing or misconfigured.
+Set these in **Vercel Project Settings > Environment Variables** for the `Production` environment.
 
 ### Required Production Variables
 
 | Variable Name | Purpose | Example Value | What Breaks If Missing / Insecure |
 |---|---|---|---|
-| `NODE_ENV` | Sets execution mode | `production` | If left in `development`, security assertions are bypassed and development header auth may be permitted. |
-| `CHAT_DB_PATH` | File path to persistent SQLite database | `/var/data/journal/chat.sqlite` | **Fatal error on boot**. If set to a temporary directory (`/tmp`) or unset, the process halts immediately to prevent data loss on container restart. |
-| `BYOK_ENCRYPTION_KEY` | AES-256-GCM primary encryption key for user API keys | `(32-byte random base64 string)` | **Fatal error on boot**. If missing or invalid length, the process refuses to start. If lost, all stored user API credentials become permanently unrecoverable. |
-| `SUPABASE_URL` | Supabase project API URL | `https://xyzcompany.supabase.co` | User authentication token validation and storage uploads fail with 500/503 errors. |
-| `SUPABASE_ANON_KEY` | Supabase public/publishable API key | `eyJhbGciOi...` | Frontend authentication and backend token verification calls fail. |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase administrative service role key | `eyJhbGciOi...` | Pre-signed upload URL generation and background storage cleanup fail. |
+| `NODE_ENV` | Sets production runtime | `production` | If left unset or `development`, security assertions are bypassed. |
+| `DATABASE_URL` | Supabase Postgres Transaction Pooler connection URI | `postgresql://postgres.[project-ref]:[db-pw]@aws-0-[region].pooler.supabase.com:6543/postgres?pgbouncer=true` | **Fatal error on boot**. Backend cannot start or connect to persistent storage. Must use port `6543`. |
+| `BYOK_ENCRYPTION_KEY` | AES-256-GCM primary encryption key for user API keys | `(32-byte random base64 string)` | **Fatal error on boot**. If missing or invalid length, server halts. If lost, stored user credentials become permanently unrecoverable. |
+| `CRON_SECRET` | Secret token used by Vercel Cron to trigger background tasks | `(random 32+ character string)` | Vercel Cron jobs fail with `401 Unauthorized`. |
+| `SUPABASE_URL` | Supabase project API URL | `https://xyzproject.supabase.co` | User authentication token validation and storage uploads fail. |
+| `SUPABASE_ANON_KEY` | Supabase public/publishable API key | `eyJhbGciOi...` | Frontend authentication and client-side token acquisition fail. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase administrative service role key | `eyJhbGciOi...` | Pre-signed upload URLs and background storage cleanup fail. |
 
-### Optional Configuration Variables
+### Recommended & Optional Production Variables
 
-| Variable Name | Purpose | Default | Example Value | What Breaks If Missing / Misconfigured |
+| Variable Name | Purpose | Default | Example Value | Notes |
 |---|---|---|---|---|
-| `PORT` | HTTP server listen port | `3000` | `8080` | Defaults to port 3000. |
-| `TRUST_PROXY` | Express reverse proxy hop trust | `unset` | `1` | If behind a reverse proxy (Nginx, ALB, Cloudflare) and unset, all unauthenticated requests share IP bucket `127.0.0.1`, triggering collective 429s. Set to `1` for a single reverse proxy. |
-| `ALLOW_DEV_HEADER_AUTH` | Enables `x-user-id` identity mocking | `false` | `false` | **Must be false in production**. If set to `true` with `NODE_ENV=production`, the application immediately halts on boot. |
-| `CHAT_RATE_LIMIT_PER_MINUTE` | Per-user rate limit on chat endpoints | `30` | `60` | Limits requests to `/api/chat`, `/api/chat/stream`, `/api/chat/chapter`, and `/api/chat/chapter/stream`. |
-| `CHAT_MAX_CONCURRENT_STREAMS` | Max simultaneous streams per user | `5` | `3` | Prevents a single user account from opening unbounded parallel LLM streams. |
-| `USER_UPLOADS_PER_HOUR` | Max custom skill uploads per hour | `3` | `10` | Limits package uploads per user or IP address. |
+| `TRUST_PROXY` | Reverse proxy hop count for IP detection | `unset` | `1` | **Set to `1` on Vercel.** Informs Express to read client IP from `X-Forwarded-For`, preventing shared IP rate-limiting. |
+| `ALLOW_DEV_HEADER_AUTH` | Enables insecure `x-user-id` mocking | `false` | `false` | **Must never be true in production.** If set to `true` with `NODE_ENV=production`, process halts immediately on startup. |
+| `CHAT_RATE_LIMIT_PER_MINUTE` | Per-user rate limit on chat endpoints | `30` | `60` | Applied per container instance. |
+| `CHAT_MAX_CONCURRENT_STREAMS` | Max concurrent streaming responses per user | `5` | `3` | Caps parallel LLM streams opened by a single account. |
+| `USER_UPLOADS_PER_HOUR` | Max custom skill uploads per hour | `3` | `10` | Limits custom package uploads. |
 | `BYOK_FALLBACK_ENCRYPTION_KEYS` | Secondary decryption keys for zero-downtime rotation | `unset` | `key1,key2` | Required only during encryption key rotation cycles. |
-| `GEMINI_API_KEY` | Server-side Gemini API key for OCR/PDF processing | `unset` | `AIzaSy...` | Server-side PDF vision extraction falls back or fails; user chat uses client BYOK keys. |
-| `SANDBOX_MODE` | Code execution sandbox driver for skills | `docker` | `docker` | If Docker daemon is unavailable and set to `docker`, custom code execution in skills fails. |
+| `GEMINI_API_KEY` | Server-side Gemini key for document OCR fallback | `unset` | `AIzaSy...` | Server PDF text extraction fallback. User chats utilize user BYOK keys. |
+| `DATABASE_SSL_CA` | Custom CA certificate for Postgres SSL | `unset` | `-----BEGIN CERTIFICATE...` | Built-in Supabase Root CA is used automatically if unset. |
 
 ---
 
-## 3. Server Startup Sequence
+## 3. Supabase Configuration
 
-When `node dist/server.js` starts, execution follows this strict sequence:
+### 3.1 Transaction Pooler (Port 6543)
+
+> [!IMPORTANT]
+> Always configure `DATABASE_URL` with the **Transaction Pooler (port 6543)** and `pgbouncer=true`. **Do NOT use direct connection (port 5432)**.
+
+1. In Supabase Dashboard: Navigate to **Project Settings > Database > Connection parameters**.
+2. Select **Connection Pooling** and choose **Mode: Transaction**.
+3. Copy the URI. It will have the format:
+   ```
+   postgresql://postgres.[project-ref]:[YOUR-PASSWORD]@aws-0-[region].pooler.supabase.com:6543/postgres?pgbouncer=true
+   ```
+4. **Why Transaction Pooling?** Serverless and containerized instances dynamically scale. Direct connections (port 5432) will quickly exhaust Postgres' connection limits (`max_connections=60-100` on standard tiers). In `postgres.ts`, the backend client configures `max: 1` per instance with `allowExitOnIdle: true`, ensuring each instance claims a connection only for the duration of a transaction or query.
+
+### 3.2 Supabase Auth Redirect URLs
+
+1. In Supabase Dashboard: Navigate to **Authentication > URL Configuration**.
+2. **Site URL**: Set to your production custom domain:
+   ```
+   https://journal.charaninteriors.com
+   ```
+3. **Redirect URLs**: Add the following patterns to allow OAuth sign-in and email confirmation redirects:
+   ```
+   https://journal.charaninteriors.com/**
+   https://*-your-team.vercel.app/**
+   https://*.vercel.app/**
+   http://localhost:5173/**
+   ```
+
+### 3.3 Storage Buckets
+
+Ensure the following private buckets exist in Supabase Storage (created automatically by database migrations):
+- `openedup-pdfs` (Private, 100MB limit)
+- `openedup-images` (Private, 10MB limit)
+- `openedup-skill-packages` (Private, 20MB limit)
+- `openedup-skill-files` (Private, 20MB limit)
+- `openedup-generated-files` (Private, 25MB limit)
+- `openedup-project-snapshots` (Private, 20MB limit)
+
+---
+
+## 4. GoDaddy Custom Domain DNS Setup
+
+To route your domain (e.g. `charaninteriors.com` or `journal.charaninteriors.com`) to Vercel:
+
+### Option A: Subdomain Setup (Recommended, e.g. `journal.charaninteriors.com`)
+
+1. Go to **GoDaddy > My Products > Domains > Manage DNS**.
+2. Add a `CNAME` record:
+   - **Type**: `CNAME`
+   - **Name**: `journal` (or your subdomain prefix)
+   - **Value**: `cname.vercel-dns.com.`
+   - **TTL**: `1/2 Hour` (or 600 seconds)
+3. In Vercel Project Settings: Navigate to **Domains**, enter `journal.charaninteriors.com`, and click **Add**.
+
+### Option B: Apex / Root Domain Setup (e.g. `charaninteriors.com`)
+
+1. Go to **GoDaddy > Manage DNS**.
+2. Add or update the `A` record for the apex:
+   - **Type**: `A`
+   - **Name**: `@`
+   - **Value**: `76.76.21.21` (Vercel Anycast IP)
+   - **TTL**: `1/2 Hour` (or 600 seconds)
+3. Add a `CNAME` record for `www`:
+   - **Type**: `CNAME`
+   - **Name**: `www`
+   - **Value**: `cname.vercel-dns.com.`
+   - **TTL**: `1/2 Hour`
+4. In Vercel: Add both `charaninteriors.com` and `www.charaninteriors.com`. Configure Vercel to redirect `www` to apex (or vice versa).
+5. Vercel automatically provisions and renews SSL certificates via Let's Encrypt once DNS records propagate.
+
+---
+
+## 5. Startup Sequence & Health Probes
+
+### Startup Verification Sequence
+
+When the application boots (`node dist/server.js`), the following checks occur:
 
 ```
 1. assertProductionConfig()
    ├── Validates ALLOW_DEV_HEADER_AUTH !== "true"
-   ├── Validates BYOK_ENCRYPTION_KEY is present & 32 bytes base64
-   └── Validates CHAT_DB_PATH is set and NOT in /tmp, /var/tmp, or os.tmpdir()
+   ├── Validates BYOK_ENCRYPTION_KEY is present & 32-byte base64 string
+   └── Driver-aware DB check: EITHER DATABASE_URL OR non-temp CHAT_DB_PATH
 2. Express App Initialization (createApp)
-   ├── Configures security headers (nosniff, SAMEORIGIN, strict-origin)
-   ├── Configures TRUST_PROXY if set
-   ├── Registers request ID tracking & structured Pino logging
-   └── Mounts health endpoints (/health, /healthz, /readyz) without auth
-3. Database Initialization (chatDatabase)
-   ├── Opens SQLite connection at CHAT_DB_PATH
-   ├── Configures PRAGMA journal_mode = WAL
-   ├── Configures PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;
-   └── Runs schema migrations up to current version (v7)
-4. Domain Services & Seed Builtins
-   ├── Seeds built-in skills into database if missing
-   └── Attaches Supabase token verification middleware to /api/*
-5. HTTP Server Listener
-   └── Binds to 0.0.0.0:${PORT} and begins accepting connections
+   ├── Sets security headers (nosniff, SAMEORIGIN, strict-origin)
+   ├── Configures app.set("trust proxy", 1) via TRUST_PROXY
+   ├── Mounts /health, /healthz, /readyz without authentication
+   ├── Mounts /api/cron/* with CRON_SECRET constant-time verification
+   └── Attaches requireSupabaseUser middleware to all client /api/* routes
+3. Database Connection
+   └── Uses getDatabaseClient() (Postgres driver via pg pool when DATABASE_URL is set)
 ```
 
----
-
-## 4. Health Check Endpoints
+### Health Check Endpoints
 
 | Endpoint | Auth Required | Success Response | Failure Response | Usage |
 |---|---|---|---|---|
-| `GET /health` (or `/healthz`) | **None** | `200 OK`<br>`{"status":"ok","database":"ok"}` | `503 Service Unavailable`<br>`{"status":"unhealthy","database":"error"}` | Container liveness & load balancer probe. Verifies SQLite responds to `SELECT 1 AS ok`. |
-| `GET /readyz` | **None** | `200 OK`<br>`{"status":"ready",...}` | `503 Service Unavailable`<br>`{"status":"degraded",...}` | Readiness probe verifying database queries, encryption vault status, and Python tool availability. |
+| `GET /health` (or `/healthz`) | **None** | `200 OK`<br>`{"status":"ok","database":"ok"}` | `503 Service Unavailable`<br>`{"status":"unhealthy","database":"error"}` | Vercel & container liveness probe. Executes `SELECT 1 AS ok` against `getDatabaseClient()`. |
+| `GET /readyz` | **None** | `200 OK`<br>`{"status":"ready",...}` | `503 Service Unavailable`<br>`{"status":"degraded",...}` | Readiness probe verifying database queries, encryption vault status, and Python tool environment. |
 
 ---
 
-## 5. Pre-Launch Production Checklist
+## 6. Execution Limits & Streaming (`maxDuration`)
 
-- [ ] **Persistent Volume Mounted**: Ensure `CHAT_DB_PATH` points to a persistent volume (e.g. `/var/data/journal/chat.sqlite`), **never** ephemeral container storage.
-- [ ] **Master Encryption Key Secure**: Generate a 32-byte key (`openssl rand -base64 32`), store it in a secure secret manager (e.g. AWS Secrets Manager, 1Password, Doppler), and supply via `BYOK_ENCRYPTION_KEY`.
-- [ ] **Reverse Proxy Configured**: Set `TRUST_PROXY=1` if running behind Nginx, AWS ALB, Caddy, or Cloudflare.
-- [ ] **Development Flag Disabled**: Verify `ALLOW_DEV_HEADER_AUTH` is `false` or unset.
-- [ ] **Single Instance Enforced**: Set container deployment replica count / max scale to `1`.
-- [ ] **Health Check Configured**: Point orchestrator health check to `GET /health` with an initial delay of 5s and timeout of 3s.
-- [ ] **Backups Enabled**: Configure automated SQLite backups via Litestream (see Section 6).
+In `vercel.json`:
+```json
+{
+  "functions": {
+    "api/**": {
+      "maxDuration": 300
+    }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/scheduled-tasks",
+      "schedule": "*/1 * * * *"
+    },
+    {
+      "path": "/api/cron/upload-cleanup",
+      "schedule": "0 * * * *"
+    }
+  ]
+}
+```
+
+### Timeout Limits & User Experience
+- **Max Stream Duration**: 300 seconds (5 minutes), which aligns with the Vercel Pro function execution ceiling.
+- **Container Runtime vs Serverless**: For container services (`runtime: "container"`), the container process itself remains alive, but Vercel's edge HTTP proxy enforces the gateway timeout on individual client HTTP requests.
+- **User Experience on Exceeded Timeout**:
+  - If an AI generation stream exceeds 300 seconds, the Vercel edge gateway closes the SSE connection.
+  - The frontend client (`ChatWindow.tsx`) detects socket closure or `AbortError`, terminates the response spinner, and retains the partial message tokens accumulated up to that point.
+  - The user is notified with an error state without page reload or database corruption.
 
 ---
 
-## 6. SQLite Litestream Backup Guide (S3-Compatible)
+## 7. Pre-Launch Production Checklist
 
-To protect against persistent volume failure, replicate SQLite changes in real-time to Amazon S3, Cloudflare R2, or MinIO using [Litestream](https://litestream.io/).
+- [ ] **Supabase Transaction Pooler URI configured**: `DATABASE_URL` contains port `6543` and `pgbouncer=true`.
+- [ ] **BYOK Encryption Key Generated**: 32-byte key generated (`openssl rand -base64 32`) and set in `BYOK_ENCRYPTION_KEY`.
+- [ ] **Cron Secret Set**: Random 32+ character string configured in both Vercel Environment Variables (`CRON_SECRET`).
+- [ ] **Trust Proxy Enabled**: `TRUST_PROXY=1` configured in Vercel environment variables.
+- [ ] **Dev Header Auth Disabled**: `ALLOW_DEV_HEADER_AUTH` is unset or `false`.
+- [ ] **Supabase Auth Redirect URLs Added**: Custom domain and Vercel preview domains whitelisted in Supabase Dashboard.
+- [ ] **GoDaddy DNS Records Propagated**: `CNAME` or `A` records verified with `dig` or `nslookup`.
+- [ ] **Health Check Responding**: `curl -f https://yourdomain.com/health` returns `{"status":"ok","database":"ok"}` with HTTP 200.
+- [ ] **Database Migrations Applied**: All migrations in `supabase/migrations/` executed against Supabase Postgres.
+
+---
+
+## Appendix: Single-Server SQLite + Litestream Deployment
+
+For self-hosted single-server deployments (e.g. AWS EC2, DigitalOcean Droplet, Hetzner VPS) using SQLite instead of Supabase Postgres:
 
 ### Configuration (`/etc/litestream.yml`)
 
@@ -108,46 +217,23 @@ dbs:
       - type: s3
         bucket: journal-sqlite-backups
         path: db
-        endpoint: https://s3.amazonaws.com # or Cloudflare R2 endpoint
+        endpoint: https://s3.amazonaws.com
         access-key-id: ${AWS_ACCESS_KEY_ID}
         secret-access-key: ${AWS_SECRET_ACCESS_KEY}
 ```
 
-### Running with Backend
-
-In a container entrypoint script:
+### Entrypoint Script
 ```bash
 #!/bin/sh
 set -e
-
-# Restore database on fresh container start if missing from volume
 if [ ! -f /var/data/journal/chat.sqlite ]; then
-  echo "Restoring database from replica..."
   litestream restore -if-replica-exists -config /etc/litestream.yml /var/data/journal/chat.sqlite
 fi
-
-# Run Litestream replication as a sidecar process alongside node
 litestream replicate -config /etc/litestream.yml &
-
-# Start the application server
 exec node dist/server.js
 ```
 
-### Manual Disaster Recovery Restore Command
-
-To restore the latest point-in-time state to a new server:
+### Disaster Recovery Restore Command
 ```bash
-litestream restore \
-  -config /etc/litestream.yml \
-  -o /var/data/journal/chat.sqlite \
-  https://journal-sqlite-backups.s3.amazonaws.com/db
+litestream restore -config /etc/litestream.yml -o /var/data/journal/chat.sqlite https://journal-sqlite-backups.s3.amazonaws.com/db
 ```
-
-### Verification & Testing Procedure
-
-1. Insert a test record or conversation in the app.
-2. Force a replication flush or wait 10 seconds.
-3. Check S3 bucket: verify WAL generation chunks exist under `db/wal/`.
-4. Delete the local SQLite file: `rm /var/data/journal/chat.sqlite*`.
-5. Run the restore command above.
-6. Verify file integrity: `sqlite3 /var/data/journal/chat.sqlite "PRAGMA integrity_check;"` should return `ok`.
