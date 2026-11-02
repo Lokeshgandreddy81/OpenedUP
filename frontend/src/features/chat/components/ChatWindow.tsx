@@ -65,11 +65,31 @@ function printDevTimingReport() {
       mark ? `${mark.startTime.toFixed(1)} ms` : "N/A";
 
     console.table([
-      { Milestone: "1. Send Click", "Elapsed from Send": "0.0 ms", "Mark Timestamp": formatAbs(sendMark) },
-      { Milestone: "2. User Message Rendered", "Elapsed from Send": formatDelta(userMsgMark), "Mark Timestamp": formatAbs(userMsgMark) },
-      { Milestone: "3. Conversation Created", "Elapsed from Send": formatDelta(convCreatedMark), "Mark Timestamp": formatAbs(convCreatedMark) },
-      { Milestone: "4. Stream Headers Received", "Elapsed from Send": formatDelta(headersMark), "Mark Timestamp": formatAbs(headersMark) },
-      { Milestone: "5. First Token Rendered", "Elapsed from Send": formatDelta(firstTokenMark), "Mark Timestamp": formatAbs(firstTokenMark) },
+      {
+        Milestone: "1. Send Click",
+        "Elapsed from Send": "0.0 ms",
+        "Mark Timestamp": formatAbs(sendMark),
+      },
+      {
+        Milestone: "2. User Message Rendered",
+        "Elapsed from Send": formatDelta(userMsgMark),
+        "Mark Timestamp": formatAbs(userMsgMark),
+      },
+      {
+        Milestone: "3. Conversation Created",
+        "Elapsed from Send": formatDelta(convCreatedMark),
+        "Mark Timestamp": formatAbs(convCreatedMark),
+      },
+      {
+        Milestone: "4. Stream Headers Received",
+        "Elapsed from Send": formatDelta(headersMark),
+        "Mark Timestamp": formatAbs(headersMark),
+      },
+      {
+        Milestone: "5. First Token Rendered",
+        "Elapsed from Send": formatDelta(firstTokenMark),
+        "Mark Timestamp": formatAbs(firstTokenMark),
+      },
     ]);
   } catch (err) {
     console.warn("Failed to generate chat latency table:", err);
@@ -733,7 +753,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             if (stoppedForIdentityChange()) return;
 
             // Pre-existing empty conversation title update if needed
-            if (!isNewConversation && (!activeConversation || activeConversation.messages.length === 0)) {
+            if (
+              !isNewConversation &&
+              (!activeConversation || activeConversation.messages.length === 0)
+            ) {
               try {
                 await authenticatedChatFetch(
                   `/api/conversations/${encodeURIComponent(currentTargetId)}`,
@@ -1396,8 +1419,14 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           </header>
 
           {isEmptyChat ? (
-            <div className="flex-1 w-full flex flex-col items-center justify-center px-4 pb-12 sm:pb-16 select-none animate-in fade-in duration-200">
-              <div className="w-full max-w-[1120px] flex flex-col items-center">
+            <div className="relative isolate flex w-full flex-1 flex-col items-center justify-center overflow-hidden px-4 pb-12 select-none animate-in fade-in duration-200 sm:pb-16">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+              >
+                <div className="new-chat-ambient absolute left-1/2 top-[44%] h-[30rem] w-[min(92vw,72rem)] -translate-x-1/2 -translate-y-1/2 rounded-full" />
+              </div>
+              <div className="relative z-10 flex w-full max-w-[1120px] flex-col items-center">
                 {/* Hero Heading */}
                 {isTemporaryChat ? (
                   <div className="mb-8 text-center">
