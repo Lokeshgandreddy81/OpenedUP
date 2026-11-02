@@ -28,6 +28,20 @@ export function createApp(): Express {
   const app = express();
   app.disable("x-powered-by");
 
+  const trustProxyEnv = process.env["TRUST_PROXY"]?.trim();
+  if (trustProxyEnv) {
+    const numeric = parseInt(trustProxyEnv, 10);
+    if (!isNaN(numeric) && String(numeric) === trustProxyEnv) {
+      app.set("trust proxy", numeric);
+    } else if (trustProxyEnv.toLowerCase() === "true") {
+      app.set("trust proxy", true);
+    } else if (trustProxyEnv.toLowerCase() === "false") {
+      app.set("trust proxy", false);
+    } else {
+      app.set("trust proxy", trustProxyEnv);
+    }
+  }
+
   app.use((_req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("X-Frame-Options", "SAMEORIGIN");
