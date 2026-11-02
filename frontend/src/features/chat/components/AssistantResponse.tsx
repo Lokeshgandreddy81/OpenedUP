@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { Check, Copy } from "lucide-react";
 import Prism from "prismjs";
 import "../../../app/rendering/registerPrismLanguages";
@@ -9,32 +9,9 @@ interface AssistantResponseProps {
 }
 
 export const AssistantResponse: React.FC<AssistantResponseProps> = ({ content, isStreaming }) => {
-  const [isSettling, setIsSettling] = useState(false);
-
-  useEffect(() => {
-    if (isStreaming || !content.trim()) {
-      setIsSettling(false);
-      return;
-    }
-
-    setIsSettling(true);
-    const timeout = window.setTimeout(() => setIsSettling(false), 650);
-    return () => window.clearTimeout(timeout);
-  }, [isStreaming, content]);
-
-  const responseState = isStreaming
-    ? "assistant-response-streaming"
-    : isSettling
-      ? "assistant-response-settling"
-      : "";
-
   return (
-    <div
-      className={`assistant-markdown min-w-0 w-full ${responseState}`}
-      aria-live={isStreaming ? "off" : undefined}
-    >
-      {(isStreaming || isSettling) && <span className="assistant-response-glow" aria-hidden="true" />}
-      <div className="assistant-response-content">
+    <div className="assistant-markdown min-w-0 w-full" aria-live={isStreaming ? "off" : undefined}>
+      <div>
         <MarkdownBlocks content={content} isStreaming={isStreaming} />
       </div>
     </div>
@@ -273,9 +250,7 @@ const AssistantCodeBlock = React.memo(function AssistantCodeBlock({
         tabIndex={0}
         aria-label={`${requestedLanguage || "Code"} code. Scroll horizontally to read long lines.`}
       >
-        <code>
-          {renderCodeTokens(tokens)}
-        </code>
+        <code>{renderCodeTokens(tokens)}</code>
       </pre>
     </div>
   );

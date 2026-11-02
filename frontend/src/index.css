@@ -1058,67 +1058,46 @@ select:focus-visible,
   overflow-wrap: anywhere;
 }
 
-.assistant-response-streaming,
-.assistant-response-settling {
-  position: relative;
+.latest-user-message-glow {
   isolation: isolate;
 }
 
-.assistant-response-content {
-  position: relative;
-  z-index: 1;
-}
-
-.assistant-response-glow {
+.latest-user-message-color-wash {
   position: absolute;
   z-index: 0;
-  inset: -2.5rem -3.5rem;
-  border-radius: 46%;
+  inset: -1rem -1.4rem;
+  border-radius: 48%;
   background:
-    radial-gradient(ellipse at 18% 34%, rgb(111 174 255 / 38%), transparent 48%),
-    radial-gradient(ellipse at 54% 52%, rgb(169 143 255 / 32%), transparent 51%),
-    radial-gradient(ellipse at 84% 35%, rgb(255 165 195 / 30%), transparent 46%),
-    radial-gradient(ellipse at 48% 92%, rgb(102 207 255 / 23%), transparent 48%);
+    radial-gradient(ellipse at 18% 34%, rgb(111 174 255 / 35%), transparent 48%),
+    radial-gradient(ellipse at 54% 52%, rgb(169 143 255 / 30%), transparent 51%),
+    radial-gradient(ellipse at 84% 35%, rgb(255 165 195 / 27%), transparent 46%),
+    radial-gradient(ellipse at 48% 92%, rgb(102 207 255 / 21%), transparent 48%);
   content: "";
-  filter: blur(38px);
-  opacity: 0;
+  filter: blur(24px);
+  opacity: 0.78;
   pointer-events: none;
-  transition: opacity 650ms ease-out;
+  animation: chat-color-drift 8s ease-in-out infinite alternate;
 }
 
-.assistant-response-streaming .assistant-response-glow {
-  opacity: 1;
-  animation: assistant-response-color-drift 8s ease-in-out infinite alternate;
-}
-
-.assistant-response-settling .assistant-response-glow {
-  opacity: 0;
-}
-
-@keyframes assistant-response-color-drift {
+@keyframes chat-color-drift {
   0% {
     transform: translate3d(-3%, -2%, 0) scale(0.92);
-    filter: blur(38px) hue-rotate(-8deg);
+    filter: blur(24px) hue-rotate(-8deg);
   }
   50% {
     transform: translate3d(1%, 2%, 0) scale(1.06);
-    filter: blur(46px) hue-rotate(8deg);
+    filter: blur(30px) hue-rotate(8deg);
   }
   100% {
     transform: translate3d(3%, -1%, 0) scale(0.98);
-    filter: blur(40px) hue-rotate(0deg);
+    filter: blur(26px) hue-rotate(0deg);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .assistant-response-streaming .assistant-response-glow {
+  .latest-user-message-color-wash {
     animation: none;
-    opacity: 0.82;
-    filter: blur(38px);
-  }
-
-  .assistant-response-glow {
-    transition: none;
+    filter: blur(24px);
   }
 }
 
@@ -1147,7 +1126,7 @@ select:focus-visible,
 }
 
 .chat-thinking-active::before {
-  animation: assistant-response-color-drift 8s ease-in-out infinite alternate;
+  animation: chat-color-drift 8s ease-in-out infinite alternate;
 }
 
 @media (prefers-reduced-motion: reduce) {

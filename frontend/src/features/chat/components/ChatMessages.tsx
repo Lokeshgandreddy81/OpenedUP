@@ -252,78 +252,85 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                     ) : (
                       /* ─── Normal display mode ─── */
                       <>
-                        <div className="max-w-full rounded-[22px] rounded-br-[6px] border-0 bg-neutral-100 px-5 py-3 text-[14.5px] font-normal leading-[1.6] text-neutral-900 shadow-xs select-text break-words whitespace-pre-wrap">
-                          {message.attachments && message.attachments.length > 0 && (
-                            <div className="mb-2.5 flex flex-wrap gap-2.5">
-                              {message.attachments.map((file, index) => {
-                                const previewUrl =
-                                  file.previewUrl ||
-                                  (file.base64Data
-                                    ? `data:${file.mimeType || file.type || "image/jpeg"};base64,${file.base64Data}`
-                                    : undefined);
-                                const isImg =
-                                  Boolean(previewUrl) ||
-                                  file.type?.startsWith("image/") ||
-                                  /\.(png|jpe?g|webp|gif)$/i.test(file.name);
-
-                                if (isImg && previewUrl) {
-                                  return (
-                                    <div
-                                      key={file.id ?? `${file.name}-${index}`}
-                                      onClick={() =>
-                                        setActiveLightboxImage({
-                                          src: previewUrl,
-                                          alt: file.name,
-                                          fileName: file.name,
-                                          fileSize: formatFileSize(file.size),
-                                        })
-                                      }
-                                      className="group/img relative rounded-xl overflow-hidden border-0 bg-neutral-200/60 shadow-xs cursor-zoom-in transition-all duration-150 hover:shadow-md"
-                                      title={`Click to preview: ${file.name}`}
-                                    >
-                                      <img
-                                        src={previewUrl}
-                                        alt={file.name}
-                                        className="max-h-60 max-w-xs rounded-xl object-contain block transition-transform duration-200 group-hover/img:scale-[1.02]"
-                                      />
-                                      <div className="absolute inset-0 bg-black/20 opacity-0 group-hover/img:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
-                                        <span className="flex items-center gap-1.5 rounded-lg bg-neutral-900/80 px-2.5 py-1 text-xs font-medium text-white shadow-sm backdrop-blur-xs">
-                                          <ZoomIn size={13} />
-                                          Preview
-                                        </span>
-                                      </div>
-                                    </div>
-                                  );
-                                }
-                                return (
-                                  <span
-                                    key={file.id ?? `${file.name}-${index}`}
-                                    className="inline-flex max-w-full items-center gap-2 rounded-xl border-0 bg-neutral-200/70 px-3 py-1.5 text-[12px] font-medium leading-4 text-neutral-800 shadow-xs"
-                                    title={`${file.name} · ${formatFileSize(file.size)}`}
-                                  >
-                                    {isImg ? (
-                                      <ImageIcon
-                                        size={14}
-                                        className="shrink-0 text-neutral-500"
-                                        aria-hidden="true"
-                                      />
-                                    ) : (
-                                      <FileText
-                                        size={14}
-                                        className="shrink-0 text-neutral-500"
-                                        aria-hidden="true"
-                                      />
-                                    )}
-                                    <span className="max-w-56 truncate">{file.name}</span>
-                                    <span className="shrink-0 text-[11px] font-normal text-neutral-400">
-                                      {formatFileSize(file.size)}
-                                    </span>
-                                  </span>
-                                );
-                              })}
-                            </div>
+                        <div
+                          className={`relative inline-block max-w-full self-end ${message.id === lastUserMessageId ? "latest-user-message-glow" : ""}`}
+                        >
+                          {message.id === lastUserMessageId && (
+                            <span className="latest-user-message-color-wash" aria-hidden="true" />
                           )}
-                          {message.content}
+                          <div className="relative z-[1] max-w-full rounded-[22px] rounded-br-[6px] border-0 bg-neutral-100 px-5 py-3 text-[14.5px] font-normal leading-[1.6] text-neutral-900 shadow-xs select-text break-words whitespace-pre-wrap">
+                            {message.attachments && message.attachments.length > 0 && (
+                              <div className="mb-2.5 flex flex-wrap gap-2.5">
+                                {message.attachments.map((file, index) => {
+                                  const previewUrl =
+                                    file.previewUrl ||
+                                    (file.base64Data
+                                      ? `data:${file.mimeType || file.type || "image/jpeg"};base64,${file.base64Data}`
+                                      : undefined);
+                                  const isImg =
+                                    Boolean(previewUrl) ||
+                                    file.type?.startsWith("image/") ||
+                                    /\.(png|jpe?g|webp|gif)$/i.test(file.name);
+
+                                  if (isImg && previewUrl) {
+                                    return (
+                                      <div
+                                        key={file.id ?? `${file.name}-${index}`}
+                                        onClick={() =>
+                                          setActiveLightboxImage({
+                                            src: previewUrl,
+                                            alt: file.name,
+                                            fileName: file.name,
+                                            fileSize: formatFileSize(file.size),
+                                          })
+                                        }
+                                        className="group/img relative rounded-xl overflow-hidden border-0 bg-neutral-200/60 shadow-xs cursor-zoom-in transition-all duration-150 hover:shadow-md"
+                                        title={`Click to preview: ${file.name}`}
+                                      >
+                                        <img
+                                          src={previewUrl}
+                                          alt={file.name}
+                                          className="max-h-60 max-w-xs rounded-xl object-contain block transition-transform duration-200 group-hover/img:scale-[1.02]"
+                                        />
+                                        <div className="absolute inset-0 bg-black/20 opacity-0 group-hover/img:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
+                                          <span className="flex items-center gap-1.5 rounded-lg bg-neutral-900/80 px-2.5 py-1 text-xs font-medium text-white shadow-sm backdrop-blur-xs">
+                                            <ZoomIn size={13} />
+                                            Preview
+                                          </span>
+                                        </div>
+                                      </div>
+                                    );
+                                  }
+                                  return (
+                                    <span
+                                      key={file.id ?? `${file.name}-${index}`}
+                                      className="inline-flex max-w-full items-center gap-2 rounded-xl border-0 bg-neutral-200/70 px-3 py-1.5 text-[12px] font-medium leading-4 text-neutral-800 shadow-xs"
+                                      title={`${file.name} · ${formatFileSize(file.size)}`}
+                                    >
+                                      {isImg ? (
+                                        <ImageIcon
+                                          size={14}
+                                          className="shrink-0 text-neutral-500"
+                                          aria-hidden="true"
+                                        />
+                                      ) : (
+                                        <FileText
+                                          size={14}
+                                          className="shrink-0 text-neutral-500"
+                                          aria-hidden="true"
+                                        />
+                                      )}
+                                      <span className="max-w-56 truncate">{file.name}</span>
+                                      <span className="shrink-0 text-[11px] font-normal text-neutral-400">
+                                        {formatFileSize(file.size)}
+                                      </span>
+                                    </span>
+                                  );
+                                })}
+                              </div>
+                            )}
+                            {message.content}
+                          </div>
                         </div>
                         {/* Action buttons down below the input text: edit & copy */}
                         <div className="mt-1.5 flex h-7 items-center gap-1 select-none text-neutral-400 opacity-100 transition-opacity sm:opacity-0 sm:group-hover/user-msg:opacity-100 sm:group-focus-within/user-msg:opacity-100">
