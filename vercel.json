@@ -1,5 +1,20 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/**": {
+      "maxDuration": 300
+    }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/scheduled-tasks",
+      "schedule": "*/1 * * * *"
+    },
+    {
+      "path": "/api/cron/upload-cleanup",
+      "schedule": "0 * * * *"
+    }
+  ],
   "services": {
     "frontend": {
       "root": ".",

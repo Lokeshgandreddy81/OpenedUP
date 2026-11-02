@@ -1,0 +1,81 @@
+import crypto from "node:crypto";
+import { Router, type Request, type Response, type NextFunction } from "express";
+import { asyncHandler } from "../http/middleware/asyncHandler.js";
+import { ScheduledTaskService } from "../../domains/scheduled/application/scheduledTaskService.js";
+import { cleanupAbandonedUploads } from "../storage/supabaseStorage.js";
+import { logEvent } from "../observability/logger.js";
+
+export function requireCronSecret(req: Request, res: Response, next: NextFunction): void {
+  const expectedSecret = process.env["CRON_SECRET"]?.trim();
+  if (!expectedSecret) {
+    res.status(401).json({ error: "Unauthorized: CRON_SECRET is not configured." });
+    return;
+  }
+
+  let providedSecret: string | undefined;
+  const authHeader = req.headers["authorization"];
+  if (typeof authHeader === "string" && authHeader.startsWith("Bearer ")) {
+    providedSecret = authHeader.slice("Bearer ".length).trim();
+  }
+  if (!providedSecret && typeof req.headers["x-cron-secret"] === "string") {
+    providedSecret = (req.headers["x-cron-secret"] as string).trim();
+  }
+
+  if (!providedSecret) {
+    res.status(401).json({ error: "Unauthorized: Missing cron secret." });
+    return;
+  }
+
+  const expectedBuffer = Buffer.from(expectedSecret);
+  const providedBuffer = Buffer.from(providedSecret);
+
+  if (
+    expectedBuffer.length !== providedBuffer.length ||
+    !crypto.timingSafeEqual(expectedBuffer, providedBuffer)
+  ) {
+    res.status(401).json({ error: "Unauthorized: Invalid cron secret." });
+    return;
+  }
+
+  next();
+}
+
+export async function handleScheduledTasksCron(_req: Request, res: Response): Promise<void> {
+  const service = new ScheduledTaskService();
+  const executed = await service.executeNext();
+  res.status(200).json({
+    status: "ok",
+    executed,
+    timestamp: new Date().toISOString(),
+  });
+}
+
+export async function handleUploadCleanupCron(_req: Request, res: Response): Promise<void> {
+  let deleted = 0;
+  try {
+    deleted = await cleanupAbandonedUploads({
+      olderThanMs: 24 * 60 * 60 * 1000,
+      maxDeletes: 1000,
+    });
+  } catch (error) {
+    logEvent("Cron upload cleanup warning", {
+      errorType: error instanceof Error ? error.name : "UnknownError",
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
+  res.status(200).json({
+    status: "ok",
+    deleted,
+    timestamp: new Date().toISOString(),
+  });
+}
+
+export const cronRouter = Router();
+
+cronRouter.use(requireCronSecret);
+
+cronRouter.get("/scheduled-tasks", asyncHandler(handleScheduledTasksCron));
+cronRouter.post("/scheduled-tasks", asyncHandler(handleScheduledTasksCron));
+
+cronRouter.get("/upload-cleanup", asyncHandler(handleUploadCleanupCron));
+cronRouter.post("/upload-cleanup", asyncHandler(handleUploadCleanupCron));

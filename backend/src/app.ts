@@ -18,6 +18,7 @@ import { credentialRouter } from "./domains/credentials/http/credential.routes.j
 import { projectRouter } from "./domains/projects/http/project.routes.js";
 import { scheduledTaskRouter } from "./domains/scheduled/http/scheduledTask.routes.js";
 import { skillRouter } from "./domains/skills/http/skill.routes.js";
+import { cronRouter } from "./platform/cron/cron.routes.js";
 import { seedBuiltinSkills } from "./domains/skills/application/seedBuiltinSkills.js";
 import { uploadRouter } from "./platform/storage/upload.routes.js";
 import { asyncHandler } from "./platform/http/middleware/asyncHandler.js";
@@ -62,6 +63,9 @@ export function createApp(): Express {
 
   // Health check routes at root
   app.use(healthRouter);
+
+  // Authenticated cron jobs (authenticated via CRON_SECRET, not Supabase user tokens)
+  app.use("/api/cron", cronRouter);
 
   // API domain routes
   if (process.env["NODE_ENV"] === "production") {
