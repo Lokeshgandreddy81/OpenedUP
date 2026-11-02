@@ -1057,6 +1057,46 @@ select:focus-visible,
   line-height: 1.72;
   overflow-wrap: anywhere;
 }
+
+@keyframes assistant-response-glow {
+  0%,
+  100% {
+    opacity: 0.42;
+    transform: translate3d(-2%, -1%, 0) scale(0.96);
+  }
+  50% {
+    opacity: 0.78;
+    transform: translate3d(2%, 2%, 0) scale(1.04);
+  }
+}
+
+.assistant-response-streaming {
+  position: relative;
+  isolation: isolate;
+}
+
+.assistant-response-streaming::before {
+  position: absolute;
+  z-index: -1;
+  inset: -1.5rem -2rem;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 24% 42%, rgb(103 164 255 / 12%), transparent 46%),
+    radial-gradient(ellipse at 58% 52%, rgb(144 137 255 / 10%), transparent 48%),
+    radial-gradient(ellipse at 82% 44%, rgb(255 180 203 / 8%), transparent 42%);
+  content: "";
+  filter: blur(32px);
+  pointer-events: none;
+  animation: assistant-response-glow 7s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assistant-response-streaming::before {
+    animation: none;
+    opacity: 0.58;
+  }
+}
+
 .chat-thinking-status {
   align-items: center;
   line-height: 1;

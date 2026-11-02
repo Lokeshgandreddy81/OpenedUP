@@ -10,7 +10,10 @@ interface AssistantResponseProps {
 
 export const AssistantResponse: React.FC<AssistantResponseProps> = ({ content, isStreaming }) => {
   return (
-    <div className="assistant-markdown min-w-0 w-full" aria-live={isStreaming ? "off" : undefined}>
+    <div
+      className={`assistant-markdown min-w-0 w-full ${isStreaming ? "assistant-response-streaming" : ""}`}
+      aria-live={isStreaming ? "off" : undefined}
+    >
       <MarkdownBlocks content={content} isStreaming={isStreaming} />
     </div>
   );
