@@ -576,9 +576,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             : {}),
         };
 
+        let isNewConversation = false;
         if (isTemporaryChat) {
           setTemporaryMessages((prev) => [...(priorMessagesOverride ?? prev), userMessage]);
         } else if (!targetId || !conversations.some((c) => c.id === targetId)) {
+          isNewConversation = true;
           const tempId = `chat-${Date.now()}`;
           targetId = tempId;
           const newConv: ChatConversation = {
@@ -652,7 +654,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         }
         if (user && !isTemporaryChat && !targetId.startsWith("chat-")) {
           try {
-            if (!activeConversation || activeConversation.messages.length === 0)
+            // A brand-new conversation was already created with this title in POST /api/conversations above.
+            // Only pre-existing empty conversations (e.g. created via "New chat" button) need their placeholder title updated.
+            if (!isNewConversation && (!activeConversation || activeConversation.messages.length === 0))
               await authenticatedChatFetch(
                 `/api/conversations/${encodeURIComponent(targetId)}`,
                 {
