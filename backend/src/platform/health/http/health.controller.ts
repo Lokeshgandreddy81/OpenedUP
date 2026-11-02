@@ -7,12 +7,32 @@ import {
   getVaultAttestationFingerprint,
 } from "../../../domains/credentials/application/credentialVault.js";
 import { getDatabaseClient } from "../../database/databaseClient.js";
+import { getChatDatabase } from "../../database/chatDatabase.js";
 
 const execFileAsync = promisify(execFile);
 
 export function getHealthz(_req: Request, res: Response): void {
+  let dbOk = false;
+  try {
+    const db = getChatDatabase();
+    const row = db.prepare("SELECT 1 AS ok").get() as { ok?: number } | undefined;
+    dbOk = row?.ok === 1;
+  } catch {
+    dbOk = false;
+  }
+
+  if (!dbOk) {
+    res.status(503).json({
+      status: "unhealthy",
+      database: "error",
+      timestamp: new Date().toISOString(),
+    });
+    return;
+  }
+
   res.status(200).json({
     status: "ok",
+    database: "ok",
     version: "0.1.0",
     timestamp: new Date().toISOString(),
     uptime: process.uptime(),
