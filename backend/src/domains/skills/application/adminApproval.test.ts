@@ -1,4 +1,4 @@
-import { test, describe, beforeEach } from "node:test";
+import { test, describe, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
 import AdmZip from "adm-zip";
 import type { Request, Response } from "express";
@@ -48,11 +48,17 @@ function mockRes() {
 describe("Phase 6: Admin Approval Flow & Visibility Tests", () => {
   let db: ReturnType<typeof openChatDatabase>;
   let repo: SkillRepository;
+  const originalDevAuth = process.env.ALLOW_DEV_HEADER_AUTH;
 
   beforeEach(() => {
+    process.env.ALLOW_DEV_HEADER_AUTH = "true";
     db = openChatDatabase(":memory:");
     repo = new SkillRepository(db);
     setSkillRepository(repo);
+  });
+
+  after(() => {
+    process.env.ALLOW_DEV_HEADER_AUTH = originalDevAuth;
   });
 
   test("Skill lifecycle: draft -> pending_review -> approved", async () => {
