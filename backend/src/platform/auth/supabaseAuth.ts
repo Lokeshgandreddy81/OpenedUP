@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
 import { resolveSupabaseConfig } from "../config/index.js";
 
@@ -13,6 +14,40 @@ interface SupabaseUser {
   email?: unknown;
   email_confirmed_at?: unknown;
   app_metadata?: unknown;
+}
+
+interface CachedPrincipal {
+  principal: Principal;
+  expiresAt: number;
+}
+
+const MAX_CACHE_ENTRIES = 1000;
+const MAX_CACHE_TTL_MS = 60_000; // 60 seconds
+
+const tokenVerificationCache = new Map<string, CachedPrincipal>();
+
+export function clearTokenVerificationCache(): void {
+  tokenVerificationCache.clear();
+}
+
+export function getTokenVerificationCacheSize(): number {
+  return tokenVerificationCache.size;
+}
+
+function parseTokenExpirySeconds(token: string): number | null {
+  try {
+    const parts = token.split(".");
+    if (parts.length === 3 && parts[1]) {
+      const payloadJson = Buffer.from(parts[1], "base64url").toString("utf8");
+      const payload = JSON.parse(payloadJson) as { exp?: unknown };
+      if (typeof payload.exp === "number" && Number.isFinite(payload.exp)) {
+        return payload.exp;
+      }
+    }
+  } catch {
+    // Non-JWT token strings (e.g. mock test tokens)
+  }
+  return null;
 }
 
 export class SupabaseAuthUnavailableError extends Error {
@@ -37,6 +72,25 @@ export async function verifySupabaseAccessToken(
     fetcher?: typeof fetch;
   } = {}
 ): Promise<Principal> {
+  const tokenHash = createHash("sha256").update(token).digest("hex");
+  const now = Date.now();
+
+  const cached = tokenVerificationCache.get(tokenHash);
+  if (cached) {
+    if (cached.expiresAt > now) {
+      // LRU refresh: delete and re-insert to mark as recently used
+      tokenVerificationCache.delete(tokenHash);
+      tokenVerificationCache.set(tokenHash, cached);
+      return cached.principal;
+    }
+    tokenVerificationCache.delete(tokenHash);
+  }
+
+  const expSeconds = parseTokenExpirySeconds(token);
+  if (expSeconds !== null && expSeconds * 1000 <= now) {
+    throw new InvalidSupabaseAccessTokenError();
+  }
+
   const config = resolveSupabaseConfig();
   const url = dependencies.url ?? config.url;
   const publishableKey = dependencies.publishableKey ?? config.publishableKey;
@@ -85,7 +139,7 @@ export async function verifySupabaseAccessToken(
       : {};
   const orgId = appMetadata["orgId"] ?? appMetadata["org_id"];
 
-  return {
+  const principal: Principal = {
     uid: user.id,
     ...(typeof user.email === "string" ? { email: user.email } : {}),
     ...(appMetadata["role"] === "admin" || appMetadata["role"] === "user"
@@ -93,6 +147,22 @@ export async function verifySupabaseAccessToken(
       : {}),
     ...(typeof orgId === "string" && orgId.length <= 128 ? { orgId } : {}),
   };
+
+  let ttlMs = MAX_CACHE_TTL_MS;
+  if (expSeconds !== null) {
+    const msUntilExp = expSeconds * 1000 - now;
+    ttlMs = Math.min(MAX_CACHE_TTL_MS, Math.max(0, msUntilExp));
+  }
+
+  if (ttlMs > 0) {
+    if (tokenVerificationCache.size >= MAX_CACHE_ENTRIES) {
+      const oldestKey = tokenVerificationCache.keys().next().value;
+      if (oldestKey) tokenVerificationCache.delete(oldestKey);
+    }
+    tokenVerificationCache.set(tokenHash, { principal, expiresAt: now + ttlMs });
+  }
+
+  return principal;
 }
 
 function authorizationToken(req: Request): string {
