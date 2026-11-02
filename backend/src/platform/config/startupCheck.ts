@@ -30,7 +30,14 @@ export function assertProductionConfig(): void {
     );
   }
 
-  // 3. Database configuration: EITHER DATABASE_URL (preferred) OR non-temp CHAT_DB_PATH
+  // 3. In production, warn if CRON_SECRET is unset (do not crash)
+  if (!process.env["CRON_SECRET"]?.trim()) {
+    console.warn(
+      "WARN: CRON_SECRET environment variable is unset in production. Periodic cron endpoints (/api/cron/*) will reject all requests with 401 until configured."
+    );
+  }
+
+  // 4. Database configuration: EITHER DATABASE_URL (preferred) OR non-temp CHAT_DB_PATH
   const databaseUrl = process.env["DATABASE_URL"]?.trim();
   if (databaseUrl) {
     // DATABASE_URL is provided (PostgreSQL driver). CHAT_DB_PATH is not required.

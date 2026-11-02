@@ -65,6 +65,39 @@ test("assertProductionConfig throws in production if BYOK_ENCRYPTION_KEY is miss
   }
 });
 
+test("assertProductionConfig logs warning but does not throw when CRON_SECRET is unset in production", () => {
+  const oldNodeEnv = process.env["NODE_ENV"];
+  const oldKey = process.env["BYOK_ENCRYPTION_KEY"];
+  const oldCron = process.env["CRON_SECRET"];
+  const oldDb = process.env["CHAT_DB_PATH"];
+  process.env["NODE_ENV"] = "production";
+  delete process.env["ALLOW_DEV_HEADER_AUTH"];
+  process.env["BYOK_ENCRYPTION_KEY"] = Buffer.alloc(32, 1).toString("base64");
+  process.env["CHAT_DB_PATH"] = "/var/data/journal/chat.sqlite";
+  delete process.env["CRON_SECRET"];
+
+  const warnings: string[] = [];
+  const originalWarn = console.warn;
+  console.warn = (msg: string) => {
+    warnings.push(msg);
+  };
+
+  try {
+    assert.doesNotThrow(() => assertProductionConfig());
+    assert.ok(warnings.some((w) => w.includes("CRON_SECRET environment variable is unset")));
+  } finally {
+    console.warn = originalWarn;
+    if (oldNodeEnv === undefined) delete process.env["NODE_ENV"];
+    else process.env["NODE_ENV"] = oldNodeEnv;
+    if (oldKey === undefined) delete process.env["BYOK_ENCRYPTION_KEY"];
+    else process.env["BYOK_ENCRYPTION_KEY"] = oldKey;
+    if (oldCron === undefined) delete process.env["CRON_SECRET"];
+    else process.env["CRON_SECRET"] = oldCron;
+    if (oldDb === undefined) delete process.env["CHAT_DB_PATH"];
+    else process.env["CHAT_DB_PATH"] = oldDb;
+  }
+});
+
 test("assertProductionConfig succeeds in production when DATABASE_URL is set without CHAT_DB_PATH", () => {
   const oldNodeEnv = process.env["NODE_ENV"];
   const oldKey = process.env["BYOK_ENCRYPTION_KEY"];

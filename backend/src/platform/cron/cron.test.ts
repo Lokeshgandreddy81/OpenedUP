@@ -128,3 +128,48 @@ test("Cron endpoints return 200 when authenticated with valid CRON_SECRET", asyn
     }
   }
 });
+
+test("Vercel cron call format (Authorization: Bearer CRON_SECRET) returns 200", async () => {
+  const oldSecret = process.env["CRON_SECRET"];
+  const secret = "vercel-cron-secret-test-bearer-auth-value";
+  process.env["CRON_SECRET"] = secret;
+  openChatDatabase(":memory:");
+  resetDatabaseClientForTests();
+
+  const app = createApp();
+  const server = app.listen(0);
+  await new Promise<void>((resolve, reject) => {
+    server.once("listening", resolve);
+    server.once("error", reject);
+  });
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+
+  try {
+    // Vercel Cron sends GET with Authorization: Bearer <CRON_SECRET>
+    const res = await fetch(`${baseUrl}/api/cron/scheduled-tasks`, {
+      method: "GET",
+      headers: {
+        authorization: `Bearer ${secret}`,
+        "user-agent": "vercel-cron/1.0",
+      },
+    });
+
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.status, "ok");
+    assert.equal(typeof body.executed, "boolean");
+  } finally {
+    if (oldSecret === undefined) {
+      delete process.env["CRON_SECRET"];
+    } else {
+      process.env["CRON_SECRET"] = oldSecret;
+    }
+    closeChatDatabase();
+    resetDatabaseClientForTests();
+    if (server.listening) {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  }
+});
