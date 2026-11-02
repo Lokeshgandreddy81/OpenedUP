@@ -418,7 +418,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                     <div className="mb-2.5">
                       {isThinkingOnThisResponse ? (
                         <div
-                          className="chat-thinking-status inline-flex items-center gap-1.5 py-0.5 text-[12px] font-medium text-neutral-500 select-none leading-none"
+                          className="chat-thinking-status chat-thinking-active inline-flex items-center gap-1.5 py-0.5 text-[12px] font-medium text-neutral-500 select-none leading-none"
                           role="status"
                         >
                           <TosaraThinkingAnimation size="inline" color="#737373" />
@@ -447,7 +447,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                           <span>Response stopped</span>
                         </div>
                       ) : (
-                        <div className="inline-flex items-center gap-1.5 py-0.5 text-[11px] font-medium text-neutral-400 select-none leading-none">
+                        <div className="chat-thinking-status chat-thinking-complete inline-flex items-center gap-1.5 py-0.5 text-[12px] font-medium text-neutral-500 select-none leading-none">
                           <TosaraThinkingAnimation size="inline" fixedStage={8} color="#9ca3af" />
                           <span className="leading-none">Thought for {thinkingDuration}</span>
                         </div>
@@ -594,7 +594,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
 
           {isThinking && latestMessage?.role === "user" && !hasStreamingAssistant && (
             <div
-              className="chat-thinking-status chat-thinking-pill inline-flex max-w-full self-start items-center gap-2 text-[12px] font-medium text-neutral-700 animate-in fade-in duration-200 leading-none"
+              className="chat-thinking-status chat-thinking-active chat-thinking-pill inline-flex max-w-full self-start items-center gap-2 text-[12px] font-medium text-neutral-700 animate-in fade-in duration-200 leading-none"
               role="timer"
               aria-label={`${thinkingLabel} for ${thinkingElapsedSeconds} seconds`}
             >
