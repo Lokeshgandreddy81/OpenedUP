@@ -22,9 +22,11 @@ import { seedBuiltinSkills } from "./domains/skills/application/seedBuiltinSkill
 import { uploadRouter } from "./platform/storage/upload.routes.js";
 import { asyncHandler } from "./platform/http/middleware/asyncHandler.js";
 import { assertSafeEnvironment } from "./platform/auth/identity.js";
+import { assertProductionConfig } from "./platform/config/startupCheck.js";
 
 export function createApp(): Express {
   assertSafeEnvironment();
+  assertProductionConfig();
   const app = express();
   app.disable("x-powered-by");
 
