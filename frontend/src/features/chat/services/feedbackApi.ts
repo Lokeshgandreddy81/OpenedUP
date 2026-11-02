@@ -4,8 +4,18 @@ import type {
   FeedbackStatus,
   FeedbackSubmissionRequest,
 } from "@charan-interiors/contracts";
+import { getSupabaseAccessToken } from "../../../app/integrations/supabaseAuth";
 
 const LOCAL_FEEDBACK_KEY = "sara_local_feedback_history_v1";
+
+async function getAuthHeaders(): Promise<Record<string, string>> {
+  try {
+    const token = await getSupabaseAccessToken().catch(() => null);
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  } catch {
+    return {};
+  }
+}
 
 function getLocalFeedback(): FeedbackItem[] {
   try {
@@ -31,8 +41,12 @@ export async function fetchFeedbackList(): Promise<{
   targetEmail: string;
 }> {
   try {
+    const authHeaders = await getAuthHeaders();
     const res = await fetch("/api/feedback", {
-      headers: { Accept: "application/json" },
+      headers: {
+        Accept: "application/json",
+        ...authHeaders,
+      },
     });
     if (res.ok) {
       const data = (await res.json()) as {
@@ -60,11 +74,13 @@ export async function fetchFeedbackList(): Promise<{
 export async function submitFeedbackApi(
   payload: FeedbackSubmissionRequest
 ): Promise<{ feedback: FeedbackItem; targetEmail: string }> {
+  const authHeaders = await getAuthHeaders();
   const res = await fetch("/api/feedback", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Accept: "application/json",
+      ...authHeaders,
     },
     body: JSON.stringify(payload),
   });
@@ -98,11 +114,13 @@ export async function addFeedbackCommentApi(
   authorName?: string,
   authorEmail?: string
 ): Promise<FeedbackComment> {
+  const authHeaders = await getAuthHeaders();
   const res = await fetch(`/api/feedback/${feedbackId}/comments`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Accept: "application/json",
+      ...authHeaders,
     },
     body: JSON.stringify({ content, authorName, authorEmail }),
   });
@@ -126,9 +144,13 @@ export async function addFeedbackCommentApi(
 }
 
 export async function toggleFeedbackLikeApi(feedbackId: string): Promise<number> {
+  const authHeaders = await getAuthHeaders();
   const res = await fetch(`/api/feedback/${feedbackId}/like`, {
     method: "POST",
-    headers: { Accept: "application/json" },
+    headers: {
+      Accept: "application/json",
+      ...authHeaders,
+    },
   });
 
   if (!res.ok) {
@@ -148,8 +170,12 @@ export async function toggleFeedbackLikeApi(feedbackId: string): Promise<number>
 }
 
 export async function deleteFeedbackApi(feedbackId: string): Promise<void> {
+  const authHeaders = await getAuthHeaders();
   const res = await fetch(`/api/feedback/${feedbackId}`, {
     method: "DELETE",
+    headers: {
+      ...authHeaders,
+    },
   });
 
   if (!res.ok && res.status !== 404) {
@@ -164,11 +190,13 @@ export async function updateFeedbackStatusApi(
   feedbackId: string,
   status: FeedbackStatus
 ): Promise<FeedbackStatus> {
+  const authHeaders = await getAuthHeaders();
   const res = await fetch(`/api/feedback/${feedbackId}/status`, {
     method: "PATCH",
     headers: {
       "Content-Type": "application/json",
       Accept: "application/json",
+      ...authHeaders,
     },
     body: JSON.stringify({ status }),
   });

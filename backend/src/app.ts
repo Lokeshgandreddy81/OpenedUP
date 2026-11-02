@@ -11,7 +11,7 @@ import { analyticsRouter } from "./domains/receipts/http/analytics.routes.js";
 import { pdfRouter } from "./domains/documents/http/pdf.routes.js";
 import { chatRouter } from "./domains/chat/http/chat.routes.js";
 import { benchmarksRouter } from "./domains/benchmarks/http/benchmarks.routes.js";
-import { attachOptionalSupabaseUser, requireSupabaseUser } from "./platform/auth/supabaseAuth.js";
+import { attachFeedbackUser, attachOptionalSupabaseUser, requireSupabaseUser } from "./platform/auth/supabaseAuth.js";
 import { conversationRouter } from "./domains/conversations/http/conversation.routes.js";
 import { artifactRouter } from "./domains/artifacts/http/artifact.routes.js";
 import { credentialRouter } from "./domains/credentials/http/credential.routes.js";
@@ -68,6 +68,9 @@ export function createApp(): Express {
   // Authenticated cron jobs (authenticated via CRON_SECRET, not Supabase user tokens)
   app.use("/api/cron", cronRouter);
 
+  // Feedback routes: accessible to all users (both guests and authenticated)
+  app.use("/api/feedback", attachFeedbackUser, feedbackRouter);
+
   // API domain routes
   if (process.env["NODE_ENV"] === "production") {
     app.use("/api", requireSupabaseUser);
@@ -101,7 +104,6 @@ export function createApp(): Express {
   app.use("/api", chatRouter);
   app.use("/api", benchmarksRouter);
   app.use("/api", skillRouter);
-  app.use("/api/feedback", feedbackRouter);
   app.use("/api/scheduled-tasks", scheduledTaskRouter);
   app.use("/api/conversations", requireSupabaseUser, conversationRouter);
   app.use("/api/artifacts", requireSupabaseUser, artifactRouter);

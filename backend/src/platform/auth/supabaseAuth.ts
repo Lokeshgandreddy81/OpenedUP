@@ -248,3 +248,21 @@ export async function attachOptionalSupabaseUser(
     replyAuthFailure(error, req, res);
   }
 }
+
+export async function attachFeedbackUser(
+  req: Request,
+  _res: Response,
+  next: NextFunction
+): Promise<void> {
+  const token = authorizationToken(req);
+  if (!token) {
+    next();
+    return;
+  }
+  try {
+    req.principal = await verifySupabaseAccessToken(token);
+  } catch {
+    delete req.principal;
+  }
+  next();
+}

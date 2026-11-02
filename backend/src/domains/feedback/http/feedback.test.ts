@@ -112,3 +112,53 @@ test("Feedback API supports submission, listing, discussion replies, and reactio
     );
   }
 });
+
+test("Feedback API is accessible without sign-in credentials even in production environment", async () => {
+  const previousEnv = process.env["NODE_ENV"];
+  const previousDb = process.env["CHAT_DB_PATH"];
+  const previousKey = process.env["BYOK_ENCRYPTION_KEY"];
+
+  const prodTestDb = path.join(process.cwd(), `.test-feedback-prod-${Date.now()}.sqlite`);
+  process.env["NODE_ENV"] = "production";
+  process.env["CHAT_DB_PATH"] = prodTestDb;
+  process.env["BYOK_ENCRYPTION_KEY"] = Buffer.alloc(32).toString("base64");
+
+  const server: Server = createServer(createApp());
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  const address = server.address();
+  assert(address && typeof address === "object");
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+
+  try {
+    // Should be able to submit feedback without Authorization header in production
+    const guestSubmitRes = await fetch(`${baseUrl}/api/feedback`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        category: "bug",
+        title: "Guest user bug report",
+        message: "Testing feedback submission from an unauthenticated user in production mode.",
+        userEmail: "guest@example.com",
+      }),
+    });
+    assert.equal(guestSubmitRes.status, 201);
+
+    const guestListRes = await fetch(`${baseUrl}/api/feedback`);
+    assert.equal(guestListRes.status, 200);
+  } finally {
+    process.env["NODE_ENV"] = previousEnv;
+    if (previousDb) process.env["CHAT_DB_PATH"] = previousDb;
+    else delete process.env["CHAT_DB_PATH"];
+    if (previousKey) process.env["BYOK_ENCRYPTION_KEY"] = previousKey;
+    else delete process.env["BYOK_ENCRYPTION_KEY"];
+
+    await new Promise<void>((resolve, reject) =>
+      server.close((err) => (err ? reject(err) : resolve()))
+    );
+    try {
+      if (fs.existsSync(prodTestDb)) fs.unlinkSync(prodTestDb);
+    } catch {
+      // Ignore cleanup error
+    }
+  }
+});
