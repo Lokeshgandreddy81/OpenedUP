@@ -5,6 +5,7 @@ import { ChatScreenLoading } from "./screens/ChatScreenLoading";
 import type { CustomizeCategory } from "../../../customize";
 import type { ChatConversation } from "../../components/chatTypes";
 import { ArchivedChatsScreen } from "../../components/ArchivedChatsScreen";
+import { FeedbackScreen } from "../../components/FeedbackScreen";
 
 const ProjectsScreen = lazyWithRetry(() =>
   import("../../../projects").then((feature) => ({ default: feature.ProjectsScreen }))
@@ -37,7 +38,8 @@ export type ChatWorkspaceView =
   | "chapters"
   | "roadmaps"
   | "scheduled"
-  | "archived";
+  | "archived"
+  | "feedback";
 
 export interface ChatWorkspaceScreensProps {
   activeView: ChatWorkspaceView;
@@ -124,6 +126,17 @@ export const ChatWorkspaceScreens: React.FC<ChatWorkspaceScreensProps> = ({
             onRestore={onRestoreConversation}
             onOpenConversation={onOpenArchivedConversation}
           />
+        </PageRoute>
+      );
+      break;
+    case "feedback":
+      screen = (
+        <PageRoute
+          key={activeView}
+          name="Feedback"
+          fallback={<ChatScreenLoading name="Feedback" />}
+        >
+          <FeedbackScreen onBack={() => onSelectView("chat")} />
         </PageRoute>
       );
       break;

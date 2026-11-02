@@ -15,6 +15,7 @@ import {
   Pin,
   Pencil,
   Archive,
+  MessageSquareQuote,
   LogOut,
 } from "lucide-react";
 import type { ChatConversation } from "./chatTypes";
@@ -64,7 +65,8 @@ interface ChatSidebarProps {
     | "chapters"
     | "roadmaps"
     | "scheduled"
-    | "archived";
+    | "archived"
+    | "feedback";
   onSelectView?: (
     view:
       | "chat"
@@ -77,6 +79,7 @@ interface ChatSidebarProps {
       | "roadmaps"
       | "scheduled"
       | "archived"
+      | "feedback"
   ) => void;
 }
 
@@ -601,7 +604,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             aria-expanded={accountMenuOpen}
             aria-label={`Account menu for ${accountLabel}`}
             className={`flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 py-1.5 text-left transition-colors border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
-              activeView === "archived" ? "bg-neutral-100/80" : "hover:bg-neutral-100/80"
+              activeView === "archived" || activeView === "feedback" ? "bg-neutral-100/80" : "hover:bg-neutral-100/80"
             }`}
           >
             <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-neutral-200 text-[11px] font-semibold text-neutral-800">
@@ -652,6 +655,18 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                   {archivedCount}
                 </span>
               )}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setAccountMenuOpen(false);
+                onSelectView?.("feedback");
+              }}
+              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left font-medium text-neutral-700 transition-colors border-0 hover:bg-neutral-50 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer"
+            >
+              <MessageSquareQuote size={15} strokeWidth={1.8} className="shrink-0 text-neutral-500" />
+              <span className="flex-1">Feedback</span>
             </button>
           </div>
         )}

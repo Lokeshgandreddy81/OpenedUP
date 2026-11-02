@@ -279,6 +279,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
     | "roadmaps"
     | "scheduled"
     | "archived"
+    | "feedback"
   >(() => {
     if (typeof window !== "undefined") {
       if (window.location.search.includes("tab=plugins")) return "plugins";

@@ -25,6 +25,7 @@ export const ChatPageContent: React.FC<ChatPageProps> = ({ chapters = [] }) => {
     "roadmaps",
     "scheduled",
     "archived",
+    "feedback",
   ];
   const initialView = validViews.includes(viewParam || "")
     ? (viewParam as ChatWorkspaceView)
@@ -48,6 +49,7 @@ export const ChatPageContent: React.FC<ChatPageProps> = ({ chapters = [] }) => {
       | "roadmaps"
       | "scheduled"
       | "archived"
+      | "feedback"
   ) => {
     // Keep views inside ChatWindow
   };

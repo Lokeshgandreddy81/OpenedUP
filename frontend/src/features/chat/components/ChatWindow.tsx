@@ -92,7 +92,8 @@ export interface ChatWindowProps {
     | "chapters"
     | "roadmaps"
     | "scheduled"
-    | "archived";
+    | "archived"
+    | "feedback";
   onViewChange?: (
     view:
       | "chat"
@@ -105,6 +106,7 @@ export interface ChatWindowProps {
       | "roadmaps"
       | "scheduled"
       | "archived"
+      | "feedback"
   ) => void;
   onOpenScheduledTasks?: () => void;
 }
@@ -134,6 +136,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     | "roadmaps"
     | "scheduled"
     | "archived"
+    | "feedback"
   >(initialView);
   const viewHistoryRef = useRef<ChatWorkspaceView[]>([]);
   const [customizeInitialCategory, setCustomizeInitialCategory] =
