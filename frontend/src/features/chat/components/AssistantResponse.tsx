@@ -226,7 +226,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
 
   if (previewBlocks.length > 0) {
     return (
-      <div className="assistant-structured-answer-layout">
+      <div className="assistant-structured-answer">
         <div className="assistant-code-answer-prose">{proseBlocks}</div>
         <div className="assistant-code-answer-editor">{previewBlocks}</div>
       </div>

@@ -1183,27 +1183,29 @@ select:focus-visible,
 .assistant-markdown > :last-child {
   margin-bottom: 0;
 }
-.assistant-structured-answer-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  align-items: start;
-  gap: 1.25rem;
+.assistant-structured-answer {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.25rem;
   width: 100%;
 }
 .assistant-code-answer-prose,
 .assistant-code-answer-editor {
   min-width: 0;
+  width: 100%;
 }
 .assistant-code-answer-editor .assistant-code-block {
+  width: min(100%, 64rem);
   margin-top: 0;
+  margin-right: auto;
+  margin-left: auto;
 }
 .assistant-code-answer-editor .assistant-table-scroll {
+  width: min(100%, 64rem);
   max-height: min(70vh, 56rem);
-}
-@media (max-width: 900px) {
-  .assistant-structured-answer-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  margin-right: auto;
+  margin-left: auto;
 }
 .assistant-markdown p {
   max-width: 100%;
