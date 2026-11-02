@@ -18,27 +18,50 @@
 @keyframes new-chat-glow-breathe {
   0%,
   100% {
-    opacity: 0.72;
-    transform: translate(-50%, -50%) scale(0.98);
+    opacity: 0.68;
+    transform: translate(-50%, -50%) scale(0.97);
   }
   50% {
     opacity: 1;
-    transform: translate(-50%, -51%) scale(1.03);
+    transform: translate(-50%, -51%) scale(1.04);
+  }
+}
+
+@keyframes new-chat-accent-drift {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: translate(-50%, -50%) scale(0.94);
+  }
+  50% {
+    opacity: 0.9;
+    transform: translate(-46%, -53%) scale(1.08);
   }
 }
 
 .new-chat-ambient {
   background:
     radial-gradient(
-      ellipse at 50% 48%,
-      rgb(0 71 255 / 6%) 0%,
-      rgb(0 71 255 / 2.5%) 33%,
-      transparent 68%
+      ellipse at 50% 50%,
+      rgb(41 102 255 / 9%) 0%,
+      rgb(41 102 255 / 3%) 32%,
+      transparent 70%
     ),
-    radial-gradient(ellipse at 67% 58%, rgb(56 189 248 / 4%) 0%, transparent 52%),
-    radial-gradient(ellipse at 33% 42%, rgb(16 185 129 / 2.5%) 0%, transparent 48%);
-  filter: blur(24px);
-  animation: new-chat-glow-breathe 9s ease-in-out infinite;
+    radial-gradient(ellipse at 34% 54%, rgb(56 189 248 / 5%) 0%, transparent 46%),
+    radial-gradient(ellipse at 69% 45%, rgb(129 140 248 / 5%) 0%, transparent 48%);
+  filter: blur(30px);
+  animation: new-chat-glow-breathe 10s ease-in-out infinite;
+}
+
+.new-chat-ambient-accent {
+  background: radial-gradient(
+    ellipse,
+    rgb(56 189 248 / 8%) 0%,
+    rgb(129 140 248 / 4%) 38%,
+    transparent 72%
+  );
+  filter: blur(26px);
+  animation: new-chat-accent-drift 13s ease-in-out infinite;
 }
 
 @keyframes float-gentle {
@@ -72,6 +95,7 @@
 @media (prefers-reduced-motion: reduce) {
   .feature-rise,
   .new-chat-ambient,
+  .new-chat-ambient-accent,
   .animate-float-gentle,
   .animate-float-slow {
     animation: none;

@@ -1425,6 +1425,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
               >
                 <div className="new-chat-ambient absolute left-1/2 top-[44%] h-[30rem] w-[min(92vw,72rem)] -translate-x-1/2 -translate-y-1/2 rounded-full" />
+                <div className="new-chat-ambient-accent absolute left-[62%] top-[48%] h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full" />
               </div>
               <div className="relative z-10 flex w-full max-w-[1120px] flex-col items-center">
                 {/* Hero Heading */}
