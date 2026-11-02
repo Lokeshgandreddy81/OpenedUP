@@ -281,8 +281,6 @@ const AssistantCodeBlock = React.memo(function AssistantCodeBlock({
 }) {
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
-  const [wrapLongLines, setWrapLongLines] = useState(false);
-  const [showLineNumbers, setShowLineNumbers] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const requestedLanguage = language.trim().split(/\s+/, 1)[0]?.toLowerCase() ?? "";
   const prismLanguage = codeLanguageAliases[requestedLanguage] ?? requestedLanguage;
@@ -311,30 +309,11 @@ const AssistantCodeBlock = React.memo(function AssistantCodeBlock({
 
   return (
     <div
-      className={`assistant-code-block ${wrapLongLines ? "assistant-code-wrap" : ""} ${showLineNumbers ? "assistant-code-with-line-numbers" : ""}`}
+      className="assistant-code-block assistant-code-with-line-numbers"
     >
       <div className="assistant-code-toolbar">
         <span className="assistant-code-language">{requestedLanguage || "code"}</span>
         <div className="assistant-code-actions">
-          <button
-            type="button"
-            onClick={() => setWrapLongLines((current) => !current)}
-            aria-pressed={wrapLongLines}
-            className="assistant-code-toggle"
-            title={wrapLongLines ? "Keep long lines on one line" : "Wrap long lines"}
-          >
-            {wrapLongLines ? "No wrap" : "Wrap"}
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowLineNumbers((current) => !current)}
-            aria-pressed={showLineNumbers}
-            aria-label={showLineNumbers ? "Hide line numbers" : "Show line numbers"}
-            className="assistant-code-toggle"
-            title={showLineNumbers ? "Hide line numbers" : "Show line numbers"}
-          >
-            Numbers
-          </button>
           {!isStreaming && (
             <button
               type="button"
@@ -359,7 +338,7 @@ const AssistantCodeBlock = React.memo(function AssistantCodeBlock({
       </div>
       <pre
         tabIndex={0}
-        aria-label={`${requestedLanguage || "Code"} code. ${wrapLongLines ? "Long lines wrap." : "Scroll horizontally to read long lines."}`}
+        aria-label={`${requestedLanguage || "Code"} code with line numbers. Scroll horizontally to read long lines.`}
       >
         <code>
           {renderCodeLines(tokens).map((line, index) => {
@@ -372,11 +351,9 @@ const AssistantCodeBlock = React.memo(function AssistantCodeBlock({
                 key={lineNumber}
                 className={`assistant-code-line ${isReferenced ? `assistant-code-line-${lineReference?.kind}` : ""}`}
               >
-                {showLineNumbers && (
-                  <span className="assistant-code-line-number" aria-hidden="true">
-                    {lineNumber}
-                  </span>
-                )}
+                <span className="assistant-code-line-number" aria-hidden="true">
+                  {lineNumber}
+                </span>
                 <span className="assistant-code-line-content">
                   {line.length ? line : "\u00a0"}
                   {isReferenced && (

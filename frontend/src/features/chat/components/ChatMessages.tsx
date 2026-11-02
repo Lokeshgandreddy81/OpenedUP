@@ -133,9 +133,13 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
   const shouldFollowLatestRef = React.useRef(true);
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
   const [closedPreviewId, setClosedPreviewId] = useState<string | null>(null);
-  const latestStructuredMessage = [...messages]
+  const latestAssistantMessage = [...messages]
     .reverse()
-    .find((message) => message.role === "assistant" && /```|^\s*\|.+\|\s*$/m.test(message.content));
+    .find((message) => message.role === "assistant");
+  const latestStructuredMessage = latestAssistantMessage &&
+    /```|^\s*\|.+\|\s*$/m.test(latestAssistantMessage.content)
+      ? latestAssistantMessage
+      : null;
   const isPreviewOpen = Boolean(
     latestStructuredMessage && latestStructuredMessage.id !== closedPreviewId
   );
@@ -309,7 +313,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
         className={`absolute inset-y-0 left-0 overflow-y-auto px-5 sm:px-8 lg:px-10 pt-10 pb-8 md:pt-14 select-text flex flex-col justify-start no-native-scrollbar no-scrollbar ${isPreviewOpen ? "w-1/2 border-r border-neutral-200" : "right-0"}`}
       >
         <div
-          className={`w-full mx-auto flex flex-col gap-6 pb-10 flex-1 ${isPreviewOpen ? "max-w-[900px]" : "max-w-[1400px]"}`}
+          className="w-full max-w-[900px] mx-auto flex flex-col gap-6 pb-10 flex-1"
         >
           {messages.map((message, messageIndex) => {
             const date = conversationDate(message.timestamp);
@@ -573,13 +577,10 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                             <TosaraThinkingAnimation size="inline" color="#737373" />
                             <span
                               role="timer"
-                              aria-label={`${isRespondingOnThisResponse ? "Responding" : "Thinking"} for ${thinkingElapsedSeconds} seconds`}
+                              aria-label={`${thinkingLabel || "Thinking"} for ${thinkingElapsedSeconds} seconds`}
                               className="leading-none"
                             >
-                              {isRespondingOnThisResponse
-                                ? "Responding"
-                                : thinkingLabel || "Thinking"}{" "}
-                              · {thinkingElapsedSeconds}s
+                              {thinkingLabel || "Thinking"} · {thinkingElapsedSeconds}s
                             </span>
                           </div>
                         ) : isError ? (

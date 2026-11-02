@@ -431,40 +431,28 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   }, [isOpen, onClose, isSidebarOpen, activeView, handleSidebarBack]);
 
   // Handle + New chat
-  const handleNewChat = useCallback(async () => {
-    const ownerUserId = user?.uid ?? null;
+  const handleNewChat = useCallback(() => {
     setActiveView("chat");
     if (isTemporaryChat) {
       setTemporaryMessages([]);
     }
-    let newId = `chat-${Date.now()}`;
-    if (user) {
-      try {
-        const response = await authenticatedChatFetch(
-          "/api/conversations",
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ title: "New chat", model: selectedModel }),
-          },
-          user.uid
-        );
-        if (response.ok)
-          newId = ((await response.json()) as { conversation: { id: string } }).conversation.id;
-      } catch {
-        /* retain a local unsaved chat if the API is unavailable */
-      }
-    }
-    if (currentUserIdRef.current !== ownerUserId) return;
+    const newId = `chat-${Date.now()}`;
     const newChat: ChatConversation = {
       id: newId,
       title: "New chat",
       model: selectedModel,
       messages: [],
     };
-    setConversations((prev) => [newChat, ...prev]);
+    // Show the empty chat immediately. The conversation is persisted when its first message is sent.
+    setConversations((prev) => [
+      newChat,
+      ...prev.filter(
+        (conversation) =>
+          conversation.messages.length > 0 || !conversation.id.startsWith("chat-")
+      ),
+    ]);
     setActiveConversationId(newId);
-  }, [isTemporaryChat, user, selectedModel]);
+  }, [isTemporaryChat, selectedModel]);
 
   // Handle Pin conversation
   const handlePinConversation = useCallback(
@@ -652,14 +640,18 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         }
 
         let isNewConversation = false;
+        const existingTarget = conversations.find((conversation) => conversation.id === targetId);
+        const isEmptyLocalDraft = Boolean(
+          targetId?.startsWith("chat-") && existingTarget && existingTarget.messages.length === 0
+        );
         if (isTemporaryChat) {
           setTemporaryMessages((prev) => [...(priorMessagesOverride ?? prev), userMessage]);
           if (import.meta.env.DEV) {
             requestAnimationFrame(() => performance.mark("chat:user-message-rendered"));
           }
-        } else if (!targetId || !conversations.some((c) => c.id === targetId)) {
+        } else if (!targetId || !existingTarget || isEmptyLocalDraft) {
           isNewConversation = true;
-          const tempId = `chat-${Date.now()}`;
+          const tempId = isEmptyLocalDraft && targetId ? targetId : `chat-${Date.now()}`;
           targetId = tempId;
           const newConv: ChatConversation = {
             id: tempId,
@@ -1450,8 +1442,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
               >
-                <div className="new-chat-ambient absolute left-1/2 top-[44%] h-[30rem] w-[min(92vw,72rem)] -translate-x-1/2 -translate-y-1/2 rounded-full" />
-                <div className="new-chat-ambient-accent absolute left-[62%] top-[48%] h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full" />
+                <div className="new-chat-ambient absolute left-1/2 top-[48%] h-[34rem] w-[min(100vw,92rem)] -translate-x-1/2 -translate-y-1/2 rounded-full" />
+                <div className="new-chat-ambient-accent absolute left-1/2 top-[54%] h-[24rem] w-[min(74vw,58rem)] -translate-x-1/2 -translate-y-1/2 rounded-full" />
               </div>
               <div className="relative z-10 flex w-full max-w-[1120px] flex-col items-center">
                 {/* Hero Heading */}

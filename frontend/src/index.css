@@ -43,25 +43,25 @@
   background:
     radial-gradient(
       ellipse at 50% 50%,
-      rgb(41 102 255 / 17%) 0%,
-      rgb(41 102 255 / 6%) 32%,
-      transparent 70%
+      rgb(63 119 255 / 24%) 0%,
+      rgb(73 133 255 / 12%) 31%,
+      transparent 72%
     ),
-    radial-gradient(ellipse at 34% 54%, rgb(56 189 248 / 10%) 0%, transparent 46%),
-    radial-gradient(ellipse at 69% 45%, rgb(129 140 248 / 10%) 0%, transparent 48%);
-  filter: blur(30px);
-  animation: new-chat-glow-breathe 10s ease-in-out infinite;
+    radial-gradient(ellipse at 36% 54%, rgb(56 189 248 / 12%) 0%, transparent 48%),
+    radial-gradient(ellipse at 66% 46%, rgb(129 140 248 / 13%) 0%, transparent 50%);
+  filter: blur(34px);
+  animation: new-chat-glow-breathe 14s ease-in-out infinite;
 }
 
 .new-chat-ambient-accent {
   background: radial-gradient(
     ellipse,
-    rgb(56 189 248 / 14%) 0%,
-    rgb(129 140 248 / 7%) 38%,
+    rgb(56 189 248 / 16%) 0%,
+    rgb(129 140 248 / 9%) 42%,
     transparent 72%
   );
-  filter: blur(26px);
-  animation: new-chat-accent-drift 13s ease-in-out infinite;
+  filter: blur(32px);
+  animation: new-chat-accent-drift 17s ease-in-out infinite;
 }
 
 @keyframes float-gentle {
@@ -1320,7 +1320,6 @@ select:focus-visible,
   justify-content: flex-end;
   gap: 0.2rem;
 }
-.assistant-code-toggle,
 .assistant-code-expand {
   display: inline-flex;
   min-height: 2.25rem;
@@ -1341,13 +1340,10 @@ select:focus-visible,
     background-color 140ms ease,
     color 140ms ease;
 }
-.assistant-code-toggle:hover,
-.assistant-code-toggle[aria-pressed="true"],
 .assistant-code-expand:hover {
   background: #e5e5e5;
   color: #171717;
 }
-.assistant-code-toggle:focus-visible,
 .assistant-code-expand:focus-visible {
   outline: 2px solid #737373;
   outline-offset: 2px;
@@ -1444,10 +1440,6 @@ select:focus-visible,
   border-radius: 0.2rem;
   background: #f4e9e7;
   box-shadow: inset 2px 0 #b98178;
-}
-.assistant-code-wrap pre code {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 .assistant-code-expand {
   min-height: 2rem;
@@ -1635,11 +1627,15 @@ select:focus-visible,
   width: 100%;
   max-height: min(28rem, 60vh);
   overflow: auto;
+  scrollbar-width: none;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   margin: 0.9rem 0 1.25rem;
   border: 1px solid #e5e7eb;
   border-radius: 0.9rem;
+}
+.assistant-table-scroll::-webkit-scrollbar {
+  display: none;
 }
 .assistant-table-scroll table {
   width: max-content;
