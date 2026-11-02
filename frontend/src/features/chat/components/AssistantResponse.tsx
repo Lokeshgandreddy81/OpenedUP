@@ -56,7 +56,8 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
   }
 
   const lines = content.replace(/\r\n/g, "\n").split("\n");
-  const blocks: React.ReactNode[] = [];
+  const proseBlocks: React.ReactNode[] = [];
+  const previewBlocks: React.ReactNode[] = [];
   let precedingParagraph = "";
   let index = 0;
   while (index < lines.length) {
@@ -79,7 +80,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
       if (index < lines.length) index += 1;
       const lineReference = parseLineReference(precedingParagraph, code.length);
       precedingParagraph = "";
-      blocks.push(
+      previewBlocks.push(
         <AssistantCodeBlock
           key={`code-${startIndex}`}
           language={language}
@@ -101,7 +102,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
       }
       const [header, ...body] = tableRows;
       precedingParagraph = "";
-      blocks.push(
+      previewBlocks.push(
         <div
           key={`table-${index}`}
           className="assistant-table-scroll"
@@ -140,7 +141,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
     if (heading) {
       precedingParagraph = "";
       const Tag = heading[1]?.length === 1 ? "h2" : heading[1]?.length === 2 ? "h3" : "h4";
-      blocks.push(
+      proseBlocks.push(
         <Tag key={`heading-${index}`}>
           <InlineMarkdown text={heading[2] ?? ""} />
         </Tag>
@@ -151,7 +152,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
 
     if (/^\s*([-*_])(?:\s*\1){2,}\s*$/.test(line)) {
       precedingParagraph = "";
-      blocks.push(<hr key={`rule-${index}`} />);
+      proseBlocks.push(<hr key={`rule-${index}`} />);
       index += 1;
       continue;
     }
@@ -163,7 +164,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
         items.push((lines[index] ?? "").replace(/^\s*[-*+]\s+/, ""));
         index += 1;
       }
-      blocks.push(
+      proseBlocks.push(
         <ul key={`list-${index}`}>
           {items.map((item, itemIndex) => (
             <li key={itemIndex}>
@@ -182,7 +183,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
         items.push((lines[index] ?? "").replace(/^\s*\d+[.)]\s+/, ""));
         index += 1;
       }
-      blocks.push(
+      proseBlocks.push(
         <ol key={`ordered-${index}`}>
           {items.map((item, itemIndex) => (
             <li key={itemIndex}>
@@ -201,7 +202,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
         quote.push((lines[index] ?? "").slice(2));
         index += 1;
       }
-      blocks.push(
+      proseBlocks.push(
         <blockquote key={`quote-${index}`}>
           <InlineMarkdown text={quote.join("\n")} />
         </blockquote>
@@ -216,14 +217,23 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
       index += 1;
     }
     precedingParagraph = paragraph.join("\n");
-    blocks.push(
+    proseBlocks.push(
       <p key={`paragraph-${index}`}>
         <InlineMarkdown text={paragraph.join("\n")} />
       </p>
     );
   }
 
-  return <>{blocks}</>;
+  if (previewBlocks.length > 0) {
+    return (
+      <div className="assistant-structured-answer-layout">
+        <div className="assistant-code-answer-prose">{proseBlocks}</div>
+        <div className="assistant-code-answer-editor">{previewBlocks}</div>
+      </div>
+    );
+  }
+
+  return <>{proseBlocks}</>;
 }
 
 const codeLanguageAliases: Record<string, string> = {

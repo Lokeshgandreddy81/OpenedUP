@@ -298,7 +298,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
         aria-label="Chat messages"
         className="absolute inset-0 overflow-y-auto px-5 sm:px-8 lg:px-10 pt-10 pb-8 md:pt-14 select-text flex flex-col justify-start no-native-scrollbar no-scrollbar"
       >
-        <div className="w-full max-w-[800px] mx-auto flex flex-col gap-6 pb-10 flex-1">
+        <div className="w-full max-w-[1400px] mx-auto flex flex-col gap-6 pb-10 flex-1">
           {messages.map((message, messageIndex) => {
             const date = conversationDate(message.timestamp);
             const previousDate = conversationDate(messages[messageIndex - 1]?.timestamp);
@@ -545,7 +545,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                 {showDateDivider && date && <ConversationDateDivider date={date} />}
                 <div
                   data-message-id={message.id}
-                  className="group/assistant flex items-start w-full max-w-[800px]"
+                  className="group/assistant flex items-start w-full max-w-full"
                 >
                   <div className="min-w-0 flex-1">
                     {(isThinkingOnThisResponse ||

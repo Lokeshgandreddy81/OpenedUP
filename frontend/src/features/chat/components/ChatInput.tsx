@@ -166,6 +166,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     current: number;
     total: number;
     fileName: string;
+    phase?: "reading" | "extracting";
   } | null>(null);
   const [fileError, setFileError] = useState("");
   const [isFileDragActive, setIsFileDragActive] = useState(false);
@@ -513,9 +514,11 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       currentUserIdRef.current !== userId
     )
       return;
-    const removed = attachments.find((attachment) => attachment.id === fileId);
+    const removed = attachmentsRef.current.find((attachment) => attachment.id === fileId);
     if (removed) revokeChatAttachmentPreviewUrls([removed]);
-    setAttachments((current) => current.filter((attachment) => attachment.id !== fileId));
+    const remaining = attachmentsRef.current.filter((attachment) => attachment.id !== fileId);
+    attachmentsRef.current = remaining;
+    setAttachments(remaining);
   };
 
   const handleFilesSelected = async (files: FileList | null) => {
@@ -731,7 +734,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   role="status"
                 >
                   <LoaderCircle size={14} className="animate-spin" />
-                  Reading file {fileReadProgress?.current ?? 1} of {fileReadProgress?.total ?? 1}
+                  {fileReadProgress?.phase === "extracting" ? "Extracting PDF" : "Preparing file"}{" "}
+                  {fileReadProgress?.current ?? 1} of {fileReadProgress?.total ?? 1}
                   {fileReadProgress?.fileName ? " · " + fileReadProgress.fileName : "…"}
                 </div>
               )}
