@@ -547,150 +547,175 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       };
       let pendingStreamMessageId: string | null = null;
       let streamedAssistantMessage: ChatMessage | null = null;
-
-      const userMessage: ChatMessage = {
-        id: `msg-u-${Date.now()}`,
-        role: "user",
-        content: text,
-        timestamp: new Date().toISOString(),
-        ...(attachments.length > 0
-          ? {
-              attachments: attachments.map(
-                ({ id, name, size, type, previewUrl, base64Data, mimeType }) => ({
-                  id: id || `file-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-                  name,
-                  size,
-                  type,
-                  previewUrl:
-                    previewUrl ||
-                    (base64Data
-                      ? `data:${mimeType || type || "image/jpeg"};base64,${base64Data}`
-                      : undefined),
-                  base64Data,
-                  mimeType,
-                })
-              ),
-            }
-          : {}),
-      };
-
       let targetId = activeConversationId;
-      if (isTemporaryChat) {
-        setTemporaryMessages((prev) => [...(priorMessagesOverride ?? prev), userMessage]);
-      } else if (!targetId || !conversations.some((c) => c.id === targetId)) {
-        targetId = `chat-${Date.now()}`;
-        if (user) {
+
+      try {
+        const userMessage: ChatMessage = {
+          id: `msg-u-${Date.now()}`,
+          role: "user",
+          content: text,
+          timestamp: new Date().toISOString(),
+          ...(attachments.length > 0
+            ? {
+                attachments: attachments.map(
+                  ({ id, name, size, type, previewUrl, base64Data, mimeType }) => ({
+                    id: id || `file-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+                    name,
+                    size,
+                    type,
+                    previewUrl:
+                      previewUrl ||
+                      (base64Data
+                        ? `data:${mimeType || type || "image/jpeg"};base64,${base64Data}`
+                        : undefined),
+                    base64Data,
+                    mimeType,
+                  })
+                ),
+              }
+            : {}),
+        };
+
+        if (isTemporaryChat) {
+          setTemporaryMessages((prev) => [...(priorMessagesOverride ?? prev), userMessage]);
+        } else if (!targetId || !conversations.some((c) => c.id === targetId)) {
+          const tempId = `chat-${Date.now()}`;
+          targetId = tempId;
+          const newConv: ChatConversation = {
+            id: tempId,
+            title: text.slice(0, 24) + (text.length > 24 ? "..." : ""),
+            model,
+            messages: [...(priorMessagesOverride ?? []), userMessage],
+          };
+          // Optimistic update: make user message and thinking state immediately visible on screen (<16ms)
+          setConversations((prev) => [newConv, ...prev.filter((c) => c.id !== tempId)]);
+          setActiveConversationId(tempId);
+
+          if (user) {
+            let createdRealId: string | null = null;
+            try {
+              const created = await authenticatedChatFetch(
+                "/api/conversations",
+                {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ title: text.slice(0, 200) || "New chat", model }),
+                  signal: controller.signal,
+                },
+                user.uid
+              );
+              if (created.ok) {
+                const data = (await created.json()) as { conversation: { id: string } };
+                createdRealId = data.conversation.id;
+              } else {
+                throw new Error("Failed to create conversation.");
+              }
+            } catch {
+              if (stoppedForIdentityChange()) return;
+              // Roll back optimistic conversation to avoid ghost chats or stuck spinners.
+              // The finally block will always clear activeRequestControllerRef and timeouts.
+              setConversations((prev) => prev.filter((c) => c.id !== tempId));
+              setActiveConversationId((prev) => (prev === tempId ? "" : prev));
+              setIsThinking(false);
+              setArtifactDraftPrompt(text);
+              return;
+            }
+
+            if (stoppedForIdentityChange()) return;
+
+            if (createdRealId) {
+              const realId = createdRealId;
+              targetId = realId;
+              // Swap temporary client ID to real server ID without losing messages or stream state
+              setConversations((prev) =>
+                prev.map((c) => (c.id === tempId ? { ...c, id: realId } : c))
+              );
+              setActiveConversationId((prev) => (prev === tempId ? realId : prev));
+            }
+          }
+        } else {
+          setConversations((prev) =>
+            prev.map((conv) => {
+              if (conv.id === targetId) {
+                const baseMessages = priorMessagesOverride ?? conv.messages;
+                const isFirst = baseMessages.length === 0;
+                return {
+                  ...conv,
+                  model,
+                  title: isFirst ? text.slice(0, 24) + (text.length > 24 ? "..." : "") : conv.title,
+                  messages: [...baseMessages, userMessage],
+                };
+              }
+              return conv;
+            })
+          );
+        }
+        if (user && !isTemporaryChat && !targetId.startsWith("chat-")) {
           try {
-            const created = await authenticatedChatFetch(
-              "/api/conversations",
+            if (!activeConversation || activeConversation.messages.length === 0)
+              await authenticatedChatFetch(
+                `/api/conversations/${encodeURIComponent(targetId)}`,
+                {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ title: text.slice(0, 200) || "New chat" }),
+                  signal: controller.signal,
+                },
+                user.uid
+              );
+            const savedUserMsgResponse = await authenticatedChatFetch(
+              `/api/conversations/${encodeURIComponent(targetId)}/messages`,
               {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ title: text.slice(0, 200) || "New chat", model }),
-                signal: controller.signal,
-              },
-              user.uid
-            );
-            if (created.ok)
-              targetId = ((await created.json()) as { conversation: { id: string } }).conversation
-                .id;
-          } catch {
-            /* the response can still be shown as a local chat */
-          }
-        }
-        if (stoppedForIdentityChange()) return;
-        const newConv: ChatConversation = {
-          id: targetId,
-          title: text.slice(0, 24) + (text.length > 24 ? "..." : ""),
-          model,
-          messages: [...(priorMessagesOverride ?? []), userMessage],
-        };
-        setConversations((prev) => [newConv, ...prev]);
-        setActiveConversationId(targetId);
-      } else {
-        setConversations((prev) =>
-          prev.map((conv) => {
-            if (conv.id === targetId) {
-              const baseMessages = priorMessagesOverride ?? conv.messages;
-              const isFirst = baseMessages.length === 0;
-              return {
-                ...conv,
-                model,
-                title: isFirst ? text.slice(0, 24) + (text.length > 24 ? "..." : "") : conv.title,
-                messages: [...baseMessages, userMessage],
-              };
-            }
-            return conv;
-          })
-        );
-      }
-      if (user && !isTemporaryChat && !targetId.startsWith("chat-")) {
-        try {
-          if (!activeConversation || activeConversation.messages.length === 0)
-            await authenticatedChatFetch(
-              `/api/conversations/${encodeURIComponent(targetId)}`,
-              {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ title: text.slice(0, 200) || "New chat" }),
-                signal: controller.signal,
-              },
-              user.uid
-            );
-          const savedUserMsgResponse = await authenticatedChatFetch(
-            `/api/conversations/${encodeURIComponent(targetId)}/messages`,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                role: "user",
-                content: text,
-                ...(userMessage.attachments?.length
-                  ? {
-                      metadata: {
-                        attachments: userMessage.attachments.map(({ name, size, type }) => ({
-                          name,
-                          size,
-                          type,
-                        })),
-                      },
-                    }
-                  : {}),
-              }),
-              signal: controller.signal,
-            },
-            user.uid
-          );
-          if (stoppedForIdentityChange()) return;
-          if (savedUserMsgResponse.ok) {
-            const savedData = (await savedUserMsgResponse.json()) as {
-              message?: { id?: string };
-            };
-            if (stoppedForIdentityChange()) return;
-            const savedId = savedData.message?.id;
-            if (savedId) {
-              const clientId = userMessage.id;
-              userMessage.id = savedId;
-              setConversations((prev) =>
-                prev.map((conv) =>
-                  conv.id === targetId
+                body: JSON.stringify({
+                  role: "user",
+                  content: text,
+                  ...(userMessage.attachments?.length
                     ? {
-                        ...conv,
-                        messages: conv.messages.map((m) =>
-                          m.id === clientId ? { ...m, id: savedId } : m
-                        ),
+                        metadata: {
+                          attachments: userMessage.attachments.map(({ name, size, type }) => ({
+                            name,
+                            size,
+                            type,
+                          })),
+                        },
                       }
-                    : conv
-                )
-              );
+                    : {}),
+                }),
+                signal: controller.signal,
+              },
+              user.uid
+            );
+            if (stoppedForIdentityChange()) return;
+            if (savedUserMsgResponse.ok) {
+              const savedData = (await savedUserMsgResponse.json()) as {
+                message?: { id?: string };
+              };
+              if (stoppedForIdentityChange()) return;
+              const savedId = savedData.message?.id;
+              if (savedId) {
+                const clientId = userMessage.id;
+                userMessage.id = savedId;
+                setConversations((prev) =>
+                  prev.map((conv) =>
+                    conv.id === targetId
+                      ? {
+                          ...conv,
+                          messages: conv.messages.map((m) =>
+                            m.id === clientId ? { ...m, id: savedId } : m
+                          ),
+                        }
+                      : conv
+                  )
+                );
+              }
             }
+          } catch {
+            /* continue the live response; the server may be temporarily unavailable */
           }
-        } catch {
-          /* continue the live response; the server may be temporarily unavailable */
         }
-      }
 
-      try {
         const priorMessages =
           priorMessagesOverride ??
           (isTemporaryChat ? temporaryMessages : activeConversation?.messages || []);
