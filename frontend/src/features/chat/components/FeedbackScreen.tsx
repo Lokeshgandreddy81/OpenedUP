@@ -16,11 +16,16 @@ import {
   Inbox,
   ShieldCheck,
   Mail,
+  CheckCheck,
+  Link,
+  MessageSquare,
+  RotateCcw,
 } from "lucide-react";
 import type {
   FeedbackCategory,
   FeedbackItem,
   FeedbackSentiment,
+  FeedbackStatus,
   FeedbackSubmissionRequest,
 } from "@charan-interiors/contracts";
 import { useChatAuth } from "../../../app/auth/useChatAuth";
@@ -29,6 +34,7 @@ import {
   submitFeedbackApi,
   addFeedbackCommentApi,
   toggleFeedbackLikeApi,
+  updateFeedbackStatusApi,
   deleteFeedbackApi,
 } from "../services/feedbackApi";
 
@@ -119,8 +125,9 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
   // Active dropdown menu for Linear-style card
   const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copiedLinkId, setCopiedLinkId] = useState<string | null>(null);
 
-  const menuRef = useRef<HTMLDivElement | null>(null);
+  const replyInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   // Sync user email when auth loads
   useEffect(() => {
@@ -150,7 +157,8 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
   // Close context menu on outside click
   useEffect(() => {
     const handleOutsideClick = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+      const target = e.target as HTMLElement | null;
+      if (!target?.closest("[data-feedback-menu-container]")) {
         setActiveMenuId(null);
       }
     };
@@ -166,6 +174,36 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
     setSelectedTags((prev) =>
       prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
     );
+  };
+
+  const handleToggleStatus = async (id: string, currentStatus: FeedbackStatus) => {
+    const nextStatus: FeedbackStatus = currentStatus === "resolved" ? "under_discussion" : "resolved";
+    try {
+      await updateFeedbackStatusApi(id, nextStatus);
+      setFeedbacks((prev) =>
+        prev.map((f) => (f.id === id ? { ...f, status: nextStatus } : f))
+      );
+      setActiveMenuId(null);
+    } catch (err) {
+      console.warn("Failed to toggle status:", err);
+    }
+  };
+
+  const handleGetLink = (id: string) => {
+    if (typeof window !== "undefined" && typeof navigator !== "undefined" && navigator.clipboard) {
+      const link = `${window.location.origin}${window.location.pathname}?tab=feedback&id=${id}`;
+      navigator.clipboard.writeText(link).catch(() => {});
+      setCopiedLinkId(id);
+      setTimeout(() => setCopiedLinkId(null), 2000);
+    }
+    setActiveMenuId(null);
+  };
+
+  const handleFocusReply = (id: string) => {
+    setActiveMenuId(null);
+    setTimeout(() => {
+      replyInputRefs.current[id]?.focus();
+    }, 50);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -701,7 +739,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
                         </span>
 
                         {/* Three Dots Context Button (Linear style) */}
-                        <div className="relative">
+                        <div className="relative" data-feedback-menu-container>
                           <button
                             type="button"
                             onClick={() =>
@@ -716,10 +754,48 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
                           {/* Linear-style Popover Menu (Matching screenshot) */}
                           {isMenuOpen && (
                             <div
-                              ref={menuRef}
                               role="menu"
-                              className="absolute right-0 top-full mt-1.5 z-30 w-44 overflow-hidden rounded-xl border border-neutral-200/90 bg-white p-1 text-[12px] text-neutral-700 shadow-xl ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-100"
+                              className="absolute right-0 top-full mt-1.5 z-30 w-48 overflow-hidden rounded-xl border border-neutral-200/90 bg-white p-1 text-[12px] text-neutral-700 shadow-xl ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-100"
                             >
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => handleFocusReply(item.id)}
+                                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-neutral-700 transition hover:bg-neutral-50 hover:text-neutral-950 border-0 cursor-pointer"
+                              >
+                                <MessageSquare size={13.5} className="text-neutral-400" />
+                                <span>Post an update...</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => handleToggleStatus(item.id, item.status)}
+                                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-neutral-700 transition hover:bg-neutral-50 hover:text-neutral-950 border-0 cursor-pointer"
+                              >
+                                {item.status === "resolved" ? (
+                                  <>
+                                    <RotateCcw size={13.5} className="text-amber-500" />
+                                    <span>Reopen discussion</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <CheckCheck size={13.5} className="text-emerald-500" />
+                                    <span>Resolve comment</span>
+                                  </>
+                                )}
+                              </button>
+
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => handleGetLink(item.id)}
+                                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-neutral-700 transition hover:bg-neutral-50 hover:text-neutral-950 border-0 cursor-pointer"
+                              >
+                                <Link size={13.5} className="text-neutral-400" />
+                                <span>{copiedLinkId === item.id ? "Link copied!" : "Get link"}</span>
+                              </button>
+
                               <button
                                 type="button"
                                 role="menuitem"
@@ -828,6 +904,9 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
                       {/* Reply Input Bar (Matching 'Write a reply...' in Linear screenshot) */}
                       <div className="mt-3.5 flex items-center gap-2">
                         <input
+                          ref={(el) => {
+                            replyInputRefs.current[item.id] = el;
+                          }}
                           type="text"
                           value={replyTextMap[item.id] || ""}
                           onChange={(e) =>

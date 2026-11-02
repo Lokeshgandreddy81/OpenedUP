@@ -96,6 +96,16 @@ test("Feedback API supports submission, listing, discussion replies, and reactio
     assert.equal(likeRes.status, 200);
     const likeData = (await likeRes.json()) as { likesCount: number };
     assert.equal(likeData.likesCount, 1);
+
+    // 6. Update status (resolve note)
+    const statusRes = await fetch(`${baseUrl}/api/feedback/${feedbackId}/status`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: "resolved" }),
+    });
+    assert.equal(statusRes.status, 200);
+    const statusData = (await statusRes.json()) as { status: string };
+    assert.equal(statusData.status, "resolved");
   } finally {
     await new Promise<void>((resolve, reject) =>
       server.close((err) => (err ? reject(err) : resolve()))

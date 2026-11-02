@@ -147,6 +147,14 @@ export class FeedbackRepository {
     return Number(row?.likes_count ?? 1);
   }
 
+  async updateStatus(id: string, status: FeedbackStatus): Promise<FeedbackStatus> {
+    const now = Date.now();
+    await this.db
+      .prepare(`UPDATE user_feedbacks SET status = ?, updated_at = ? WHERE id = ?`)
+      .run(status, now, id);
+    return status;
+  }
+
   async delete(feedbackId: string, userId: string): Promise<boolean> {
     const result = await this.db
       .prepare(

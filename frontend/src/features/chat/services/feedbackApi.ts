@@ -1,6 +1,7 @@
 import type {
   FeedbackComment,
   FeedbackItem,
+  FeedbackStatus,
   FeedbackSubmissionRequest,
 } from "@charan-interiors/contracts";
 
@@ -157,4 +158,32 @@ export async function deleteFeedbackApi(feedbackId: string): Promise<void> {
 
   const filtered = getLocalFeedback().filter((f) => f.id !== feedbackId);
   saveLocalFeedback(filtered);
+}
+
+export async function updateFeedbackStatusApi(
+  feedbackId: string,
+  status: FeedbackStatus
+): Promise<FeedbackStatus> {
+  const res = await fetch(`/api/feedback/${feedbackId}/status`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({ status }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Failed to update status (${res.status})`);
+  }
+
+  const current = getLocalFeedback();
+  const target = current.find((f) => f.id === feedbackId);
+  if (target) {
+    target.status = status;
+    target.updatedAt = Date.now();
+    saveLocalFeedback(current);
+  }
+
+  return status;
 }

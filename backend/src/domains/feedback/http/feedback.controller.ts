@@ -1,5 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
-import { FeedbackSubmissionRequestSchema } from "@charan-interiors/contracts";
+import { FeedbackSubmissionRequestSchema, type FeedbackStatus } from "@charan-interiors/contracts";
 import { FeedbackRepository } from "../repositories/feedbackRepository.js";
 import { FeedbackNotificationService } from "../application/feedbackNotification.service.js";
 import { logger } from "../../../platform/observability/logger.js";
@@ -105,6 +105,26 @@ export async function toggleFeedbackLike(
 
     const likesCount = await repository.toggleLike(id);
     res.json({ likesCount });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function updateFeedbackStatus(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { id } = req.params;
+    const { status } = req.body as { status?: FeedbackStatus };
+    if (!id || !status) {
+      res.status(400).json({ error: "Feedback ID and status are required", requestId: req.id });
+      return;
+    }
+
+    const updated = await repository.updateStatus(id, status);
+    res.json({ status: updated });
   } catch (error) {
     next(error);
   }
