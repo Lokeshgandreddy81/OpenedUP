@@ -25,13 +25,19 @@ const MAX_CACHE_ENTRIES = 1000;
 const MAX_CACHE_TTL_MS = 60_000; // 60 seconds
 
 const tokenVerificationCache = new Map<string, CachedPrincipal>();
+const inFlightVerifications = new Map<string, Promise<Principal>>();
 
 export function clearTokenVerificationCache(): void {
   tokenVerificationCache.clear();
+  inFlightVerifications.clear();
 }
 
 export function getTokenVerificationCacheSize(): number {
   return tokenVerificationCache.size;
+}
+
+export function getInFlightVerificationsCount(): number {
+  return inFlightVerifications.size;
 }
 
 function parseTokenExpirySeconds(token: string): number | null {
@@ -91,78 +97,95 @@ export async function verifySupabaseAccessToken(
     throw new InvalidSupabaseAccessTokenError();
   }
 
-  const config = resolveSupabaseConfig();
-  const url = dependencies.url ?? config.url;
-  const publishableKey = dependencies.publishableKey ?? config.publishableKey;
-  if (!url || !publishableKey) {
-    throw new SupabaseAuthUnavailableError("Supabase URL and publishable key are not configured.");
+  // Deduplicate in-flight concurrent verification requests for the same token hash
+  const existingPending = inFlightVerifications.get(tokenHash);
+  if (existingPending) {
+    return existingPending;
   }
 
-  let response: globalThis.Response;
-  try {
-    response = await (dependencies.fetcher ?? fetch)(`${url}/auth/v1/user`, {
-      headers: {
-        apikey: publishableKey,
-        Authorization: `Bearer ${token}`,
-      },
-      signal: AbortSignal.timeout(5000),
-    });
-  } catch {
-    throw new SupabaseAuthUnavailableError();
-  }
+  const performVerification = async (): Promise<Principal> => {
+    try {
+      const config = resolveSupabaseConfig();
+      const url = dependencies.url ?? config.url;
+      const publishableKey = dependencies.publishableKey ?? config.publishableKey;
+      if (!url || !publishableKey) {
+        throw new SupabaseAuthUnavailableError("Supabase URL and publishable key are not configured.");
+      }
 
-  if (response.status === 401 || response.status === 403) {
-    throw new InvalidSupabaseAccessTokenError();
-  }
-  if (!response.ok) throw new SupabaseAuthUnavailableError();
+      let response: globalThis.Response;
+      try {
+        response = await (dependencies.fetcher ?? fetch)(`${url}/auth/v1/user`, {
+          headers: {
+            apikey: publishableKey,
+            Authorization: `Bearer ${token}`,
+          },
+          signal: AbortSignal.timeout(5000),
+        });
+      } catch {
+        throw new SupabaseAuthUnavailableError();
+      }
 
-  let user: SupabaseUser;
-  try {
-    user = (await response.json()) as SupabaseUser;
-  } catch {
-    throw new SupabaseAuthUnavailableError("Supabase Auth returned an invalid response.");
-  }
+      if (response.status === 401 || response.status === 403) {
+        throw new InvalidSupabaseAccessTokenError();
+      }
+      if (!response.ok) throw new SupabaseAuthUnavailableError();
 
-  if (
-    typeof user.id !== "string" ||
-    !user.id ||
-    user.id.length > 128 ||
-    typeof user.email_confirmed_at !== "string" ||
-    !user.email_confirmed_at
-  ) {
-    throw new InvalidSupabaseAccessTokenError();
-  }
+      let user: SupabaseUser;
+      try {
+        user = (await response.json()) as SupabaseUser;
+      } catch {
+        throw new SupabaseAuthUnavailableError("Supabase Auth returned an invalid response.");
+      }
 
-  const appMetadata =
-    user.app_metadata && typeof user.app_metadata === "object"
-      ? (user.app_metadata as Record<string, unknown>)
-      : {};
-  const orgId = appMetadata["orgId"] ?? appMetadata["org_id"];
+      if (
+        typeof user.id !== "string" ||
+        !user.id ||
+        user.id.length > 128 ||
+        typeof user.email_confirmed_at !== "string" ||
+        !user.email_confirmed_at
+      ) {
+        throw new InvalidSupabaseAccessTokenError();
+      }
 
-  const principal: Principal = {
-    uid: user.id,
-    ...(typeof user.email === "string" ? { email: user.email } : {}),
-    ...(appMetadata["role"] === "admin" || appMetadata["role"] === "user"
-      ? { role: appMetadata["role"] }
-      : {}),
-    ...(typeof orgId === "string" && orgId.length <= 128 ? { orgId } : {}),
+      const appMetadata =
+        user.app_metadata && typeof user.app_metadata === "object"
+          ? (user.app_metadata as Record<string, unknown>)
+          : {};
+      const orgId = appMetadata["orgId"] ?? appMetadata["org_id"];
+
+      const principal: Principal = {
+        uid: user.id,
+        ...(typeof user.email === "string" ? { email: user.email } : {}),
+        ...(appMetadata["role"] === "admin" || appMetadata["role"] === "user"
+          ? { role: appMetadata["role"] }
+          : {}),
+        ...(typeof orgId === "string" && orgId.length <= 128 ? { orgId } : {}),
+      };
+
+      const completedNow = Date.now();
+      let ttlMs = MAX_CACHE_TTL_MS;
+      if (expSeconds !== null) {
+        const msUntilExp = expSeconds * 1000 - completedNow;
+        ttlMs = Math.min(MAX_CACHE_TTL_MS, Math.max(0, msUntilExp));
+      }
+
+      if (ttlMs > 0) {
+        if (tokenVerificationCache.size >= MAX_CACHE_ENTRIES) {
+          const oldestKey = tokenVerificationCache.keys().next().value;
+          if (oldestKey) tokenVerificationCache.delete(oldestKey);
+        }
+        tokenVerificationCache.set(tokenHash, { principal, expiresAt: completedNow + ttlMs });
+      }
+
+      return principal;
+    } finally {
+      inFlightVerifications.delete(tokenHash);
+    }
   };
 
-  let ttlMs = MAX_CACHE_TTL_MS;
-  if (expSeconds !== null) {
-    const msUntilExp = expSeconds * 1000 - now;
-    ttlMs = Math.min(MAX_CACHE_TTL_MS, Math.max(0, msUntilExp));
-  }
-
-  if (ttlMs > 0) {
-    if (tokenVerificationCache.size >= MAX_CACHE_ENTRIES) {
-      const oldestKey = tokenVerificationCache.keys().next().value;
-      if (oldestKey) tokenVerificationCache.delete(oldestKey);
-    }
-    tokenVerificationCache.set(tokenHash, { principal, expiresAt: now + ttlMs });
-  }
-
-  return principal;
+  const verificationPromise = performVerification();
+  inFlightVerifications.set(tokenHash, verificationPromise);
+  return verificationPromise;
 }
 
 function authorizationToken(req: Request): string {

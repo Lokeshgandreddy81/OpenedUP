@@ -171,3 +171,40 @@ test("cache expiry is respected and refetches after expiry", async () => {
   // Stale entry removed
   assert.equal(getTokenVerificationCacheSize(), 0);
 });
+
+test("5 parallel calls on a cold cache cause exactly 1 remote fetch", async () => {
+  let fetchCount = 0;
+  const mockFetcher: FetcherType = async () => {
+    fetchCount += 1;
+    // Simulate slight remote latency so parallel calls arrive while in-flight
+    await new Promise((r) => setTimeout(r, 25));
+    return new Response(
+      JSON.stringify({
+        id: "usr-parallel",
+        email: "parallel@example.com",
+        email_confirmed_at: "2026-01-01T00:00:00Z",
+        app_metadata: { role: "user" },
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    );
+  };
+
+  const token = makeJwt({ sub: "usr-parallel", exp: Math.floor(Date.now() / 1000) + 3600 });
+
+  // Fire 5 requests concurrently on a completely cold cache
+  const results = await Promise.all([
+    verifySupabaseAccessToken(token, { url: fakeUrl, publishableKey: fakeKey, fetcher: mockFetcher }),
+    verifySupabaseAccessToken(token, { url: fakeUrl, publishableKey: fakeKey, fetcher: mockFetcher }),
+    verifySupabaseAccessToken(token, { url: fakeUrl, publishableKey: fakeKey, fetcher: mockFetcher }),
+    verifySupabaseAccessToken(token, { url: fakeUrl, publishableKey: fakeKey, fetcher: mockFetcher }),
+    verifySupabaseAccessToken(token, { url: fakeUrl, publishableKey: fakeKey, fetcher: mockFetcher }),
+  ]);
+
+  // All 5 callers get the exact same verified principal
+  assert.equal(fetchCount, 1);
+  for (const principal of results) {
+    assert.equal(principal.uid, "usr-parallel");
+    assert.equal(principal.email, "parallel@example.com");
+  }
+  assert.equal(getTokenVerificationCacheSize(), 1);
+});
