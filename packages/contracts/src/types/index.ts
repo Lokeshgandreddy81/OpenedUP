@@ -298,9 +298,11 @@ export interface ParsedPdfResult {
 export type FeedbackCategory = "idea" | "bug" | "speed" | "general";
 export type FeedbackSentiment = "love" | "good" | "neutral" | "bad";
 export type FeedbackStatus = "received" | "under_discussion" | "in_review" | "planned" | "resolved";
+export type FeedbackVisibility = "public" | "private";
 
 export interface FeedbackSubmissionRequest {
   category: FeedbackCategory;
+  visibility?: FeedbackVisibility | undefined;
   title: string;
   message: string;
   sentiment?: FeedbackSentiment | undefined;
@@ -324,6 +326,7 @@ export interface FeedbackItem {
   userEmail?: string | undefined;
   userName?: string | undefined;
   category: FeedbackCategory;
+  visibility: FeedbackVisibility;
   sentiment?: FeedbackSentiment | undefined;
   title: string;
   message: string;

@@ -1,17 +1,45 @@
 import type { Request, Response, NextFunction } from "express";
+import { randomUUID } from "node:crypto";
 import { FeedbackSubmissionRequestSchema, type FeedbackStatus } from "@charan-interiors/contracts";
 import { FeedbackRepository } from "../repositories/feedbackRepository.js";
 import { FeedbackNotificationService } from "../application/feedbackNotification.service.js";
 import { logger } from "../../../platform/observability/logger.js";
+import { getRequestIdentity } from "../../../platform/auth/identity.js";
 
 const repository = new FeedbackRepository();
 const notificationService = new FeedbackNotificationService();
 
-function getUserId(req: Request): string {
-  return req.principal?.uid || "default";
+function getFeedbackIdentity(req: Request): { userId?: string; isAdmin: boolean } {
+  if (!req.principal?.uid && process.env["NODE_ENV"] === "production") {
+    return { isAdmin: false };
+  }
+  const identity = getRequestIdentity(req);
+  return { userId: identity.userId, isAdmin: identity.role === "admin" };
 }
 
-export async function submitFeedback(req: Request, res: Response, next: NextFunction): Promise<void> {
+async function getAccessibleFeedback(
+  id: string,
+  userId: string | undefined,
+  isAdmin: boolean,
+  res: Response,
+  requestId: string | undefined
+) {
+  const feedback = await repository.getById(id);
+  if (
+    !feedback ||
+    (feedback.visibility === "private" && (!userId || feedback.userId !== userId) && !isAdmin)
+  ) {
+    res.status(404).json({ error: "Feedback not found.", requestId });
+    return null;
+  }
+  return feedback;
+}
+
+export async function submitFeedback(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
   try {
     const parseResult = FeedbackSubmissionRequestSchema.safeParse(req.body);
     if (!parseResult.success) {
@@ -23,17 +51,27 @@ export async function submitFeedback(req: Request, res: Response, next: NextFunc
       return;
     }
 
-    const userId = getUserId(req);
-    const feedback = await repository.create(userId, parseResult.data);
+    const identity = getFeedbackIdentity(req);
+    const visibility = parseResult.data.visibility ?? "private";
+    if (!identity.userId && visibility === "private") {
+      res.status(401).json({ error: "Sign in to submit private feedback.", requestId: req.id });
+      return;
+    }
+    const feedback = await repository.create(
+      identity.userId ?? `anonymous-public-${randomUUID()}`,
+      parseResult.data
+    );
 
-    // Asynchronously dispatch founder email notification (won't block HTTP response)
-    void notificationService.notifyFounders(feedback).catch((err) => {
-      logger.warn({ err, feedbackId: feedback.id }, "Failed background founder notification");
+    // Return the actual provider result. The feedback remains saved if delivery is unavailable.
+    const notification = await notificationService.notifyFounders(feedback).catch((err) => {
+      logger.error({ err, feedbackId: feedback.id }, "Failed founder feedback notification");
+      return { accepted: false, method: "failed" as const };
     });
 
     res.status(201).json({
       feedback,
       targetEmailConfigured: notificationService.getDestinationEmail(),
+      notification,
     });
   } catch (error) {
     next(error);
@@ -42,8 +80,8 @@ export async function submitFeedback(req: Request, res: Response, next: NextFunc
 
 export async function listFeedback(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const userId = getUserId(req);
-    const feedbacks = await repository.list(userId);
+    const identity = getFeedbackIdentity(req);
+    const feedbacks = await repository.list(identity.userId, identity.isAdmin);
     res.json({
       feedbacks,
       targetEmailConfigured: notificationService.getDestinationEmail(),
@@ -64,6 +102,8 @@ export async function addFeedbackComment(
       res.status(400).json({ error: "Feedback ID is required", requestId: req.id });
       return;
     }
+    const identity = getFeedbackIdentity(req);
+    if (!(await getAccessibleFeedback(id, identity.userId, identity.isAdmin, res, req.id))) return;
 
     const { content, authorName, authorEmail } = req.body as {
       content?: string;
@@ -76,11 +116,13 @@ export async function addFeedbackComment(
       return;
     }
 
-    const name = (authorName && typeof authorName === "string" ? authorName : "") ||
+    const name =
+      (authorName && typeof authorName === "string" ? authorName : "") ||
       (req.principal?.email ? req.principal.email.split("@")[0] : "") ||
       "You";
 
-    const email = (authorEmail && typeof authorEmail === "string" ? authorEmail : "") ||
+    const email =
+      (authorEmail && typeof authorEmail === "string" ? authorEmail : "") ||
       req.principal?.email ||
       undefined;
 
@@ -103,6 +145,9 @@ export async function toggleFeedbackLike(
       return;
     }
 
+    const identity = getFeedbackIdentity(req);
+    if (!(await getAccessibleFeedback(id, identity.userId, identity.isAdmin, res, req.id))) return;
+
     const likesCount = await repository.toggleLike(id);
     res.json({ likesCount });
   } catch (error) {
@@ -120,6 +165,15 @@ export async function updateFeedbackStatus(
     const { status } = req.body as { status?: FeedbackStatus };
     if (!id || !status) {
       res.status(400).json({ error: "Feedback ID and status are required", requestId: req.id });
+      return;
+    }
+
+    const identity = getFeedbackIdentity(req);
+    if (!identity.isAdmin) {
+      res.status(identity.userId ? 403 : 401).json({
+        error: "Only the team can update feedback status.",
+        requestId: req.id,
+      });
       return;
     }
 
@@ -142,8 +196,13 @@ export async function deleteFeedback(
       return;
     }
 
-    const userId = getUserId(req);
-    const deleted = await repository.delete(id, userId);
+    const identity = getFeedbackIdentity(req);
+    const feedback = await repository.getById(id);
+    if (!feedback || (feedback.userId !== identity.userId && !identity.isAdmin)) {
+      res.status(404).json({ error: "Feedback not found or unauthorized", requestId: req.id });
+      return;
+    }
+    const deleted = await repository.delete(id, identity.userId ?? "", identity.isAdmin);
     if (!deleted) {
       res.status(404).json({ error: "Feedback not found or unauthorized", requestId: req.id });
       return;

@@ -19,6 +19,7 @@ function toIdentity(user: User | null): ChatIdentity | null {
             : typeof user.user_metadata["name"] === "string"
               ? user.user_metadata["name"]
               : null,
+        role: user.app_metadata["role"] === "admin" ? "admin" : "user",
       }
     : null;
 }

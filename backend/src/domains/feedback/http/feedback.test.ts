@@ -8,6 +8,8 @@ import test, { after } from "node:test";
 const testDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "openedup-feedback-routes-"));
 process.env["CHAT_DB_PATH"] = path.join(testDirectory, "feedback.sqlite");
 process.env["FEEDBACK_DESTINATION_EMAIL"] = "saraversion4@gmail.com";
+delete process.env["RESEND_API_KEY"];
+delete process.env["FEEDBACK_WEBHOOK_URL"];
 
 const [{ createApp }, { closeChatDatabase }] = await Promise.all([
   import("../../../app.js"),
@@ -61,12 +63,14 @@ test("Feedback API supports submission, listing, discussion replies, and reactio
         likesCount: number;
       };
       targetEmailConfigured: string;
+      notification: { accepted: boolean; method: string };
     };
     assert.equal(createData.feedback.title, "Add Linear integration to Artifacts");
     assert.equal(createData.feedback.category, "idea");
     assert.equal(createData.feedback.sentiment, "love");
     assert.equal(createData.feedback.status, "received");
     assert.equal(createData.targetEmailConfigured, "saraversion4@gmail.com");
+    assert.deepEqual(createData.notification, { accepted: false, method: "not_configured" });
 
     const feedbackId = createData.feedback.id;
 
@@ -86,8 +90,13 @@ test("Feedback API supports submission, listing, discussion replies, and reactio
       }),
     });
     assert.equal(commentRes.status, 201);
-    const commentData = (await commentRes.json()) as { comment: { content: string; authorName: string } };
-    assert.equal(commentData.comment.content, "Love this idea! We are actively designing this for v2.5.");
+    const commentData = (await commentRes.json()) as {
+      comment: { content: string; authorName: string };
+    };
+    assert.equal(
+      commentData.comment.content,
+      "Love this idea! We are actively designing this for v2.5."
+    );
 
     // 5. Toggle like / reaction
     const likeRes = await fetch(`${baseUrl}/api/feedback/${feedbackId}/like`, {

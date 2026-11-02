@@ -4,6 +4,7 @@ export interface ChatIdentity {
   uid: string;
   email: string | null;
   displayName: string | null;
+  role?: "user" | "admin";
 }
 
 export interface ChatAuthContextValue {

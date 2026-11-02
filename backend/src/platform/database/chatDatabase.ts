@@ -263,6 +263,7 @@ CREATE TABLE IF NOT EXISTS user_feedbacks (
   user_email TEXT,
   user_name TEXT,
   category TEXT NOT NULL CHECK(category IN ('idea', 'bug', 'speed', 'general')),
+  visibility TEXT NOT NULL DEFAULT 'private' CHECK(visibility IN ('public', 'private')),
   sentiment TEXT,
   title TEXT NOT NULL,
   message TEXT NOT NULL,
@@ -288,6 +289,12 @@ CREATE INDEX IF NOT EXISTS comments_feedback_created ON feedback_comments(feedba
 `;
 
 function migrateChatDatabase(database: ChatDatabase): void {
+  const feedbackColumns = database.pragma("table_info(user_feedbacks)") as Array<{ name: string }>;
+  if (!feedbackColumns.some((column) => column.name === "visibility")) {
+    database.exec(
+      "ALTER TABLE user_feedbacks ADD COLUMN visibility TEXT NOT NULL DEFAULT 'private' CHECK(visibility IN ('public', 'private'))"
+    );
+  }
   const columns = database.pragma("table_info(chat_artifacts)") as Array<{ name: string }>;
   const names = new Set(columns.map((column) => column.name));
   if (!names.has("is_favorite")) {

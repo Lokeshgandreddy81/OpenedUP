@@ -11,7 +11,11 @@ import { analyticsRouter } from "./domains/receipts/http/analytics.routes.js";
 import { pdfRouter } from "./domains/documents/http/pdf.routes.js";
 import { chatRouter } from "./domains/chat/http/chat.routes.js";
 import { benchmarksRouter } from "./domains/benchmarks/http/benchmarks.routes.js";
-import { attachFeedbackUser, attachOptionalSupabaseUser, requireSupabaseUser } from "./platform/auth/supabaseAuth.js";
+import {
+  attachFeedbackUser,
+  attachOptionalSupabaseUser,
+  requireSupabaseUser,
+} from "./platform/auth/supabaseAuth.js";
 import { conversationRouter } from "./domains/conversations/http/conversation.routes.js";
 import { artifactRouter } from "./domains/artifacts/http/artifact.routes.js";
 import { credentialRouter } from "./domains/credentials/http/credential.routes.js";

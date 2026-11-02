@@ -17,6 +17,11 @@ export interface FeedbackEmailPayload {
   replyTo?: string | undefined;
 }
 
+export interface FeedbackNotificationResult {
+  accepted: boolean;
+  method: "resend" | "webhook" | "not_configured" | "failed";
+}
+
 export class FeedbackNotificationService {
   private readonly destinationEmail: string;
 
@@ -31,7 +36,7 @@ export class FeedbackNotificationService {
   /**
    * Prepares the email notification and dispatches to the founder's inbox.
    */
-  async notifyFounders(feedback: FeedbackItem): Promise<{ dispatched: boolean; method: string }> {
+  async notifyFounders(feedback: FeedbackItem): Promise<FeedbackNotificationResult> {
     const email = this.buildEmail(feedback);
 
     logger.info(
@@ -46,35 +51,53 @@ export class FeedbackNotificationService {
       "Founder feedback notification queued for dispatch"
     );
 
-    // 1. If Resend API key is present in environment, dispatch via Resend API
+    // 1. If Resend API key is present in environment, dispatch via Resend API.
     const resendApiKey = process.env["RESEND_API_KEY"]?.trim();
     if (resendApiKey) {
-      try {
-        const response = await fetch("https://api.resend.com/emails", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${resendApiKey}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            from: process.env["FEEDBACK_FROM_EMAIL"] || "Sara Feedback <system@tosara.in>",
-            to: [this.destinationEmail],
-            reply_to: email.replyTo,
-            subject: email.subject,
-            html: email.html,
-            text: email.text,
-          }),
-        });
+      for (let attempt = 1; attempt <= 3; attempt += 1) {
+        try {
+          const response = await fetch("https://api.resend.com/emails", {
+            method: "POST",
+            signal: AbortSignal.timeout(10_000),
+            headers: {
+              Authorization: `Bearer ${resendApiKey}`,
+              "Content-Type": "application/json",
+              "Idempotency-Key": `feedback-${feedback.id}`,
+            },
+            body: JSON.stringify({
+              from: process.env["FEEDBACK_FROM_EMAIL"] || "Sara Feedback <system@tosara.in>",
+              to: [this.destinationEmail],
+              reply_to: email.replyTo,
+              subject: email.subject,
+              html: email.html,
+              text: email.text,
+            }),
+          });
 
-        if (response.ok) {
-          logger.info({ feedbackId: feedback.id }, "Feedback email successfully dispatched via Resend");
-          return { dispatched: true, method: "resend" };
-        } else {
+          if (response.ok) {
+            const result = (await response.json().catch(() => ({}))) as { id?: string };
+            logger.info(
+              { feedbackId: feedback.id, emailId: result.id },
+              "Feedback email accepted by Resend"
+            );
+            return { accepted: true, method: "resend" };
+          }
+
           const errText = await response.text();
-          logger.warn({ feedbackId: feedback.id, status: response.status, errText }, "Resend dispatch failed");
+          logger.warn(
+            { feedbackId: feedback.id, status: response.status, errText, attempt },
+            "Resend dispatch failed"
+          );
+          if (response.status < 500 && response.status !== 429) break;
+        } catch (err) {
+          logger.warn(
+            { feedbackId: feedback.id, err, attempt },
+            "Network error during Resend email dispatch"
+          );
         }
-      } catch (err) {
-        logger.warn({ feedbackId: feedback.id, err }, "Network error during Resend email dispatch");
+
+        if (attempt < 3)
+          await new Promise((resolve) => setTimeout(resolve, 250 * 2 ** (attempt - 1)));
       }
     }
 
@@ -82,29 +105,37 @@ export class FeedbackNotificationService {
     const webhookUrl = process.env["FEEDBACK_WEBHOOK_URL"]?.trim();
     if (webhookUrl) {
       try {
-        await fetch(webhookUrl, {
+        const response = await fetch(webhookUrl, {
           method: "POST",
+          signal: AbortSignal.timeout(10_000),
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             text: `📬 *New Feedback [${feedback.category.toUpperCase()}]*\n*Title:* ${feedback.title}\n*From:* ${feedback.userName || "Anonymous"} (${feedback.userEmail || "No email"})\n*Message:* ${feedback.message}\n*Sentiment:* ${feedback.sentiment || "n/a"}`,
           }),
         });
-        return { dispatched: true, method: "webhook" };
+        if (response.ok) return { accepted: true, method: "webhook" };
+        logger.warn(
+          { feedbackId: feedback.id, status: response.status },
+          "Feedback webhook returned an error"
+        );
       } catch (err) {
         logger.warn({ feedbackId: feedback.id, err }, "Webhook notification failed");
       }
     }
 
-    // 3. Fallback: Logged and persisted in repository (100% reliable, zero data loss)
-    logger.info(
+    // The feedback itself is already persisted; do not report that as a delivered notification.
+    const method = resendApiKey || webhookUrl ? "failed" : "not_configured";
+    logger.error(
       {
         feedbackId: feedback.id,
         destination: this.destinationEmail,
         summary: email.subject,
       },
-      "Feedback recorded and queued for founder email notification"
+      method === "not_configured"
+        ? "Feedback notification has no delivery provider configured"
+        : "Feedback notification could not be delivered"
     );
-    return { dispatched: true, method: "persisted_and_logged" };
+    return { accepted: false, method };
   }
 
   buildEmail(feedback: FeedbackItem): FeedbackEmailPayload {
@@ -123,8 +154,12 @@ export class FeedbackNotificationService {
     };
 
     const categoryLabel = categoryLabels[feedback.category] || feedback.category;
-    const sentimentLabel = feedback.sentiment ? sentimentEmojis[feedback.sentiment] || feedback.sentiment : "Not specified";
-    const userLabel: string = feedback.userName || (feedback.userEmail ? feedback.userEmail.split("@")[0] || "User" : "Anonymous user");
+    const sentimentLabel = feedback.sentiment
+      ? sentimentEmojis[feedback.sentiment] || feedback.sentiment
+      : "Not specified";
+    const userLabel: string =
+      feedback.userName ||
+      (feedback.userEmail ? feedback.userEmail.split("@")[0] || "User" : "Anonymous user");
     const replyEmail = feedback.userEmail?.trim() || undefined;
 
     const subject = `[Sara Feedback] [${feedback.category.toUpperCase()}] ${feedback.title}`;

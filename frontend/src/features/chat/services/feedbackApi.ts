@@ -6,7 +6,11 @@ import type {
 } from "@charan-interiors/contracts";
 import { getSupabaseAccessToken } from "../../../app/integrations/supabaseAuth";
 
-const LOCAL_FEEDBACK_KEY = "sara_local_feedback_history_v1";
+try {
+  localStorage.removeItem("sara_local_feedback_history_v1");
+} catch {
+  // Storage may be unavailable in restricted browser contexts.
+}
 
 async function getAuthHeaders(): Promise<Record<string, string>> {
   try {
@@ -14,25 +18,6 @@ async function getAuthHeaders(): Promise<Record<string, string>> {
     return token ? { Authorization: `Bearer ${token}` } : {};
   } catch {
     return {};
-  }
-}
-
-function getLocalFeedback(): FeedbackItem[] {
-  try {
-    const raw = localStorage.getItem(LOCAL_FEEDBACK_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveLocalFeedback(items: FeedbackItem[]): void {
-  try {
-    localStorage.setItem(LOCAL_FEEDBACK_KEY, JSON.stringify(items.slice(0, 50)));
-  } catch {
-    // Ignore storage quota errors
   }
 }
 
@@ -53,8 +38,7 @@ export async function fetchFeedbackList(): Promise<{
         feedbacks: FeedbackItem[];
         targetEmailConfigured?: string;
       };
-      if (Array.isArray(data.feedbacks) && data.feedbacks.length > 0) {
-        saveLocalFeedback(data.feedbacks);
+      if (Array.isArray(data.feedbacks)) {
         return {
           feedbacks: data.feedbacks,
           targetEmail: data.targetEmailConfigured || "saraversion4@gmail.com",
@@ -66,14 +50,17 @@ export async function fetchFeedbackList(): Promise<{
   }
 
   return {
-    feedbacks: getLocalFeedback(),
+    // Never fall back to browser-wide cached feedback, which could belong to another user.
+    feedbacks: [],
     targetEmail: "saraversion4@gmail.com",
   };
 }
 
-export async function submitFeedbackApi(
-  payload: FeedbackSubmissionRequest
-): Promise<{ feedback: FeedbackItem; targetEmail: string }> {
+export async function submitFeedbackApi(payload: FeedbackSubmissionRequest): Promise<{
+  feedback: FeedbackItem;
+  targetEmail: string;
+  notification: { accepted: boolean; method: "resend" | "webhook" | "not_configured" | "failed" };
+}> {
   const authHeaders = await getAuthHeaders();
   const res = await fetch("/api/feedback", {
     method: "POST",
@@ -88,7 +75,10 @@ export async function submitFeedbackApi(
   if (!res.ok) {
     const errorBody = await res.json().catch(() => ({}));
     const message =
-      (errorBody && typeof errorBody === "object" && "error" in errorBody && typeof errorBody.error === "string"
+      (errorBody &&
+      typeof errorBody === "object" &&
+      "error" in errorBody &&
+      typeof errorBody.error === "string"
         ? errorBody.error
         : null) || `Failed to submit feedback (${res.status})`;
     throw new Error(message);
@@ -97,14 +87,16 @@ export async function submitFeedbackApi(
   const data = (await res.json()) as {
     feedback: FeedbackItem;
     targetEmailConfigured?: string;
+    notification?: {
+      accepted: boolean;
+      method: "resend" | "webhook" | "not_configured" | "failed";
+    };
   };
-
-  const updated = [data.feedback, ...getLocalFeedback().filter((f) => f.id !== data.feedback.id)];
-  saveLocalFeedback(updated);
 
   return {
     feedback: data.feedback,
     targetEmail: data.targetEmailConfigured || "saraversion4@gmail.com",
+    notification: data.notification || { accepted: false, method: "not_configured" },
   };
 }
 
@@ -131,15 +123,6 @@ export async function addFeedbackCommentApi(
 
   const data = (await res.json()) as { comment: FeedbackComment };
 
-  // Update local storage
-  const current = getLocalFeedback();
-  const target = current.find((f) => f.id === feedbackId);
-  if (target) {
-    target.comments = [...(target.comments || []), data.comment];
-    target.updatedAt = Date.now();
-    saveLocalFeedback(current);
-  }
-
   return data.comment;
 }
 
@@ -159,13 +142,6 @@ export async function toggleFeedbackLikeApi(feedbackId: string): Promise<number>
 
   const data = (await res.json()) as { likesCount: number };
 
-  const current = getLocalFeedback();
-  const target = current.find((f) => f.id === feedbackId);
-  if (target) {
-    target.likesCount = data.likesCount;
-    saveLocalFeedback(current);
-  }
-
   return data.likesCount;
 }
 
@@ -181,9 +157,6 @@ export async function deleteFeedbackApi(feedbackId: string): Promise<void> {
   if (!res.ok && res.status !== 404) {
     throw new Error(`Failed to delete feedback (${res.status})`);
   }
-
-  const filtered = getLocalFeedback().filter((f) => f.id !== feedbackId);
-  saveLocalFeedback(filtered);
 }
 
 export async function updateFeedbackStatusApi(
@@ -203,14 +176,6 @@ export async function updateFeedbackStatusApi(
 
   if (!res.ok) {
     throw new Error(`Failed to update status (${res.status})`);
-  }
-
-  const current = getLocalFeedback();
-  const target = current.find((f) => f.id === feedbackId);
-  if (target) {
-    target.status = status;
-    target.updatedAt = Date.now();
-    saveLocalFeedback(current);
   }
 
   return status;

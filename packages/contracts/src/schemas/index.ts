@@ -656,12 +656,16 @@ export type ScheduledTaskRunRecord = z.infer<typeof ScheduledTaskRunSchema>;
 
 export const FeedbackSubmissionRequestSchema = z.object({
   category: z.enum(["idea", "bug", "speed", "general"]),
+  visibility: z.enum(["public", "private"]).optional(),
   title: z.string().trim().min(2, "Title is too short").max(200, "Title is too long"),
-  message: z.string().trim().min(5, "Feedback message must be at least 5 characters").max(5000, "Feedback is too long"),
+  message: z
+    .string()
+    .trim()
+    .min(5, "Feedback message must be at least 5 characters")
+    .max(5000, "Feedback is too long"),
   sentiment: z.enum(["love", "good", "neutral", "bad"]).optional(),
   userEmail: z.string().trim().email("Invalid email address").optional().or(z.literal("")),
   userName: z.string().trim().max(100).optional(),
   tags: z.array(z.string().trim().max(50)).max(10).optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
-

@@ -19,6 +19,8 @@ import {
   Send,
   Loader2,
   RotateCcw,
+  LockKeyhole,
+  Globe2,
 } from "lucide-react";
 import type { FeedbackCategory, FeedbackItem, FeedbackStatus } from "@charan-interiors/contracts";
 import { useChatAuth } from "../../../app/auth/useChatAuth";
@@ -48,37 +50,22 @@ const CATEGORIES: Array<{
 
 const QUICK_EMOJIS = ["👍", "❤️", "🚀", "💡", "🔥", "👀", "🙌"];
 
-const SAMPLE_INITIAL_FEEDBACK: FeedbackItem = {
-  id: "sample-thread-1",
-  userId: "user-sample",
-  userName: "brooklyn_simmons",
-  category: "general",
-  title: "needs discussion",
-  message: "needs discussion",
-  tags: [],
-  metadata: {},
-  status: "under_discussion",
-  likesCount: 1,
-  comments: [],
-  createdAt: Date.now() - 1000 * 60 * 12,
-  updatedAt: Date.now() - 1000 * 60 * 12,
-};
-
 export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
   const { user } = useChatAuth();
 
   // Active user identity
-  const userDisplayName =
-    user?.displayName || (user?.email ? user.email.split("@")[0] : "You");
+  const userDisplayName = user?.displayName || (user?.email ? user.email.split("@")[0] : "You");
   const userInitial = userDisplayName ? userDisplayName.charAt(0).toUpperCase() : "U";
+  const isTeamMember = user?.role === "admin";
 
   // Data & submissions
-  const [feedbacks, setFeedbacks] = useState<FeedbackItem[]>([SAMPLE_INITIAL_FEEDBACK]);
+  const [feedbacks, setFeedbacks] = useState<FeedbackItem[]>([]);
   const [targetEmail, setTargetEmail] = useState("saraversion4@gmail.com");
 
   // New feedback composer state
   const [composerText, setComposerText] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<FeedbackCategory>("idea");
+  const [selectedVisibility, setSelectedVisibility] = useState<"public" | "private">("private");
   const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
   const [isEmojiPickerOpen, setIsEmojiPickerOpen] = useState(false);
   const [composerImage, setComposerImage] = useState<{
@@ -87,6 +74,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
   } | null>(null);
   const [isPosting, setIsPosting] = useState(false);
   const [composerError, setComposerError] = useState<string | null>(null);
+  const [composerNotice, setComposerNotice] = useState<string | null>(null);
 
   const composerFileInputRef = useRef<HTMLInputElement | null>(null);
   const composerTextareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -115,10 +103,8 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
     fetchFeedbackList()
       .then((data) => {
         if (isMounted) {
-          if (Array.isArray(data.feedbacks) && data.feedbacks.length > 0) {
+          if (Array.isArray(data.feedbacks)) {
             setFeedbacks(data.feedbacks);
-          } else {
-            setFeedbacks([SAMPLE_INITIAL_FEEDBACK]);
           }
           if (data.targetEmail) {
             setTargetEmail(data.targetEmail);
@@ -168,10 +154,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
   };
 
   // Handle reply image pick
-  const handleReplyImageSelect = (
-    feedbackId: string,
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
+  const handleReplyImageSelect = (feedbackId: string, e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       const reader = new FileReader();
@@ -206,6 +189,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
     }
 
     setComposerError(null);
+    setComposerNotice(null);
     setIsPosting(true);
 
     try {
@@ -216,17 +200,28 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
         title,
         message: text || "Uploaded screenshot",
         category: selectedCategory,
+        visibility: selectedVisibility,
         userName: userDisplayName,
         userEmail: user?.email || undefined,
-        metadata: composerImage ? { imageUrl: composerImage.dataUrl, imageName: composerImage.name } : {},
+        metadata: composerImage
+          ? { imageUrl: composerImage.dataUrl, imageName: composerImage.name }
+          : {},
       });
 
       setFeedbacks((prev) => [result.feedback, ...prev.filter((f) => f.id !== result.feedback.id)]);
       if (result.targetEmail) {
         setTargetEmail(result.targetEmail);
       }
+      setComposerNotice(
+        result.notification.accepted
+          ? "Feedback saved; the notification provider accepted the email request."
+          : result.notification.method === "not_configured"
+            ? "Feedback saved, but email notifications are not configured yet."
+            : "Feedback saved, but the email notification could not be sent. Check the provider configuration."
+      );
       setComposerText("");
       setComposerImage(null);
+      setSelectedVisibility("private");
     } catch (err) {
       setComposerError(
         err instanceof Error ? err.message : "Failed to post feedback. Please try again."
@@ -287,16 +282,12 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
       currentStatus === "resolved" ? "under_discussion" : "resolved";
     try {
       await updateFeedbackStatusApi(id, nextStatus);
-      setFeedbacks((prev) =>
-        prev.map((f) => (f.id === id ? { ...f, status: nextStatus } : f))
-      );
+      setFeedbacks((prev) => prev.map((f) => (f.id === id ? { ...f, status: nextStatus } : f)));
       setActiveMenuId(null);
     } catch (err) {
       console.warn("Failed to update status:", err);
       // Optimistic local update
-      setFeedbacks((prev) =>
-        prev.map((f) => (f.id === id ? { ...f, status: nextStatus } : f))
-      );
+      setFeedbacks((prev) => prev.map((f) => (f.id === id ? { ...f, status: nextStatus } : f)));
       setActiveMenuId(null);
     }
   };
@@ -437,6 +428,31 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
             </div>
           </div>
 
+          <div className="mt-3 flex items-center gap-2">
+            <label
+              htmlFor="feedback-visibility"
+              className="text-[11.5px] font-medium text-neutral-600"
+            >
+              Who can see this?
+            </label>
+            <select
+              id="feedback-visibility"
+              value={selectedVisibility}
+              onChange={(event) =>
+                setSelectedVisibility(event.target.value as "public" | "private")
+              }
+              className="rounded-lg border border-neutral-200 bg-white px-2 py-1 text-[11.5px] text-neutral-700 focus:outline-none focus:ring-1 focus:ring-neutral-400"
+            >
+              <option value="private">Private — only you and the team</option>
+              <option value="public">Public — everyone can see it</option>
+            </select>
+          </div>
+          <p className="mt-1 text-[10.5px] text-neutral-400">
+            {selectedVisibility === "private"
+              ? "Private feedback is visible only to you and the OpenedUP team."
+              : "Public feedback and its discussion are visible to everyone."}
+          </p>
+
           <textarea
             ref={composerTextareaRef}
             value={composerText}
@@ -477,8 +493,14 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
             </div>
           )}
 
-          {composerError && (
-            <p className="mt-1 text-[11.5px] text-rose-600">{composerError}</p>
+          {composerError && <p className="mt-1 text-[11.5px] text-rose-600">{composerError}</p>}
+          {composerNotice && (
+            <p
+              role="status"
+              className={`mt-1 text-[11.5px] ${composerNotice.includes("accepted") ? "text-emerald-700" : "text-amber-700"}`}
+            >
+              {composerNotice}
+            </p>
           )}
 
           <div className="mt-3 flex items-center justify-between border-t border-neutral-100 pt-2.5">
@@ -590,6 +612,14 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
                               {item.category}
                             </span>
                           )}
+                          <span className="inline-flex items-center gap-1 rounded-md bg-neutral-100 px-1.5 py-0.5 text-[10.5px] font-medium text-neutral-600">
+                            {item.visibility === "private" ? (
+                              <LockKeyhole size={10} />
+                            ) : (
+                              <Globe2 size={10} />
+                            )}
+                            {item.visibility === "private" ? "Private" : "Public"}
+                          </span>
                         </div>
                       </div>
 
@@ -666,24 +696,26 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
                               </button>
 
                               {/* 3. Resolve comment */}
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => handleToggleStatus(item.id, item.status)}
-                                className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-neutral-700 transition hover:bg-neutral-100/80 hover:text-neutral-950 border-0 cursor-pointer"
-                              >
-                                {item.status === "resolved" ? (
-                                  <>
-                                    <RotateCcw size={15} className="text-amber-500" />
-                                    <span>Reopen discussion</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <CheckCheck size={15} className="text-neutral-500" />
-                                    <span>Resolve comment</span>
-                                  </>
-                                )}
-                              </button>
+                              {isTeamMember && (
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => handleToggleStatus(item.id, item.status)}
+                                  className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-neutral-700 transition hover:bg-neutral-100/80 hover:text-neutral-950 border-0 cursor-pointer"
+                                >
+                                  {item.status === "resolved" ? (
+                                    <>
+                                      <RotateCcw size={15} className="text-amber-500" />
+                                      <span>Reopen discussion</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <CheckCheck size={15} className="text-neutral-500" />
+                                      <span>Resolve comment</span>
+                                    </>
+                                  )}
+                                </button>
+                              )}
 
                               {/* 4. Get link */}
                               <button
@@ -693,7 +725,9 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
                                 className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-neutral-700 transition hover:bg-neutral-100/80 hover:text-neutral-950 border-0 cursor-pointer"
                               >
                                 <Link2 size={15} className="text-neutral-500" />
-                                <span>{copiedLinkId === item.id ? "Link copied!" : "Get link"}</span>
+                                <span>
+                                  {copiedLinkId === item.id ? "Link copied!" : "Get link"}
+                                </span>
                               </button>
 
                               {/* 5. Copy identifier */}
@@ -725,15 +759,17 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
                               </button>
 
                               {/* 7. Delete */}
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => handleDeleteFeedback(item.id)}
-                                className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-neutral-700 transition hover:bg-neutral-100/80 hover:text-rose-600 border-0 cursor-pointer"
-                              >
-                                <Trash2 size={15} className="text-neutral-500" />
-                                <span>Delete</span>
-                              </button>
+                              {(isTeamMember || item.userId === user?.uid) && (
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => handleDeleteFeedback(item.id)}
+                                  className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-neutral-700 transition hover:bg-neutral-100/80 hover:text-rose-600 border-0 cursor-pointer"
+                                >
+                                  <Trash2 size={15} className="text-neutral-500" />
+                                  <span>Delete</span>
+                                </button>
+                              )}
                             </div>
                           )}
                         </div>
@@ -830,7 +866,9 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
                       {item.comments.map((comment) => (
                         <div key={comment.id} className="text-[12.5px]">
                           <div className="flex items-center gap-2 text-neutral-500 mb-0.5">
-                            <span className="font-medium text-neutral-900">{comment.authorName}</span>
+                            <span className="font-medium text-neutral-900">
+                              {comment.authorName}
+                            </span>
                             <span className="text-[11px] text-neutral-400">
                               {formatRelativeTime(comment.createdAt)}
                             </span>

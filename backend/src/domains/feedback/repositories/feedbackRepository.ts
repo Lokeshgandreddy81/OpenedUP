@@ -20,18 +20,23 @@ export class FeedbackRepository {
     this.db = asDatabaseClient(db);
   }
 
-  async list(userId?: string): Promise<FeedbackItem[]> {
+  async list(userId?: string, isAdmin = false): Promise<FeedbackItem[]> {
     const rows = (await this.db
       .prepare(
-        userId && userId !== "default"
-          ? `SELECT id, user_id, user_email, user_name, category, sentiment, title, message,
-                    tags_json, metadata_json, status, likes_count, created_at, updated_at
-             FROM user_feedbacks WHERE user_id = ? ORDER BY created_at DESC LIMIT 50`
-          : `SELECT id, user_id, user_email, user_name, category, sentiment, title, message,
-                    tags_json, metadata_json, status, likes_count, created_at, updated_at
+        isAdmin
+          ? `SELECT id, user_id, user_email, user_name, category, visibility, sentiment, title, message,
+             tags_json, metadata_json, status, likes_count, created_at, updated_at
              FROM user_feedbacks ORDER BY created_at DESC LIMIT 50`
+          : userId
+            ? `SELECT id, user_id, user_email, user_name, category, visibility, sentiment, title, message,
+                    tags_json, metadata_json, status, likes_count, created_at, updated_at
+             FROM user_feedbacks WHERE visibility = 'public' OR user_id = ?
+             ORDER BY created_at DESC LIMIT 50`
+            : `SELECT id, user_id, user_email, user_name, category, visibility, sentiment, title, message,
+                    tags_json, metadata_json, status, likes_count, created_at, updated_at
+             FROM user_feedbacks WHERE visibility = 'public' ORDER BY created_at DESC LIMIT 50`
       )
-      .all(...(userId && userId !== "default" ? [userId] : []))) as Array<Record<string, unknown>>;
+      .all(...(isAdmin || !userId ? [] : [userId]))) as Array<Record<string, unknown>>;
 
     if (rows.length === 0) {
       return [];
@@ -40,13 +45,15 @@ export class FeedbackRepository {
     const feedbackIds = rows.map((r) => String(r["id"]));
     const commentsByFeedbackId = await this.getCommentsForFeedbackIds(feedbackIds);
 
-    return rows.map((row) => this.mapFeedback(row, commentsByFeedbackId.get(String(row["id"])) || []));
+    return rows.map((row) =>
+      this.mapFeedback(row, commentsByFeedbackId.get(String(row["id"])) || [])
+    );
   }
 
   async getById(id: string): Promise<FeedbackItem | null> {
     const row = (await this.db
       .prepare(
-        `SELECT id, user_id, user_email, user_name, category, sentiment, title, message,
+        `SELECT id, user_id, user_email, user_name, category, visibility, sentiment, title, message,
                 tags_json, metadata_json, status, likes_count, created_at, updated_at
          FROM user_feedbacks WHERE id = ?`
       )
@@ -67,9 +74,9 @@ export class FeedbackRepository {
     await this.db
       .prepare(
         `INSERT INTO user_feedbacks(
-          id, user_id, user_email, user_name, category, sentiment, title, message,
+          id, user_id, user_email, user_name, category, visibility, sentiment, title, message,
           tags_json, metadata_json, status, likes_count, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'received', 0, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'received', 0, ?, ?)`
       )
       .run(
         id,
@@ -77,6 +84,7 @@ export class FeedbackRepository {
         input.userEmail?.trim() || null,
         input.userName?.trim() || null,
         input.category,
+        input.visibility ?? "private",
         input.sentiment || null,
         input.title.trim(),
         input.message.trim(),
@@ -92,6 +100,7 @@ export class FeedbackRepository {
       userEmail: input.userEmail?.trim() || undefined,
       userName: input.userName?.trim() || undefined,
       category: input.category,
+      visibility: input.visibility ?? "private",
       sentiment: input.sentiment,
       title: input.title.trim(),
       message: input.message.trim(),
@@ -155,14 +164,14 @@ export class FeedbackRepository {
     return status;
   }
 
-  async delete(feedbackId: string, userId: string): Promise<boolean> {
+  async delete(feedbackId: string, userId: string, isAdmin = false): Promise<boolean> {
     const result = await this.db
       .prepare(
-        userId === "default"
+        isAdmin
           ? `DELETE FROM user_feedbacks WHERE id = ?`
           : `DELETE FROM user_feedbacks WHERE id = ? AND user_id = ?`
       )
-      .run(...(userId === "default" ? [feedbackId] : [feedbackId, userId]));
+      .run(...(isAdmin ? [feedbackId] : [feedbackId, userId]));
 
     return result.changes > 0;
   }
@@ -200,10 +209,7 @@ export class FeedbackRepository {
     return map;
   }
 
-  private mapFeedback(
-    row: Record<string, unknown>,
-    comments: FeedbackComment[]
-  ): FeedbackItem {
+  private mapFeedback(row: Record<string, unknown>, comments: FeedbackComment[]): FeedbackItem {
     let tags: string[] = [];
     try {
       const parsed = JSON.parse(String(row["tags_json"] || "[]"));
@@ -226,12 +232,13 @@ export class FeedbackRepository {
       userEmail: row["user_email"] ? String(row["user_email"]) : undefined,
       userName: row["user_name"] ? String(row["user_name"]) : undefined,
       category: String(row["category"]) as FeedbackCategory,
+      visibility: String(row["visibility"] || "private") as FeedbackItem["visibility"],
       sentiment: row["sentiment"] ? (String(row["sentiment"]) as FeedbackSentiment) : undefined,
       title: String(row["title"]),
       message: String(row["message"]),
       tags,
       metadata,
-      status: (String(row["status"] || "received")) as FeedbackStatus,
+      status: String(row["status"] || "received") as FeedbackStatus,
       likesCount: Number(row["likes_count"] || 0),
       comments,
       createdAt: Number(row["created_at"]),
