@@ -545,7 +545,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
             }}
             placeholder="Write a thought, bug, or idea..."
             rows={2}
-            className="mt-2 w-full resize-none rounded-lg border-0 bg-neutral-50/80 px-2.5 py-2 text-[12px] leading-relaxed text-neutral-800 placeholder:text-neutral-500 transition-colors focus:bg-neutral-50 focus:outline-none focus:ring-0"
+            className="mt-2 w-full resize-none rounded-lg border-0 bg-neutral-100/70 px-3 py-2.5 text-[12px] leading-relaxed text-neutral-800 placeholder:text-neutral-600 transition-colors focus:bg-neutral-100 focus:outline-none focus:ring-0"
           />
 
           {/* Attached image preview in composer */}
@@ -652,7 +652,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
           {feedbacks.length === 0 ? (
             <div className="rounded-xl px-1 py-2 text-left">
               <p className="text-[12px] font-medium text-neutral-500">No feedback threads yet</p>
-              <p className="mt-1 text-[11px] text-neutral-400">
+              <p className="mt-1 text-[11px] text-neutral-500">
                 Post above to start a discussion or send a note to the Sara team.
               </p>
             </div>
