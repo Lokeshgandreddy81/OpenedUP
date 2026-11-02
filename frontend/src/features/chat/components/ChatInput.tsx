@@ -669,7 +669,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   return (
                     <div
                       key={file.id}
-                      className="group/thumb relative h-14 w-14 rounded-xl border-0 bg-neutral-200/60 shadow-xs overflow-hidden transition-all duration-150 hover:bg-neutral-200 hover:shadow-sm"
+                      className="group/thumb relative h-24 w-32 overflow-hidden rounded-lg bg-neutral-100 transition-colors duration-150 hover:bg-neutral-200"
                     >
                       <img
                         src={previewUrl}
@@ -704,22 +704,22 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 return (
                   <div
                     key={file.id}
-                    className="inline-flex max-w-full items-center gap-2 rounded-xl border-0 bg-neutral-200/60 py-1.5 pl-3 pr-1.5 text-left shadow-xs transition-all hover:bg-neutral-200"
+                    className="flex w-64 max-w-full items-center gap-3 border-0 border-l-2 border-neutral-300 bg-neutral-50 px-3 py-2 text-left transition-colors hover:bg-neutral-100"
                   >
                     <FileText size={15} className="shrink-0 text-neutral-500" aria-hidden="true" />
                     <span
-                      className="min-w-0 max-w-44 truncate text-[12px] font-medium text-neutral-800"
+                      className="min-w-0 flex-1 truncate text-[13px] font-medium text-neutral-800"
                       title={file.name}
                     >
                       {file.name}
                     </span>
-                    <span className="shrink-0 text-[11px] font-normal text-neutral-400">
+                    <span className="shrink-0 text-[11px] font-normal text-neutral-500">
                       {formatFileSize(file.size)}
                     </span>
                     <button
                       type="button"
                       onClick={() => handleRemoveAttachment(file.id)}
-                      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-neutral-400 transition-colors hover:bg-neutral-300/60 hover:text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer border-0"
+                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center text-neutral-500 transition-colors hover:bg-neutral-200 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer border-0"
                       aria-label={`Remove ${file.name}`}
                       title={`Remove ${file.name}`}
                     >
@@ -730,7 +730,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
               })}
               {visibleIsReadingFiles && (
                 <div
-                  className="inline-flex items-center gap-2 rounded-xl border-0 bg-neutral-200/60 px-3 py-2 text-xs text-neutral-500"
+                  className="flex items-center gap-2 border-0 border-l-2 border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-600"
                   role="status"
                 >
                   <LoaderCircle size={14} className="animate-spin" />

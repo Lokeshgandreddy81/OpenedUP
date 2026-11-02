@@ -22,10 +22,9 @@ export function revokeChatAttachmentPreviewUrls(
 }
 
 const MAX_TEXT_FILE_BYTES = 100_000;
-const MAX_PDF_FILE_BYTES = 5_000_000;
+const MAX_PDF_FILE_BYTES = 25_000_000;
 const MAX_IMAGE_FILE_BYTES = 10_000_000;
 const MAX_CONTEXT_CHARS = 120_000;
-const MAX_PDF_PAGES = 50;
 const TEXT_TYPES = new Set([
   "text/plain",
   "text/markdown",
@@ -178,14 +177,10 @@ export async function readChatAttachments(
           .promise;
         const pageText: string[] = [];
         try {
-          for (
-            let pageNumber = 1;
-            pageNumber <= Math.min(document.numPages, MAX_PDF_PAGES);
-            pageNumber++
-          ) {
+          for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber++) {
             onProgress?.({
               current: pageNumber,
-              total: Math.min(document.numPages, MAX_PDF_PAGES),
+              total: document.numPages,
               fileName: file.name,
               phase: "extracting",
             });
@@ -202,9 +197,6 @@ export async function readChatAttachments(
               `${file.name}: no selectable text was found. Scanned PDFs need OCR before they can be used in chat.`
             );
             continue;
-          }
-          if (document.numPages > MAX_PDF_PAGES) {
-            errors.push(`${file.name}: only the first ${MAX_PDF_PAGES} pages were extracted.`);
           }
         } finally {
           await document.destroy();
