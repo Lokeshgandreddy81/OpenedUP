@@ -519,6 +519,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     const remaining = attachmentsRef.current.filter((attachment) => attachment.id !== fileId);
     attachmentsRef.current = remaining;
     setAttachments(remaining);
+    setFileError("");
+    setFileReadProgress(null);
   };
 
   const handleFilesSelected = async (files: FileList | null) => {
