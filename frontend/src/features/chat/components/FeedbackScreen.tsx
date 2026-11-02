@@ -21,6 +21,7 @@ import {
   RotateCcw,
   LockKeyhole,
   Globe2,
+  Check,
 } from "lucide-react";
 import type { FeedbackCategory, FeedbackItem, FeedbackStatus } from "@charan-interiors/contracts";
 import { useChatAuth } from "../../../app/auth/useChatAuth";
@@ -67,6 +68,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
   const [selectedCategory, setSelectedCategory] = useState<FeedbackCategory>("idea");
   const [selectedVisibility, setSelectedVisibility] = useState<"public" | "private">("private");
   const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
+  const [isVisibilityDropdownOpen, setIsVisibilityDropdownOpen] = useState(false);
   const [isEmojiPickerOpen, setIsEmojiPickerOpen] = useState(false);
   const [composerImage, setComposerImage] = useState<{
     dataUrl: string;
@@ -127,6 +129,9 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
       }
       if (!target?.closest("[data-category-dropdown]")) {
         setIsCategoryDropdownOpen(false);
+      }
+      if (!target?.closest("[data-visibility-dropdown]")) {
+        setIsVisibilityDropdownOpen(false);
       }
       if (!target?.closest("[data-emoji-dropdown]")) {
         setIsEmojiPickerOpen(false);
@@ -371,11 +376,11 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
       </header>
 
       {/* Main Stream Container */}
-      <div className="mx-auto w-full max-w-[580px] px-4 py-8 sm:py-10">
+      <div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-5 px-4 py-6 sm:px-6 sm:py-8 lg:grid-cols-[minmax(18rem,24rem)_minmax(0,1fr)] lg:gap-8 xl:px-10">
         {/* Top Minimalist Composer Card */}
         <form
           onSubmit={handlePostFeedback}
-          className="mb-6 rounded-2xl border border-neutral-200/80 bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.03)]"
+          className="mb-5 rounded-2xl border border-neutral-200/80 bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.03)] lg:sticky lg:top-5 lg:row-start-1 lg:mb-0 lg:self-start lg:p-5"
         >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
@@ -429,30 +434,106 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
             </div>
           </div>
 
-          <div className="mt-3 flex items-center gap-2">
-            <label
-              htmlFor="feedback-visibility"
-              className="text-[11.5px] font-medium text-neutral-600"
-            >
-              Who can see this?
-            </label>
-            <select
-              id="feedback-visibility"
-              value={selectedVisibility}
-              onChange={(event) =>
-                setSelectedVisibility(event.target.value as "public" | "private")
-              }
-              className="rounded-lg border border-neutral-200 bg-white px-2 py-1 text-[11.5px] text-neutral-700 focus:outline-none focus:ring-1 focus:ring-neutral-400"
-            >
-              <option value="private">Private — only you and the team</option>
-              <option value="public">Public — everyone can see it</option>
-            </select>
+          <div className="mt-4" data-visibility-dropdown>
+            <span className="mb-1.5 block text-[11px] font-medium text-neutral-600">
+              Visibility
+            </span>
+            <div className="relative">
+              <button
+                id="feedback-visibility"
+                type="button"
+                onClick={() => setIsVisibilityDropdownOpen((open) => !open)}
+                className="flex w-full items-center gap-3 rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-left transition hover:border-neutral-300 hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-neutral-300/70"
+                aria-label="Choose who can see this feedback"
+                aria-haspopup="menu"
+                aria-expanded={isVisibilityDropdownOpen}
+              >
+                <span
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                    selectedVisibility === "private"
+                      ? "bg-amber-50 text-amber-700"
+                      : "bg-sky-50 text-sky-700"
+                  }`}
+                >
+                  {selectedVisibility === "private" ? (
+                    <LockKeyhole size={15} />
+                  ) : (
+                    <Globe2 size={15} />
+                  )}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[12px] font-semibold text-neutral-800">
+                    {selectedVisibility === "private" ? "Private" : "Public"}
+                  </span>
+                  <span className="mt-0.5 block text-[10.5px] leading-snug text-neutral-500">
+                    {selectedVisibility === "private"
+                      ? "Only you and the Sara team can see this"
+                      : "Visible to everyone on the feedback board"}
+                  </span>
+                </span>
+                <ChevronDown
+                  size={15}
+                  className={`shrink-0 text-neutral-400 transition-transform ${
+                    isVisibilityDropdownOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {isVisibilityDropdownOpen && (
+                <div
+                  role="menu"
+                  aria-labelledby="feedback-visibility"
+                  className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-xl border border-neutral-200 bg-white p-1.5 shadow-[0_12px_32px_rgba(15,23,42,0.14)] animate-in fade-in zoom-in-95 duration-100"
+                >
+                  {(
+                    [
+                      {
+                        value: "private",
+                        label: "Private",
+                        description: "Only you and the Sara team",
+                        Icon: LockKeyhole,
+                      },
+                      {
+                        value: "public",
+                        label: "Public",
+                        description: "Everyone can view and discuss it",
+                        Icon: Globe2,
+                      },
+                    ] as const
+                  ).map(({ value, label, description, Icon }) => (
+                    <button
+                      key={value}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={selectedVisibility === value}
+                      onClick={() => {
+                        setSelectedVisibility(value);
+                        setIsVisibilityDropdownOpen(false);
+                      }}
+                      className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition ${
+                        selectedVisibility === value ? "bg-neutral-50" : "hover:bg-neutral-50"
+                      }`}
+                    >
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-neutral-600 ring-1 ring-neutral-200">
+                        <Icon size={15} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[12px] font-semibold text-neutral-800">
+                          {label}
+                        </span>
+                        <span className="mt-0.5 block text-[10.5px] leading-snug text-neutral-500">
+                          {description}
+                        </span>
+                      </span>
+                      {selectedVisibility === value && (
+                        <Check size={15} className="shrink-0 text-emerald-700" />
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
-          <p className="mt-1 text-[10.5px] text-neutral-400">
-            {selectedVisibility === "private"
-              ? "Private feedback is visible only to you and the OpenedUP team."
-              : "Public feedback and its discussion are visible to everyone."}
-          </p>
 
           <textarea
             ref={composerTextareaRef}
@@ -569,12 +650,12 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
         </form>
 
         {/* Feed of Linear-Style Thread Cards */}
-        <div className="space-y-4">
+        <div className="space-y-4 lg:col-start-2 lg:row-start-1">
           {feedbacks.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-neutral-300/80 bg-white/60 p-8 text-center">
               <p className="text-[13px] font-medium text-neutral-600">No feedback threads yet</p>
               <p className="mt-1 text-[12px] text-neutral-400">
-                Post above to start a discussion or send a note to the founders.
+                Post above to start a discussion or send a note to the Sara team.
               </p>
             </div>
           ) : (
