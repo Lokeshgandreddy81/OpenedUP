@@ -49,6 +49,33 @@ const GhostIcon: React.FC<{ size?: number; className?: string }> = ({
   </svg>
 );
 
+function printDevTimingReport() {
+  if (!import.meta.env.DEV) return;
+  try {
+    const sendMark = performance.getEntriesByName("chat:send-click").pop();
+    const userMsgMark = performance.getEntriesByName("chat:user-message-rendered").pop();
+    const convCreatedMark = performance.getEntriesByName("chat:conversation-created").pop();
+    const headersMark = performance.getEntriesByName("chat:stream-headers-received").pop();
+    const firstTokenMark = performance.getEntriesByName("chat:first-token-rendered").pop();
+
+    const base = sendMark ? sendMark.startTime : 0;
+    const formatDelta = (mark?: PerformanceEntry) =>
+      mark ? `${(mark.startTime - base).toFixed(1)} ms` : "N/A";
+    const formatAbs = (mark?: PerformanceEntry) =>
+      mark ? `${mark.startTime.toFixed(1)} ms` : "N/A";
+
+    console.table([
+      { Milestone: "1. Send Click", "Elapsed from Send": "0.0 ms", "Mark Timestamp": formatAbs(sendMark) },
+      { Milestone: "2. User Message Rendered", "Elapsed from Send": formatDelta(userMsgMark), "Mark Timestamp": formatAbs(userMsgMark) },
+      { Milestone: "3. Conversation Created", "Elapsed from Send": formatDelta(convCreatedMark), "Mark Timestamp": formatAbs(convCreatedMark) },
+      { Milestone: "4. Stream Headers Received", "Elapsed from Send": formatDelta(headersMark), "Mark Timestamp": formatAbs(headersMark) },
+      { Milestone: "5. First Token Rendered", "Elapsed from Send": formatDelta(firstTokenMark), "Mark Timestamp": formatAbs(firstTokenMark) },
+    ]);
+  } catch (err) {
+    console.warn("Failed to generate chat latency table:", err);
+  }
+}
+
 export interface ChatWindowProps {
   isOpen: boolean;
   onClose: () => void;
@@ -553,6 +580,14 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       let userMessageSavePromise: Promise<void> | null = null;
 
       try {
+        if (import.meta.env.DEV) {
+          performance.clearMarks("chat:send-click");
+          performance.clearMarks("chat:user-message-rendered");
+          performance.clearMarks("chat:conversation-created");
+          performance.clearMarks("chat:stream-headers-received");
+          performance.clearMarks("chat:first-token-rendered");
+          performance.mark("chat:send-click");
+        }
         setSaveMessageWarning("");
         const userMessage: ChatMessage = {
           id: `msg-u-${Date.now()}`,
@@ -583,6 +618,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         let isNewConversation = false;
         if (isTemporaryChat) {
           setTemporaryMessages((prev) => [...(priorMessagesOverride ?? prev), userMessage]);
+          if (import.meta.env.DEV) {
+            requestAnimationFrame(() => performance.mark("chat:user-message-rendered"));
+          }
         } else if (!targetId || !conversations.some((c) => c.id === targetId)) {
           isNewConversation = true;
           const tempId = `chat-${Date.now()}`;
@@ -596,6 +634,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           // Optimistic update: make user message and thinking state immediately visible on screen (<16ms)
           setConversations((prev) => [newConv, ...prev.filter((c) => c.id !== tempId)]);
           setActiveConversationId(tempId);
+          if (import.meta.env.DEV) {
+            requestAnimationFrame(() => performance.mark("chat:user-message-rendered"));
+          }
 
           if (user) {
             let createdRealId: string | null = null;
@@ -613,6 +654,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               if (created.ok) {
                 const data = (await created.json()) as { conversation: { id: string } };
                 createdRealId = data.conversation.id;
+                if (import.meta.env.DEV) {
+                  performance.mark("chat:conversation-created");
+                }
               } else {
                 throw new Error("Failed to create conversation.");
               }
@@ -656,6 +700,12 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               return conv;
             })
           );
+          if (import.meta.env.DEV) {
+            requestAnimationFrame(() => performance.mark("chat:user-message-rendered"));
+          }
+        }
+        if (import.meta.env.DEV && !isNewConversation) {
+          performance.mark("chat:conversation-created");
         }
         if (user && !isTemporaryChat && !targetId.startsWith("chat-")) {
           const currentTargetId = targetId;
@@ -813,6 +863,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         const response = user
           ? await authenticatedChatFetch("/api/chat/stream", requestInit, user.uid)
           : await fetch("/api/chat/stream", requestInit);
+        if (import.meta.env.DEV) {
+          performance.mark("chat:stream-headers-received");
+        }
         if (currentUserIdRef.current !== ownerUserId) return;
         if (response.ok) {
           const msgId = `msg-a-${Date.now()}`;
@@ -859,6 +912,12 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             if (!delta || currentUserIdRef.current !== ownerUserId) return;
             if (firstTokenAt === null) {
               firstTokenAt = Date.now();
+              if (import.meta.env.DEV) {
+                requestAnimationFrame(() => {
+                  performance.mark("chat:first-token-rendered");
+                  printDevTimingReport();
+                });
+              }
               const elapsedThinking = Math.max(
                 1,
                 Math.ceil((firstTokenAt - generationStartMs) / 1000)

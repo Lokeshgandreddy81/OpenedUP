@@ -218,6 +218,9 @@ export async function handleChatStream(
       thoughtDetails: toolTraces.thoughtDetails,
     });
 
+    const upstreamStartTime = Date.now();
+    const serverOverheadMs = upstreamStartTime - startTime;
+
     const result = await processChatStream(
       payload,
       {
@@ -229,6 +232,22 @@ export async function handleChatStream(
         orgId: identity.orgId,
       },
       (delta) => {
+        if (!emittedAnyDelta) {
+          const firstTokenTime = Date.now();
+          const upstreamTimeToFirstTokenMs = firstTokenTime - upstreamStartTime;
+          const totalTimeToFirstTokenMs = firstTokenTime - startTime;
+          logEvent("STREAM_FIRST_TOKEN", {
+            requestId: req.id,
+            provider: providerForModelRequest(payload),
+            model: payload.model,
+            serverOverheadMs,
+            upstreamTimeToFirstTokenMs,
+            totalTimeToFirstTokenMs,
+          });
+          console.log(
+            `[Stream Latency] Request ${req.id} - server overhead: ${serverOverheadMs}ms, upstream model time to first token: ${upstreamTimeToFirstTokenMs}ms, total: ${totalTimeToFirstTokenMs}ms`
+          );
+        }
         emittedAnyDelta = true;
         sendEvent("token", { delta });
       }
