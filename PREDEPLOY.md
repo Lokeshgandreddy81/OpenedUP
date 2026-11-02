@@ -104,7 +104,33 @@ In Vercel Dashboard > Project > **Cron Jobs**:
 
 ---
 
-## 5. Instant Rollback Procedure
+## 5. Dashboard checklist
+
+Use these paths to inspect production configuration without exposing secret values. Compare environment-variable **names and scopes** only.
+
+### Vercel
+
+- **Project > Settings > Environment Variables**: confirm the required names are present in the Production scope and, when Preview deployments need them, the Preview scope. Keep backend secrets server-side; only the two `VITE_*` Supabase values belong in the frontend build configuration. Vercel Services use project environment variables across the project rather than separate per-service environment-variable stores.
+- **Project > Settings > Domains**: confirm `www.tosara.in` and `tosara.in` are verified, and that the apex domain redirects to the chosen canonical host.
+- **Project > Deployments > select the deployment > Building**: inspect the build output for frontend and container build failures.
+- **Project > Deployments > select the deployment > Logs**: inspect runtime startup, health, database, and cron errors.
+- **Project > Cron Jobs**: confirm `/api/cron/scheduled-tasks` and `/api/cron/upload-cleanup` are registered and review their last run status.
+
+### Supabase
+
+- **Project > Database > Migrations**: compare the remote applied migration list with the local files in `supabase/migrations/`. Do not apply `20261102160000_revoke_anon_access.sql` as part of this launch check. That file is stored in `supabase/manual/` and is intended to be applied manually only after verifying the backend connects as the `postgres` role.
+- **Project > Table Editor > public**: confirm application tables exist. Open each table's RLS/policies view and confirm RLS is enabled; inspect policies without changing them.
+- **Project > Storage > Buckets**: confirm `openedup-pdfs`, `openedup-images`, and `openedup-skill-packages` exist and are private.
+- **Project > Authentication > URL Configuration**: confirm the Site URL is `https://www.tosara.in` and the Redirect URLs include the production auth callback and any intended preview callback patterns.
+- **Project > Settings > API Keys**: confirm the project has the publishable key and a server-only secret key. Do not copy key values into notes, tickets, or the frontend.
+
+### Before release
+
+- Confirm `DATABASE_URL`, `BYOK_ENCRYPTION_KEY`, `CRON_SECRET`, `TRUST_PROXY`, `NODE_ENV`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_URL`, and `VITE_SUPABASE_PUBLISHABLE_KEY` are assigned to the intended deployment scopes.
+- Confirm `DATABASE_URL`, `BYOK_ENCRYPTION_KEY`, `CRON_SECRET`, `TRUST_PROXY`, `NODE_ENV`, and the non-`VITE_` `SUPABASE_*` settings are used by the backend. Confirm only `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` are needed by the frontend build. Never put `SUPABASE_SECRET_KEY` or `BYOK_ENCRYPTION_KEY` in a `VITE_*` variable.
+- If any change is needed, make it in the relevant dashboard and redeploy through the normal release process; this checklist itself makes no dashboard changes.
+
+## 6. Instant Rollback Procedure
 
 If unexpected errors occur after production deployment:
 

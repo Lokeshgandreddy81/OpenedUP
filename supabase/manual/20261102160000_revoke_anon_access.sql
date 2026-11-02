@@ -1,12 +1,28 @@
 -- ==============================================================================
 -- POST-LAUNCH MANUAL MIGRATION: REVOKE DIRECT POSTGREST ACCESS
 -- ==============================================================================
--- APPLICATION INSTRUCTIONS:
--- 1. Apply MANUALLY AFTER LAUNCH via the Supabase Dashboard SQL Editor or Supabase CLI.
--- 2. VERIFY FIRST that your backend DATABASE_URL connects as the 'postgres' role
+-- PURPOSE:
+-- Defense-in-depth security hardening. Ensures that PostgREST (the public
+-- auto-generated REST API on port 443 / rest/v1) cannot read or write any
+-- backend application tables directly, even if a client presents a valid
+-- anon or authenticated JWT. All application queries must proceed through the
+-- trusted backend Express API via DATABASE_URL.
+--
+-- APPLICATION INSTRUCTIONS (APPLY MANUALLY AFTER LAUNCH ONLY):
+-- Method 1: Supabase Dashboard
+--   1. Open Supabase Dashboard > Project > SQL Editor.
+--   2. Click "New Query", paste the entire contents of this file, and click "Run".
+--   3. Confirm the query completes with "Success. No rows returned".
+--
+-- Method 2: Supabase CLI (if linked)
+--   supabase db execute --file supabase/manual/20261102160000_revoke_anon_access.sql
+--
+-- PREREQUISITE VERIFICATION:
+-- 1. Verify that your backend DATABASE_URL connects as the 'postgres' role
 --    (which possesses BYPASSRLS / superuser permissions to read and mutate these tables).
 --    If the backend connection uses 'anon' or 'authenticated', applying this script
 --    will break backend database access.
+-- 2. Verify in Supabase Table Editor that all 17 tables are present before applying.
 --
 -- LIMITATION OF ALTER DEFAULT PRIVILEGES:
 -- In PostgreSQL, ALTER DEFAULT PRIVILEGES only applies to future objects created by
