@@ -64,6 +64,19 @@
   transform: translate3d(0, 0, 0) scale(0.96);
 }
 
+[data-chat-ambient-theme="chapters"] .chat-canvas-ambient-wash {
+  background:
+    radial-gradient(ellipse 96% 74% at 50% 54%, rgb(78 174 128 / 11%) 0%, rgb(83 168 142 / 7%) 44%, transparent 80%),
+    radial-gradient(ellipse 76% 62% at 42% 62%, rgb(131 185 129 / 9%) 0%, rgb(133 185 151 / 5%) 50%, transparent 80%),
+    radial-gradient(ellipse 78% 60% at 65% 66%, rgb(74 179 164 / 8%) 0%, rgb(85 172 163 / 4%) 48%, transparent 80%);
+}
+
+[data-chat-ambient-theme="chapters"] .chat-canvas-composer-wash {
+  background:
+    radial-gradient(ellipse 68% 56% at 50% 62%, rgb(69 174 130 / 10%) 0%, rgb(80 177 145 / 6%) 48%, transparent 80%),
+    radial-gradient(ellipse 62% 52% at 56% 58%, rgb(110 177 133 / 7%) 0%, transparent 76%);
+}
+
 [data-chat-ambient-state="idle"] .chat-canvas-ambient-wash {
   opacity: 0.52;
   transform: translate3d(0, 3%, 0) scale(1);
