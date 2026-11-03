@@ -627,7 +627,6 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             setIsFileDragActive(false);
             void handleFilesSelected(event.dataTransfer.files);
           }}
-          data-tour="composer"
           className={`relative flex flex-col gap-0.5 rounded-2xl px-3.5 pt-2.5 pb-2 sm:px-4 sm:pt-3 sm:pb-2 border ${
             landingMode
               ? "bg-white border-neutral-200/90 shadow-[0_2px_14px_rgba(0,0,0,0.05),0_1px_3px_rgba(0,0,0,0.03)] transition-[background-color,border-color,box-shadow] duration-200 hover:border-neutral-300 focus-within:border-neutral-400 focus-within:shadow-[0_4px_20px_rgba(0,0,0,0.08),0_1px_4px_rgba(0,0,0,0.03)]"
@@ -977,7 +976,6 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   aria-haspopup="menu"
                   aria-expanded={isModelDropdownOpen}
                   title={currentModelName}
-                  data-tour="model-selector"
                   className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium text-neutral-600 transition-all duration-150 cursor-pointer hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 border-0 sm:gap-2 ${chapterContextLabel ? "max-w-[min(56vw,360px)]" : "max-w-[min(44vw,360px)]"} ${landingMode ? "hover:bg-neutral-100" : "hover:bg-neutral-200/60"}`}
                 >
                   <span className="truncate text-[12px]">{currentModelName}</span>
@@ -1398,7 +1396,6 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       </div>
       {starterPrompts.length > 0 && (
         <div
-          data-tour="starter-prompts"
           className="mx-auto flex w-full max-w-[880px] flex-wrap items-center justify-center gap-1.5 px-4 pt-4 sm:gap-2"
         >
           {starterPrompts.map(({ label, prompt }, index) => (

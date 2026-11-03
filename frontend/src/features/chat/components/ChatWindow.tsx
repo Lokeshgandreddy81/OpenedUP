@@ -20,8 +20,6 @@ import type { ChatConversation, ChatMessage, AiModelId, EffortLevel } from "./ch
 import { getModelMeta, type ComputedRow } from "@charan-interiors/contracts";
 import { getConversationSkills, SkillsMenuModal, type SkillItem } from "../../skills";
 import { WelcomeCinematicModal } from "./WelcomeCinematicModal";
-import { OnboardingChecklist } from "./OnboardingChecklist";
-import { InteractiveProductTour } from "./InteractiveProductTour";
 import { useFeatureIntroModal } from "../../../app/hooks/useFeatureIntroModal";
 
 const DEFAULT_CHAT_MODEL: AiModelId = "openrouter-nemotron-3.5-lightning-free";
@@ -170,7 +168,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const { isOpen: isWelcomeIntroOpen, closeIntro: handleCloseWelcomeIntro } =
     useFeatureIntroModal("welcome_screen");
   const [isScheduledTasksInternalOpen, setIsScheduledTasksInternalOpen] = useState(false);
-  const [isTourOpen, setIsTourOpen] = useState(false);
   const [selectedModel, setSelectedModel] = useState<AiModelId>(
     "openrouter-nemotron-3.5-lightning-free"
   );
@@ -1669,22 +1666,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               </div>
             </>
           )}
-
-          {/* Onboarding Checklist (unobtrusive floating guide) */}
-          {!isTemporaryChat && (
-            <OnboardingChecklist
-              user={user}
-              hasSentMessage={
-                currentMessages.length > 0 || conversations.some((c) => c.messages.length > 0)
-              }
-              onPrefillPrompt={(prompt) => {
-                setComposerDraftPrompt(prompt);
-                setComposerDraftNonce((n) => n + 1);
-              }}
-              onOpenSkills={handleOpenSkillsTab}
-              onStartTour={() => setIsTourOpen(true)}
-            />
-          )}
         </main>
       ) : null}
 
@@ -1700,11 +1681,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       <WelcomeCinematicModal
         isOpen={isWelcomeIntroOpen && activeView === "chat"}
         onClose={handleCloseWelcomeIntro}
-      />
-
-      <InteractiveProductTour
-        isOpen={isTourOpen}
-        onClose={() => setIsTourOpen(false)}
       />
     </div>
   );

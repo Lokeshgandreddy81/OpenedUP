@@ -10,8 +10,15 @@ export const WelcomeCinematicModal: React.FC<WelcomeCinematicModalProps> = ({
   isOpen,
   onClose,
 }) => {
+  const [stage, setStage] = React.useState<"video" | "overview">("video");
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const animFrameIdRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setStage("video");
+    }
+  }, [isOpen]);
 
   // References for playback controls to be accessible in the render loop and events
   const playbackRef = useRef({
@@ -27,13 +34,17 @@ export const WelcomeCinematicModal: React.FC<WelcomeCinematicModalProps> = ({
     (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
-        onClose();
-      } else if (e.code === "Space") {
+        if (stage === "video") {
+          setStage("overview");
+        } else {
+          onClose();
+        }
+      } else if (e.code === "Space" && stage === "video") {
         e.preventDefault();
         playbackRef.current.togglePlay();
       }
     },
-    [onClose]
+    [onClose, stage]
   );
 
   useEffect(() => {
@@ -1637,28 +1648,126 @@ export const WelcomeCinematicModal: React.FC<WelcomeCinematicModalProps> = ({
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400&family=Manrope:wght@400;500&display=swap');
       `}</style>
 
-      {/* Main Cinematic Video Spectacle Card - Transparent borders, no badge, no enter button, no scrubber */}
+      {/* Main Container - Exact same frame and 16/9 aspect ratio */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="group relative w-full max-w-[880px] aspect-[16/9] rounded-2xl sm:rounded-3xl overflow-hidden shadow-[0_30px_100px_rgba(0,0,0,0.95)] bg-black border-0 isolate flex items-center justify-center select-none"
+        className="group relative w-full max-w-[880px] aspect-[16/9] rounded-2xl sm:rounded-3xl overflow-hidden shadow-[0_30px_100px_rgba(0,0,0,0.95)] bg-neutral-950 border border-white/10 isolate flex items-center justify-center select-none"
       >
-        {/* Canvas Display */}
-        <canvas
-          ref={canvasRef}
-          onClick={() => playbackRef.current.togglePlay()}
-          className="w-full h-full block object-contain cursor-pointer"
-          aria-label="Motion Video Welcome Animation"
-        />
+        {stage === "video" ? (
+          <>
+            {/* Canvas Display */}
+            <canvas
+              ref={canvasRef}
+              onClick={() => playbackRef.current.togglePlay()}
+              className="w-full h-full block object-contain cursor-pointer"
+              aria-label="Motion Video Welcome Animation"
+            />
 
-        {/* Minimal Transparent Floating Close Button */}
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="absolute top-3.5 sm:top-5 right-4 sm:right-6 z-20 w-8 h-8 rounded-full flex items-center justify-center text-white/50 hover:text-white bg-black/40 hover:bg-black/70 backdrop-blur-md transition-all cursor-pointer border-0"
-        >
-          <X size={15} />
-        </button>
+            {/* Minimal Transparent Floating Close Button */}
+            <button
+              type="button"
+              onClick={() => setStage("overview")}
+              aria-label="Next"
+              title="Next"
+              className="absolute top-3.5 sm:top-5 right-4 sm:right-6 z-20 w-8 h-8 rounded-full flex items-center justify-center text-white/50 hover:text-white bg-black/40 hover:bg-black/70 backdrop-blur-md transition-all cursor-pointer border-0"
+            >
+              <X size={15} />
+            </button>
+          </>
+        ) : (
+          /* Stage 2 Overview Pop - Exact Same Size & Frame, Pure Typography, Official Branding, No generic icons */
+          <div className="w-full h-full flex flex-col justify-between p-6 sm:p-10 md:p-12 text-white animate-in fade-in duration-200">
+            {/* Top Bar: Official Sara Logo + Wordmark + Close Button */}
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <img
+                  src="/logos/sara.png"
+                  alt="Sara logo"
+                  className="h-6 w-auto object-contain"
+                />
+                <img
+                  src="/logos/welcome-sara-wordmark-white-v2.png"
+                  alt="Sara wordmark"
+                  className="h-4.5 w-auto object-contain opacity-90"
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close"
+                title="Close"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-white/50 hover:text-white bg-white/5 hover:bg-white/10 transition-colors cursor-pointer border border-white/10"
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            {/* Middle: Editorial Heading & Pillars */}
+            <div className="my-auto py-2">
+              <h2 className="font-serif text-[28px] sm:text-[34px] font-normal tracking-[-0.03em] text-white leading-[1.15]">
+                Intelligence tailored to your craft.
+              </h2>
+              <p className="mt-2 text-[13px] sm:text-[14px] text-neutral-400 max-w-xl leading-relaxed">
+                A unified cognitive workspace engineered for deep reasoning, real-time code execution, and autonomous background work.
+              </p>
+
+              {/* 3 Pillars Grid - Pure Typography, No Icons */}
+              <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-white/10">
+                <div className="space-y-1">
+                  <span className="font-mono text-[11px] uppercase tracking-widest text-neutral-500">
+                    01 · Models & Effort
+                  </span>
+                  <h4 className="text-[13.5px] font-semibold text-neutral-200">
+                    Frontier Cognition
+                  </h4>
+                  <p className="text-[12px] text-neutral-400 leading-relaxed">
+                    Select Claude, GPT-4o, or Nemotron with custom reasoning depth.
+                  </p>
+                </div>
+
+                <div className="space-y-1">
+                  <span className="font-mono text-[11px] uppercase tracking-widest text-neutral-500">
+                    02 · Live Canvas
+                  </span>
+                  <h4 className="text-[13.5px] font-semibold text-neutral-200">
+                    Artifacts & Code
+                  </h4>
+                  <p className="text-[12px] text-neutral-400 leading-relaxed">
+                    Inspect, iterate, and run interactive code and data in real-time.
+                  </p>
+                </div>
+
+                <div className="space-y-1">
+                  <span className="font-mono text-[11px] uppercase tracking-widest text-neutral-500">
+                    03 · Automation
+                  </span>
+                  <h4 className="text-[13.5px] font-semibold text-neutral-200">
+                    Autonomous Tasks
+                  </h4>
+                  <p className="text-[12px] text-neutral-400 leading-relaxed">
+                    Schedule persistent background monitors and research pipelines.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom: Enter Action */}
+            <div className="flex items-center justify-between pt-4 border-t border-white/10">
+              <span className="text-[11.5px] text-neutral-500">
+                Press Esc or enter to continue
+              </span>
+
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-5 py-2 rounded-full bg-white text-neutral-950 hover:bg-neutral-200 text-[12.5px] font-medium transition cursor-pointer shadow-xs border-0"
+              >
+                Enter Sara
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
