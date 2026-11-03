@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useCallback } from "react";
-import { X, ArrowRight } from "lucide-react";
+import { X } from "lucide-react";
 import { SaraLogoMark } from "../../benchmarks/components/ui/SaraLogoMark";
 
 export interface WelcomeCinematicModalProps {
@@ -1706,10 +1706,10 @@ export const WelcomeCinematicModal: React.FC<WelcomeCinematicModalProps> = ({
         }
       `}</style>
 
-      {/* Main Container - Exact same frame and 16/9 aspect ratio */}
+      {/* Main Container - Exact same frame, sharp edges, and 16/9 aspect ratio */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="group relative w-full max-w-[880px] aspect-[16/9] min-h-[460px] sm:min-h-0 rounded-2xl sm:rounded-3xl overflow-hidden shadow-[0_32px_120px_rgba(0,0,0,0.98),inset_0_1px_0_0_rgba(255,255,255,0.12),inset_0_0_40px_rgba(0,0,0,0.8)] bg-black border border-white/[0.09] isolate flex items-center justify-center select-none"
+        className="group relative w-full max-w-[840px] aspect-[16/9] min-h-[460px] sm:min-h-0 rounded-none overflow-hidden shadow-[0_32px_120px_rgba(0,0,0,0.98)] bg-black border border-white/[0.08] isolate flex items-center justify-center select-none"
       >
         {stage === "video" ? (
           <>
@@ -1733,8 +1733,8 @@ export const WelcomeCinematicModal: React.FC<WelcomeCinematicModalProps> = ({
             </button>
           </>
         ) : (
-          /* Stage 2: Founder's Note - Perfectly Pitch Black, Editorial Typography, Pure Brand */
-          <div className="relative w-full h-full flex flex-col justify-between p-6 sm:p-8 md:p-10 text-white animate-[stageEnter_0.35s_cubic-bezier(0.16,1,0.3,1)_both] bg-black subpixel-antialiased">
+          /* Stage 2: Founder's Note - Perfectly Pitch Black, Sharp Edges, Pure Editorial Typography */
+          <div className="relative w-full h-full flex flex-col justify-between p-7 sm:p-9 md:p-11 text-white animate-[stageEnter_0.35s_cubic-bezier(0.16,1,0.3,1)_both] bg-black subpixel-antialiased">
             {/* Tactile Japanese paper micro-grain */}
             <div
               className="pointer-events-none absolute inset-0 opacity-[0.035] mix-blend-screen"
@@ -1751,50 +1751,41 @@ export const WelcomeCinematicModal: React.FC<WelcomeCinematicModalProps> = ({
               aria-hidden="true"
             />
 
-            {/* Top Bar: Brand Logo & Wordmark on Left | Italian Serif "Founder's note" Center | Close on Right */}
-            <div className="relative z-10 flex items-center justify-between pb-3 sm:pb-3.5 border-b border-white/[0.06] ink-fade-1">
-              {/* Left: Sara Pinwheel + Sara Brand */}
-              <div className="flex items-center gap-2.5">
-                <SaraLogoMark size={20} color="#ffffff" aria-hidden="true" />
-                <span className="text-[14px] sm:text-[15px] font-semibold tracking-[-0.02em] text-white select-none">
-                  Sara
-                </span>
+            {/* Top Bar: Small, sleek, borderless navbar */}
+            <div className="relative z-10 flex items-center justify-between pb-1 ink-fade-1">
+              {/* Left: Official Sara Logo Mark */}
+              <div className="flex items-center">
+                <SaraLogoMark size={18} color="#ffffff" aria-hidden="true" />
               </div>
 
-              {/* Center: "Founder's note" in Italian Calligraphic Serif - completely borderless */}
-              <div className="absolute left-1/2 -translate-x-1/2 pointer-events-none flex items-center gap-2">
-                <span className="font-['Cormorant_Garamond','Newsreader',serif] italic text-[16px] sm:text-[17.5px] text-neutral-200 font-normal tracking-[0.025em] select-none">
+              {/* Center: "Founder's note" in small, understated Italian calligraphic italic */}
+              <div className="absolute left-1/2 -translate-x-1/2 pointer-events-none flex items-center">
+                <span className="font-['Cormorant_Garamond',serif] italic text-[14px] sm:text-[15px] text-neutral-400 font-normal tracking-[0.03em] select-none">
                   Founder&rsquo;s note
                 </span>
-                <span className="hidden sm:inline-block text-[9.5px] uppercase font-mono tracking-[0.16em] text-neutral-500/90 select-none">
-                  Vol. IV
-                </span>
               </div>
 
-              {/* Right: Minimal Circular Close Button - 100% borderless */}
+              {/* Right: Small, subtle Close Button */}
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Close"
                 title="Close"
-                className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-white/40 hover:text-white bg-white/[0.04] hover:bg-white/[0.08] transition-all cursor-pointer border-0 outline-none"
+                className="w-7 h-7 rounded-full flex items-center justify-center text-white/35 hover:text-white bg-transparent hover:bg-white/[0.06] transition-all cursor-pointer border-0 outline-none"
               >
-                <X size={14} strokeWidth={1.75} />
+                <X size={14} strokeWidth={1.5} />
               </button>
             </div>
 
-            {/* Middle: Editorial Letter */}
-            <div className="relative z-10 my-auto py-2 sm:py-3 max-w-[620px] mx-auto w-full text-left space-y-3 sm:space-y-3.5 ink-fade-2">
-              <h2 className="font-serif text-[24px] sm:text-[28px] md:text-[30px] font-normal tracking-[-0.03em] text-white leading-[1.2]">
+            {/* Middle: Editorial Letter - Generous Spacing & Warm Typography */}
+            <div className="relative z-10 my-auto py-2 max-w-[580px] mx-auto w-full text-left space-y-3.5 sm:space-y-4 ink-fade-2">
+              <h2 className="font-serif italic text-[24px] sm:text-[28px] md:text-[30px] font-normal tracking-[-0.025em] text-white leading-[1.2]">
                 A little note from us
               </h2>
 
-              <div className="space-y-2.5 sm:space-y-3 text-[13px] sm:text-[14px] md:text-[14.5px] text-neutral-300 font-sans leading-[1.68] tracking-[-0.006em]">
+              <div className="space-y-2.5 sm:space-y-3 text-[13.5px] sm:text-[14px] md:text-[14.5px] text-neutral-300 font-sans leading-[1.72] tracking-[-0.005em]">
                 <p>
-                  <span className="font-semibold text-white tracking-[0.04em] text-[12.5px] sm:text-[13px] uppercase">
-                    Sara began
-                  </span>{" "}
-                  as a small college side project, helping students find useful PDFs and YouTube videos to learn better.
+                  Sara began as a small college side project, helping students find useful PDFs and YouTube videos to learn better.
                 </p>
                 <p>
                   As we built it, we started dreaming bigger. What if the best of AI could come together in one place?
@@ -1809,37 +1800,13 @@ export const WelcomeCinematicModal: React.FC<WelcomeCinematicModalProps> = ({
 
               {/* Sign-off */}
               <div className="pt-2 sm:pt-2.5 ink-fade-3">
-                <p className="font-serif text-[17px] sm:text-[18.5px] font-medium text-white tracking-[-0.02em]">
+                <p className="font-serif text-[16.5px] sm:text-[18px] font-medium text-white tracking-[-0.02em]">
                   Welcome to Sara 4!
                 </p>
-                <p className="font-['Cormorant_Garamond','Newsreader',serif] italic text-[14.5px] sm:text-[15.5px] text-neutral-300/90 tracking-[0.015em] mt-0.5">
+                <p className="font-['Cormorant_Garamond',serif] italic text-[14px] sm:text-[15px] text-neutral-400 tracking-[0.01em] mt-1">
                   &mdash; The Founders, Sara
                 </p>
               </div>
-            </div>
-
-            {/* Bottom Bar: Action - completely borderless pills and button */}
-            <div className="relative z-10 flex items-center justify-between pt-3 sm:pt-3.5 border-t border-white/[0.06] ink-fade-4">
-              <span className="text-[11.5px] text-neutral-500 flex items-center gap-1.5 font-sans">
-                Press{" "}
-                <kbd className="px-1.5 py-0.5 rounded bg-white/[0.05] text-neutral-400 font-mono text-[10px] border-0 outline-none">
-                  Esc
-                </kbd>{" "}
-                or{" "}
-                <kbd className="px-1.5 py-0.5 rounded bg-white/[0.05] text-neutral-400 font-mono text-[10px] border-0 outline-none">
-                  Enter
-                </kbd>{" "}
-                to continue
-              </span>
-
-              <button
-                type="button"
-                onClick={onClose}
-                className="group/btn inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-white text-black hover:bg-neutral-200 text-[12.5px] sm:text-[13px] font-medium tracking-tight transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] cursor-pointer border-0 outline-none shadow-none focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
-              >
-                <span>Enter Sara</span>
-                <ArrowRight size={13} className="transition-transform group-hover/btn:translate-x-0.5" />
-              </button>
             </div>
           </div>
         )}
