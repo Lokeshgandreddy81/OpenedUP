@@ -34,6 +34,7 @@ export interface ChapterChatMessage {
   citations?: Array<{ id: string; pageNumber: number }>;
   action?: "connect-provider";
   abstained?: boolean;
+  isStreaming?: boolean;
   generationStatus?: "stopped" | "error";
 }
 
@@ -330,6 +331,15 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
     };
     const updatedHistory = [...baseHistory, userMessage];
     if (!publishHistory(requestUserId, updatedHistory)) return;
+    const streamingAssistant: ChapterChatMessage = {
+      id: crypto.randomUUID(),
+      role: "assistant",
+      content: "",
+      timestamp: new Date().toISOString(),
+      model,
+      effort,
+      isStreaming: true,
+    };
     setChatPhase("searching");
     setThinkingElapsedSeconds(0);
     generationStartedAtRef.current = Date.now();
@@ -338,6 +348,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
     userStoppedRequestRef.current = false;
     const requestTimeoutId = window.setTimeout(() => controller.abort(), 90_000);
     setIsSending(true);
+    publishHistory(requestUserId, [...updatedHistory, streamingAssistant]);
     await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
     if (!isCurrentIdentity()) {
       window.clearTimeout(requestTimeoutId);
@@ -576,6 +587,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
           ? "Your provider key is connected. Retry the previous question to continue."
           : message.content,
       timestamp: message.timestamp,
+      isStreaming: message.isStreaming,
       generationStatus: message.generationStatus,
       actionChips: requiresProviderKey
         ? [providerKeyConnected ? "Retry question" : "Connect API Key"]
