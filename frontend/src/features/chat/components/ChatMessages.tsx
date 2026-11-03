@@ -794,10 +794,12 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
 
         </div>
       </div>
-      {isPreviewOpen && latestStructuredMessage && (
+      {latestStructuredMessage && (
         <section
-          className="absolute inset-y-0 right-0 flex w-1/2 min-w-0 flex-col bg-white"
+          aria-hidden={!isPreviewOpen}
+          className={`chat-response-preview absolute inset-y-0 right-0 flex w-1/2 min-w-0 flex-col bg-white ${isPreviewOpen ? "chat-response-preview-open" : "chat-response-preview-closed"}`}
           aria-label="Structured response preview"
+          inert={!isPreviewOpen}
         >
           <header className="flex h-14 shrink-0 items-center justify-between border-b border-neutral-200 px-5">
             <span className="truncate text-sm font-medium text-neutral-800">Response preview</span>
