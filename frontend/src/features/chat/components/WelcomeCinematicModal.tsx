@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useCallback } from "react";
-import { X } from "lucide-react";
+import { X, ArrowRight } from "lucide-react";
+import { SaraLogoMark } from "../../benchmarks/components/ui/SaraLogoMark";
 
 export interface WelcomeCinematicModalProps {
   isOpen: boolean;
@@ -39,6 +40,9 @@ export const WelcomeCinematicModal: React.FC<WelcomeCinematicModalProps> = ({
         } else {
           onClose();
         }
+      } else if (e.key === "Enter" && stage === "overview") {
+        e.stopPropagation();
+        onClose();
       } else if (e.code === "Space" && stage === "video") {
         e.preventDefault();
         playbackRef.current.togglePlay();
@@ -1601,7 +1605,12 @@ export const WelcomeCinematicModal: React.FC<WelcomeCinematicModalProps> = ({
             slow = 0;
           }
         }
-        cur = (offset + (now - base) / 1000) % LOOP;
+        const elapsed = offset + (now - base) / 1000;
+        if (elapsed >= LOOP) {
+          setStage("overview");
+          return;
+        }
+        cur = elapsed % LOOP;
         render(T0 + cur * PLAYBACK_RATE);
       }
       animFrameIdRef.current = requestAnimationFrame(frame);
@@ -1641,17 +1650,66 @@ export const WelcomeCinematicModal: React.FC<WelcomeCinematicModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Welcome to Sara"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 md:p-8 bg-black/85 backdrop-blur-md animate-in fade-in duration-300"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 md:p-8 bg-[#040508]/88 backdrop-blur-2xl animate-in fade-in duration-300"
       onClick={onClose}
     >
+      {/* Aesthetic Atmospheric Ambient Canvas behind the card */}
+      <div
+        className="pointer-events-none absolute inset-0 overflow-hidden flex items-center justify-center"
+        aria-hidden="true"
+      >
+        {/* Expansive soft chromatic aura (twilight violet & warm ivory whisper) */}
+        <div className="w-[1200px] h-[800px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(120,130,175,0.12)_0%,rgba(70,75,105,0.05)_45%,transparent_70%)] blur-3xl" />
+
+        {/* Core ambient bloom directly behind the card silhouette */}
+        <div className="absolute w-[860px] h-[540px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.04)_0%,rgba(130,140,175,0.04)_50%,transparent_75%)] blur-2xl" />
+
+        {/* Deep cinematic boundary vignette */}
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,rgba(0,0,0,0.85)_100%)]" />
+      </div>
+
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400&family=Manrope:wght@400;500&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,400;1,500;1,600&family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400;1,6..72,500&display=swap');
+        @keyframes stageEnter {
+          from {
+            opacity: 0;
+            transform: scale(0.99);
+          }
+          to {
+            opacity: 1;
+            transform: scale(1);
+          }
+        }
+        @keyframes inkSettle {
+          0% {
+            opacity: 0;
+            transform: translateY(6px);
+            filter: blur(2.5px);
+          }
+          100% {
+            opacity: 1;
+            transform: translateY(0);
+            filter: blur(0);
+          }
+        }
+        .ink-fade-1 {
+          animation: inkSettle 0.45s cubic-bezier(0.16, 1, 0.3, 1) 0.04s both;
+        }
+        .ink-fade-2 {
+          animation: inkSettle 0.52s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
+        }
+        .ink-fade-3 {
+          animation: inkSettle 0.58s cubic-bezier(0.16, 1, 0.3, 1) 0.18s both;
+        }
+        .ink-fade-4 {
+          animation: inkSettle 0.62s cubic-bezier(0.16, 1, 0.3, 1) 0.24s both;
+        }
       `}</style>
 
       {/* Main Container - Exact same frame and 16/9 aspect ratio */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="group relative w-full max-w-[880px] aspect-[16/9] rounded-2xl sm:rounded-3xl overflow-hidden shadow-[0_30px_100px_rgba(0,0,0,0.95)] bg-neutral-950 border border-white/10 isolate flex items-center justify-center select-none"
+        className="group relative w-full max-w-[880px] aspect-[16/9] min-h-[460px] sm:min-h-0 rounded-2xl sm:rounded-3xl overflow-hidden shadow-[0_32px_120px_rgba(0,0,0,0.98),inset_0_1px_0_0_rgba(255,255,255,0.12),inset_0_0_40px_rgba(0,0,0,0.8)] bg-black border border-white/[0.09] isolate flex items-center justify-center select-none"
       >
         {stage === "video" ? (
           <>
@@ -1675,95 +1733,112 @@ export const WelcomeCinematicModal: React.FC<WelcomeCinematicModalProps> = ({
             </button>
           </>
         ) : (
-          /* Stage 2 Overview Pop - Exact Same Size & Frame, Pure Typography, Official Branding, No generic icons */
-          <div className="w-full h-full flex flex-col justify-between p-6 sm:p-10 md:p-12 text-white animate-in fade-in duration-200">
-            {/* Top Bar: Official Sara Logo + Wordmark + Close Button */}
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <img
-                  src="/logos/sara.png"
-                  alt="Sara logo"
-                  className="h-6 w-auto object-contain"
-                />
-                <img
-                  src="/logos/welcome-sara-wordmark-white-v2.png"
-                  alt="Sara wordmark"
-                  className="h-4.5 w-auto object-contain opacity-90"
-                />
+          /* Stage 2: Founder's Note - Perfectly Pitch Black, Editorial Typography, Pure Brand */
+          <div className="relative w-full h-full flex flex-col justify-between p-6 sm:p-8 md:p-10 text-white animate-[stageEnter_0.35s_cubic-bezier(0.16,1,0.3,1)_both] bg-black subpixel-antialiased">
+            {/* Tactile Japanese paper micro-grain */}
+            <div
+              className="pointer-events-none absolute inset-0 opacity-[0.035] mix-blend-screen"
+              style={{
+                backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E")`,
+                backgroundSize: "160px 160px",
+              }}
+              aria-hidden="true"
+            />
+
+            {/* Delicate top radial ambient illumination */}
+            <div
+              className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_75%_45%_at_50%_0%,rgba(255,255,255,0.05),transparent_70%)]"
+              aria-hidden="true"
+            />
+
+            {/* Top Bar: Brand Logo & Wordmark on Left | Italian Serif "Founder's note" Center | Close on Right */}
+            <div className="relative z-10 flex items-center justify-between pb-3 sm:pb-3.5 border-b border-white/[0.06] ink-fade-1">
+              {/* Left: Sara Pinwheel + Sara Brand */}
+              <div className="flex items-center gap-2.5">
+                <SaraLogoMark size={20} color="#ffffff" aria-hidden="true" />
+                <span className="text-[14px] sm:text-[15px] font-semibold tracking-[-0.02em] text-white select-none">
+                  Sara
+                </span>
               </div>
 
+              {/* Center: "Founder's note" in Italian Calligraphic Serif - completely borderless */}
+              <div className="absolute left-1/2 -translate-x-1/2 pointer-events-none flex items-center gap-2">
+                <span className="font-['Cormorant_Garamond','Newsreader',serif] italic text-[16px] sm:text-[17.5px] text-neutral-200 font-normal tracking-[0.025em] select-none">
+                  Founder&rsquo;s note
+                </span>
+                <span className="hidden sm:inline-block text-[9.5px] uppercase font-mono tracking-[0.16em] text-neutral-500/90 select-none">
+                  Vol. IV
+                </span>
+              </div>
+
+              {/* Right: Minimal Circular Close Button - 100% borderless */}
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Close"
                 title="Close"
-                className="w-8 h-8 rounded-full flex items-center justify-center text-white/50 hover:text-white bg-white/5 hover:bg-white/10 transition-colors cursor-pointer border border-white/10"
+                className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-white/40 hover:text-white bg-white/[0.04] hover:bg-white/[0.08] transition-all cursor-pointer border-0 outline-none"
               >
-                <X size={15} />
+                <X size={14} strokeWidth={1.75} />
               </button>
             </div>
 
-            {/* Middle: Editorial Heading & Pillars */}
-            <div className="my-auto py-2">
-              <h2 className="font-serif text-[28px] sm:text-[34px] font-normal tracking-[-0.03em] text-white leading-[1.15]">
-                Intelligence tailored to your craft.
+            {/* Middle: Editorial Letter */}
+            <div className="relative z-10 my-auto py-2 sm:py-3 max-w-[620px] mx-auto w-full text-left space-y-3 sm:space-y-3.5 ink-fade-2">
+              <h2 className="font-serif text-[24px] sm:text-[28px] md:text-[30px] font-normal tracking-[-0.03em] text-white leading-[1.2]">
+                A little note from us
               </h2>
-              <p className="mt-2 text-[13px] sm:text-[14px] text-neutral-400 max-w-xl leading-relaxed">
-                A unified cognitive workspace engineered for deep reasoning, real-time code execution, and autonomous background work.
-              </p>
 
-              {/* 3 Pillars Grid - Pure Typography, No Icons */}
-              <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-white/10">
-                <div className="space-y-1">
-                  <span className="font-mono text-[11px] uppercase tracking-widest text-neutral-500">
-                    01 · Models & Effort
-                  </span>
-                  <h4 className="text-[13.5px] font-semibold text-neutral-200">
-                    Frontier Cognition
-                  </h4>
-                  <p className="text-[12px] text-neutral-400 leading-relaxed">
-                    Select Claude, GPT-4o, or Nemotron with custom reasoning depth.
-                  </p>
-                </div>
+              <div className="space-y-2.5 sm:space-y-3 text-[13px] sm:text-[14px] md:text-[14.5px] text-neutral-300 font-sans leading-[1.68] tracking-[-0.006em]">
+                <p>
+                  <span className="font-semibold text-white tracking-[0.04em] text-[12.5px] sm:text-[13px] uppercase">
+                    Sara began
+                  </span>{" "}
+                  as a small college side project, helping students find useful PDFs and YouTube videos to learn better.
+                </p>
+                <p>
+                  As we built it, we started dreaming bigger. What if the best of AI could come together in one place?
+                </p>
+                <p>
+                  That idea has brought us here. Today, we&rsquo;re proud to introduce Sara 4.
+                </p>
+                <p>
+                  We&rsquo;re just getting started. Thank you for being part of our journey.
+                </p>
+              </div>
 
-                <div className="space-y-1">
-                  <span className="font-mono text-[11px] uppercase tracking-widest text-neutral-500">
-                    02 · Live Canvas
-                  </span>
-                  <h4 className="text-[13.5px] font-semibold text-neutral-200">
-                    Artifacts & Code
-                  </h4>
-                  <p className="text-[12px] text-neutral-400 leading-relaxed">
-                    Inspect, iterate, and run interactive code and data in real-time.
-                  </p>
-                </div>
-
-                <div className="space-y-1">
-                  <span className="font-mono text-[11px] uppercase tracking-widest text-neutral-500">
-                    03 · Automation
-                  </span>
-                  <h4 className="text-[13.5px] font-semibold text-neutral-200">
-                    Autonomous Tasks
-                  </h4>
-                  <p className="text-[12px] text-neutral-400 leading-relaxed">
-                    Schedule persistent background monitors and research pipelines.
-                  </p>
-                </div>
+              {/* Sign-off */}
+              <div className="pt-2 sm:pt-2.5 ink-fade-3">
+                <p className="font-serif text-[17px] sm:text-[18.5px] font-medium text-white tracking-[-0.02em]">
+                  Welcome to Sara 4!
+                </p>
+                <p className="font-['Cormorant_Garamond','Newsreader',serif] italic text-[14.5px] sm:text-[15.5px] text-neutral-300/90 tracking-[0.015em] mt-0.5">
+                  &mdash; The Founders, Sara
+                </p>
               </div>
             </div>
 
-            {/* Bottom: Enter Action */}
-            <div className="flex items-center justify-between pt-4 border-t border-white/10">
-              <span className="text-[11.5px] text-neutral-500">
-                Press Esc or enter to continue
+            {/* Bottom Bar: Action - completely borderless pills and button */}
+            <div className="relative z-10 flex items-center justify-between pt-3 sm:pt-3.5 border-t border-white/[0.06] ink-fade-4">
+              <span className="text-[11.5px] text-neutral-500 flex items-center gap-1.5 font-sans">
+                Press{" "}
+                <kbd className="px-1.5 py-0.5 rounded bg-white/[0.05] text-neutral-400 font-mono text-[10px] border-0 outline-none">
+                  Esc
+                </kbd>{" "}
+                or{" "}
+                <kbd className="px-1.5 py-0.5 rounded bg-white/[0.05] text-neutral-400 font-mono text-[10px] border-0 outline-none">
+                  Enter
+                </kbd>{" "}
+                to continue
               </span>
 
               <button
                 type="button"
                 onClick={onClose}
-                className="px-5 py-2 rounded-full bg-white text-neutral-950 hover:bg-neutral-200 text-[12.5px] font-medium transition cursor-pointer shadow-xs border-0"
+                className="group/btn inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-white text-black hover:bg-neutral-200 text-[12.5px] sm:text-[13px] font-medium tracking-tight transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] cursor-pointer border-0 outline-none shadow-none focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
               >
-                Enter Sara
+                <span>Enter Sara</span>
+                <ArrowRight size={13} className="transition-transform group-hover/btn:translate-x-0.5" />
               </button>
             </div>
           </div>
