@@ -1,10 +1,105 @@
+
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#fbfcfe" />
-    <link rel="icon" type="image/svg+xml" href="/sara-favicon-v8.svg" sizes="any" />
+
+    <!-- Favicon and branding -->
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="/sara-favicon-v8.svg"
+    />
+
+    <!-- Primary SEO -->
+    <title>SARA AI — Your Intelligent AI Workspace</title>
+    <meta
+      name="description"
+      content="The best way to build with agents. Sara coordinates specialized AI agents to drive real engineering work across your stack with zero data retention."
+    />
+    <link rel="canonical" href="https://www.tosara.in/" />
+
+    <!-- Open Graph: social sharing and link previews -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="SARA AI" />
+    <meta
+      property="og:title"
+      content="SARA AI — Your Intelligent AI Workspace"
+    />
+    <meta
+      property="og:description"
+      content="The best way to build with agents. Sara coordinates specialized AI agents to drive real engineering work across your stack with zero data retention."
+    />
+    <meta
+      property="og:url"
+      content="https://www.tosara.in/"
+    />
+    <meta
+      property="og:image"
+      content="https://www.tosara.in/index-brand-logo.png"
+    />
+    <meta
+      property="og:image:alt"
+      content="SARA AI logo"
+    />
+
+    <!-- Twitter / social preview -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="SARA AI — Your Intelligent AI Workspace"
+    />
+    <meta
+      name="twitter:description"
+      content="Build, explore, and work smarter with SARA AI."
+    />
+    <meta
+      name="twitter:image"
+      content="https://www.tosara.in/index-brand-logo.png"
+    />
+
+    <!-- Structured data: website and brand -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://www.tosara.in/#organization",
+            "name": "SARA AI",
+            "url": "https://www.tosara.in/",
+            "logo": {
+              "@type": "ImageObject",
+              "url": "https://www.tosara.in/index-brand-logo.png"
+            }
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://www.tosara.in/#website",
+            "name": "SARA AI",
+            "url": "https://www.tosara.in/",
+            "publisher": {
+              "@id": "https://www.tosara.in/#organization"
+            }
+          }
+        ]
+      }
+    </script>
+
+    <!-- Existing font connections -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      rel="preconnect"
+      href="https://fonts.gstatic.com"
+      crossorigin
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;500;700&family=Figtree:wght@400;500;600;700;800;900&family=Inter:wght@100..900&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap"
+      rel="stylesheet"
+    />
+
     <style>
       html,
       body {
@@ -13,25 +108,8 @@
         background: #fbfcfe;
       }
     </style>
-    <title>Sara</title>
-    <meta
-      name="description"
-      content="Reconcile receipts, study long PDFs, and keep the analysis and follow-up together in one AI workspace."
-    />
-    <meta property="og:title" content="Sara" />
-    <meta
-      property="og:description"
-      content="Reconcile receipts, study long PDFs, and keep the analysis and follow-up together in one AI workspace."
-    />
-    <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;500;700&family=Figtree:wght@400;500;600;700;800;900&family=Inter:wght@100..900&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap"
-      rel="stylesheet"
-    />
   </head>
+
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
