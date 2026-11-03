@@ -1440,13 +1440,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
           {isEmptyChat ? (
             <div className="relative isolate flex w-full flex-1 flex-col items-center justify-center overflow-hidden px-4 pb-12 select-none animate-in fade-in duration-200 sm:pb-16">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
-              >
-                <div className="new-chat-ambient absolute left-1/2 top-[48%] h-[34rem] w-[min(100vw,92rem)] -translate-x-1/2 -translate-y-1/2 rounded-full" />
-                <div className="new-chat-ambient-accent absolute left-1/2 top-[54%] h-[24rem] w-[min(74vw,58rem)] -translate-x-1/2 -translate-y-1/2 rounded-full" />
-              </div>
               <div className="relative z-10 flex w-full max-w-[1120px] flex-col items-center">
                 {/* Hero Heading */}
                 {isTemporaryChat ? (
