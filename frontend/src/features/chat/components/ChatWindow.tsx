@@ -981,6 +981,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             thinkingTime: `${elapsedThinking}s`,
           });
           pendingStreamMessageId = null;
+          setIsThinking(false);
+          setIsResponding(false);
           if (userMessageSavePromise) {
             await userMessageSavePromise;
           }
@@ -1185,7 +1187,18 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     () => (isTemporaryChat ? temporaryMessages : (activeConversation?.messages ?? [])),
     [isTemporaryChat, temporaryMessages, activeConversation?.messages]
   );
+  const userTurnCount = currentMessages.filter((message) => message.role === "user").length;
   const isEmptyChat = currentMessages.length === 0 && !isThinking;
+  const isFirstChatTurn = userTurnCount <= 1;
+  const chatAmbientState = isEmptyChat
+    ? "idle"
+    : isFirstChatTurn && isThinking
+      ? isResponding
+        ? "streaming"
+        : "thinking"
+      : currentMessages.length > 0
+        ? "settled"
+        : "neutral";
   const handleModelChange = useCallback(
     (model: AiModelId) => {
       setSelectedModel(model);
@@ -1381,7 +1394,12 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         <main
           aria-label="Chat canvas"
           className="relative flex h-full min-w-0 flex-1 flex-col justify-between overflow-hidden bg-white"
+          data-chat-ambient-state={chatAmbientState}
         >
+          <div className="chat-canvas-ambient" aria-hidden="true">
+            <div className="chat-canvas-ambient-wash" />
+            <div className="chat-canvas-composer-wash" />
+          </div>
           {/* Top Header Bar: Responsive Navigation, Brand, Temporary Chat Indicator & Profile */}
           <header className="w-full flex items-center justify-between gap-3 px-4 sm:px-6 py-2.5 sm:py-3 z-30 shrink-0 relative bg-white/95 backdrop-blur-xs border-b border-neutral-200/80">
             {/* Left: Brand Title + Conversation Breadcrumb */}
@@ -1437,14 +1455,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           </header>
 
           {isEmptyChat ? (
-            <div className="relative isolate flex w-full flex-1 flex-col items-center justify-center overflow-hidden px-4 pb-12 select-none animate-in fade-in duration-200 sm:pb-16">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
-              >
-                <div className="new-chat-ambient absolute left-1/2 top-[48%] h-[34rem] w-[min(100vw,92rem)] -translate-x-1/2 -translate-y-1/2 rounded-full" />
-                <div className="new-chat-ambient-accent absolute left-1/2 top-[54%] h-[24rem] w-[min(74vw,58rem)] -translate-x-1/2 -translate-y-1/2 rounded-full" />
-              </div>
+            <div className="relative z-10 isolate flex w-full flex-1 flex-col items-center justify-center overflow-hidden px-4 pb-12 select-none animate-in fade-in duration-200 sm:pb-16">
               <div className="relative z-10 flex w-full max-w-[1120px] flex-col items-center">
                 {/* Hero Heading */}
                 {isTemporaryChat ? (
@@ -1626,7 +1637,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               )}
 
               {/* Centered Floating Bottom Input */}
-              <div className="animate-in fade-in duration-150 pb-6">
+              <div className="relative z-10 animate-in fade-in duration-150 pb-6">
                 <ChatInput
                   initialText={composerDraftPrompt}
                   initialTextNonce={composerDraftNonce}

@@ -301,7 +301,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
   };
 
   return (
-    <div className={`relative flex-1 min-h-0 ${isPreviewOpen ? "chat-preview-split" : ""}`}>
+    <div className={`relative z-10 flex-1 min-h-0 ${isPreviewOpen ? "chat-preview-split" : ""}`}>
       <div
         ref={scrollContainerRef}
         onScroll={handleMessagesScroll}
