@@ -204,6 +204,17 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
     : onHistoryChange;
 
   const visibleHistory = historyUserId === userId ? currentHistory : [];
+  const userTurnCount = visibleHistory.filter((message) => message.role === "user").length;
+  const chatAmbientState =
+    isSending && userTurnCount <= 1
+      ? chatPhase === "responding"
+        ? "streaming"
+        : "thinking"
+      : visibleHistory.length === 0
+        ? "idle"
+        : userTurnCount === 1
+          ? "settled"
+          : "neutral";
 
   const publishHistory = (requestUserId: string | null, nextHistory: ChapterChatMessage[]) => {
     if (historyUserId !== requestUserId) return false;
@@ -661,8 +672,16 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
   const starterPrompts = isDocumentScope ? DOCUMENT_STARTER_PROMPTS : CHAPTER_STARTER_PROMPTS;
 
   return (
-    <section className="flex min-h-0 min-w-0 flex-1 flex-col bg-white" aria-label="Chapter chat">
-      <div className="flex shrink-0 items-center justify-between border-b border-neutral-100 bg-white px-4 py-2.5">
+    <section
+      className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-white"
+      aria-label="Chapter chat"
+      data-chat-ambient-state={chatAmbientState}
+    >
+      <div className="chat-canvas-ambient" aria-hidden="true">
+        <div className="chat-canvas-ambient-wash" />
+        <div className="chat-canvas-composer-wash" />
+      </div>
+      <div className="relative z-10 flex shrink-0 items-center justify-between border-b border-neutral-100 bg-white px-4 py-2.5">
         <div className="flex items-center gap-2 min-w-0">
           {isDocumentScope ? (
             <Layers size={14} className="shrink-0 text-neutral-900" />
@@ -714,7 +733,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
         </div>
       </div>
 
-      <main className="relative flex min-h-0 flex-1 flex-col">
+      <main className="relative z-10 flex min-h-0 flex-1 flex-col">
         {isExtracting && visibleHistory.length > 0 && (
           <p
             role="status"
@@ -860,7 +879,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
         )}
       </main>
 
-      <div className="shrink-0 pt-4 pb-4">
+      <div className="relative z-10 shrink-0 pt-4 pb-4">
         <ChatInput
           onSendMessage={(message, model, effort) =>
             void sendQuestion(message, model, effort ?? "Medium")
