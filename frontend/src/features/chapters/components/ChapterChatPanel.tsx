@@ -827,19 +827,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
             isThinking={isSending}
             isResponding={isSending}
             thinkingElapsedSeconds={thinkingElapsedSeconds}
-            thinkingLabel={
-              chatPhase === "thinking" && thinkingElapsedSeconds >= 30
-                ? "Still waiting for the model"
-                : chatPhase === "searching"
-                  ? isDocumentScope
-                    ? "Searching across all chapters"
-                    : "Searching the selected chapter"
-                  : chatPhase === "thinking"
-                    ? isDocumentScope
-                      ? "Thinking through the document"
-                      : "Thinking through the chapter"
-                    : "Writing a grounded answer"
-            }
+            thinkingLabel="Thinking"
             onSelectActionChip={(chip, messageId) => {
               if (chip === "Connect API Key") {
                 onOpenProviders();
