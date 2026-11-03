@@ -1401,7 +1401,13 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             <div className="chat-canvas-composer-wash" />
           </div>
           {/* Top Header Bar: Responsive Navigation, Brand, Temporary Chat Indicator & Profile */}
-          <header className="w-full flex items-center justify-between gap-3 px-4 sm:px-6 py-2.5 sm:py-3 z-30 shrink-0 relative bg-white/95 backdrop-blur-xs border-b border-neutral-200/80">
+          <header
+            className={`w-full flex items-center justify-between gap-3 px-4 sm:px-6 py-2.5 sm:py-3 z-30 shrink-0 relative transition-colors duration-200 ${
+              isEmptyChat
+                ? "bg-transparent border-b border-transparent"
+                : "bg-white/85 backdrop-blur-xs border-b border-neutral-200/80"
+            }`}
+          >
             {/* Left: Brand Title + Conversation Breadcrumb */}
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="flex items-center gap-2 min-w-0">

@@ -627,14 +627,14 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             setIsFileDragActive(false);
             void handleFilesSelected(event.dataTransfer.files);
           }}
-          className={`relative flex flex-col gap-0.5 rounded-2xl px-3.5 pt-2.5 pb-2 sm:px-4 sm:pt-3 sm:pb-2 border ${
+          className={`relative flex flex-col gap-0.5 px-3.5 pt-2.5 pb-2 sm:px-4 sm:pt-3 sm:pb-2 border ${
             landingMode
-              ? "bg-white/75 backdrop-blur-xl border-white/80 shadow-[0_4px_24px_-2px_rgba(96,146,252,0.12),0_2px_8px_-1px_rgba(0,0,0,0.04)] transition-[background-color,border-color,box-shadow,transform] duration-200 hover:bg-white/85 hover:border-white focus-within:bg-white/92 focus-within:border-white focus-within:shadow-[0_8px_32px_-4px_rgba(96,146,252,0.20),0_2px_12px_-1px_rgba(0,0,0,0.05)]"
+              ? "rounded-[26px] sm:rounded-[28px] bg-white/75 backdrop-blur-xl border-white/80 shadow-[0_4px_24px_-2px_rgba(96,146,252,0.12),0_2px_8px_-1px_rgba(0,0,0,0.04)] transition-[background-color,border-color,box-shadow,transform] duration-200 hover:bg-white/85 hover:border-white focus-within:bg-white/92 focus-within:border-white focus-within:shadow-[0_8px_32px_-4px_rgba(96,146,252,0.20),0_2px_12px_-1px_rgba(0,0,0,0.05)]"
               : stableFrame
-                ? "border-neutral-200 bg-neutral-100/70 shadow-xs hover:border-neutral-300"
+                ? "rounded-2xl border-neutral-200 bg-neutral-100/70 shadow-xs hover:border-neutral-300"
                 : chapterContextLabel
-                  ? "border-neutral-200 bg-neutral-100/60 shadow-xs transition-[background-color,border-color,box-shadow] duration-200 hover:border-neutral-300 focus-within:bg-neutral-100 focus-within:border-neutral-400"
-                  : "border-neutral-200 bg-neutral-100/90 shadow-sm transition-[background-color,border-color,box-shadow] duration-200 hover:border-neutral-300 focus-within:bg-neutral-100 focus-within:border-neutral-400 focus-within:shadow-md"
+                  ? "rounded-2xl border-neutral-200 bg-neutral-100/60 shadow-xs transition-[background-color,border-color,box-shadow] duration-200 hover:border-neutral-300 focus-within:bg-neutral-100 focus-within:border-neutral-400"
+                  : "rounded-2xl border-neutral-200 bg-neutral-100/90 shadow-sm transition-[background-color,border-color,box-shadow] duration-200 hover:border-neutral-300 focus-within:bg-neutral-100 focus-within:border-neutral-400 focus-within:shadow-md"
           } ${isFileDragActive ? "bg-neutral-100 ring-2 ring-neutral-900 border-neutral-900" : ""}`}
         >
           {/* Hidden file input for plus/attachment */}
