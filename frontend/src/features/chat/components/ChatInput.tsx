@@ -629,7 +629,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           }}
           className={`relative flex flex-col gap-0.5 rounded-2xl px-3.5 pt-2.5 pb-2 sm:px-4 sm:pt-3 sm:pb-2 border ${
             landingMode
-              ? "bg-white border-neutral-200/90 shadow-[0_2px_14px_rgba(0,0,0,0.05),0_1px_3px_rgba(0,0,0,0.03)] transition-[background-color,border-color,box-shadow] duration-200 hover:border-neutral-300 focus-within:border-neutral-400 focus-within:shadow-[0_4px_20px_rgba(0,0,0,0.08),0_1px_4px_rgba(0,0,0,0.03)]"
+              ? "bg-white/75 backdrop-blur-xl border-white/80 shadow-[0_4px_24px_-2px_rgba(96,146,252,0.12),0_2px_8px_-1px_rgba(0,0,0,0.04)] transition-[background-color,border-color,box-shadow,transform] duration-200 hover:bg-white/85 hover:border-white focus-within:bg-white/92 focus-within:border-white focus-within:shadow-[0_8px_32px_-4px_rgba(96,146,252,0.20),0_2px_12px_-1px_rgba(0,0,0,0.05)]"
               : stableFrame
                 ? "border-neutral-200 bg-neutral-100/70 shadow-xs hover:border-neutral-300"
                 : chapterContextLabel
@@ -1366,7 +1366,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                     !isImageCapabilityBlocked
                       ? "bg-neutral-900 text-white shadow-sm hover:bg-black hover:scale-105 active:scale-95 cursor-pointer"
                       : landingMode
-                        ? "bg-neutral-100 text-neutral-400 cursor-not-allowed scale-100 shadow-none"
+                        ? "bg-black/[0.04] text-neutral-400 cursor-not-allowed scale-100 shadow-none"
                         : "bg-neutral-200/80 text-neutral-400 cursor-not-allowed scale-100 shadow-none"
                   }`}
                 >
@@ -1406,7 +1406,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
               }}
               className={`group inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-[12px] font-medium shadow-2xs transition-all duration-150 active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
                 landingMode
-                  ? "border-neutral-200/90 bg-white text-neutral-800 hover:bg-neutral-50 hover:border-neutral-300 hover:text-neutral-950"
+                  ? "border-white/80 bg-white/70 backdrop-blur-md text-neutral-800 shadow-[0_2px_8px_rgba(96,146,252,0.06)] hover:bg-white/95 hover:border-white hover:text-neutral-950 hover:shadow-[0_4px_14px_rgba(96,146,252,0.14)] hover:scale-[1.02]"
                   : "border-neutral-200/80 bg-neutral-100 text-neutral-700 hover:bg-neutral-200 hover:border-neutral-300 hover:text-neutral-950"
               }`}
             >

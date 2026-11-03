@@ -6,7 +6,7 @@ import "../../../app/rendering/registerPrismLanguages";
 interface AssistantResponseProps {
   content: string;
   isStreaming: boolean;
-  isLatestResponse: boolean;
+  isLatestResponse?: boolean;
   previewOnly?: boolean;
   hideStructuredPreview?: boolean;
 }
@@ -14,7 +14,7 @@ interface AssistantResponseProps {
 export const AssistantResponse: React.FC<AssistantResponseProps> = ({
   content,
   isStreaming,
-  isLatestResponse,
+  isLatestResponse = false,
   previewOnly = false,
   hideStructuredPreview = false,
 }) => {
