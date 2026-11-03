@@ -21,6 +21,7 @@ import { getModelMeta, type ComputedRow } from "@charan-interiors/contracts";
 import { getConversationSkills, SkillsMenuModal, type SkillItem } from "../../skills";
 import { WelcomeCinematicModal } from "./WelcomeCinematicModal";
 import { OnboardingChecklist } from "./OnboardingChecklist";
+import { InteractiveProductTour } from "./InteractiveProductTour";
 import { useFeatureIntroModal } from "../../../app/hooks/useFeatureIntroModal";
 
 const DEFAULT_CHAT_MODEL: AiModelId = "openrouter-nemotron-3.5-lightning-free";
@@ -169,11 +170,26 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const { isOpen: isWelcomeIntroOpen, closeIntro: handleCloseWelcomeIntro } =
     useFeatureIntroModal("welcome_screen");
   const [isScheduledTasksInternalOpen, setIsScheduledTasksInternalOpen] = useState(false);
+  const [isTourOpen, setIsTourOpen] = useState(false);
   const [selectedModel, setSelectedModel] = useState<AiModelId>(
     "openrouter-nemotron-3.5-lightning-free"
   );
   const [composerDraftPrompt, setComposerDraftPrompt] = useState("");
   const [composerDraftNonce, setComposerDraftNonce] = useState(0);
+
+  const userGreetingName = useMemo(() => {
+    const raw = user?.displayName?.trim() || user?.email?.split("@")[0] || "";
+    if (!raw) return "";
+    return raw.charAt(0).toUpperCase() + raw.slice(1);
+  }, [user?.displayName, user?.email]);
+
+  const greetingTimeText = useMemo(() => {
+    const hour = new Date().getHours();
+    if (hour >= 5 && hour < 12) return "Good morning";
+    if (hour >= 12 && hour < 17) return "Good afternoon";
+    if (hour >= 17 && hour < 22) return "Good evening";
+    return "Good night";
+  }, []);
   const [imageUploadProgress, setImageUploadProgress] = useState<{
     messageId: string;
     total: number;
@@ -1466,7 +1482,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 ) : (
                   <div className="mb-8 text-center animate-landing-hero">
                     <h2 className="font-serif text-[34px] md:text-[42px] font-normal tracking-[-0.035em] text-neutral-950 leading-[1.12]">
-                      What can I help with?
+                      {userGreetingName ? `${greetingTimeText}, ${userGreetingName}.` : "What can I help with?"}
                     </h2>
                     <p className="mt-3 text-[14px] leading-6 text-neutral-500">
                       Ask a question or drop in a file to get started.
@@ -1666,6 +1682,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 setComposerDraftNonce((n) => n + 1);
               }}
               onOpenSkills={handleOpenSkillsTab}
+              onStartTour={() => setIsTourOpen(true)}
             />
           )}
         </main>
@@ -1683,6 +1700,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       <WelcomeCinematicModal
         isOpen={isWelcomeIntroOpen && activeView === "chat"}
         onClose={handleCloseWelcomeIntro}
+      />
+
+      <InteractiveProductTour
+        isOpen={isTourOpen}
+        onClose={() => setIsTourOpen(false)}
       />
     </div>
   );

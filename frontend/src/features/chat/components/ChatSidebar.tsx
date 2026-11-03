@@ -328,7 +328,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
       </div>
 
       {/* Navigation action list: Scheduled chats, New chat, Projects, Artifacts, Customize */}
-      <div className="px-2 mb-3 flex flex-col gap-0.5">
+      <div data-tour="sidebar-nav" className="px-2 mb-3 flex flex-col gap-0.5">
         <button
           type="button"
           onClick={onOpenScheduledTasks}

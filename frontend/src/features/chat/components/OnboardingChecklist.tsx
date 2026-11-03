@@ -6,6 +6,7 @@ export interface OnboardingChecklistProps {
   hasSentMessage: boolean;
   onPrefillPrompt: (prompt: string) => void;
   onOpenSkills: () => void;
+  onStartTour?: () => void;
 }
 
 const STORAGE_KEY_DISMISSED = "tosara_onboarding_checklist_dismissed";
@@ -17,6 +18,7 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
   hasSentMessage,
   onPrefillPrompt,
   onOpenSkills,
+  onStartTour,
 }) => {
   const [isDismissed, setIsDismissed] = useState(() => {
     try {
@@ -258,6 +260,23 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
               </div>
             </div>
           </div>
+
+          {/* Interactive Feature Tour Action */}
+          {onStartTour && (
+            <div className="mt-3.5 pt-3 border-t border-neutral-100">
+              <button
+                type="button"
+                onClick={onStartTour}
+                className="w-full py-1.5 px-3 rounded-xl bg-neutral-50 hover:bg-neutral-100 text-neutral-800 text-[12px] font-medium flex items-center justify-between transition-colors border border-neutral-200/60 cursor-pointer group"
+              >
+                <span className="flex items-center gap-1.5">
+                  <Sparkles size={12} className="text-neutral-600 group-hover:text-neutral-950 transition-colors" />
+                  <span>Take feature tour</span>
+                </span>
+                <ArrowRight size={12} className="text-neutral-400 group-hover:text-neutral-950 group-hover:translate-x-0.5 transition-all" />
+              </button>
+            </div>
+          )}
 
           {/* All complete footer */}
           {allCompleted && (
