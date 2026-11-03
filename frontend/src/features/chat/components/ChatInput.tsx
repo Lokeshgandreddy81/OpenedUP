@@ -1396,17 +1396,18 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       </div>
       {starterPrompts.length > 0 && (
         <div className="mx-auto flex w-full max-w-[880px] flex-wrap items-center justify-center gap-1.5 px-4 pt-4 sm:gap-2">
-          {starterPrompts.map(({ label, prompt }) => (
+          {starterPrompts.map(({ label, prompt }, index) => (
             <button
               key={label}
               type="button"
+              style={landingMode ? { animationDelay: `${190 + index * 60}ms` } : undefined}
               onClick={() => {
                 setTextForCurrentDraft(prompt);
                 textareaRef.current?.focus();
               }}
               className={`group inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-[12px] font-medium shadow-2xs transition-all duration-150 active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
                 landingMode
-                  ? "border-neutral-200/90 bg-white text-neutral-800 hover:bg-neutral-50 hover:border-neutral-300 hover:text-neutral-950"
+                  ? "animate-landing-pill border-neutral-200/90 bg-white text-neutral-800 hover:bg-neutral-50 hover:border-neutral-300 hover:text-neutral-950"
                   : "border-neutral-200/80 bg-neutral-100 text-neutral-700 hover:bg-neutral-200 hover:border-neutral-300 hover:text-neutral-950"
               }`}
             >

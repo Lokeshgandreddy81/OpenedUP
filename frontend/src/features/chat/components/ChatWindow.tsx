@@ -20,6 +20,7 @@ import type { ChatConversation, ChatMessage, AiModelId, EffortLevel } from "./ch
 import { getModelMeta, type ComputedRow } from "@charan-interiors/contracts";
 import { getConversationSkills, SkillsMenuModal, type SkillItem } from "../../skills";
 import { WelcomeCinematicModal } from "./WelcomeCinematicModal";
+import { OnboardingChecklist } from "./OnboardingChecklist";
 import { useFeatureIntroModal } from "../../../app/hooks/useFeatureIntroModal";
 
 const DEFAULT_CHAT_MODEL: AiModelId = "openrouter-nemotron-3.5-lightning-free";
@@ -1450,7 +1451,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               <div className="relative z-10 flex w-full max-w-[1120px] flex-col items-center">
                 {/* Hero Heading */}
                 {isTemporaryChat ? (
-                  <div className="mb-8 text-center">
+                  <div className="mb-8 text-center animate-landing-hero">
                     <div className="w-12 h-12 rounded-full bg-neutral-900 text-white flex items-center justify-center mx-auto mb-4 shadow-xs">
                       <GhostIcon size={22} className="text-white" />
                     </div>
@@ -1463,7 +1464,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     </p>
                   </div>
                 ) : (
-                  <div className="mb-8 text-center">
+                  <div className="mb-8 text-center animate-landing-hero">
                     <h2 className="font-serif text-[34px] md:text-[42px] font-normal tracking-[-0.035em] text-neutral-950 leading-[1.12]">
                       What can I help with?
                     </h2>
@@ -1474,7 +1475,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 )}
 
                 {/* Centered Input Box */}
-                <div className="w-full">
+                <div className="w-full animate-landing-composer">
                   <ChatInput
                     landingMode
                     initialText={composerDraftPrompt}
@@ -1651,6 +1652,21 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 />
               </div>
             </>
+          )}
+
+          {/* Onboarding Checklist (unobtrusive floating guide) */}
+          {!isTemporaryChat && (
+            <OnboardingChecklist
+              user={user}
+              hasSentMessage={
+                currentMessages.length > 0 || conversations.some((c) => c.messages.length > 0)
+              }
+              onPrefillPrompt={(prompt) => {
+                setComposerDraftPrompt(prompt);
+                setComposerDraftNonce((n) => n + 1);
+              }}
+              onOpenSkills={handleOpenSkillsTab}
+            />
           )}
         </main>
       ) : null}

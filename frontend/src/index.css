@@ -15,6 +15,51 @@
   animation: feature-rise 420ms var(--ease-out) both;
 }
 
+@keyframes landing-hero-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes landing-composer-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes landing-pill-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-landing-hero {
+  animation: landing-hero-enter 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-landing-composer {
+  animation: landing-composer-enter 580ms cubic-bezier(0.16, 1, 0.3, 1) 90ms both;
+}
+
+.animate-landing-pill {
+  animation: landing-pill-enter 450ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 @keyframes new-chat-glow-breathe {
   0%,
   100% {
@@ -97,8 +142,11 @@
   .new-chat-ambient,
   .new-chat-ambient-accent,
   .animate-float-gentle,
-  .animate-float-slow {
-    animation: none;
+  .animate-float-slow,
+  .animate-landing-hero,
+  .animate-landing-composer,
+  .animate-landing-pill {
+    animation: none !important;
   }
 }
 
