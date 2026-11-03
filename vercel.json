@@ -41,7 +41,7 @@
     "frontend": {
       "root": ".",
       "framework": "vite",
-      "installCommand": "npm ci",
+      "installCommand": "npm ci --include=dev",
       "buildCommand": "npm run --workspace=@charan-interiors/contracts build && npm run --workspace=@charan-interiors/frontend build",
       "outputDirectory": "frontend/dist",
       "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
