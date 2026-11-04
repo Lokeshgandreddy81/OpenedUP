@@ -9,6 +9,7 @@ import {
   type FrontendRoadmapGroup,
   type FrontendRoadmapLink,
   type FrontendRoadmapNode,
+  type FrontendRoadmapSection,
   type FrontendRoadmapStage,
   type FrontendRoadmapStatus,
 } from "./frontendRoadmapData";
@@ -18,6 +19,10 @@ export interface FrontendRoadmapPageProps {
   onSelectRoadmap?: (roadmapId: string) => void;
 }
 
+const getSectionTitle = (section: FrontendRoadmapSection): string =>
+  section.title ??
+  section.id.replaceAll("-", " ").replace(/(^|\s)\S/g, (letter) => letter.toUpperCase());
+
 const StatusDot: React.FC<{
   status?: FrontendRoadmapStatus;
   variant: "light" | "dark";
@@ -25,7 +30,12 @@ const StatusDot: React.FC<{
   if (!status) return null;
 
   if (status === "optional") {
-    return <span aria-hidden="true" className="h-2 w-2 shrink-0 bg-slate-400" />;
+    return (
+      <span
+        aria-hidden="true"
+        className="h-2.5 w-2.5 shrink-0 rounded-full border border-dashed border-slate-500 bg-transparent"
+      />
+    );
   }
 
   if (status === "personal") {
@@ -48,28 +58,49 @@ const StatusDot: React.FC<{
   );
 };
 
+const StatusText: React.FC<{ status?: FrontendRoadmapStatus }> = ({ status }) => {
+  if (!status) return null;
+
+  const labels: Record<FrontendRoadmapStatus, string> = {
+    personal: "Recommended",
+    alternative: "Alternative",
+    optional: "Flexible order",
+  };
+
+  return <span className="sr-only">{labels[status]}: </span>;
+};
+
 const NodeTile: React.FC<{
   node: FrontendRoadmapNode;
   onSelectRoadmap: (roadmapId: string) => void;
 }> = ({ node, onSelectRoadmap }) => {
-  const className =
-    "inline-flex max-w-full items-center gap-2 border border-slate-300 bg-white px-3 py-2 text-left text-[12px] leading-snug text-slate-700";
+  const className = [
+    "inline-flex min-h-11 w-full min-w-0 max-w-full items-center gap-3 rounded-md border px-3.5 py-2.5 text-left text-[13px] font-medium leading-snug",
+    node.status === "optional"
+      ? "border-slate-200 bg-slate-50 text-slate-600"
+      : "border-slate-200 bg-white text-slate-800",
+    node.roadmapId
+      ? "group cursor-pointer transition-colors duration-150 hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70"
+      : "",
+  ].join(" ");
 
   const content = (
     <>
       <StatusDot status={node.status} variant="light" />
-      <span>{node.title}</span>
-      {node.roadmapId ? <ArrowRight size={11} className="shrink-0" /> : null}
+      <StatusText status={node.status} />
+      <span className="min-w-0 flex-1">{node.title}</span>
+      {node.roadmapId ? (
+        <ArrowRight
+          size={13}
+          className="shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-700"
+        />
+      ) : null}
     </>
   );
 
   if (node.roadmapId) {
     return (
-      <button
-        type="button"
-        onClick={() => onSelectRoadmap(node.roadmapId!)}
-        className={[className, "cursor-pointer"].join(" ")}
-      >
+      <button type="button" onClick={() => onSelectRoadmap(node.roadmapId!)} className={className}>
         {content}
       </button>
     );
@@ -91,9 +122,17 @@ const BranchGroup: React.FC<{
           side === "left" ? "md:flex-row-reverse" : "",
         ].join(" ")}
       >
-        <span className="hidden h-px w-5 shrink-0 bg-slate-300 md:block" />
-        <span className="inline-flex max-w-full items-center gap-2 border border-slate-400 bg-white px-3 py-2 text-left text-[12px] font-semibold leading-snug text-slate-800">
+        <span className="hidden h-px w-5 shrink-0 bg-slate-400 md:block" />
+        <span
+          className={[
+            "inline-flex min-h-11 w-full min-w-0 max-w-full items-center gap-3 rounded-md border px-3.5 py-2.5 text-left text-[13px] font-semibold leading-snug",
+            group.parent.status === "optional"
+              ? "border-slate-200 bg-slate-50 text-slate-600"
+              : "border-slate-300 bg-slate-50 text-slate-900",
+          ].join(" ")}
+        >
           <StatusDot status={group.parent.status} variant="light" />
+          <StatusText status={group.parent.status} />
           {group.parent.title}
         </span>
       </div>
@@ -109,7 +148,7 @@ const BranchGroup: React.FC<{
               side === "left" ? "md:flex-row-reverse" : "",
             ].join(" ")}
           >
-            <span className="hidden h-px w-5 shrink-0 bg-slate-300 md:block" />
+            <span className="hidden h-px w-5 shrink-0 bg-slate-400 md:block" />
             <NodeTile node={item} onSelectRoadmap={onSelectRoadmap} />
           </li>
         ))}
@@ -135,7 +174,7 @@ const BranchColumn: React.FC<{
       <span
         aria-hidden="true"
         className={[
-          "pointer-events-none absolute top-[18px] bottom-[18px] hidden w-px bg-slate-300 md:block",
+          "pointer-events-none absolute top-[18px] bottom-[18px] hidden w-px bg-slate-400 md:block",
           side === "left" ? "right-0" : "left-0",
         ].join(" ")}
       />
@@ -148,36 +187,57 @@ const BranchColumn: React.FC<{
 
 const StageRow: React.FC<{
   stage: FrontendRoadmapStage;
+  stepNumber: number;
   onSelectRoadmap: (roadmapId: string) => void;
-}> = ({ stage, onSelectRoadmap }) => (
-  <div className="relative grid gap-5 md:grid-cols-[minmax(0,1fr)_230px_minmax(0,1fr)] md:items-center">
-    <div className="order-2 md:order-1">
-      <BranchColumn groups={stage.left} side="left" onSelectRoadmap={onSelectRoadmap} />
-    </div>
+}> = ({ stage, stepNumber, onSelectRoadmap }) => {
+  const isFlexible = stage.node.status === "optional";
 
-    <div className="relative z-10 order-1 flex justify-center md:order-2">
-      <div className="relative w-full max-w-[280px] bg-[#0F172A] px-5 py-3 text-center text-[13px] font-medium leading-snug tracking-wide text-white">
-        {stage.left?.length ? (
-          <span className="absolute right-full top-1/2 hidden h-px w-5 -translate-y-1/2 bg-slate-300 md:block" />
-        ) : null}
-        {stage.right?.length ? (
-          <span className="absolute left-full top-1/2 hidden h-px w-5 -translate-y-1/2 bg-slate-300 md:block" />
-        ) : null}
-        <span className="inline-flex items-center justify-center gap-2">
-          <StatusDot status={stage.node.status} variant="dark" />
-          <span>{stage.node.title}</span>
-        </span>
+  return (
+    <div className="relative grid gap-4 md:grid-cols-[minmax(0,1fr)_272px_minmax(0,1fr)] md:items-start md:gap-5">
+      <div className="order-2 md:order-1">
+        <BranchColumn groups={stage.left} side="left" onSelectRoadmap={onSelectRoadmap} />
+      </div>
+
+      <div className="relative z-10 order-1 flex justify-center md:order-2">
+        <div
+          className={[
+            "relative w-full max-w-[280px] rounded-md border px-4 py-3.5 text-left text-[13px] font-medium leading-snug tracking-wide",
+            isFlexible
+              ? "border-dashed border-slate-400 bg-slate-50 text-slate-700"
+              : "border-[#0F172A] bg-[#0F172A] text-white shadow-sm shadow-slate-900/10",
+          ].join(" ")}
+        >
+          {stage.left?.length ? (
+            <span className="absolute right-full top-1/2 hidden h-px w-5 -translate-y-1/2 bg-slate-400 md:block" />
+          ) : null}
+          {stage.right?.length ? (
+            <span className="absolute left-full top-1/2 hidden h-px w-5 -translate-y-1/2 bg-slate-400 md:block" />
+          ) : null}
+          <span className="flex min-w-0 items-center gap-3">
+            <span
+              className={[
+                "shrink-0 border-r pr-3 font-mono text-[10px] tabular-nums",
+                isFlexible ? "border-slate-300 text-slate-500" : "border-white/20 text-slate-300",
+              ].join(" ")}
+            >
+              {String(stepNumber).padStart(2, "0")}
+            </span>
+            <StatusDot status={stage.node.status} variant={isFlexible ? "light" : "dark"} />
+            <StatusText status={stage.node.status} />
+            <span className="min-w-0 flex-1">{stage.node.title}</span>
+          </span>
+        </div>
+      </div>
+
+      <div className="order-3">
+        <BranchColumn groups={stage.right} side="right" onSelectRoadmap={onSelectRoadmap} />
       </div>
     </div>
-
-    <div className="order-3">
-      <BranchColumn groups={stage.right} side="right" onSelectRoadmap={onSelectRoadmap} />
-    </div>
-  </div>
-);
+  );
+};
 
 const Note: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <p className="relative z-10 mx-auto max-w-2xl border-y border-slate-200 bg-white px-4 py-3 text-center text-[13px] leading-relaxed text-slate-600">
+  <p className="relative z-10 mx-auto max-w-2xl border-y border-slate-200 border-l-2 border-l-slate-400 bg-slate-50 px-5 py-3.5 text-center text-[13px] leading-relaxed text-slate-700">
     {children}
   </p>
 );
@@ -191,11 +251,13 @@ const ProjectIdea: React.FC<{ label: string }> = ({ label }) => (
 );
 
 const SectionHeading: React.FC<{ title: string }> = ({ title }) => (
-  <div className="relative z-10 flex items-center gap-4 bg-white py-2">
+  <div className="relative z-10 flex items-center gap-4 bg-transparent py-3">
     <span className="h-px flex-1 bg-slate-200" />
-    <h2 className="text-center font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-      {title}
-    </h2>
+    <div className="inline-flex max-w-full items-center gap-2 border border-slate-200 bg-white px-3 py-2">
+      <h2 className="text-center font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-700">
+        {title}
+      </h2>
+    </div>
     <span className="h-px flex-1 bg-slate-200" />
   </div>
 );
@@ -263,7 +325,7 @@ export const FrontendRoadmapPage: React.FC<FrontendRoadmapPageProps> = ({
 
   return (
     <div className="fixed inset-0 z-[60] flex flex-col overflow-y-auto overscroll-contain bg-[#FFFFFF] font-sans text-[#0F172A] animate-in fade-in duration-150">
-      <div className="sticky top-0 z-50 flex items-center justify-between  bg-white/95 px-6 py-3 backdrop-blur-xs">
+      <div className="sticky top-0 z-50 flex items-center justify-between border-b border-slate-100 bg-white/95 px-6 py-3 backdrop-blur-xs">
         <button
           type="button"
           aria-label="Back to roadmaps"
@@ -272,46 +334,97 @@ export const FrontendRoadmapPage: React.FC<FrontendRoadmapPageProps> = ({
         >
           <ArrowLeft size={16} strokeWidth={2} />
         </button>
-        <span className="font-mono text-[12px] font-medium uppercase tracking-wider text-slate-400">
+        <span className="inline-flex h-8 items-center border border-slate-200 px-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-slate-500">
           Role
         </span>
       </div>
 
-      <div className="mx-auto flex w-full max-w-[1180px] flex-1 flex-col px-6 pb-24 pt-12 sm:pt-[4rem]">
+      <div className="mx-auto flex w-full max-w-[1180px] flex-1 flex-col px-6 pb-24 pt-8 sm:pt-10">
         <div className="relative flex items-center justify-center">
-          <h1 className="text-center font-serif text-4xl font-normal leading-tight tracking-tight text-[#0F172A] sm:text-5xl">
+          <h1 className="text-center font-serif text-4xl font-normal leading-tight tracking-tight text-[#0F172A] sm:text-[3.5rem]">
             Frontend Roadmap
           </h1>
-          <MarkerStack className="absolute right-0 top-1/2 hidden -translate-y-1/2 md:flex" />
+          <MarkerStack className="absolute right-0 top-1/2 hidden -translate-y-1/2 lg:flex" />
         </div>
 
-        <MarkerStack horizontal className="mt-6 md:hidden" />
+        <p className="mx-auto mt-3 max-w-xl text-center text-[13px] leading-relaxed text-slate-600">
+          Follow the numbered path; side branches show related topics and choices.
+        </p>
 
-        <section className="mt-10 border-t border-slate-200 pt-6">
+        <MarkerStack horizontal className="mt-6 lg:hidden" />
+
+        <nav aria-label="Roadmap phases" className="mt-7 grid grid-cols-1 gap-2 sm:grid-cols-3">
+          {FRONTEND_SECTIONS.map((section, index) => (
+            <a
+              key={section.id}
+              href={`#phase-${section.id}`}
+              className="group flex min-h-14 items-center gap-3 rounded-md border border-slate-200 bg-white px-3.5 py-2.5 transition-colors hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70"
+            >
+              <span className="font-mono text-[10px] tabular-nums text-slate-400">
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[12px] font-medium text-slate-800">
+                  {getSectionTitle(section)}
+                </span>
+                <span className="mt-0.5 block font-mono text-[9px] uppercase tracking-[0.1em] text-slate-500">
+                  {section.stages.length} stages
+                </span>
+              </span>
+              <ArrowRight
+                size={13}
+                aria-hidden="true"
+                className="shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-700"
+              />
+            </a>
+          ))}
+        </nav>
+
+        <section aria-label="Frontend roadmap" className="relative mt-10">
+          <div className="pointer-events-none absolute bottom-0 left-1/2 top-3 z-0 hidden w-px -translate-x-1/2 bg-slate-400 md:block" />
+          <div className="relative space-y-8 md:space-y-10">
+            {FRONTEND_SECTIONS.map((section, sectionIndex) => {
+              let stepNumber = FRONTEND_SECTIONS.slice(0, sectionIndex).reduce(
+                (total, earlierSection) => total + earlierSection.stages.length,
+                0
+              );
+
+              return (
+                <div
+                  key={section.id}
+                  id={`phase-${section.id}`}
+                  className="relative isolate scroll-mt-20 overflow-hidden rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-4 md:px-6 md:py-6"
+                >
+                  <div className="relative space-y-7 md:space-y-8">
+                    <SectionHeading title={getSectionTitle(section)} />
+                    {section.stages.map((stage) => {
+                      stepNumber += 1;
+                      return (
+                        <div key={stage.id} className="space-y-4 md:space-y-5">
+                          <StageRow
+                            stage={stage}
+                            stepNumber={stepNumber}
+                            onSelectRoadmap={handleSelectRoadmap}
+                          />
+                          {stage.noteAfter ? <Note>{stage.noteAfter}</Note> : null}
+                          {stage.projectIdea ? <ProjectIdea label={stage.projectIdea} /> : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="mt-14 border-t border-slate-200 pt-6">
           <h2 className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
             Related Roadmaps
           </h2>
           <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
             {FRONTEND_RELATED_ROADMAPS.map((link) => (
               <RoadmapLink key={link.roadmapId} link={link} onSelectRoadmap={handleSelectRoadmap} />
-            ))}
-          </div>
-        </section>
-
-        <section aria-label="Frontend roadmap" className="relative mt-12">
-          <div className="pointer-events-none absolute left-1/2 top-0 hidden h-full w-px -translate-x-1/2 bg-slate-200 md:block" />
-          <div className="relative space-y-8 md:space-y-10">
-            {FRONTEND_SECTIONS.map((section) => (
-              <div key={section.id} className="space-y-8 md:space-y-10">
-                {section.title ? <SectionHeading title={section.title} /> : null}
-                {section.stages.map((stage) => (
-                  <div key={stage.id} className="space-y-5">
-                    <StageRow stage={stage} onSelectRoadmap={handleSelectRoadmap} />
-                    {stage.noteAfter ? <Note>{stage.noteAfter}</Note> : null}
-                    {stage.projectIdea ? <ProjectIdea label={stage.projectIdea} /> : null}
-                  </div>
-                ))}
-              </div>
             ))}
           </div>
         </section>

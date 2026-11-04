@@ -37,9 +37,9 @@ export const FRONTEND_MARKERS: Array<{
   status: FrontendRoadmapStatus;
   label: string;
 }> = [
-  { status: "personal", label: "Personal Recommendation" },
-  { status: "alternative", label: "Alternative Option" },
-  { status: "optional", label: "Order not strict on roadmap" },
+  { status: "personal", label: "Recommended" },
+  { status: "alternative", label: "Alternative" },
+  { status: "optional", label: "Flexible order" },
 ];
 
 export const FRONTEND_RELATED_ROADMAPS: FrontendRoadmapLink[] = [

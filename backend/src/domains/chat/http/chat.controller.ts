@@ -226,6 +226,7 @@ export async function handleChatStream(
         signal: requestSignal,
         userId: identity.userId,
         orgId: identity.orgId,
+        onProgress: (summary, kind) => sendEvent("progress", { summary, kind }),
       },
       (delta) => {
         if (!emittedAnyDelta) {

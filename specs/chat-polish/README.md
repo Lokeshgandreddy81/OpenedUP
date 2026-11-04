@@ -2,15 +2,14 @@
 
 ## Next Agent Prompt
 
-Status: implementation complete and build-verified, local only; last updated 2026-11-03. Keep unpushed until the user finishes the planned update batch.
+Status: six polish slices are implemented, typechecked, build-verified, and reviewed in Safari locally (2026-11-04). Keep all work unpushed until the user asks to ship.
 
-Continue the approved Sara chat polish bundle in the existing chat component
-boundaries. Preserve the current scroll-follow and jump-to-latest behavior,
-retry semantics, whole-answer copy, attachment preview/lightbox behavior, and
-Thinking → Responding → Thought for status sequence. Only the newest completed
-assistant thought gets the pastel glow. Use the existing neutral palette,
-borderless controls, and restrained spacing. Do not push or deploy; the user
-wants to gather more updates and ship them together.
+Review [slices 05–06](slices/05-immediate-response.md) and
+[technical formatting](slices/06-technical-response-formatting.md) for the
+response lifecycle and rendered-content contracts. Preserve the existing
+scroll-follow and jump-to-latest behavior, retry semantics, whole-answer copy,
+attachment preview/lightbox behavior, and compact borderless chat styling. Keep
+this update local; the user has not asked to push or deploy it.
 
 No chat persistence schema changes or data migrations are intended. Keep
 follow-up suggestions ephemeral and separate from persisted `actionChips`.
@@ -28,6 +27,11 @@ file-level stages and must not invent byte percentages.
       compact suggestions only below the newest completed answer; allow dismissal.
 - [x] [04 — Attachment progress](slices/04-attachment-progress.md): report file
       preparation and image upload stages without false percentage progress.
+- [x] [05 — Immediate response](slices/05-immediate-response.md): show the
+      assistant state with the sent message, reuse its row while streaming, and
+      settle all terminal paths without duplicates or stuck spinners.
+- [x] [06 — Technical formatting](slices/06-technical-response-formatting.md):
+      render inline/display math and group numbered steps with their descriptions.
 
 ## Existing contracts
 
@@ -39,6 +43,11 @@ file-level stages and must not invent byte percentages.
   Key. New suggestions are UI-only and are not stored in conversation metadata.
 - Selection continuation calls the existing draft-prefill path with a fresh
   nonce. Submission remains the user's explicit action in the composer.
+- One optimistic assistant row owns the entire response lifecycle. ChatWindow
+  inserts and mutates it; ChatMessages only reflects its current state.
+- Thinking and responding are distinct labels driven by the existing
+  `isThinking`/`isResponding` state; completion continues to show the elapsed
+  thought duration.
 
 ## Review map
 

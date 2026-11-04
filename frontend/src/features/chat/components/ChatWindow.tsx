@@ -281,6 +281,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const [isThinking, setIsThinking] = useState(false);
   const [isResponding, setIsResponding] = useState(false);
   const [thinkingElapsedSeconds, setThinkingElapsedSeconds] = useState(0);
+  const [thinkingProgress, setThinkingProgress] = useState<{
+    summary: string;
+    kind: "approach" | "step";
+  } | null>(null);
   const activeRequestControllerRef = useRef<AbortController | null>(null);
   const generationStartedAtRef = useRef<number | null>(null);
   const userStoppedRequestRef = useRef(false);
@@ -288,7 +292,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const [temporaryMessages, setTemporaryMessages] = useState<ChatMessage[]>([]);
 
   useEffect(() => {
-    if (!isThinking || generationStartedAtRef.current === null) return;
+    if (!isThinking || isResponding || generationStartedAtRef.current === null) return;
 
     const updateElapsedTime = () => {
       const startedAt = generationStartedAtRef.current;
@@ -299,7 +303,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     updateElapsedTime();
     const timer = window.setInterval(updateElapsedTime, 1000);
     return () => window.clearInterval(timer);
-  }, [isThinking]);
+  }, [isThinking, isResponding]);
 
   // Cleared all dummy chats: Start fresh with an empty list
   const [conversations, setConversations] = useState<ChatConversation[]>([]);
@@ -461,8 +465,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     setConversations((prev) => [
       newChat,
       ...prev.filter(
-        (conversation) =>
-          conversation.messages.length > 0 || !conversation.id.startsWith("chat-")
+        (conversation) => conversation.messages.length > 0 || !conversation.id.startsWith("chat-")
       ),
     ]);
     setActiveConversationId(newId);
@@ -589,6 +592,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       userStoppedRequestRef.current = false;
       setIsThinking(true);
       setIsResponding(false);
+      setThinkingProgress(null);
       const generationStartMs = Date.now();
       generationStartedAtRef.current = generationStartMs;
       setThinkingElapsedSeconds(1);
@@ -644,6 +648,15 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               }
             : {}),
         };
+        const optimisticAssistantMessage: ChatMessage = {
+          id: `msg-a-${Date.now()}`,
+          role: "assistant",
+          content: "",
+          timestamp: new Date().toISOString(),
+          isStreaming: true,
+        };
+        pendingStreamMessageId = optimisticAssistantMessage.id;
+        streamedAssistantMessage = optimisticAssistantMessage;
         const imageCount = chatImageAttachments(attachments).length;
         if (imageCount > 0) {
           setImageUploadProgress({
@@ -659,7 +672,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           targetId?.startsWith("chat-") && existingTarget && existingTarget.messages.length === 0
         );
         if (isTemporaryChat) {
-          setTemporaryMessages((prev) => [...(priorMessagesOverride ?? prev), userMessage]);
+          setTemporaryMessages((prev) => [
+            ...(priorMessagesOverride ?? prev),
+            userMessage,
+            optimisticAssistantMessage,
+          ]);
           if (import.meta.env.DEV) {
             requestAnimationFrame(() => performance.mark("chat:user-message-rendered"));
           }
@@ -671,7 +688,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             id: tempId,
             title: text.slice(0, 24) + (text.length > 24 ? "..." : ""),
             model,
-            messages: [...(priorMessagesOverride ?? []), userMessage],
+            messages: [...(priorMessagesOverride ?? []), userMessage, optimisticAssistantMessage],
           };
           // Optimistic update: make user message and thinking state immediately visible on screen (<16ms)
           setConversations((prev) => [newConv, ...prev.filter((c) => c.id !== tempId)]);
@@ -736,7 +753,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                   ...conv,
                   model,
                   title: isFirst ? text.slice(0, 24) + (text.length > 24 ? "..." : "") : conv.title,
-                  messages: [...baseMessages, userMessage],
+                  messages: [...baseMessages, userMessage, optimisticAssistantMessage],
                 };
               }
               return conv;
@@ -924,15 +941,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         }
         if (currentUserIdRef.current !== ownerUserId) return;
         if (response.ok) {
-          const msgId = `msg-a-${Date.now()}`;
+          const msgId = optimisticAssistantMessage.id;
           pendingStreamMessageId = msgId;
-          let assistantMessage: ChatMessage = {
-            id: msgId,
-            role: "assistant",
-            content: "",
-            timestamp: new Date().toISOString(),
-            isStreaming: true,
-          };
+          let assistantMessage = optimisticAssistantMessage;
           streamedAssistantMessage = assistantMessage;
           const updateAssistant = (patch: Partial<ChatMessage>) => {
             if (currentUserIdRef.current !== ownerUserId) return;
@@ -954,37 +965,37 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 )
               );
           };
-          if (isTemporaryChat) setTemporaryMessages((prev) => [...prev, assistantMessage]);
-          else
-            setConversations((prev) =>
-              prev.map((conv) =>
-                conv.id === targetId
-                  ? { ...conv, messages: [...conv.messages, assistantMessage] }
-                  : conv
-              )
-            );
           let firstTokenAt: number | null = null;
-          await consumeChatStream(response, (delta) => {
-            if (!delta || currentUserIdRef.current !== ownerUserId) return;
-            if (firstTokenAt === null) {
-              firstTokenAt = Date.now();
-              if (import.meta.env.DEV) {
-                requestAnimationFrame(() => {
-                  performance.mark("chat:first-token-rendered");
-                  printDevTimingReport();
-                });
+          await consumeChatStream(
+            response,
+            (delta) => {
+              if (!delta || currentUserIdRef.current !== ownerUserId) return;
+              if (firstTokenAt === null) {
+                firstTokenAt = Date.now();
+                if (import.meta.env.DEV) {
+                  requestAnimationFrame(() => {
+                    performance.mark("chat:first-token-rendered");
+                    printDevTimingReport();
+                  });
+                }
+                const elapsedThinking = Math.max(
+                  1,
+                  Math.ceil((firstTokenAt - generationStartMs) / 1000)
+                );
+                setThinkingElapsedSeconds(elapsedThinking);
+                setIsResponding(true);
+                updateAssistant({ thinkingTime: `${elapsedThinking}s` });
               }
-              const elapsedThinking = Math.max(
-                1,
-                Math.ceil((firstTokenAt - generationStartMs) / 1000)
-              );
-              generationStartedAtRef.current = firstTokenAt;
-              setThinkingElapsedSeconds(1);
-              setIsResponding(true);
-              updateAssistant({ thinkingTime: `${elapsedThinking}s` });
+              updateAssistant({ content: assistantMessage.content + delta });
+            },
+            (event) => {
+              if (event.type !== "progress" || currentUserIdRef.current !== ownerUserId) return;
+              const summary = event.data.summary;
+              if (typeof summary !== "string") return;
+              const kind = event.data.kind === "step" ? "step" : "approach";
+              setThinkingProgress({ summary: summary.slice(0, 180), kind });
             }
-            updateAssistant({ content: assistantMessage.content + delta });
-          });
+          );
           if (currentUserIdRef.current !== ownerUserId) return;
           const elapsedThinking = firstTokenAt
             ? Math.max(1, Math.ceil((firstTokenAt - generationStartMs) / 1000))
@@ -1021,7 +1032,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 }),
               },
               user.uid
-            );
+            ).catch((error: unknown) => {
+              console.warn("Assistant response could not be saved to conversation history:", error);
+            });
           }
         } else {
           const errData = await response.json().catch(() => ({}));
@@ -1032,25 +1045,36 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             errData.error.startsWith("MISSING_API_KEY:")
           ) {
             const assistantMessage: ChatMessage = {
-              id: `msg-a-${Date.now()}`,
+              ...optimisticAssistantMessage,
               role: "assistant",
               content: `**${providerName} API key required**\n\nConnect a key in **Customize → Providers** to use **${modelName}**.`,
               timestamp: new Date().toISOString(),
+              isStreaming: false,
               actionChips: ["Connect API Key"],
               retryPayload: { prompt: text, model, effort, attachments },
             };
 
             if (isTemporaryChat) {
-              setTemporaryMessages((prev) => [...prev, assistantMessage]);
+              setTemporaryMessages((prev) =>
+                prev.map((message) =>
+                  message.id === optimisticAssistantMessage.id ? assistantMessage : message
+                )
+              );
             } else {
               setConversations((prev) =>
                 prev.map((conv) =>
                   conv.id === targetId
-                    ? { ...conv, messages: [...conv.messages, assistantMessage] }
+                    ? {
+                        ...conv,
+                        messages: conv.messages.map((message) =>
+                          message.id === optimisticAssistantMessage.id ? assistantMessage : message
+                        ),
+                      }
                     : conv
                 )
               );
             }
+            pendingStreamMessageId = null;
             return;
           }
           const validationDetails = Array.isArray(errData.details)
@@ -1129,12 +1153,14 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             : "Chat service unavailable. Please try again.";
 
         const errorAssistantMessage: ChatMessage = {
-          id: `msg-a-${Date.now()}`,
+          ...(streamedAssistantMessage ?? {}),
+          id: pendingStreamMessageId ?? streamedAssistantMessage?.id ?? `msg-a-${Date.now()}`,
           role: "assistant",
           content: streamedAssistantMessage?.content
             ? `${streamedAssistantMessage.content}\n\n_Response stopped early: ${errorMessage}_`
             : `I couldn’t get a response from the model. ${errorMessage}`,
           timestamp: new Date().toISOString(),
+          isStreaming: false,
           generationStatus: "error",
           retryPayload: { prompt: text, model, effort, attachments },
         };
@@ -1142,7 +1168,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         if (pendingStreamMessageId) {
           if (isTemporaryChat) {
             setTemporaryMessages((prev) =>
-              prev.filter((message) => message.id !== pendingStreamMessageId)
+              prev.map((message) =>
+                message.id === pendingStreamMessageId ? errorAssistantMessage : message
+              )
             );
           } else {
             setConversations((prev) =>
@@ -1150,26 +1178,14 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 conv.id === targetId
                   ? {
                       ...conv,
-                      messages: conv.messages.filter(
-                        (message) => message.id !== pendingStreamMessageId
+                      messages: conv.messages.map((message) =>
+                        message.id === pendingStreamMessageId ? errorAssistantMessage : message
                       ),
                     }
                   : conv
               )
             );
           }
-        }
-
-        if (isTemporaryChat) {
-          setTemporaryMessages((prev) => [...prev, errorAssistantMessage]);
-        } else {
-          setConversations((prev) =>
-            prev.map((conv) =>
-              conv.id === targetId
-                ? { ...conv, messages: [...conv.messages, errorAssistantMessage] }
-                : conv
-            )
-          );
         }
       } finally {
         if (requestTimeoutId) clearTimeout(requestTimeoutId);
@@ -1479,7 +1495,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 ) : (
                   <div className="mb-8 text-center animate-landing-hero">
                     <h2 className="font-serif text-[34px] md:text-[42px] font-normal tracking-[-0.035em] text-neutral-950 leading-[1.12]">
-                      {userGreetingName ? `${greetingTimeText}, ${userGreetingName}.` : "What can I help with?"}
+                      {userGreetingName
+                        ? `${greetingTimeText}, ${userGreetingName}.`
+                        : "What can I help with?"}
                     </h2>
                     <p className="mt-3 text-[14px] leading-6 text-neutral-500">
                       Ask a question or drop in a file to get started.
@@ -1526,6 +1544,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 isThinking={isThinking}
                 isResponding={isResponding}
                 thinkingElapsedSeconds={thinkingElapsedSeconds}
+                thinkingProgress={thinkingProgress}
                 imageUploadProgress={imageUploadProgress}
                 onContinueFromSelection={(selection) => {
                   setComposerDraftPrompt("Continue from this passage:\n\n“" + selection + "”\n\n");

@@ -10,6 +10,14 @@ import { readSkillFile } from "./skillStorage.js";
 import { parseSkillMd } from "./skillParser.js";
 
 export const MAX_TOOL_ITERATIONS = 20;
+const MAX_ACTIVITY_UPDATES = 3;
+const ACTIVITY_BY_TOOL: Record<string, string> = {
+  Skill: "Applying the selected skill",
+  Read: "Reading project context",
+  Write: "Writing the requested changes",
+  Edit: "Updating the requested file",
+  Bash: "Running the requested command",
+};
 
 export interface ToolCallTrace {
   toolName: string;
@@ -33,6 +41,7 @@ export interface AnthropicToolLoopOptions {
   repo?: SkillRepository;
   signal?: AbortSignal;
   fetchFn?: (url: string, init: RequestInit) => Promise<Response>;
+  onActivity?: (summary: string) => void;
   executeCustomTool?: (
     name: string,
     input: Record<string, unknown>
@@ -119,6 +128,14 @@ export async function runAnthropicToolLoop(
   }
 
   const fetchImpl = options.fetchFn ?? fetchProvider;
+  let activityUpdateCount = 0;
+  const publishActivity = (summary: string) => {
+    if (activityUpdateCount >= MAX_ACTIVITY_UPDATES) return;
+    activityUpdateCount += 1;
+    options.onActivity?.(summary);
+  };
+
+  publishActivity("Using your selected skill");
 
   while (iteration < maxIterations) {
     iteration++;
@@ -197,6 +214,8 @@ export async function runAnthropicToolLoop(
       const toolUseId = block.id || "toolu_unknown";
       const toolName = block.name || "";
       const toolInput = block.input || {};
+
+      publishActivity(ACTIVITY_BY_TOOL[toolName] ?? "Using a workspace tool");
 
       const toolStartTime = Date.now();
       let result: SkillToolResult;

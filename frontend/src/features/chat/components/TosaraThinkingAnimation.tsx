@@ -5,6 +5,7 @@ export interface TosaraThinkingAnimationProps {
   fixedStage?: number;
   className?: string;
   color?: string;
+  label?: string;
 }
 
 // Aerodynamic pinwheel petal, C4 symmetric, centered at (0, 0)
@@ -64,6 +65,7 @@ export const TosaraThinkingAnimation: React.FC<TosaraThinkingAnimationProps> = (
   fixedStage,
   className = "",
   color = "currentColor",
+  label = "Thinking",
 }) => {
   const px =
     typeof size === "number" ? size : size === "inline" ? 14 : size === "compact" ? 22 : 32;
@@ -116,7 +118,7 @@ export const TosaraThinkingAnimation: React.FC<TosaraThinkingAnimationProps> = (
       className={`shrink-0 overflow-visible ${className}`}
       style={{ display: "block" }}
       role="img"
-      aria-label="Thinking"
+      aria-label={label}
     >
       {/* ── Saturn Ring ── */}
       {/* Outer g: permanent celestial tilt (static, never animates) */}

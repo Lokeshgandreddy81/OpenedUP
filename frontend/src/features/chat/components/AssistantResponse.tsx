@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Check, ChevronDown, ChevronUp, Copy } from "lucide-react";
+import { renderToString as renderKatexToString } from "katex";
+import "katex/dist/katex.min.css";
 import Prism from "prismjs";
 import "../../../app/rendering/registerPrismLanguages";
 import { MermaidRenderer, IntelligentUiDispatcher } from "./intelligent-ui";
@@ -95,6 +97,41 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
       continue;
     }
 
+    if (/^\s*\$\$/.test(line)) {
+      const startIndex = index;
+      const firstLine = line.trim().slice(2);
+      let formula = "";
+      if (firstLine.endsWith("$$") && firstLine.length > 2) {
+        formula = firstLine.slice(0, -2).trim();
+        index += 1;
+      } else {
+        const formulaLines = firstLine ? [firstLine] : [];
+        index += 1;
+        while (index < lines.length && !/^\s*\$\$\s*$/.test(lines[index] ?? "")) {
+          formulaLines.push(lines[index] ?? "");
+          index += 1;
+        }
+        if (index < lines.length) index += 1;
+        formula = formulaLines.join("\n").trim();
+      }
+      precedingParagraph = "";
+      const markup = renderKatex(formula, true);
+      allBlocks.push(
+        markup ? (
+          <div
+            key={`math-${startIndex}`}
+            className="assistant-math-display"
+            dangerouslySetInnerHTML={{ __html: markup }}
+          />
+        ) : (
+          <pre key={`math-fallback-${startIndex}`} className="assistant-math-fallback">
+            {formula}
+          </pre>
+        )
+      );
+      continue;
+    }
+
     if (isTableStart(lines, index)) {
       const tableRows = [parseTableRow(line)];
       index += 2;
@@ -184,16 +221,45 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
 
     if (/^\s*\d+[.)]\s+/.test(line)) {
       precedingParagraph = "";
-      const items: string[] = [];
-      while (index < lines.length && /^\s*\d+[.)]\s+/.test(lines[index] ?? "")) {
-        items.push((lines[index] ?? "").replace(/^\s*\d+[.)]\s+/, ""));
+      const items: { text: string; detail?: string; ordinal: number }[] = [];
+      while (index < lines.length) {
+        const itemMatch = /^\s*(\d+)[.)]\s+(.+)$/.exec(lines[index] ?? "");
+        if (!itemMatch) break;
+        const item: { text: string; detail?: string; ordinal: number } = {
+          text: itemMatch[2] ?? "",
+          ordinal: Number(itemMatch[1]) || 1,
+        };
+        items.push(item);
         index += 1;
+        while (index < lines.length && !lines[index]?.trim()) index += 1;
+
+        if (index < lines.length && !startsBlock(lines, index)) {
+          const detail = [lines[index] ?? ""];
+          index += 1;
+          while (index < lines.length && lines[index]?.trim() && !startsBlock(lines, index)) {
+            detail.push(lines[index] ?? "");
+            index += 1;
+          }
+          item.detail = detail.join("\n");
+          while (index < lines.length && !lines[index]?.trim()) index += 1;
+        }
       }
+      const firstOrdinal = items[0]?.ordinal ?? 1;
+      const ordinalsRepeat =
+        items.length > 1 && items.every((item) => item.ordinal === firstOrdinal);
       const olNode = (
-        <ol key={`ordered-${index}`}>
+        <ol key={`ordered-${index}`} start={firstOrdinal}>
           {items.map((item, itemIndex) => (
-            <li key={itemIndex}>
-              <InlineMarkdown text={item} />
+            <li
+              key={itemIndex}
+              value={ordinalsRepeat ? firstOrdinal + itemIndex : item.ordinal}
+            >
+              <InlineMarkdown text={item.text} />
+              {item.detail && (
+                <div className="assistant-step-detail">
+                  <InlineMarkdown text={item.detail} />
+                </div>
+              )}
             </li>
           ))}
         </ol>
@@ -650,6 +716,7 @@ function startsBlock(lines: string[], index: number): boolean {
   const line = lines[index] ?? "";
   return (
     line.startsWith("```") ||
+    /^\s*\$\$/.test(line) ||
     /^#{1,6}\s/.test(line) ||
     /^\s*[-*+]\s+/.test(line) ||
     /^\s*\d+[.)]\s+/.test(line) ||
@@ -676,8 +743,24 @@ function parseTableRow(line: string): string[] {
 }
 
 function renderMarkdownSpan(span: string): React.ReactNode {
-  const tokens = span.split(/(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|~~[^~]+~~|\[[^\]]+\]\([^)]+\))/g);
+  const tokens = span.split(
+    /(`[^`]+`|\$\$[\s\S]+?\$\$|\$(?!\s)[^$\n]+?\$|\*\*[^*]+\*\*|\*[^*]+\*|~~[^~]+~~|\[[^\]]+\]\([^)]+\))/g
+  );
   return tokens.map((token, index) => {
+    if (token.startsWith("$") && token.endsWith("$")) {
+      const display = token.startsWith("$$") && token.endsWith("$$");
+      const source = token.slice(display ? 2 : 1, display ? -2 : -1);
+      const markup = renderKatex(source, display);
+      if (markup) {
+        return (
+          <span
+            key={index}
+            className={display ? "assistant-math-display" : "assistant-math-inline"}
+            dangerouslySetInnerHTML={{ __html: markup }}
+          />
+        );
+      }
+    }
     if (token.startsWith("**") && token.endsWith("**"))
       return <strong key={index}>{token.slice(2, -2)}</strong>;
     if (token.startsWith("*") && token.endsWith("*"))
@@ -699,6 +782,21 @@ function renderMarkdownSpan(span: string): React.ReactNode {
     }
     return token;
   });
+}
+
+function renderKatex(source: string, displayMode: boolean): string | null {
+  if (!source.trim()) return null;
+  try {
+    return renderKatexToString(source, {
+      displayMode,
+      output: "htmlAndMathml",
+      throwOnError: false,
+      strict: "ignore",
+      trust: false,
+    });
+  } catch {
+    return null;
+  }
 }
 
 function InlineMarkdown({ text }: { text: string }) {

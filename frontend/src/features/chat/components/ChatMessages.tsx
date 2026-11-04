@@ -89,6 +89,7 @@ interface ChatMessagesProps {
   isThinking: boolean;
   isResponding: boolean;
   thinkingElapsedSeconds: number;
+  thinkingProgress?: { summary: string; kind: "approach" | "step" } | null;
   thinkingLabel?: string;
   imageUploadProgress?: MessageUploadProgress | null;
   onSelectActionChip?: (chipText: string, messageId: string) => void;
@@ -103,8 +104,9 @@ interface ChatMessagesProps {
 export const ChatMessages: React.FC<ChatMessagesProps> = ({
   messages,
   isThinking,
-  isResponding: _isResponding,
+  isResponding,
   thinkingElapsedSeconds,
+  thinkingProgress = null,
   thinkingLabel = "Thinking",
   imageUploadProgress,
   onSelectActionChip,
@@ -309,7 +311,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                 <React.Fragment key={message.id}>
                   {showDateDivider && date && <ConversationDateDivider date={date} />}
                   <div className="flex justify-end w-full group/user-msg">
-                    <div className="flex flex-col items-end max-w-[min(76%,620px)] w-full">
+                    <div className="relative flex flex-col items-end max-w-[min(76%,620px)] w-full">
                       {isEditing ? (
                         /* ─── Inline edit mode: textarea with Cancel / Send ─── */
                         <div className="w-full rounded-2xl border-0 bg-neutral-100 shadow-sm overflow-hidden">
@@ -444,7 +446,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                             {message.content}
                           </div>
                           {/* Action buttons down below the input text: edit & copy */}
-                          <div className="mt-1.5 flex h-7 items-center gap-1 select-none text-neutral-400 opacity-100 transition-opacity sm:opacity-0 sm:group-hover/user-msg:opacity-100 sm:group-focus-within/user-msg:opacity-100">
+                          <div className="mt-1.5 flex h-6 items-center gap-1 select-none text-neutral-400 opacity-100 transition-opacity sm:absolute sm:right-0 sm:top-full sm:mt-0 sm:opacity-0 sm:group-hover/user-msg:opacity-100 sm:group-focus-within/user-msg:opacity-100">
                             <button
                               type="button"
                               onClick={() => {
@@ -533,7 +535,11 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
             // Assistant responses use readable prose and structured Markdown.
             const hasCompletedResponse = !message.isStreaming && message.content.trim().length > 0;
             const thinkingDuration = message.thinkingTime?.replace(/^thinking\s*/i, "").trim();
-            const isThinkingOnThisResponse = isThinking && message.isStreaming;
+            const isThinkingOnThisResponse =
+              isThinking &&
+              message.isStreaming &&
+              (!isResponding || Boolean(thinkingProgress?.summary));
+            const responsePhaseLabel = thinkingLabel || "Thinking";
             const isStopped = message.generationStatus === "stopped";
             const isError = message.generationStatus === "error";
             return (
@@ -550,17 +556,46 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                       isError) && (
                       <div className="mb-2.5">
                         {isThinkingOnThisResponse ? (
-                          <div
-                            className="chat-thinking-status chat-thinking-active inline-flex items-center gap-1.5 py-0.5 text-[12px] font-medium text-neutral-600 select-none leading-none"
-                            role="status"
-                          >
-                            <TosaraThinkingAnimation size="inline" color="#737373" />
+                          <div className="chat-thinking-status chat-thinking-active inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 py-0.5 text-[13px] font-medium text-neutral-700 select-none leading-snug">
+                            <span
+                              className="inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1"
+                              role="status"
+                              aria-live="polite"
+                              aria-atomic="true"
+                            >
+                              {isResponding ? (
+                                <span
+                                  aria-hidden="true"
+                                  className="size-1.5 shrink-0 rounded-full bg-[#6750d8]"
+                                />
+                              ) : (
+                                <TosaraThinkingAnimation
+                                  size="inline"
+                                  color="#6750d8"
+                                  label={responsePhaseLabel}
+                                />
+                              )}
+                              {thinkingProgress?.summary ? (
+                                <>
+                                  {thinkingProgress.kind === "approach" && (
+                                    <span className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#6750d8]">
+                                      Approach
+                                    </span>
+                                  )}
+                                  <span className="min-w-0 max-w-[min(72ch,100%)]">
+                                    {thinkingProgress.summary}
+                                  </span>
+                                </>
+                              ) : (
+                                <span className="leading-none">{responsePhaseLabel}</span>
+                              )}
+                            </span>
                             <span
                               role="timer"
-                              aria-label={`${thinkingLabel || "Thinking"} for ${thinkingElapsedSeconds} seconds`}
-                              className="leading-none"
+                              aria-live="off"
+                              className="text-[11px] font-normal tabular-nums text-neutral-400"
                             >
-                              {thinkingLabel || "Thinking"} · {thinkingElapsedSeconds}s
+                              {thinkingElapsedSeconds}s
                             </span>
                           </div>
                         ) : isError ? (
