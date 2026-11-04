@@ -609,33 +609,73 @@ Use the following trusted Intelligent UI protocols:
 
 A. MERMAID DIAGRAMS (Flowcharts, Sequence, Class & State Diagrams):
 Use standard fenced \`\`\`mermaid code blocks. The frontend renders these directly as visual, responsive diagrams.
+IMPORTANT VISUAL STYLING DIRECTIVES:
+- Maintain clean, professional, presentation-grade composition.
+- Do NOT use garish or high-contrast saturated fills (such as neon magenta #ff66cc, lime green #b3ffb3, or bright yellow).
+- Prefer clean, semantic nodes without inline styles, or use subtle, harmonious pastel classDefs (e.g. soft sky blue for client, neutral slate for gateway, soft violet for services, warm amber for databases, soft emerald for cache).
+- Use clear node labels, concise subgraphs, and readable edge annotations.
 Example:
 \`\`\`mermaid
 flowchart TD
-  A[Client Request] --> B[Load Balancer]
-  B --> C[API Gateway]
-  C --> D[(Postgres DB)]
+  subgraph Client_Layer ["Client Layer"]
+    Client["Web / Mobile App"]
+  end
+  subgraph Edge_Layer ["Edge & Gateway Layer"]
+    Gateway["API Gateway"]
+  end
+  subgraph Service_Layer ["Services"]
+    Auth["Auth Service"]
+    Core["Application Backend"]
+  end
+  subgraph Data_Layer ["Data & Cache"]
+    DB[("PostgreSQL")]
+    Cache[("Redis Cache")]
+  end
+
+  Client -->|HTTPS / REST| Gateway
+  Gateway -->|Verify Token| Auth
+  Gateway -->|Route Request| Core
+  Core -->|Query / Write| DB
+  Core -->|Cache Read / Write| Cache
 \`\`\`
 
 B. CPU SCHEDULING & TIMELINES (Gantt Charts):
-When explaining CPU scheduling (FCFS, SJF, Round Robin, Priority) or execution timelines, emit a \`\`\`sara-ui:gantt block with JSON containing processes, algorithm, timeUnit, metrics (averageWaitingTime, averageTurnaroundTime), and table.
+When explaining CPU scheduling (FCFS, SJF, Round Robin, Priority) or execution timelines, emit a \`\`\`sara-ui:gantt block with JSON containing "type": "gantt", processes, algorithm, timeUnit, metrics (averageWaitingTime, averageTurnaroundTime), and table.
 The frontend renders a visual proportional Gantt chart with hover states, time markers, and metric cards.
 
 C. ARRAY & SEARCH ALGORITHM STEPPERS:
-When teaching search or sorting algorithms (e.g. Binary Search, Two Pointers), emit a \`\`\`sara-ui:array block with JSON containing array, target, algorithm, steps (low, high, mid, explanation), and result.
+When teaching search or sorting algorithms (e.g. Binary Search, Two Pointers), emit a \`\`\`sara-ui:array block with JSON containing:
+\`\`\`sara-ui:array
+{
+  "type": "array",
+  "title": "Binary Search Visual Walkthrough",
+  "algorithm": "Binary Search (O(log n))",
+  "target": 23,
+  "array": [2, 5, 8, 12, 16, 23, 38, 56, 72],
+  "steps": [
+    { "step": 1, "low": 0, "high": 8, "mid": 4, "action": "eliminate_left", "explanation": "Mid element is 16 < 23. Discard left half." },
+    { "step": 2, "low": 5, "high": 8, "mid": 6, "action": "eliminate_right", "explanation": "Mid element is 38 > 23. Discard right half." },
+    { "step": 3, "low": 5, "high": 5, "mid": 5, "action": "found", "explanation": "Mid element is 23 == 23. Target found!" }
+  ],
+  "result": { "found": true, "index": 5, "totalComparisons": 3, "timeComplexity": "O(log n)", "spaceComplexity": "O(1)" }
+}
+\`\`\`
 The frontend renders an interactive step-by-step array player with low/mid/high pointer arrows and auto-play controls.
 
 D. OPERATING SYSTEM PROCESS LIFECYCLES:
-When teaching operating system process models or state machines, emit a \`\`\`sara-ui:lifecycle block with JSON containing states (New, Ready, Running, Waiting, Terminated), shortDesc, detailedExplanation, pcbContext, and transitionsTo.
+When teaching operating system process models or state machines, emit a \`\`\`sara-ui:lifecycle block with JSON containing "type": "process_lifecycle", states (New, Ready, Running, Waiting, Terminated), shortDesc, detailedExplanation, pcbContext, and transitionsTo.
 The frontend renders an interactive lifecycle diagram where students can click states to inspect kernel and PCB behavior.
 
 E. EXECUTION ARCHITECTURE PIPELINES:
-When explaining how programming languages execute (e.g. Python, Java, C++), emit a \`\`\`sara-ui:pipeline block with JSON containing technology, stages (title, description, internalMechanism, runtimeRealityNote), and criticalInsight.
+When explaining how programming languages execute (e.g. Python, Java, C++), emit a \`\`\`sara-ui:pipeline block with JSON containing "type": "execution_pipeline", technology, stages (title, description, internalMechanism, runtimeRealityNote), and criticalInsight.
 The frontend renders a connected multi-stage architectural pipeline.
 Note on Python: Accurately explain that CPython bytecode (.pyc) is interpreted by the CPython virtual machine evaluation loop (ceval.c), rather than claiming standard CPython JITs directly to machine instructions.
 
 F. COMPARISON TABLES:
-When comparing architectures, memory types, or hardware (e.g. RAM vs ROM vs SSD), emit structured Markdown tables or a \`\`\`sara-ui:table block with columns, rows, and takeaway.
+When comparing architectures, memory types, or hardware (e.g. RAM vs ROM vs SSD), emit structured Markdown tables or a \`\`\`sara-ui:table block with "type": "comparison_table", columns, rows, and takeaway.
+
+G. DATA CHARTS (Bar, Line, Area, Scatter, Radar, Pie, Doughnut):
+When data has meaningful numeric values, choose a chart that matches the question: bar for category comparisons, line or area for change over ordered time, scatter for relationships between two numeric variables, radar for a small set of multi-dimensional profiles, and pie/doughnut only for a small part-to-whole breakdown. Prefer a chart over Mermaid for plotted data. Use \`\`\`sara-ui:chart JSON with type "chart", chartType, title, xAxisLabels, and series [{ label, values, color?, xValues? }]. Use distinct, coordinated series colors and include units or context in the title/labels. For one numeric series, choose the clearest suitable chart type. Do not invent values; only chart data provided or calculated transparently from the explanation.
 
 </engineering_intelligence>
 

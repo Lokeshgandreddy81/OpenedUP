@@ -8,16 +8,12 @@ interface AssistantResponseProps {
   content: string;
   isStreaming: boolean;
   isLatestResponse?: boolean;
-  previewOnly?: boolean;
-  hideStructuredPreview?: boolean;
 }
 
 export const AssistantResponse: React.FC<AssistantResponseProps> = ({
   content,
   isStreaming,
   isLatestResponse = false,
-  previewOnly = false,
-  hideStructuredPreview = false,
 }) => {
   const [isSettling, setIsSettling] = useState(false);
 
@@ -49,36 +45,19 @@ export const AssistantResponse: React.FC<AssistantResponseProps> = ({
         <span className="assistant-response-glow" aria-hidden="true" />
       )}
       <div className="assistant-response-content">
-        <MarkdownBlocks
-          content={content}
-          isStreaming={isStreaming}
-          previewOnly={previewOnly}
-          hideStructuredPreview={hideStructuredPreview}
-        />
+        <MarkdownBlocks content={content} isStreaming={isStreaming} />
       </div>
     </div>
   );
 };
 
-function MarkdownBlocks({
-  content,
-  isStreaming,
-  previewOnly,
-  hideStructuredPreview,
-}: {
-  content: string;
-  isStreaming: boolean;
-  previewOnly: boolean;
-  hideStructuredPreview: boolean;
-}) {
+function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming: boolean }) {
   if (!content.trim() && isStreaming) {
     return null;
   }
 
   const lines = content.replace(/\r\n/g, "\n").split("\n");
   const allBlocks: React.ReactNode[] = [];
-  const proseBlocks: React.ReactNode[] = [];
-  const previewBlocks: React.ReactNode[] = [];
   let precedingParagraph = "";
   let index = 0;
   while (index < lines.length) {
@@ -110,7 +89,6 @@ function MarkdownBlocks({
         isStreaming,
         lineReference,
       });
-      previewBlocks.push(blockNode);
       allBlocks.push(blockNode);
       continue;
     }
@@ -156,7 +134,6 @@ function MarkdownBlocks({
           </table>
         </div>
       );
-      previewBlocks.push(tableNode);
       allBlocks.push(tableNode);
       continue;
     }
@@ -170,7 +147,6 @@ function MarkdownBlocks({
           <InlineMarkdown text={heading[2] ?? ""} />
         </Tag>
       );
-      proseBlocks.push(headingNode);
       allBlocks.push(headingNode);
       index += 1;
       continue;
@@ -179,7 +155,6 @@ function MarkdownBlocks({
     if (/^\s*([-*_])(?:\s*\1){2,}\s*$/.test(line)) {
       precedingParagraph = "";
       const hrNode = <hr key={`rule-${index}`} />;
-      proseBlocks.push(hrNode);
       allBlocks.push(hrNode);
       index += 1;
       continue;
@@ -201,7 +176,6 @@ function MarkdownBlocks({
           ))}
         </ul>
       );
-      proseBlocks.push(ulNode);
       allBlocks.push(ulNode);
       continue;
     }
@@ -222,7 +196,6 @@ function MarkdownBlocks({
           ))}
         </ol>
       );
-      proseBlocks.push(olNode);
       allBlocks.push(olNode);
       continue;
     }
@@ -239,7 +212,6 @@ function MarkdownBlocks({
           <InlineMarkdown text={quote.join("\n")} />
         </blockquote>
       );
-      proseBlocks.push(quoteNode);
       allBlocks.push(quoteNode);
       continue;
     }
@@ -256,12 +228,8 @@ function MarkdownBlocks({
         <InlineMarkdown text={paragraph.join("\n")} />
       </p>
     );
-    proseBlocks.push(paragraphNode);
     allBlocks.push(paragraphNode);
   }
-
-  if (previewOnly) return <>{previewBlocks}</>;
-  if (hideStructuredPreview && previewBlocks.length > 0) return <>{proseBlocks}</>;
 
   return <>{allBlocks}</>;
 }
@@ -295,12 +263,13 @@ function renderVisualOrCodeBlock({
   }
 
   // 2. Intelligent UI Direct Dispatch (sara-ui, sara-ui:*, json:*, gantt)
-  if (
+  const isSaraUiBlock =
     normLang === "sara-ui" ||
     normLang.startsWith("sara-ui:") ||
     normLang.startsWith("json:") ||
-    normLang === "gantt"
-  ) {
+    normLang === "gantt";
+
+  if (isSaraUiBlock) {
     if (normLang === "gantt" && /^\s*gantt\b/i.test(code)) {
       return (
         <MermaidRenderer
@@ -312,70 +281,97 @@ function renderVisualOrCodeBlock({
       );
     }
 
-    try {
-      const parsed = JSON.parse(code);
+    let fenceType: string | undefined;
+    if (normLang.startsWith("sara-ui:")) {
+      fenceType = normLang.slice("sara-ui:".length).trim();
+    } else if (normLang.startsWith("json:")) {
+      fenceType = normLang.slice("json:".length).trim();
+    } else if (normLang === "gantt") {
+      fenceType = "gantt";
+    }
+
+    const tryParseJson = (raw: string): unknown => {
+      try {
+        return JSON.parse(raw);
+      } catch {
+        try {
+          const sanitized = raw
+            .replace(/,\s*([\]}])/g, "$1")
+            .replace(/^\s*```(?:[a-zA-Z0-9_:-]+)?\s*\n?/, "")
+            .replace(/\n?```\s*$/, "")
+            .trim();
+          return JSON.parse(sanitized);
+        } catch {
+          return null;
+        }
+      }
+    };
+
+    const parsed = tryParseJson(code);
+
+    if (parsed !== null) {
       return (
         <IntelligentUiDispatcher
           key={`sara-ui-${startIndex}`}
           payload={parsed}
+          fenceType={fenceType}
           rawContent={code}
           isStreaming={!isCodeComplete && isStreaming}
         />
       );
-    } catch {
-      if (!isCodeComplete && isStreaming) {
-        return (
-          <div
-            key={`sara-ui-loading-${startIndex}`}
-            className="w-full my-3.5 rounded-2xl border-0 bg-[#f5f5f5] p-3 text-center text-[11.5px] font-medium text-neutral-500 animate-pulse"
-          >
-            Generating visual layout...
-          </div>
-        );
-      }
+    }
+
+    if (!isCodeComplete && isStreaming) {
       return (
-        <IntelligentUiDispatcher
-          key={`sara-ui-fallback-${startIndex}`}
-          payload={null}
-          rawContent={code}
-          isStreaming={false}
-        />
+        <div
+          key={`sara-ui-loading-${startIndex}`}
+          className="w-full my-3.5 rounded-2xl border-0 bg-[#f5f5f5] p-3 text-center text-[11.5px] font-medium text-neutral-500 animate-pulse"
+        >
+          Generating visual layout...
+        </div>
       );
     }
+
+    return (
+      <IntelligentUiDispatcher
+        key={`sara-ui-fallback-${startIndex}`}
+        payload={null}
+        fenceType={fenceType}
+        rawContent={code}
+        isStreaming={false}
+      />
+    );
   }
 
   // 3. JSON code block with embedded intelligent UI payload
-  if (normLang === "json" && isCodeComplete && code.trim().startsWith("{")) {
+  if (
+    normLang === "json" &&
+    isCodeComplete &&
+    (code.trim().startsWith("{") || code.trim().startsWith("["))
+  ) {
     try {
-      const parsed = JSON.parse(code);
-      if (
-        parsed &&
-        typeof parsed === "object" &&
-        typeof parsed.type === "string" &&
-        [
-          "mermaid",
-          "gantt",
-          "cpu_scheduling",
-          "array_visualization",
-          "array",
-          "binary_search",
-          "process_lifecycle",
-          "lifecycle",
-          "execution_pipeline",
-          "pipeline",
-          "comparison_table",
-          "table",
-          "chart",
-        ].includes(parsed.type.toLowerCase())
-      ) {
-        return (
-          <IntelligentUiDispatcher
-            key={`sara-ui-json-${startIndex}`}
-            payload={parsed}
-            rawContent={code}
-            isStreaming={false}
-          />
-        );
+      const sanitized = code.replace(/,\s*([\]}])/g, "$1").trim();
+      const parsed = JSON.parse(sanitized);
+      if (parsed && typeof parsed === "object") {
+        const raw = parsed as Record<string, unknown>;
+        const hasVisualStructure =
+          typeof raw.type === "string" ||
+          Array.isArray(raw.array) ||
+          Array.isArray(raw.processes) ||
+          Array.isArray(raw.states) ||
+          Array.isArray(raw.stages) ||
+          (Array.isArray(raw.columns) && Array.isArray(raw.rows));
+
+        if (hasVisualStructure) {
+          return (
+            <IntelligentUiDispatcher
+              key={`sara-ui-json-${startIndex}`}
+              payload={parsed}
+              rawContent={code}
+              isStreaming={false}
+            />
+          );
+        }
       }
     } catch {
       // Non-UI JSON, fall through to regular code block
@@ -635,42 +631,47 @@ function parseTableRow(line: string): string[] {
     .map((cell) => cell.trim());
 }
 
+function renderMarkdownSpan(span: string): React.ReactNode {
+  const tokens = span.split(/(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|~~[^~]+~~|\[[^\]]+\]\([^)]+\))/g);
+  return tokens.map((token, index) => {
+    if (token.startsWith("**") && token.endsWith("**"))
+      return <strong key={index}>{token.slice(2, -2)}</strong>;
+    if (token.startsWith("*") && token.endsWith("*"))
+      return <em key={index}>{token.slice(1, -1)}</em>;
+    if (token.startsWith("~~") && token.endsWith("~~"))
+      return <del key={index}>{token.slice(2, -2)}</del>;
+    if (token.startsWith("`") && token.endsWith("`"))
+      return <code key={index}>{token.slice(1, -1)}</code>;
+    const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(token);
+    if (link) {
+      const href = safeHref(link[2] ?? "");
+      return href ? (
+        <a key={index} href={href} target="_blank" rel="noreferrer">
+          {link[1]}
+        </a>
+      ) : (
+        <React.Fragment key={index}>{link[1]}</React.Fragment>
+      );
+    }
+    return token;
+  });
+}
+
 function InlineMarkdown({ text }: { text: string }) {
-  const markdownText = text
-    .replace(/ {2,}\n|\\\n/g, "@@MD_BR@@")
-    .replace(/\n/g, " ")
-    .replaceAll("@@MD_BR@@", "\n");
-  const tokens = markdownText.split(
-    /(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|~~[^~]+~~|\[[^\]]+\]\([^)]+\))/g
-  );
+  // Normalize explicit HTML breaks and markdown double-space breaks into newlines
+  const lines = text
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/ {2,}\n|\\\n/g, "\n")
+    .split("\n");
+
   return (
     <>
-      {tokens.map((token, index) => {
-        if (token.startsWith("**") && token.endsWith("**"))
-          return <strong key={index}>{token.slice(2, -2)}</strong>;
-        if (token.startsWith("*") && token.endsWith("*"))
-          return <em key={index}>{token.slice(1, -1)}</em>;
-        if (token.startsWith("~~") && token.endsWith("~~"))
-          return <del key={index}>{token.slice(2, -2)}</del>;
-        if (token.startsWith("`") && token.endsWith("`"))
-          return <code key={index}>{token.slice(1, -1)}</code>;
-        const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(token);
-        if (link) {
-          const href = safeHref(link[2] ?? "");
-          return href ? (
-            <a key={index} href={href} target="_blank" rel="noreferrer">
-              {link[1]}
-            </a>
-          ) : (
-            <React.Fragment key={index}>{link[1]}</React.Fragment>
-          );
-        }
-        return token
-          .split("\n")
-          .flatMap((part, partIndex) =>
-            partIndex ? [<br key={`${index}-${partIndex}`} />, part] : [part]
-          );
-      })}
+      {lines.map((line, index) => (
+        <React.Fragment key={index}>
+          {index > 0 && <br />}
+          {renderMarkdownSpan(line)}
+        </React.Fragment>
+      ))}
     </>
   );
 }

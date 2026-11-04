@@ -135,12 +135,14 @@ export interface ComparisonTablePayload {
 export interface ChartDataSeries {
   label: string;
   values: number[];
+  /** Optional x coordinates for scatter plots. */
+  xValues?: number[];
   color?: string;
 }
 
 export interface ChartVisualPayload {
   type: "chart";
-  chartType: "bar" | "line" | "pie";
+  chartType: "bar" | "line" | "area" | "pie" | "doughnut" | "scatter" | "radar";
   title?: string;
   xAxisLabels?: string[];
   series: ChartDataSeries[];

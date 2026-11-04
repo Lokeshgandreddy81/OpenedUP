@@ -627,15 +627,9 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             setIsFileDragActive(false);
             void handleFilesSelected(event.dataTransfer.files);
           }}
-          className={`relative flex flex-col gap-0.5 rounded-2xl px-3.5 pt-2.5 pb-2 sm:px-4 sm:pt-3 sm:pb-2 border ${
-            landingMode
-              ? "bg-white border-neutral-200/90 shadow-[0_2px_14px_rgba(0,0,0,0.05),0_1px_3px_rgba(0,0,0,0.03)] transition-[background-color,border-color,box-shadow] duration-200 hover:border-neutral-300 focus-within:border-neutral-400 focus-within:shadow-[0_4px_20px_rgba(0,0,0,0.08),0_1px_4px_rgba(0,0,0,0.03)]"
-              : stableFrame
-                ? "border-neutral-200 bg-neutral-100/70 shadow-xs hover:border-neutral-300"
-                : chapterContextLabel
-                  ? "border-neutral-200 bg-neutral-100/60 shadow-xs transition-[background-color,border-color,box-shadow] duration-200 hover:border-neutral-300 focus-within:bg-neutral-100 focus-within:border-neutral-400"
-                  : "border-neutral-200 bg-neutral-100/90 shadow-sm transition-[background-color,border-color,box-shadow] duration-200 hover:border-neutral-300 focus-within:bg-neutral-100 focus-within:border-neutral-400 focus-within:shadow-md"
-          } ${isFileDragActive ? "bg-neutral-100 ring-2 ring-neutral-900 border-neutral-900" : ""}`}
+          className={`relative flex flex-col gap-1 rounded-[24px] border border-neutral-200/90 bg-white px-4 pt-3 pb-2.5 shadow-[0_3px_16px_rgba(15,23,42,0.055)] transition-[border-color,box-shadow,background-color] duration-200 hover:border-neutral-300 focus-within:border-neutral-300 focus-within:shadow-[0_5px_24px_rgba(15,23,42,0.09)] ${
+            stableFrame ? "shadow-[0_2px_12px_rgba(15,23,42,0.045)]" : ""
+          } ${isFileDragActive ? "bg-blue-50 ring-2 ring-blue-500/40 border-blue-400" : ""}`}
         >
           {/* Hidden file input for plus/attachment */}
           <input
@@ -777,7 +771,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             onKeyDown={handleKeyDown}
             placeholder={isDictating ? "Listening… speak now…" : placeholder}
             rows={1}
-            className={`chat-composer-input w-full bg-transparent px-1 text-[14px] font-normal leading-snug text-neutral-900 placeholder:font-normal placeholder:text-neutral-400 focus:placeholder:text-neutral-300 resize-none outline-none min-h-[22px] max-h-[200px] tracking-[-0.01em]`}
+            className="chat-composer-input w-full resize-none bg-transparent px-1 py-1 text-[15px] font-normal leading-relaxed tracking-[-0.01em] text-neutral-900 outline-none placeholder:font-normal placeholder:text-neutral-400 focus:placeholder:text-neutral-300 min-h-[28px] max-h-[200px]"
           />
 
           {/* Bottom action row: Plus on left, Model selector + Stop/Send on right */}

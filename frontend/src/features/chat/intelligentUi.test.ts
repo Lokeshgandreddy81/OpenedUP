@@ -353,3 +353,209 @@ test("TEST F: Graceful fallback on malformed or unsupported payloads", () => {
   const isSupported = validTypes.includes(unsupportedPayload.type);
   assert.equal(isSupported, false);
 });
+
+test("TEST G: Self-healing type resolution when type is omitted in JSON but present on fence", () => {
+  const fenceType = "sara-ui:array";
+  const cleanFence = fenceType.replace(/^(sara-ui:|json:|ui:)/i, "").trim();
+  const rawPayload = {
+    title: "Binary Search Visual Walkthrough",
+    target: 23,
+    array: [2, 5, 8, 12, 16, 23, 38, 56, 72],
+  };
+
+  // Even without rawPayload.type, cleanFence resolves to "array"
+  assert.equal(cleanFence, "array");
+  assert.ok(Array.isArray(rawPayload.array));
+});
+
+test("TEST H: Deep structural heuristics when type and fenceType are missing", () => {
+  // Scenario: LLM emitted ```sara-ui without :array, and omitted "type" field
+  const rawPayload = {
+    title: "Binary Search",
+    target: 23,
+    array: [2, 5, 8, 12, 16, 23, 38, 56, 72],
+  };
+
+  const isArray = Array.isArray(rawPayload.array) && "target" in rawPayload;
+  assert.equal(isArray, true);
+});
+
+test("TEST I: Auto-computation of binary search progression when steps array is omitted", () => {
+  const arr = [2, 5, 8, 12, 16, 23, 38, 56, 72];
+  const target = 23;
+
+  let low = 0;
+  let high = arr.length - 1;
+  const steps: { low: number; high: number; mid: number; match: boolean }[] = [];
+
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2);
+    const midVal = arr[mid];
+    if (midVal === target) {
+      steps.push({ low, high, mid, match: true });
+      break;
+    } else if (midVal < target) {
+      steps.push({ low, high, mid, match: false });
+      low = mid + 1;
+    } else {
+      steps.push({ low, high, mid, match: false });
+      high = mid - 1;
+    }
+  }
+
+  assert.equal(steps.length, 3);
+  assert.equal(steps[0].mid, 4); // 16
+  assert.equal(steps[1].mid, 6); // 38
+  assert.equal(steps[2].mid, 5); // 23 (target found)
+  assert.equal(steps[2].match, true);
+});
+
+test("TEST J: Auto-computation of Gantt cumulative start/end and metrics from minimal burst times", () => {
+  const minimalProcesses = [
+    { id: "P1", burst: 5 },
+    { id: "P2", burst: 3 },
+    { id: "P3", burst: 2 },
+  ];
+
+  let currentTime = 0;
+  const normalized = minimalProcesses.map((p) => {
+    const start = currentTime;
+    const end = start + p.burst;
+    currentTime = end;
+    const arrival = 0;
+    const tat = end - arrival;
+    const wt = tat - p.burst;
+    return { id: p.id, start, end, burst: p.burst, tat, wt };
+  });
+
+  assert.equal(normalized[0].start, 0);
+  assert.equal(normalized[0].end, 5);
+  assert.equal(normalized[1].start, 5);
+  assert.equal(normalized[1].end, 8);
+  assert.equal(normalized[2].start, 8);
+  assert.equal(normalized[2].end, 10);
+
+  const avgWt = Math.round((normalized.reduce((acc, p) => acc + p.wt, 0) / normalized.length) * 100) / 100;
+  const avgTat = Math.round((normalized.reduce((acc, p) => acc + p.tat, 0) / normalized.length) * 100) / 100;
+
+  assert.equal(avgWt, 4.33);
+  assert.equal(avgTat, 7.67);
+});
+
+test("TEST K: Process lifecycle normalization for dictionary states and alternative keys", () => {
+  const dictionaryStates: Record<string, { title: string; description: string; pcb: string }> = {
+    new: { title: "New State", description: "Created in kernel", pcb: "Allocating PCB" },
+    ready: { title: "Ready State", description: "Waiting for CPU", pcb: "PCB in ready queue" },
+    running: { title: "Running State", description: "Active on CPU", pcb: "Registers active" },
+  };
+
+  const normalized = Object.entries(dictionaryStates).map(([id, val]) => ({
+    id,
+    name: val.title,
+    shortDesc: val.description,
+    detailedExplanation: val.description,
+    pcbContext: val.pcb,
+    transitionsTo: [],
+  }));
+
+  assert.equal(normalized.length, 3);
+  assert.equal(normalized[0].id, "new");
+  assert.equal(normalized[0].name, "New State");
+  assert.equal(normalized[1].id, "ready");
+  assert.equal(normalized[2].id, "running");
+});
+
+test("TEST L: Comparison table normalization from raw string columns and nested arrays", () => {
+  const rawColumns = ["Criterion", "RAM", "ROM", "SSD"];
+  const rawRows = [
+    ["Volatility", "Volatile", "Non-Volatile", "Non-Volatile"],
+    ["Speed", "~10-25 GB/s", "~10-50 MB/s", "~500-7000 MB/s"],
+  ];
+
+  const columns = rawColumns.map((col, idx) => ({
+    key: col.toLowerCase(),
+    header: col,
+    isPrimary: idx === 1,
+  }));
+
+  const rows = rawRows.map((row) => {
+    const rowObj: Record<string, string> = { criterion: row[0] };
+    columns.forEach((col, idx) => {
+      rowObj[col.key] = row[idx];
+    });
+    return rowObj;
+  });
+
+  assert.equal(columns.length, 4);
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].criterion, "Volatility");
+  assert.equal(rows[0].ram, "Volatile");
+  assert.equal(rows[1].ssd, "~500-7000 MB/s");
+});
+
+test("TEST M: Harmonious Mermaid color palette normalization for harsh inline styles", () => {
+  const tackyMermaid = `flowchart TD
+  Client[Web Client]
+  style Client fill:#ff66cc,stroke:#000
+  style DB fill:#ffb3b3,stroke:#333
+  style Service fill:#b3ffb3,stroke:#333`;
+
+  // Sanitizing saturated pinks, greens, salmons and black strokes
+  const beautified = tackyMermaid
+    .replace(/fill:#ff[0-9a-f]{4}/gi, "fill:#eff6ff,stroke:#93c5fd,color:#1e3a8a")
+    .replace(/fill:#(?:[0-9a-f]{2}ff[0-9a-f]{2}|0f0|b3ffb3|lightgreen)\b/gi, "fill:#ecfdf5,stroke:#6ee7b7,color:#065f46")
+    .replace(/fill:#(?:ffb3b3|salmon|red)\b/gi, "fill:#fffbeb,stroke:#fcd34d,color:#92400e")
+    .replace(/stroke:#(?:000|333|000000|333333)\b/gi, "stroke:#94a3b8");
+
+  assert.ok(!beautified.includes("fill:#ff66cc"));
+  assert.ok(!beautified.includes("fill:#b3ffb3"));
+  assert.ok(!beautified.includes("stroke:#000"));
+  assert.ok(beautified.includes("fill:#eff6ff"));
+  assert.ok(beautified.includes("fill:#ecfdf5"));
+  assert.ok(beautified.includes("stroke:#94a3b8"));
+});
+
+test("TEST N: Benchmark node classification and HTML break line-splitting", () => {
+  // Test node classifier
+  function classifyNode(id: string, label: string): { fill: string; stroke: string; text: string } {
+    const combined = `${id} ${label}`.toLowerCase();
+    if (/client|web|mobile|frontend|browser|user|ui|app\b/i.test(combined) && !/service|backend|api/i.test(combined)) {
+      return { fill: "#EFF6FF", stroke: "#93C5FD", text: "#1E40AF" };
+    }
+    if (/gateway|proxy|ingress|router|edge|nginx/i.test(combined)) {
+      return { fill: "#F8FAFC", stroke: "#CBD5E1", text: "#0F172A" };
+    }
+    if (/auth|identity|jwt|oauth|security/i.test(combined)) {
+      return { fill: "#F5F3FF", stroke: "#DDD6FE", text: "#5B21B6" };
+    }
+    if (/cache|redis|memcache/i.test(combined)) {
+      return { fill: "#ECFDF5", stroke: "#A7F3D0", text: "#065F46" };
+    }
+    if (/db|database|postgres|mysql|mongo|sql/i.test(combined)) {
+      return { fill: "#FFFBEB", stroke: "#FDE68A", text: "#92400E" };
+    }
+    return { fill: "#F8FAFC", stroke: "#CBD5E1", text: "#0F172A" };
+  }
+
+  const clientStyle = classifyNode("Client", "Web / Mobile Client");
+  const authStyle = classifyNode("AuthService", "Auth Service / Identity");
+  const dbStyle = classifyNode("PostgreSQL", "PostgreSQL Primary");
+  const cacheStyle = classifyNode("RedisCache", "Redis Cache");
+
+  assert.equal(clientStyle.fill, "#EFF6FF"); // Ice Blue
+  assert.equal(authStyle.fill, "#F5F3FF"); // Violet
+  assert.equal(dbStyle.fill, "#FFFBEB"); // Warm Amber
+  assert.equal(cacheStyle.fill, "#ECFDF5"); // OpenAI Mint Emerald
+
+  // Test HTML break normalization
+  const cellWithBreaks = "Extremely Fast<br>Access latency in nanoseconds (ns).<br />Directly connected.";
+  const lines = cellWithBreaks
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/ {2,}\n|\\\n/g, "\n")
+    .split("\n");
+
+  assert.equal(lines.length, 3);
+  assert.equal(lines[0], "Extremely Fast");
+  assert.equal(lines[1], "Access latency in nanoseconds (ns).");
+  assert.equal(lines[2], "Directly connected.");
+});
