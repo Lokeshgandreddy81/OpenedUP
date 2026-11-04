@@ -24,6 +24,32 @@ import { useFeatureIntroModal } from "../../../app/hooks/useFeatureIntroModal";
 
 const DEFAULT_CHAT_MODEL: AiModelId = "openrouter-nemotron-3.5-lightning-free";
 
+function getResponseApproach(prompt: string): string {
+  const text = prompt.toLowerCase();
+  if (/\b(schedule|scheduling|fcfs|sjf|round robin|gantt|waiting time|turnaround)\b/.test(text)) {
+    return "I’ll map the process order, calculate each wait and finish time, then compare the averages.";
+  }
+  if (/\b(chart|graph|plot|visuali[sz]e|gantt chart)\b/.test(text)) {
+    return "I’ll identify what needs comparing and choose a clear way to visualize the data.";
+  }
+  if (/\b(diagram|architecture|flowchart|flow chart|sequence|lifecycle|life cycle)\b/.test(text)) {
+    return "I’ll identify the key parts, trace how they connect, and organize them into a clear visual.";
+  }
+  if (/\b(debug|bug|error|failing|broken|fix|crash|exception)\b/.test(text)) {
+    return "I’ll trace the behavior, narrow down the failure, and lay out a practical fix.";
+  }
+  if (/\b(compare|comparison|versus|\bvs\b|trade-?off|pros and cons)\b/.test(text)) {
+    return "I’ll compare the options using the criteria in your question and make the trade-offs clear.";
+  }
+  if (/\b(calculate|solve|equation|average|formula|prove|compute)\b/.test(text)) {
+    return "I’ll set up the quantities, work through the calculation, and check the result.";
+  }
+  if (/\b(explain|teach|how does|how do|why does|why do|what is|what are)\b/.test(text)) {
+    return "I’ll break the idea into clear steps and connect it to a useful example.";
+  }
+  return "I’ll identify the goal in your request and shape a clear, useful response around it.";
+}
+
 function getSelectableChatModel(model?: AiModelId): AiModelId {
   return model && getModelMeta(model).isChatModel ? model : DEFAULT_CHAT_MODEL;
 }
@@ -592,7 +618,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       userStoppedRequestRef.current = false;
       setIsThinking(true);
       setIsResponding(false);
-      setThinkingProgress(null);
+      setThinkingProgress({ summary: getResponseApproach(text), kind: "approach" });
       const generationStartMs = Date.now();
       generationStartedAtRef.current = generationStartMs;
       setThinkingElapsedSeconds(1);
@@ -984,6 +1010,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 );
                 setThinkingElapsedSeconds(elapsedThinking);
                 setIsResponding(true);
+                setThinkingProgress({
+                  summary: "Writing the response from the key details.",
+                  kind: "step",
+                });
                 updateAssistant({ thinkingTime: `${elapsedThinking}s` });
               }
               updateAssistant({ content: assistantMessage.content + delta });
