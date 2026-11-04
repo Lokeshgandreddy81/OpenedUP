@@ -1,4 +1,4 @@
-import type { ChatProgressTask } from "@charan-interiors/contracts";
+import type { ChatClarificationRequest, ChatProgressTask } from "@charan-interiors/contracts";
 
 export type LiveChatProgress =
   { mode: "status"; summary: string } | { mode: "tasks"; tasks: ChatProgressTask[] };
@@ -121,6 +121,7 @@ export function applyChatProgressEvent(
   current: LiveChatProgress | null,
   raw: Record<string, unknown>
 ): LiveChatProgress | null {
+  if (raw.type === "clarification") return current;
   if (raw.type === "plan") {
     const tasks = validTasks(raw.tasks);
     return tasks ? { mode: "tasks", tasks } : current;
@@ -155,6 +156,53 @@ export function applyChatProgressEvent(
   const summary = typeof raw.summary === "string" ? raw.summary.replace(/\s+/g, " ").trim() : "";
   if (!summary || (raw.type === "status" && current?.mode === "tasks")) return current;
   return { mode: "status", summary: summary.slice(0, 180) };
+}
+
+export function parseChatClarificationRequest(
+  raw: Record<string, unknown>
+): ChatClarificationRequest | null {
+  if (raw.type !== "clarification" || !Array.isArray(raw.questions)) return null;
+  if (raw.questions.length < 1 || raw.questions.length > 3) return null;
+  const questions: ChatClarificationRequest["questions"] = [];
+  const questionIds = new Set<string>();
+  for (const value of raw.questions) {
+    if (!value || typeof value !== "object") return null;
+    const item = value as Record<string, unknown>;
+    const id = typeof item.id === "string" ? item.id : "";
+    const prompt = typeof item.prompt === "string" ? item.prompt : "";
+    if (!/^[a-z0-9][a-z0-9_-]{0,31}$/i.test(id) || prompt.length < 8 || questionIds.has(id)) {
+      return null;
+    }
+    if (!Array.isArray(item.options) || item.options.length < 2 || item.options.length > 5) {
+      return null;
+    }
+    const optionIds = new Set<string>();
+    const options: ChatClarificationRequest["questions"][number]["options"] = [];
+    for (const rawOption of item.options) {
+      if (!rawOption || typeof rawOption !== "object") return null;
+      const option = rawOption as Record<string, unknown>;
+      const optionId = typeof option.id === "string" ? option.id : "";
+      const label = typeof option.label === "string" ? option.label : "";
+      const description = typeof option.description === "string" ? option.description : undefined;
+      if (
+        !/^[a-z0-9][a-z0-9_-]{0,31}$/i.test(optionId) ||
+        !label.trim() ||
+        optionIds.has(optionId)
+      ) {
+        return null;
+      }
+      optionIds.add(optionId);
+      options.push({
+        id: optionId,
+        label: label.slice(0, 80),
+        ...(description ? { description: description.slice(0, 120) } : {}),
+      });
+    }
+    questionIds.add(id);
+    questions.push({ id, prompt: prompt.slice(0, 180), options });
+  }
+  const title = typeof raw.title === "string" ? raw.title.slice(0, 80) : undefined;
+  return { ...(title ? { title } : {}), questions };
 }
 
 export function getInitialChatProgress(): LiveChatProgress {

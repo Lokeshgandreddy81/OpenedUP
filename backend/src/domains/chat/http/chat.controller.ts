@@ -231,6 +231,10 @@ export async function handleChatStream(
           if (progress.type === "plan") {
             progress.tasks.forEach((task) => progressTaskTitles.set(task.id, task.title));
           }
+          if (progress.type === "clarification") {
+            sendEvent("progress", progress);
+            return;
+          }
           const summary =
             progress.type === "status"
               ? progress.summary

@@ -1217,29 +1217,7 @@ select:focus-visible,
 }
 
 .chat-thinking-status::before {
-  position: absolute;
-  z-index: -1;
-  inset: -0.8rem -1.2rem;
-  border-radius: 50%;
-  background:
-    radial-gradient(ellipse at 16% 42%, rgb(111 174 255 / 38%), transparent 52%),
-    radial-gradient(ellipse at 52% 48%, rgb(169 143 255 / 32%), transparent 56%),
-    radial-gradient(ellipse at 86% 38%, rgb(255 165 195 / 30%), transparent 50%),
-    radial-gradient(ellipse at 48% 100%, rgb(102 207 255 / 23%), transparent 54%);
-  content: "";
-  filter: blur(18px);
-  opacity: 0.76;
-  pointer-events: none;
-}
-
-.chat-thinking-active::before {
-  animation: chat-color-drift 8s ease-in-out infinite alternate;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .chat-thinking-active::before {
-    animation: none;
-  }
+  display: none;
 }
 
 .chat-thinking-pill {

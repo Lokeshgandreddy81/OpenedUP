@@ -1,15 +1,20 @@
-import type { ChatProgressEvent, ChatProgressTask } from "@charan-interiors/contracts";
+import type {
+  ChatClarificationRequest,
+  ChatProgressEvent,
+  ChatProgressTask,
+} from "@charan-interiors/contracts";
 
 const TAGS = {
   plan: { open: "<sara_plan>", close: "</sara_plan>" },
   task: { open: "<sara_task>", close: "</sara_task>" },
+  clarification: { open: "<sara_clarify>", close: "</sara_clarify>" },
   legacy: { open: "<sara_progress>", close: "</sara_progress>" },
 } as const;
 
 type MetadataTag = keyof typeof TAGS;
 type Mode = "text" | "metadata" | "discard";
 
-const MAX_FRAME_LENGTH = 4_096;
+const MAX_FRAME_LENGTH = 8_192;
 const MAX_TASKS = 8;
 const MAX_PROGRESS_EVENTS = 24;
 const MAX_LEGACY_UPDATES = 3;
@@ -86,6 +91,65 @@ function parseTaskUpdate(
   }
 }
 
+function normalizeClarification(raw: string): ChatClarificationRequest | null {
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (
+      !Array.isArray(parsed.questions) ||
+      parsed.questions.length < 1 ||
+      parsed.questions.length > 3
+    ) {
+      return null;
+    }
+    const questionIds = new Set<string>();
+    const questions = parsed.questions.map((value) => {
+      if (!value || typeof value !== "object") throw new Error("Invalid question");
+      const question = value as Record<string, unknown>;
+      const id = typeof question.id === "string" ? question.id.trim().toLowerCase() : "";
+      const prompt =
+        typeof question.prompt === "string"
+          ? question.prompt.replace(/\s+/g, " ").trim().slice(0, 180)
+          : "";
+      if (!/^[a-z0-9][a-z0-9_-]{0,31}$/.test(id) || prompt.length < 8 || questionIds.has(id)) {
+        throw new Error("Invalid question");
+      }
+      questionIds.add(id);
+      if (
+        !Array.isArray(question.options) ||
+        question.options.length < 2 ||
+        question.options.length > 5
+      ) {
+        throw new Error("Invalid options");
+      }
+      const optionIds = new Set<string>();
+      const options = question.options.map((optionValue) => {
+        if (!optionValue || typeof optionValue !== "object") throw new Error("Invalid option");
+        const option = optionValue as Record<string, unknown>;
+        const optionId = typeof option.id === "string" ? option.id.trim().toLowerCase() : "";
+        const label =
+          typeof option.label === "string"
+            ? option.label.replace(/\s+/g, " ").trim().slice(0, 80)
+            : "";
+        const description =
+          typeof option.description === "string"
+            ? option.description.replace(/\s+/g, " ").trim().slice(0, 120)
+            : undefined;
+        if (!/^[a-z0-9][a-z0-9_-]{0,31}$/.test(optionId) || !label || optionIds.has(optionId)) {
+          throw new Error("Invalid option");
+        }
+        optionIds.add(optionId);
+        return { id: optionId, label, ...(description ? { description } : {}) };
+      });
+      return { id, prompt, options };
+    });
+    const title =
+      typeof parsed.title === "string" ? parsed.title.replace(/\s+/g, " ").trim().slice(0, 80) : "";
+    return { ...(title ? { title } : {}), questions };
+  } catch {
+    return null;
+  }
+}
+
 /** Removes model-authored progress metadata from answer text and emits only validated events. */
 export function createChatProgressDeltaHandler(
   onDelta: (delta: string) => void,
@@ -101,6 +165,7 @@ export function createChatProgressDeltaHandler(
   let activeTaskId: string | null = null;
   let progressEvents = 0;
   let legacyUpdates = 0;
+  let clarificationRequested = false;
 
   const pushAnswer = (text: string) => {
     if (!text) return;
@@ -138,6 +203,15 @@ export function createChatProgressDeltaHandler(
       progressEvents += 1;
       return;
     }
+    if (tag === "clarification") {
+      if (clarificationRequested || answer.trim() || planIds.size > 0) return;
+      const clarification = normalizeClarification(raw);
+      if (!clarification) return;
+      clarificationRequested = true;
+      onProgress?.({ type: "clarification", ...clarification });
+      progressEvents += 1;
+      return;
+    }
     if (tag === "legacy" && legacyUpdates < MAX_LEGACY_UPDATES) {
       const summary = raw.replace(/\s+/g, " ").trim().slice(0, 180);
       if (!summary) return;
@@ -151,6 +225,10 @@ export function createChatProgressDeltaHandler(
   const push = (delta: string) => {
     buffer += delta;
     while (buffer) {
+      if (mode === "discard") {
+        buffer = "";
+        return;
+      }
       if (mode === "text") {
         const match = findOpenTag(buffer);
         if (match) {
@@ -179,7 +257,7 @@ export function createChatProgressDeltaHandler(
         buffer = buffer.slice(closeAt + close.length);
         frame = "";
         metadataTag = null;
-        mode = "text";
+        mode = clarificationRequested ? "discard" : "text";
         continue;
       }
 

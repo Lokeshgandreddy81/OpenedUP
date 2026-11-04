@@ -546,22 +546,22 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                   className="group/assistant flex items-start w-full max-w-full"
                 >
                   <div className="min-w-0 flex-1">
-                    {(isThinkingOnThisResponse ||
+                    {((isThinkingOnThisResponse && thinkingProgress?.mode !== "tasks") ||
                       (hasCompletedResponse && thinkingDuration) ||
                       isStopped ||
                       isError) && (
                       <div className="mb-2.5">
                         {isThinkingOnThisResponse ? (
-                          thinkingProgress ? (
+                          thinkingProgress?.mode === "status" ? (
                             <ThinkingProgressIndicator
                               progress={thinkingProgress}
                               elapsedSeconds={thinkingElapsedSeconds}
                               label={responsePhaseLabel}
                             />
                           ) : (
-                            <div className="chat-thinking-status mb-2 inline-flex items-center gap-2 text-[12px] text-neutral-600">
+                            <div className="chat-thinking-status inline-flex items-center gap-2.5 py-1 text-[13px] font-medium leading-5 text-neutral-600">
                               <TosaraThinkingAnimation
-                                size="inline"
+                                size={24}
                                 color="#6750d8"
                                 label={responsePhaseLabel}
                               />

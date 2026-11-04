@@ -40,17 +40,37 @@ export function ThinkingProgressIndicator({
     elapsedSeconds % 60
   ).padStart(2, "0")}`;
 
-  return (
-    <section className="chat-thinking-status chat-thinking-active mb-4 w-full max-w-[min(100%,36rem)] rounded-2xl bg-gradient-to-br from-violet-50/90 via-white to-indigo-50/70 px-4 py-3.5">
-      <header className="flex items-center gap-2.5">
-        <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-white/90 text-[#6750d8] shadow-[0_1px_4px_rgba(43,34,83,0.08)]">
-          <TosaraThinkingAnimation size="inline" color="#6750d8" label={label} />
+  if (progress.mode === "status") {
+    return (
+      <div className="chat-thinking-status chat-thinking-active inline-flex min-w-0 items-center gap-2.5 py-1 text-neutral-600">
+        <TosaraThinkingAnimation size={24} color="#6750d8" label={label} />
+        <span className="min-w-0 text-[13px] font-medium leading-5" aria-live="off">
+          {statusLabel}
         </span>
+        <span
+          role="timer"
+          aria-label={`Elapsed time ${Math.floor(elapsedSeconds / 60)} minutes ${elapsedSeconds % 60} seconds`}
+          aria-live="off"
+          className="shrink-0 text-xs tabular-nums text-neutral-400"
+        >
+          {elapsed}
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <section
+      aria-label="Sara’s task list"
+      className="chat-thinking-status chat-thinking-active max-h-[min(34dvh,22rem)] w-full overflow-y-auto py-2"
+    >
+      <header className="mb-2 flex items-center gap-2.5">
+        <TosaraThinkingAnimation size={24} color="#6750d8" label={label} />
         <div className="min-w-0 flex-1">
           <div className="text-[13px] font-semibold leading-5 text-neutral-800">
-            {progress.mode === "tasks" ? "Sara’s task list" : "Sara is working"}
+            Sara is working
           </div>
-          <div aria-live="off" className="text-[11px] leading-4 text-neutral-500">
+          <div aria-live="off" className="text-xs leading-5 text-neutral-500">
             {statusLabel}
           </div>
         </div>
@@ -58,56 +78,48 @@ export function ThinkingProgressIndicator({
           role="timer"
           aria-label={`Elapsed time ${Math.floor(elapsedSeconds / 60)} minutes ${elapsedSeconds % 60} seconds`}
           aria-live="off"
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1.5 text-[11px] font-medium tabular-nums text-neutral-600"
+          className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium tabular-nums text-neutral-600"
         >
-          <Clock3 size={12} className="text-[#6750d8]" aria-hidden="true" />
+          <Clock3 size={14} className="text-[#6750d8]" aria-hidden="true" />
           {elapsed}
         </div>
       </header>
-
-      {progress.mode === "tasks" && (
-        <ol
-          className="mt-3 space-y-0.5"
-          aria-label="Sara’s task list"
-          aria-live="polite"
-          aria-atomic="false"
-        >
-          {progress.tasks.map((task, index) => (
-            <li
-              key={task.id}
-              aria-current={task.status === "in_progress" ? "step" : undefined}
-              className={`flex min-h-8 items-center gap-2.5 rounded-lg px-2 text-[12px] leading-5 ${
+      <ol className="space-y-1 pl-0.5" aria-live="polite" aria-atomic="false">
+        {progress.tasks.map((task, index) => (
+          <li
+            key={task.id}
+            aria-current={task.status === "in_progress" ? "step" : undefined}
+            className={`flex min-h-8 items-center gap-2.5 px-1 text-[13px] leading-5 ${
+              task.status === "in_progress"
+                ? "font-medium text-neutral-900"
+                : task.status === "completed"
+                  ? "text-neutral-500"
+                  : "text-neutral-400"
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className={`grid size-[18px] shrink-0 place-items-center rounded-full ${
                 task.status === "in_progress"
-                  ? "bg-white/80 font-medium text-neutral-800"
+                  ? "bg-[#0047ff] text-white"
                   : task.status === "completed"
-                    ? "text-neutral-500"
-                    : "text-neutral-400"
+                    ? "bg-emerald-100 text-emerald-700"
+                    : "bg-neutral-100 text-neutral-400"
               }`}
             >
-              <span
-                aria-hidden="true"
-                className={`grid size-[18px] shrink-0 place-items-center rounded-full ${
-                  task.status === "in_progress"
-                    ? "bg-[#6750d8] text-white shadow-[0_1px_5px_rgba(103,80,216,0.28)]"
-                    : task.status === "completed"
-                      ? "bg-emerald-100 text-emerald-700"
-                      : "bg-neutral-100 text-neutral-400"
-                }`}
-              >
-                {task.status === "completed" ? (
-                  <Check className="size-3" strokeWidth={2.5} />
-                ) : task.status === "in_progress" ? (
-                  <ListChecks className="size-3" />
-                ) : (
-                  <span className="text-[10px] font-semibold">{index + 1}</span>
-                )}
-              </span>
-              <span>{task.title}</span>
-              {task.status === "in_progress" && <span className="sr-only">In progress</span>}
-            </li>
-          ))}
-        </ol>
-      )}
+              {task.status === "completed" ? (
+                <Check className="size-3" strokeWidth={2.5} />
+              ) : task.status === "in_progress" ? (
+                <ListChecks className="size-3" />
+              ) : (
+                <span className="text-[10px] font-semibold">{index + 1}</span>
+              )}
+            </span>
+            <span>{task.title}</span>
+            {task.status === "in_progress" && <span className="sr-only">In progress</span>}
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }

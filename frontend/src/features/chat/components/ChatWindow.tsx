@@ -2,6 +2,8 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import { ChatSidebar } from "./ChatSidebar";
 import { ChatMessages } from "./ChatMessages";
 import { ChatInput } from "./ChatInput";
+import { ChatClarificationPanel } from "./ChatClarificationPanel";
+import { ThinkingProgressIndicator } from "./ThinkingProgressIndicator";
 import type { CustomizeCategory } from "../../customize";
 import {
   ChatWorkspaceScreens,
@@ -17,13 +19,18 @@ import {
 } from "../../../app/files/chatAttachments";
 import { base64ToBlob, uploadBlobForProcessing } from "../../../app/files/storageUploads";
 import type { ChatConversation, ChatMessage, AiModelId, EffortLevel } from "./chatTypes";
-import { getModelMeta, type ComputedRow } from "@charan-interiors/contracts";
+import {
+  getModelMeta,
+  type ChatClarificationRequest,
+  type ComputedRow,
+} from "@charan-interiors/contracts";
 import { getConversationSkills, SkillsMenuModal, type SkillItem } from "../../skills";
 import { WelcomeCinematicModal } from "./WelcomeCinematicModal";
 import { useFeatureIntroModal } from "../../../app/hooks/useFeatureIntroModal";
 import {
   applyChatProgressEvent,
   getInitialChatProgress,
+  parseChatClarificationRequest,
   type LiveChatProgress,
 } from "./thinkingProgress";
 
@@ -287,6 +294,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const [isResponding, setIsResponding] = useState(false);
   const [thinkingElapsedSeconds, setThinkingElapsedSeconds] = useState(0);
   const [thinkingProgress, setThinkingProgress] = useState<LiveChatProgress | null>(null);
+  const [clarificationRequest, setClarificationRequest] = useState<ChatClarificationRequest | null>(
+    null
+  );
   const activeRequestControllerRef = useRef<AbortController | null>(null);
   const generationStartedAtRef = useRef<number | null>(null);
   const userStoppedRequestRef = useRef(false);
@@ -588,6 +598,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       attachments: ChatAttachmentFile[] = []
     ) => {
       if (activeRequestControllerRef.current) return;
+      setClarificationRequest(null);
       const ownerUserId = user?.uid ?? null;
       const controller = new AbortController();
       activeRequestControllerRef.current = controller;
@@ -968,6 +979,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               );
           };
           let firstTokenAt: number | null = null;
+          let clarificationReceived = false;
           await consumeChatStream(
             response,
             (delta) => {
@@ -992,10 +1004,39 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             },
             (event) => {
               if (event.type !== "progress" || currentUserIdRef.current !== ownerUserId) return;
+              const clarification = parseChatClarificationRequest(event.data);
+              if (clarification) {
+                clarificationReceived = true;
+                setClarificationRequest(clarification);
+                setThinkingProgress(null);
+                setIsResponding(true);
+                return;
+              }
               setThinkingProgress((progress) => applyChatProgressEvent(progress, event.data));
             }
           );
           if (currentUserIdRef.current !== ownerUserId) return;
+          if (clarificationReceived) {
+            pendingStreamMessageId = null;
+            if (isTemporaryChat) {
+              setTemporaryMessages((prev) => prev.filter((message) => message.id !== msgId));
+            } else {
+              setConversations((prev) =>
+                prev.map((conversation) =>
+                  conversation.id === targetId
+                    ? {
+                        ...conversation,
+                        messages: conversation.messages.filter((message) => message.id !== msgId),
+                      }
+                    : conversation
+                )
+              );
+            }
+            if (userMessageSavePromise) await userMessageSavePromise;
+            setIsThinking(false);
+            setIsResponding(false);
+            return;
+          }
           const elapsedThinking = firstTokenAt
             ? Math.max(1, Math.ceil((firstTokenAt - generationStartMs) / 1000))
             : Math.max(1, Math.ceil((Date.now() - generationStartMs) / 1000));
@@ -1092,6 +1133,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         }
       } catch (error: unknown) {
         if (currentUserIdRef.current !== ownerUserId) return;
+        setClarificationRequest(null);
         const elapsedSeconds = Math.max(1, Math.ceil((Date.now() - generationStartMs) / 1000));
         if (userStoppedRequestRef.current) {
           if (streamedAssistantMessage) {
@@ -1680,6 +1722,32 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 />
               </div>
             </>
+          )}
+          {!isEmptyChat &&
+            isThinking &&
+            thinkingProgress?.mode === "tasks" &&
+            !clarificationRequest && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-[128px] z-20 px-5 sm:px-8 lg:px-10">
+                <div className="pointer-events-auto mx-auto w-full max-w-[56.25rem]">
+                  <ThinkingProgressIndicator
+                    progress={thinkingProgress}
+                    elapsedSeconds={thinkingElapsedSeconds}
+                    label="Sara is working"
+                  />
+                </div>
+              </div>
+            )}
+          {clarificationRequest && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-[128px] z-40 px-4 sm:px-6">
+              <ChatClarificationPanel
+                request={clarificationRequest}
+                onDismiss={() => setClarificationRequest(null)}
+                onSubmit={(answers) => {
+                  setClarificationRequest(null);
+                  void handleSendMessage(answers, selectedModel);
+                }}
+              />
+            </div>
           )}
         </main>
       ) : null}
