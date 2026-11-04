@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Check, ChevronDown, ChevronUp, Copy } from "lucide-react";
 import Prism from "prismjs";
 import "../../../app/rendering/registerPrismLanguages";
+import { MermaidRenderer, IntelligentUiDispatcher } from "./intelligent-ui";
 
 interface AssistantResponseProps {
   content: string;
@@ -75,6 +76,7 @@ function MarkdownBlocks({
   }
 
   const lines = content.replace(/\r\n/g, "\n").split("\n");
+  const allBlocks: React.ReactNode[] = [];
   const proseBlocks: React.ReactNode[] = [];
   const previewBlocks: React.ReactNode[] = [];
   let precedingParagraph = "";
@@ -99,16 +101,17 @@ function MarkdownBlocks({
       if (index < lines.length) index += 1;
       const lineReference = parseLineReference(precedingParagraph, code.length);
       precedingParagraph = "";
-      previewBlocks.push(
-        <AssistantCodeBlock
-          key={`code-${startIndex}`}
-          language={language}
-          code={code.join("\n")}
-          isCodeComplete={isCodeComplete}
-          isStreaming={isStreaming}
-          lineReference={lineReference}
-        />
-      );
+
+      const blockNode = renderVisualOrCodeBlock({
+        startIndex,
+        rawLanguage: language,
+        code: code.join("\n"),
+        isCodeComplete,
+        isStreaming,
+        lineReference,
+      });
+      previewBlocks.push(blockNode);
+      allBlocks.push(blockNode);
       continue;
     }
 
@@ -121,7 +124,7 @@ function MarkdownBlocks({
       }
       const [header, ...body] = tableRows;
       precedingParagraph = "";
-      previewBlocks.push(
+      const tableNode = (
         <div
           key={`table-${index}`}
           className="assistant-table-scroll"
@@ -153,6 +156,8 @@ function MarkdownBlocks({
           </table>
         </div>
       );
+      previewBlocks.push(tableNode);
+      allBlocks.push(tableNode);
       continue;
     }
 
@@ -160,18 +165,22 @@ function MarkdownBlocks({
     if (heading) {
       precedingParagraph = "";
       const Tag = heading[1]?.length === 1 ? "h2" : heading[1]?.length === 2 ? "h3" : "h4";
-      proseBlocks.push(
+      const headingNode = (
         <Tag key={`heading-${index}`}>
           <InlineMarkdown text={heading[2] ?? ""} />
         </Tag>
       );
+      proseBlocks.push(headingNode);
+      allBlocks.push(headingNode);
       index += 1;
       continue;
     }
 
     if (/^\s*([-*_])(?:\s*\1){2,}\s*$/.test(line)) {
       precedingParagraph = "";
-      proseBlocks.push(<hr key={`rule-${index}`} />);
+      const hrNode = <hr key={`rule-${index}`} />;
+      proseBlocks.push(hrNode);
+      allBlocks.push(hrNode);
       index += 1;
       continue;
     }
@@ -183,7 +192,7 @@ function MarkdownBlocks({
         items.push((lines[index] ?? "").replace(/^\s*[-*+]\s+/, ""));
         index += 1;
       }
-      proseBlocks.push(
+      const ulNode = (
         <ul key={`list-${index}`}>
           {items.map((item, itemIndex) => (
             <li key={itemIndex}>
@@ -192,6 +201,8 @@ function MarkdownBlocks({
           ))}
         </ul>
       );
+      proseBlocks.push(ulNode);
+      allBlocks.push(ulNode);
       continue;
     }
 
@@ -202,7 +213,7 @@ function MarkdownBlocks({
         items.push((lines[index] ?? "").replace(/^\s*\d+[.)]\s+/, ""));
         index += 1;
       }
-      proseBlocks.push(
+      const olNode = (
         <ol key={`ordered-${index}`}>
           {items.map((item, itemIndex) => (
             <li key={itemIndex}>
@@ -211,6 +222,8 @@ function MarkdownBlocks({
           ))}
         </ol>
       );
+      proseBlocks.push(olNode);
+      allBlocks.push(olNode);
       continue;
     }
 
@@ -221,11 +234,13 @@ function MarkdownBlocks({
         quote.push((lines[index] ?? "").slice(2));
         index += 1;
       }
-      proseBlocks.push(
+      const quoteNode = (
         <blockquote key={`quote-${index}`}>
           <InlineMarkdown text={quote.join("\n")} />
         </blockquote>
       );
+      proseBlocks.push(quoteNode);
+      allBlocks.push(quoteNode);
       continue;
     }
 
@@ -236,17 +251,148 @@ function MarkdownBlocks({
       index += 1;
     }
     precedingParagraph = paragraph.join("\n");
-    proseBlocks.push(
+    const paragraphNode = (
       <p key={`paragraph-${index}`}>
         <InlineMarkdown text={paragraph.join("\n")} />
       </p>
     );
+    proseBlocks.push(paragraphNode);
+    allBlocks.push(paragraphNode);
   }
 
   if (previewOnly) return <>{previewBlocks}</>;
   if (hideStructuredPreview && previewBlocks.length > 0) return <>{proseBlocks}</>;
 
-  return <>{[...proseBlocks, ...previewBlocks]}</>;
+  return <>{allBlocks}</>;
+}
+
+function renderVisualOrCodeBlock({
+  startIndex,
+  rawLanguage,
+  code,
+  isCodeComplete,
+  isStreaming,
+  lineReference,
+}: {
+  startIndex: number;
+  rawLanguage: string;
+  code: string;
+  isCodeComplete: boolean;
+  isStreaming: boolean;
+  lineReference: CodeLineReference | null;
+}): React.ReactNode {
+  const normLang = rawLanguage.trim().toLowerCase();
+
+  // 1. Mermaid Diagrams
+  if (normLang === "mermaid") {
+    return (
+      <MermaidRenderer
+        key={`mermaid-${startIndex}`}
+        chart={code}
+        isStreaming={!isCodeComplete && isStreaming}
+      />
+    );
+  }
+
+  // 2. Intelligent UI Direct Dispatch (sara-ui, sara-ui:*, json:*, gantt)
+  if (
+    normLang === "sara-ui" ||
+    normLang.startsWith("sara-ui:") ||
+    normLang.startsWith("json:") ||
+    normLang === "gantt"
+  ) {
+    if (normLang === "gantt" && /^\s*gantt\b/i.test(code)) {
+      return (
+        <MermaidRenderer
+          key={`mermaid-gantt-${startIndex}`}
+          chart={code}
+          title="Gantt Timeline Diagram"
+          isStreaming={!isCodeComplete && isStreaming}
+        />
+      );
+    }
+
+    try {
+      const parsed = JSON.parse(code);
+      return (
+        <IntelligentUiDispatcher
+          key={`sara-ui-${startIndex}`}
+          payload={parsed}
+          rawContent={code}
+          isStreaming={!isCodeComplete && isStreaming}
+        />
+      );
+    } catch {
+      if (!isCodeComplete && isStreaming) {
+        return (
+          <div
+            key={`sara-ui-loading-${startIndex}`}
+            className="my-3 rounded-xl border border-neutral-200 bg-neutral-50/60 p-4 text-center text-xs text-neutral-500 animate-pulse"
+          >
+            Synthesizing educational visualization...
+          </div>
+        );
+      }
+      return (
+        <IntelligentUiDispatcher
+          key={`sara-ui-fallback-${startIndex}`}
+          payload={null}
+          rawContent={code}
+          isStreaming={false}
+        />
+      );
+    }
+  }
+
+  // 3. JSON code block with embedded intelligent UI payload
+  if (normLang === "json" && isCodeComplete && code.trim().startsWith("{")) {
+    try {
+      const parsed = JSON.parse(code);
+      if (
+        parsed &&
+        typeof parsed === "object" &&
+        typeof parsed.type === "string" &&
+        [
+          "mermaid",
+          "gantt",
+          "cpu_scheduling",
+          "array_visualization",
+          "array",
+          "binary_search",
+          "process_lifecycle",
+          "lifecycle",
+          "execution_pipeline",
+          "pipeline",
+          "comparison_table",
+          "table",
+          "chart",
+        ].includes(parsed.type.toLowerCase())
+      ) {
+        return (
+          <IntelligentUiDispatcher
+            key={`sara-ui-json-${startIndex}`}
+            payload={parsed}
+            rawContent={code}
+            isStreaming={false}
+          />
+        );
+      }
+    } catch {
+      // Non-UI JSON, fall through to regular code block
+    }
+  }
+
+  // 4. Standard Prism code block
+  return (
+    <AssistantCodeBlock
+      key={`code-${startIndex}`}
+      language={rawLanguage}
+      code={code}
+      isCodeComplete={isCodeComplete}
+      isStreaming={isStreaming}
+      lineReference={lineReference}
+    />
+  );
 }
 
 const codeLanguageAliases: Record<string, string> = {

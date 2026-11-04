@@ -608,9 +608,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                         content={message.content}
                         isStreaming={Boolean(message.isStreaming)}
                         isLatestResponse={message.id === lastAssistantMessageId}
-                        hideStructuredPreview={
-                          isPreviewOpen && message.id === latestStructuredMessage?.id
-                        }
+                        hideStructuredPreview={false}
                       />
                     </div>
                     {renderMessageSupplement?.(message)}
