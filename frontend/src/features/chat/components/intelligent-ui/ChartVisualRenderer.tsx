@@ -1,4 +1,4 @@
-import React, { useId, useState } from "react";
+import React, { useState } from "react";
 import type { ChartVisualPayload } from "@charan-interiors/contracts";
 
 interface ChartVisualRendererProps {
@@ -8,18 +8,19 @@ interface ChartVisualRendererProps {
 // The Benchmarks UI uses saturated creator colors. Keep chart series equally bold
 // so multi-series charts remain easy to tell apart at a glance.
 const PALETTE = [
-  "#4285F4",
-  "#10A37F",
-  "#FF9900",
-  "#7C59F5",
-  "#EB3568",
-  "#0078D5",
-  "#F32E02",
-  "#0089F4",
+  "#0047FF",
+  "#00A878",
+  "#F28C00",
+  "#7047EB",
+  "#E83E72",
+  "#008FB8",
+  "#D9482B",
+  "#1C65D8",
 ];
+const CATEGORY_PALETTE = PALETTE;
 const WIDTH = 760;
 const HEIGHT = 320;
-const PLOT = { left: 76, right: 24, top: 28, bottom: 54 };
+const PLOT = { left: 76, right: 24, top: 38, bottom: 54 };
 
 const colorFor = (color: string | undefined, index: number) =>
   color || PALETTE[index % PALETTE.length];
@@ -137,7 +138,6 @@ function PolarChart({ data, doughnut = false }: { data: ChartVisualPayload; doug
 
 function CartesianChart({ data }: { data: ChartVisualPayload }) {
   const [hoveredPoint, setHoveredPoint] = useState<HoveredPoint | null>(null);
-  const gradientId = useId().replace(/:/g, "");
   const series = data.series.map((entry) => ({ ...entry, values: finiteValues(entry.values) }));
   const count = Math.max(0, ...series.map((entry) => entry.values.length));
   const labels = data.xAxisLabels ?? Array.from({ length: count }, (_, index) => `${index + 1}`);
@@ -155,6 +155,14 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
   const baseline = yForValue(0);
   const barGroupWidth = plotWidth / Math.max(count, 1);
   const barWidth = Math.min(42, (barGroupWidth * 0.72) / Math.max(series.length, 1));
+  const barColorFor = (
+    entry: ChartVisualPayload["series"][number],
+    seriesIndex: number,
+    index: number
+  ) =>
+    series.length === 1
+      ? CATEGORY_PALETTE[index % CATEGORY_PALETTE.length]
+      : colorFor(entry.color, seriesIndex);
   const showBarValues = count <= 8 && series.length <= 3;
   const scatterXValues = series.flatMap(
     (entry) => entry.xValues ?? entry.values.map((_, index) => index)
@@ -169,23 +177,8 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         role="img"
         aria-label={`${data.chartType} chart`}
-        className="h-auto max-h-[390px] min-h-56 w-full overflow-visible"
+        className="h-auto max-h-[390px] w-full overflow-visible"
       >
-        <defs>
-          {series.map((entry, index) => (
-            <linearGradient
-              key={entry.label}
-              id={`${gradientId}-series-${index}`}
-              x1="0"
-              x2="0"
-              y1="0"
-              y2="1"
-            >
-              <stop offset="0%" stopColor={colorFor(entry.color, index)} />
-              <stop offset="100%" stopColor={colorFor(entry.color, index)} />
-            </linearGradient>
-          ))}
-        </defs>
         {yScale.ticks.map((value) => {
           const y = yForValue(value);
           return (
@@ -224,7 +217,7 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
                     width={width}
                     height={Math.max(0, Math.abs(baseline - yForValue(value)))}
                     rx="5"
-                    fill={`url(#${gradientId}-series-${seriesIndex})`}
+                    fill={barColorFor(entry, seriesIndex, index)}
                     className="cursor-crosshair transition-[filter] duration-150 hover:brightness-110 focus-visible:outline-none"
                     tabIndex={0}
                     role="img"
@@ -236,7 +229,7 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
                         series: entry.label,
                         label: labels[index] ?? `Item ${index + 1}`,
                         value,
-                        color: colorFor(entry.color, seriesIndex),
+                        color: barColorFor(entry, seriesIndex, index),
                       })
                     }
                     onBlur={() => setHoveredPoint(null)}
@@ -247,7 +240,7 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
                         series: entry.label,
                         label: labels[index] ?? `Item ${index + 1}`,
                         value,
-                        color: colorFor(entry.color, seriesIndex),
+                        color: barColorFor(entry, seriesIndex, index),
                       })
                     }
                     onMouseLeave={() => setHoveredPoint(null)}
@@ -257,7 +250,7 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
                   {showBarValues && (
                     <text
                       x={x + width / 2}
-                      y={y - 7}
+                      y={Math.max(PLOT.top - 10, y - 7)}
                       textAnchor="middle"
                       className="pointer-events-none fill-neutral-700 text-[10px] font-semibold"
                     >
@@ -529,8 +522,9 @@ function RadarChart({ data }: { data: ChartVisualPayload }) {
 
 export const ChartVisualRenderer: React.FC<ChartVisualRendererProps> = ({ data }) => {
   const chartType = data.chartType;
+  const categoryCount = Math.max(0, ...data.series.map((series) => series.values.length));
   return (
-    <figure className="@container my-4 min-w-0 w-full">
+    <figure className="chat-visual-column @container my-4">
       <figcaption className="mb-2 px-1">
         <h3 className="text-[15px] font-semibold tracking-tight text-neutral-900">
           {data.title || "Chart"}
@@ -546,27 +540,29 @@ export const ChartVisualRenderer: React.FC<ChartVisualRendererProps> = ({ data }
             </div>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <div className="@max-sm:min-w-[640px]">
+          <div className={categoryCount > 8 ? "overflow-x-auto" : "w-full min-w-0"}>
+            <div className={categoryCount > 8 ? "min-w-[640px]" : "w-full min-w-0"}>
               <CartesianChart data={data} />
             </div>
           </div>
         )}
       </div>
-      <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2 px-1">
-        {data.series.map((entry, index) => (
-          <span
-            key={entry.label}
-            className="inline-flex items-center gap-2 text-xs font-medium text-neutral-600"
-          >
+      {!(chartType === "bar" && data.series.length === 1) && (
+        <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2 px-1">
+          {data.series.map((entry, index) => (
             <span
-              className="h-2.5 w-2.5 rounded-full"
-              style={{ backgroundColor: colorFor(entry.color, index) }}
-            />
-            {entry.label}
-          </span>
-        ))}
-      </div>
+              key={entry.label}
+              className="inline-flex items-center gap-2 text-xs font-medium text-neutral-600"
+            >
+              <span
+                className="h-2.5 w-2.5 rounded-full"
+                style={{ backgroundColor: colorFor(entry.color, index) }}
+              />
+              {entry.label}
+            </span>
+          ))}
+        </div>
+      )}
     </figure>
   );
 };

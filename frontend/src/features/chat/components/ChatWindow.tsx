@@ -21,34 +21,13 @@ import { getModelMeta, type ComputedRow } from "@charan-interiors/contracts";
 import { getConversationSkills, SkillsMenuModal, type SkillItem } from "../../skills";
 import { WelcomeCinematicModal } from "./WelcomeCinematicModal";
 import { useFeatureIntroModal } from "../../../app/hooks/useFeatureIntroModal";
+import {
+  applyChatProgressEvent,
+  getInitialChatProgress,
+  type LiveChatProgress,
+} from "./thinkingProgress";
 
 const DEFAULT_CHAT_MODEL: AiModelId = "openrouter-nemotron-3.5-lightning-free";
-
-function getResponseApproach(prompt: string): string {
-  const text = prompt.toLowerCase();
-  if (/\b(schedule|scheduling|fcfs|sjf|round robin|gantt|waiting time|turnaround)\b/.test(text)) {
-    return "I’ll map the process order, calculate each wait and finish time, then compare the averages.";
-  }
-  if (/\b(chart|graph|plot|visuali[sz]e|gantt chart)\b/.test(text)) {
-    return "I’ll identify what needs comparing and choose a clear way to visualize the data.";
-  }
-  if (/\b(diagram|architecture|flowchart|flow chart|sequence|lifecycle|life cycle)\b/.test(text)) {
-    return "I’ll identify the key parts, trace how they connect, and organize them into a clear visual.";
-  }
-  if (/\b(debug|bug|error|failing|broken|fix|crash|exception)\b/.test(text)) {
-    return "I’ll trace the behavior, narrow down the failure, and lay out a practical fix.";
-  }
-  if (/\b(compare|comparison|versus|\bvs\b|trade-?off|pros and cons)\b/.test(text)) {
-    return "I’ll compare the options using the criteria in your question and make the trade-offs clear.";
-  }
-  if (/\b(calculate|solve|equation|average|formula|prove|compute)\b/.test(text)) {
-    return "I’ll set up the quantities, work through the calculation, and check the result.";
-  }
-  if (/\b(explain|teach|how does|how do|why does|why do|what is|what are)\b/.test(text)) {
-    return "I’ll break the idea into clear steps and connect it to a useful example.";
-  }
-  return "I’ll identify the goal in your request and shape a clear, useful response around it.";
-}
 
 function getSelectableChatModel(model?: AiModelId): AiModelId {
   return model && getModelMeta(model).isChatModel ? model : DEFAULT_CHAT_MODEL;
@@ -307,10 +286,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const [isThinking, setIsThinking] = useState(false);
   const [isResponding, setIsResponding] = useState(false);
   const [thinkingElapsedSeconds, setThinkingElapsedSeconds] = useState(0);
-  const [thinkingProgress, setThinkingProgress] = useState<{
-    summary: string;
-    kind: "approach" | "step";
-  } | null>(null);
+  const [thinkingProgress, setThinkingProgress] = useState<LiveChatProgress | null>(null);
   const activeRequestControllerRef = useRef<AbortController | null>(null);
   const generationStartedAtRef = useRef<number | null>(null);
   const userStoppedRequestRef = useRef(false);
@@ -318,7 +294,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const [temporaryMessages, setTemporaryMessages] = useState<ChatMessage[]>([]);
 
   useEffect(() => {
-    if (!isThinking || isResponding || generationStartedAtRef.current === null) return;
+    if (!isThinking || generationStartedAtRef.current === null) return;
 
     const updateElapsedTime = () => {
       const startedAt = generationStartedAtRef.current;
@@ -329,7 +305,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     updateElapsedTime();
     const timer = window.setInterval(updateElapsedTime, 1000);
     return () => window.clearInterval(timer);
-  }, [isThinking, isResponding]);
+  }, [isThinking]);
 
   // Cleared all dummy chats: Start fresh with an empty list
   const [conversations, setConversations] = useState<ChatConversation[]>([]);
@@ -618,7 +594,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       userStoppedRequestRef.current = false;
       setIsThinking(true);
       setIsResponding(false);
-      setThinkingProgress({ summary: getResponseApproach(text), kind: "approach" });
+      setThinkingProgress(getInitialChatProgress());
       const generationStartMs = Date.now();
       generationStartedAtRef.current = generationStartMs;
       setThinkingElapsedSeconds(1);
@@ -1010,20 +986,13 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 );
                 setThinkingElapsedSeconds(elapsedThinking);
                 setIsResponding(true);
-                setThinkingProgress({
-                  summary: "Writing the response from the key details.",
-                  kind: "step",
-                });
                 updateAssistant({ thinkingTime: `${elapsedThinking}s` });
               }
               updateAssistant({ content: assistantMessage.content + delta });
             },
             (event) => {
               if (event.type !== "progress" || currentUserIdRef.current !== ownerUserId) return;
-              const summary = event.data.summary;
-              if (typeof summary !== "string") return;
-              const kind = event.data.kind === "step" ? "step" : "approach";
-              setThinkingProgress({ summary: summary.slice(0, 180), kind });
+              setThinkingProgress((progress) => applyChatProgressEvent(progress, event.data));
             }
           );
           if (currentUserIdRef.current !== ownerUserId) return;
@@ -1579,9 +1548,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 onContinueFromSelection={(selection) => {
                   setComposerDraftPrompt("Continue from this passage:\n\n“" + selection + "”\n\n");
                   setComposerDraftNonce((n) => n + 1);
-                }}
-                onSelectFollowUp={(prompt) => {
-                  void handleSendMessage(prompt, selectedModel);
                 }}
                 onSaveArtifact={handleSaveAssistantArtifact}
                 onSelectActionChip={(chip, messageId) => {

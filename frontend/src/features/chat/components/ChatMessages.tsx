@@ -11,13 +11,14 @@ import {
   Pencil,
   RotateCcw,
   Square,
-  X,
   ZoomIn,
 } from "lucide-react";
 import type { ChatMessage } from "./chatTypes";
+import type { LiveChatProgress } from "./thinkingProgress";
 import { AssistantResponse } from "./AssistantResponse";
 import { ImageLightboxModal } from "./ImageLightboxModal";
 import { TosaraThinkingAnimation } from "./TosaraThinkingAnimation";
+import { ThinkingProgressIndicator } from "./ThinkingProgressIndicator";
 
 const MessageTimestamp: React.FC<{ timestamp?: string }> = ({ timestamp }) => {
   if (!timestamp) return null;
@@ -89,11 +90,10 @@ interface ChatMessagesProps {
   isThinking: boolean;
   isResponding: boolean;
   thinkingElapsedSeconds: number;
-  thinkingProgress?: { summary: string; kind: "approach" | "step" } | null;
+  thinkingProgress?: LiveChatProgress | null;
   thinkingLabel?: string;
   imageUploadProgress?: MessageUploadProgress | null;
   onSelectActionChip?: (chipText: string, messageId: string) => void;
-  onSelectFollowUp?: (prompt: string, messageId: string) => void;
   onContinueFromSelection?: (text: string, messageId: string) => void;
   onEditMessage?: (messageId: string, currentContent: string) => void;
   onRetryMessage?: (messageId: string, payload: NonNullable<ChatMessage["retryPayload"]>) => void;
@@ -110,7 +110,6 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
   thinkingLabel = "Thinking",
   imageUploadProgress,
   onSelectActionChip,
-  onSelectFollowUp,
   onContinueFromSelection,
   onEditMessage,
   onRetryMessage,
@@ -143,7 +142,6 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
     fileName?: string;
     fileSize?: string;
   } | null>(null);
-  const [dismissedFollowUpId, setDismissedFollowUpId] = useState<string | null>(null);
 
   const lastUserMessageId = [...messages].reverse().find((message) => message.role === "user")?.id;
   const lastAssistantMessageId = [...messages]
@@ -297,7 +295,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
         aria-label="Chat messages"
         className="absolute inset-0 overflow-y-auto px-5 sm:px-8 lg:px-10 pt-10 pb-8 md:pt-14 select-text flex flex-col justify-start no-native-scrollbar no-scrollbar"
       >
-        <div className="w-full max-w-[900px] mx-auto flex flex-col gap-6 pb-10 flex-1">
+        <div className="chat-content-column flex flex-1 flex-col gap-6 pb-10">
           {messages.map((message, messageIndex) => {
             const date = conversationDate(message.timestamp);
             const previousDate = conversationDate(messages[messageIndex - 1]?.timestamp);
@@ -536,9 +534,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
             const hasCompletedResponse = !message.isStreaming && message.content.trim().length > 0;
             const thinkingDuration = message.thinkingTime?.replace(/^thinking\s*/i, "").trim();
             const isThinkingOnThisResponse =
-              isThinking &&
-              message.isStreaming &&
-              (!isResponding || Boolean(thinkingProgress?.summary));
+              isThinking && message.isStreaming && (!isResponding || Boolean(thinkingProgress));
             const responsePhaseLabel = thinkingLabel || "Thinking";
             const isStopped = message.generationStatus === "stopped";
             const isError = message.generationStatus === "error";
@@ -556,48 +552,22 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                       isError) && (
                       <div className="mb-2.5">
                         {isThinkingOnThisResponse ? (
-                          <div className="chat-thinking-status chat-thinking-active inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 py-0.5 text-[13px] font-medium text-neutral-700 select-none leading-snug">
-                            <span
-                              className="inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1"
-                              role="status"
-                              aria-live="polite"
-                              aria-atomic="true"
-                            >
-                              {isResponding ? (
-                                <span
-                                  aria-hidden="true"
-                                  className="size-1.5 shrink-0 rounded-full bg-[#6750d8]"
-                                />
-                              ) : (
-                                <TosaraThinkingAnimation
-                                  size="inline"
-                                  color="#6750d8"
-                                  label={responsePhaseLabel}
-                                />
-                              )}
-                              {thinkingProgress?.summary ? (
-                                <>
-                                  {thinkingProgress.kind === "approach" && (
-                                    <span className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#6750d8]">
-                                      Approach
-                                    </span>
-                                  )}
-                                  <span className="min-w-0 max-w-[min(72ch,100%)]">
-                                    {thinkingProgress.summary}
-                                  </span>
-                                </>
-                              ) : (
-                                <span className="leading-none">{responsePhaseLabel}</span>
-                              )}
-                            </span>
-                            <span
-                              role="timer"
-                              aria-live="off"
-                              className="text-[11px] font-normal tabular-nums text-neutral-400"
-                            >
-                              {thinkingElapsedSeconds}s
-                            </span>
-                          </div>
+                          thinkingProgress ? (
+                            <ThinkingProgressIndicator
+                              progress={thinkingProgress}
+                              elapsedSeconds={thinkingElapsedSeconds}
+                              label={responsePhaseLabel}
+                            />
+                          ) : (
+                            <div className="chat-thinking-status mb-2 inline-flex items-center gap-2 text-[12px] text-neutral-600">
+                              <TosaraThinkingAnimation
+                                size="inline"
+                                color="#6750d8"
+                                label={responsePhaseLabel}
+                              />
+                              <span>{responsePhaseLabel}</span>
+                            </div>
+                          )
                         ) : isError ? (
                           <div
                             className="chat-thinking-status inline-flex items-center gap-1.5 text-[12px] text-neutral-900 font-medium"
@@ -757,47 +727,6 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                         ))}
                       </div>
                     )}
-                    {message.id === lastAssistantMessageId &&
-                      latestMessage?.id === message.id &&
-                      hasCompletedResponse &&
-                      !isError &&
-                      !isStopped &&
-                      !isThinking &&
-                      !message.actionChips?.length &&
-                      dismissedFollowUpId !== message.id &&
-                      onSelectFollowUp && (
-                        <div className="mt-3 flex flex-wrap items-center gap-2 select-none">
-                          {[
-                            {
-                              label: "Example",
-                              prompt: "Give a concrete example of your last answer.",
-                            },
-                            { label: "Simpler", prompt: "Explain your last answer more simply." },
-                            {
-                              label: "Summary",
-                              prompt: "Summarize the key points of your last answer.",
-                            },
-                          ].map((suggestion) => (
-                            <button
-                              key={suggestion.label}
-                              type="button"
-                              onClick={() => onSelectFollowUp?.(suggestion.prompt, message.id)}
-                              className="inline-flex h-8 items-center rounded-full border-0 bg-neutral-100 px-3 text-[12px] font-medium text-neutral-700 transition-colors hover:bg-neutral-200 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-                            >
-                              {suggestion.label}
-                            </button>
-                          ))}
-                          <button
-                            type="button"
-                            onClick={() => setDismissedFollowUpId(message.id)}
-                            aria-label="Dismiss follow-up suggestions"
-                            title="Dismiss suggestions"
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-full border-0 text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-                          >
-                            <X size={13} aria-hidden="true" />
-                          </button>
-                        </div>
-                      )}
                   </div>
                 </div>
               </React.Fragment>

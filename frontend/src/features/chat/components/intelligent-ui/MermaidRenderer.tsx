@@ -30,7 +30,7 @@ mermaid.initialize({
     nodeTextColor: "#0f172a",
     clusterBkg: "transparent",
     clusterBorder: "#e2e8f0",
-    edgeLabelBackground: "transparent",
+    edgeLabelBackground: "#ffffff",
     actorBkg: "#f8fafc",
     actorBorder: "transparent",
     actorTextColor: "#0f172a",
@@ -49,8 +49,15 @@ mermaid.initialize({
     .node .label {
       font-family: ui-sans-serif, system-ui, -apple-system, sans-serif !important;
       font-weight: 600 !important;
-      font-size: 13px !important;
-      line-height: 1.4 !important;
+      font-size: 12px !important;
+      line-height: 1.25 !important;
+      text-align: center !important;
+    }
+    .node foreignObject > div {
+      box-sizing: border-box !important;
+      max-width: 100% !important;
+      overflow-wrap: anywhere !important;
+      text-align: center !important;
     }
     .cluster rect {
       rx: 12px !important;
@@ -82,40 +89,42 @@ mermaid.initialize({
       stroke: #64748b !important;
     }
     .edgeLabel {
-      background-color: transparent !important;
+      background-color: #ffffff !important;
       font-family: ui-sans-serif, system-ui, -apple-system, sans-serif !important;
-      font-size: 14px !important;
-      font-weight: 700 !important;
+      font-size: 11px !important;
+      font-weight: 600 !important;
       line-height: 1.2 !important;
       letter-spacing: 0.01em !important;
       color: #334155 !important;
-      padding: 0 !important;
+      padding: 2px 5px !important;
+      border-radius: 4px !important;
       border: 0 !important;
       box-shadow: none !important;
-      text-shadow: 0 0 3px #fff, 0 0 6px #fff !important;
+      text-shadow: 0 0 2px #fff, 0 0 4px #fff !important;
     }
     .edgeLabel div,
     .edgeLabel span,
     .edgeLabel p,
     .edgeLabel text,
     .edgeLabel tspan {
+      background-color: #ffffff !important;
       color: #334155 !important;
       fill: #334155 !important;
-      font-size: 14px !important;
-      font-weight: 700 !important;
-      text-shadow: 0 0 3px #fff, 0 0 6px #fff !important;
-      -webkit-text-stroke: 1px #fff !important;
+      font-size: 11px !important;
+      font-weight: 600 !important;
+      text-shadow: none !important;
+      -webkit-text-stroke: 0 !important;
       paint-order: stroke fill !important;
     }
     .edgeLabel tspan,
     .messageText,
     .labelText {
       fill: #334155 !important;
-      font-size: 14px !important;
+      font-size: 11px !important;
       font-weight: 600 !important;
       paint-order: stroke fill !important;
       stroke: #fff !important;
-      stroke-width: 4px !important;
+      stroke-width: 0 !important;
       stroke-linejoin: round !important;
     }
     .actor text,
@@ -128,33 +137,45 @@ mermaid.initialize({
     .edgeLabel p,
     .edgeLabel rect,
     .labelBkg {
-      background: transparent !important;
-      fill: transparent !important;
+      background: #ffffff !important;
+      fill: #ffffff !important;
       stroke: transparent !important;
       border: 0 !important;
       box-shadow: none !important;
-      padding: 0 !important;
+      padding: 2px 5px !important;
     }
   `,
   flowchart: {
     htmlLabels: true,
-    curve: "basis",
-    padding: 16,
-    nodeSpacing: 50,
-    rankSpacing: 50,
+    curve: "step",
+    padding: 13,
+    nodeSpacing: 36,
+    rankSpacing: 42,
   },
   sequence: {
-    diagramMarginX: 20,
-    diagramMarginY: 12,
-    actorMargin: 50,
-    width: 140,
-    height: 44,
-    boxMargin: 8,
+    diagramMarginX: 14,
+    diagramMarginY: 10,
+    actorMargin: 34,
+    width: 124,
+    height: 40,
+    boxMargin: 6,
   },
 });
 
 function classifyNode(id: string, label: string): { fill: string; stroke: string; text: string } {
   const combined = `${id} ${label}`.toLowerCase();
+  if (/objective|outcome|competenc/i.test(combined)) {
+    return { fill: "#B45309", stroke: "transparent", text: "#FFFFFF" };
+  }
+  if (/lesson|lecture|topic/i.test(combined)) {
+    return { fill: "#047857", stroke: "transparent", text: "#FFFFFF" };
+  }
+  if (/module|unit|chapter/i.test(combined)) {
+    return { fill: "#6D28D9", stroke: "transparent", text: "#FFFFFF" };
+  }
+  if (/course|program|curriculum/i.test(combined)) {
+    return { fill: "#1D4ED8", stroke: "transparent", text: "#FFFFFF" };
+  }
   // 1. Client / Frontend / UI / User (Google Blue)
   if (
     /client|web|mobile|frontend|browser|user|ui|app\b|device|viewer/i.test(combined) &&
@@ -211,6 +232,12 @@ function beautifyMermaidChart(rawChart: string): string {
   // For flowcharts and graphs, intelligently classify nodes and inject benchmark-grade styles
   if (/^\s*(?:graph|flowchart)\b/i.test(chart)) {
     const lines = chart.split("\n");
+    const subgraphIds = new Set(
+      lines.flatMap((line) => {
+        const match = /^\s*subgraph\s+([a-zA-Z][a-zA-Z0-9_]*)/i.exec(line);
+        return match ? [match[1]] : [];
+      })
+    );
     const filteredLines: string[] = [];
     const nodes = new Map<string, string>(); // id -> label
 
@@ -241,7 +268,7 @@ function beautifyMermaidChart(rawChart: string): string {
         "style",
         "click",
       ];
-      if (!reserved.includes(id.toLowerCase()) && !nodes.has(id)) {
+      if (!reserved.includes(id.toLowerCase()) && !subgraphIds.has(id) && !nodes.has(id)) {
         nodes.set(id, label);
       }
     }
@@ -262,10 +289,10 @@ function beautifyMermaidChart(rawChart: string): string {
         "style",
         "click",
       ];
-      if (!reserved.includes(id1.toLowerCase()) && !nodes.has(id1)) {
+      if (!reserved.includes(id1.toLowerCase()) && !subgraphIds.has(id1) && !nodes.has(id1)) {
         nodes.set(id1, id1);
       }
-      if (!reserved.includes(id2.toLowerCase()) && !nodes.has(id2)) {
+      if (!reserved.includes(id2.toLowerCase()) && !subgraphIds.has(id2) && !nodes.has(id2)) {
         nodes.set(id2, id2);
       }
     }
@@ -314,13 +341,14 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
         const renderId = `mermaid_${uniqueId}_${Date.now()}`;
         const { svg } = await mermaid.render(renderId, cleanChart);
         if (!isCancelled) {
-          // Make SVG fill width naturally rather than being a tiny fixed box
-          const responsiveSvg = svg
-            .replace(/<svg\b([^>]*)\bwidth="[^"]*"/i, "<svg$1")
-            .replace(
-              /<svg\b([^>]*)\bstyle="[^"]*max-width:[^;"]*;?[^"]*"/i,
-              '<svg$1 style="width: 100%; max-width: 100%; height: auto; display: block;"'
-            );
+          // Keep Mermaid's measured viewBox, while letting the chat column own the width.
+          const responsiveSvg = svg.replace(/<svg\b([^>]*)>/i, (_tag, attributes: string) => {
+            const responsiveAttributes = attributes
+              .replace(/\swidth="[^"]*"/i, "")
+              .replace(/\sheight="[^"]*"/i, "")
+              .replace(/\sstyle="[^"]*"/i, "");
+            return `<svg${responsiveAttributes} width="100%" preserveAspectRatio="xMidYMid meet" style="display:block;width:100%;height:auto;max-width:100%;max-height:560px;overflow:visible;">`;
+          });
           setSvgHtml(responsiveSvg);
           setRenderError(null);
         }
@@ -372,17 +400,14 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
   }
 
   return (
-    <figure className="@container my-3.5 w-full min-w-0">
+    <figure className="chat-visual-column @container my-3.5">
       {title && (
         <figcaption className="mb-2 text-[15px] font-semibold tracking-tight text-neutral-900">
           {title}
         </figcaption>
       )}
-      <div className="w-full overflow-x-auto">
-        <div
-          className="@max-sm:min-w-[640px] flex min-h-[160px] w-full items-center justify-center"
-          dangerouslySetInnerHTML={{ __html: svgHtml }}
-        />
+      <div className="w-full min-w-0">
+        <div className="w-full min-w-0" dangerouslySetInnerHTML={{ __html: svgHtml }} />
       </div>
     </figure>
   );

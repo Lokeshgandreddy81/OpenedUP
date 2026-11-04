@@ -29,7 +29,7 @@ export const ExecutionPipelineRenderer: React.FC<ExecutionPipelineRendererProps>
       </header>
 
       <nav className="@max-sm:hidden mt-6 overflow-x-auto pb-1" aria-label="Pipeline stages">
-        <ol className="flex min-w-[600px] max-w-[780px] items-start">
+        <ol className="chat-visual-column flex min-w-[600px] items-start">
           {stages.map((stage, index) => {
             const isSelected = selectedStageIndex === index;
             const color = stageColors[index % stageColors.length];

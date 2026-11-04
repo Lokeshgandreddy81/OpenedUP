@@ -216,6 +216,7 @@ export async function handleChatStream(
 
     const upstreamStartTime = Date.now();
     const serverOverheadMs = upstreamStartTime - startTime;
+    const progressTaskTitles = new Map<string, string>();
 
     const result = await processChatStream(
       payload,
@@ -226,7 +227,22 @@ export async function handleChatStream(
         signal: requestSignal,
         userId: identity.userId,
         orgId: identity.orgId,
-        onProgress: (summary, kind) => sendEvent("progress", { summary, kind }),
+        onProgress: (progress) => {
+          if (progress.type === "plan") {
+            progress.tasks.forEach((task) => progressTaskTitles.set(task.id, task.title));
+          }
+          const summary =
+            progress.type === "status"
+              ? progress.summary
+              : progress.type === "plan"
+                ? `Plan: ${progress.tasks.map((task) => task.title).join(" · ")}`
+                : `${progressTaskTitles.get(progress.taskId) ?? "Response task"}: ${progress.status.replace("_", " ")}`;
+          sendEvent("progress", {
+            ...progress,
+            summary,
+            kind: progress.type === "status" ? progress.kind : "step",
+          });
+        },
       },
       (delta) => {
         if (!emittedAnyDelta) {

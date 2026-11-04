@@ -1,0 +1,162 @@
+import type { ChatProgressTask } from "@charan-interiors/contracts";
+
+export type LiveChatProgress =
+  { mode: "status"; summary: string } | { mode: "tasks"; tasks: ChatProgressTask[] };
+
+const SIMPLE_THINKING_LABELS = [
+  "Reading your question",
+  "Framing a clear response",
+  "Working through the details",
+  "Organizing the key points",
+  "Putting the answer together",
+  "Finding the clearest way to explain it",
+  "Shaping a focused reply",
+  "Preparing the useful details",
+  "Building a clear explanation",
+  "Connecting the main ideas",
+  "Working on your answer",
+  "Laying out the response",
+  "Bringing the important points forward",
+  "Making the explanation easy to follow",
+  "Gathering the answer’s main ideas",
+  "Composing a helpful response",
+  "Sorting through the details",
+  "Choosing a clear structure",
+  "Developing the explanation",
+  "Pulling the key information together",
+  "Preparing a thoughtful answer",
+  "Working toward a concise explanation",
+  "Arranging the response clearly",
+  "Turning the question into an answer",
+  "Putting the essentials first",
+  "Forming a direct response",
+  "Connecting details to the question",
+  "Writing the answer clearly",
+  "Focusing on what matters most",
+  "Developing the key points",
+  "Creating a useful explanation",
+  "Bringing the response into focus",
+  "Working out a helpful way to present this",
+  "Preparing the main takeaways",
+  "Structuring the answer for clarity",
+  "Building the response step by step",
+  "Finding the right level of detail",
+  "Putting the reasoning into plain language",
+  "Drafting a clear reply",
+  "Making the key idea easy to see",
+  "Gathering the pieces of the answer",
+  "Giving the response a clear shape",
+  "Working through your request",
+  "Preparing a well-focused answer",
+  "Bringing the details into order",
+  "Writing a response that gets to the point",
+  "Clarifying the central idea",
+  "Setting up the explanation",
+  "Making room for the useful context",
+  "Putting the answer in context",
+  "Developing a clear line of explanation",
+  "Tuning the response to your question",
+  "Keeping the answer focused",
+  "Preparing the supporting details",
+  "Making the response easy to scan",
+  "Exploring a clear way to explain this",
+  "Working through the question’s context",
+  "Organizing a helpful response",
+  "Bringing the key ideas into focus",
+  "Developing a direct explanation",
+  "Shaping the response around your question",
+  "Working on the most useful details",
+  "Building a clear path through the answer",
+  "Preparing a response that is easy to follow",
+] as const;
+
+export const SIMPLE_THINKING_LABEL_COUNT = SIMPLE_THINKING_LABELS.length;
+export const SIMPLE_THINKING_LABEL_INTERVAL_SECONDS = 4;
+
+/** Returns a stable per-reply permutation so simple status copy varies without implying task completion. */
+export function getSimpleThinkingLabel(elapsedSeconds: number, seed: number): string {
+  const labels = [...SIMPLE_THINKING_LABELS];
+  let state = seed >>> 0;
+  const random = () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 0x1_0000_0000;
+  };
+  for (let index = labels.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(random() * (index + 1));
+    [labels[index], labels[swapIndex]] = [labels[swapIndex]!, labels[index]!];
+  }
+  const labelIndex = Math.floor(
+    Math.max(0, elapsedSeconds - 1) / SIMPLE_THINKING_LABEL_INTERVAL_SECONDS
+  );
+  return labels[labelIndex % labels.length]!;
+}
+
+function validTasks(value: unknown): ChatProgressTask[] | null {
+  if (!Array.isArray(value) || value.length < 2 || value.length > 8) return null;
+  const ids = new Set<string>();
+  const tasks: ChatProgressTask[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") return null;
+    const candidate = item as Record<string, unknown>;
+    if (
+      typeof candidate.id !== "string" ||
+      !/^[a-z0-9][a-z0-9_-]{0,31}$/i.test(candidate.id) ||
+      typeof candidate.title !== "string" ||
+      candidate.title.trim().length < 3 ||
+      ids.has(candidate.id)
+    ) {
+      return null;
+    }
+    ids.add(candidate.id);
+    tasks.push({
+      id: candidate.id,
+      title: candidate.title.trim().slice(0, 80),
+      status: "pending",
+    });
+  }
+  return tasks;
+}
+
+export function applyChatProgressEvent(
+  current: LiveChatProgress | null,
+  raw: Record<string, unknown>
+): LiveChatProgress | null {
+  if (raw.type === "plan") {
+    const tasks = validTasks(raw.tasks);
+    return tasks ? { mode: "tasks", tasks } : current;
+  }
+
+  if (raw.type === "task") {
+    if (!current || current.mode !== "tasks") return current;
+    const taskId = typeof raw.taskId === "string" ? raw.taskId : "";
+    const status = raw.status;
+    if (status !== "in_progress" && status !== "completed") return current;
+    const taskIndex = current.tasks.findIndex((task) => task.id === taskId);
+    if (taskIndex < 0) return current;
+    if (current.tasks.findIndex((task) => task.status !== "completed") !== taskIndex)
+      return current;
+    const task = current.tasks[taskIndex]!;
+    if (status === "in_progress") {
+      if (
+        task.status !== "pending" ||
+        current.tasks.some((item) => item.status === "in_progress")
+      ) {
+        return current;
+      }
+    } else if (task.status !== "in_progress") {
+      return current;
+    }
+    const tasks = current.tasks.map((item, index) =>
+      index === taskIndex ? { ...item, status: status as "in_progress" | "completed" } : item
+    );
+    return { mode: "tasks", tasks };
+  }
+
+  const summary = typeof raw.summary === "string" ? raw.summary.replace(/\s+/g, " ").trim() : "";
+  if (!summary || (raw.type === "status" && current?.mode === "tasks")) return current;
+  return { mode: "status", summary: summary.slice(0, 180) };
+}
+
+export function getInitialChatProgress(): LiveChatProgress {
+  return { mode: "status", summary: "Preparing your response" };
+}

@@ -598,7 +598,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   return (
     <>
       <div
-        className="w-full max-w-[780px] mx-auto px-4 select-none"
+        className="chat-composer-column select-none"
         data-testid={chapterContextLabel ? "chapter-composer" : undefined}
       >
         <div
@@ -771,7 +771,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             onKeyDown={handleKeyDown}
             placeholder={isDictating ? "Listening… speak now…" : placeholder}
             rows={1}
-            className="chat-composer-input w-full resize-none bg-transparent px-1 py-1 text-[15px] font-normal leading-relaxed tracking-[-0.01em] text-neutral-900 outline-none placeholder:font-normal placeholder:text-neutral-400 focus:placeholder:text-neutral-300 min-h-[28px] max-h-[200px]"
+            className="chat-composer-input w-full resize-none select-text bg-transparent px-1 py-1 text-base font-normal leading-6 tracking-normal text-neutral-900 text-left outline-none placeholder:font-normal placeholder:text-neutral-400 focus:placeholder:text-neutral-300 min-h-[32px] max-h-[200px]"
           />
 
           {/* Bottom action row: Plus on left, Model selector + Stop/Send on right */}
@@ -1389,9 +1389,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         </div>
       </div>
       {starterPrompts.length > 0 && (
-        <div
-          className="mx-auto flex w-full max-w-[880px] flex-wrap items-center justify-center gap-1.5 px-4 pt-4 sm:gap-2"
-        >
+        <div className="chat-composer-column flex flex-wrap items-center justify-center gap-1.5 pt-4 sm:gap-2">
           {starterPrompts.map(({ label, prompt }, index) => (
             <button
               key={label}

@@ -611,6 +611,7 @@ Choose the visual by the information being taught:
 - A Gantt timeline is for a schedule with start/end intervals. An array stepper is for a concrete algorithm trace. A lifecycle is for named states and transitions. A pipeline is for ordered technical stages.
 - Mermaid is for relationships, dependencies, or branching flows that do not fit those specialized forms.
 - If the available facts do not support a trustworthy visual, use prose or a table. Never invent values, relationships, stages, or transitions to fill a diagram.
+- For a genuinely nested hierarchy (course → module → lesson → objective, folders, or org structure), show each level as a top-down tree with one node per item; do not substitute a long indented prose list. Use concise labels and preserve every parent-child relationship.
 - Put the explanation in prose outside the structured block. Use a structured visual block only for the visual data; do not make the visual block carry the entire answer.
 
 Use the following trusted Intelligent UI protocols:
@@ -619,32 +620,26 @@ A. MERMAID DIAGRAMS (Flowcharts, Sequence, Class & State Diagrams):
 Use standard fenced \`\`\`mermaid code blocks only when a relationship or flow is clearer visually than in a few sentences. The frontend renders these directly as visual, responsive diagrams.
 IMPORTANT VISUAL STYLING DIRECTIVES:
 - Maintain clean, professional, presentation-grade composition.
-- Do NOT use garish or high-contrast saturated fills (such as neon magenta #ff66cc, lime green #b3ffb3, or bright yellow).
-- Prefer clean, semantic nodes without inline styles, or use coordinated, clearly distinct saturated colors with readable text (e.g. strong blue for clients, slate for gateways, violet for services, amber for databases, emerald for cache). Avoid neon colors and low-contrast pastel fills.
-- Use clear node labels, concise subgraphs, and readable edge annotations.
+- Use a compact, intentional layout. Prefer flowchart LR for request/data paths and flowchart TD for hierarchies. Keep each node label to a short component name plus, at most, one concise responsibility; explain detail in prose outside the diagram.
+- Use subgraphs only to name logical layers. Keep their backgrounds transparent and never apply node styles to a subgraph/container. Do not put a whole architecture inside one oversized colored box.
+- Give component nodes coordinated, role-specific colors with readable text (blue for clients, slate for gateways, violet for identity/services, emerald for cache, amber for databases, orange for queues). Keep connectors neutral and labels short; avoid crossing lines, repeated labels, and labels that run through nodes.
+- For hierarchies, use consistent styles by level and align siblings at the same depth. Keep labels centered, concise, and inside their nodes; avoid long sentences and uneven shapes.
+- Do NOT use garish neon fills or low-contrast pastel fills. Prefer fewer, distinct colors over coloring every connector or enclosing layer.
 Example:
 \`\`\`mermaid
-flowchart TD
-  subgraph Client_Layer ["Client Layer"]
-    Client["Web / Mobile App"]
-  end
-  subgraph Edge_Layer ["Edge & Gateway Layer"]
-    Gateway["API Gateway"]
-  end
-  subgraph Service_Layer ["Services"]
-    Auth["Auth Service"]
-    Core["Application Backend"]
-  end
-  subgraph Data_Layer ["Data & Cache"]
-    DB[("PostgreSQL")]
-    Cache[("Redis Cache")]
-  end
+flowchart LR
+  Browser["Student browser"] -->|HTTPS| Gateway["API gateway"]
+  Gateway -->|Route request| App["Learning service"]
+  App -->|Read / write| Database[("Course database")]
+  App -->|Cache lookup| Cache[("Session cache")]
+\`\`\`
 
-  Client -->|HTTPS / REST| Gateway
-  Gateway -->|Verify Token| Auth
-  Gateway -->|Route Request| Core
-  Core -->|Query / Write| DB
-  Core -->|Cache Read / Write| Cache
+For a nested learning hierarchy, a compact tree should look like:
+\`\`\`mermaid
+flowchart TD
+  Course["CS 101 · Course"] --> Module["Module 1 · Networks"]
+  Module --> Lesson["Lesson · HTTP"]
+  Lesson --> Objective["Objective · Trace a request"]
 \`\`\`
 
 B. CPU SCHEDULING & TIMELINES (Gantt Charts):

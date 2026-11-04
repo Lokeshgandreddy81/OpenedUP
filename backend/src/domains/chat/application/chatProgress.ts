@@ -1,0 +1,221 @@
+import type { ChatProgressEvent, ChatProgressTask } from "@charan-interiors/contracts";
+
+const TAGS = {
+  plan: { open: "<sara_plan>", close: "</sara_plan>" },
+  task: { open: "<sara_task>", close: "</sara_task>" },
+  legacy: { open: "<sara_progress>", close: "</sara_progress>" },
+} as const;
+
+type MetadataTag = keyof typeof TAGS;
+type Mode = "text" | "metadata" | "discard";
+
+const MAX_FRAME_LENGTH = 4_096;
+const MAX_TASKS = 8;
+const MAX_PROGRESS_EVENTS = 24;
+const MAX_LEGACY_UPDATES = 3;
+
+function findOpenTag(text: string): { index: number; tag: MetadataTag } | null {
+  let earliest: { index: number; tag: MetadataTag } | null = null;
+  for (const tag of Object.keys(TAGS) as MetadataTag[]) {
+    let index = text.indexOf(TAGS[tag].open);
+    while (index >= 0) {
+      if ((index === 0 || text[index - 1] === "\n") && (!earliest || index < earliest.index)) {
+        earliest = { index, tag };
+        break;
+      }
+      index = text.indexOf(TAGS[tag].open, index + TAGS[tag].open.length);
+    }
+  }
+  return earliest;
+}
+
+function findPartialOpenTagSuffix(text: string): number | null {
+  const lineStart = text.lastIndexOf("\n") + 1;
+  const suffix = text.slice(lineStart);
+  for (const tag of Object.keys(TAGS) as MetadataTag[]) {
+    const open = TAGS[tag].open;
+    if (suffix.length > 0 && suffix.length < open.length && open.startsWith(suffix)) {
+      return lineStart;
+    }
+  }
+  return null;
+}
+
+function normalizePlan(raw: string): ChatProgressTask[] | null {
+  try {
+    const parsed = JSON.parse(raw) as { tasks?: unknown };
+    if (
+      !Array.isArray(parsed.tasks) ||
+      parsed.tasks.length < 2 ||
+      parsed.tasks.length > MAX_TASKS
+    ) {
+      return null;
+    }
+    const tasks: ChatProgressTask[] = [];
+    const ids = new Set<string>();
+    for (const value of parsed.tasks) {
+      if (!value || typeof value !== "object") return null;
+      const candidate = value as Record<string, unknown>;
+      const id = typeof candidate.id === "string" ? candidate.id.trim().toLowerCase() : "";
+      const title =
+        typeof candidate.title === "string"
+          ? candidate.title.replace(/\s+/g, " ").trim().slice(0, 80)
+          : "";
+      if (!/^[a-z0-9][a-z0-9_-]{0,31}$/.test(id) || title.length < 3 || ids.has(id)) return null;
+      ids.add(id);
+      tasks.push({ id, title, status: "pending" });
+    }
+    return tasks;
+  } catch {
+    return null;
+  }
+}
+
+function parseTaskUpdate(
+  raw: string
+): { taskId: string; status: "in_progress" | "completed" } | null {
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const taskId = typeof parsed.id === "string" ? parsed.id.trim().toLowerCase() : "";
+    const status = parsed.status;
+    if (!/^[a-z0-9][a-z0-9_-]{0,31}$/.test(taskId)) return null;
+    if (status !== "in_progress" && status !== "completed") return null;
+    return { taskId, status };
+  } catch {
+    return null;
+  }
+}
+
+/** Removes model-authored progress metadata from answer text and emits only validated events. */
+export function createChatProgressDeltaHandler(
+  onDelta: (delta: string) => void,
+  onProgress?: (event: ChatProgressEvent) => void
+): { push: (delta: string) => void; finish: () => void; content: () => string } {
+  let buffer = "";
+  let answer = "";
+  let mode: Mode = "text";
+  let metadataTag: MetadataTag | null = null;
+  let frame = "";
+  let planIds = new Set<string>();
+  let nextTaskIndex = 0;
+  let activeTaskId: string | null = null;
+  let progressEvents = 0;
+  let legacyUpdates = 0;
+
+  const pushAnswer = (text: string) => {
+    if (!text) return;
+    answer += text;
+    onDelta(text);
+  };
+
+  const processMetadata = (tag: MetadataTag, raw: string) => {
+    if (progressEvents >= MAX_PROGRESS_EVENTS) return;
+    if (tag === "plan") {
+      if (planIds.size) return;
+      const tasks = normalizePlan(raw);
+      if (!tasks) return;
+      planIds = new Set(tasks.map((task) => task.id));
+      onProgress?.({ type: "plan", tasks });
+      progressEvents += 1;
+      return;
+    }
+    if (tag === "task") {
+      if (!planIds.size) return;
+      const update = parseTaskUpdate(raw);
+      if (!update || !planIds.has(update.taskId)) return;
+      const orderedTaskId = [...planIds][nextTaskIndex];
+      if (update.taskId !== orderedTaskId) return;
+      if (update.status === "in_progress") {
+        if (activeTaskId && activeTaskId !== update.taskId) return;
+        if (activeTaskId === update.taskId) return;
+        activeTaskId = update.taskId;
+      } else {
+        if (activeTaskId !== update.taskId) return;
+        activeTaskId = null;
+        nextTaskIndex += 1;
+      }
+      onProgress?.({ type: "task", taskId: update.taskId, status: update.status });
+      progressEvents += 1;
+      return;
+    }
+    if (tag === "legacy" && legacyUpdates < MAX_LEGACY_UPDATES) {
+      const summary = raw.replace(/\s+/g, " ").trim().slice(0, 180);
+      if (!summary) return;
+      const kind = legacyUpdates === 0 && answer.length === 0 ? "approach" : "step";
+      onProgress?.({ type: "status", summary, kind });
+      legacyUpdates += 1;
+      progressEvents += 1;
+    }
+  };
+
+  const push = (delta: string) => {
+    buffer += delta;
+    while (buffer) {
+      if (mode === "text") {
+        const match = findOpenTag(buffer);
+        if (match) {
+          pushAnswer(buffer.slice(0, match.index));
+          buffer = buffer.slice(match.index + TAGS[match.tag].open.length);
+          metadataTag = match.tag;
+          frame = "";
+          mode = "metadata";
+          continue;
+        }
+        const partialTagStart = findPartialOpenTagSuffix(buffer);
+        if (partialTagStart !== null) {
+          pushAnswer(buffer.slice(0, partialTagStart));
+          buffer = buffer.slice(partialTagStart);
+          return;
+        }
+        pushAnswer(buffer);
+        buffer = "";
+        return;
+      }
+
+      const close = metadataTag ? TAGS[metadataTag].close : "";
+      const closeAt = close ? buffer.indexOf(close) : -1;
+      if (closeAt >= 0) {
+        if (mode === "metadata") processMetadata(metadataTag!, frame + buffer.slice(0, closeAt));
+        buffer = buffer.slice(closeAt + close.length);
+        frame = "";
+        metadataTag = null;
+        mode = "text";
+        continue;
+      }
+
+      if (mode === "metadata") {
+        if (frame.length + buffer.length > MAX_FRAME_LENGTH) {
+          mode = "discard";
+          frame = "";
+          buffer = buffer.slice(-Math.max(0, close.length - 1));
+          continue;
+        }
+        let retained = 0;
+        for (let size = Math.min(close.length - 1, buffer.length); size > 0; size -= 1) {
+          if (close.startsWith(buffer.slice(-size))) {
+            retained = size;
+            break;
+          }
+        }
+        frame += buffer.slice(0, buffer.length - retained);
+        buffer = retained ? buffer.slice(-retained) : "";
+        return;
+      }
+
+      buffer = buffer.slice(-Math.max(0, close.length - 1));
+      return;
+    }
+  };
+
+  return {
+    push,
+    finish: () => {
+      if (mode === "text") {
+        if (findPartialOpenTagSuffix(buffer) === null) pushAnswer(buffer);
+      }
+      buffer = "";
+      frame = "";
+    },
+    content: () => answer,
+  };
+}
