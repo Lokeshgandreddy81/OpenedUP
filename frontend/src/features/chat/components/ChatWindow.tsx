@@ -294,6 +294,20 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
   const [isThinking, setIsThinking] = useState(false);
   const [diagramPreview, setDiagramPreview] = useState<DiagramPreview | null>(null);
+  const openDiagramPreview = useCallback((preview: DiagramPreview) => {
+    setDiagramPreview(preview);
+  }, []);
+  const closeDiagramPreview = useCallback(() => {
+    setDiagramPreview(null);
+  }, []);
+  const diagramPreviewController = useMemo(
+    () => ({
+      activeDiagramId: diagramPreview?.id ?? null,
+      open: openDiagramPreview,
+      close: closeDiagramPreview,
+    }),
+    [closeDiagramPreview, diagramPreview?.id, openDiagramPreview]
+  );
   const [isResponding, setIsResponding] = useState(false);
   const [thinkingElapsedSeconds, setThinkingElapsedSeconds] = useState(0);
   const [thinkingProgress, setThinkingProgress] = useState<LiveChatProgress | null>(null);
@@ -1599,7 +1613,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               <div className="relative flex min-h-0 flex-1">
                 <div className="flex min-h-0 min-w-0 flex-1 flex-col">
                   {/* Scrollable Conversation Thread */}
-                  <DiagramPreviewContext.Provider value={setDiagramPreview}>
+                  <DiagramPreviewContext.Provider value={diagramPreviewController}>
                     <ChatMessages
                       messages={currentMessages}
                       isThinking={isThinking}

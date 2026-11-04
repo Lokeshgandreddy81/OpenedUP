@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useId } from "react";
+import React, { useEffect, useRef, useState, useId } from "react";
 import { Maximize2, X } from "lucide-react";
 import mermaid from "mermaid";
 import { useDiagramPreview } from "./DiagramPreviewContext";
@@ -313,6 +313,28 @@ function beautifyMermaidChart(rawChart: string): string {
   return chart;
 }
 
+function recoverGeneratedFlowchart(chart: string): string {
+  return chart
+    .replace(/\\n/g, "<br/>")
+    .replace(/\|([^|\n]+)\|/g, (_match, label: string) => {
+      const trimmedLabel = label.trim();
+      const quotedLabel = /^(["']).*\1$/.test(trimmedLabel)
+        ? trimmedLabel
+        : `"${trimmedLabel.replace(/"/g, "'")}"`;
+      return `|${quotedLabel}|`;
+    })
+    .replace(/^\s*style\s+[^\n]+\n?/gim, "");
+}
+
+function formatMermaidSource(source: string): string {
+  return source
+    .trim()
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .map((line) => line.replace(/\t/g, "  ").trimEnd())
+    .join("\n");
+}
+
 export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
   chart,
   isStreaming = false,
@@ -323,8 +345,12 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
   const [renderError, setRenderError] = useState<string | null>(null);
   const [isLargeDiagram, setIsLargeDiagram] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
-  const openDiagramPreview = useDiagramPreview();
+  const [renderedChart, setRenderedChart] = useState("");
+  const previewController = useDiagramPreview();
   const uniqueId = useId().replace(/[:]/g, "_");
+  const hasStreamedRef = useRef(false);
+  const didAutoPreviewRef = useRef(false);
+  const isPreviewActive = previewController?.activeDiagramId === uniqueId;
 
   useEffect(() => {
     if (!isExpanded) return;
@@ -339,6 +365,8 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
     let isCancelled = false;
 
     if (isStreaming) {
+      hasStreamedRef.current = true;
+      didAutoPreviewRef.current = false;
       return;
     }
 
@@ -353,7 +381,16 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
       setRenderError(null);
       try {
         const renderId = `mermaid_${uniqueId}_${Date.now()}`;
-        const { svg } = await mermaid.render(renderId, cleanChart);
+        let svg: string;
+        try {
+          ({ svg } = await mermaid.render(renderId, cleanChart));
+        } catch (firstError) {
+          if (!/^\s*(?:graph|flowchart)\b/im.test(cleanChart)) throw firstError;
+          const recoveredChart = recoverGeneratedFlowchart(cleanChart);
+          if (recoveredChart === cleanChart) throw firstError;
+          const recovered = await mermaid.render(`${renderId}_recovered`, recoveredChart);
+          svg = recovered.svg;
+        }
         if (!isCancelled) {
           const viewBox = /\bviewBox="[-\d.]+\s+[-\d.]+\s+([\d.]+)\s+([\d.]+)"/i.exec(svg);
           const viewWidth = Number(viewBox?.[1]);
@@ -371,6 +408,7 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
             return `<svg${responsiveAttributes} width="100%" preserveAspectRatio="xMidYMid meet" style="display:block;width:100%;height:auto;max-width:100%;${shouldOfferExpandedView ? "max-height:420px;" : "max-height:560px;"}overflow:visible;">`;
           });
           setSvgHtml(responsiveSvg);
+          setRenderedChart(chart);
           setRenderError(null);
         }
       } catch (err: unknown) {
@@ -389,6 +427,36 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
     };
   }, [chart, isStreaming, uniqueId]);
 
+  useEffect(() => {
+    if (
+      isStreaming ||
+      !hasStreamedRef.current ||
+      didAutoPreviewRef.current ||
+      !previewController ||
+      !isLargeDiagram ||
+      !svgHtml ||
+      renderedChart !== chart
+    ) {
+      return;
+    }
+
+    previewController.open({
+      id: uniqueId,
+      title: title || "Diagram preview",
+      svg: svgHtml.replace(/max-height:\s*420px;/g, "max-height:none;"),
+    });
+    didAutoPreviewRef.current = true;
+  }, [
+    chart,
+    isLargeDiagram,
+    isStreaming,
+    previewController,
+    renderedChart,
+    svgHtml,
+    title,
+    uniqueId,
+  ]);
+
   if (isStreaming && !svgHtml) {
     return (
       <div className="w-full my-3.5 p-2 text-center">
@@ -401,13 +469,20 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
 
   if (renderError) {
     return (
-      <section className="my-4 w-full text-sm text-slate-700" aria-label="Diagram fallback">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <p className="font-medium text-slate-800">This diagram could not be displayed.</p>
-          <details className="text-xs text-slate-500">
-            <summary className="w-fit cursor-pointer">Inspect diagram source</summary>
-            <pre className="mt-2 max-h-56 max-w-full overflow-auto whitespace-pre-wrap break-words font-mono text-xs">
-              {chart}
+      <section
+        className="my-4 w-full min-w-0 text-sm text-neutral-700"
+        aria-label="Diagram fallback"
+      >
+        <div className="flex min-w-0 flex-col items-start gap-2">
+          <p className="text-[13px] font-semibold leading-5 text-neutral-900">
+            This diagram could not be displayed.
+          </p>
+          <details className="w-full min-w-0 text-[12px] text-neutral-600">
+            <summary className="w-fit cursor-pointer font-semibold leading-5 text-neutral-700 underline decoration-neutral-300 underline-offset-4 transition hover:text-neutral-950">
+              Inspect diagram source
+            </summary>
+            <pre className="mt-2 max-h-64 max-w-full overflow-auto whitespace-pre-wrap break-words rounded-lg bg-neutral-50 px-3.5 py-3 font-mono text-[11.5px] leading-[1.75] text-neutral-700">
+              <code>{formatMermaidSource(chart)}</code>
             </pre>
           </details>
         </div>
@@ -432,26 +507,41 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
           <button
             type="button"
             onClick={() => {
-              if (openDiagramPreview) {
-                openDiagramPreview({
-                  title: title || "Diagram preview",
-                  svg: svgHtml.replace(/max-height:\s*420px;/g, "max-height:none;"),
-                });
+              if (previewController) {
+                if (isPreviewActive) {
+                  previewController.close();
+                } else {
+                  previewController.open({
+                    id: uniqueId,
+                    title: title || "Diagram preview",
+                    svg: svgHtml.replace(/max-height:\s*420px;/g, "max-height:none;"),
+                  });
+                }
               } else {
                 setIsExpanded(true);
               }
             }}
             className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047ff]/40"
-            aria-label="Open full diagram"
+            aria-label={isPreviewActive ? "Close diagram preview" : "Open diagram preview"}
           >
-            <Maximize2 size={13} aria-hidden="true" />
-            Preview
+            {isPreviewActive ? (
+              <X size={13} aria-hidden="true" />
+            ) : (
+              <Maximize2 size={13} aria-hidden="true" />
+            )}
+            {isPreviewActive ? "Close preview" : "Open preview"}
           </button>
         </div>
       )}
-      <div className="w-full min-w-0">
-        <div className="w-full min-w-0" dangerouslySetInnerHTML={{ __html: svgHtml }} />
-      </div>
+      {isPreviewActive ? (
+        <p className="py-2 text-[12px] leading-5 text-neutral-500">
+          Diagram open in the side preview.
+        </p>
+      ) : (
+        <div className="w-full min-w-0">
+          <div className="w-full min-w-0" dangerouslySetInnerHTML={{ __html: svgHtml }} />
+        </div>
+      )}
       {isExpanded && (
         <div className="fixed inset-0 z-[100] grid place-items-center bg-neutral-950/35 p-3 sm:p-6">
           <section
