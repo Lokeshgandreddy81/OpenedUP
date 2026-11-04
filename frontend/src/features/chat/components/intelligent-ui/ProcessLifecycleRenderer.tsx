@@ -23,6 +23,30 @@ const STATE_POSITIONS: Record<string, { x: number; y: number }> = {
   waiting: { x: 555, y: 195 },
 };
 
+function normalizeTransitions(value: unknown): LifecycleStateItem["transitionsTo"] {
+  if (!Array.isArray(value)) return [];
+
+  return value.flatMap((entry) => {
+    const raw = typeof entry === "object" && entry !== null ? (entry as Record<string, unknown>) : null;
+    const target = typeof entry === "string" ? entry : raw?.targetStateId ?? raw?.target_state_id ?? raw?.target ?? raw?.to ?? raw?.stateId ?? raw?.id;
+    const targetStateId =
+      typeof target === "string" || typeof target === "number"
+        ? String(target).trim().toLowerCase()
+        : "";
+
+    // Ignore malformed model output rather than letting one bad edge crash the chat.
+    if (!targetStateId) return [];
+
+    const event = raw?.eventLabel ?? raw?.event_label ?? raw?.event ?? raw?.label;
+    return [
+      {
+        targetStateId,
+        eventLabel: typeof event === "string" ? event.trim() : "",
+      },
+    ];
+  });
+}
+
 export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> = ({ data }) => {
   const markerId = `lifecycle-arrow-${useId().replace(/:/g, "")}`;
   const {
@@ -114,7 +138,7 @@ export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> =
         raw.transitions ||
         raw.nextStates ||
         raw.next_states;
-      const transitionsTo = Array.isArray(rawTransitions) ? rawTransitions : [];
+      const transitionsTo = normalizeTransitions(rawTransitions);
 
       return {
         id,
@@ -129,8 +153,10 @@ export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> =
   }, [rawStates]);
 
   const [selectedStateId, setSelectedStateId] = useState<string>(() => {
-    if (initialStateId && states.some((s) => s.id === initialStateId.toLowerCase())) {
-      return initialStateId.toLowerCase();
+    const normalizedInitialStateId =
+      typeof initialStateId === "string" ? initialStateId.toLowerCase() : "";
+    if (normalizedInitialStateId && states.some((s) => s.id === normalizedInitialStateId)) {
+      return normalizedInitialStateId;
     }
     const readyState = states.find((s) => s.id === "ready");
     return readyState ? readyState.id : (states[0]?.id ?? "ready");

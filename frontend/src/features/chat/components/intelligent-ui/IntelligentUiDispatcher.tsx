@@ -199,7 +199,7 @@ function resolveVisualizationType(payload: unknown, fenceType?: string): string 
   return null;
 }
 
-export const IntelligentUiDispatcher: React.FC<IntelligentUiDispatcherProps> = ({
+const IntelligentUiDispatcherContent: React.FC<IntelligentUiDispatcherProps> = ({
   payload,
   rawContent = "",
   isStreaming = false,
@@ -399,6 +399,48 @@ export const IntelligentUiDispatcher: React.FC<IntelligentUiDispatcherProps> = (
     return <FallbackView error={errorMsg} rawContent={rawContent} />;
   }
 };
+
+interface IntelligentUiErrorBoundaryProps {
+  children: React.ReactNode;
+  rawContent: string;
+}
+
+interface IntelligentUiErrorBoundaryState {
+  hasError: boolean;
+}
+
+class IntelligentUiErrorBoundary extends React.Component<
+  IntelligentUiErrorBoundaryProps,
+  IntelligentUiErrorBoundaryState
+> {
+  public override state: IntelligentUiErrorBoundaryState = { hasError: false };
+
+  public static getDerivedStateFromError(): IntelligentUiErrorBoundaryState {
+    return { hasError: true };
+  }
+
+  public override componentDidCatch(error: Error, errorInfo: React.ErrorInfo): void {
+    console.error("Intelligent visualization failed to render:", error, errorInfo);
+  }
+
+  public override render() {
+    if (this.state.hasError) {
+      return (
+        <FallbackView
+          error="This visualization could not be displayed. The rest of your chat is still available."
+          rawContent={this.props.rawContent}
+        />
+      );
+    }
+    return this.props.children;
+  }
+}
+
+export const IntelligentUiDispatcher: React.FC<IntelligentUiDispatcherProps> = (props) => (
+  <IntelligentUiErrorBoundary rawContent={props.rawContent || ""}>
+    <IntelligentUiDispatcherContent {...props} />
+  </IntelligentUiErrorBoundary>
+);
 
 const FallbackView: React.FC<{ error: string; rawContent: string }> = ({ error, rawContent }) => {
   const [showRaw, setShowRaw] = useState(false);

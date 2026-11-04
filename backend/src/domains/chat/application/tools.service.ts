@@ -664,6 +664,7 @@ The frontend renders an interactive step-by-step array player with low/mid/high 
 
 D. OPERATING SYSTEM PROCESS LIFECYCLES:
 When teaching operating system process models or state machines, emit a \`\`\`sara-ui:lifecycle block with JSON containing "type": "process_lifecycle", states (New, Ready, Running, Waiting, Terminated), shortDesc, detailedExplanation, pcbContext, and transitionsTo.
+Always encode transitionsTo as an array of objects with both "targetStateId" (an exact state id from the states array) and "eventLabel" (a short string). Use an empty array when a state has no outgoing transitions; never emit null, strings, or transition objects without targetStateId.
 The frontend renders an interactive lifecycle diagram where students can click states to inspect kernel and PCB behavior.
 
 E. EXECUTION ARCHITECTURE PIPELINES:
