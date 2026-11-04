@@ -50,14 +50,16 @@ mermaid.initialize({
     }
     .node .label {
       font-family: ui-sans-serif, system-ui, -apple-system, sans-serif !important;
-      font-weight: 600 !important;
+      font-weight: 700 !important;
       font-size: 12px !important;
-      line-height: 1.25 !important;
+      line-height: 1.35 !important;
       text-align: center !important;
     }
     .node foreignObject > div {
       box-sizing: border-box !important;
       max-width: 100% !important;
+      padding: 2px 5px !important;
+      line-height: 1.35 !important;
       overflow-wrap: anywhere !important;
       text-align: center !important;
     }
@@ -94,8 +96,8 @@ mermaid.initialize({
       background-color: #ffffff !important;
       font-family: ui-sans-serif, system-ui, -apple-system, sans-serif !important;
       font-size: 11px !important;
-      font-weight: 600 !important;
-      line-height: 1.2 !important;
+      font-weight: 700 !important;
+      line-height: 1.35 !important;
       letter-spacing: 0.01em !important;
       color: #334155 !important;
       padding: 2px 5px !important;
@@ -112,8 +114,8 @@ mermaid.initialize({
       background-color: #ffffff !important;
       color: #334155 !important;
       fill: #334155 !important;
-      font-size: 11px !important;
-      font-weight: 600 !important;
+      font-size: 12px !important;
+      font-weight: 700 !important;
       text-shadow: none !important;
       -webkit-text-stroke: 0 !important;
       paint-order: stroke fill !important;
@@ -126,7 +128,7 @@ mermaid.initialize({
       font-weight: 600 !important;
       paint-order: stroke fill !important;
       stroke: #fff !important;
-      stroke-width: 0 !important;
+      stroke-width: 3px !important;
       stroke-linejoin: round !important;
     }
     .actor text,
@@ -151,8 +153,8 @@ mermaid.initialize({
     htmlLabels: true,
     curve: "step",
     padding: 13,
-    nodeSpacing: 36,
-    rankSpacing: 42,
+    nodeSpacing: 42,
+    rankSpacing: 48,
   },
   sequence: {
     diagramMarginX: 14,
@@ -396,7 +398,9 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
           const viewWidth = Number(viewBox?.[1]);
           const viewHeight = Number(viewBox?.[2]);
           const shouldOfferExpandedView =
-            viewWidth > 0 && viewHeight > 0 && (viewHeight > 480 || viewHeight / viewWidth > 0.56);
+            viewWidth > 0 &&
+            viewHeight > 0 &&
+            (viewWidth > 1200 || viewHeight > 480 || viewHeight / viewWidth > 0.56);
           setIsLargeDiagram(shouldOfferExpandedView);
           setIsExpanded(false);
           // Keep Mermaid's measured viewBox, while letting the chat column own the width.

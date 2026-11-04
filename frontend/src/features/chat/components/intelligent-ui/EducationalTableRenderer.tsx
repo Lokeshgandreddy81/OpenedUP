@@ -37,9 +37,9 @@ export const EducationalTableRenderer: React.FC<EducationalTableRendererProps> =
   const [viewMode, setViewMode] = useState<"table" | "cards">("table");
 
   return (
-    <section className="@container my-5 w-full space-y-4 text-slate-800">
+    <section className="@container my-5 w-full space-y-4 text-slate-800 assistant-educational-table">
       <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
-        <h3 className="text-sm font-semibold tracking-tight text-slate-900">
+        <h3 className="text-base font-bold tracking-tight text-slate-900">
           {typeof title === "string" && title.trim() ? title : "Comparison table"}
         </h3>
 
@@ -47,6 +47,7 @@ export const EducationalTableRenderer: React.FC<EducationalTableRendererProps> =
           <button
             type="button"
             onClick={() => setViewMode("table")}
+            aria-pressed={viewMode === "table"}
             className={`px-0 py-1 text-xs font-semibold transition-colors cursor-pointer border-0 bg-transparent ${
               viewMode === "table" ? "text-sky-700" : "text-slate-500 hover:text-slate-800"
             }`}
@@ -56,6 +57,7 @@ export const EducationalTableRenderer: React.FC<EducationalTableRendererProps> =
           <button
             type="button"
             onClick={() => setViewMode("cards")}
+            aria-pressed={viewMode === "cards"}
             className={`px-0 py-1 text-xs font-semibold transition-colors cursor-pointer border-0 bg-transparent ${
               viewMode === "cards" ? "text-sky-700" : "text-slate-500 hover:text-slate-800"
             }`}
@@ -67,8 +69,20 @@ export const EducationalTableRenderer: React.FC<EducationalTableRendererProps> =
 
       {viewMode === "table" ? (
         <>
-          <div className="hidden overflow-x-auto @sm:block">
-            <table className="w-full min-w-[36rem] border-collapse text-left text-sm">
+          <div className="assistant-table-scroll assistant-markdown-table hidden @sm:block">
+            <table
+              className="w-full min-w-[34rem] border-collapse text-left text-sm"
+              style={{
+                minWidth: `${Math.max(34, 8 + columns.length * 8)}rem`,
+                tableLayout: "fixed",
+              }}
+            >
+              <colgroup>
+                <col style={{ width: "22%" }} />
+                {columns.map((col) => (
+                  <col key={col.key} style={{ width: `${78 / columns.length}%` }} />
+                ))}
+              </colgroup>
               <thead>
                 <tr className="text-xs font-semibold text-slate-500">
                   <th className="w-[22%] pb-2.5 pr-4 font-semibold uppercase tracking-wide text-[10px]">

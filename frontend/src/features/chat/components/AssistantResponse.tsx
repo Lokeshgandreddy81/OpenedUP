@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useId, useState } from "react";
 import { Check, ChevronDown, ChevronUp, Copy } from "lucide-react";
 import { renderToString as renderKatexToString } from "katex";
 import "katex/dist/katex.min.css";
@@ -54,11 +54,19 @@ export const AssistantResponse: React.FC<AssistantResponseProps> = ({
 };
 
 function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming: boolean }) {
+  const navigationId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   if (!content.trim() && isStreaming) {
     return null;
   }
 
   const lines = content.replace(/\r\n/g, "\n").split("\n");
+  const sectionHeadings = collectSectionHeadings(lines);
+  const sectionIds = new Map(
+    sectionHeadings.map((heading) => [
+      heading.line,
+      `assistant-section-${navigationId}-${heading.line}`,
+    ])
+  );
   const allBlocks: React.ReactNode[] = [];
   let precedingParagraph = "";
   let index = 0;
@@ -134,6 +142,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
 
     if (isTableStart(lines, index)) {
       const tableRows = [parseTableRow(line)];
+      const alignments = parseTableAlignments(lines[index + 1] ?? "");
       index += 2;
       while (index < lines.length && lines[index]?.includes("|")) {
         tableRows.push(parseTableRow(lines[index] ?? ""));
@@ -142,35 +151,74 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
       const [header, ...body] = tableRows;
       precedingParagraph = "";
       const tableNode = (
-        <div
-          key={`table-${index}`}
-          className="assistant-table-scroll"
-          role="region"
-          aria-label="Scrollable table"
-          tabIndex={0}
-        >
-          <table>
-            <thead>
-              <tr>
-                {header?.map((cell, cellIndex) => (
-                  <th key={cellIndex}>
-                    <InlineMarkdown text={cell} />
-                  </th>
+        <div key={`table-${index}`} className="@container w-full min-w-0">
+          <div
+            className="assistant-table-scroll assistant-markdown-table hidden @sm:block"
+            role="region"
+            aria-label={`Table: ${(header ?? []).join(", ")}`}
+            tabIndex={0}
+          >
+            <table
+              style={{
+                minWidth: `${Math.max(34, 8 + Math.max((header?.length ?? 1) - 1, 0) * 8)}rem`,
+                tableLayout: "fixed",
+              }}
+            >
+              <caption className="sr-only">{(header ?? []).join("; ")}</caption>
+              <colgroup>
+                <col style={{ width: "22%" }} />
+                {(header ?? []).slice(1).map((cell, cellIndex) => (
+                  <col
+                    key={`${cell}-${cellIndex}`}
+                    style={{ width: `${78 / Math.max((header?.length ?? 1) - 1, 1)}%` }}
+                  />
                 ))}
-              </tr>
-            </thead>
-            <tbody>
-              {body.map((row, rowIndex) => (
-                <tr key={rowIndex}>
-                  {header?.map((_, cellIndex) => (
-                    <td key={cellIndex}>
-                      <InlineMarkdown text={row[cellIndex] ?? ""} />
-                    </td>
+              </colgroup>
+              <thead>
+                <tr>
+                  {header?.map((cell, cellIndex) => (
+                    <th
+                      key={cellIndex}
+                      scope="col"
+                      style={{ textAlign: alignments[cellIndex] ?? "left" }}
+                    >
+                      <InlineMarkdown text={cell} />
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {body.map((row, rowIndex) => (
+                  <tr key={rowIndex}>
+                    {header?.map((_, cellIndex) => (
+                      <td key={cellIndex} style={{ textAlign: alignments[cellIndex] ?? "left" }}>
+                        <InlineMarkdown text={row[cellIndex] ?? ""} />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="assistant-mobile-table @max-sm:grid @sm:hidden">
+            {body.map((row, rowIndex) => (
+              <section key={rowIndex} className="assistant-mobile-table-row">
+                <h3 className="assistant-mobile-table-criterion">
+                  <InlineMarkdown text={row[0] || `Row ${rowIndex + 1}`} />
+                </h3>
+                <dl className="assistant-mobile-table-values">
+                  {(header ?? []).slice(1).map((cell, cellIndex) => (
+                    <div key={`${cell}-${cellIndex}`} className="min-w-0">
+                      <dt>{cell}</dt>
+                      <dd>
+                        <InlineMarkdown text={row[cellIndex + 1] ?? "—"} />
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            ))}
+          </div>
         </div>
       );
       allBlocks.push(tableNode);
@@ -181,8 +229,13 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
     if (heading) {
       precedingParagraph = "";
       const Tag = heading[1]?.length === 1 ? "h2" : heading[1]?.length === 2 ? "h3" : "h4";
+      const sectionId = sectionIds.get(index);
       const headingNode = (
-        <Tag key={`heading-${index}`}>
+        <Tag
+          key={`heading-${index}`}
+          id={sectionId}
+          className={sectionId ? "assistant-section" : undefined}
+        >
           <InlineMarkdown text={heading[2] ?? ""} />
         </Tag>
       );
@@ -250,10 +303,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
       const olNode = (
         <ol key={`ordered-${index}`} start={firstOrdinal}>
           {items.map((item, itemIndex) => (
-            <li
-              key={itemIndex}
-              value={ordinalsRepeat ? firstOrdinal + itemIndex : item.ordinal}
-            >
+            <li key={itemIndex} value={ordinalsRepeat ? firstOrdinal + itemIndex : item.ordinal}>
               <InlineMarkdown text={item.text} />
               {item.detail && (
                 <div className="assistant-step-detail">
@@ -299,7 +349,54 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
     allBlocks.push(paragraphNode);
   }
 
-  return <>{allBlocks}</>;
+  return (
+    <>
+      {sectionHeadings.length >= 4 && (
+        <details className="assistant-answer-navigation">
+          <summary>Jump to a section</summary>
+          <nav aria-label="Sections in this answer">
+            {sectionHeadings.map((heading) => (
+              <a
+                key={heading.line}
+                href={`#${sectionIds.get(heading.line)}`}
+                onClick={(event) => {
+                  event.preventDefault();
+                  document.getElementById(sectionIds.get(heading.line) ?? "")?.scrollIntoView({
+                    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                      ? "instant"
+                      : "smooth",
+                    block: "start",
+                  });
+                  event.currentTarget.closest("details")?.removeAttribute("open");
+                }}
+              >
+                <InlineMarkdown text={heading.text} />
+              </a>
+            ))}
+          </nav>
+        </details>
+      )}
+      {allBlocks}
+    </>
+  );
+}
+
+function collectSectionHeadings(lines: string[]): Array<{ line: number; text: string }> {
+  const headings: Array<{ line: number; text: string }> = [];
+  let inCodeFence = false;
+
+  lines.forEach((line, index) => {
+    if (line.startsWith("```")) {
+      inCodeFence = !inCodeFence;
+      return;
+    }
+    if (inCodeFence) return;
+
+    const match = /^(#{1,3})\s+(.+)$/.exec(line);
+    if (match?.[2]) headings.push({ line: index, text: match[2] });
+  });
+
+  return headings;
 }
 
 function renderVisualOrCodeBlock({
@@ -534,6 +631,7 @@ const AssistantCodeBlock = React.memo(function AssistantCodeBlock({
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
+  const [wrapLines, setWrapLines] = useState(false);
   const requestedLanguage = language.trim().split(/\s+/, 1)[0]?.toLowerCase() ?? "";
   const prismLanguage = codeLanguageAliases[requestedLanguage] ?? requestedLanguage;
   const codeLines = code.split("\n");
@@ -560,10 +658,22 @@ const AssistantCodeBlock = React.memo(function AssistantCodeBlock({
   };
 
   return (
-    <div className="assistant-code-block assistant-code-with-line-numbers">
+    <div
+      className={`assistant-code-block assistant-code-with-line-numbers ${wrapLines ? "assistant-code-wrap-lines" : ""}`}
+    >
       <div className="assistant-code-toolbar">
         <span className="assistant-code-language">{requestedLanguage || "code"}</span>
         <div className="assistant-code-actions">
+          <button
+            type="button"
+            onClick={() => setWrapLines((current) => !current)}
+            aria-label={wrapLines ? "Disable code line wrapping" : "Wrap long code lines"}
+            aria-pressed={wrapLines}
+            title={wrapLines ? "Disable line wrapping" : "Wrap long lines"}
+            className="assistant-code-wrap"
+          >
+            Wrap
+          </button>
           {!isStreaming && (
             <button
               type="button"
@@ -740,6 +850,20 @@ function parseTableRow(line: string): string[] {
     .replace(/\|$/, "")
     .split("|")
     .map((cell) => cell.trim());
+}
+
+function parseTableAlignments(separator: string): Array<"left" | "center" | "right"> {
+  return separator
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split("|")
+    .map((cell) => {
+      const trimmed = cell.trim();
+      const starts = trimmed.startsWith(":");
+      const ends = trimmed.endsWith(":");
+      return starts && ends ? "center" : ends ? "right" : "left";
+    });
 }
 
 function renderMarkdownSpan(span: string): React.ReactNode {

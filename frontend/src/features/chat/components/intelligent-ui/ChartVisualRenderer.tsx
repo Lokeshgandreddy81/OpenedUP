@@ -60,6 +60,7 @@ function PolarChart({ data, doughnut = false }: { data: ChartVisualPayload; doug
   const values = finiteValues(series?.values ?? []).map((value) => Math.max(0, value));
   const labels = data.xAxisLabels ?? values.map((_, index) => `Item ${index + 1}`);
   const total = values.reduce((sum, value) => sum + value, 0);
+  const chartTitle = data.title?.trim() || `${doughnut ? "Doughnut" : "Pie"} chart`;
   const cx = 150;
   const cy = 150;
   const radius = 118;
@@ -82,10 +83,14 @@ function PolarChart({ data, doughnut = false }: { data: ChartVisualPayload; doug
     <div className="flex flex-col items-center gap-5 md:flex-row md:justify-center">
       <svg
         viewBox="0 0 300 300"
-        role="img"
-        aria-label={`${doughnut ? "Doughnut" : "Pie"} chart`}
+        role="group"
+        aria-label={chartTitle}
         className="h-64 w-64 max-w-full overflow-visible"
       >
+        <title>{chartTitle}</title>
+        <desc>
+          {`${series?.label ?? "Values"} distribution across ${values.length} categories. The legend lists each value and its share of the total.`}
+        </desc>
         {slices.map((slice) => (
           <path
             key={slice.index}
@@ -122,7 +127,9 @@ function PolarChart({ data, doughnut = false }: { data: ChartVisualPayload; doug
               className="h-2.5 w-2.5 rounded-sm"
               style={{ backgroundColor: colorFor(undefined, index) }}
             />
-            <span className="max-w-36 truncate">{labels[index]}</span>
+            <span className="max-w-36 truncate" title={labels[index]}>
+              {labels[index]}
+            </span>
             <strong className="ml-auto tabular-nums text-neutral-900">
               {value.toLocaleString()}
             </strong>
@@ -141,7 +148,23 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
   const series = data.series.map((entry) => ({ ...entry, values: finiteValues(entry.values) }));
   const count = Math.max(0, ...series.map((entry) => entry.values.length));
   const labels = data.xAxisLabels ?? Array.from({ length: count }, (_, index) => `${index + 1}`);
+  const xLabelInterval = Math.max(1, Math.ceil(labels.length / 10));
+  const labelCharacterLimit = Math.max(
+    8,
+    Math.min(
+      20,
+      Math.floor((WIDTH - PLOT.left - PLOT.right) / Math.min(labels.length || 1, 10) / 7)
+    )
+  );
+  const chartTitle = data.title?.trim() || `${data.chartType} chart`;
   const values = series.flatMap((entry) => entry.values);
+  const chartDescription = series
+    .map((entry) => {
+      const min = Math.min(...entry.values);
+      const max = Math.max(...entry.values);
+      return `${entry.label}: ${entry.values.length} values, from ${formatAxisValue(min)} to ${formatAxisValue(max)}`;
+    })
+    .join(". ");
   const yScale = makeAxisScale(values);
   const { min: minValue, max: maxValue } = yScale;
   const range = maxValue - minValue || 1;
@@ -176,9 +199,11 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
       <svg
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         role="img"
-        aria-label={`${data.chartType} chart`}
+        aria-label={chartTitle}
         className="h-auto max-h-[390px] w-full overflow-visible"
       >
+        <title>{chartTitle}</title>
+        <desc>{`${data.chartType} chart. ${chartDescription}. Data points can be focused to hear their category and value.`}</desc>
         {yScale.ticks.map((value) => {
           const y = yForValue(value);
           return (
@@ -400,23 +425,29 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
             })
           )}
         {data.chartType !== "scatter" &&
-          labels.map((label, index) => (
-            <text
-              key={`${label}-${index}`}
-              x={xForIndex(index)}
-              y={HEIGHT - 18}
-              textAnchor="middle"
-              className="fill-neutral-600 text-[11px]"
-            >
-              {label.length > 13 ? `${label.slice(0, 12)}…` : label}
-            </text>
-          ))}
+          labels.map((label, index) => {
+            if (index % xLabelInterval !== 0 && index !== labels.length - 1) return null;
+            return (
+              <text
+                key={`${label}-${index}`}
+                x={xForIndex(index)}
+                y={HEIGHT - 18}
+                textAnchor="middle"
+                className="fill-neutral-600 text-[11px]"
+              >
+                <title>{label}</title>
+                {label.length > labelCharacterLimit
+                  ? `${label.slice(0, labelCharacterLimit - 1)}…`
+                  : label}
+              </text>
+            );
+          })}
       </svg>
       {hoveredPoint && (
         <div
-          className="pointer-events-none absolute z-10 -translate-y-[115%] whitespace-nowrap text-[11px] font-semibold text-neutral-900"
+          className="pointer-events-none absolute z-10 max-w-[min(68%,18rem)] -translate-x-1/2 -translate-y-[115%] break-words text-[11px] font-semibold leading-4 text-neutral-900 [text-shadow:0_1px_2px_white,0_1px_4px_white]"
           style={{
-            left: `${Math.min(96, Math.max(12, (hoveredPoint.x / WIDTH) * 100 + 2))}%`,
+            left: `${Math.min(84, Math.max(16, (hoveredPoint.x / WIDTH) * 100))}%`,
             top: `${Math.max(19, (hoveredPoint.y / HEIGHT) * 100)}%`,
           }}
         >
@@ -460,7 +491,7 @@ function RadarChart({ data }: { data: ChartVisualPayload }) {
     <svg
       viewBox="0 0 380 330"
       role="img"
-      aria-label="Radar chart"
+      aria-label={data.title?.trim() || "Radar chart"}
       className="h-auto max-h-[390px] min-h-64 w-full"
     >
       {[0.25, 0.5, 0.75, 1].map((scale) => (
@@ -487,6 +518,7 @@ function RadarChart({ data }: { data: ChartVisualPayload }) {
               textAnchor="middle"
               className="fill-neutral-600 text-[10px]"
             >
+              <title>{label}</title>
               {label.length > 14 ? `${label.slice(0, 13)}…` : label}
             </text>
           </g>
@@ -523,6 +555,14 @@ function RadarChart({ data }: { data: ChartVisualPayload }) {
 export const ChartVisualRenderer: React.FC<ChartVisualRendererProps> = ({ data }) => {
   const chartType = data.chartType;
   const categoryCount = Math.max(0, ...data.series.map((series) => series.values.length));
+  const longestCategoryLabel = Math.max(
+    0,
+    ...(data.xAxisLabels ?? []).map((label) => label.length)
+  );
+  const needsCategoryScroll =
+    chartType !== "scatter" &&
+    (categoryCount > 8 || (categoryCount > 2 && longestCategoryLabel > 12));
+  const chartMinWidth = Math.min(920, Math.max(560, categoryCount * 72));
   return (
     <figure className="chat-visual-column @container my-4">
       <figcaption className="mb-2 px-1">
@@ -540,8 +580,11 @@ export const ChartVisualRenderer: React.FC<ChartVisualRendererProps> = ({ data }
             </div>
           </div>
         ) : (
-          <div className={categoryCount > 8 ? "overflow-x-auto" : "w-full min-w-0"}>
-            <div className={categoryCount > 8 ? "min-w-[640px]" : "w-full min-w-0"}>
+          <div className={needsCategoryScroll ? "overflow-x-auto" : "w-full min-w-0"}>
+            <div
+              className={needsCategoryScroll ? "min-w-[560px]" : "w-full min-w-0"}
+              style={needsCategoryScroll ? { minWidth: `${chartMinWidth}px` } : undefined}
+            >
               <CartesianChart data={data} />
             </div>
           </div>
