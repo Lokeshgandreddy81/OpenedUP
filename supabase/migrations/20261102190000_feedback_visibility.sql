@@ -6,3 +6,6 @@ ALTER TABLE user_feedbacks
 -- Feedback and comments must only be accessed through the backend connection.
 REVOKE ALL ON TABLE user_feedbacks FROM anon, authenticated;
 REVOKE ALL ON TABLE feedback_comments FROM anon, authenticated;
+
+ALTER TABLE user_feedbacks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE feedback_comments ENABLE ROW LEVEL SECURITY;

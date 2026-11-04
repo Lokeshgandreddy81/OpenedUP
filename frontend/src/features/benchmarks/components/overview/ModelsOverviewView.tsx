@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useCallback } from "react";
 import { Minus, Plus } from "lucide-react";
 import { CreatorLogo } from "../ui/CreatorLogo";
 import { getCreatorColor } from "../ui/creatorBranding";
@@ -3276,62 +3276,65 @@ export const ModelsOverviewView: React.FC = () => {
     }
   }, [activeModality]);
 
-  const filterConfig = (config: MetricCardConfig): MetricCardConfig => {
-    if (creatorFilter === "all") return config;
-    const filtered = config.items.filter((item) => item.creator.toLowerCase() === creatorFilter);
-    return {
-      ...config,
-      items: filtered.length > 0 ? filtered : config.items,
-    };
-  };
+  const filterConfig = useCallback(
+    (config: MetricCardConfig): MetricCardConfig => {
+      if (creatorFilter === "all") return config;
+      const filtered = config.items.filter((item) => item.creator.toLowerCase() === creatorFilter);
+      return {
+        ...config,
+        items: filtered.length > 0 ? filtered : config.items,
+      };
+    },
+    [creatorFilter]
+  );
 
   const filteredIntelligence = useMemo(
     () => filterConfig(LANGUAGE_MODELS_DATA.intelligence),
-    [creatorFilter]
+    [filterConfig]
   );
-  const filteredSpeed = useMemo(() => filterConfig(LANGUAGE_MODELS_DATA.speed), [creatorFilter]);
-  const filteredCost = useMemo(() => filterConfig(LANGUAGE_MODELS_DATA.cost), [creatorFilter]);
+  const filteredSpeed = useMemo(() => filterConfig(LANGUAGE_MODELS_DATA.speed), [filterConfig]);
+  const filteredCost = useMemo(() => filterConfig(LANGUAGE_MODELS_DATA.cost), [filterConfig]);
 
   // Image Models
   const filteredTextToImage = useMemo(
     () => filterConfig(IMAGE_MODELS_DATA.textToImage),
-    [creatorFilter]
+    [filterConfig]
   );
   const filteredTextToImageCost = useMemo(
     () => filterConfig(IMAGE_MODELS_DATA.textToImageCost),
-    [creatorFilter]
+    [filterConfig]
   );
   const filteredImageEditing = useMemo(
     () => filterConfig(IMAGE_MODELS_DATA.imageEditing),
-    [creatorFilter]
+    [filterConfig]
   );
 
   // Video Models
   const filteredTextToVideo = useMemo(
     () => filterConfig(VIDEO_MODELS_DATA.textToVideo),
-    [creatorFilter]
+    [filterConfig]
   );
   const filteredImageToVideo = useMemo(
     () => filterConfig(VIDEO_MODELS_DATA.imageToVideo),
-    [creatorFilter]
+    [filterConfig]
   );
   const filteredVideoEditing = useMemo(
     () => filterConfig(VIDEO_MODELS_DATA.videoEditing),
-    [creatorFilter]
+    [filterConfig]
   );
 
   // Speech / Transcribe Models
   const filteredSpeechToText = useMemo(
     () => filterConfig(SPEECH_MODELS_DATA.speechToText),
-    [creatorFilter]
+    [filterConfig]
   );
   const filteredTextToSpeech = useMemo(
     () => filterConfig(SPEECH_MODELS_DATA.textToSpeech),
-    [creatorFilter]
+    [filterConfig]
   );
   const filteredSpeechToSpeech = useMemo(
     () => filterConfig(SPEECH_MODELS_DATA.speechToSpeech),
-    [creatorFilter]
+    [filterConfig]
   );
 
   return (

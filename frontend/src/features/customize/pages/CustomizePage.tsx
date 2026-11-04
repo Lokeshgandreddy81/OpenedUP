@@ -143,8 +143,7 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
   const skillFileInputRef = useRef<HTMLInputElement>(null);
 
   // Plugins synchronization
-  const [pluginsInstalledCount, setPluginsInstalledCount] = useState<number>(0);
-  const [pluginsTotalCount, setPluginsTotalCount] = useState<number>(0);
+  const pluginsInstalledCount = 0;
 
   // Filter menu state
   const [isFilterMenuOpen, setIsFilterMenuOpen] = useState(false);
@@ -800,17 +799,19 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
             {/* Quick status filter strip & live count */}
             <div className="flex flex-wrap items-center justify-between gap-3 pb-2">
               <div className="inline-flex items-center gap-1 bg-neutral-100 p-0.5 rounded-full select-none border-0">
-                {[
-                  { id: "all", label: "All providers" },
-                  { id: "connected", label: "Connected" },
-                  { id: "unconnected", label: "Not connected" },
-                ].map((opt) => {
+                {(
+                  [
+                    { id: "all", label: "All providers" },
+                    { id: "connected", label: "Connected" },
+                    { id: "unconnected", label: "Not connected" },
+                  ] as const
+                ).map((opt) => {
                   const isActive = providerStatusFilter === opt.id;
                   return (
                     <button
                       key={opt.id}
                       type="button"
-                      onClick={() => setProviderStatusFilter(opt.id as any)}
+                      onClick={() => setProviderStatusFilter(opt.id)}
                       className={`px-3 py-1 rounded-full text-[11px] font-medium transition-colors duration-150 cursor-pointer border-0 ${
                         isActive
                           ? "bg-neutral-900 text-white"

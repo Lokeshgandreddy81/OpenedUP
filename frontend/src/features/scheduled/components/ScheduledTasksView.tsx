@@ -282,6 +282,8 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
     isNotificationsDropdownOpen,
     isModelDropdownOpen,
     isEffortDropdownOpen,
+    isIntroOpen,
+    handleCloseIntro,
   ]);
 
   // Focus search input

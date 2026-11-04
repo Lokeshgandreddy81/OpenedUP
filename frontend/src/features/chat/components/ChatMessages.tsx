@@ -103,7 +103,7 @@ interface ChatMessagesProps {
 export const ChatMessages: React.FC<ChatMessagesProps> = ({
   messages,
   isThinking,
-  isResponding,
+  isResponding: _isResponding,
   thinkingElapsedSeconds,
   thinkingLabel = "Thinking",
   imageUploadProgress,
@@ -136,8 +136,8 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
   const latestAssistantMessage = [...messages]
     .reverse()
     .find((message) => message.role === "assistant");
-  const latestStructuredMessage = latestAssistantMessage &&
-    /```|^\s*\|.+\|\s*$/m.test(latestAssistantMessage.content)
+  const latestStructuredMessage =
+    latestAssistantMessage && /```|^\s*\|.+\|\s*$/m.test(latestAssistantMessage.content)
       ? latestAssistantMessage
       : null;
   const isPreviewOpen = Boolean(
@@ -145,7 +145,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
   );
   useEffect(() => {
     if (!latestStructuredMessage) setClosedPreviewId(null);
-  }, [latestStructuredMessage?.id]);
+  }, [latestStructuredMessage]);
   const [savingArtifactId, setSavingArtifactId] = useState<string | null>(null);
   const [savedArtifactIds, setSavedArtifactIds] = useState<Set<string>>(() => new Set());
   const [artifactSaveErrorId, setArtifactSaveErrorId] = useState<string | null>(null);
@@ -163,9 +163,6 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
     .find((message) => message.role === "assistant")?.id;
   const lastUserMessageIdRef = React.useRef(lastUserMessageId);
   const latestMessage = messages[messages.length - 1];
-  const hasStreamingAssistant = messages.some(
-    (message) => message.role === "assistant" && message.isStreaming
-  );
 
   React.useEffect(() => {
     const scrollContainer = scrollContainerRef.current;
@@ -312,9 +309,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
         aria-label="Chat messages"
         className={`absolute inset-y-0 left-0 overflow-y-auto px-5 sm:px-8 lg:px-10 pt-10 pb-8 md:pt-14 select-text flex flex-col justify-start no-native-scrollbar no-scrollbar ${isPreviewOpen ? "w-1/2 border-r border-neutral-200" : "right-0"}`}
       >
-        <div
-          className="w-full max-w-[900px] mx-auto flex flex-col gap-6 pb-10 flex-1"
-        >
+        <div className="w-full max-w-[900px] mx-auto flex flex-col gap-6 pb-10 flex-1">
           {messages.map((message, messageIndex) => {
             const date = conversationDate(message.timestamp);
             const previousDate = conversationDate(messages[messageIndex - 1]?.timestamp);
@@ -553,7 +548,6 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
             const hasCompletedResponse = !message.isStreaming && message.content.trim().length > 0;
             const thinkingDuration = message.thinkingTime?.replace(/^thinking\s*/i, "").trim();
             const isThinkingOnThisResponse = isThinking && message.isStreaming;
-            const isRespondingOnThisResponse = isResponding && isThinkingOnThisResponse;
             const isStopped = message.generationStatus === "stopped";
             const isError = message.generationStatus === "error";
             return (
@@ -791,7 +785,6 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
               </React.Fragment>
             );
           })}
-
         </div>
       </div>
       {latestStructuredMessage && (

@@ -327,7 +327,14 @@ export const ProjectsScreen: React.FC<{
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isCreateModalOpen, isSearchOpen, isSortMenuOpen, cardMenuOpenId]);
+  }, [
+    isCreateModalOpen,
+    isSearchOpen,
+    isSortMenuOpen,
+    cardMenuOpenId,
+    isIntroOpen,
+    handleCloseIntro,
+  ]);
 
   // Focus search input when toggled open
   useEffect(() => {

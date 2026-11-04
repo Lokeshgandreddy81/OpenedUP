@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Check, ChevronDown, ChevronUp, CircleAlert, Copy } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Copy } from "lucide-react";
 import Prism from "prismjs";
 import "../../../app/rendering/registerPrismLanguages";
 
@@ -308,9 +308,7 @@ const AssistantCodeBlock = React.memo(function AssistantCodeBlock({
   };
 
   return (
-    <div
-      className="assistant-code-block assistant-code-with-line-numbers"
-    >
+    <div className="assistant-code-block assistant-code-with-line-numbers">
       <div className="assistant-code-toolbar">
         <span className="assistant-code-language">{requestedLanguage || "code"}</span>
         <div className="assistant-code-actions">
@@ -493,9 +491,9 @@ function parseTableRow(line: string): string[] {
 
 function InlineMarkdown({ text }: { text: string }) {
   const markdownText = text
-    .replace(/ {2,}\n|\\\n/g, "\u0000")
+    .replace(/ {2,}\n|\\\n/g, "@@MD_BR@@")
     .replace(/\n/g, " ")
-    .replace(/\u0000/g, "\n");
+    .replaceAll("@@MD_BR@@", "\n");
   const tokens = markdownText.split(
     /(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|~~[^~]+~~|\[[^\]]+\]\([^)]+\))/g
   );

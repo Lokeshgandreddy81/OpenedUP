@@ -136,7 +136,7 @@ export const BenchmarksView: React.FC<BenchmarksViewProps> = ({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, isModalOpen, isEmbedded, onClose]);
+  }, [isOpen, isModalOpen, isEmbedded, onClose, isIntroOpen, handleCloseIntro]);
 
   // Model selection handler
   const handleSelectModel = (model: AIModelBenchmark) => {

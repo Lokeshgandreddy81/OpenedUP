@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useCallback } from "react";
 import { X } from "lucide-react";
-import { SaraLogoMark } from "../../benchmarks/components/ui/SaraLogoMark";
+import { SaraLogoMark } from "../../benchmarks/publicApi";
 
 export interface WelcomeCinematicModalProps {
   isOpen: boolean;
@@ -1785,17 +1785,15 @@ export const WelcomeCinematicModal: React.FC<WelcomeCinematicModalProps> = ({
 
               <div className="space-y-2.5 sm:space-y-3 text-[13.5px] sm:text-[14px] md:text-[14.5px] text-neutral-300 font-sans leading-[1.72] tracking-[-0.005em]">
                 <p>
-                  Sara began as a small college side project, helping students find useful PDFs and YouTube videos to learn better.
+                  Sara began as a small college side project, helping students find useful PDFs and
+                  YouTube videos to learn better.
                 </p>
                 <p>
-                  As we built it, we started dreaming bigger. What if the best of AI could come together in one place?
+                  As we built it, we started dreaming bigger. What if the best of AI could come
+                  together in one place?
                 </p>
-                <p>
-                  That idea has brought us here. Today, we&rsquo;re proud to introduce Sara 4.
-                </p>
-                <p>
-                  We&rsquo;re just getting started. Thank you for being part of our journey.
-                </p>
+                <p>That idea has brought us here. Today, we&rsquo;re proud to introduce Sara 4.</p>
+                <p>We&rsquo;re just getting started. Thank you for being part of our journey.</p>
               </div>
 
               {/* Sign-off */}
