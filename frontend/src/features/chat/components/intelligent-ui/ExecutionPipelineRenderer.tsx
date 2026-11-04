@@ -77,8 +77,7 @@ export const ExecutionPipelineRenderer: React.FC<ExecutionPipelineRendererProps>
           raw.internal_mechanism ||
           raw.mechanism ||
           raw.howItWorks ||
-          raw.description ||
-          "Internal runtime operation."
+          ""
       );
       const runtimeRealityNote =
         raw.runtimeRealityNote ||
@@ -111,123 +110,118 @@ export const ExecutionPipelineRenderer: React.FC<ExecutionPipelineRendererProps>
   const [selectedStageIndex, setSelectedStageIndex] = useState<number>(0);
   const activeStage: ExecutionPipelineStage | undefined = stages[selectedStageIndex] || stages[0];
 
-  return (
-    <div className="w-full my-3.5 overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-sky-50/40 shadow-[0_8px_28px_rgba(15,23,42,0.06)]">
-      {/* Subtle toolbar */}
-      <div className="flex items-center justify-between min-h-[2.5rem] px-3.5 py-1.5 border-b border-neutral-200 bg-gradient-to-r from-sky-50 via-white to-violet-50">
-        <span className="text-[11px] font-medium text-neutral-700 normal-case tracking-tight">
-          {title ? title.toLowerCase() : "execution pipeline"}
-        </span>
-        <span className="text-[10.5px] font-mono text-neutral-400">{technology}</span>
-      </div>
+  const stageColors = ["#4285F4", "#10A37F", "#7C59F5", "#FF9900", "#EB3568", "#0078D5"];
+  const activeColor = stageColors[selectedStageIndex % stageColors.length];
 
-      <div className="p-3 sm:p-3.5 space-y-3">
-        {/* Stage List Flow Surface */}
-        <div className="rounded-xl border border-slate-100 bg-white p-2 shadow-2xs space-y-1">
-          {stages.map((stage: ExecutionPipelineStage, index: number) => {
+  return (
+    <section className="my-5 w-full py-1" aria-label="Execution pipeline">
+      <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h3 className="text-[16px] font-semibold tracking-[-0.02em] text-neutral-900">
+          {title || "Execution pipeline"}
+        </h3>
+        <span className="text-[13px] font-medium text-neutral-500">{technology}</span>
+      </header>
+
+      <nav className="mt-6 overflow-x-auto pb-1" aria-label="Pipeline stages">
+        <ol className="flex min-w-[680px] items-start">
+          {stages.map((stage, index) => {
             const isSelected = selectedStageIndex === index;
+            const color = stageColors[index % stageColors.length];
+            const nextColor = stageColors[(index + 1) % stageColors.length];
 
             return (
-              <React.Fragment key={stage.id}>
-                {index > 0 && (
-                  <div className="text-center text-[11px] text-neutral-300 select-none py-0.5">
-                    &darr;
-                  </div>
-                )}
-
+              <li key={`${stage.id}-${index}`} className="min-w-0 flex-1">
                 <button
                   type="button"
                   onClick={() => setSelectedStageIndex(index)}
-                  className={`w-full flex items-center justify-between rounded-lg p-2.5 text-left transition-all cursor-pointer border ${
-                    isSelected
-                      ? "bg-neutral-50/80 text-neutral-900 border-neutral-300 font-semibold shadow-2xs"
-                      : "bg-transparent text-neutral-600 border-transparent hover:bg-neutral-50"
-                  }`}
+                  aria-current={isSelected ? "step" : undefined}
+                  aria-label={`Stage ${index + 1}: ${stage.title}${stage.subtitle ? `, ${stage.subtitle}` : ""}`}
+                  className="group w-full cursor-pointer rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-4"
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
+                  <span className="flex items-center pr-3">
+                    <span
+                      className="relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[13px] font-bold text-white transition-transform duration-150 group-hover:scale-105"
+                      style={{
+                        backgroundColor: color,
+                        boxShadow: isSelected ? `0 0 0 4px ${color}22` : "none",
+                      }}
+                    >
+                      {index + 1}
+                    </span>
+                    {index < stages.length - 1 && (
                       <span
-                        className={`flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-mono font-bold shrink-0 ${
-                          isSelected
-                            ? "bg-neutral-900 text-white"
-                            : "bg-neutral-200 text-neutral-600"
-                        }`}
-                      >
-                        {index + 1}
-                      </span>
-                      <span className="text-[11.5px] font-bold text-neutral-900">
-                        {stage.title}
-                      </span>
-                      {stage.subtitle && (
-                        <span className="text-[10.5px] font-mono text-neutral-400">
-                          ({stage.subtitle})
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-0.5 ml-6 text-[10.5px] text-neutral-400 line-clamp-1">
-                      {stage.description}
-                    </p>
-                  </div>
-
-                  <span className="ml-2 font-mono text-[9.5px] uppercase font-semibold text-neutral-400 shrink-0">
-                    step {index + 1}
+                        aria-hidden="true"
+                        className="ml-3 h-[3px] min-w-4 flex-1 rounded-full"
+                        style={{ background: `linear-gradient(90deg, ${color}, ${nextColor})` }}
+                      />
+                    )}
                   </span>
+                  <span
+                    className={`mt-3 block min-h-[2.5rem] line-clamp-2 pr-3 text-[13px] leading-5 transition-colors ${
+                      isSelected ? "font-semibold" : "font-medium text-neutral-600 group-hover:text-neutral-900"
+                    }`}
+                    style={isSelected ? { color } : undefined}
+                  >
+                    {stage.title}
+                  </span>
+                  {stage.subtitle && (
+                    <span className="mt-0.5 block min-h-5 pr-3 text-[12px] leading-5 text-neutral-500">
+                      {stage.subtitle}
+                    </span>
+                  )}
                 </button>
-              </React.Fragment>
+              </li>
             );
           })}
-        </div>
+        </ol>
+      </nav>
 
-        {/* Selected Stage Detail Drawer */}
-        {activeStage && (
-          <div className="rounded-xl border border-slate-100 bg-white p-3 shadow-2xs space-y-2.5">
-            <div className="flex items-center justify-between border-b border-neutral-100 pb-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-900">
-                Stage {selectedStageIndex + 1} &bull; {activeStage.title}
+      {activeStage && (
+        <div className="mt-7 max-w-3xl" aria-live="polite">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <span className="text-[12px] font-semibold uppercase tracking-[0.1em]" style={{ color: activeColor }}>
+              Stage {selectedStageIndex + 1}
+            </span>
+            <h4 className="text-[18px] font-semibold tracking-[-0.025em] text-neutral-900">
+              {activeStage.title}
+            </h4>
+            {activeStage.inputFormat && activeStage.outputFormat && (
+              <span className="text-[12px] font-medium text-neutral-500">
+                {activeStage.inputFormat} <span className="px-1 text-neutral-400">→</span> {activeStage.outputFormat}
               </span>
-              {activeStage.inputFormat && activeStage.outputFormat && (
-                <span className="font-mono text-[10px] text-neutral-400">
-                  {activeStage.inputFormat} &rarr; {activeStage.outputFormat}
-                </span>
-              )}
-            </div>
-
-            <p className="text-[11.5px] text-neutral-600 leading-relaxed">
-              {activeStage.description}
-            </p>
-
-            {/* Internal Mechanism Surface */}
-            <div className="rounded-lg bg-[#f5f5f5] p-2.5">
-              <span className="block text-[10px] font-medium text-neutral-400 uppercase tracking-wider mb-0.5">
-                internal mechanism
-              </span>
-              <span className="block font-mono text-[11px] text-neutral-800 leading-relaxed">
-                {activeStage.internalMechanism}
-              </span>
-            </div>
-
-            {/* Runtime Reality Callout */}
-            {activeStage.runtimeRealityNote && (
-              <div className="rounded-lg bg-amber-50/70 p-2.5 text-[11px] text-amber-900 leading-relaxed">
-                <span className="font-semibold block text-[10px] uppercase tracking-wider text-amber-800 mb-0.5">
-                  runtime distinction
-                </span>
-                <span>{activeStage.runtimeRealityNote}</span>
-              </div>
             )}
           </div>
-        )}
 
-        {/* High-Level Architecture Insight */}
-        {criticalInsight && (
-          <div className="rounded-xl border border-slate-100 bg-white p-3 shadow-2xs text-[11px] text-neutral-600 leading-relaxed">
-            <span className="font-semibold text-neutral-800 block mb-0.5">
-              Architectural Takeaway:
-            </span>
-            <span>{criticalInsight}</span>
-          </div>
-        )}
-      </div>
-    </div>
+          {activeStage.description && (
+            <p className="mt-2 text-[14px] leading-6 text-neutral-700">{activeStage.description}</p>
+          )}
+
+          {activeStage.internalMechanism && (
+            <div className="mt-4">
+              <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-neutral-500">
+                How it works
+              </p>
+              <p className="mt-1 text-[14px] leading-6 text-neutral-700">
+                {activeStage.internalMechanism}
+              </p>
+            </div>
+          )}
+
+          {activeStage.runtimeRealityNote && (
+            <p className="mt-4 text-[13px] leading-6 text-amber-800">
+              <span className="mr-2 font-semibold text-amber-700">Runtime note</span>
+              {activeStage.runtimeRealityNote}
+            </p>
+          )}
+        </div>
+      )}
+
+      {criticalInsight && (
+        <p className="mt-5 max-w-3xl text-[13px] leading-6 text-neutral-600">
+          <span className="font-semibold text-neutral-800">Key insight </span>
+          {criticalInsight}
+        </p>
+      )}
+    </section>
   );
 };
