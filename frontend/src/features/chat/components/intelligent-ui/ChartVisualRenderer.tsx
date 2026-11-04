@@ -7,7 +7,16 @@ interface ChartVisualRendererProps {
 
 // The Benchmarks UI uses saturated creator colors. Keep chart series equally bold
 // so multi-series charts remain easy to tell apart at a glance.
-const PALETTE = ["#4285F4", "#10A37F", "#FF9900", "#7C59F5", "#EB3568", "#0078D5", "#F32E02", "#0089F4"];
+const PALETTE = [
+  "#4285F4",
+  "#10A37F",
+  "#FF9900",
+  "#7C59F5",
+  "#EB3568",
+  "#0078D5",
+  "#F32E02",
+  "#0089F4",
+];
 const WIDTH = 760;
 const HEIGHT = 320;
 const PLOT = { left: 76, right: 24, top: 28, bottom: 54 };
@@ -521,7 +530,7 @@ function RadarChart({ data }: { data: ChartVisualPayload }) {
 export const ChartVisualRenderer: React.FC<ChartVisualRendererProps> = ({ data }) => {
   const chartType = data.chartType;
   return (
-    <figure className="my-4 min-w-0 w-full">
+    <figure className="@container my-4 min-w-0 w-full">
       <figcaption className="mb-2 px-1">
         <h3 className="text-[15px] font-semibold tracking-tight text-neutral-900">
           {data.title || "Chart"}
@@ -531,10 +540,16 @@ export const ChartVisualRenderer: React.FC<ChartVisualRendererProps> = ({ data }
         {chartType === "pie" || chartType === "doughnut" ? (
           <PolarChart data={data} doughnut={chartType === "doughnut"} />
         ) : chartType === "radar" ? (
-          <RadarChart data={data} />
+          <div className="overflow-x-auto">
+            <div className="@max-sm:min-w-[420px]">
+              <RadarChart data={data} />
+            </div>
+          </div>
         ) : (
           <div className="overflow-x-auto">
-            <CartesianChart data={data} />
+            <div className="@max-sm:min-w-[640px]">
+              <CartesianChart data={data} />
+            </div>
           </div>
         )}
       </div>

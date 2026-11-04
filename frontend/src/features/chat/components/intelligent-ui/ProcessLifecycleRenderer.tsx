@@ -6,13 +6,13 @@ interface ProcessLifecycleRendererProps {
 }
 
 const STATE_COLORS: Record<string, string> = {
-  new: "#4285F4",
-  ready: "#B85C00",
-  running: "#10A37F",
-  waiting: "#7C59F5",
-  terminated: "#EB3568",
+  new: "#1D4ED8",
+  ready: "#B45309",
+  running: "#047857",
+  waiting: "#6D28D9",
+  terminated: "#BE185D",
 };
-const EXTRA_COLORS = ["#0078D5", "#F32E02", "#0089F4", "#736CD3"];
+const EXTRA_COLORS = ["#0369A1", "#C2410C", "#4338CA", "#A21CAF"];
 const NODE_WIDTH = 170;
 const NODE_HEIGHT = 70;
 const STATE_POSITIONS: Record<string, { x: number; y: number }> = {
@@ -27,8 +27,17 @@ function normalizeTransitions(value: unknown): LifecycleStateItem["transitionsTo
   if (!Array.isArray(value)) return [];
 
   return value.flatMap((entry) => {
-    const raw = typeof entry === "object" && entry !== null ? (entry as Record<string, unknown>) : null;
-    const target = typeof entry === "string" ? entry : raw?.targetStateId ?? raw?.target_state_id ?? raw?.target ?? raw?.to ?? raw?.stateId ?? raw?.id;
+    const raw =
+      typeof entry === "object" && entry !== null ? (entry as Record<string, unknown>) : null;
+    const target =
+      typeof entry === "string"
+        ? entry
+        : (raw?.targetStateId ??
+          raw?.target_state_id ??
+          raw?.target ??
+          raw?.to ??
+          raw?.stateId ??
+          raw?.id);
     const targetStateId =
       typeof target === "string" || typeof target === "number"
         ? String(target).trim().toLowerCase()
@@ -45,6 +54,12 @@ function normalizeTransitions(value: unknown): LifecycleStateItem["transitionsTo
       },
     ];
   });
+}
+
+function normalizeStateId(value: unknown): string | undefined {
+  if (typeof value !== "string" && typeof value !== "number") return undefined;
+  const normalized = String(value).trim().toLowerCase();
+  return normalized || undefined;
 }
 
 export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> = ({ data }) => {
@@ -164,13 +179,15 @@ export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> =
 
   const activeState = states.find((s) => s.id === selectedStateId) || states[0];
 
-  const transitionEdges = states.flatMap((state) =>
-    (state.transitionsTo ?? []).map((transition) => ({
-      from: state.id,
-      to: transition.targetStateId.toLowerCase(),
-      event: transition.eventLabel,
-    }))
-  );
+  const transitionEdges = states.flatMap((state) => {
+    if (!Array.isArray(state.transitionsTo)) return [];
+    return state.transitionsTo.flatMap((transition) => {
+      if (!transition || typeof transition !== "object") return [];
+      const targetStateId = normalizeStateId(transition.targetStateId);
+      if (!targetStateId) return [];
+      return [{ from: state.id, to: targetStateId, event: transition.eventLabel }];
+    });
+  });
   const hasDefinedTransitions = transitionEdges.length > 0;
   const edges = hasDefinedTransitions
     ? transitionEdges
@@ -182,10 +199,19 @@ export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> =
         { from: "running", to: "ready", event: "Preempted" },
         { from: "running", to: "terminated", event: "Exit" },
       ];
+  const transitionsByState = new Map<string, typeof transitionEdges>();
+  edges.forEach((edge) => {
+    const transitions = transitionsByState.get(edge.from) ?? [];
+    transitions.push(edge);
+    transitionsByState.set(edge.from, transitions);
+  });
   const positions = new Map(
     states.map((state, index) => [
       state.id,
-      STATE_POSITIONS[state.id] ?? { x: 105 + (index % 4) * 225, y: 220 + Math.floor(index / 4) * 110 },
+      STATE_POSITIONS[state.id] ?? {
+        x: 105 + (index % 4) * 225,
+        y: 220 + Math.floor(index / 4) * 110,
+      },
     ])
   );
   const getStateColor = (id: string) => {
@@ -194,7 +220,7 @@ export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> =
   };
 
   return (
-    <section className="my-6 w-full py-1" aria-label="Process lifecycle">
+    <section className="@container my-6 w-full py-1" aria-label="Process lifecycle">
       <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h3 className="text-[16px] font-semibold tracking-[-0.02em] text-neutral-900">
           {title || "Process lifecycle"}
@@ -204,7 +230,10 @@ export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> =
         </span>
       </header>
 
-      <div className="mt-5 overflow-x-auto pb-2" aria-label="Interactive process state diagram">
+      <div
+        className="@max-sm:hidden mt-5 overflow-x-auto pb-2"
+        aria-label="Interactive process state diagram"
+      >
         <svg
           viewBox="0 0 900 270"
           role="group"
@@ -212,7 +241,15 @@ export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> =
           className="h-auto w-full min-w-[720px] overflow-visible"
         >
           <defs>
-            <marker id={markerId} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+            <marker
+              id={markerId}
+              viewBox="0 0 10 10"
+              refX="8"
+              refY="5"
+              markerWidth="8"
+              markerHeight="8"
+              orient="auto-start-reverse"
+            >
               <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748B" />
             </marker>
           </defs>
@@ -248,12 +285,34 @@ export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> =
           })}
 
           {edges.some((edge) => edge.from === "running" && edge.to === "ready") && (
-            <text x="447" y="19" textAnchor="middle" fill="#475569" stroke="white" strokeWidth="5" paintOrder="stroke" fontSize="11" fontWeight="700" letterSpacing="0.7">
+            <text
+              x="447"
+              y="19"
+              textAnchor="middle"
+              fill="#475569"
+              stroke="white"
+              strokeWidth="5"
+              paintOrder="stroke"
+              fontSize="11"
+              fontWeight="700"
+              letterSpacing="0.7"
+            >
               PREEMPTION
             </text>
           )}
           {edges.some((edge) => edge.from === "waiting" && edge.to === "ready") && (
-            <text x="429" y="258" textAnchor="middle" fill="#475569" stroke="white" strokeWidth="5" paintOrder="stroke" fontSize="11" fontWeight="700" letterSpacing="0.7">
+            <text
+              x="429"
+              y="258"
+              textAnchor="middle"
+              fill="#475569"
+              stroke="white"
+              strokeWidth="5"
+              paintOrder="stroke"
+              fontSize="11"
+              fontWeight="700"
+              letterSpacing="0.7"
+            >
               I/O COMPLETE
             </text>
           )}
@@ -303,7 +362,7 @@ export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> =
                 />
                 <text
                   x={position.x}
-                  y={position.y - 4}
+                  y={position.y - 8}
                   textAnchor="middle"
                   fill={textColor}
                   fontSize="14.5"
@@ -313,16 +372,92 @@ export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> =
                 >
                   {state.name.length > 21 ? `${state.name.slice(0, 19)}…` : state.name}
                 </text>
+                <text
+                  x={position.x}
+                  y={position.y + 17}
+                  textAnchor="middle"
+                  fill={textColor}
+                  fillOpacity="0.88"
+                  fontSize="10.5"
+                  fontWeight="500"
+                  pointerEvents="none"
+                >
+                  {state.shortDesc.length > 25
+                    ? `${state.shortDesc.slice(0, 23)}…`
+                    : state.shortDesc}
+                </text>
               </g>
             );
           })}
         </svg>
       </div>
 
+      <ol className="@sm:hidden mt-5 space-y-4" aria-label="Process states and transitions">
+        {states.map((state, index) => {
+          const color = getStateColor(state.id);
+          const isSelected = state.id === selectedStateId;
+          const outgoing = transitionsByState.get(state.id) ?? [];
+          return (
+            <li key={`compact-${state.id}`}>
+              <button
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => setSelectedStateId(state.id)}
+                className="flex w-full items-start gap-3 py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2"
+              >
+                <span
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
+                  style={{ backgroundColor: color }}
+                >
+                  {index + 1}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span
+                    className={`block text-sm leading-5 ${isSelected ? "font-semibold" : "font-medium text-slate-700"}`}
+                    style={isSelected ? { color } : undefined}
+                  >
+                    {state.name}
+                  </span>
+                  <span className="block text-xs leading-5 text-slate-500">{state.shortDesc}</span>
+                </span>
+              </button>
+              {outgoing.length > 0 && (
+                <ul className="ml-11 mt-1 space-y-1">
+                  {outgoing.map((transition, transitionIndex) => {
+                    const targetState = states.find((item) => item.id === transition.to);
+                    return (
+                      <li
+                        key={`${transition.to}-${transitionIndex}`}
+                        className="flex flex-wrap items-baseline gap-x-1.5 text-xs leading-5 text-slate-600"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="font-semibold"
+                          style={{ color: getStateColor(transition.to) }}
+                        >
+                          →
+                        </span>
+                        <span className="font-semibold text-slate-700">
+                          {targetState?.name ?? transition.to}
+                        </span>
+                        {transition.event && <span>{transition.event}</span>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+
       {activeState && (
         <div className="mt-2 max-w-3xl" aria-live="polite">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="text-[12px] font-semibold uppercase tracking-[0.1em]" style={{ color: getStateColor(activeState.id) }}>
+            <span
+              className="text-[12px] font-semibold uppercase tracking-[0.1em]"
+              style={{ color: getStateColor(activeState.id) }}
+            >
               State details
             </span>
             <h4 className="text-[18px] font-semibold tracking-[-0.025em] text-neutral-900">
@@ -338,33 +473,57 @@ export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> =
             <div className="mt-4 grid gap-x-8 gap-y-4 sm:grid-cols-2">
               {activeState.pcbContext && (
                 <div>
-                  <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-neutral-500">PCB context</p>
-                  <p className="mt-1 text-[13px] leading-5 text-neutral-700">{activeState.pcbContext}</p>
+                  <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-neutral-500">
+                    PCB context
+                  </p>
+                  <p className="mt-1 text-[13px] leading-5 text-neutral-700">
+                    {activeState.pcbContext}
+                  </p>
                 </div>
               )}
               {activeState.activeHardware && (
                 <div>
-                  <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-neutral-500">Active subsystem</p>
-                  <p className="mt-1 text-[13px] leading-5 text-neutral-700">{activeState.activeHardware}</p>
+                  <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-neutral-500">
+                    Active subsystem
+                  </p>
+                  <p className="mt-1 text-[13px] leading-5 text-neutral-700">
+                    {activeState.activeHardware}
+                  </p>
                 </div>
               )}
             </div>
           )}
 
           {activeState.transitionsTo?.length > 0 && (
-            <div className="mt-4">
-              <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-neutral-500">Next transitions</p>
+            <div className="hidden @sm:block mt-4">
+              <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-neutral-500">
+                Next transitions
+              </p>
               <ul className="mt-2 grid gap-x-8 gap-y-2 sm:grid-cols-2">
-                {activeState.transitionsTo.map((transition, index) => {
-                  const targetId = transition.targetStateId.toLowerCase();
+                {activeState.transitionsTo.flatMap((transition, index) => {
+                  const targetId = normalizeStateId(transition?.targetStateId);
+                  if (!targetId) return [];
                   const targetState = states.find((state) => state.id === targetId);
-                  return (
-                    <li key={`${targetId}-${index}`} className="flex items-baseline gap-2 text-[13px] leading-5">
-                      <span aria-hidden="true" className="font-semibold" style={{ color: getStateColor(targetId) }}>→</span>
-                      <span className="font-semibold text-neutral-800">{targetState?.name ?? transition.targetStateId}</span>
-                      {transition.eventLabel && <span className="text-neutral-600">{transition.eventLabel}</span>}
-                    </li>
-                  );
+                  return [
+                    <li
+                      key={`${targetId}-${index}`}
+                      className="flex items-baseline gap-2 text-[13px] leading-5"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="font-semibold"
+                        style={{ color: getStateColor(targetId) }}
+                      >
+                        →
+                      </span>
+                      <span className="font-semibold text-neutral-800">
+                        {targetState?.name ?? transition.targetStateId}
+                      </span>
+                      {transition.eventLabel && (
+                        <span className="text-neutral-600">{transition.eventLabel}</span>
+                      )}
+                    </li>,
+                  ];
                 })}
               </ul>
             </div>

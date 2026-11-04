@@ -20,18 +20,18 @@ mermaid.initialize({
     fontSize: "13px",
     primaryColor: "#f8fafc",
     primaryTextColor: "#0f172a",
-    primaryBorderColor: "#cbd5e1",
+    primaryBorderColor: "transparent",
     lineColor: "#64748b",
     secondaryColor: "#f1f5f9",
     tertiaryColor: "#ffffff",
     mainBkg: "transparent",
-    nodeBorder: "#cbd5e1",
+    nodeBorder: "transparent",
     nodeTextColor: "#0f172a",
     clusterBkg: "transparent",
     clusterBorder: "#e2e8f0",
     edgeLabelBackground: "transparent",
     actorBkg: "#f8fafc",
-    actorBorder: "#cbd5e1",
+    actorBorder: "transparent",
     actorTextColor: "#0f172a",
     signalColor: "#64748b",
     signalTextColor: "#0f172a",
@@ -41,8 +41,9 @@ mermaid.initialize({
     .node rect, .node circle, .node ellipse, .node polygon, .node path {
       rx: 8px !important;
       ry: 8px !important;
-      stroke-width: 1.5px !important;
-      filter: drop-shadow(0 1px 2px rgba(15, 23, 42, 0.05)) !important;
+      stroke: transparent !important;
+      stroke-width: 0 !important;
+      filter: none !important;
     }
     .node .label {
       font-family: ui-sans-serif, system-ui, -apple-system, sans-serif !important;
@@ -158,36 +159,36 @@ function classifyNode(id: string, label: string): { fill: string; stroke: string
     /client|web|mobile|frontend|browser|user|ui|app\b|device|viewer/i.test(combined) &&
     !/service|backend|api|server|cluster/i.test(combined)
   ) {
-    return { fill: "#4285F4", stroke: "#245EC7", text: "#FFFFFF" };
+    return { fill: "#1D4ED8", stroke: "transparent", text: "#FFFFFF" };
   }
   // 2. Gateway / Edge / Ingress / Proxy (Slate Neutral)
   if (/gateway|proxy|ingress|router|edge|nginx|loadbalancer|envoy|traefik/i.test(combined)) {
-    return { fill: "#64748B", stroke: "#475569", text: "#FFFFFF" };
+    return { fill: "#475569", stroke: "transparent", text: "#FFFFFF" };
   }
   // 3. Auth / Security / Identity / Permissions (Deep Purple / Violet)
   if (/auth|identity|jwt|oauth|security|login|session|permission|iam|rbac/i.test(combined)) {
-    return { fill: "#7C59F5", stroke: "#5B3CC4", text: "#FFFFFF" };
+    return { fill: "#6D28D9", stroke: "transparent", text: "#FFFFFF" };
   }
   // 4. In-Memory Cache (OpenAI Emerald Mint)
   if (/cache|redis|memcache|in-memory|hazelcast/i.test(combined)) {
-    return { fill: "#10A37F", stroke: "#087A60", text: "#FFFFFF" };
+    return { fill: "#047857", stroke: "transparent", text: "#FFFFFF" };
   }
   // 5. Database / Persistence / Storage (Warm Amber Gold)
   if (
     /db|database|postgres|mysql|mongo|sql|primary|replica|storage|sqlite|s3|blob/i.test(combined)
   ) {
-    return { fill: "#FF9900", stroke: "#D7831E", text: "#3D2A0A" };
+    return { fill: "#B45309", stroke: "transparent", text: "#FFFFFF" };
   }
   // 6. Queue / Streaming / Broker / Events (Warm Peach Orange)
   if (/queue|kafka|rabbit|sqs|event|pubsub|stream|broker|topic/i.test(combined)) {
-    return { fill: "#F32E02", stroke: "#C62608", text: "#FFFFFF" };
+    return { fill: "#C2410C", stroke: "transparent", text: "#FFFFFF" };
   }
   // 7. Core Services / Backend / API / Microservice (Deep Indigo)
   if (/service|backend|core|worker|engine|api|server|microservice|appservice/i.test(combined)) {
-    return { fill: "#2243E6", stroke: "#1934B8", text: "#FFFFFF" };
+    return { fill: "#1D4ED8", stroke: "transparent", text: "#FFFFFF" };
   }
   // Default clean slate
-  return { fill: "#64748B", stroke: "#475569", text: "#FFFFFF" };
+  return { fill: "#475569", stroke: "transparent", text: "#FFFFFF" };
 }
 
 function beautifyMermaidChart(rawChart: string): string {
@@ -359,16 +360,18 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
   }
 
   return (
-    <figure className="my-3.5 w-full min-w-0">
+    <figure className="@container my-3.5 w-full min-w-0">
       {title && (
         <figcaption className="mb-2 text-[15px] font-semibold tracking-tight text-neutral-900">
           {title}
         </figcaption>
       )}
-      <div
-        className="flex min-h-[160px] w-full items-center justify-center overflow-x-auto"
-        dangerouslySetInnerHTML={{ __html: svgHtml }}
-      />
+      <div className="w-full overflow-x-auto">
+        <div
+          className="@max-sm:min-w-[640px] flex min-h-[160px] w-full items-center justify-center"
+          dangerouslySetInnerHTML={{ __html: svgHtml }}
+        />
+      </div>
     </figure>
   );
 };

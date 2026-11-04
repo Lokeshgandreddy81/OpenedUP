@@ -172,169 +172,150 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
   const isFound = currentStep?.action === "found" || currentStepIndex === effectiveSteps.length - 1;
 
   return (
-    <div className="w-full my-3.5 overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-sky-50/40 shadow-[0_8px_28px_rgba(15,23,42,0.06)]">
-      {/* Subtle toolbar */}
-      <div className="flex items-center justify-between min-h-[2.5rem] px-3.5 py-1.5 border-b border-neutral-200 bg-gradient-to-r from-sky-50 via-white to-violet-50">
-        <span className="text-[11px] font-medium text-neutral-700 normal-case tracking-tight">
-          {title ? title.toLowerCase() : "array visualization"}
-        </span>
+    <section className="my-5 w-full space-y-5 text-slate-800">
+      <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h3 className="text-sm font-semibold tracking-tight text-slate-900">
+          {typeof title === "string" && title.trim() ? title : "Array visualization"}
+        </h3>
         {target !== undefined && (
-          <span className="text-[10.5px] font-mono text-neutral-500 bg-neutral-200/50 px-2 py-0.5 rounded">
-            target: {target}
+          <span className="text-xs font-semibold text-violet-700">Target: {String(target)}</span>
+        )}
+      </header>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={handlePrev}
+            disabled={currentStepIndex === 0}
+            aria-label="Previous step"
+            className="rounded-md p-1 text-slate-500 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-30 cursor-pointer border-0"
+          >
+            <ChevronLeft size={15} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsPlaying(!isPlaying)}
+            aria-label={isPlaying ? "Pause" : "Play"}
+            className="flex items-center gap-1 rounded-md bg-violet-700 hover:bg-violet-800 text-white px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer border-0"
+          >
+            {isPlaying ? <Pause size={11} /> : <Play size={11} />}
+            <span>{isPlaying ? "pause" : "auto-play"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleNext}
+            disabled={currentStepIndex >= effectiveSteps.length - 1}
+            aria-label="Next step"
+            className="rounded-md p-1 text-slate-500 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-30 cursor-pointer border-0"
+          >
+            <ChevronRight size={15} />
+          </button>
+          <button
+            type="button"
+            onClick={handleReset}
+            aria-label="Reset"
+            title="Reset"
+            className="rounded-md p-1 text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer border-0"
+          >
+            <RotateCcw size={12} />
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-medium text-slate-500">
+            step{" "}
+            <span className="font-mono text-slate-900 font-semibold tabular-nums">
+              {currentStepIndex + 1}
+            </span>{" "}
+            of{" "}
+            <span className="font-mono text-slate-700 tabular-nums">{effectiveSteps.length}</span>
           </span>
-        )}
-      </div>
-
-      <div className="p-3 sm:p-3.5 space-y-3">
-        {/* Step Controller Surface */}
-        <div className="flex items-center justify-between rounded-xl border border-slate-100 bg-white p-2 shadow-2xs">
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={handlePrev}
-              disabled={currentStepIndex === 0}
-              aria-label="Previous step"
-              className="rounded-md p-1 text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 disabled:opacity-30 cursor-pointer border-0"
-            >
-              <ChevronLeft size={15} />
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsPlaying(!isPlaying)}
-              aria-label={isPlaying ? "Pause" : "Play"}
-              className="flex items-center gap-1 rounded-md bg-neutral-100 hover:bg-neutral-200 text-neutral-800 px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer border-0"
-            >
-              {isPlaying ? <Pause size={11} /> : <Play size={11} />}
-              <span>{isPlaying ? "pause" : "auto-play"}</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleNext}
-              disabled={currentStepIndex >= effectiveSteps.length - 1}
-              aria-label="Next step"
-              className="rounded-md p-1 text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 disabled:opacity-30 cursor-pointer border-0"
-            >
-              <ChevronRight size={15} />
-            </button>
-            <button
-              type="button"
-              onClick={handleReset}
-              aria-label="Reset"
-              title="Reset"
-              className="rounded-md p-1 text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 cursor-pointer border-0"
-            >
-              <RotateCcw size={12} />
-            </button>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-[10.5px] font-medium text-neutral-400">
-              step{" "}
-              <span className="font-mono text-neutral-700 font-semibold">
-                {currentStepIndex + 1}
-              </span>{" "}
-              of <span className="font-mono text-neutral-500">{effectiveSteps.length}</span>
-            </span>
-            <div className="h-1.5 w-16 overflow-hidden rounded-full bg-neutral-100">
-              <div
-                className="h-full bg-neutral-400 transition-all duration-200"
-                style={{
-                  width: `${((currentStepIndex + 1) / Math.max(1, effectiveSteps.length)) * 100}%`,
-                }}
-              />
-            </div>
+          <div className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-100">
+            <div
+              className="h-full bg-violet-600 transition-all duration-200"
+              style={{
+                width: `${((currentStepIndex + 1) / Math.max(1, effectiveSteps.length)) * 100}%`,
+              }}
+            />
           </div>
         </div>
+      </div>
 
-        {/* Array Grid Surface */}
-        <div className="rounded-xl border border-slate-100 bg-white p-3.5 shadow-2xs overflow-x-auto">
-          <div className="inline-flex min-w-full items-center justify-center gap-1.5 px-1 py-1">
-            {array.map((val, idx) => {
-              const isLow = idx === low;
-              const isHigh = idx === high;
-              const isMid = idx === mid;
-              const isTargetMatch = idx === mid && String(val) === String(target) && isFound;
-              const isInActiveRange = idx >= low && idx <= high;
+      <div className="w-full pb-1">
+        <div className="flex w-full flex-wrap items-start justify-center gap-x-2 gap-y-4 px-1 py-1">
+          {array.map((val, idx) => {
+            const isLow = idx === low;
+            const isHigh = idx === high;
+            const isMid = idx === mid;
+            const isTargetMatch = idx === mid && String(val) === String(target) && isFound;
+            const isInActiveRange = idx >= low && idx <= high;
 
-              return (
-                <div key={idx} className="flex flex-col items-center">
-                  {/* Minimal Pointer Badges matching Benchmark theme */}
-                  <div className="h-5 flex items-center justify-center gap-1 select-none mb-1">
-                    {isLow && (
-                      <span className="rounded bg-sky-50 border border-sky-200/70 px-1 py-0.2 text-[9px] font-mono font-bold text-sky-700">
-                        L
-                      </span>
-                    )}
-                    {isMid && (
-                      <span className="rounded bg-purple-50 border border-purple-200/70 px-1 py-0.2 text-[9px] font-mono font-bold text-purple-700">
-                        M
-                      </span>
-                    )}
-                    {isHigh && (
-                      <span className="rounded bg-amber-50 border border-amber-200/70 px-1 py-0.2 text-[9px] font-mono font-bold text-amber-800">
-                        H
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Array Cell */}
-                  <div
-                    className={`flex h-11 w-10 sm:w-11 items-center justify-center rounded-lg font-mono text-[13px] font-medium transition-all duration-150 ${
-                      isTargetMatch
-                        ? "bg-[#10A37F] text-white font-bold shadow-xs scale-105 ring-2 ring-emerald-300"
-                        : isMid
-                          ? "bg-purple-50 text-purple-900 border border-purple-200/80 ring-1 ring-purple-200 font-semibold"
-                          : isInActiveRange
-                            ? "bg-neutral-50 text-neutral-800 border border-neutral-200/70 font-medium"
-                            : "bg-neutral-50/40 text-neutral-300 border border-neutral-100 opacity-35"
-                    }`}
-                  >
-                    {val}
-                  </div>
-
-                  {/* Index */}
-                  <span className="mt-1 font-mono text-[9.5px] text-neutral-400 select-none">
-                    {idx}
-                  </span>
+            return (
+              <div key={idx} className="flex flex-col items-center">
+                {/* Minimal Pointer Badges matching Benchmark theme */}
+                <div className="h-5 flex items-center justify-center gap-1 select-none mb-1">
+                  {isLow && <span className="text-[10px] font-mono font-bold text-sky-700">L</span>}
+                  {isMid && (
+                    <span className="text-[10px] font-mono font-bold text-violet-700">M</span>
+                  )}
+                  {isHigh && (
+                    <span className="text-[10px] font-mono font-bold text-amber-700">H</span>
+                  )}
                 </div>
-              );
-            })}
-          </div>
+
+                {/* Array Cell */}
+                <div
+                  className={`flex h-12 w-11 sm:w-12 items-center justify-center rounded-lg font-mono text-sm font-semibold tabular-nums transition-all duration-150 ${
+                    isTargetMatch
+                      ? "bg-emerald-600 text-white scale-105"
+                      : isMid
+                        ? "bg-violet-700 text-white"
+                        : isInActiveRange
+                          ? "bg-slate-100 text-slate-800"
+                          : "text-slate-300"
+                  }`}
+                >
+                  {val}
+                </div>
+
+                {/* Index */}
+                <span className="mt-1 font-mono text-[10px] text-slate-400 select-none tabular-nums">
+                  {idx}
+                </span>
+              </div>
+            );
+          })}
         </div>
-
-        {/* Step Explanation Surface */}
-        {currentStep && (
-          <div className="rounded-xl border border-slate-100 bg-white p-3 shadow-2xs text-xs text-neutral-700">
-            <div className="flex items-center gap-2 mb-1">
-              <span className="text-[11px] font-semibold text-neutral-900">
-                Step {currentStep.step}:
-              </span>
-              <span className="text-[10.5px] font-mono text-neutral-400">
-                range [{low}..{high}] &bull; mid [{mid !== undefined ? mid : "N/A"}] ={" "}
-                {mid !== undefined ? array[mid] : "N/A"}
-              </span>
-            </div>
-            <p className="text-[11.5px] text-neutral-600 leading-relaxed">
-              {currentStep.explanation}
-            </p>
-          </div>
-        )}
-
-        {/* Success Banner */}
-        {isFound && effectiveResult && (
-          <div className="flex items-center justify-between rounded-xl bg-emerald-50 p-2.5 text-[11.5px] text-emerald-900 shadow-2xs">
-            <span>
-              Target <strong>{target}</strong>{" "}
-              {effectiveResult.found ? "found" : "search concluded"} at index{" "}
-              <strong>[{effectiveResult.index}]</strong> in{" "}
-              <strong>{effectiveResult.totalComparisons}</strong> comparisons
-            </span>
-            <span className="font-mono text-[10.5px] text-emerald-700">
-              {effectiveResult.timeComplexity}
-            </span>
-          </div>
-        )}
       </div>
-    </div>
+
+      {/* Step Explanation Surface */}
+      {currentStep && (
+        <div className="text-sm text-slate-700">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1.5">
+            <span className="text-xs font-semibold text-slate-900">Step {currentStep.step}:</span>
+            <span className="text-xs font-mono text-slate-500 tabular-nums">
+              range [{low}..{high}] &bull; mid [{mid !== undefined ? mid : "N/A"}] ={" "}
+              {mid !== undefined ? array[mid] : "N/A"}
+            </span>
+          </div>
+          <p className="text-sm text-slate-700 leading-relaxed">{currentStep.explanation}</p>
+        </div>
+      )}
+
+      {/* Success Banner */}
+      {isFound && effectiveResult && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-emerald-800">
+          <span>
+            Target <strong>{target}</strong> {effectiveResult.found ? "found" : "search concluded"}{" "}
+            at index <strong>[{effectiveResult.index}]</strong> in{" "}
+            <strong>{effectiveResult.totalComparisons}</strong> comparisons
+          </span>
+          <span className="font-mono text-xs font-semibold text-emerald-700">
+            {effectiveResult.timeComplexity}
+          </span>
+        </div>
+      )}
+    </section>
   );
 };

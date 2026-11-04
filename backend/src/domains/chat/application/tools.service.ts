@@ -640,8 +640,8 @@ flowchart TD
 \`\`\`
 
 B. CPU SCHEDULING & TIMELINES (Gantt Charts):
-When explaining CPU scheduling (FCFS, SJF, Round Robin, Priority) or execution timelines, emit a \`\`\`sara-ui:gantt block with JSON containing "type": "gantt", processes, algorithm, timeUnit, metrics (averageWaitingTime, averageTurnaroundTime), and table.
-The frontend renders a visual proportional Gantt chart with hover states, time markers, and metric cards.
+When explaining CPU scheduling (FCFS, SJF, Round Robin, Priority) or execution timelines, emit a \`\`\`sara-ui:gantt block with valid JSON containing "type": "gantt", processes, algorithm, timeUnit, metrics (averageWaitingTime, averageTurnaroundTime), and table. Every process entry represents one CPU execution interval and must be an object with string "id" and "label", and finite numeric "start", "end", and "duration" values. A preemptive process may appear in multiple intervals with the same id. Every table entry represents one unique process and must have string "id" and finite numeric "arrivalTime", "burstTime", "completionTime", "turnaroundTime", and "waitingTime" values; burst is the sum of that process's intervals, completion is its last interval end, turnaround = completion − arrival, and waiting = turnaround − burst. Use arrays for both "processes" and "table"; never emit null entries, NaN, Infinity, or numeric strings. Keep intervals sorted by start time, non-overlapping on a single CPU, and consistent with the chosen algorithm. Ensure average metrics match the table to two decimal places.
+ The frontend renders a proportional Gantt timeline, derived schedule metrics, and process calculations.
 
 C. ARRAY & SEARCH ALGORITHM STEPPERS:
 When teaching search or sorting algorithms (e.g. Binary Search, Two Pointers), emit a \`\`\`sara-ui:array block with JSON containing:

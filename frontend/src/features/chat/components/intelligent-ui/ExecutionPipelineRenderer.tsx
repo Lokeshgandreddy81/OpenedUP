@@ -73,11 +73,7 @@ export const ExecutionPipelineRenderer: React.FC<ExecutionPipelineRendererProps>
           ? String(raw.outputFormat || raw.output_format || raw.output)
           : undefined;
       const internalMechanism = String(
-        raw.internalMechanism ||
-          raw.internal_mechanism ||
-          raw.mechanism ||
-          raw.howItWorks ||
-          ""
+        raw.internalMechanism || raw.internal_mechanism || raw.mechanism || raw.howItWorks || ""
       );
       const runtimeRealityNote =
         raw.runtimeRealityNote ||
@@ -110,20 +106,20 @@ export const ExecutionPipelineRenderer: React.FC<ExecutionPipelineRendererProps>
   const [selectedStageIndex, setSelectedStageIndex] = useState<number>(0);
   const activeStage: ExecutionPipelineStage | undefined = stages[selectedStageIndex] || stages[0];
 
-  const stageColors = ["#4285F4", "#10A37F", "#7C59F5", "#FF9900", "#EB3568", "#0078D5"];
+  const stageColors = ["#1D4ED8", "#047857", "#6D28D9", "#B45309", "#BE185D", "#0369A1"];
   const activeColor = stageColors[selectedStageIndex % stageColors.length];
 
   return (
-    <section className="my-5 w-full py-1" aria-label="Execution pipeline">
-      <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+    <section className="@container my-5 w-full py-1" aria-label="Execution pipeline">
+      <header className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <h3 className="text-[16px] font-semibold tracking-[-0.02em] text-neutral-900">
           {title || "Execution pipeline"}
         </h3>
         <span className="text-[13px] font-medium text-neutral-500">{technology}</span>
       </header>
 
-      <nav className="mt-6 overflow-x-auto pb-1" aria-label="Pipeline stages">
-        <ol className="flex min-w-[680px] items-start">
+      <nav className="@max-sm:hidden mt-6 overflow-x-auto pb-1" aria-label="Pipeline stages">
+        <ol className="flex min-w-[600px] max-w-[780px] items-start">
           {stages.map((stage, index) => {
             const isSelected = selectedStageIndex === index;
             const color = stageColors[index % stageColors.length];
@@ -158,7 +154,9 @@ export const ExecutionPipelineRenderer: React.FC<ExecutionPipelineRendererProps>
                   </span>
                   <span
                     className={`mt-3 block min-h-[2.5rem] line-clamp-2 pr-3 text-[13px] leading-5 transition-colors ${
-                      isSelected ? "font-semibold" : "font-medium text-neutral-600 group-hover:text-neutral-900"
+                      isSelected
+                        ? "font-semibold"
+                        : "font-medium text-neutral-600 group-hover:text-neutral-900"
                     }`}
                     style={isSelected ? { color } : undefined}
                   >
@@ -176,10 +174,60 @@ export const ExecutionPipelineRenderer: React.FC<ExecutionPipelineRendererProps>
         </ol>
       </nav>
 
+      <nav className="@sm:hidden mt-5" aria-label="Pipeline stages">
+        <ol className="space-y-1">
+          {stages.map((stage, index) => {
+            const isSelected = selectedStageIndex === index;
+            const color = stageColors[index % stageColors.length];
+            return (
+              <li key={`compact-${stage.id}-${index}`}>
+                <button
+                  type="button"
+                  onClick={() => setSelectedStageIndex(index)}
+                  aria-current={isSelected ? "step" : undefined}
+                  aria-label={`Stage ${index + 1}: ${stage.title}${stage.subtitle ? `, ${stage.subtitle}` : ""}`}
+                  className="flex w-full items-center gap-3 py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-4"
+                >
+                  <span
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
+                    style={{ backgroundColor: color }}
+                  >
+                    {index + 1}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span
+                      className={`block truncate text-sm leading-5 ${isSelected ? "font-semibold" : "font-medium text-slate-600"}`}
+                      style={isSelected ? { color } : undefined}
+                    >
+                      {stage.title}
+                    </span>
+                    {stage.subtitle && (
+                      <span className="block truncate text-xs leading-4 text-slate-500">
+                        {stage.subtitle}
+                      </span>
+                    )}
+                  </span>
+                </button>
+                {index < stages.length - 1 && (
+                  <div
+                    aria-hidden="true"
+                    className="ml-[15px] h-3 w-[3px] rounded-full"
+                    style={{ backgroundColor: color }}
+                  />
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
+
       {activeStage && (
         <div className="mt-7 max-w-3xl" aria-live="polite">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="text-[12px] font-semibold uppercase tracking-[0.1em]" style={{ color: activeColor }}>
+            <span
+              className="text-[12px] font-semibold uppercase tracking-[0.1em]"
+              style={{ color: activeColor }}
+            >
               Stage {selectedStageIndex + 1}
             </span>
             <h4 className="text-[18px] font-semibold tracking-[-0.025em] text-neutral-900">
@@ -187,7 +235,8 @@ export const ExecutionPipelineRenderer: React.FC<ExecutionPipelineRendererProps>
             </h4>
             {activeStage.inputFormat && activeStage.outputFormat && (
               <span className="text-[12px] font-medium text-neutral-500">
-                {activeStage.inputFormat} <span className="px-1 text-neutral-400">→</span> {activeStage.outputFormat}
+                {activeStage.inputFormat} <span className="px-1 text-neutral-400">→</span>{" "}
+                {activeStage.outputFormat}
               </span>
             )}
           </div>

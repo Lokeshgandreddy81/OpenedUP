@@ -9,6 +9,14 @@ interface EducationalTableRendererProps {
   data: ComparisonTablePayload;
 }
 
+const COLUMN_ACCENTS = [
+  "text-sky-700",
+  "text-emerald-700",
+  "text-amber-700",
+  "text-violet-700",
+  "text-rose-700",
+];
+
 function renderTableCell(value: string): React.ReactNode {
   if (!value) return "—";
   if (/<br\s*\/?>/i.test(value)) {
@@ -76,75 +84,64 @@ export const EducationalTableRenderer: React.FC<EducationalTableRendererProps> =
   }, [rawRows, columns]);
 
   return (
-    <div className="w-full my-3.5 overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-sky-50/40 shadow-[0_8px_28px_rgba(15,23,42,0.06)]">
-      {/* Subtle toolbar */}
-      <div className="flex items-center justify-between min-h-[2.5rem] px-3.5 py-1.5 border-b border-neutral-200 bg-gradient-to-r from-sky-50 via-white to-violet-50">
-        <span className="text-[11px] font-medium text-neutral-700 normal-case tracking-tight">
-          {title ? title.toLowerCase() : "comparison table"}
-        </span>
+    <section className="@container my-5 w-full space-y-4 text-slate-800">
+      <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+        <h3 className="text-sm font-semibold tracking-tight text-slate-900">
+          {typeof title === "string" && title.trim() ? title : "Comparison table"}
+        </h3>
 
-        <div className="flex items-center gap-0.5 rounded-lg bg-neutral-200/50 p-0.5">
+        <div className="flex items-center gap-4">
           <button
             type="button"
             onClick={() => setViewMode("table")}
-            className={`rounded-md px-2 py-0.5 text-[10.5px] font-medium transition-colors cursor-pointer border-0 ${
-              viewMode === "table"
-                ? "bg-white text-neutral-900 shadow-2xs"
-                : "text-neutral-500 hover:text-neutral-800"
+            className={`px-0 py-1 text-xs font-semibold transition-colors cursor-pointer border-0 bg-transparent ${
+              viewMode === "table" ? "text-sky-700" : "text-slate-500 hover:text-slate-800"
             }`}
           >
-            table
+            Table
           </button>
           <button
             type="button"
             onClick={() => setViewMode("cards")}
-            className={`rounded-md px-2 py-0.5 text-[10.5px] font-medium transition-colors cursor-pointer border-0 ${
-              viewMode === "cards"
-                ? "bg-white text-neutral-900 shadow-2xs"
-                : "text-neutral-500 hover:text-neutral-800"
+            className={`px-0 py-1 text-xs font-semibold transition-colors cursor-pointer border-0 bg-transparent ${
+              viewMode === "cards" ? "text-sky-700" : "text-slate-500 hover:text-slate-800"
             }`}
           >
-            cards
+            Cards
           </button>
         </div>
-      </div>
+      </header>
 
-      <div className="p-3 sm:p-3.5 space-y-3">
-        {viewMode === "table" ? (
-          /* Responsive Table Surface */
-          <div className="rounded-xl border border-slate-100 bg-white p-2.5 shadow-2xs overflow-x-auto">
-            <table className="w-full min-w-[36rem] text-left border-collapse">
+      {viewMode === "table" ? (
+        <>
+          <div className="hidden overflow-x-auto @sm:block">
+            <table className="w-full min-w-[36rem] border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-neutral-100 text-[10.5px] font-medium text-neutral-400">
-                  <th className="py-2.5 px-3.5 font-semibold uppercase tracking-wider text-[10px] min-w-[8rem]">
-                    criterion
+                <tr className="text-xs font-semibold text-slate-500">
+                  <th className="w-[22%] pb-2.5 pr-4 font-semibold uppercase tracking-wide text-[10px]">
+                    Criterion
                   </th>
-                  {columns.map((col: ComparisonTableColumn) => (
-                    <th
-                      key={col.key}
-                      className={`py-2.5 px-3.5 font-semibold text-neutral-800 min-w-[10rem] ${
-                        col.isPrimary ? "bg-neutral-50/70" : ""
-                      }`}
-                    >
-                      {col.header}
+                  {columns.map((col: ComparisonTableColumn, index) => (
+                    <th key={col.key} className="px-3 pb-2.5 font-semibold text-slate-700">
+                      <span className={COLUMN_ACCENTS[index % COLUMN_ACCENTS.length]}>
+                        {col.header}
+                      </span>
                     </th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-50 text-[11.5px] text-neutral-700">
+              <tbody className="text-[13px] text-slate-700">
                 {rows.map((row: ComparisonTableRow, idx: number) => (
-                  <tr key={idx} className="hover:bg-neutral-50/50 transition-colors">
-                    <td className="py-2.5 px-3.5 font-semibold text-neutral-900 bg-neutral-50/40 min-w-[8rem] whitespace-nowrap">
+                  <tr key={idx} className="align-top">
+                    <th scope="row" className="py-2.5 pr-4 text-left font-semibold text-slate-900">
                       {row.criterion}
-                    </td>
+                    </th>
                     {columns.map((col: ComparisonTableColumn) => {
                       const val = String(row[col.key] ?? row[col.header] ?? "");
                       return (
                         <td
                           key={col.key}
-                          className={`py-2.5 px-3.5 min-w-[10rem] leading-relaxed ${
-                            col.isPrimary ? "bg-neutral-50/20 font-medium text-neutral-900" : ""
-                          }`}
+                          className={`px-3 py-2.5 leading-relaxed ${col.isPrimary ? "font-medium text-slate-900" : ""}`}
                         >
                           {renderTableCell(val)}
                         </td>
@@ -155,42 +152,62 @@ export const EducationalTableRenderer: React.FC<EducationalTableRendererProps> =
               </tbody>
             </table>
           </div>
-        ) : (
-          /* Cards View */
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-            {columns.map((col: ComparisonTableColumn) => (
-              <div
-                key={col.key}
-                className="rounded-xl border border-slate-100 bg-white p-3 shadow-2xs"
-              >
-                <div className="border-b border-neutral-100 pb-2 mb-2">
-                  <span className="text-[12px] font-bold text-neutral-900">{col.header}</span>
-                </div>
-                <div className="space-y-2 text-[11.5px]">
-                  {rows.map((row: ComparisonTableRow, idx: number) => (
-                    <div key={idx} className="flex flex-col">
-                      <span className="text-[10px] font-medium uppercase tracking-wider text-neutral-400">
-                        {row.criterion}
-                      </span>
-                      <span className="font-normal text-neutral-800 mt-0.5 leading-relaxed">
+          <div className="@max-sm:block @sm:hidden space-y-5">
+            {rows.map((row: ComparisonTableRow, rowIndex) => (
+              <section key={rowIndex} aria-label={String(row.criterion)}>
+                <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  {row.criterion}
+                </h4>
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+                  {columns.map((col: ComparisonTableColumn, columnIndex) => (
+                    <div key={col.key}>
+                      <dt
+                        className={`text-[11px] font-semibold ${COLUMN_ACCENTS[columnIndex % COLUMN_ACCENTS.length]}`}
+                      >
+                        {col.header}
+                      </dt>
+                      <dd className="mt-0.5 text-[13px] leading-relaxed text-slate-700">
                         {renderTableCell(String(row[col.key] ?? row[col.header] ?? ""))}
-                      </span>
+                      </dd>
                     </div>
                   ))}
-                </div>
-              </div>
+                </dl>
+              </section>
             ))}
           </div>
-        )}
+        </>
+      ) : (
+        <div className="grid grid-cols-1 gap-x-8 gap-y-7 md:grid-cols-2 xl:grid-cols-3">
+          {columns.map((col: ComparisonTableColumn, index) => (
+            <section key={col.key} className="min-w-0">
+              <h4
+                className={`mb-3 text-sm font-semibold ${COLUMN_ACCENTS[index % COLUMN_ACCENTS.length]}`}
+              >
+                {col.header}
+              </h4>
+              <dl className="space-y-4">
+                {rows.map((row: ComparisonTableRow, idx: number) => (
+                  <div key={idx}>
+                    <dt className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                      {row.criterion}
+                    </dt>
+                    <dd className="mt-1 text-[13px] leading-relaxed text-slate-700">
+                      {renderTableCell(String(row[col.key] ?? row[col.header] ?? ""))}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ))}
+        </div>
+      )}
 
-        {/* Takeaway Surface */}
-        {takeaway && (
-          <div className="rounded-xl border border-slate-100 bg-white p-3 shadow-2xs text-[11.5px] text-neutral-600 leading-relaxed">
-            <span className="font-semibold text-neutral-800 block mb-0.5">Takeaway:</span>
-            <span>{takeaway}</span>
-          </div>
-        )}
-      </div>
-    </div>
+      {takeaway && (
+        <p className="text-[13px] leading-relaxed text-slate-700">
+          <span className="mr-2 font-semibold text-amber-700">Key takeaway</span>
+          {takeaway}
+        </p>
+      )}
+    </section>
   );
 };
