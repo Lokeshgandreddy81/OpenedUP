@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState } from "react";
 import type { ExecutionPipelinePayload, ExecutionPipelineStage } from "@charan-interiors/contracts";
 
 interface ExecutionPipelineRendererProps {
@@ -9,99 +9,9 @@ export const ExecutionPipelineRenderer: React.FC<ExecutionPipelineRendererProps>
   const {
     title = "Execution Architecture Pipeline",
     technology = "Python (CPython 3.12+)",
-    stages: rawStages = [],
+    stages,
     criticalInsight,
   } = data;
-
-  const stages = useMemo<ExecutionPipelineStage[]>(() => {
-    let rawList: unknown[] = [];
-    if (Array.isArray(rawStages)) {
-      rawList = rawStages;
-    } else if (rawStages && typeof rawStages === "object") {
-      rawList = Object.entries(rawStages).map(([key, val]) => ({
-        id: key,
-        ...(typeof val === "object" && val !== null ? val : { description: String(val) }),
-      }));
-    }
-
-    if (rawList.length === 0) {
-      rawList = [
-        {
-          id: "source",
-          title: "Source Code",
-          subtitle: ".py",
-          description: "Source code text parsed into tokens and AST.",
-        },
-        {
-          id: "bytecode",
-          title: "Bytecode",
-          subtitle: ".pyc",
-          description: "Platform-independent bytecode opcodes.",
-        },
-        {
-          id: "interpreter",
-          title: "Virtual Machine",
-          subtitle: "ceval.c",
-          description: "Evaluation loop in C interprets bytecode instructions dynamically.",
-          runtimeRealityNote:
-            "CPython evaluates bytecode via an evaluation loop in C rather than direct native JIT compilation.",
-        },
-        {
-          id: "cpu",
-          title: "CPU Execution",
-          subtitle: "Hardware",
-          description: "Hardware executes instructions at silicon speed.",
-        },
-      ];
-    }
-
-    return rawList.map((st, idx) => {
-      const raw = (typeof st === "object" && st !== null ? st : {}) as Record<string, unknown>;
-      const id = String(raw.id || raw.stage || raw.name || `stage_${idx + 1}`).toLowerCase();
-      const stageTitle = String(raw.title || raw.name || raw.stage || id.toUpperCase());
-      const subtitle =
-        raw.subtitle || raw.ext || raw.format
-          ? String(raw.subtitle || raw.ext || raw.format)
-          : undefined;
-      const description = String(raw.description || raw.details || raw.summary || "");
-      const inputFormat =
-        raw.inputFormat || raw.input_format || raw.input
-          ? String(raw.inputFormat || raw.input_format || raw.input)
-          : undefined;
-      const outputFormat =
-        raw.outputFormat || raw.output_format || raw.output
-          ? String(raw.outputFormat || raw.output_format || raw.output)
-          : undefined;
-      const internalMechanism = String(
-        raw.internalMechanism || raw.internal_mechanism || raw.mechanism || raw.howItWorks || ""
-      );
-      const runtimeRealityNote =
-        raw.runtimeRealityNote ||
-        raw.runtime_reality_note ||
-        raw.runtimeNote ||
-        raw.note ||
-        raw.criticalNote
-          ? String(
-              raw.runtimeRealityNote ||
-                raw.runtime_reality_note ||
-                raw.runtimeNote ||
-                raw.note ||
-                raw.criticalNote
-            )
-          : undefined;
-
-      return {
-        id,
-        title: stageTitle,
-        subtitle,
-        description,
-        inputFormat,
-        outputFormat,
-        internalMechanism,
-        runtimeRealityNote,
-      };
-    });
-  }, [rawStages]);
 
   const [selectedStageIndex, setSelectedStageIndex] = useState<number>(0);
   const activeStage: ExecutionPipelineStage | undefined = stages[selectedStageIndex] || stages[0];

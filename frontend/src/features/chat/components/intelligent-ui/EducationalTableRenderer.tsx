@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState } from "react";
 import type {
   ComparisonTablePayload,
   ComparisonTableColumn,
@@ -32,56 +32,9 @@ function renderTableCell(value: string): React.ReactNode {
 }
 
 export const EducationalTableRenderer: React.FC<EducationalTableRendererProps> = ({ data }) => {
-  const {
-    title = "Technical Comparison Matrix",
-    columns: rawColumns = [],
-    rows: rawRows = [],
-    takeaway,
-  } = data;
+  const { title = "Technical Comparison Matrix", columns, rows, takeaway } = data;
 
   const [viewMode, setViewMode] = useState<"table" | "cards">("table");
-
-  // Resilient normalization of columns
-  const columns = useMemo<ComparisonTableColumn[]>(() => {
-    return rawColumns.map((col, idx) => {
-      const raw = col as unknown;
-      if (typeof raw === "string") {
-        return {
-          key: raw.toLowerCase().replace(/[^a-z0-9]/g, "_") || `col_${idx}`,
-          header: raw,
-          isPrimary: idx === 1,
-        };
-      }
-      return {
-        key: col.key || `col_${idx}`,
-        header: col.header || col.key || `Col ${idx + 1}`,
-        isPrimary: Boolean(col.isPrimary),
-      };
-    });
-  }, [rawColumns]);
-
-  // Resilient normalization of rows
-  const rows = useMemo<ComparisonTableRow[]>(() => {
-    return rawRows.map((row, rowIdx) => {
-      if (Array.isArray(row)) {
-        const criterion = String(row[0] ?? `Feature ${rowIdx + 1}`);
-        const rowObj: ComparisonTableRow = { criterion };
-        columns.forEach((col, cIdx) => {
-          rowObj[col.key] = row[cIdx] !== undefined ? String(row[cIdx]) : "";
-        });
-        return rowObj;
-      }
-      if (typeof row === "object" && row !== null) {
-        const raw = row as Record<string, unknown>;
-        const criterion = String(
-          raw.criterion || raw.feature || raw.metric || raw.name || `Feature ${rowIdx + 1}`
-        );
-        const rowObj: ComparisonTableRow = { ...row, criterion };
-        return rowObj;
-      }
-      return { criterion: String(row) };
-    });
-  }, [rawRows, columns]);
 
   return (
     <section className="@container my-5 w-full space-y-4 text-slate-800">

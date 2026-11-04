@@ -19,6 +19,7 @@ export interface GanttProcessItem {
   start: number;
   end: number;
   duration: number;
+  arrivalTime?: number;
   color?: string;
 }
 
@@ -61,7 +62,7 @@ export interface ArrayVisualizerPayload {
   type: "array_visualization";
   title?: string;
   algorithm?: string;
-  target: number | string;
+  target?: number | string;
   array: Array<number | string>;
   steps: ArraySearchStep[];
   result?: {

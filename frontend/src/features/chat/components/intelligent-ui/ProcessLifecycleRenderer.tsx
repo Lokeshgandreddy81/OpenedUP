@@ -1,5 +1,5 @@
-import React, { useState, useMemo, useId } from "react";
-import type { ProcessLifecyclePayload, LifecycleStateItem } from "@charan-interiors/contracts";
+import React, { useState, useId } from "react";
+import type { ProcessLifecyclePayload } from "@charan-interiors/contracts";
 
 interface ProcessLifecycleRendererProps {
   data: ProcessLifecyclePayload;
@@ -23,39 +23,6 @@ const STATE_POSITIONS: Record<string, { x: number; y: number }> = {
   waiting: { x: 555, y: 195 },
 };
 
-function normalizeTransitions(value: unknown): LifecycleStateItem["transitionsTo"] {
-  if (!Array.isArray(value)) return [];
-
-  return value.flatMap((entry) => {
-    const raw =
-      typeof entry === "object" && entry !== null ? (entry as Record<string, unknown>) : null;
-    const target =
-      typeof entry === "string"
-        ? entry
-        : (raw?.targetStateId ??
-          raw?.target_state_id ??
-          raw?.target ??
-          raw?.to ??
-          raw?.stateId ??
-          raw?.id);
-    const targetStateId =
-      typeof target === "string" || typeof target === "number"
-        ? String(target).trim().toLowerCase()
-        : "";
-
-    // Ignore malformed model output rather than letting one bad edge crash the chat.
-    if (!targetStateId) return [];
-
-    const event = raw?.eventLabel ?? raw?.event_label ?? raw?.event ?? raw?.label;
-    return [
-      {
-        targetStateId,
-        eventLabel: typeof event === "string" ? event.trim() : "",
-      },
-    ];
-  });
-}
-
 function normalizeStateId(value: unknown): string | undefined {
   if (typeof value !== "string" && typeof value !== "number") return undefined;
   const normalized = String(value).trim().toLowerCase();
@@ -67,105 +34,9 @@ export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> =
   const {
     title = "Operating System Process Lifecycle",
     subtitle = "5-state process model",
-    states: rawStates = [],
+    states,
     initialStateId,
   } = data;
-
-  // Resilient normalization of states
-  const states = useMemo<LifecycleStateItem[]>(() => {
-    let rawList: unknown[] = [];
-    if (Array.isArray(rawStates)) {
-      rawList = rawStates;
-    } else if (rawStates && typeof rawStates === "object") {
-      rawList = Object.entries(rawStates).map(([key, val]) => ({
-        id: key,
-        ...(typeof val === "object" && val !== null ? val : { shortDesc: String(val) }),
-      }));
-    }
-
-    if (rawList.length === 0) {
-      // Default canonical 5-state fallback
-      rawList = [
-        {
-          id: "new",
-          name: "New",
-          shortDesc: "Process is being created",
-          detailedExplanation:
-            "The OS kernel allocates memory and creates the Process Control Block (PCB).",
-        },
-        {
-          id: "ready",
-          name: "Ready",
-          shortDesc: "In memory waiting for CPU",
-          detailedExplanation:
-            "Process is in the ready queue waiting for the OS scheduler to dispatch it.",
-        },
-        {
-          id: "running",
-          name: "Running",
-          shortDesc: "Executing instructions on CPU",
-          detailedExplanation: "Process instructions are being actively executed by the CPU core.",
-        },
-        {
-          id: "waiting",
-          name: "Waiting",
-          shortDesc: "Waiting for I/O or event",
-          detailedExplanation:
-            "Process is blocked waiting for an external I/O operation or system event.",
-        },
-        {
-          id: "terminated",
-          name: "Terminated",
-          shortDesc: "Finished execution",
-          detailedExplanation:
-            "Process execution has finished; kernel reaps resources and deallocates PCB.",
-        },
-      ];
-    }
-
-    return rawList.map((st, idx) => {
-      const raw = (typeof st === "object" && st !== null ? st : {}) as Record<string, unknown>;
-      const id = String(raw.id || raw.state || raw.name || `state_${idx + 1}`).toLowerCase();
-      const name = String(raw.name || raw.state || raw.title || id.toUpperCase());
-      const shortDesc = String(
-        raw.shortDesc || raw.short_desc || raw.description || raw.summary || ""
-      );
-      const detailedExplanation = String(
-        raw.detailedExplanation ||
-          raw.detailed_explanation ||
-          raw.explanation ||
-          raw.details ||
-          raw.description ||
-          shortDesc ||
-          "State active in kernel."
-      );
-      const pcbContext =
-        raw.pcbContext || raw.pcb_context || raw.pcb || raw.pcbDetails
-          ? String(raw.pcbContext || raw.pcb_context || raw.pcb || raw.pcbDetails)
-          : undefined;
-      const activeHardware =
-        raw.activeHardware || raw.active_hardware || raw.hardware
-          ? String(raw.activeHardware || raw.active_hardware || raw.hardware)
-          : undefined;
-      const rawTransitions =
-        raw.transitionsTo ||
-        raw.transitions_to ||
-        raw.transitions ||
-        raw.nextStates ||
-        raw.next_states;
-      const transitionsTo = normalizeTransitions(rawTransitions);
-
-      return {
-        id,
-        name,
-        shortDesc,
-        detailedExplanation,
-        pcbContext,
-        activeHardware,
-        transitionsTo,
-      };
-    });
-  }, [rawStates]);
 
   const [selectedStateId, setSelectedStateId] = useState<string>(() => {
     const normalizedInitialStateId =
@@ -178,13 +49,14 @@ export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> =
   });
 
   const activeState = states.find((s) => s.id === selectedStateId) || states[0];
+  const stateIds = new Set(states.map((state) => state.id));
 
   const transitionEdges = states.flatMap((state) => {
     if (!Array.isArray(state.transitionsTo)) return [];
     return state.transitionsTo.flatMap((transition) => {
       if (!transition || typeof transition !== "object") return [];
       const targetStateId = normalizeStateId(transition.targetStateId);
-      if (!targetStateId) return [];
+      if (!targetStateId || !stateIds.has(targetStateId)) return [];
       return [{ from: state.id, to: targetStateId, event: transition.eventLabel }];
     });
   });
@@ -502,7 +374,7 @@ export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> =
               <ul className="mt-2 grid gap-x-8 gap-y-2 sm:grid-cols-2">
                 {activeState.transitionsTo.flatMap((transition, index) => {
                   const targetId = normalizeStateId(transition?.targetStateId);
-                  if (!targetId) return [];
+                  if (!targetId || !stateIds.has(targetId)) return [];
                   const targetState = states.find((state) => state.id === targetId);
                   return [
                     <li

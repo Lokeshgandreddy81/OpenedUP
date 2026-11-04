@@ -5,6 +5,7 @@ interface MermaidRendererProps {
   chart: string;
   isStreaming?: boolean;
   title?: string;
+  answerContext?: string;
 }
 
 // Sophisticated, production-grade Mermaid theme inspired by Sara Benchmarks design language
@@ -287,6 +288,7 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
   chart,
   isStreaming = false,
   title,
+  answerContext = "",
 }) => {
   const [svgHtml, setSvgHtml] = useState<string>("");
   const [renderError, setRenderError] = useState<string | null>(null);
@@ -350,12 +352,22 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
 
   if (renderError) {
     return (
-      <div className="w-full my-3.5 text-xs">
-        <span className="text-[11.5px] font-medium text-neutral-600">Diagram syntax error</span>
-        <pre className="mt-2 max-h-48 overflow-x-auto font-mono text-[11px] text-neutral-800">
-          {chart}
-        </pre>
-      </div>
+      <section className="my-4 w-full text-sm text-slate-700" aria-label="Diagram fallback">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <p className="font-medium text-slate-800">This diagram could not be displayed.</p>
+          <details className="text-xs text-slate-500">
+            <summary className="w-fit cursor-pointer">Inspect diagram source</summary>
+            <pre className="mt-2 max-h-56 max-w-full overflow-auto whitespace-pre-wrap break-words font-mono text-xs">
+              {chart}
+            </pre>
+          </details>
+        </div>
+        <p className="mt-1 text-xs text-slate-500">
+          {answerContext.trim()
+            ? "The written explanation remains above."
+            : "Use the surrounding answer for the explanation; the diagram source is available if needed."}
+        </p>
+      </section>
     );
   }
 

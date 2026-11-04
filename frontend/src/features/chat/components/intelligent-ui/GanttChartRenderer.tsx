@@ -1,12 +1,14 @@
 import React, { useState, useMemo } from "react";
-import type {
-  GanttChartPayload,
-  GanttProcessItem,
-  GanttProcessRow,
+import {
+  deriveGanttSchedule,
+  type GanttChartPayload,
+  type GanttProcessItem,
+  type GanttSchedule,
 } from "@charan-interiors/contracts";
 
 interface GanttChartRendererProps {
   data: GanttChartPayload;
+  schedule?: GanttSchedule;
 }
 
 type NormalizedGanttProcess = GanttProcessItem & { arrivalTime: number };
@@ -47,86 +49,25 @@ function getProcessColor(id: string) {
   );
 }
 
-function parseNumericBurst(val: unknown): number {
-  if (typeof val === "number" && Number.isFinite(val) && val >= 0) return val;
-  if (typeof val === "string") {
-    const parsed = parseFloat(val);
-    if (Number.isFinite(parsed) && parsed >= 0) return parsed;
-  }
-  return 1;
-}
-
-function finiteNumber(value: unknown): number | undefined {
-  if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (typeof value === "string" && value.trim()) {
-    const parsed = Number.parseFloat(value);
-    if (Number.isFinite(parsed)) return parsed;
-  }
-  return undefined;
-}
-
-function displayText(value: unknown, fallback: string): string {
-  return typeof value === "string" && value.trim() ? value.trim() : fallback;
-}
-
-export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({ data }) => {
+export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({
+  data,
+  schedule: resolvedSchedule,
+}) => {
   const [hoveredProcessId, setHoveredProcessId] = useState<string | null>(null);
 
-  const {
-    title = "CPU Scheduling Gantt Chart",
-    algorithm = "FCFS (First-Come, First-Served)",
-    timeUnit = "ms",
-    processes: rawProcesses = [],
-    table: providedTable,
-  } = data;
-
-  const displayTitle = displayText(title, "CPU scheduling");
-  const displayAlgorithm = displayText(algorithm, "CPU scheduling algorithm");
-  const displayTimeUnit = displayText(timeUnit, "ms");
-
-  // Normalize processes so start, end, and duration are always valid numbers
-  const normalizedProcesses = useMemo<NormalizedGanttProcess[]>(() => {
-    let currentTime = 0;
-    const items = Array.isArray(rawProcesses) ? rawProcesses : [];
-    return items.flatMap((item, idx) => {
-      if (!item || typeof item !== "object" || Array.isArray(item)) return [];
-      const raw = item as unknown as Record<string, unknown>;
-      const id = displayText(raw.id ?? raw.name ?? raw.process ?? raw.processId, `P${idx + 1}`);
-      const arrivalTime = Math.max(
-        0,
-        finiteNumber(raw.arrivalTime ?? raw.arrival_time ?? raw.arrival) ?? 0
-      );
-      const requestedStart = finiteNumber(raw.start ?? raw.startTime ?? raw.start_time);
-      const explicitStart =
-        requestedStart !== undefined && requestedStart >= 0 ? requestedStart : undefined;
-      const explicitEnd = finiteNumber(raw.end ?? raw.completionTime ?? raw.completion_time);
-      const rawBurst = raw.duration ?? raw.burst ?? raw.burstTime ?? raw.burst_time;
-      const burst =
-        rawBurst !== undefined
-          ? parseNumericBurst(rawBurst)
-          : explicitEnd !== undefined && explicitStart !== undefined
-            ? Math.max(0, explicitEnd - explicitStart)
-            : 1;
-
-      const start = explicitStart ?? Math.max(currentTime, arrivalTime);
-      const end = explicitEnd !== undefined && explicitEnd >= start ? explicitEnd : start + burst;
-      currentTime = Math.max(currentTime, end);
-
-      return [
-        {
-          id,
-          label: displayText(raw.label, id),
-          arrivalTime,
-          start,
-          end,
-          duration: Math.max(0, end - start),
-        },
-      ];
-    });
-  }, [rawProcesses]);
+  const { title, algorithm, timeUnit = "ms", processes } = data;
+  const schedule = useMemo(
+    () => resolvedSchedule ?? deriveGanttSchedule(data),
+    [data, resolvedSchedule]
+  );
+  const normalizedProcesses = useMemo<NormalizedGanttProcess[]>(
+    () => processes.map((process) => ({ ...process, arrivalTime: process.arrivalTime ?? 0 })),
+    [processes]
+  );
 
   const maxTime =
     normalizedProcesses.length > 0 ? Math.max(...normalizedProcesses.map((p) => p.end)) : 0;
+  const processRows = schedule.rows;
 
   const timelineBlocks = useMemo<GanttTimelineBlock[]>(() => {
     const ordered = [...normalizedProcesses].sort((a, b) => a.start - b.start || a.end - b.end);
@@ -141,121 +82,22 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({ data }) 
     });
   }, [normalizedProcesses]);
 
-  const hasOverlappingSegments = useMemo(() => {
-    const ordered = [...normalizedProcesses].sort((a, b) => a.start - b.start || a.end - b.end);
-    let latestEnd = 0;
-    return ordered.some((process) => {
-      const overlaps = process.start < latestEnd;
-      latestEnd = Math.max(latestEnd, process.end);
-      return overlaps;
-    });
-  }, [normalizedProcesses]);
-
-  const processRows: GanttProcessRow[] = useMemo(() => {
-    const tableRows = Array.isArray(providedTable) ? providedTable : [];
-    const arrivalsById = new Map<string, number>();
-    tableRows.forEach((item, index) => {
-      if (!item || typeof item !== "object" || Array.isArray(item)) return;
-      const raw = item as unknown as Record<string, unknown>;
-      const fallback = normalizedProcesses[index];
-      const id = displayText(
-        raw.id ?? raw.processId ?? raw.process ?? raw.name,
-        fallback?.id ?? ""
-      );
-      const arrival = finiteNumber(raw.arrivalTime ?? raw.arrival_time ?? raw.arrival);
-      if (id && arrival !== undefined && !arrivalsById.has(id)) {
-        arrivalsById.set(id, Math.max(0, arrival));
-      }
-    });
-
-    const byProcess = new Map<string, NormalizedGanttProcess[]>();
-    normalizedProcesses.forEach((process) => {
-      const segments = byProcess.get(process.id) ?? [];
-      segments.push(process);
-      byProcess.set(process.id, segments);
-    });
-
-    return [...byProcess.entries()].map(([id, segments]) => {
-      const arrivalTime =
-        arrivalsById.get(id) ?? Math.min(...segments.map((segment) => segment.arrivalTime));
-      const burstTime = segments.reduce((sum, segment) => sum + segment.end - segment.start, 0);
-      const completionTime = Math.max(...segments.map((segment) => segment.end));
-      const turnaroundTime = completionTime - arrivalTime;
-      const waitingTime = turnaroundTime - burstTime;
-      return { id, arrivalTime, burstTime, completionTime, turnaroundTime, waitingTime };
-    });
-  }, [providedTable, normalizedProcesses]);
-
-  const calculatedAvgWt =
-    processRows.length > 0
-      ? Math.round(
-          (processRows.reduce((acc, row) => acc + row.waitingTime, 0) / processRows.length) * 100
-        ) / 100
-      : 0;
-
-  const calculatedAvgTat =
-    processRows.length > 0
-      ? Math.round(
-          (processRows.reduce((acc, row) => acc + row.turnaroundTime, 0) / processRows.length) * 100
-        ) / 100
-      : 0;
-
-  const hasInconsistentTable = useMemo(() => {
-    const rows = Array.isArray(providedTable) ? providedTable : [];
-    const tableMismatch = rows.some((item, index) => {
-      if (!item || typeof item !== "object" || Array.isArray(item)) return false;
-      const raw = item as unknown as Record<string, unknown>;
-      const fallback = normalizedProcesses[index];
-      const id = displayText(
-        raw.id ?? raw.processId ?? raw.process ?? raw.name,
-        fallback?.id ?? ""
-      );
-      const calculated = processRows.find((row) => row.id === id);
-      if (!calculated) return true;
-
-      const comparisons: Array<[unknown, number]> = [
-        [raw.burstTime ?? raw.burst_time ?? raw.burst, calculated.burstTime],
-        [raw.completionTime ?? raw.completion_time ?? raw.completion, calculated.completionTime],
-        [raw.turnaroundTime ?? raw.turnaround_time ?? raw.tat, calculated.turnaroundTime],
-        [raw.waitingTime ?? raw.waiting_time ?? raw.wait, calculated.waitingTime],
-      ];
-      return comparisons.some(([supplied, expected]) => {
-        const value = finiteNumber(supplied);
-        return value !== undefined && Math.abs(value - expected) > 0.02;
-      });
-    });
-    const waitingMetric = finiteNumber(data.metrics?.averageWaitingTime);
-    const turnaroundMetric = finiteNumber(data.metrics?.averageTurnaroundTime);
-    return (
-      tableMismatch ||
-      (waitingMetric !== undefined && Math.abs(waitingMetric - calculatedAvgWt) > 0.02) ||
-      (turnaroundMetric !== undefined && Math.abs(turnaroundMetric - calculatedAvgTat) > 0.02)
-    );
-  }, [
-    data.metrics,
-    providedTable,
-    normalizedProcesses,
-    processRows,
-    calculatedAvgWt,
-    calculatedAvgTat,
-  ]);
-  const startsBeforeArrival = normalizedProcesses.some((process) => {
-    const row = processRows.find((item) => item.id === process.id);
-    return row !== undefined && process.start < (row.arrivalTime ?? 0);
-  });
-
   return (
     <section className="@container my-5 w-full space-y-5 text-slate-800">
       <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h3 className="text-sm font-semibold tracking-tight text-slate-900">{displayTitle}</h3>
-        <span className="text-xs font-medium text-slate-500">{displayAlgorithm}</span>
+        <h3 className="text-sm font-semibold tracking-tight text-slate-900">
+          {title || "CPU scheduling"}
+        </h3>
+        <span className="text-xs font-medium text-slate-500">
+          {algorithm || "CPU scheduling algorithm"}
+        </span>
       </header>
 
       <div aria-label="Gantt chart timeline">
         <div className="mb-2 flex items-baseline justify-between text-xs font-medium text-slate-500">
           <span>Execution timeline</span>
           <span className="font-mono tabular-nums">
-            0–{maxTime} {displayTimeUnit}
+            0–{maxTime} {timeUnit}
           </span>
         </div>
 
@@ -275,14 +117,14 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({ data }) 
                 <div
                   key={`idle-${start}-${end}`}
                   role="listitem"
-                  aria-label={`CPU idle: ${start} to ${end} ${displayTimeUnit}`}
-                  title={`CPU idle: ${start} → ${end} ${displayTimeUnit}`}
+                  aria-label={`CPU idle: ${start} to ${end} ${timeUnit}`}
+                  title={`CPU idle: ${start} → ${end} ${timeUnit}`}
                   style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
                   className="absolute inset-y-0 flex min-w-0 flex-col items-center justify-center overflow-hidden bg-slate-200 px-1 text-center text-slate-600"
                 >
                   <span className="w-full truncate text-xs font-semibold leading-5">Idle</span>
                   <span className="w-full truncate font-mono text-[10px] font-medium leading-4 tabular-nums">
-                    {span} {displayTimeUnit}
+                    {span} {timeUnit}
                   </span>
                 </div>
               );
@@ -295,8 +137,8 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({ data }) 
               <div
                 key={`${proc.id}-${proc.start}-${proc.end}`}
                 role="listitem"
-                aria-label={`${proc.label}: ${proc.start} to ${proc.end} ${displayTimeUnit}`}
-                title={`${proc.id}: ${proc.start} → ${proc.end} ${displayTimeUnit}`}
+                aria-label={`${proc.label}: ${proc.start} to ${proc.end} ${timeUnit}`}
+                title={`${proc.id}: ${proc.start} → ${proc.end} ${timeUnit}`}
                 style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
                 onMouseEnter={() => setHoveredProcessId(proc.id)}
                 onMouseLeave={() => setHoveredProcessId(null)}
@@ -306,7 +148,7 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({ data }) 
                   {proc.label || proc.id}
                 </span>
                 <span className="w-full truncate font-mono text-[10px] font-medium leading-4 text-white/90 tabular-nums">
-                  {span} {displayTimeUnit}
+                  {span} {timeUnit}
                 </span>
               </div>
             );
@@ -334,14 +176,10 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({ data }) 
               );
             })}
         </div>
-        {(hasOverlappingSegments ||
-          hasInconsistentTable ||
-          startsBeforeArrival ||
-          processRows.some((row) => row.waitingTime < 0)) && (
+        {schedule.warnings.length > 0 && (
           <p className="mt-2 text-xs font-medium text-amber-700">
-            The supplied schedule details conflict. Burst, completion, turnaround, waiting, and
-            average values are derived from the plotted intervals and arrival times; review the
-            generated data before relying on the result.
+            Schedule details conflict. Burst, completion, turnaround, waiting, and average values
+            shown here are derived from the plotted intervals and arrival times.
           </p>
         )}
       </div>
@@ -354,9 +192,9 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({ data }) 
           </div>
           <div className="mt-1 flex items-baseline gap-1.5">
             <span className="font-mono text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">
-              {calculatedAvgWt}
+              {schedule.averageWaitingTime}
             </span>
-            <span className="text-xs text-slate-500">{displayTimeUnit}</span>
+            <span className="text-xs text-slate-500">{timeUnit}</span>
           </div>
         </div>
         <div className="min-w-0">
@@ -366,9 +204,9 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({ data }) 
           </div>
           <div className="mt-1 flex items-baseline gap-1.5">
             <span className="font-mono text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">
-              {calculatedAvgTat}
+              {schedule.averageTurnaroundTime}
             </span>
-            <span className="text-xs text-slate-500">{displayTimeUnit}</span>
+            <span className="text-xs text-slate-500">{timeUnit}</span>
           </div>
         </div>
       </div>

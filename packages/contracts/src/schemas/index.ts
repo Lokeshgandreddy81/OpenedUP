@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { PROVIDER_IDS } from "../types/models.js";
+export * from "./intelligentUi.js";
 
 export const PhotoInputSchema = z
   .object({

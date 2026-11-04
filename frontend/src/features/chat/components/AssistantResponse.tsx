@@ -79,6 +79,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
       const isCodeComplete = index < lines.length || !isStreaming;
       if (index < lines.length) index += 1;
       const lineReference = parseLineReference(precedingParagraph, code.length);
+      const answerContext = precedingParagraph;
       precedingParagraph = "";
 
       const blockNode = renderVisualOrCodeBlock({
@@ -88,6 +89,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
         isCodeComplete,
         isStreaming,
         lineReference,
+        answerContext,
       });
       allBlocks.push(blockNode);
       continue;
@@ -241,6 +243,7 @@ function renderVisualOrCodeBlock({
   isCodeComplete,
   isStreaming,
   lineReference,
+  answerContext,
 }: {
   startIndex: number;
   rawLanguage: string;
@@ -248,6 +251,7 @@ function renderVisualOrCodeBlock({
   isCodeComplete: boolean;
   isStreaming: boolean;
   lineReference: CodeLineReference | null;
+  answerContext: string;
 }): React.ReactNode {
   const normLang = rawLanguage.trim().toLowerCase();
 
@@ -258,6 +262,7 @@ function renderVisualOrCodeBlock({
         key={`mermaid-${startIndex}`}
         chart={code}
         isStreaming={!isCodeComplete && isStreaming}
+        answerContext={answerContext}
       />
     );
   }
@@ -277,6 +282,7 @@ function renderVisualOrCodeBlock({
           chart={code}
           title="Gantt Timeline Diagram"
           isStreaming={!isCodeComplete && isStreaming}
+          answerContext={answerContext}
         />
       );
     }
@@ -307,6 +313,17 @@ function renderVisualOrCodeBlock({
       }
     };
 
+    if (!isCodeComplete && isStreaming) {
+      return (
+        <p
+          key={`sara-ui-loading-${startIndex}`}
+          className="my-3 text-center text-sm text-slate-500 animate-pulse"
+        >
+          Preparing visual…
+        </p>
+      );
+    }
+
     const parsed = tryParseJson(code);
 
     if (parsed !== null) {
@@ -316,19 +333,9 @@ function renderVisualOrCodeBlock({
           payload={parsed}
           fenceType={fenceType}
           rawContent={code}
-          isStreaming={!isCodeComplete && isStreaming}
+          answerContext={answerContext}
+          isStreaming={false}
         />
-      );
-    }
-
-    if (!isCodeComplete && isStreaming) {
-      return (
-        <div
-          key={`sara-ui-loading-${startIndex}`}
-          className="w-full my-3.5 rounded-2xl border-0 bg-[#f5f5f5] p-3 text-center text-[11.5px] font-medium text-neutral-500 animate-pulse"
-        >
-          Generating visual layout...
-        </div>
       );
     }
 
@@ -338,6 +345,7 @@ function renderVisualOrCodeBlock({
         payload={null}
         fenceType={fenceType}
         rawContent={code}
+        answerContext={answerContext}
         isStreaming={false}
       />
     );
@@ -353,14 +361,20 @@ function renderVisualOrCodeBlock({
       const sanitized = code.replace(/,\s*([\]}])/g, "$1").trim();
       const parsed = JSON.parse(sanitized);
       if (parsed && typeof parsed === "object") {
-        const raw = parsed as Record<string, unknown>;
+        const raw = (Array.isArray(parsed) ? {} : parsed) as Record<string, unknown>;
         const hasVisualStructure =
-          typeof raw.type === "string" ||
-          Array.isArray(raw.array) ||
+          Array.isArray(parsed) ||
+          (typeof raw.type === "string" &&
+            /chart|gantt|array|lifecycle|pipeline|comparison|table|mermaid|diagram/i.test(
+              raw.type
+            )) ||
+          (Array.isArray(raw.array) && Array.isArray(raw.steps)) ||
           Array.isArray(raw.processes) ||
           Array.isArray(raw.states) ||
           Array.isArray(raw.stages) ||
-          (Array.isArray(raw.columns) && Array.isArray(raw.rows));
+          (Array.isArray(raw.columns) && Array.isArray(raw.rows)) ||
+          Array.isArray(raw.series) ||
+          typeof raw.chart === "string";
 
         if (hasVisualStructure) {
           return (
@@ -368,13 +382,26 @@ function renderVisualOrCodeBlock({
               key={`sara-ui-json-${startIndex}`}
               payload={parsed}
               rawContent={code}
+              answerContext={answerContext}
               isStreaming={false}
             />
           );
         }
       }
     } catch {
-      // Non-UI JSON, fall through to regular code block
+      const likelyVisualType = inferBrokenVisualType(code);
+      if (likelyVisualType) {
+        return (
+          <IntelligentUiDispatcher
+            key={`sara-ui-invalid-json-${startIndex}`}
+            payload={null}
+            fenceType={likelyVisualType}
+            rawContent={code}
+            answerContext={answerContext}
+            isStreaming={false}
+          />
+        );
+      }
     }
   }
 
@@ -389,6 +416,23 @@ function renderVisualOrCodeBlock({
       lineReference={lineReference}
     />
   );
+}
+
+function inferBrokenVisualType(code: string): string | undefined {
+  const declared = /"type"\s*:\s*"([a-zA-Z_-]+)"/i.exec(code)?.[1];
+  if (
+    declared &&
+    /chart|gantt|array|lifecycle|pipeline|comparison|table|mermaid|diagram/i.test(declared)
+  ) {
+    return declared;
+  }
+  if (/"chartType"\s*:|"series"\s*:/i.test(code)) return "chart";
+  if (/"processes"\s*:|"averageWaitingTime"\s*:/i.test(code)) return "gantt";
+  if (/"targetStateId"\s*:|"states"\s*:/i.test(code)) return "lifecycle";
+  if (/"internalMechanism"\s*:|"stages"\s*:/i.test(code)) return "pipeline";
+  if (/"columns"\s*:|"headers"\s*:/i.test(code)) return "comparison_table";
+  if (/"array"\s*:|"target"\s*:/i.test(code)) return "array";
+  return undefined;
 }
 
 const codeLanguageAliases: Record<string, string> = {
