@@ -4,6 +4,8 @@ import { ChatMessages } from "./ChatMessages";
 import { ChatInput } from "./ChatInput";
 import { ChatClarificationPanel } from "./ChatClarificationPanel";
 import { ThinkingProgressIndicator } from "./ThinkingProgressIndicator";
+import { DiagramPreviewContext, type DiagramPreview } from "./intelligent-ui/DiagramPreviewContext";
+import { X } from "lucide-react";
 import type { CustomizeCategory } from "../../customize";
 import {
   ChatWorkspaceScreens,
@@ -291,6 +293,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   }, [handleSelectView, onOpenScheduledTasks]);
 
   const [isThinking, setIsThinking] = useState(false);
+  const [diagramPreview, setDiagramPreview] = useState<DiagramPreview | null>(null);
   const [isResponding, setIsResponding] = useState(false);
   const [thinkingElapsedSeconds, setThinkingElapsedSeconds] = useState(0);
   const [thinkingProgress, setThinkingProgress] = useState<LiveChatProgress | null>(null);
@@ -328,6 +331,19 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const [activeConversationId, setActiveConversationId] = useState<string>("");
   const [enabledSkills, setEnabledSkills] = useState<SkillItem[]>([]);
   const [isSkillsModalOpen, setIsSkillsModalOpen] = useState(false);
+
+  useEffect(() => {
+    setDiagramPreview(null);
+  }, [activeConversationId, isTemporaryChat]);
+
+  useEffect(() => {
+    if (!diagramPreview) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setDiagramPreview(null);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [diagramPreview]);
 
   useEffect(() => {
     let cancelled = false;
@@ -598,6 +614,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       attachments: ChatAttachmentFile[] = []
     ) => {
       if (activeRequestControllerRef.current) return;
+      setDiagramPreview(null);
       setClarificationRequest(null);
       const ownerUserId = user?.uid ?? null;
       const controller = new AbortController();
@@ -1579,124 +1596,182 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             </div>
           ) : (
             <>
-              {/* Scrollable Conversation Thread */}
-              <ChatMessages
-                messages={currentMessages}
-                isThinking={isThinking}
-                isResponding={isResponding}
-                thinkingElapsedSeconds={thinkingElapsedSeconds}
-                thinkingProgress={thinkingProgress}
-                imageUploadProgress={imageUploadProgress}
-                onContinueFromSelection={(selection) => {
-                  setComposerDraftPrompt("Continue from this passage:\n\n“" + selection + "”\n\n");
-                  setComposerDraftNonce((n) => n + 1);
-                }}
-                onSaveArtifact={handleSaveAssistantArtifact}
-                onSelectActionChip={(chip, messageId) => {
-                  if (chip === "Export findings" || chip === "Export sequence") {
-                    const assistantMessage = currentMessages.find((item) => item.id === messageId);
-                    if (!assistantMessage) return;
-                    setArtifactActionError("");
-                    void handleSaveAssistantArtifact(assistantMessage)
-                      .then(() => handleSelectView("artifacts"))
-                      .catch(() =>
-                        setArtifactActionError(
-                          "Could not save the artifact. Your conversation is still available; try again when the connection is back."
-                        )
-                      );
-                    return;
-                  }
-                  if (chip === "Connect API Key") {
-                    handleOpenProvidersTab();
-                    return;
-                  }
-                  handleSendMessage(chip, selectedModel);
-                }}
-                onEditMessage={handleEditMessage}
-                onRetryMessage={async (messageId, retryPayload) => {
-                  setRetryActionError("");
-                  const failedIndex = currentMessages.findIndex(
-                    (message) => message.id === messageId
-                  );
-                  if (failedIndex < 0) return;
-                  let previousUserIndex = -1;
-                  for (let index = 0; index < failedIndex; index += 1) {
-                    if (currentMessages[index]?.role === "user") previousUserIndex = index;
-                  }
-                  const priorMessages = currentMessages.slice(0, Math.max(0, previousUserIndex));
-                  const previousUserMessage =
-                    previousUserIndex >= 0 ? currentMessages[previousUserIndex] : undefined;
-                  try {
-                    if (
-                      user &&
-                      !isTemporaryChat &&
-                      activeConversation &&
-                      !activeConversation.id.startsWith("chat-") &&
-                      previousUserMessage?.id &&
-                      !previousUserMessage.id.startsWith("msg-u-")
-                    ) {
-                      const response = await authenticatedChatFetch(
-                        `/api/conversations/${encodeURIComponent(activeConversation.id)}/messages/${encodeURIComponent(previousUserMessage.id)}`,
-                        { method: "DELETE" },
-                        user.uid
-                      );
-                      if (!response.ok) {
-                        setRetryActionError(
-                          "Could not prepare this retry because the saved conversation could not be updated. Please try again."
+              <div className="relative flex min-h-0 flex-1">
+                <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+                  {/* Scrollable Conversation Thread */}
+                  <DiagramPreviewContext.Provider value={setDiagramPreview}>
+                    <ChatMessages
+                      messages={currentMessages}
+                      isThinking={isThinking}
+                      isResponding={isResponding}
+                      thinkingElapsedSeconds={thinkingElapsedSeconds}
+                      thinkingProgress={thinkingProgress}
+                      imageUploadProgress={imageUploadProgress}
+                      onContinueFromSelection={(selection) => {
+                        setComposerDraftPrompt(
+                          "Continue from this passage:\n\n“" + selection + "”\n\n"
                         );
-                        return;
-                      }
-                    }
-                  } catch {
-                    setRetryActionError(
-                      "Could not prepare this retry because the saved conversation could not be updated. Please try again."
-                    );
-                    return;
-                  }
-                  if (isTemporaryChat) setTemporaryMessages(priorMessages);
-                  else if (activeConversation) {
-                    setConversations((prev) =>
-                      prev.map((conversation) =>
-                        conversation.id === activeConversation.id
-                          ? { ...conversation, messages: priorMessages }
-                          : conversation
-                      )
-                    );
-                  }
-                  setSelectedModel(retryPayload.model);
-                  void handleSendMessage(
-                    retryPayload.prompt,
-                    retryPayload.model,
-                    retryPayload.effort,
-                    priorMessages,
-                    retryPayload.attachments
-                  );
-                }}
-              />
-              {artifactActionError && (
-                <p
-                  role="alert"
-                  className="mx-auto mb-3 w-[min(800px,calc(100%-2.5rem))] rounded-xl border-0 bg-neutral-100 px-4 py-3 text-xs font-medium text-neutral-900"
-                >
-                  {artifactActionError}
-                </p>
-              )}
-              {retryActionError && (
-                <p
-                  role="alert"
-                  className="mx-auto mb-3 w-[min(800px,calc(100%-2.5rem))] rounded-xl border-0 bg-neutral-100 px-4 py-3 text-xs font-medium text-neutral-900"
-                >
-                  {retryActionError}
-                </p>
-              )}
-              {saveMessageWarning && (
-                <p
-                  role="alert"
-                  className="mx-auto mb-3 w-[min(800px,calc(100%-2.5rem))] rounded-xl border-0 bg-neutral-100 px-4 py-3 text-xs font-medium text-neutral-900"
-                >
-                  {saveMessageWarning}
-                </p>
-              )}
+                        setComposerDraftNonce((n) => n + 1);
+                      }}
+                      onSaveArtifact={handleSaveAssistantArtifact}
+                      onSelectActionChip={(chip, messageId) => {
+                        if (chip === "Export findings" || chip === "Export sequence") {
+                          const assistantMessage = currentMessages.find(
+                            (item) => item.id === messageId
+                          );
+                          if (!assistantMessage) return;
+                          setArtifactActionError("");
+                          void handleSaveAssistantArtifact(assistantMessage)
+                            .then(() => handleSelectView("artifacts"))
+                            .catch(() =>
+                              setArtifactActionError(
+                                "Could not save the artifact. Your conversation is still available; try again when the connection is back."
+                              )
+                            );
+                          return;
+                        }
+                        if (chip === "Connect API Key") {
+                          handleOpenProvidersTab();
+                          return;
+                        }
+                        handleSendMessage(chip, selectedModel);
+                      }}
+                      onEditMessage={handleEditMessage}
+                      onRetryMessage={async (messageId, retryPayload) => {
+                        setRetryActionError("");
+                        const failedIndex = currentMessages.findIndex(
+                          (message) => message.id === messageId
+                        );
+                        if (failedIndex < 0) return;
+                        let previousUserIndex = -1;
+                        for (let index = 0; index < failedIndex; index += 1) {
+                          if (currentMessages[index]?.role === "user") previousUserIndex = index;
+                        }
+                        const priorMessages = currentMessages.slice(
+                          0,
+                          Math.max(0, previousUserIndex)
+                        );
+                        const previousUserMessage =
+                          previousUserIndex >= 0 ? currentMessages[previousUserIndex] : undefined;
+                        try {
+                          if (
+                            user &&
+                            !isTemporaryChat &&
+                            activeConversation &&
+                            !activeConversation.id.startsWith("chat-") &&
+                            previousUserMessage?.id &&
+                            !previousUserMessage.id.startsWith("msg-u-")
+                          ) {
+                            const response = await authenticatedChatFetch(
+                              `/api/conversations/${encodeURIComponent(activeConversation.id)}/messages/${encodeURIComponent(previousUserMessage.id)}`,
+                              { method: "DELETE" },
+                              user.uid
+                            );
+                            if (!response.ok) {
+                              setRetryActionError(
+                                "Could not prepare this retry because the saved conversation could not be updated. Please try again."
+                              );
+                              return;
+                            }
+                          }
+                        } catch {
+                          setRetryActionError(
+                            "Could not prepare this retry because the saved conversation could not be updated. Please try again."
+                          );
+                          return;
+                        }
+                        if (isTemporaryChat) setTemporaryMessages(priorMessages);
+                        else if (activeConversation) {
+                          setConversations((prev) =>
+                            prev.map((conversation) =>
+                              conversation.id === activeConversation.id
+                                ? { ...conversation, messages: priorMessages }
+                                : conversation
+                            )
+                          );
+                        }
+                        setSelectedModel(retryPayload.model);
+                        void handleSendMessage(
+                          retryPayload.prompt,
+                          retryPayload.model,
+                          retryPayload.effort,
+                          priorMessages,
+                          retryPayload.attachments
+                        );
+                      }}
+                    />
+                  </DiagramPreviewContext.Provider>
+                  {!isEmptyChat &&
+                    isThinking &&
+                    thinkingProgress?.mode === "tasks" &&
+                    !clarificationRequest && (
+                      <div className="z-20 w-full shrink-0 px-5 pb-2 sm:px-8 lg:px-10">
+                        <div className="mx-auto w-full max-w-[56.25rem]">
+                          <ThinkingProgressIndicator
+                            progress={thinkingProgress}
+                            elapsedSeconds={thinkingElapsedSeconds}
+                            label="Sara is working"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  {artifactActionError && (
+                    <p
+                      role="alert"
+                      className="mx-auto mb-3 w-[min(800px,calc(100%-2.5rem))] rounded-xl border-0 bg-neutral-100 px-4 py-3 text-xs font-medium text-neutral-900"
+                    >
+                      {artifactActionError}
+                    </p>
+                  )}
+                  {retryActionError && (
+                    <p
+                      role="alert"
+                      className="mx-auto mb-3 w-[min(800px,calc(100%-2.5rem))] rounded-xl border-0 bg-neutral-100 px-4 py-3 text-xs font-medium text-neutral-900"
+                    >
+                      {retryActionError}
+                    </p>
+                  )}
+                  {saveMessageWarning && (
+                    <p
+                      role="alert"
+                      className="mx-auto mb-3 w-[min(800px,calc(100%-2.5rem))] rounded-xl border-0 bg-neutral-100 px-4 py-3 text-xs font-medium text-neutral-900"
+                    >
+                      {saveMessageWarning}
+                    </p>
+                  )}
+                </div>
+                {diagramPreview && (
+                  <aside
+                    aria-label="Diagram preview panel"
+                    className="absolute inset-0 z-30 flex min-h-0 min-w-0 flex-col bg-white animate-in slide-in-from-right-2 duration-200 lg:relative lg:inset-auto lg:z-10 lg:w-[min(48%,680px)] lg:min-w-[360px] lg:shrink-0 lg:border-l lg:border-neutral-100/70"
+                  >
+                    <header className="flex min-h-16 shrink-0 items-center gap-4 border-b border-neutral-100/70 px-5 sm:px-6">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#5b50e6]">
+                          Preview
+                        </p>
+                        <h2 className="mt-0.5 truncate text-[14px] font-semibold tracking-[-0.01em] text-neutral-900">
+                          {diagramPreview.title}
+                        </h2>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setDiagramPreview(null)}
+                        aria-label="Close diagram preview"
+                        className="grid size-9 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047ff]/40"
+                      >
+                        <X size={17} />
+                      </button>
+                    </header>
+                    <div className="min-h-0 flex-1 overflow-auto px-5 py-5 sm:px-6 sm:py-6">
+                      <div
+                        className="mx-auto w-full min-w-0 [&>svg]:!max-h-none [&>svg]:h-auto"
+                        dangerouslySetInnerHTML={{ __html: diagramPreview.svg }}
+                      />
+                    </div>
+                  </aside>
+                )}
+              </div>
 
               {/* Centered Floating Bottom Input */}
               <div className="relative z-10 animate-in fade-in duration-150 pb-6">
@@ -1723,20 +1798,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               </div>
             </>
           )}
-          {!isEmptyChat &&
-            isThinking &&
-            thinkingProgress?.mode === "tasks" &&
-            !clarificationRequest && (
-              <div className="pointer-events-none absolute inset-x-0 bottom-[128px] z-20 px-5 sm:px-8 lg:px-10">
-                <div className="pointer-events-auto mx-auto w-full max-w-[56.25rem]">
-                  <ThinkingProgressIndicator
-                    progress={thinkingProgress}
-                    elapsedSeconds={thinkingElapsedSeconds}
-                    label="Sara is working"
-                  />
-                </div>
-              </div>
-            )}
           {clarificationRequest && (
             <div className="pointer-events-none absolute inset-x-0 bottom-[128px] z-40 px-4 sm:px-6">
               <ChatClarificationPanel

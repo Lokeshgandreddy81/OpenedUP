@@ -1,5 +1,7 @@
 import React, { useEffect, useState, useId } from "react";
+import { Maximize2, X } from "lucide-react";
 import mermaid from "mermaid";
+import { useDiagramPreview } from "./DiagramPreviewContext";
 
 interface MermaidRendererProps {
   chart: string;
@@ -319,7 +321,19 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
 }) => {
   const [svgHtml, setSvgHtml] = useState<string>("");
   const [renderError, setRenderError] = useState<string | null>(null);
+  const [isLargeDiagram, setIsLargeDiagram] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
+  const openDiagramPreview = useDiagramPreview();
   const uniqueId = useId().replace(/[:]/g, "_");
+
+  useEffect(() => {
+    if (!isExpanded) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsExpanded(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [isExpanded]);
 
   useEffect(() => {
     let isCancelled = false;
@@ -341,13 +355,20 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
         const renderId = `mermaid_${uniqueId}_${Date.now()}`;
         const { svg } = await mermaid.render(renderId, cleanChart);
         if (!isCancelled) {
+          const viewBox = /\bviewBox="[-\d.]+\s+[-\d.]+\s+([\d.]+)\s+([\d.]+)"/i.exec(svg);
+          const viewWidth = Number(viewBox?.[1]);
+          const viewHeight = Number(viewBox?.[2]);
+          const shouldOfferExpandedView =
+            viewWidth > 0 && viewHeight > 0 && (viewHeight > 480 || viewHeight / viewWidth > 0.56);
+          setIsLargeDiagram(shouldOfferExpandedView);
+          setIsExpanded(false);
           // Keep Mermaid's measured viewBox, while letting the chat column own the width.
           const responsiveSvg = svg.replace(/<svg\b([^>]*)>/i, (_tag, attributes: string) => {
             const responsiveAttributes = attributes
               .replace(/\swidth="[^"]*"/i, "")
               .replace(/\sheight="[^"]*"/i, "")
               .replace(/\sstyle="[^"]*"/i, "");
-            return `<svg${responsiveAttributes} width="100%" preserveAspectRatio="xMidYMid meet" style="display:block;width:100%;height:auto;max-width:100%;max-height:560px;overflow:visible;">`;
+            return `<svg${responsiveAttributes} width="100%" preserveAspectRatio="xMidYMid meet" style="display:block;width:100%;height:auto;max-width:100%;${shouldOfferExpandedView ? "max-height:420px;" : "max-height:560px;"}overflow:visible;">`;
           });
           setSvgHtml(responsiveSvg);
           setRenderError(null);
@@ -406,9 +427,61 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
           {title}
         </figcaption>
       )}
+      {isLargeDiagram && !isExpanded && (
+        <div className="mb-1 flex justify-end">
+          <button
+            type="button"
+            onClick={() => {
+              if (openDiagramPreview) {
+                openDiagramPreview({
+                  title: title || "Diagram preview",
+                  svg: svgHtml.replace(/max-height:\s*420px;/g, "max-height:none;"),
+                });
+              } else {
+                setIsExpanded(true);
+              }
+            }}
+            className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047ff]/40"
+            aria-label="Open full diagram"
+          >
+            <Maximize2 size={13} aria-hidden="true" />
+            Preview
+          </button>
+        </div>
+      )}
       <div className="w-full min-w-0">
         <div className="w-full min-w-0" dangerouslySetInnerHTML={{ __html: svgHtml }} />
       </div>
+      {isExpanded && (
+        <div className="fixed inset-0 z-[100] grid place-items-center bg-neutral-950/35 p-3 sm:p-6">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label={title || "Full diagram"}
+            className="flex max-h-[94dvh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+          >
+            <header className="flex shrink-0 items-center gap-4 px-5 py-3">
+              <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-neutral-900">
+                {title || "Diagram"}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setIsExpanded(false)}
+                aria-label="Close full diagram"
+                className="grid size-9 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047ff]/40"
+              >
+                <X size={17} />
+              </button>
+            </header>
+            <div className="min-h-0 flex-1 overflow-auto px-4 pb-4 sm:px-6">
+              <div
+                className="mx-auto w-full min-w-0 max-w-5xl [&>svg]:!max-h-none"
+                dangerouslySetInnerHTML={{ __html: svgHtml }}
+              />
+            </div>
+          </section>
+        </div>
+      )}
     </figure>
   );
 };

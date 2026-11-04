@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { Check, Clock3, ListChecks } from "lucide-react";
 import { TosaraThinkingAnimation } from "./TosaraThinkingAnimation";
 import {
   getSimpleThinkingLabel,
@@ -35,7 +34,7 @@ export function ThinkingProgressIndicator({
       ? rotatingLabel
       : progress.mode === "status"
         ? progress.summary
-        : "Progress updates as each part is written";
+        : "Working through the planned steps";
   const elapsed = `${String(Math.floor(elapsedSeconds / 60)).padStart(2, "0")}:${String(
     elapsedSeconds % 60
   ).padStart(2, "0")}`;
@@ -62,15 +61,11 @@ export function ThinkingProgressIndicator({
   return (
     <section
       aria-label="Sara’s task list"
-      className="chat-thinking-status chat-thinking-active max-h-[min(34dvh,22rem)] w-full overflow-y-auto py-2"
+      className="chat-thinking-status chat-thinking-active max-h-[min(28dvh,18rem)] w-full overflow-y-auto py-1"
     >
-      <header className="mb-2 flex items-center gap-2.5">
-        <TosaraThinkingAnimation size={24} color="#6750d8" label={label} />
+      <header className="mb-1 flex items-center gap-3">
         <div className="min-w-0 flex-1">
-          <div className="text-[13px] font-semibold leading-5 text-neutral-800">
-            Sara is working
-          </div>
-          <div aria-live="off" className="text-xs leading-5 text-neutral-500">
+          <div aria-live="off" className="text-[13px] font-medium leading-5 text-neutral-700">
             {statusLabel}
           </div>
         </div>
@@ -78,18 +73,17 @@ export function ThinkingProgressIndicator({
           role="timer"
           aria-label={`Elapsed time ${Math.floor(elapsedSeconds / 60)} minutes ${elapsedSeconds % 60} seconds`}
           aria-live="off"
-          className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium tabular-nums text-neutral-600"
+          className="shrink-0 text-xs font-medium tabular-nums text-neutral-500"
         >
-          <Clock3 size={14} className="text-[#6750d8]" aria-hidden="true" />
           {elapsed}
         </div>
       </header>
-      <ol className="space-y-1 pl-0.5" aria-live="polite" aria-atomic="false">
+      <ol className="space-y-0.5 pl-0.5" aria-live="polite" aria-atomic="false">
         {progress.tasks.map((task, index) => (
           <li
             key={task.id}
             aria-current={task.status === "in_progress" ? "step" : undefined}
-            className={`flex min-h-8 items-center gap-2.5 px-1 text-[13px] leading-5 ${
+            className={`flex min-h-7 items-center gap-2.5 px-1 text-[13px] leading-5 ${
               task.status === "in_progress"
                 ? "font-medium text-neutral-900"
                 : task.status === "completed"
@@ -99,24 +93,13 @@ export function ThinkingProgressIndicator({
           >
             <span
               aria-hidden="true"
-              className={`grid size-[18px] shrink-0 place-items-center rounded-full ${
-                task.status === "in_progress"
-                  ? "bg-[#0047ff] text-white"
-                  : task.status === "completed"
-                    ? "bg-emerald-100 text-emerald-700"
-                    : "bg-neutral-100 text-neutral-400"
-              }`}
+              className="w-5 shrink-0 text-[11px] tabular-nums text-neutral-400"
             >
-              {task.status === "completed" ? (
-                <Check className="size-3" strokeWidth={2.5} />
-              ) : task.status === "in_progress" ? (
-                <ListChecks className="size-3" />
-              ) : (
-                <span className="text-[10px] font-semibold">{index + 1}</span>
-              )}
+              {String(index + 1).padStart(2, "0")}
             </span>
-            <span>{task.title}</span>
+            <span className="min-w-0 flex-1">{task.title}</span>
             {task.status === "in_progress" && <span className="sr-only">In progress</span>}
+            {task.status === "completed" && <span className="sr-only">Completed</span>}
           </li>
         ))}
       </ol>
