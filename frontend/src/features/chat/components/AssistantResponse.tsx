@@ -327,9 +327,9 @@ function renderVisualOrCodeBlock({
         return (
           <div
             key={`sara-ui-loading-${startIndex}`}
-            className="my-3 rounded-xl border border-neutral-200 bg-neutral-50/60 p-4 text-center text-xs text-neutral-500 animate-pulse"
+            className="w-full my-3.5 rounded-2xl border-0 bg-[#f5f5f5] p-3 text-center text-[11.5px] font-medium text-neutral-500 animate-pulse"
           >
-            Synthesizing educational visualization...
+            Generating visual layout...
           </div>
         );
       }

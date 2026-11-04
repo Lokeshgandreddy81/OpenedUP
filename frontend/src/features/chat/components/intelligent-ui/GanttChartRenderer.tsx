@@ -1,27 +1,25 @@
 import React, { useState } from "react";
 import type { GanttChartPayload, GanttProcessItem, GanttProcessRow } from "@charan-interiors/contracts";
-import { Clock, Cpu, BarChart2, Info } from "lucide-react";
 
 interface GanttChartRendererProps {
   data: GanttChartPayload;
 }
 
-const PROCESS_COLORS: Record<string, { bg: string; border: string; text: string; badge: string }> = {
-  P1: { bg: "bg-blue-500/15", border: "border-blue-500/40", text: "text-blue-900", badge: "bg-blue-600 text-white" },
-  P2: { bg: "bg-emerald-500/15", border: "border-emerald-500/40", text: "text-emerald-900", badge: "bg-emerald-600 text-white" },
-  P3: { bg: "bg-amber-500/15", border: "border-amber-500/40", text: "text-amber-900", badge: "bg-amber-600 text-white" },
-  P4: { bg: "bg-purple-500/15", border: "border-purple-500/40", text: "text-purple-900", badge: "bg-purple-600 text-white" },
-  P5: { bg: "bg-rose-500/15", border: "border-rose-500/40", text: "text-rose-900", badge: "bg-rose-600 text-white" },
+const PROCESS_COLORS: Record<string, { bg: string; text: string; badge: string }> = {
+  P1: { bg: "bg-sky-50 hover:bg-sky-100/80", text: "text-sky-900", badge: "bg-sky-100 text-sky-800" },
+  P2: { bg: "bg-emerald-50 hover:bg-emerald-100/80", text: "text-emerald-900", badge: "bg-emerald-100 text-emerald-800" },
+  P3: { bg: "bg-amber-50 hover:bg-amber-100/80", text: "text-amber-900", badge: "bg-amber-100 text-amber-800" },
+  P4: { bg: "bg-purple-50 hover:bg-purple-100/80", text: "text-purple-900", badge: "bg-purple-100 text-purple-800" },
+  P5: { bg: "bg-rose-50 hover:bg-rose-100/80", text: "text-rose-900", badge: "bg-rose-100 text-rose-800" },
 };
 
 function getProcessColor(id: string) {
   const norm = id.toUpperCase().trim();
   return (
     PROCESS_COLORS[norm] || {
-      bg: "bg-neutral-100",
-      border: "border-neutral-300",
+      bg: "bg-neutral-50 hover:bg-neutral-100",
       text: "text-neutral-900",
-      badge: "bg-neutral-800 text-white",
+      badge: "bg-neutral-100 text-neutral-800",
     }
   );
 }
@@ -38,13 +36,11 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({ data }) 
     table,
   } = data;
 
-  // Derive total execution time from process spans if not provided
   const maxTime =
     processes.length > 0
       ? Math.max(...processes.map((p) => p.end))
       : 0;
 
-  // Build automatic fallback table if none provided
   const processRows: GanttProcessRow[] =
     table ||
     processes.map((p) => {
@@ -63,7 +59,6 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({ data }) 
       };
     });
 
-  // Calculate metrics if missing
   const calculatedAvgWt =
     metrics?.averageWaitingTime ??
     (processRows.length > 0
@@ -81,30 +76,27 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({ data }) 
       : 0);
 
   return (
-    <div className="my-5 overflow-hidden rounded-2xl border border-neutral-200/90 bg-white shadow-xs">
-      {/* Header */}
-      <div className="border-b border-neutral-100 bg-neutral-50/80 px-5 py-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Cpu size={16} className="text-neutral-700" />
-            <h3 className="text-[14px] font-semibold text-neutral-900">{title}</h3>
-          </div>
-          <span className="inline-flex items-center rounded-full bg-neutral-200/80 px-2.5 py-0.5 text-[11px] font-medium text-neutral-800">
-            {algorithm}
-          </span>
-        </div>
+    <div className="w-full my-3.5 overflow-hidden rounded-2xl border-0 bg-[#f5f5f5] shadow-xs">
+      {/* Subtle toolbar */}
+      <div className="flex items-center justify-between min-h-[2.5rem] px-3.5 py-1.5 border-b border-neutral-200/60 bg-[#f5f5f5]">
+        <span className="text-[11px] font-medium text-neutral-500 lowercase tracking-wide">
+          {title ? title.toLowerCase() : "cpu scheduling"}
+        </span>
+        <span className="text-[10.5px] font-medium text-neutral-400">
+          {algorithm}
+        </span>
       </div>
 
-      <div className="p-5">
-        {/* Proportional Gantt Timeline Bar */}
-        <div className="mb-6">
-          <div className="mb-2 flex items-center justify-between text-[11.5px] font-medium text-neutral-500">
-            <span>Execution Timeline</span>
-            <span>Total: {maxTime} {timeUnit}</span>
+      <div className="p-3 sm:p-3.5 space-y-3">
+        {/* Timeline Bar Surface */}
+        <div className="rounded-xl bg-white p-3 shadow-2xs">
+          <div className="mb-2 flex items-center justify-between text-[11px] font-medium text-neutral-400">
+            <span>timeline</span>
+            <span>total: {maxTime} {timeUnit}</span>
           </div>
 
           {/* Gantt Bar Segments */}
-          <div className="relative flex h-14 w-full overflow-hidden rounded-xl border border-neutral-300 bg-neutral-100/60 p-1">
+          <div className="relative flex h-11 w-full overflow-hidden rounded-lg bg-neutral-100/70 p-0.5">
             {processes.map((proc: GanttProcessItem) => {
               const span = proc.end - proc.start;
               const widthPct = maxTime > 0 ? (span / maxTime) * 100 : 0;
@@ -117,20 +109,20 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({ data }) 
                   style={{ width: `${widthPct}%` }}
                   onMouseEnter={() => setHoveredProcessId(proc.id)}
                   onMouseLeave={() => setHoveredProcessId(null)}
-                  className={`group relative flex h-full flex-col items-center justify-center border-r border-white/50 transition-all duration-150 cursor-pointer ${
+                  className={`group relative flex h-full flex-col items-center justify-center border-r border-white/60 transition-colors cursor-pointer ${
                     colors.bg
-                  } ${isHovered ? "ring-2 ring-neutral-900 ring-inset brightness-95" : ""}`}
+                  } ${isHovered ? "ring-1 ring-neutral-400 ring-inset" : ""}`}
                 >
-                  <span className={`text-xs font-bold ${colors.text}`}>
+                  <span className={`text-[11px] font-semibold ${colors.text}`}>
                     {proc.label || proc.id}
                   </span>
-                  <span className="text-[10px] font-mono text-neutral-600">
+                  <span className="text-[9.5px] font-mono text-neutral-500">
                     {span} {timeUnit}
                   </span>
 
-                  {/* Tooltip */}
-                  <div className="pointer-events-none absolute -top-9 z-20 hidden rounded-md bg-neutral-900 px-2 py-1 text-[10px] font-medium text-white shadow-md group-hover:block whitespace-nowrap">
-                    {proc.id}: {proc.start} → {proc.end} {timeUnit} ({span} {timeUnit} burst)
+                  {/* Minimal tooltip */}
+                  <div className="pointer-events-none absolute -top-7 z-20 hidden rounded bg-neutral-800/90 px-1.5 py-0.5 text-[9.5px] text-white shadow-xs group-hover:block whitespace-nowrap">
+                    {proc.id}: {proc.start} → {proc.end} {timeUnit}
                   </div>
                 </div>
               );
@@ -138,8 +130,7 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({ data }) 
           </div>
 
           {/* Time markers beneath the Gantt bar */}
-          <div className="relative mt-1.5 flex w-full text-[11px] font-mono text-neutral-500 select-none">
-            {/* Start 0 marker */}
+          <div className="relative mt-1 flex w-full text-[10px] font-mono text-neutral-400 select-none">
             <span className="absolute left-0">0</span>
             {processes.map((proc) => {
               const leftPct = maxTime > 0 ? (proc.end / maxTime) * 100 : 0;
@@ -150,7 +141,7 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({ data }) 
                     left: `${leftPct}%`,
                     transform: leftPct >= 98 ? "translateX(-100%)" : "translateX(-50%)",
                   }}
-                  className="absolute font-semibold text-neutral-800"
+                  className="absolute font-medium text-neutral-600"
                 >
                   {proc.end}
                 </span>
@@ -159,55 +150,53 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({ data }) 
           </div>
         </div>
 
-        {/* High-Level Analytical KPI Cards */}
-        <div className="mb-6 grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3">
-          <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-3.5">
-            <div className="flex items-center gap-1.5 text-blue-800 text-[11.5px] font-medium">
-              <Clock size={13} />
-              <span>Average Waiting Time (AWT)</span>
-            </div>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-2xl font-bold tracking-tight text-blue-950 font-mono">
+        {/* Lightweight KPI Cards */}
+        <div className="grid grid-cols-2 gap-2.5">
+          <div className="rounded-xl bg-white p-3 shadow-2xs">
+            <span className="text-[10.5px] font-medium text-neutral-400 block">
+              average waiting time (awt)
+            </span>
+            <div className="mt-1 flex items-baseline gap-1.5">
+              <span className="text-xl font-bold font-mono tracking-tight text-neutral-900">
                 {calculatedAvgWt}
               </span>
-              <span className="text-xs text-blue-700">{timeUnit}</span>
+              <span className="text-[11px] text-neutral-400 font-mono">{timeUnit}</span>
             </div>
-            <p className="mt-1 text-[11px] text-blue-700/80">
-              Sum of wait times ÷ {processRows.length} processes
-            </p>
+            <span className="text-[9.5px] text-neutral-400 block mt-0.5">
+              ∑ wait ÷ {processRows.length} processes
+            </span>
           </div>
 
-          <div className="rounded-xl border border-emerald-100 bg-emerald-50/50 p-3.5">
-            <div className="flex items-center gap-1.5 text-emerald-800 text-[11.5px] font-medium">
-              <BarChart2 size={13} />
-              <span>Average Turnaround Time (TAT)</span>
-            </div>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-2xl font-bold tracking-tight text-emerald-950 font-mono">
+          <div className="rounded-xl bg-white p-3 shadow-2xs">
+            <span className="text-[10.5px] font-medium text-neutral-400 block">
+              average turnaround time (tat)
+            </span>
+            <div className="mt-1 flex items-baseline gap-1.5">
+              <span className="text-xl font-bold font-mono tracking-tight text-neutral-900">
                 {calculatedAvgTat}
               </span>
-              <span className="text-xs text-emerald-700">{timeUnit}</span>
+              <span className="text-[11px] text-neutral-400 font-mono">{timeUnit}</span>
             </div>
-            <p className="mt-1 text-[11px] text-emerald-700/80">
-              Sum of completion times ÷ {processRows.length} processes
-            </p>
+            <span className="text-[9.5px] text-neutral-400 block mt-0.5">
+              ∑ completion ÷ {processRows.length} processes
+            </span>
           </div>
         </div>
 
-        {/* Process Scheduling Breakdown Table */}
-        <div className="overflow-hidden rounded-xl border border-neutral-200">
-          <table className="w-full text-left text-xs border-collapse">
+        {/* Breakdown Table Surface */}
+        <div className="rounded-xl bg-white p-2.5 shadow-2xs overflow-x-auto">
+          <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-neutral-200 bg-neutral-50 text-[11px] font-semibold text-neutral-600">
-                <th className="py-2.5 px-3">Process</th>
-                <th className="py-2.5 px-3">Arrival</th>
-                <th className="py-2.5 px-3">Burst Time</th>
-                <th className="py-2.5 px-3">Completion</th>
-                <th className="py-2.5 px-3">Turnaround (TAT)</th>
-                <th className="py-2.5 px-3">Waiting (WT)</th>
+              <tr className="border-b border-neutral-100 text-[10.5px] font-medium text-neutral-400">
+                <th className="py-1.5 px-2 font-normal">process</th>
+                <th className="py-1.5 px-2 font-normal">arrival</th>
+                <th className="py-1.5 px-2 font-normal">burst</th>
+                <th className="py-1.5 px-2 font-normal">completion</th>
+                <th className="py-1.5 px-2 font-normal">tat</th>
+                <th className="py-1.5 px-2 font-normal">wt</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-neutral-100 font-mono text-[12px]">
+            <tbody className="divide-y divide-neutral-50 font-mono text-[11px]">
               {processRows.map((row) => {
                 const colors = getProcessColor(row.id);
                 const isHovered = hoveredProcessId === row.id;
@@ -218,19 +207,19 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({ data }) 
                     onMouseEnter={() => setHoveredProcessId(row.id)}
                     onMouseLeave={() => setHoveredProcessId(null)}
                     className={`transition-colors ${
-                      isHovered ? "bg-neutral-100/80 font-medium" : "hover:bg-neutral-50/60"
+                      isHovered ? "bg-neutral-50" : ""
                     }`}
                   >
-                    <td className="py-2.5 px-3">
-                      <span className={`inline-block rounded px-2 py-0.5 text-[11px] font-semibold ${colors.badge}`}>
+                    <td className="py-1.5 px-2">
+                      <span className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold ${colors.badge}`}>
                         {row.id}
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 text-neutral-600">{row.arrivalTime ?? 0} {timeUnit}</td>
-                    <td className="py-2.5 px-3 font-semibold text-neutral-900">{row.burstTime} {timeUnit}</td>
-                    <td className="py-2.5 px-3 text-neutral-700">{row.completionTime} {timeUnit}</td>
-                    <td className="py-2.5 px-3 text-emerald-700 font-semibold">{row.turnaroundTime} {timeUnit}</td>
-                    <td className="py-2.5 px-3 text-blue-700 font-semibold">{row.waitingTime} {timeUnit}</td>
+                    <td className="py-1.5 px-2 text-neutral-500">{row.arrivalTime ?? 0}</td>
+                    <td className="py-1.5 px-2 font-semibold text-neutral-800">{row.burstTime}</td>
+                    <td className="py-1.5 px-2 text-neutral-600">{row.completionTime}</td>
+                    <td className="py-1.5 px-2 text-neutral-800">{row.turnaroundTime}</td>
+                    <td className="py-1.5 px-2 text-neutral-800">{row.waitingTime}</td>
                   </tr>
                 );
               })}
@@ -238,10 +227,8 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({ data }) 
           </table>
         </div>
 
-        {/* Formula Explanatory Footer */}
-        <div className="mt-3 flex items-center gap-1.5 text-[11px] text-neutral-500">
-          <Info size={12} className="text-neutral-400 shrink-0" />
-          <span>Turnaround Time = Completion − Arrival | Waiting Time = Turnaround − Burst</span>
+        <div className="text-center text-[10px] text-neutral-400">
+          tat = completion − arrival &bull; wt = tat − burst
         </div>
       </div>
     </div>

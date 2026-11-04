@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import type { ArrayVisualizerPayload, ArraySearchStep } from "@charan-interiors/contracts";
-import { ChevronLeft, ChevronRight, Play, Pause, RotateCcw, CheckCircle2, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Play, Pause, RotateCcw } from "lucide-react";
 
 interface ArrayVisualizerRendererProps {
   data: ArrayVisualizerPayload;
@@ -9,7 +9,6 @@ interface ArrayVisualizerRendererProps {
 export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = ({ data }) => {
   const {
     title = "Binary Search Visual Walkthrough",
-    algorithm = "Binary Search (O(log n))",
     target,
     array = [],
     steps = [],
@@ -19,7 +18,6 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
   const [currentStepIndex, setCurrentStepIndex] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
 
-  // Auto-play timer
   useEffect(() => {
     let timer: number | undefined;
     if (isPlaying) {
@@ -31,7 +29,7 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
           }
           return prev + 1;
         });
-      }, 1500);
+      }, 1400);
     }
     return () => {
       if (timer) clearInterval(timer);
@@ -63,84 +61,76 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
   const isFound = currentStep?.action === "found" || currentStepIndex === steps.length - 1;
 
   return (
-    <div className="my-5 overflow-hidden rounded-2xl border border-neutral-200/90 bg-white shadow-xs">
-      {/* Header */}
-      <div className="border-b border-neutral-100 bg-neutral-50/80 px-5 py-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Search size={16} className="text-neutral-700" />
-            <h3 className="text-[14px] font-semibold text-neutral-900">{title}</h3>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="rounded-md bg-neutral-100 px-2 py-0.5 text-xs font-mono font-medium text-neutral-600">
-              Target: <strong className="text-neutral-900 font-bold">{target}</strong>
-            </span>
-            <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-medium text-blue-700 border border-blue-200/50">
-              {algorithm}
-            </span>
-          </div>
-        </div>
+    <div className="w-full my-3.5 overflow-hidden rounded-2xl border-0 bg-[#f5f5f5] shadow-xs">
+      {/* Subtle toolbar */}
+      <div className="flex items-center justify-between min-h-[2.5rem] px-3.5 py-1.5 border-b border-neutral-200/60 bg-[#f5f5f5]">
+        <span className="text-[11px] font-medium text-neutral-500 lowercase tracking-wide">
+          {title ? title.toLowerCase() : "array visualization"}
+        </span>
+        <span className="text-[10.5px] font-mono text-neutral-500 bg-neutral-200/50 px-2 py-0.5 rounded">
+          target: {target}
+        </span>
       </div>
 
-      <div className="p-5">
-        {/* Interactive Step Navigator */}
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-neutral-50 p-2.5 border border-neutral-200/70">
-          <div className="flex items-center gap-1.5">
+      <div className="p-3 sm:p-3.5 space-y-3">
+        {/* Step Controller Surface */}
+        <div className="flex items-center justify-between rounded-xl bg-white p-2 shadow-2xs">
+          <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={handlePrev}
               disabled={currentStepIndex === 0}
               aria-label="Previous step"
-              className="rounded-lg p-1.5 text-neutral-600 hover:bg-neutral-200/70 disabled:opacity-30 disabled:pointer-events-none cursor-pointer border-0"
+              className="rounded-md p-1 text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 disabled:opacity-30 cursor-pointer border-0"
             >
-              <ChevronLeft size={16} />
+              <ChevronLeft size={15} />
             </button>
             <button
               type="button"
               onClick={() => setIsPlaying(!isPlaying)}
-              aria-label={isPlaying ? "Pause playback" : "Auto play"}
-              className="flex items-center gap-1 rounded-lg bg-neutral-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-neutral-800 cursor-pointer border-0"
+              aria-label={isPlaying ? "Pause" : "Play"}
+              className="flex items-center gap-1 rounded-md bg-neutral-100 hover:bg-neutral-200 text-neutral-800 px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer border-0"
             >
-              {isPlaying ? <Pause size={13} /> : <Play size={13} />}
-              <span>{isPlaying ? "Pause" : "Auto-Play"}</span>
+              {isPlaying ? <Pause size={11} /> : <Play size={11} />}
+              <span>{isPlaying ? "pause" : "auto-play"}</span>
             </button>
             <button
               type="button"
               onClick={handleNext}
               disabled={currentStepIndex >= steps.length - 1}
               aria-label="Next step"
-              className="rounded-lg p-1.5 text-neutral-600 hover:bg-neutral-200/70 disabled:opacity-30 disabled:pointer-events-none cursor-pointer border-0"
+              className="rounded-md p-1 text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 disabled:opacity-30 cursor-pointer border-0"
             >
-              <ChevronRight size={16} />
+              <ChevronRight size={15} />
             </button>
             <button
               type="button"
               onClick={handleReset}
-              aria-label="Reset to beginning"
+              aria-label="Reset"
               title="Reset"
-              className="rounded-lg p-1.5 text-neutral-500 hover:bg-neutral-200/70 cursor-pointer border-0"
+              className="rounded-md p-1 text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 cursor-pointer border-0"
             >
-              <RotateCcw size={14} />
+              <RotateCcw size={12} />
             </button>
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="text-xs font-medium text-neutral-600">
-              Step <span className="font-mono font-bold text-neutral-900">{currentStepIndex + 1}</span> of{" "}
-              <span className="font-mono text-neutral-700">{steps.length}</span>
+            <span className="text-[10.5px] font-medium text-neutral-400">
+              step <span className="font-mono text-neutral-700 font-semibold">{currentStepIndex + 1}</span> of{" "}
+              <span className="font-mono text-neutral-500">{steps.length}</span>
             </span>
-            <div className="h-2 w-24 overflow-hidden rounded-full bg-neutral-200">
+            <div className="h-1.5 w-16 overflow-hidden rounded-full bg-neutral-100">
               <div
-                className="h-full bg-neutral-800 transition-all duration-200"
+                className="h-full bg-neutral-400 transition-all duration-200"
                 style={{ width: `${((currentStepIndex + 1) / steps.length) * 100}%` }}
               />
             </div>
           </div>
         </div>
 
-        {/* Array Visualization Grid */}
-        <div className="my-6 overflow-x-auto pb-4 pt-6">
-          <div className="inline-flex min-w-full items-center justify-center gap-2 px-2">
+        {/* Array Grid Surface */}
+        <div className="rounded-xl bg-white p-3.5 shadow-2xs overflow-x-auto">
+          <div className="inline-flex min-w-full items-center justify-center gap-1.5 px-1 py-1">
             {array.map((val, idx) => {
               const isLow = idx === low;
               const isHigh = idx === high;
@@ -150,20 +140,20 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
 
               return (
                 <div key={idx} className="flex flex-col items-center">
-                  {/* Top Pointer Badges */}
-                  <div className="h-6 flex items-center justify-center gap-1 select-none">
+                  {/* Minimal Pointer Badges */}
+                  <div className="h-4 flex items-center justify-center gap-0.5 select-none">
                     {isLow && (
-                      <span className="rounded bg-blue-600 px-1.5 py-0.2 text-[10px] font-bold text-white shadow-xs">
+                      <span className="rounded bg-neutral-200 px-1 py-0.2 text-[9px] font-mono font-bold text-neutral-700">
                         L
                       </span>
                     )}
                     {isMid && (
-                      <span className="rounded bg-amber-500 px-1.5 py-0.2 text-[10px] font-bold text-white shadow-xs">
+                      <span className="rounded bg-amber-100 px-1 py-0.2 text-[9px] font-mono font-bold text-amber-800">
                         M
                       </span>
                     )}
                     {isHigh && (
-                      <span className="rounded bg-purple-600 px-1.5 py-0.2 text-[10px] font-bold text-white shadow-xs">
+                      <span className="rounded bg-neutral-200 px-1 py-0.2 text-[9px] font-mono font-bold text-neutral-700">
                         H
                       </span>
                     )}
@@ -171,22 +161,22 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
 
                   {/* Array Cell */}
                   <div
-                    className={`relative flex h-14 w-12 sm:w-14 items-center justify-center rounded-xl border-2 font-mono text-base font-bold transition-all duration-200 ${
+                    className={`flex h-11 w-10 sm:w-11 items-center justify-center rounded-lg font-mono text-[13px] font-medium transition-all duration-150 ${
                       isTargetMatch
-                        ? "border-emerald-500 bg-emerald-500 text-white shadow-md scale-105"
+                        ? "bg-emerald-500 text-white font-bold shadow-xs scale-105"
                         : isMid
-                        ? "border-amber-400 bg-amber-50 text-amber-900 shadow-sm"
+                        ? "bg-amber-50 text-amber-900 ring-1 ring-amber-300 font-semibold"
                         : isInActiveRange
-                        ? "border-neutral-300 bg-white text-neutral-900 shadow-xs"
-                        : "border-neutral-200 bg-neutral-50/70 text-neutral-400 opacity-35"
+                        ? "bg-neutral-50 text-neutral-800"
+                        : "bg-neutral-50/40 text-neutral-300 opacity-40"
                     }`}
                   >
                     {val}
                   </div>
 
-                  {/* Bottom Index Label */}
-                  <span className="mt-1.5 font-mono text-[11px] text-neutral-400 select-none">
-                    [{idx}]
+                  {/* Index */}
+                  <span className="mt-1 font-mono text-[9.5px] text-neutral-400 select-none">
+                    {idx}
                   </span>
                 </div>
               );
@@ -194,42 +184,32 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
           </div>
         </div>
 
-        {/* Step Reasoning Card */}
+        {/* Step Explanation Surface */}
         {currentStep && (
-          <div className="rounded-xl border border-neutral-200/90 bg-neutral-50/60 p-4">
-            <div className="flex items-start gap-3">
-              <div className="mt-0.5 rounded-md bg-neutral-200/70 p-1 text-neutral-700">
-                <Search size={14} />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold text-neutral-900">
-                    Step {currentStep.step}:
-                  </span>
-                  <span className="text-xs font-mono text-neutral-600">
-                    Range: [{low}..{high}] | Mid: {mid !== undefined ? `[${mid}] = ${array[mid]}` : "N/A"}
-                  </span>
-                </div>
-                <p className="mt-1 text-xs text-neutral-700 leading-relaxed">
-                  {currentStep.explanation}
-                </p>
-              </div>
+          <div className="rounded-xl bg-white p-3 shadow-2xs text-xs text-neutral-700">
+            <div className="flex items-center gap-2 mb-1">
+              <span className="text-[11px] font-semibold text-neutral-900">
+                Step {currentStep.step}:
+              </span>
+              <span className="text-[10.5px] font-mono text-neutral-400">
+                range [{low}..{high}] &bull; mid [{mid !== undefined ? mid : "N/A"}] = {mid !== undefined ? array[mid] : "N/A"}
+              </span>
             </div>
+            <p className="text-[11.5px] text-neutral-600 leading-relaxed">
+              {currentStep.explanation}
+            </p>
           </div>
         )}
 
-        {/* Success Banner when Target is Found */}
+        {/* Success Banner */}
         {isFound && result && (
-          <div className="mt-4 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs text-emerald-900">
-            <div className="flex items-center gap-2 font-medium">
-              <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
-              <span>
-                Target <strong>{target}</strong> found at index <strong>[{result.index}]</strong> in{" "}
-                <strong>{result.totalComparisons}</strong> comparisons!
-              </span>
-            </div>
-            <span className="font-mono text-[11px] text-emerald-800 font-semibold">
-              Time: {result.timeComplexity} | Space: {result.spaceComplexity}
+          <div className="flex items-center justify-between rounded-xl bg-emerald-50 p-2.5 text-[11.5px] text-emerald-900 shadow-2xs">
+            <span>
+              Target <strong>{target}</strong> found at index <strong>[{result.index}]</strong> in{" "}
+              <strong>{result.totalComparisons}</strong> comparisons
+            </span>
+            <span className="font-mono text-[10.5px] text-emerald-700">
+              {result.timeComplexity}
             </span>
           </div>
         )}

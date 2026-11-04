@@ -14,7 +14,7 @@ import { ArrayVisualizerRenderer } from "./ArrayVisualizerRenderer";
 import { ProcessLifecycleRenderer } from "./ProcessLifecycleRenderer";
 import { ExecutionPipelineRenderer } from "./ExecutionPipelineRenderer";
 import { EducationalTableRenderer } from "./EducationalTableRenderer";
-import { AlertTriangle, Code, Eye } from "lucide-react";
+import { Code, Eye } from "lucide-react";
 
 interface IntelligentUiDispatcherProps {
   payload: unknown;
@@ -27,11 +27,11 @@ export const IntelligentUiDispatcher: React.FC<IntelligentUiDispatcherProps> = (
   rawContent = "",
   isStreaming = false,
 }) => {
-  // If streaming and payload is empty or incomplete, show subtle indicator
+  // If streaming and payload is empty or incomplete, show subtle indicator matching Sara's tone
   if (isStreaming && !payload) {
     return (
-      <div className="my-4 rounded-xl border border-neutral-200 bg-neutral-50/50 p-4 text-center text-xs text-neutral-500 animate-pulse">
-        Building interactive visualization...
+      <div className="w-full my-3 rounded-2xl border-0 bg-[#f5f5f5] p-3 text-center text-[11.5px] font-medium text-neutral-500 animate-pulse">
+        Building visual layout...
       </div>
     );
   }
@@ -52,7 +52,7 @@ export const IntelligentUiDispatcher: React.FC<IntelligentUiDispatcherProps> = (
           mermaidData.chart = (typedPayload as { code: string }).code;
         }
         if (!mermaidData.chart) {
-          return <FallbackView error="Missing Mermaid diagram code" rawContent={rawContent} />;
+          return <FallbackView error="Missing diagram code" rawContent={rawContent} />;
         }
         return (
           <MermaidRenderer
@@ -67,7 +67,7 @@ export const IntelligentUiDispatcher: React.FC<IntelligentUiDispatcherProps> = (
       case "cpu_scheduling": {
         const ganttData = typedPayload as GanttChartPayload;
         if (!Array.isArray(ganttData.processes) || ganttData.processes.length === 0) {
-          return <FallbackView error="Gantt chart requires a non-empty processes array" rawContent={rawContent} />;
+          return <FallbackView error="Gantt chart requires processes data" rawContent={rawContent} />;
         }
         return <GanttChartRenderer data={ganttData} />;
       }
@@ -77,7 +77,7 @@ export const IntelligentUiDispatcher: React.FC<IntelligentUiDispatcherProps> = (
       case "binary_search": {
         const arrayData = typedPayload as ArrayVisualizerPayload;
         if (!Array.isArray(arrayData.array) || arrayData.array.length === 0) {
-          return <FallbackView error="Array visualizer requires an array of items" rawContent={rawContent} />;
+          return <FallbackView error="Array visualizer requires array data" rawContent={rawContent} />;
         }
         return <ArrayVisualizerRenderer data={arrayData} />;
       }
@@ -86,7 +86,7 @@ export const IntelligentUiDispatcher: React.FC<IntelligentUiDispatcherProps> = (
       case "lifecycle": {
         const lifecycleData = typedPayload as ProcessLifecyclePayload;
         if (!Array.isArray(lifecycleData.states) || lifecycleData.states.length === 0) {
-          return <FallbackView error="Process lifecycle requires an array of states" rawContent={rawContent} />;
+          return <FallbackView error="Process lifecycle requires states data" rawContent={rawContent} />;
         }
         return <ProcessLifecycleRenderer data={lifecycleData} />;
       }
@@ -95,7 +95,7 @@ export const IntelligentUiDispatcher: React.FC<IntelligentUiDispatcherProps> = (
       case "pipeline": {
         const pipelineData = typedPayload as ExecutionPipelinePayload;
         if (!Array.isArray(pipelineData.stages) || pipelineData.stages.length === 0) {
-          return <FallbackView error="Execution pipeline requires an array of stages" rawContent={rawContent} />;
+          return <FallbackView error="Execution pipeline requires stages data" rawContent={rawContent} />;
         }
         return <ExecutionPipelineRenderer data={pipelineData} />;
       }
@@ -112,7 +112,7 @@ export const IntelligentUiDispatcher: React.FC<IntelligentUiDispatcherProps> = (
       default: {
         return (
           <FallbackView
-            error={`Unsupported visualization type: "${type || "unknown"}"`}
+            error={`Unsupported visualization: "${type || "unknown"}"`}
             rawContent={rawContent}
           />
         );
@@ -131,26 +131,25 @@ const FallbackView: React.FC<{ error: string; rawContent: string }> = ({
   const [showRaw, setShowRaw] = useState(false);
 
   return (
-    <div className="my-4 rounded-xl border border-neutral-200 bg-neutral-50/70 p-4 text-xs">
+    <div className="w-full my-3 overflow-hidden rounded-2xl border-0 bg-[#f5f5f5] p-3 text-xs shadow-xs">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2 text-neutral-800 font-medium">
-          <AlertTriangle size={15} className="text-amber-500 shrink-0" />
-          <span>Visualization Fallback: {error}</span>
-        </div>
+        <span className="text-[11.5px] font-medium text-neutral-600">
+          {error}
+        </span>
         {rawContent && (
           <button
             type="button"
             onClick={() => setShowRaw(!showRaw)}
-            className="flex items-center gap-1 rounded bg-white px-2 py-1 text-[11px] font-medium text-neutral-700 shadow-2xs border border-neutral-200 hover:bg-neutral-100 cursor-pointer"
+            className="flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-neutral-500 hover:text-neutral-900 hover:bg-neutral-200/60 transition-colors cursor-pointer border-0"
           >
             {showRaw ? <Eye size={12} /> : <Code size={12} />}
-            <span>{showRaw ? "Hide Data" : "Inspect Data"}</span>
+            <span>{showRaw ? "hide data" : "inspect data"}</span>
           </button>
         )}
       </div>
 
       {showRaw && rawContent && (
-        <pre className="mt-3 max-h-48 overflow-auto rounded-lg bg-neutral-900 p-3 font-mono text-[11.5px] text-neutral-200">
+        <pre className="mt-2.5 max-h-48 overflow-auto rounded-xl bg-white p-3 font-mono text-[11px] text-neutral-800 shadow-2xs">
           <code>{rawContent}</code>
         </pre>
       )}
