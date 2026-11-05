@@ -8,12 +8,9 @@ import {
   MermaidPayloadSchema,
   ProcessLifecyclePayloadSchema,
   type ChartVisualPayload,
-  type ComparisonTablePayload,
-  type ExecutionPipelinePayload,
   type GanttChartPayload,
   type GanttSchedule,
   type IntelligentUiPayload,
-  type MermaidPayload,
   type ProcessLifecyclePayload,
 } from "@charan-interiors/contracts";
 
@@ -631,13 +628,32 @@ function normalizeChart(raw: RecordValue): unknown {
       .map((item) => number(item))
       .filter((n): n is number => n !== undefined && !Number.isNaN(n));
 
+    const finalValues = values.length > 0 ? values : [0];
+    const rawXValuesInput = first(series.xValues, series.x_values, series.x);
+    const parsedXValues = Array.isArray(rawXValuesInput)
+      ? rawXValuesInput
+          .map((item) => number(item))
+          .filter((n): n is number => n !== undefined && !Number.isNaN(n))
+      : undefined;
+
+    let xValues = parsedXValues;
+    if (chartType === "scatter") {
+      if (!xValues || xValues.length === 0) {
+        xValues = finalValues.map((_, i) => i);
+      } else if (xValues.length < finalValues.length) {
+        xValues = finalValues.map((_, i) => xValues![i] ?? i);
+      } else if (xValues.length > finalValues.length) {
+        xValues = xValues.slice(0, finalValues.length);
+      }
+    }
+
     return {
       label: text(
         first(series.label, series.name, series.title, series.category, series.id),
         `Series ${idx + 1}`
       ),
-      values: values.length > 0 ? values : [0],
-      xValues: first(series.xValues, series.x_values, series.x),
+      values: finalValues,
+      xValues,
       color: optionalText(first(series.color, series.fill, series.stroke)),
     };
   });

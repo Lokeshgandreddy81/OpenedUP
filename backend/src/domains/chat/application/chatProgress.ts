@@ -288,8 +288,8 @@ export function createChatProgressDeltaHandler(
   return {
     push,
     finish: () => {
-      if (mode === "text") {
-        if (findPartialOpenTagSuffix(buffer) === null) pushAnswer(buffer);
+      if (mode === "text" && buffer.length > 0) {
+        pushAnswer(buffer);
       }
       buffer = "";
       frame = "";

@@ -151,6 +151,12 @@ export class ConversationRepository {
        )`,
       [userId, conversationId, userId, conversationId, messageId]
     );
+    if (result.changes > 0) {
+      await this.db.run(
+        `UPDATE conversations SET updated_at = ? WHERE user_id = ? AND id = ?`,
+        [Date.now(), userId, conversationId]
+      );
+    }
     return result.changes > 0;
   }
 

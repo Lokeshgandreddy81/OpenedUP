@@ -183,7 +183,7 @@ function PolarChart({ data, doughnut = false }: { data: ChartVisualPayload; doug
   const hasMultipleNonZero = nonZeroIndices.length > 1;
   const minVisualAngle = hasMultipleNonZero ? 0.026 : 0; // ~1.5 degrees minimum slice thickness
 
-  let totalAngleBudget = Math.PI * 2;
+  const totalAngleBudget = Math.PI * 2;
   const rawAngles = values.map((v) => (total > 0 ? (v / total) * Math.PI * 2 : 0));
   const visualAngles = [...rawAngles];
 
@@ -381,6 +381,13 @@ function PolarChart({ data, doughnut = false }: { data: ChartVisualPayload; doug
               key={`${slice.label}-${slice.index}`}
               tabIndex={0}
               role="button"
+              aria-pressed={isHovered}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  setHoveredIndex((prev) => (prev === slice.index ? null : slice.index));
+                }
+              }}
               onMouseEnter={() => setHoveredIndex(slice.index)}
               onMouseLeave={() => setHoveredIndex(null)}
               onFocus={() => setHoveredIndex(slice.index)}
@@ -591,7 +598,11 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
                   {showBarValues && (
                     <text
                       x={x + width / 2}
-                      y={Math.max(PLOT.top - 10, y - 7)}
+                      y={
+                        value >= 0
+                          ? Math.max(PLOT.top - 10, y - 7)
+                          : Math.min(HEIGHT - PLOT.bottom + 14, baseline + height + 11)
+                      }
                       textAnchor="middle"
                       className="pointer-events-none fill-neutral-700 text-[10px] font-semibold"
                     >
@@ -755,7 +766,10 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
         {/* X Axis Labels */}
         {data.chartType !== "scatter" &&
           labels.map((label, index) => {
-            if (index % xLabelInterval !== 0 && index !== labels.length - 1) return null;
+            const isLast = index === labels.length - 1;
+            const isRegularTick = index % xLabelInterval === 0;
+            const tooCloseToLast = labels.length - 1 - index < xLabelInterval * 0.7;
+            if (!isLast && (!isRegularTick || tooCloseToLast)) return null;
             return (
               <text
                 key={`${label}-${index}`}
@@ -815,22 +829,30 @@ function RadarChart({ data }: { data: ChartVisualPayload }) {
     x: cx + Math.cos(angleFor(index)) * radius * scale * (value / maximum),
     y: cy + Math.sin(angleFor(index)) * radius * scale * (value / maximum),
   });
-  const gridPath = (scale: number) =>
-    labels
-      .map((_, index) => {
-        const position = point(index, maximum, scale);
-        return `${index === 0 ? "M" : "L"} ${position.x.toFixed(2)} ${position.y.toFixed(2)}`;
-      })
-      .join(" ") + " Z";
+  const gridPath = (scale: number) => {
+    if (labels.length < 3) return "";
+    return (
+      labels
+        .map((_, index) => {
+          const position = point(index, maximum, scale);
+          return `${index === 0 ? "M" : "L"} ${position.x.toFixed(2)} ${position.y.toFixed(2)}`;
+        })
+        .join(" ") + " Z"
+    );
+  };
+
+  const chartTitle = data.title?.trim() || "Radar chart";
 
   return (
     <div className="relative">
       <svg
         viewBox="0 0 380 330"
         role="img"
-        aria-label={data.title?.trim() || "Radar chart"}
+        aria-label={chartTitle}
         className="h-auto max-h-[390px] min-h-64 w-full"
       >
+        <title>{chartTitle}</title>
+        <desc>{`Radar chart with ${labels.length} metrics across ${series.length} series. Focus or hover over data points for values.`}</desc>
         {[0.25, 0.5, 0.75, 1].map((scale) => (
           <path
             key={scale}
@@ -887,7 +909,20 @@ function RadarChart({ data }: { data: ChartVisualPayload }) {
                   stroke="white"
                   strokeWidth="2"
                   tabIndex={0}
-                  className="cursor-pointer transition-all duration-150"
+                  role="img"
+                  aria-label={`${entry.label}, ${labels[index] ?? `Metric ${index + 1}`}: ${formatAxisValue(entry.values[index] ?? 0)}`}
+                  className="cursor-pointer transition-all duration-150 focus-visible:outline-none"
+                  onFocus={() =>
+                    setHoveredPoint({
+                      x,
+                      y,
+                      series: entry.label,
+                      label: labels[index] ?? `Metric ${index + 1}`,
+                      value: entry.values[index] ?? 0,
+                      color,
+                    })
+                  }
+                  onBlur={() => setHoveredPoint(null)}
                   onMouseEnter={() =>
                     setHoveredPoint({
                       x,

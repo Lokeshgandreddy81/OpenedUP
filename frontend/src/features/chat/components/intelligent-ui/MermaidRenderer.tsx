@@ -488,6 +488,13 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
           setSvgHtml("");
           setPreviewSvgHtml("");
         }
+      } finally {
+        // Clean up any stray container divs Mermaid may have injected directly into document.body on error
+        document.querySelectorAll(`[id*="${uniqueId}"]`).forEach((el) => {
+          if (el.parentElement === document.body) {
+            el.remove();
+          }
+        });
       }
     };
 

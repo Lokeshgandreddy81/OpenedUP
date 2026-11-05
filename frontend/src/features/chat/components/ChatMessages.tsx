@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
   ArrowDown,
   BookmarkPlus,
@@ -391,6 +391,8 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                                     return (
                                       <div
                                         key={file.id ?? `${file.name}-${index}`}
+                                        role="button"
+                                        tabIndex={0}
                                         onClick={() =>
                                           setActiveLightboxImage({
                                             src: previewUrl,
@@ -399,8 +401,20 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                                             fileSize: formatFileSize(file.size),
                                           })
                                         }
-                                        className="group/img relative rounded-xl overflow-hidden border-0 bg-neutral-200/60 shadow-xs cursor-zoom-in transition-all duration-150 hover:shadow-md"
+                                        onKeyDown={(e) => {
+                                          if (e.key === "Enter" || e.key === " ") {
+                                            e.preventDefault();
+                                            setActiveLightboxImage({
+                                              src: previewUrl,
+                                              alt: file.name,
+                                              fileName: file.name,
+                                              fileSize: formatFileSize(file.size),
+                                            });
+                                          }
+                                        }}
+                                        className="group/img relative rounded-xl overflow-hidden border-0 bg-neutral-200/60 shadow-xs cursor-zoom-in transition-all duration-150 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                                         title={`Click to preview: ${file.name}`}
+                                        aria-label={`Preview attachment: ${file.name}`}
                                       >
                                         <img
                                           src={previewUrl}
@@ -809,7 +823,8 @@ async function writeTextToClipboard(text: string) {
   if (!copied) throw new Error("Clipboard copy was unavailable");
 }
 
-function formatFileSize(bytes: number) {
+function formatFileSize(bytes?: number) {
+  if (!bytes || Number.isNaN(bytes) || bytes <= 0) return "0 B";
   if (bytes < 1_000) return `${bytes} B`;
   if (bytes < 1_000_000) return `${(bytes / 1_000).toFixed(1)} KB`;
   return `${(bytes / 1_000_000).toFixed(1)} MB`;

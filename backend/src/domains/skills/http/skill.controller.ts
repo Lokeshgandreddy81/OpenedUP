@@ -814,6 +814,17 @@ export async function downloadConversationFile(req: Request, res: Response): Pro
     return;
   }
 
+  // Symlink protection: ensure canonical path is strictly inside baseDir
+  const realTarget = fs.realpathSync(targetPath);
+  const realBase = fs.realpathSync(baseDir);
+  const isInside =
+    realTarget === realBase ||
+    realTarget.startsWith(realBase + path.sep);
+  if (!isInside) {
+    res.status(404).json({ error: "File not found.", requestId: req.id });
+    return;
+  }
+
   res.download(targetPath, filename);
 }
 

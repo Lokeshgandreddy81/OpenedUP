@@ -31,6 +31,7 @@ export interface LlmGenerateResult {
   modelUsed: string;
   providerUsed: ProviderId;
   usage?: { inputTokens?: number; outputTokens?: number; totalTokens?: number } | undefined;
+  finishReason?: string | undefined;
 }
 
 export type LlmStreamEvent =
@@ -406,7 +407,9 @@ export async function generateMultiProviderChatStream(
   );
   const effort = resolveEffort(params.effort);
   const supportsNativeEffort =
-    params.modelId !== "custom-model" && supportsProviderReasoningEffort(provider, params.modelId);
+    params.modelId !== "custom-model"
+      ? supportsProviderReasoningEffort(provider, params.modelId)
+      : (provider === "openai" && isOpenAiReasoningModel(upstreamModelId));
   const effectiveEffort = supportsNativeEffort ? effort : "medium";
   const modelMeta = getModelMeta(params.modelId);
   const maxTokens =
@@ -609,7 +612,14 @@ export async function generateMultiProviderChatStream(
     }
     throw new Error(`EMPTY_PROVIDER_RESPONSE:${provider}:The selected provider returned no text.`);
   }
-  return { text, modelUsed, providerUsed: provider };
+  return {
+    text,
+    modelUsed,
+    providerUsed: provider,
+    ...(providerFinishReason || googleFinishReason
+      ? { finishReason: providerFinishReason ?? googleFinishReason }
+      : {}),
+  };
 }
 
 function parseIpv4(ip: string): [number, number, number, number] | null {
@@ -1086,6 +1096,10 @@ function resolveProviderReasoningEffort(
   return undefined;
 }
 
+function isOpenAiReasoningModel(modelId: string): boolean {
+  return /^(o1|o3|o4)(?:-|$)/i.test(modelId);
+}
+
 function supportsProviderReasoningEffort(provider: ProviderId, modelId: string): boolean {
   if (provider === "google") return getModelMeta(modelId).supportsReasoning === true;
   return (
@@ -1102,6 +1116,10 @@ function openAiCompatibleEffortPayload(
   maxTokens: number,
   supportsNativeEffort: boolean
 ): Record<string, unknown> {
+  const isReasoning = supportsNativeEffort || (provider === "openai" && isOpenAiReasoningModel(modelId));
+  if (provider === "openai" && isReasoning) {
+    return { reasoning_effort: effort, max_completion_tokens: maxTokens };
+  }
   if (!supportsNativeEffort) return { temperature: 0.2, max_tokens: maxTokens };
   if (provider === "openai") {
     return { reasoning_effort: effort, max_completion_tokens: maxTokens };
@@ -1384,7 +1402,9 @@ export async function generateMultiProviderChat(
 
   const effort = resolveEffort(params.effort);
   const supportsNativeEffort =
-    params.modelId !== "custom-model" && supportsProviderReasoningEffort(provider, params.modelId);
+    params.modelId !== "custom-model"
+      ? supportsProviderReasoningEffort(provider, params.modelId)
+      : (provider === "openai" && isOpenAiReasoningModel(upstreamModelId));
   const effectiveEffort = supportsNativeEffort ? effort : "medium";
   const modelMeta = getModelMeta(params.modelId);
   const maxTokens =

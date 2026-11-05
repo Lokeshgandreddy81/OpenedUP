@@ -16,7 +16,13 @@ type GanttTimelineBlock =
   | { kind: "process"; process: NormalizedGanttProcess }
   | { kind: "idle"; start: number; end: number };
 
-const PROCESS_COLORS: Record<string, { bg: string; text: string }> = {
+interface ProcessColorInfo {
+  bg: string;
+  text: string;
+  style?: React.CSSProperties;
+}
+
+const PROCESS_COLORS: Record<string, ProcessColorInfo> = {
   P1: {
     bg: "bg-[#1D4ED8] hover:bg-[#1E40AF]",
     text: "text-white",
@@ -39,11 +45,19 @@ const PROCESS_COLORS: Record<string, { bg: string; text: string }> = {
   },
 };
 
-function getProcessColor(id: string) {
+function getProcessColor(id: string, customColor?: string): ProcessColorInfo {
+  if (customColor) {
+    return {
+      bg: "",
+      style: { backgroundColor: customColor },
+      text: "text-white",
+    };
+  }
   const norm = id.toUpperCase().trim();
   return (
     PROCESS_COLORS[norm] || {
       bg: "bg-[#0369A1] hover:bg-[#075985]",
+      style: undefined,
       text: "text-white",
     }
   );
@@ -131,18 +145,21 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({
             }
 
             const proc = block.process;
-            const colors = getProcessColor(proc.id);
+            const colors = getProcessColor(proc.id, proc.color);
             const isHovered = hoveredProcessId === proc.id;
             return (
               <div
                 key={`${proc.id}-${proc.start}-${proc.end}`}
                 role="listitem"
+                tabIndex={0}
                 aria-label={`${proc.label}: ${proc.start} to ${proc.end} ${timeUnit}`}
                 title={`${proc.id}: ${proc.start} → ${proc.end} ${timeUnit}`}
-                style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+                style={{ left: `${leftPct}%`, width: `${widthPct}%`, ...colors.style }}
                 onMouseEnter={() => setHoveredProcessId(proc.id)}
                 onMouseLeave={() => setHoveredProcessId(null)}
-                className={`group absolute inset-y-0 flex min-w-0 flex-col items-center justify-center overflow-hidden px-1 text-center transition-[filter] ${colors.bg} ${isHovered ? "brightness-90" : ""}`}
+                onFocus={() => setHoveredProcessId(proc.id)}
+                onBlur={() => setHoveredProcessId(null)}
+                className={`group absolute inset-y-0 flex min-w-0 flex-col items-center justify-center overflow-hidden px-1 text-center transition-[filter] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${colors.bg} ${isHovered ? "brightness-90" : ""}`}
               >
                 <span className={`w-full truncate text-xs font-bold leading-5 ${colors.text}`}>
                   {proc.label || proc.id}
@@ -160,6 +177,13 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({
           {[...new Set(normalizedProcesses.flatMap((proc) => [proc.start, proc.end]))]
             .filter((time) => time > 0)
             .sort((a, b) => a - b)
+            .filter((time, idx, allTimes) => {
+              if (idx === allTimes.length - 1) return true;
+              const nextTime = allTimes[idx + 1];
+              const currentPct = maxTime > 0 ? (time / maxTime) * 100 : 0;
+              const nextPct = maxTime > 0 ? (nextTime / maxTime) * 100 : 0;
+              return nextPct - currentPct >= 4.0;
+            })
             .map((time) => {
               const leftPct = maxTime > 0 ? (time / maxTime) * 100 : 0;
               return (
@@ -257,18 +281,23 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({
           </thead>
           <tbody className="font-mono text-[13px] tabular-nums">
             {processRows.map((row) => {
-              const colors = getProcessColor(row.id);
+              const matchedProc = normalizedProcesses.find((p) => p.id === row.id);
+              const colors = getProcessColor(row.id, matchedProc?.color);
               const isHovered = hoveredProcessId === row.id;
               return (
                 <tr
                   key={row.id}
+                  tabIndex={0}
                   onMouseEnter={() => setHoveredProcessId(row.id)}
                   onMouseLeave={() => setHoveredProcessId(null)}
-                  className={`h-10 transition-colors ${isHovered ? "text-slate-950" : "text-slate-700"}`}
+                  onFocus={() => setHoveredProcessId(row.id)}
+                  onBlur={() => setHoveredProcessId(null)}
+                  className={`h-10 transition-colors focus-visible:outline-none focus-visible:bg-slate-50 ${isHovered ? "text-slate-950 bg-slate-50/60" : "text-slate-700"}`}
                 >
                   <td className="text-left font-sans font-semibold">
                     <span
                       className={`mr-2 inline-block h-2.5 w-2.5 rounded-full align-middle ${colors.bg}`}
+                      style={colors.style}
                     />
                     <span className="align-middle">{row.id}</span>
                   </td>

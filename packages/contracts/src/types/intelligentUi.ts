@@ -122,7 +122,7 @@ export interface ComparisonTableColumn {
 
 export interface ComparisonTableRow {
   criterion: string;
-  [key: string]: string | number;
+  [key: string]: string | number | boolean;
 }
 
 export interface ComparisonTablePayload {

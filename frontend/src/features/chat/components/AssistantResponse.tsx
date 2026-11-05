@@ -670,12 +670,21 @@ const AssistantCodeBlock = React.memo(function AssistantCodeBlock({
     : undefined;
   const tokens = grammar ? Prism.tokenize(visibleCode, grammar) : [visibleCode];
 
+  const copyTimerRef = React.useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    },
+    []
+  );
+
   const copyCode = async () => {
     try {
       await writeTextToClipboard(code);
       setCopied(true);
       setCopyFailed(false);
-      window.setTimeout(() => setCopied(false), 1600);
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopied(false), 1600);
     } catch {
       setCopied(false);
       setCopyFailed(true);
@@ -873,8 +882,8 @@ function parseTableRow(line: string): string[] {
     .trim()
     .replace(/^\|/, "")
     .replace(/\|$/, "")
-    .split("|")
-    .map((cell) => cell.trim());
+    .split(/(?<!\\)\|/)
+    .map((cell) => cell.replace(/\\\|/g, "|").trim());
 }
 
 function parseTableAlignments(separator: string): Array<"left" | "center" | "right"> {

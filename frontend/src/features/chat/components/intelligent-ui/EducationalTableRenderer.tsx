@@ -43,13 +43,13 @@ export const EducationalTableRenderer: React.FC<EducationalTableRendererProps> =
           {typeof title === "string" && title.trim() ? title : "Comparison table"}
         </h3>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={() => setViewMode("table")}
             aria-pressed={viewMode === "table"}
-            className={`px-0 py-1 text-xs font-semibold transition-colors cursor-pointer border-0 bg-transparent ${
-              viewMode === "table" ? "text-sky-700" : "text-slate-500 hover:text-slate-800"
+            className={`px-2 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 ${
+              viewMode === "table" ? "text-sky-700 bg-sky-50" : "text-slate-500 hover:text-slate-800"
             }`}
           >
             Table
@@ -58,8 +58,8 @@ export const EducationalTableRenderer: React.FC<EducationalTableRendererProps> =
             type="button"
             onClick={() => setViewMode("cards")}
             aria-pressed={viewMode === "cards"}
-            className={`px-0 py-1 text-xs font-semibold transition-colors cursor-pointer border-0 bg-transparent ${
-              viewMode === "cards" ? "text-sky-700" : "text-slate-500 hover:text-slate-800"
+            className={`px-2 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 ${
+              viewMode === "cards" ? "text-sky-700 bg-sky-50" : "text-slate-500 hover:text-slate-800"
             }`}
           >
             Cards
@@ -69,7 +69,12 @@ export const EducationalTableRenderer: React.FC<EducationalTableRendererProps> =
 
       {viewMode === "table" ? (
         <>
-          <div className="assistant-table-scroll assistant-markdown-table hidden @sm:block">
+          <div
+            className="assistant-table-scroll assistant-markdown-table hidden @sm:block"
+            role="region"
+            aria-label={typeof title === "string" && title.trim() ? title : "Comparison table"}
+            tabIndex={0}
+          >
             <table
               className="w-full min-w-[34rem] border-collapse text-left text-sm"
               style={{

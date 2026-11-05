@@ -90,6 +90,15 @@ function autoComputeBinarySearchSteps(
     }
   }
 
+  if (foundIndex === -1 && numericArray.length > 0) {
+    stepCount += 1;
+    steps.push({
+      step: stepCount,
+      action: "not_found",
+      explanation: `Search range exhausted (low ${low} > high ${high}). Target ${numericTarget} was not found in the array.`,
+    });
+  }
+
   return {
     computedSteps: steps,
     computedResult: {
@@ -129,6 +138,8 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
   const [currentStepIndex, setCurrentStepIndex] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
 
+  const safeStepIndex = Math.min(currentStepIndex, Math.max(0, effectiveSteps.length - 1));
+
   useEffect(() => {
     let timer: number | undefined;
     if (isPlaying) {
@@ -147,17 +158,17 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
     };
   }, [isPlaying, effectiveSteps.length]);
 
-  const currentStep: ArraySearchStep | undefined = effectiveSteps[currentStepIndex];
+  const currentStep: ArraySearchStep | undefined = effectiveSteps[safeStepIndex];
 
   const handleNext = () => {
-    if (currentStepIndex < effectiveSteps.length - 1) {
-      setCurrentStepIndex((prev) => prev + 1);
+    if (safeStepIndex < effectiveSteps.length - 1) {
+      setCurrentStepIndex(safeStepIndex + 1);
     }
   };
 
   const handlePrev = () => {
-    if (currentStepIndex > 0) {
-      setCurrentStepIndex((prev) => prev - 1);
+    if (safeStepIndex > 0) {
+      setCurrentStepIndex(safeStepIndex - 1);
     }
   };
 
@@ -169,7 +180,9 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
   const low = currentStep?.low ?? 0;
   const high = currentStep?.high ?? array.length - 1;
   const mid = currentStep?.mid;
-  const isFound = currentStep?.action === "found" || currentStepIndex === effectiveSteps.length - 1;
+  const isSearchComplete = safeStepIndex === effectiveSteps.length - 1;
+  const isMatchFound =
+    currentStep?.action === "found" || (Boolean(effectiveResult?.found) && isSearchComplete);
 
   return (
     <section className="my-5 w-full space-y-5 text-slate-800">
@@ -226,7 +239,7 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
           <span className="text-xs font-medium text-slate-500">
             step{" "}
             <span className="font-mono text-slate-900 font-semibold tabular-nums">
-              {currentStepIndex + 1}
+              {safeStepIndex + 1}
             </span>{" "}
             of{" "}
             <span className="font-mono text-slate-700 tabular-nums">{effectiveSteps.length}</span>
@@ -235,7 +248,7 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
             <div
               className="h-full bg-violet-600 transition-all duration-200"
               style={{
-                width: `${((currentStepIndex + 1) / Math.max(1, effectiveSteps.length)) * 100}%`,
+                width: `${((safeStepIndex + 1) / Math.max(1, effectiveSteps.length)) * 100}%`,
               }}
             />
           </div>
@@ -248,19 +261,49 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
             const isLow = idx === low;
             const isHigh = idx === high;
             const isMid = idx === mid;
-            const isTargetMatch = idx === mid && String(val) === String(target) && isFound;
+            const isTargetMatch =
+              (idx === mid && String(val) === String(target) && isMatchFound) ||
+              (Boolean(effectiveResult?.found) && effectiveResult?.index === idx && isSearchComplete);
             const isInActiveRange = idx >= low && idx <= high;
 
+            const pointerLabel = isTargetMatch
+              ? "target match"
+              : isMid
+                ? "middle pointer"
+                : isLow
+                  ? "low boundary"
+                  : isHigh
+                    ? "high boundary"
+                    : isInActiveRange
+                      ? "active search range"
+                      : "eliminated";
+
             return (
-              <div key={idx} className="flex flex-col items-center">
+              <div
+                key={idx}
+                className="flex flex-col items-center"
+                role="group"
+                aria-label={`Index ${idx}: value ${val} (${pointerLabel})`}
+              >
                 {/* Minimal Pointer Badges matching Benchmark theme */}
                 <div className="h-5 flex items-center justify-center gap-1 select-none mb-1">
-                  {isLow && <span className="text-[10px] font-mono font-bold text-sky-700">L</span>}
+                  {isLow && (
+                    <span className="text-[10px] font-mono font-bold text-sky-700" title="Low pointer">
+                      L
+                    </span>
+                  )}
                   {isMid && (
-                    <span className="text-[10px] font-mono font-bold text-violet-700">M</span>
+                    <span
+                      className="text-[10px] font-mono font-bold text-violet-700"
+                      title="Mid pointer"
+                    >
+                      M
+                    </span>
                   )}
                   {isHigh && (
-                    <span className="text-[10px] font-mono font-bold text-amber-700">H</span>
+                    <span className="text-[10px] font-mono font-bold text-amber-700" title="High pointer">
+                      H
+                    </span>
                   )}
                 </div>
 
@@ -303,15 +346,32 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
         </div>
       )}
 
-      {/* Success Banner */}
-      {isFound && effectiveResult && (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-emerald-800">
+      {/* Result / Conclusion Banner */}
+      {isSearchComplete && effectiveResult && (
+        <div
+          className={`flex flex-wrap items-center justify-between gap-2 text-sm ${
+            effectiveResult.found ? "text-emerald-800" : "text-amber-800"
+          }`}
+        >
           <span>
-            Target <strong>{target}</strong> {effectiveResult.found ? "found" : "search concluded"}{" "}
-            at index <strong>[{effectiveResult.index}]</strong> in{" "}
-            <strong>{effectiveResult.totalComparisons}</strong> comparisons
+            {effectiveResult.found ? (
+              <>
+                Target <strong>{target}</strong> found at index{" "}
+                <strong>[{effectiveResult.index}]</strong> in{" "}
+                <strong>{effectiveResult.totalComparisons}</strong> comparisons
+              </>
+            ) : (
+              <>
+                Target <strong>{target}</strong> not found in array (
+                <strong>{effectiveResult.totalComparisons}</strong> comparisons)
+              </>
+            )}
           </span>
-          <span className="font-mono text-xs font-semibold text-emerald-700">
+          <span
+            className={`font-mono text-xs font-semibold ${
+              effectiveResult.found ? "text-emerald-700" : "text-amber-700"
+            }`}
+          >
             {effectiveResult.timeComplexity}
           </span>
         </div>

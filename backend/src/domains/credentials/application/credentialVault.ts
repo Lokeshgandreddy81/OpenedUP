@@ -40,6 +40,9 @@ export function secureWipeBuffer(buf: Buffer | Uint8Array | null | undefined): v
 export function getEncryptionKey(): Buffer {
   const configured = process.env["BYOK_ENCRYPTION_KEY"]?.trim();
   if (configured) {
+    if (!/^[A-Za-z0-9+/]{43}=$/.test(configured)) {
+      throw new Error("BYOK_ENCRYPTION_KEY must be a base64-encoded 32-byte key.");
+    }
     const key = Buffer.from(configured, "base64");
     if (key.length !== 32) {
       throw new Error("BYOK_ENCRYPTION_KEY must be a base64-encoded 32-byte key.");
@@ -123,6 +126,12 @@ export function getFallbackEncryptionKeys(): Buffer[] {
   const keys: Buffer[] = [];
 
   for (const token of tokens) {
+    if (!/^[A-Za-z0-9+/]{43}=$/.test(token)) {
+      console.warn(
+        "[BYOK Vault] Ignoring invalid fallback key: token is not valid 32-byte base64."
+      );
+      continue;
+    }
     const buf = Buffer.from(token, "base64");
     if (buf.length === 32) {
       keys.push(buf);
@@ -231,14 +240,19 @@ export class CryptographicMaterialsCache {
  * allowing database searching and uniqueness checks without storing unencrypted metadata.
  */
 export function generateBlindIndex(plaintext: string, saltOrKey?: Buffer | string): string {
+  let keyToWipe: Buffer | null = null;
   const key = saltOrKey
     ? typeof saltOrKey === "string"
       ? Buffer.from(saltOrKey, "utf8")
       : saltOrKey
-    : getEncryptionKey();
-  const hmac = crypto.createHmac("sha256", key);
-  hmac.update(plaintext.trim().toLowerCase());
-  return hmac.digest("hex");
+    : (keyToWipe = getEncryptionKey());
+  try {
+    const hmac = crypto.createHmac("sha256", key);
+    hmac.update(plaintext.trim().toLowerCase());
+    return hmac.digest("hex");
+  } finally {
+    if (keyToWipe) secureWipeBuffer(keyToWipe);
+  }
 }
 
 /**
@@ -249,8 +263,12 @@ export function generateBlindIndex(plaintext: string, saltOrKey?: Buffer | strin
 export function constantTimeEqual(a: string | Buffer, b: string | Buffer): boolean {
   const bufA = typeof a === "string" ? Buffer.from(a, "utf8") : a;
   const bufB = typeof b === "string" ? Buffer.from(b, "utf8") : b;
-  if (bufA.length !== bufB.length) return false;
-  return crypto.timingSafeEqual(bufA, bufB);
+
+  const hashA = crypto.createHash("sha256").update(bufA).digest();
+  const hashB = crypto.createHash("sha256").update(bufB).digest();
+
+  const isMatch = crypto.timingSafeEqual(hashA, hashB);
+  return isMatch && bufA.length === bufB.length;
 }
 
 /**
@@ -265,15 +283,17 @@ export function getVaultAttestationFingerprint(): {
   fallbackFingerprints: string[];
   status: "healthy" | "unhealthy";
 } {
+  let primaryKey: Buffer | null = null;
+  const fallbacks: Buffer[] = [];
   try {
-    const primaryKey = getEncryptionKey();
+    primaryKey = getEncryptionKey();
     const primaryFingerprint = crypto
       .createHmac("sha256", "OpenedUp-Attestation-v1")
       .update(primaryKey)
       .digest("hex")
       .slice(0, 16);
 
-    const fallbacks = getFallbackEncryptionKeys();
+    fallbacks.push(...getFallbackEncryptionKeys());
     const fallbackFingerprints = fallbacks.map((k) =>
       crypto.createHmac("sha256", "OpenedUp-Attestation-v1").update(k).digest("hex").slice(0, 16)
     );
@@ -293,6 +313,11 @@ export function getVaultAttestationFingerprint(): {
       fallbackFingerprints: [],
       status: "unhealthy",
     };
+  } finally {
+    if (primaryKey) secureWipeBuffer(primaryKey);
+    for (const fb of fallbacks) {
+      secureWipeBuffer(fb);
+    }
   }
 }
 
@@ -303,8 +328,9 @@ export function getVaultAttestationFingerprint(): {
  */
 export function verifyVaultHealth(): { healthy: boolean; latencyMs: number; error?: string } {
   const start = performance.now();
+  let key: Buffer | null = null;
   try {
-    const key = getEncryptionKey();
+    key = getEncryptionKey();
     const testNonce = crypto.randomBytes(12);
     const testCipher = crypto.createCipheriv("aes-256-gcm", key, testNonce);
     testCipher.setAAD(Buffer.from("healthcheck", "utf8"));
@@ -331,6 +357,8 @@ export function verifyVaultHealth(): { healthy: boolean; latencyMs: number; erro
       latencyMs: Math.round((performance.now() - start) * 100) / 100,
       error: err instanceof Error ? err.message : String(err),
     };
+  } finally {
+    if (key) secureWipeBuffer(key);
   }
 }
 
@@ -367,32 +395,37 @@ export async function saveProviderCredential(
 ): Promise<void> {
   const key = getEncryptionKey();
   const nonce = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv("aes-256-gcm", key, nonce);
-  const aad = Buffer.from(`${userId}:${provider}`, "utf8");
-  cipher.setAAD(aad);
+  let plaintextBuffer: Buffer | null = null;
+  try {
+    const cipher = crypto.createCipheriv("aes-256-gcm", key, nonce);
+    const aad = Buffer.from(`${userId}:${provider}`, "utf8");
+    cipher.setAAD(aad);
 
-  const plaintextBuffer = Buffer.from(JSON.stringify(credential), "utf8");
-  const ciphertext = Buffer.concat([cipher.update(plaintextBuffer), cipher.final()]);
-  const authTag = cipher.getAuthTag();
-  secureWipeBuffer(plaintextBuffer);
+    plaintextBuffer = Buffer.from(JSON.stringify(credential), "utf8");
+    const ciphertext = Buffer.concat([cipher.update(plaintextBuffer), cipher.final()]);
+    const authTag = cipher.getAuthTag();
 
-  const db = getDatabaseClient();
-  await db.transaction(async (tx) => {
-    await tx
-      .prepare(
-        `INSERT INTO provider_credentials(user_id, provider_id, nonce, auth_tag, ciphertext, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT(user_id, provider_id) DO UPDATE SET
-         nonce = excluded.nonce,
-         auth_tag = excluded.auth_tag,
-         ciphertext = excluded.ciphertext,
-         updated_at = excluded.updated_at`
-      )
-      .run(userId, provider, nonce, authTag, ciphertext, Date.now());
-  })();
+    const db = getDatabaseClient();
+    await db.transaction(async (tx) => {
+      await tx
+        .prepare(
+          `INSERT INTO provider_credentials(user_id, provider_id, nonce, auth_tag, ciphertext, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(user_id, provider_id) DO UPDATE SET
+           nonce = excluded.nonce,
+           auth_tag = excluded.auth_tag,
+           ciphertext = excluded.ciphertext,
+           updated_at = excluded.updated_at`
+        )
+        .run(userId, provider, nonce, authTag, ciphertext, Date.now());
+    })();
 
-  // Invalidate any cached material for this user
-  CryptographicMaterialsCache.invalidate(`${userId}:${provider}`);
+    // Invalidate any cached material for this user
+    CryptographicMaterialsCache.invalidate(`${userId}:${provider}`);
+  } finally {
+    secureWipeBuffer(key);
+    if (plaintextBuffer) secureWipeBuffer(plaintextBuffer);
+  }
 }
 
 /**
@@ -468,28 +501,36 @@ export async function getProviderCredential(
   }
 
   const primaryKey = getEncryptionKey();
+  const fallbackKeys: Buffer[] = [];
   try {
-    return attemptDecrypt(primaryKey, row, userId, provider);
-  } catch (primaryErr) {
-    // If primary key decryption fails, test fallback rotation keys
-    const fallbackKeys = getFallbackEncryptionKeys();
-    if (fallbackKeys.length === 0) {
+    try {
+      return attemptDecrypt(primaryKey, row, userId, provider);
+    } catch (primaryErr) {
+      // If primary key decryption fails, test fallback rotation keys
+      fallbackKeys.push(...getFallbackEncryptionKeys());
+      if (fallbackKeys.length === 0) {
+        throw primaryErr;
+      }
+
+      for (const fallbackKey of fallbackKeys) {
+        try {
+          const decrypted = attemptDecrypt(fallbackKey, row, userId, provider);
+          // Seamless key rotation: re-encrypt record with the active primary key!
+          await saveProviderCredential(userId, provider, decrypted);
+          return decrypted;
+        } catch {
+          // Try next fallback key
+        }
+      }
+
+      // All fallback keys failed as well
       throw primaryErr;
     }
-
-    for (const fallbackKey of fallbackKeys) {
-      try {
-        const decrypted = attemptDecrypt(fallbackKey, row, userId, provider);
-        // Seamless key rotation: re-encrypt record with the active primary key!
-        await saveProviderCredential(userId, provider, decrypted);
-        return decrypted;
-      } catch {
-        // Try next fallback key
-      }
+  } finally {
+    secureWipeBuffer(primaryKey);
+    for (const fbKey of fallbackKeys) {
+      secureWipeBuffer(fbKey);
     }
-
-    // All fallback keys failed as well
-    throw primaryErr;
   }
 }
 
@@ -589,28 +630,35 @@ export async function reencryptAllCredentialsWithPrimaryKey(userId?: string): Pr
   let skipped = 0;
   let failed = 0;
 
-  for (const row of rows) {
-    try {
-      // If primary key decrypts successfully, no re-encryption needed
-      attemptDecrypt(primaryKey, row, row.user_id, row.provider_id);
-      skipped += 1;
-    } catch {
-      // Test fallback keys
-      let migrated = false;
-      for (const fallbackKey of fallbackKeys) {
-        try {
-          const cred = attemptDecrypt(fallbackKey, row, row.user_id, row.provider_id);
-          await saveProviderCredential(row.user_id, row.provider_id, cred);
-          reencrypted += 1;
-          migrated = true;
-          break;
-        } catch {
-          // continue to next candidate
+  try {
+    for (const row of rows) {
+      try {
+        // If primary key decrypts successfully, no re-encryption needed
+        attemptDecrypt(primaryKey, row, row.user_id, row.provider_id);
+        skipped += 1;
+      } catch {
+        // Test fallback keys
+        let migrated = false;
+        for (const fallbackKey of fallbackKeys) {
+          try {
+            const cred = attemptDecrypt(fallbackKey, row, row.user_id, row.provider_id);
+            await saveProviderCredential(row.user_id, row.provider_id, cred);
+            reencrypted += 1;
+            migrated = true;
+            break;
+          } catch {
+            // continue to next candidate
+          }
+        }
+        if (!migrated) {
+          failed += 1;
         }
       }
-      if (!migrated) {
-        failed += 1;
-      }
+    }
+  } finally {
+    secureWipeBuffer(primaryKey);
+    for (const fbKey of fallbackKeys) {
+      secureWipeBuffer(fbKey);
     }
   }
 

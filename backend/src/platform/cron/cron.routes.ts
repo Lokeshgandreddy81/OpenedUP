@@ -29,10 +29,14 @@ export function requireCronSecret(req: Request, res: Response, next: NextFunctio
   const expectedBuffer = Buffer.from(expectedSecret);
   const providedBuffer = Buffer.from(providedSecret);
 
-  if (
-    expectedBuffer.length !== providedBuffer.length ||
-    !crypto.timingSafeEqual(expectedBuffer, providedBuffer)
-  ) {
+  const expectedHash = crypto.createHash("sha256").update(expectedBuffer).digest();
+  const providedHash = crypto.createHash("sha256").update(providedBuffer).digest();
+
+  const isMatch =
+    crypto.timingSafeEqual(expectedHash, providedHash) &&
+    expectedBuffer.length === providedBuffer.length;
+
+  if (!isMatch) {
     res.status(401).json({ error: "Unauthorized: Invalid cron secret." });
     return;
   }
@@ -49,10 +53,12 @@ export async function handleScheduledTasksCron(_req: Request, res: Response): Pr
 
   let executedCount = 0;
   while (executedCount < maxTasks) {
-    if (Date.now() - startTime >= timeBudgetMs) {
+    const elapsed = Date.now() - startTime;
+    const remainingMs = timeBudgetMs - elapsed;
+    if (remainingMs <= 3_000) {
       break;
     }
-    const hasMore = await service.executeNext();
+    const hasMore = await service.executeNext(Date.now(), remainingMs - 2_000);
     if (!hasMore) {
       break;
     }

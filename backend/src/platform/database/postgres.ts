@@ -39,6 +39,8 @@ export function getPostgresPool(): Pool {
     connectionTimeoutMillis: 5_000,
     idleTimeoutMillis: 10_000,
     allowExitOnIdle: true,
+    statement_timeout: 15_000,
+    query_timeout: 15_000,
     ssl: {
       ca: process.env["DATABASE_SSL_CA"]?.trim() || supabaseRootCa,
       rejectUnauthorized: true,
@@ -57,8 +59,40 @@ function postgresPlaceholders(sql: string): string {
   let parameterIndex = 0;
   let singleQuoted = false;
   let doubleQuoted = false;
+  let inLineComment = false;
+  let inBlockComment = false;
   for (let index = 0; index < sql.length; index += 1) {
     const character = sql[index]!;
+    if (inLineComment) {
+      output += character;
+      if (character === "\n") {
+        inLineComment = false;
+      }
+      continue;
+    }
+    if (inBlockComment) {
+      output += character;
+      if (character === "*" && sql[index + 1] === "/") {
+        output += "/";
+        index += 1;
+        inBlockComment = false;
+      }
+      continue;
+    }
+    if (!singleQuoted && !doubleQuoted) {
+      if (character === "-" && sql[index + 1] === "-") {
+        output += "--";
+        index += 1;
+        inLineComment = true;
+        continue;
+      }
+      if (character === "/" && sql[index + 1] === "*") {
+        output += "/*";
+        index += 1;
+        inBlockComment = true;
+        continue;
+      }
+    }
     if (character === "'" && !doubleQuoted) {
       output += character;
       if (singleQuoted && sql[index + 1] === "'") {
@@ -87,6 +121,7 @@ function postgresPlaceholders(sql: string): string {
     }
   }
   if (singleQuoted || doubleQuoted) throw new Error("Unterminated SQL quoted value.");
+  if (inBlockComment) throw new Error("Unterminated SQL block comment.");
   return output;
 }
 
@@ -119,6 +154,7 @@ export async function withPostgresTransaction<T>(
   }
 
   const client = await getPostgresPool().connect();
+  let discardClient = false;
   try {
     await client.query("BEGIN");
     const result = await transactionClient.run({ client, nextSavepoint: 0 }, () =>
@@ -130,11 +166,12 @@ export async function withPostgresTransaction<T>(
     try {
       await client.query("ROLLBACK");
     } catch {
-      // Preserve the original database error.
+      // Rollback failed: connection state is corrupted or lost; discard connection
+      discardClient = true;
     }
     throw error;
   } finally {
-    client.release();
+    client.release(discardClient ? true : undefined);
   }
 }
 

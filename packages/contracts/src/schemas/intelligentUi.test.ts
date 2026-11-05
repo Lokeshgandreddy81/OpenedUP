@@ -1,0 +1,296 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  GanttChartPayloadSchema,
+  ArrayVisualizerPayloadSchema,
+  ProcessLifecyclePayloadSchema,
+  ExecutionPipelinePayloadSchema,
+  ComparisonTablePayloadSchema,
+  ChartVisualPayloadSchema,
+  MermaidPayloadSchema,
+} from "./intelligentUi.js";
+
+test("GanttChartPayloadSchema: validates boundaries and structural rules", () => {
+  // Empty processes array rejected
+  const emptyRes = GanttChartPayloadSchema.safeParse({ type: "gantt", processes: [] });
+  assert.equal(emptyRes.success, false);
+
+  // Interval ending before starting rejected
+  const invertedRes = GanttChartPayloadSchema.safeParse({
+    type: "gantt",
+    processes: [{ id: "P1", label: "Process 1", start: 10, end: 5, duration: 5 }],
+  });
+  assert.equal(invertedRes.success, false);
+
+  // Negative duration rejected
+  const negDuration = GanttChartPayloadSchema.safeParse({
+    type: "gantt",
+    processes: [{ id: "P1", label: "Process 1", start: 0, end: 5, duration: -5 }],
+  });
+  assert.equal(negDuration.success, false);
+
+  // Non-finite numbers (NaN, Infinity) rejected
+  const nanRes = GanttChartPayloadSchema.safeParse({
+    type: "gantt",
+    processes: [{ id: "P1", label: "Process 1", start: NaN, end: 5, duration: 5 }],
+  });
+  assert.equal(nanRes.success, false);
+
+  // String length bound (title > 500 chars) rejected
+  const longTitleRes = GanttChartPayloadSchema.safeParse({
+    type: "gantt",
+    title: "A".repeat(501),
+    processes: [{ id: "P1", label: "Process 1", start: 0, end: 5, duration: 5 }],
+  });
+  assert.equal(longTitleRes.success, false);
+
+  // Duplicate table ID rejected
+  const dupTableRes = GanttChartPayloadSchema.safeParse({
+    type: "gantt",
+    processes: [{ id: "P1", label: "Process 1", start: 0, end: 5, duration: 5 }],
+    table: [
+      { id: "P1", burstTime: 5, completionTime: 5, turnaroundTime: 5, waitingTime: 0 },
+      { id: "P1", burstTime: 5, completionTime: 5, turnaroundTime: 5, waitingTime: 0 },
+    ],
+  });
+  assert.equal(dupTableRes.success, false);
+
+  // Valid gantt payload passes
+  const validRes = GanttChartPayloadSchema.safeParse({
+    type: "gantt",
+    title: "FCFS Schedule",
+    algorithm: "First Come First Served",
+    timeUnit: "ms",
+    processes: [{ id: "P1", label: "Process 1", start: 0, end: 5, duration: 5 }],
+    metrics: { averageWaitingTime: 0, averageTurnaroundTime: 5, totalExecutionTime: 5 },
+  });
+  assert.equal(validRes.success, true);
+});
+
+test("ArrayVisualizerPayloadSchema: validates boundaries and not-found index rules", () => {
+  // Empty array rejected
+  const emptyArrRes = ArrayVisualizerPayloadSchema.safeParse({
+    type: "array_visualization",
+    array: [],
+  });
+  assert.equal(emptyArrRes.success, false);
+
+  // Negative result index rejected when found=true
+  const negFoundRes = ArrayVisualizerPayloadSchema.safeParse({
+    type: "array_visualization",
+    array: [10, 20, 30],
+    result: { found: true, index: -1, totalComparisons: 1, timeComplexity: "O(1)", spaceComplexity: "O(1)" },
+  });
+  assert.equal(negFoundRes.success, false);
+
+  // Index = -1 allowed when found=false (canonical sentinel for element not found)
+  const notFoundSentinelRes = ArrayVisualizerPayloadSchema.safeParse({
+    type: "array_visualization",
+    array: [10, 20, 30],
+    result: { found: false, index: -1, totalComparisons: 2, timeComplexity: "O(log n)", spaceComplexity: "O(1)" },
+  });
+  assert.equal(notFoundSentinelRes.success, true);
+
+  // Index out of bounds (>= array.length) rejected
+  const oobRes = ArrayVisualizerPayloadSchema.safeParse({
+    type: "array_visualization",
+    array: [10, 20, 30],
+    result: { found: true, index: 3, totalComparisons: 2, timeComplexity: "O(log n)", spaceComplexity: "O(1)" },
+  });
+  assert.equal(oobRes.success, false);
+
+  // Found=true without index rejected
+  const missingIndexRes = ArrayVisualizerPayloadSchema.safeParse({
+    type: "array_visualization",
+    array: [10, 20, 30],
+    result: { found: true, totalComparisons: 2, timeComplexity: "O(log n)", spaceComplexity: "O(1)" },
+  });
+  assert.equal(missingIndexRes.success, false);
+
+  // Low > high rejected in active search range
+  const invertedRangeRes = ArrayVisualizerPayloadSchema.safeParse({
+    type: "array_visualization",
+    array: [10, 20, 30],
+    steps: [{ step: 1, low: 2, high: 1, action: "examine", explanation: "Invalid range" }],
+  });
+  assert.equal(invertedRangeRes.success, false);
+});
+
+test("ProcessLifecyclePayloadSchema: enforces unique state IDs and array limits", () => {
+  // Empty states rejected
+  const emptyRes = ProcessLifecyclePayloadSchema.safeParse({
+    type: "process_lifecycle",
+    states: [],
+  });
+  assert.equal(emptyRes.success, false);
+
+  // Duplicate state IDs (case-insensitive) rejected
+  const dupStateRes = ProcessLifecyclePayloadSchema.safeParse({
+    type: "process_lifecycle",
+    states: [
+      { id: "Running", name: "Running", shortDesc: "Active", detailedExplanation: "On CPU", transitionsTo: [] },
+      { id: "running", name: "Running", shortDesc: "Active", detailedExplanation: "On CPU", transitionsTo: [] },
+    ],
+  });
+  assert.equal(dupStateRes.success, false);
+
+  // Valid states pass
+  const validRes = ProcessLifecyclePayloadSchema.safeParse({
+    type: "process_lifecycle",
+    title: "Unix Process States",
+    states: [
+      {
+        id: "ready",
+        name: "Ready",
+        shortDesc: "Waiting for CPU",
+        detailedExplanation: "In ready queue awaiting scheduler dispatch",
+        transitionsTo: [{ targetStateId: "running", eventLabel: "Scheduler dispatch" }],
+      },
+      {
+        id: "running",
+        name: "Running",
+        shortDesc: "Executing on CPU",
+        detailedExplanation: "Currently assigned to a core",
+        transitionsTo: [{ targetStateId: "ready", eventLabel: "Time slice expired" }],
+      },
+    ],
+  });
+  assert.equal(validRes.success, true);
+});
+
+test("ExecutionPipelinePayloadSchema: validates stages and nonEmpty constraints", () => {
+  // Empty stages rejected
+  const emptyRes = ExecutionPipelinePayloadSchema.safeParse({
+    type: "execution_pipeline",
+    title: "Python VM",
+    technology: "CPython",
+    stages: [],
+  });
+  assert.equal(emptyRes.success, false);
+
+  // Whitespace-only title rejected
+  const emptyTitleRes = ExecutionPipelinePayloadSchema.safeParse({
+    type: "execution_pipeline",
+    title: "   ",
+    technology: "CPython",
+    stages: [
+      { id: "s1", title: "Parse", description: "Parser", internalMechanism: "Grammar rules" },
+    ],
+  });
+  assert.equal(emptyTitleRes.success, false);
+
+  // Valid pipeline passes
+  const validRes = ExecutionPipelinePayloadSchema.safeParse({
+    type: "execution_pipeline",
+    title: "V8 JS Engine",
+    technology: "JavaScript (V8)",
+    stages: [
+      { id: "ignition", title: "Ignition Interpreter", description: "Bytecode generation", internalMechanism: "Register machine" },
+      { id: "turbofan", title: "TurboFan JIT", description: "Optimization", internalMechanism: "Sea of Nodes IR" },
+    ],
+  });
+  assert.equal(validRes.success, true);
+});
+
+test("ComparisonTablePayloadSchema: accepts booleans and finite numbers, rejects duplicates and NaNs", () => {
+  // Duplicate column keys rejected
+  const dupColRes = ComparisonTablePayloadSchema.safeParse({
+    type: "comparison_table",
+    columns: [
+      { key: "speed", header: "Speed" },
+      { key: "speed", header: "Access Speed" },
+    ],
+    rows: [{ criterion: "Memory", speed: "Fast" }],
+  });
+  assert.equal(dupColRes.success, false);
+
+  // NaN values in row cells rejected
+  const nanRowRes = ComparisonTablePayloadSchema.safeParse({
+    type: "comparison_table",
+    columns: [{ key: "latency", header: "Latency (ns)" }],
+    rows: [{ criterion: "SRAM", latency: NaN }],
+  });
+  assert.equal(nanRowRes.success, false);
+
+  // Boolean and string cell values accepted
+  const validRes = ComparisonTablePayloadSchema.safeParse({
+    type: "comparison_table",
+    title: "Database Feature Matrix",
+    columns: [
+      { key: "acid", header: "ACID Compliant", isPrimary: true },
+      { key: "clustering", header: "Native Clustering" },
+      { key: "throughput", header: "Throughput (QPS)" },
+    ],
+    rows: [
+      { criterion: "PostgreSQL", acid: true, clustering: false, throughput: 25000 },
+      { criterion: "Cassandra", acid: false, clustering: true, throughput: 100000 },
+    ],
+  });
+  assert.equal(validRes.success, true);
+});
+
+test("ChartVisualPayloadSchema: rejects negative slices on polar charts and enforces scatter coordinates", () => {
+  // Scatter missing xValues rejected
+  const scatterMissingX = ChartVisualPayloadSchema.safeParse({
+    type: "chart",
+    chartType: "scatter",
+    series: [{ label: "Points", values: [1, 2, 3] }],
+  });
+  assert.equal(scatterMissingX.success, false);
+
+  // Scatter mismatched coordinate counts rejected
+  const scatterMismatched = ChartVisualPayloadSchema.safeParse({
+    type: "chart",
+    chartType: "scatter",
+    series: [{ label: "Points", values: [1, 2, 3], xValues: [1, 2] }],
+  });
+  assert.equal(scatterMismatched.success, false);
+
+  // Pie chart with negative value rejected
+  const pieNegative = ChartVisualPayloadSchema.safeParse({
+    type: "chart",
+    chartType: "pie",
+    series: [{ label: "Browser Share", values: [-10, 60, 50] }],
+  });
+  assert.equal(pieNegative.success, false);
+
+  // Doughnut chart with negative value rejected
+  const doughnutNegative = ChartVisualPayloadSchema.safeParse({
+    type: "chart",
+    chartType: "doughnut",
+    series: [{ label: "Budget", values: [100, -20] }],
+  });
+  assert.equal(doughnutNegative.success, false);
+
+  // Bar chart with negative value permitted (valid for deltas, temperature, profit/loss)
+  const barNegative = ChartVisualPayloadSchema.safeParse({
+    type: "chart",
+    chartType: "bar",
+    series: [{ label: "Quarterly Growth %", values: [5.2, -1.8, 3.4, -0.5] }],
+  });
+  assert.equal(barNegative.success, true);
+
+  // Valid pie chart passes
+  const validPie = ChartVisualPayloadSchema.safeParse({
+    type: "chart",
+    chartType: "pie",
+    title: "Market Distribution",
+    xAxisLabels: ["A", "B", "C"],
+    series: [{ label: "Distribution", values: [40, 35, 25] }],
+  });
+  assert.equal(validPie.success, true);
+});
+
+test("MermaidPayloadSchema: validates chart bounds and nonempty requirement", () => {
+  // Empty diagram rejected
+  const emptyRes = MermaidPayloadSchema.safeParse({ type: "mermaid", chart: "   " });
+  assert.equal(emptyRes.success, false);
+
+  // Valid diagram passes
+  const validRes = MermaidPayloadSchema.safeParse({
+    type: "mermaid",
+    title: "Architecture Flow",
+    chart: "graph TD\nA --> B",
+  });
+  assert.equal(validRes.success, true);
+});

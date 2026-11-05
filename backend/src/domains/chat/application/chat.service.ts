@@ -220,7 +220,16 @@ export async function processChatStream(
   payload: ChatRequest,
   options: ProcessChatOptions | undefined,
   onDelta: (delta: string) => void
-) {
+): Promise<{
+  content: string;
+  thinkingTime: string;
+  stepTitle: string;
+  stepDescription: string;
+  thoughtDetails: string[];
+  modelUsed: string;
+  providerUsed: string;
+  finishReason?: string | undefined;
+}> {
   const startTime = Date.now();
   const { messages, model, customModel, customProvider, effort, images } = payload;
 
@@ -341,5 +350,6 @@ export async function processChatStream(
     ],
     modelUsed: generated.modelUsed,
     providerUsed: generated.providerUsed,
+    ...(generated.finishReason ? { finishReason: generated.finishReason } : {}),
   };
 }

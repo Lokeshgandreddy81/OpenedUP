@@ -14,10 +14,11 @@ export const ExecutionPipelineRenderer: React.FC<ExecutionPipelineRendererProps>
   } = data;
 
   const [selectedStageIndex, setSelectedStageIndex] = useState<number>(0);
-  const activeStage: ExecutionPipelineStage | undefined = stages[selectedStageIndex] || stages[0];
+  const safeStageIndex = Math.min(selectedStageIndex, Math.max(0, stages.length - 1));
+  const activeStage: ExecutionPipelineStage | undefined = stages[safeStageIndex] || stages[0];
 
   const stageColors = ["#1D4ED8", "#047857", "#6D28D9", "#B45309", "#BE185D", "#0369A1"];
-  const activeColor = stageColors[selectedStageIndex % stageColors.length];
+  const activeColor = stageColors[safeStageIndex % stageColors.length];
 
   return (
     <section className="@container my-5 w-full py-1" aria-label="Execution pipeline">
@@ -31,7 +32,7 @@ export const ExecutionPipelineRenderer: React.FC<ExecutionPipelineRendererProps>
       <nav className="@max-sm:hidden mt-6 overflow-x-auto pb-1" aria-label="Pipeline stages">
         <ol className="chat-visual-column flex min-w-[600px] items-start">
           {stages.map((stage, index) => {
-            const isSelected = selectedStageIndex === index;
+            const isSelected = safeStageIndex === index;
             const color = stageColors[index % stageColors.length];
             const nextColor = stageColors[(index + 1) % stageColors.length];
 
@@ -42,7 +43,7 @@ export const ExecutionPipelineRenderer: React.FC<ExecutionPipelineRendererProps>
                   onClick={() => setSelectedStageIndex(index)}
                   aria-current={isSelected ? "step" : undefined}
                   aria-label={`Stage ${index + 1}: ${stage.title}${stage.subtitle ? `, ${stage.subtitle}` : ""}`}
-                  className="group w-full cursor-pointer rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-4"
+                  className="group w-full cursor-pointer rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
                 >
                   <span className="flex items-center pr-3">
                     <span
@@ -87,7 +88,7 @@ export const ExecutionPipelineRenderer: React.FC<ExecutionPipelineRendererProps>
       <nav className="@sm:hidden mt-5" aria-label="Pipeline stages">
         <ol className="space-y-1">
           {stages.map((stage, index) => {
-            const isSelected = selectedStageIndex === index;
+            const isSelected = safeStageIndex === index;
             const color = stageColors[index % stageColors.length];
             return (
               <li key={`compact-${stage.id}-${index}`}>
@@ -96,7 +97,7 @@ export const ExecutionPipelineRenderer: React.FC<ExecutionPipelineRendererProps>
                   onClick={() => setSelectedStageIndex(index)}
                   aria-current={isSelected ? "step" : undefined}
                   aria-label={`Stage ${index + 1}: ${stage.title}${stage.subtitle ? `, ${stage.subtitle}` : ""}`}
-                  className="flex w-full items-center gap-3 py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-4"
+                  className="flex w-full items-center gap-3 py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
                 >
                   <span
                     className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
@@ -138,7 +139,7 @@ export const ExecutionPipelineRenderer: React.FC<ExecutionPipelineRendererProps>
               className="text-[12px] font-semibold uppercase tracking-[0.1em]"
               style={{ color: activeColor }}
             >
-              Stage {selectedStageIndex + 1}
+              Stage {safeStageIndex + 1}
             </span>
             <h4 className="text-[18px] font-semibold tracking-[-0.025em] text-neutral-900">
               {activeStage.title}

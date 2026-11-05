@@ -137,11 +137,14 @@ export class ScheduledTaskService {
     await this.tasks.recoverLeases();
   }
 
-  async executeNext(now = Date.now()): Promise<boolean> {
+  async executeNext(
+    now = Date.now(),
+    maxDurationMs = CHAT_GENERATION_TIMEOUT_MS
+  ): Promise<boolean> {
     await this.tasks.enqueueDueRuns(now);
     const run = await this.tasks.claimNextRun(now, 5 * 60_000);
     if (!run) return false;
-    await this.execute(run);
+    await this.execute(run, maxDurationMs);
     return true;
   }
 
@@ -156,10 +159,13 @@ export class ScheduledTaskService {
     }
   }
 
-  private async execute(run: ClaimedScheduledRun): Promise<void> {
+  private async execute(
+    run: ClaimedScheduledRun,
+    maxDurationMs = CHAT_GENERATION_TIMEOUT_MS
+  ): Promise<void> {
     const task = await this.tasks.getForExecution(run.taskId);
     if (!task) return;
-    const timeoutSignal = AbortSignal.timeout(CHAT_GENERATION_TIMEOUT_MS);
+    const timeoutSignal = AbortSignal.timeout(maxDurationMs);
 
     try {
       const model = MODEL_REGISTRY[task.model];

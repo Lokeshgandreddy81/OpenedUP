@@ -80,6 +80,11 @@ export function createRateLimiter(options: RateLimiterOptions) {
     let record = hits.get(key);
 
     if (!record || record.resetTime <= now) {
+      if (!record && hits.size >= 50_000) {
+        // Prune oldest entry to prevent memory exhaustion under distributed spoofing attacks
+        const oldestKey = hits.keys().next().value;
+        if (oldestKey) hits.delete(oldestKey);
+      }
       record = { count: 1, resetTime: now + windowMs };
       hits.set(key, record);
     } else {

@@ -47,6 +47,7 @@ export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> =
     const readyState = states.find((s) => s.id === "ready");
     return readyState ? readyState.id : (states[0]?.id ?? "ready");
   });
+  const [focusedStateId, setFocusedStateId] = useState<string | null>(null);
 
   const activeState = states.find((s) => s.id === selectedStateId) || states[0];
   const stateIds = new Set(states.map((state) => state.id));
@@ -86,6 +87,10 @@ export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> =
       },
     ])
   );
+  const maxY = Math.max(
+    270,
+    ...Array.from(positions.values()).map((p) => p.y + NODE_HEIGHT / 2 + 30)
+  );
   const getStateColor = (id: string) => {
     const stateIndex = states.findIndex((state) => state.id === id);
     return STATE_COLORS[id] ?? EXTRA_COLORS[Math.max(0, stateIndex) % EXTRA_COLORS.length];
@@ -107,7 +112,7 @@ export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> =
         aria-label="Interactive process state diagram"
       >
         <svg
-          viewBox="0 0 900 270"
+          viewBox={`0 0 900 ${maxY}`}
           role="group"
           aria-label="Process lifecycle diagram. Select a state to inspect its kernel and PCB details."
           className="h-auto w-full min-w-[720px] overflow-visible"
@@ -203,6 +208,8 @@ export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> =
                 aria-pressed={isSelected}
                 aria-label={`${state.name}: ${state.shortDesc}`}
                 tabIndex={0}
+                onFocus={() => setFocusedStateId(state.id)}
+                onBlur={() => setFocusedStateId(null)}
                 onClick={() => setSelectedStateId(state.id)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" || event.key === " ") {
@@ -212,7 +219,7 @@ export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> =
                 }}
                 className="cursor-pointer outline-none"
               >
-                {isSelected && (
+                {(isSelected || focusedStateId === state.id) && (
                   <rect
                     x={position.x - NODE_WIDTH / 2 - 5}
                     y={position.y - NODE_HEIGHT / 2 - 5}
@@ -220,7 +227,10 @@ export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> =
                     height={NODE_HEIGHT + 10}
                     rx="19"
                     fill={color}
-                    opacity="0.16"
+                    opacity={isSelected ? "0.2" : "0.1"}
+                    stroke={focusedStateId === state.id ? color : "none"}
+                    strokeWidth="2"
+                    strokeDasharray={focusedStateId === state.id && !isSelected ? "4 3" : undefined}
                   />
                 )}
                 <rect

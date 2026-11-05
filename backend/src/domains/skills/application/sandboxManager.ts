@@ -165,8 +165,13 @@ export function resolveSandboxPath(
     if (!isPathInside(paths.skillsMountDir, fullPath)) {
       throw new SandboxSecurityError("Path traversal escape from /mnt/skills detected.");
     }
-    if (fs.existsSync(fullPath)) {
-      const realTarget = fs.realpathSync(fullPath);
+    // Check symlink escape on fullPath or lowest existing ancestor directory
+    let checkMountDir = fullPath;
+    while (!fs.existsSync(checkMountDir) && checkMountDir !== path.dirname(checkMountDir)) {
+      checkMountDir = path.dirname(checkMountDir);
+    }
+    if (fs.existsSync(checkMountDir)) {
+      const realTarget = fs.realpathSync(checkMountDir);
       const realMount = fs.realpathSync(paths.skillsMountDir);
       if (!isPathInside(realMount, realTarget)) {
         throw new SandboxSecurityError("Symlink escape from /mnt/skills detected.");
@@ -183,8 +188,13 @@ export function resolveSandboxPath(
     throw new SandboxSecurityError("Path traversal escape from workspace detected.");
   }
 
-  if (fs.existsSync(fullPath)) {
-    const realTarget = fs.realpathSync(fullPath);
+  // Check symlink escape on fullPath or lowest existing ancestor directory
+  let checkWorkspaceDir = fullPath;
+  while (!fs.existsSync(checkWorkspaceDir) && checkWorkspaceDir !== path.dirname(checkWorkspaceDir)) {
+    checkWorkspaceDir = path.dirname(checkWorkspaceDir);
+  }
+  if (fs.existsSync(checkWorkspaceDir)) {
+    const realTarget = fs.realpathSync(checkWorkspaceDir);
     const realWorkspace = fs.realpathSync(paths.workspaceDir);
     if (!isPathInside(realWorkspace, realTarget)) {
       throw new SandboxSecurityError("Symlink escape from workspace detected.");

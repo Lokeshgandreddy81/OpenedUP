@@ -353,6 +353,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
   useEffect(
     () => () => {
+      if (modelHoverTimeoutRef.current) clearTimeout(modelHoverTimeoutRef.current);
       revokeChatAttachmentPreviewUrls(attachmentsRef.current, transferredPreviewUrlsRef.current);
     },
     []

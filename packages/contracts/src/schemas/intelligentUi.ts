@@ -1,14 +1,14 @@
 import { z } from "zod";
 
 const finiteNumber = z.number().finite();
-const nonEmptyText = z.string().trim().min(1);
+const nonEmptyText = z.string().trim().min(1).max(500);
 
 export const GanttChartPayloadSchema = z
   .object({
     type: z.literal("gantt"),
-    title: z.string().optional(),
-    algorithm: z.string().optional(),
-    timeUnit: z.string().optional(),
+    title: z.string().max(500).optional(),
+    algorithm: z.string().max(200).optional(),
+    timeUnit: z.string().max(50).optional(),
     processes: z
       .array(
         z.object({
@@ -18,7 +18,7 @@ export const GanttChartPayloadSchema = z
           end: finiteNumber.nonnegative(),
           duration: finiteNumber.nonnegative(),
           arrivalTime: finiteNumber.nonnegative().optional(),
-          color: z.string().optional(),
+          color: z.string().max(100).optional(),
         })
       )
       .min(1)
@@ -28,7 +28,7 @@ export const GanttChartPayloadSchema = z
         averageWaitingTime: finiteNumber.optional(),
         averageTurnaroundTime: finiteNumber.optional(),
         totalExecutionTime: finiteNumber.optional(),
-        cpuUtilization: z.string().optional(),
+        cpuUtilization: z.string().max(100).optional(),
       })
       .optional(),
     table: z
@@ -71,11 +71,11 @@ export const GanttChartPayloadSchema = z
 export const ArrayVisualizerPayloadSchema = z
   .object({
     type: z.literal("array_visualization"),
-    title: z.string().optional(),
-    algorithm: z.string().optional(),
-    target: z.union([z.number().finite(), z.string()]).optional(),
+    title: z.string().max(500).optional(),
+    algorithm: z.string().max(200).optional(),
+    target: z.union([finiteNumber, z.string().max(500)]).optional(),
     array: z
-      .array(z.union([z.number().finite(), z.string()]))
+      .array(z.union([finiteNumber, z.string().max(500)]))
       .min(1)
       .max(500),
     steps: z
@@ -86,9 +86,9 @@ export const ArrayVisualizerPayloadSchema = z
           high: z.number().int().nonnegative().optional(),
           mid: z.number().int().nonnegative().optional(),
           examinedIndex: z.number().int().nonnegative().optional(),
-          examinedValue: z.union([z.number().finite(), z.string()]).optional(),
+          examinedValue: z.union([finiteNumber, z.string().max(500)]).optional(),
           action: z.enum(["search_left", "search_right", "found", "not_found", "examine"]),
-          explanation: z.string(),
+          explanation: z.string().max(5_000),
         })
       )
       .max(500)
@@ -98,8 +98,8 @@ export const ArrayVisualizerPayloadSchema = z
         found: z.boolean(),
         index: z.number().int().optional(),
         totalComparisons: z.number().int().nonnegative(),
-        timeComplexity: z.string(),
-        spaceComplexity: z.string(),
+        timeComplexity: z.string().max(100),
+        spaceComplexity: z.string().max(100),
       })
       .optional(),
   })
@@ -125,6 +125,7 @@ export const ArrayVisualizerPayloadSchema = z
     });
     if (
       payload.result?.index !== undefined &&
+      payload.result.index !== -1 &&
       (payload.result.index < 0 || payload.result.index >= payload.array.length)
     ) {
       context.addIssue({
@@ -133,7 +134,10 @@ export const ArrayVisualizerPayloadSchema = z
         message: "The result index points outside the displayed array.",
       });
     }
-    if (payload.result?.found && payload.result.index === undefined) {
+    if (
+      payload.result?.found &&
+      (payload.result.index === undefined || payload.result.index === -1)
+    ) {
       context.addIssue({
         code: "custom",
         path: ["result", "index"],
@@ -145,23 +149,23 @@ export const ArrayVisualizerPayloadSchema = z
 export const ProcessLifecyclePayloadSchema = z
   .object({
     type: z.literal("process_lifecycle"),
-    title: z.string().optional(),
-    subtitle: z.string().optional(),
-    initialStateId: z.string().optional(),
+    title: z.string().max(500).optional(),
+    subtitle: z.string().max(500).optional(),
+    initialStateId: z.string().max(200).optional(),
     states: z
       .array(
         z.object({
           id: nonEmptyText,
           name: nonEmptyText,
-          shortDesc: z.string(),
-          detailedExplanation: z.string(),
-          pcbContext: z.string().optional(),
-          activeHardware: z.string().optional(),
+          shortDesc: z.string().max(2_000),
+          detailedExplanation: z.string().max(10_000),
+          pcbContext: z.string().max(2_000).optional(),
+          activeHardware: z.string().max(500).optional(),
           transitionsTo: z
             .array(
               z.object({
                 targetStateId: nonEmptyText,
-                eventLabel: z.string(),
+                eventLabel: z.string().max(500),
               })
             )
             .max(100),
@@ -189,18 +193,18 @@ export const ExecutionPipelinePayloadSchema = z.object({
   type: z.literal("execution_pipeline"),
   title: nonEmptyText,
   technology: nonEmptyText,
-  criticalInsight: z.string().optional(),
+  criticalInsight: z.string().max(10_000).optional(),
   stages: z
     .array(
       z.object({
         id: nonEmptyText,
         title: nonEmptyText,
-        subtitle: z.string().optional(),
-        description: z.string(),
-        inputFormat: z.string().optional(),
-        outputFormat: z.string().optional(),
-        internalMechanism: z.string(),
-        runtimeRealityNote: z.string().optional(),
+        subtitle: z.string().max(500).optional(),
+        description: z.string().max(10_000),
+        inputFormat: z.string().max(500).optional(),
+        outputFormat: z.string().max(500).optional(),
+        internalMechanism: z.string().max(10_000),
+        runtimeRealityNote: z.string().max(10_000).optional(),
       })
     )
     .min(1)
@@ -210,8 +214,8 @@ export const ExecutionPipelinePayloadSchema = z.object({
 export const ComparisonTablePayloadSchema = z
   .object({
     type: z.literal("comparison_table"),
-    title: z.string().optional(),
-    takeaway: z.string().optional(),
+    title: z.string().max(500).optional(),
+    takeaway: z.string().max(5_000).optional(),
     columns: z
       .array(
         z.object({
@@ -228,7 +232,7 @@ export const ComparisonTablePayloadSchema = z
           .object({
             criterion: nonEmptyText,
           })
-          .catchall(z.union([z.string(), z.number()]))
+          .catchall(z.union([z.string().max(10_000), finiteNumber, z.boolean()]))
       )
       .min(1)
       .max(500),
@@ -251,15 +255,15 @@ export const ChartVisualPayloadSchema = z
   .object({
     type: z.literal("chart"),
     chartType: z.enum(["bar", "line", "area", "pie", "doughnut", "scatter", "radar"]),
-    title: z.string().optional(),
-    xAxisLabels: z.array(z.string()).max(500).optional(),
+    title: z.string().max(500).optional(),
+    xAxisLabels: z.array(z.string().max(500)).max(500).optional(),
     series: z
       .array(
         z.object({
           label: nonEmptyText,
           values: z.array(finiteNumber).min(1).max(500),
           xValues: z.array(finiteNumber).min(1).max(500).optional(),
-          color: z.string().optional(),
+          color: z.string().max(100).optional(),
         })
       )
       .min(1)
@@ -282,10 +286,20 @@ export const ChartVisualPayloadSchema = z
         message: "Scatter charts require xValues for every series.",
       });
     }
+    if (
+      (chart.chartType === "pie" || chart.chartType === "doughnut") &&
+      chart.series.some((series) => series.values.some((v) => v < 0))
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["series"],
+        message: "Pie and doughnut charts cannot have negative values.",
+      });
+    }
   });
 
 export const MermaidPayloadSchema = z.object({
   type: z.literal("mermaid"),
-  title: z.string().optional(),
-  chart: nonEmptyText.max(100_000),
+  title: z.string().max(500).optional(),
+  chart: z.string().trim().min(1).max(100_000),
 });

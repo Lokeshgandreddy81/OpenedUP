@@ -64,7 +64,14 @@ async function resolveStoredChatImages(
   if (!storagePaths.length) return payload;
   if (!req.principal?.uid) throw new AppError("Sign in to process these image uploads.", 401);
   const userId = req.principal.uid;
-  res.once("finish", () => void deleteUserUploads(userId, storagePaths));
+  let cleaned = false;
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    void deleteUserUploads(userId, storagePaths);
+  };
+  res.once("finish", cleanup);
+  res.once("close", cleanup);
   return {
     ...payload,
     images: await Promise.all(
@@ -90,7 +97,14 @@ async function resolveStoredChapterImages(
   if (!storagePaths.length) return request;
   if (!req.principal?.uid) throw new AppError("Sign in to process these chapter images.", 401);
   const userId = req.principal.uid;
-  res.once("finish", () => void deleteUserUploads(userId, storagePaths));
+  let cleaned = false;
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    void deleteUserUploads(userId, storagePaths);
+  };
+  res.once("finish", cleanup);
+  res.once("close", cleanup);
   return {
     ...request,
     imagePages: await Promise.all(
@@ -109,6 +123,13 @@ export async function handleChat(req: Request, res: Response, _next: NextFunctio
   const timeoutSignal = AbortSignal.timeout(CHAT_GENERATION_TIMEOUT_MS);
   const identity = getRequestIdentity(req);
   let payload = req.body as ChatRequest;
+  if (payload.images?.length && !modelSupportsInput(payload.model, "image")) {
+    res.status(400).json({
+      error: getUnsupportedInputMessage(payload.model, "image"),
+      requestId: req.id,
+    });
+    return;
+  }
   try {
     payload = await resolveStoredChatImages(req, res, payload);
     const credential = await resolveRequestProviderCredential(req, payload);
@@ -134,6 +155,7 @@ export async function handleChat(req: Request, res: Response, _next: NextFunctio
       elapsedMs,
     });
     const isBadRequest =
+      classifyProviderFailure(error) === "invalid_request" ||
       message.startsWith("UNKNOWN_MODEL:") ||
       message.startsWith("MISSING_CUSTOM_MODEL:") ||
       message.includes("does not support image analysis");
@@ -162,6 +184,15 @@ export async function handleChatStream(
   const startTime = Date.now();
   const identity = getRequestIdentity(req);
   let payload = req.body as ChatRequest;
+  const modelId = payload.model;
+  if (payload.images?.length && !modelSupportsInput(modelId, "image")) {
+    res.status(400).json({
+      error: getUnsupportedInputMessage(modelId, "image"),
+      requestId: req.id,
+    });
+    return;
+  }
+
   let credential: Awaited<ReturnType<typeof resolveRequestProviderCredential>>;
   try {
     payload = await resolveStoredChatImages(req, res, payload);
@@ -182,15 +213,6 @@ export async function handleChatStream(
   }
   if (!requireUserCredential(req, res, payload, credential.apiKey)) return;
 
-  const modelId = payload.model;
-  if (payload.images?.length && !modelSupportsInput(modelId, "image")) {
-    res.status(400).json({
-      error: getUnsupportedInputMessage(modelId, "image"),
-      requestId: req.id,
-    });
-    return;
-  }
-
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache, no-transform");
   res.setHeader("Connection", "keep-alive");
@@ -203,6 +225,12 @@ export async function handleChatStream(
   res.on("close", () => {
     if (!res.writableEnded) abortController.abort();
   });
+
+  const pingInterval = setInterval(() => {
+    if (!res.destroyed && !res.writableEnded) {
+      res.write(": ping\n\n");
+    }
+  }, 15000);
 
   const sendEvent = (event: string, data: unknown) => {
     if (!res.destroyed && !res.writableEnded) {
@@ -282,9 +310,11 @@ export async function handleChatStream(
       thoughtDetails: result.thoughtDetails,
       modelUsed: result.modelUsed,
       providerUsed: result.providerUsed,
+      ...(result.finishReason ? { finishReason: result.finishReason } : {}),
     });
     res.end();
   } catch (error: unknown) {
+    if (abortController.signal.aborted) return;
     const elapsedMs = Date.now() - startTime;
     const message = error instanceof Error ? error.message : "Failed to stream chat";
     console.error(
@@ -311,6 +341,8 @@ export async function handleChatStream(
       });
       res.end();
     }
+  } finally {
+    clearInterval(pingInterval);
   }
 }
 
@@ -320,6 +352,13 @@ export async function handleChapterChat(
   _next: NextFunction
 ): Promise<void> {
   let request = req.body as ChapterChatRequest;
+  if (request.imagePages?.length && !modelSupportsInput(request.model, "image")) {
+    res.status(400).json({
+      error: getUnsupportedInputMessage(request.model, "image"),
+      requestId: req.id,
+    });
+    return;
+  }
   let credential: Awaited<ReturnType<typeof resolveRequestProviderCredential>>;
   try {
     request = await resolveStoredChapterImages(req, res, request);
@@ -352,6 +391,7 @@ export async function handleChapterChat(
       failureCategory: classifyProviderFailure(error, timeoutSignal.aborted),
     });
     const isBadRequest =
+      classifyProviderFailure(error) === "invalid_request" ||
       message.startsWith("UNKNOWN_MODEL:") ||
       message.startsWith("MISSING_CUSTOM_MODEL:") ||
       message.includes("does not support image analysis");
@@ -371,6 +411,13 @@ export async function handleChapterChatStream(
   _next: NextFunction
 ): Promise<void> {
   let request = req.body as ChapterChatRequest;
+  if (request.imagePages?.length && !modelSupportsInput(request.model, "image")) {
+    res.status(400).json({
+      error: getUnsupportedInputMessage(request.model, "image"),
+      requestId: req.id,
+    });
+    return;
+  }
   let credential: Awaited<ReturnType<typeof resolveRequestProviderCredential>>;
   try {
     request = await resolveStoredChapterImages(req, res, request);
@@ -385,14 +432,6 @@ export async function handleChapterChatStream(
   }
   if (!requireUserCredential(req, res, request, credential.apiKey)) return;
 
-  if (request.imagePages?.length && !modelSupportsInput(request.model, "image")) {
-    res.status(400).json({
-      error: getUnsupportedInputMessage(request.model, "image"),
-      requestId: req.id,
-    });
-    return;
-  }
-
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache, no-transform");
   res.setHeader("Connection", "keep-alive");
@@ -405,6 +444,13 @@ export async function handleChapterChatStream(
   res.on("close", () => {
     if (!res.writableEnded) abortController.abort();
   });
+
+  const pingInterval = setInterval(() => {
+    if (!res.destroyed && !res.writableEnded) {
+      res.write(": ping\n\n");
+    }
+  }, 15000);
+
   const sendEvent = (event: string, data: unknown) => {
     if (!res.destroyed && !res.writableEnded) {
       res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
@@ -444,6 +490,8 @@ export async function handleChapterChatStream(
       model: request.model,
     });
     if (!res.destroyed && !res.writableEnded) res.end();
+  } finally {
+    clearInterval(pingInterval);
   }
 }
 
