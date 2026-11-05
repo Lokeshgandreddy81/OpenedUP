@@ -22,6 +22,8 @@ after(() => {
 });
 
 test("Feedback API supports submission, listing, discussion replies, and reactions", async () => {
+  const previousRole = process.env["DEV_ROLE"];
+  process.env["DEV_ROLE"] = "admin";
   const server: Server = createServer(createApp());
   await new Promise<void>((resolve) => server.listen(0, resolve));
   const address = server.address();
@@ -116,6 +118,8 @@ test("Feedback API supports submission, listing, discussion replies, and reactio
     const statusData = (await statusRes.json()) as { status: string };
     assert.equal(statusData.status, "resolved");
   } finally {
+    if (previousRole === undefined) delete process.env["DEV_ROLE"];
+    else process.env["DEV_ROLE"] = previousRole;
     await new Promise<void>((resolve, reject) =>
       server.close((err) => (err ? reject(err) : resolve()))
     );
@@ -145,6 +149,7 @@ test("Feedback API is accessible without sign-in credentials even in production 
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         category: "bug",
+        visibility: "public",
         title: "Guest user bug report",
         message: "Testing feedback submission from an unauthenticated user in production mode.",
         userEmail: "guest@example.com",

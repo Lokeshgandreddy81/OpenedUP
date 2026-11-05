@@ -17,7 +17,7 @@ import {
   type ModelMetadata,
 } from "@charan-interiors/contracts";
 import { CreatorLogo } from "../../benchmarks/publicApi";
-import { useProviderKeys } from "../services/keyStore";
+import { fetchAccountCredentialRequest, useProviderKeys } from "../services/keyStore";
 import { useChatAuth } from "../../../app/auth/useChatAuth";
 
 import { CustomizeSkillsTab } from "../../skills";
@@ -116,6 +116,14 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
   const [isSavingMap, setIsSavingMap] = useState<Partial<Record<ProviderId, boolean>>>({});
   const [saveErrorMap, setSaveErrorMap] = useState<Partial<Record<ProviderId, string>>>({});
   const [selectedModelMap, setSelectedModelMap] = useState<Partial<Record<ProviderId, string>>>({});
+  const [googleModelAccess, setGoogleModelAccess] = useState<{
+    loading: boolean;
+    available: Record<string, boolean> | null;
+    error: string | null;
+  }>({ loading: false, available: null, error: null });
+  const [googleModelTests, setGoogleModelTests] = useState<
+    Record<string, { loading: boolean; ok: boolean | null; message: string | null }>
+  >({});
   const [openModelDropdownId, setOpenModelDropdownId] = useState<ProviderId | null>(null);
   const [customProviderDropdownOpen, setCustomProviderDropdownOpen] = useState(false);
   const hasCurrentDrafts = draftOwnerId === (userId ?? null);
@@ -134,6 +142,8 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
     setSaveErrorMap({});
     setSelectedModelMap({});
     setOpenModelDropdownId(null);
+    setGoogleModelAccess({ loading: false, available: null, error: null });
+    setGoogleModelTests({});
   }, [userId]);
 
   // Skills synchronization
@@ -218,6 +228,7 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
       if (rawKey.trim()) await setProviderKey(providerId, rawKey.trim(), rawUrl);
       else await setProviderEndpoint(providerId, rawUrl!);
       if (currentUserIdRef.current !== userId) return;
+      if (providerId === "google") await handleCheckGoogleModelAccess();
 
       setSaveErrorMap((prev) => {
         if (currentUserIdRef.current !== userId) return prev;
@@ -255,6 +266,94 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
     }
   };
 
+  const handleCheckGoogleModelAccess = async (modelId?: string) => {
+    if (!userId || currentUserIdRef.current !== userId) {
+      setGoogleModelAccess({
+        loading: false,
+        available: null,
+        error: "Sign in to check the Google key saved to your account.",
+      });
+      return;
+    }
+    const requestUserId = userId;
+    const draftKey = visibleDraftKeys.google?.trim();
+    if (modelId) {
+      setGoogleModelTests((previous) => ({
+        ...previous,
+        [modelId]: { loading: true, ok: null, message: null },
+      }));
+    }
+    setGoogleModelAccess((previous) =>
+      modelId
+        ? { ...previous, loading: true, error: null }
+        : { loading: true, available: null, error: null }
+    );
+    try {
+      const response = await fetchAccountCredentialRequest(
+        requestUserId,
+        "/api/credentials/google/models/check",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...(draftKey ? { apiKey: draftKey } : {}),
+            ...(modelId ? { modelId } : {}),
+          }),
+        }
+      );
+      const payload = (await response.json().catch(() => null)) as {
+        error?: unknown;
+        models?: Array<{ id?: unknown; available?: unknown }>;
+        test?: unknown;
+      } | null;
+      if (!response.ok) {
+        throw new Error(
+          typeof payload?.error === "string"
+            ? payload.error
+            : "Could not check Google model access."
+        );
+      }
+      if (currentUserIdRef.current !== requestUserId) return;
+      if (modelId && payload?.test && typeof payload.test === "object") {
+        const result = payload.test as { ok?: unknown; message?: unknown };
+        setGoogleModelTests((previous) => ({
+          ...previous,
+          [modelId]: {
+            loading: false,
+            ok: result.ok === true,
+            message:
+              typeof result.message === "string" ? result.message : "Model test completed.",
+          },
+        }));
+        setGoogleModelAccess((previous) => ({ ...previous, loading: false }));
+        return;
+      }
+      const available = Object.fromEntries(
+        (payload?.models ?? [])
+          .filter((model) => typeof model.id === "string")
+          .map((model) => [model.id as string, model.available === true])
+      );
+      setGoogleModelAccess({ loading: false, available, error: null });
+    } catch (error) {
+      if (currentUserIdRef.current !== requestUserId) return;
+      if (modelId) {
+        setGoogleModelTests((previous) => ({
+          ...previous,
+          [modelId]: {
+            loading: false,
+            ok: false,
+            message: error instanceof Error ? error.message : "Could not test this model.",
+          },
+        }));
+      }
+      setGoogleModelAccess({
+        loading: false,
+        available: null,
+        error: error instanceof Error ? error.message : "Could not check Google model access.",
+      });
+    }
+  };
+
   const handleRemoveProvider = async (providerId: ProviderId) => {
     const requestUserId = userId ?? null;
     if (currentUserIdRef.current !== userId || draftOwnerId !== requestUserId) return;
@@ -264,6 +363,10 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
     try {
       await deleteProviderKey(providerId);
       if (currentUserIdRef.current !== userId) return;
+      if (providerId === "google") {
+        setGoogleModelAccess({ loading: false, available: null, error: null });
+        setGoogleModelTests({});
+      }
       setDraftKeys((prev) => {
         if (currentUserIdRef.current !== userId) return prev;
         const next = { ...prev };
@@ -1016,6 +1119,14 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
                                   onChange={(e) => {
                                     if (currentUserIdRef.current !== userId) return;
                                     const value = e.target.value;
+                                    if (provider.id === "google") {
+                                      setGoogleModelAccess({
+                                        loading: false,
+                                        available: null,
+                                        error: null,
+                                      });
+                                      setGoogleModelTests({});
+                                    }
                                     setDraftKeys((prev) =>
                                       currentUserIdRef.current === userId
                                         ? { ...prev, [provider.id]: value }
@@ -1103,6 +1214,106 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
 
                           {/* Models Dropdown - Neat & Clean Custom Dropdown (hidden on custom/OpenRouter where Model ID is configured directly) */}
                           <div className="min-w-0 flex flex-col gap-4">
+                            {provider.id === "google" && (
+                              <div className="flex flex-col gap-2">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <span className="text-[12px] font-medium text-neutral-700">
+                                    Model access for this key
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleCheckGoogleModelAccess()}
+                                    disabled={googleModelAccess.loading}
+                                    className="inline-flex h-8 items-center justify-center rounded-lg bg-neutral-100 px-3 text-[11.5px] font-medium text-neutral-800 transition-colors hover:bg-neutral-200 disabled:cursor-wait disabled:opacity-60"
+                                  >
+                                    {googleModelAccess.loading ? "Checking…" : "Check model access"}
+                                  </button>
+                                </div>
+                                <p className="m-0 text-[11.5px] leading-5 text-neutral-500">
+                                  Google access depends on the key’s project and region. Check to
+                                  see which catalog models Google lists for generation; quota and
+                                  billing limits can still apply.
+                                </p>
+                                {googleModelAccess.error && (
+                                  <p
+                                    role="status"
+                                    className="m-0 text-[11.5px] leading-5 text-rose-700"
+                                  >
+                                    {googleModelAccess.error}
+                                  </p>
+                                )}
+                                {googleModelAccess.available && (
+                                  <p
+                                    role="status"
+                                    className={`m-0 text-[11.5px] leading-5 ${
+                                      Object.values(googleModelAccess.available).some(Boolean)
+                                        ? "text-emerald-800"
+                                        : "text-amber-800"
+                                    }`}
+                                  >
+                                    {(() => {
+                                      const listedModels = models.filter(
+                                        (model) => googleModelAccess.available?.[model.id]
+                                      );
+                                      if (listedModels.length === 0) {
+                                        return "Google lists none of Sara’s catalog models for this key. Check the project and API setup.";
+                                      }
+                                      if (listedModels.length === 1) {
+                                        return `Google lists ${listedModels[0]?.name} for this key. Start with it in the chat model picker.`;
+                                      }
+                                      return `Google lists ${listedModels.length} of ${models.length} catalog models. Choose a “Listed for key” model in the chat model picker.`;
+                                    })()}
+                                  </p>
+                                )}
+                                {googleModelAccess.available && (
+                                  <div className="mt-1 flex flex-col gap-1.5">
+                                    {models.map((model) => {
+                                      const listed = googleModelAccess.available?.[model.id];
+                                      const result = googleModelTests[model.id];
+                                      return (
+                                        <div
+                                          key={model.id}
+                                          className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1"
+                                        >
+                                          <span className="min-w-0 truncate text-[11.5px] text-neutral-700">
+                                            {model.name}
+                                            <span
+                                              className={`ml-2 text-[10.5px] ${
+                                                listed ? "text-emerald-700" : "text-neutral-400"
+                                              }`}
+                                            >
+                                              {listed ? "Listed by Google" : "Not listed"}
+                                            </span>
+                                          </span>
+                                          <button
+                                            type="button"
+                                            onClick={() => void handleCheckGoogleModelAccess(model.id)}
+                                            disabled={!listed || Boolean(result?.loading)}
+                                            className="shrink-0 rounded-md px-2 py-1 text-[10.5px] font-medium text-neutral-700 transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:text-neutral-400"
+                                          >
+                                            {result?.loading ? "Testing…" : "Test response"}
+                                          </button>
+                                          {result?.message && (
+                                            <p
+                                              role="status"
+                                              className={`m-0 basis-full text-[11px] leading-4 ${
+                                                result.ok ? "text-emerald-800" : "text-amber-800"
+                                              }`}
+                                            >
+                                              {result.message}
+                                            </p>
+                                          )}
+                                        </div>
+                                      );
+                                    })}
+                                    <p className="m-0 text-[10.5px] leading-4 text-neutral-400">
+                                      A test sends a short prompt to that model and may use a small
+                                      amount of your Google quota.
+                                    </p>
+                                  </div>
+                                )}
+                              </div>
+                            )}
                             {provider.id !== "custom" &&
                               models.length > 0 &&
                               (() => {
@@ -1173,6 +1384,20 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
                                                       ? `${Math.round(m.contextWindowTokens / 1000)}k`
                                                       : m.tag || ""}
                                                   </span>
+                                                  {provider.id === "google" &&
+                                                    googleModelAccess.available && (
+                                                      <span
+                                                        className={`text-[10px] font-medium ${
+                                                          googleModelAccess.available[m.id]
+                                                            ? "text-emerald-700"
+                                                            : "text-neutral-400"
+                                                        }`}
+                                                      >
+                                                        {googleModelAccess.available[m.id]
+                                                          ? "Listed for key"
+                                                          : "Not listed"}
+                                                      </span>
+                                                    )}
                                                   {isSelected && (
                                                     <Check size={13} className="text-neutral-900" />
                                                   )}

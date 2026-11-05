@@ -15,11 +15,22 @@ export async function authenticatedChatFetch(
   return fetcher(input, { ...init, headers });
 }
 
+export function formatChatRequestError(payload: unknown, status: number): string {
+  const data = payload && typeof payload === "object" ? (payload as Record<string, unknown>) : {};
+  const message = typeof data.error === "string" ? data.error : `Chat request failed (${status}).`;
+  const requestId = typeof data.requestId === "string" ? data.requestId : null;
+  return requestId ? `${message}\nRequest ID: ${requestId}` : message;
+}
+
 export async function consumeChatStream(
   response: Response,
   onDelta: (delta: string) => void,
   onEvent: (event: { type: string; data: Record<string, unknown> }) => void = () => undefined
 ) {
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+    throw new Error(formatChatRequestError(payload, response.status));
+  }
   if (!response.body) throw new Error("Chat service did not return a response stream.");
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
@@ -44,7 +55,16 @@ export async function consumeChatStream(
       content += data.delta;
       onDelta(data.delta);
     }
-    if (eventName === "error") streamError = String(data.error || "Chat stream failed.");
+    if (eventName === "error") {
+      const details = [
+        typeof data.provider === "string" ? `Provider: ${data.provider}` : null,
+        typeof data.model === "string" ? `Model: ${data.model}` : null,
+        typeof data.requestId === "string" ? `Request ID: ${data.requestId}` : null,
+      ].filter((value): value is string => Boolean(value));
+      streamError = [String(data.error || "Chat stream failed."), ...details]
+        .filter(Boolean)
+        .join("\n");
+    }
   };
 
   try {

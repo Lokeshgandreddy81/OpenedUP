@@ -14,7 +14,11 @@ import {
 } from "../pages/ChatPage/ChatWorkspaceScreens";
 import { getKeyForModel, getProviderChatRequestConfig } from "../../customize/publicApi";
 import { useChatAuth } from "../../../app/auth/useChatAuth";
-import { authenticatedChatFetch, consumeChatStream } from "../../../app/api/chatApi";
+import {
+  authenticatedChatFetch,
+  consumeChatStream,
+  formatChatRequestError,
+} from "../../../app/api/chatApi";
 import {
   chatAttachmentsForContext,
   chatImageAttachments,
@@ -1358,9 +1362,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 .join("; ")
             : "";
           throw new Error(
-            [errData.error || "Chat service unavailable", validationDetails]
+            [formatChatRequestError(errData, response.status), validationDetails]
               .filter(Boolean)
-              .join(": ")
+              .join("\n")
           );
         }
       } catch (error: unknown) {

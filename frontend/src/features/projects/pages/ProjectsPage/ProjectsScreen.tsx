@@ -12,7 +12,11 @@ import {
 } from "lucide-react";
 import { getProviderChatRequestConfig } from "../../../customize/publicApi";
 import { useChatAuth } from "../../../../app/auth/useChatAuth";
-import { authenticatedChatFetch, consumeChatStream } from "../../../../app/api/chatApi";
+import {
+  authenticatedChatFetch,
+  consumeChatStream,
+  formatChatRequestError,
+} from "../../../../app/api/chatApi";
 import type {
   ProjectItem,
   ProjectSession,
@@ -619,14 +623,9 @@ export const ProjectsScreen: React.FC<{
               .filter(Boolean)
               .join("; ")
           : "";
-        const errorMessage = [
-          typeof errData.error === "string"
-            ? errData.error
-            : `Chat request failed (${response.status}).`,
-          validationDetails,
-        ]
+        const errorMessage = [formatChatRequestError(errData, response.status), validationDetails]
           .filter(Boolean)
-          .join(": ");
+          .join("\n");
         throw new Error(errorMessage);
       }
 

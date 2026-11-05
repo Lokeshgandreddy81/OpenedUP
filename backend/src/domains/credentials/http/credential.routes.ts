@@ -12,6 +12,7 @@ import {
   removeCredential,
   updateCredentialEndpoint,
   getAttestation,
+  checkGoogleModelAccess,
 } from "./credential.controller.js";
 
 export const credentialRouter = Router();
@@ -34,6 +35,11 @@ credentialRouter.use(readRateLimiter);
 
 credentialRouter.get("/", asyncHandler(listCredentials));
 credentialRouter.get("/attestation", getAttestation);
+credentialRouter.post(
+  "/google/models/check",
+  mutationRateLimiter,
+  asyncHandler(checkGoogleModelAccess)
+);
 credentialRouter.put(
   "/",
   mutationRateLimiter,

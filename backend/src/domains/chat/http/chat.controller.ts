@@ -297,6 +297,9 @@ export async function handleChatStream(
           ? "This model took too long to respond. Try again or choose another model."
           : publicProviderError(message),
         partial: emittedAnyDelta,
+        requestId: req.id,
+        provider: providerForModelRequest(payload),
+        model: payload.model,
       });
       res.end();
     }

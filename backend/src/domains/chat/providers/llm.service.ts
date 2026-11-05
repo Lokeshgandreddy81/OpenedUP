@@ -686,23 +686,68 @@ export function isPrivateAddress(address: string): boolean {
 }
 
 export async function fetchProvider(url: string, init: RequestInit): Promise<Response> {
-  const response = await fetchProviderAttempt(url, init);
   const canReplayBody = init.body == null || typeof init.body === "string";
-  if (
-    ![500, 502, 503, 504].includes(response.status) ||
-    !canReplayBody ||
-    init.signal?.aborted
-  ) {
+  let response: Response;
+  try {
+    response = await fetchProviderAttempt(url, init);
+  } catch (error) {
+    if (!canReplayBody || init.signal?.aborted || !isTransientProviderNetworkError(error)) {
+      throw error;
+    }
+    await waitForProviderRetry(init.signal);
+    return fetchProviderAttempt(url, init);
+  }
+
+  if (![500, 502, 503, 504].includes(response.status) || !canReplayBody || init.signal?.aborted) {
     return response;
   }
 
   // A transient upstream 5xx should not immediately fail an otherwise valid chat turn.
   await response.body?.cancel().catch(() => undefined);
-  await new Promise((resolve) => setTimeout(resolve, 350));
-  if (init.signal?.aborted) {
-    throw new DOMException("The provider request was cancelled.", "AbortError");
-  }
+  await waitForProviderRetry(init.signal);
   return fetchProviderAttempt(url, init);
+}
+
+function waitForProviderRetry(signal?: AbortSignal | null): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException("The provider request was cancelled.", "AbortError"));
+      return;
+    }
+
+    const finish = () => {
+      signal?.removeEventListener("abort", cancel);
+      resolve();
+    };
+    const cancel = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", cancel);
+      reject(new DOMException("The provider request was cancelled.", "AbortError"));
+    };
+    const timer = setTimeout(finish, 350);
+    signal?.addEventListener("abort", cancel, { once: true });
+    if (signal?.aborted) cancel();
+  });
+}
+
+function isTransientProviderNetworkError(error: unknown): boolean {
+  // Only replay failures that prove no HTTP request reached the provider; generation retries may be billed twice.
+  const connectionFailureCodes = new Set([
+    "ECONNREFUSED",
+    "EAI_AGAIN",
+    "ENETUNREACH",
+    "EHOSTUNREACH",
+    "ENOTFOUND",
+    "UND_ERR_CONNECT_TIMEOUT",
+  ]);
+  let cause: unknown = error;
+  for (let depth = 0; depth < 4 && cause instanceof Error; depth += 1) {
+    if (cause.name === "AbortError") return false;
+    const code = (cause as Error & { code?: unknown }).code;
+    if (typeof code === "string" && connectionFailureCodes.has(code)) return true;
+    cause = cause.cause;
+  }
+  return false;
 }
 
 async function fetchProviderAttempt(url: string, init: RequestInit): Promise<Response> {
