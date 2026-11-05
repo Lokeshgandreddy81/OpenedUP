@@ -904,17 +904,17 @@ async function fetchProviderAttempt(url: string, init: RequestInit): Promise<Res
 
 function fetchProviderFromSdk(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const url = input instanceof Request ? input.url : String(input);
-  const requestOptions =
-    init ??
-    (input instanceof Request
+  const requestOptions: RequestInit =
+    input instanceof Request
       ? {
           method: input.method,
           headers: input.headers,
           signal: input.signal,
           redirect: input.redirect,
           ...(input.body ? { body: input.body, duplex: "half" as const } : {}),
+          ...init,
         }
-      : {});
+      : (init ?? {});
   return fetchProvider(url, requestOptions);
 }
 
