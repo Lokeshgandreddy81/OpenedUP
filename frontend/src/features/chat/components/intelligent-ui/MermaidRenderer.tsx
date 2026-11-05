@@ -337,6 +337,35 @@ function formatMermaidSource(source: string): string {
     .join("\n");
 }
 
+function horizontalPreviewSource(source: string): string | null {
+  const directive = /^(\s*(?:flowchart|graph)\b)([^\n]*)/im;
+  const match = directive.exec(source);
+  if (match) {
+    const tail = match[2] ?? "";
+    const direction = /\b(TB|TD|BT|LR|RL)\b/i.exec(tail)?.[1]?.toUpperCase();
+    if (direction === "LR") return null;
+    const nextTail = direction ? tail.replace(/\b(TB|TD|BT|LR|RL)\b/i, "LR") : ` LR${tail}`;
+    return source.replace(directive, `${match[1]}${nextTail}`);
+  }
+
+  if (!/^\s*stateDiagram(?:-v2)?\b/im.test(source)) return null;
+  if (/^[ \t]*direction[ \t]+LR\b/im.test(source)) return null;
+  const direction = /^([ \t]*direction[ \t]+)(TB|TD|BT|RL)\b/im;
+  if (direction.test(source)) return source.replace(direction, "$1LR");
+  return source.replace(/^(\s*stateDiagram(?:-v2)?)[ \t]*(?=\r?$)/im, "$1\n    direction LR");
+}
+
+function makeResponsiveSvg(svg: string, maxHeight: number | null): string {
+  return svg.replace(/<svg\b([^>]*)>/i, (_tag, attributes: string) => {
+    const responsiveAttributes = attributes
+      .replace(/\swidth="[^"]*"/i, "")
+      .replace(/\sheight="[^"]*"/i, "")
+      .replace(/\sstyle="[^"]*"/i, "");
+    const heightRule = maxHeight ? `max-height:${maxHeight}px;` : "";
+    return `<svg${responsiveAttributes} width="100%" preserveAspectRatio="xMidYMid meet" style="display:block;width:100%;height:auto;max-width:100%;${heightRule}overflow:visible;">`;
+  });
+}
+
 export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
   chart,
   isStreaming = false,
@@ -344,6 +373,7 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
   answerContext = "",
 }) => {
   const [svgHtml, setSvgHtml] = useState<string>("");
+  const [previewSvgHtml, setPreviewSvgHtml] = useState<string>("");
   const [renderError, setRenderError] = useState<string | null>(null);
   const [isLargeDiagram, setIsLargeDiagram] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -375,6 +405,7 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
     const cleanChart = beautifyMermaidChart(chart);
     if (!cleanChart) {
       setSvgHtml("");
+      setPreviewSvgHtml("");
       setRenderError(null);
       return;
     }
@@ -404,14 +435,24 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
           setIsLargeDiagram(shouldOfferExpandedView);
           setIsExpanded(false);
           // Keep Mermaid's measured viewBox, while letting the chat column own the width.
-          const responsiveSvg = svg.replace(/<svg\b([^>]*)>/i, (_tag, attributes: string) => {
-            const responsiveAttributes = attributes
-              .replace(/\swidth="[^"]*"/i, "")
-              .replace(/\sheight="[^"]*"/i, "")
-              .replace(/\sstyle="[^"]*"/i, "");
-            return `<svg${responsiveAttributes} width="100%" preserveAspectRatio="xMidYMid meet" style="display:block;width:100%;height:auto;max-width:100%;${shouldOfferExpandedView ? "max-height:420px;" : "max-height:560px;"}overflow:visible;">`;
-          });
+          const responsiveSvg = makeResponsiveSvg(svg, shouldOfferExpandedView ? 420 : 560);
+          let responsivePreviewSvg = makeResponsiveSvg(svg, null);
+          const horizontalSource = shouldOfferExpandedView
+            ? horizontalPreviewSource(cleanChart)
+            : null;
+          if (horizontalSource) {
+            try {
+              const { svg: horizontalSvg } = await mermaid.render(
+                `${renderId}_horizontal_preview`,
+                horizontalSource
+              );
+              responsivePreviewSvg = makeResponsiveSvg(horizontalSvg, null);
+            } catch {
+              // Keep the original orientation if Mermaid cannot lay out this generated diagram horizontally.
+            }
+          }
           setSvgHtml(responsiveSvg);
+          setPreviewSvgHtml(responsivePreviewSvg);
           setRenderedChart(chart);
           setRenderError(null);
         }
@@ -420,6 +461,7 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
           const errMsg = err instanceof Error ? err.message : String(err);
           setRenderError(errMsg);
           setSvgHtml("");
+          setPreviewSvgHtml("");
         }
       }
     };
@@ -438,7 +480,7 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
       didAutoPreviewRef.current ||
       !previewController ||
       !isLargeDiagram ||
-      !svgHtml ||
+      !previewSvgHtml ||
       renderedChart !== chart
     ) {
       return;
@@ -447,7 +489,7 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
     previewController.open({
       id: uniqueId,
       title: title || "Diagram preview",
-      svg: svgHtml.replace(/max-height:\s*420px;/g, "max-height:none;"),
+      svg: previewSvgHtml,
     });
     didAutoPreviewRef.current = true;
   }, [
@@ -455,6 +497,7 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
     isLargeDiagram,
     isStreaming,
     previewController,
+    previewSvgHtml,
     renderedChart,
     svgHtml,
     title,
@@ -518,7 +561,9 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
                   previewController.open({
                     id: uniqueId,
                     title: title || "Diagram preview",
-                    svg: svgHtml.replace(/max-height:\s*420px;/g, "max-height:none;"),
+                    svg:
+                      previewSvgHtml ||
+                      svgHtml.replace(/max-height:\s*420px;/g, "max-height:none;"),
                   });
                 }
               } else {

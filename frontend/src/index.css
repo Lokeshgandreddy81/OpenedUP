@@ -1499,7 +1499,10 @@ select:focus-visible,
   padding: 0.35rem 0.55rem;
   background: transparent;
   color: #535b68;
-  font: 500 11px/1 "Figtree", "DM Sans", sans-serif;
+  font:
+    500 11px/1 "Figtree",
+    "DM Sans",
+    sans-serif;
   cursor: pointer;
   transition:
     background-color 140ms ease,
@@ -2034,6 +2037,72 @@ select:focus-visible,
     padding-right: 0.4rem;
   }
 }
+
+@media (min-width: 1280px) {
+  .chat-preview-main,
+  .chat-diagram-preview {
+    transition: width 220ms cubic-bezier(0.2, 0.75, 0.25, 1);
+  }
+
+  .chat-preview-split.has-diagram-preview .chat-preview-main {
+    width: calc(100% - var(--diagram-preview-width));
+    flex: 0 0 auto;
+  }
+
+  .chat-diagram-preview {
+    width: var(--diagram-preview-width, min(48%, 680px));
+    flex: 0 0 auto;
+  }
+
+  .chat-diagram-preview-resizer {
+    right: calc(var(--diagram-preview-width, min(48%, 680px)) - 0.375rem);
+  }
+
+  .chat-clarification-overlay.has-diagram-preview {
+    right: var(--diagram-preview-width);
+  }
+}
+
+.chat-diagram-preview-fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 90 !important;
+  width: 100vw !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  height: 100dvh !important;
+  background: var(--background, #fff);
+}
+
+.chat-diagram-preview-fullscreen .chat-diagram-preview-viewport {
+  padding: clamp(1rem, 3vw, 3rem);
+}
+
+.chat-diagram-preview [data-preview-node="true"] {
+  cursor: pointer;
+  outline: none;
+}
+
+.chat-diagram-preview [data-preview-node="true"]:focus-visible,
+.chat-diagram-preview [data-preview-selected="true"] {
+  filter: drop-shadow(0 0 5px rgb(0 71 255 / 40%));
+}
+
+.chat-diagram-preview [data-preview-related="true"] {
+  filter: drop-shadow(0 0 4px rgb(0 71 255 / 35%));
+}
+
+.chat-diagram-preview g.edgePath[data-preview-related="true"] path {
+  stroke: #0038cc !important;
+  stroke-width: 2.2px !important;
+}
+
+.chat-diagram-preview-resizer:focus-visible span,
+.chat-diagram-preview-resizer:hover span {
+  width: 3px;
+  background: #0047ff;
+}
+
 .model-details-card {
   position: fixed;
   z-index: 100;

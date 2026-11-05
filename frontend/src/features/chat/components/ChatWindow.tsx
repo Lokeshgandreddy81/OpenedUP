@@ -5,7 +5,8 @@ import { ChatInput } from "./ChatInput";
 import { ChatClarificationPanel } from "./ChatClarificationPanel";
 import { ThinkingProgressIndicator } from "./ThinkingProgressIndicator";
 import { DiagramPreviewContext, type DiagramPreview } from "./intelligent-ui/DiagramPreviewContext";
-import { X } from "lucide-react";
+import { DiagramMiniMap } from "./intelligent-ui/DiagramMiniMap";
+import { Maximize2, Minimize2, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
 import type { CustomizeCategory } from "../../customize";
 import {
   ChatWorkspaceScreens,
@@ -294,11 +295,90 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
   const [isThinking, setIsThinking] = useState(false);
   const [diagramPreview, setDiagramPreview] = useState<DiagramPreview | null>(null);
+  const [diagramPreviewWidth, setDiagramPreviewWidth] = useState<number | null>(null);
+  const [diagramPreviewZoom, setDiagramPreviewZoom] = useState(1);
+  const [diagramPreviewIsFit, setDiagramPreviewIsFit] = useState(true);
+  const [diagramPreviewFullscreen, setDiagramPreviewFullscreen] = useState(false);
+  const [focusedDiagramNode, setFocusedDiagramNode] = useState<string | null>(null);
+  const previewViewportRef = useRef<HTMLDivElement | null>(null);
+  const previewGraphicRef = useRef<HTMLDivElement | null>(null);
+  const previewPanRef = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
+  const previewSplitRef = useRef<HTMLDivElement | null>(null);
+  const previewResizeRef = useRef<{ pointerX: number; width: number } | null>(null);
+  const getDefaultPreviewWidth = useCallback(() => {
+    const availableWidth =
+      previewSplitRef.current?.getBoundingClientRect().width ?? window.innerWidth;
+    const minMainWidth = Math.min(380, availableWidth * 0.55);
+    const maxPanelWidth = Math.max(0, availableWidth - minMainWidth);
+    return Math.min(
+      maxPanelWidth,
+      Math.max(Math.min(280, maxPanelWidth), availableWidth * 0.48, 360),
+      680
+    );
+  }, []);
+  const getPreviewWidthBounds = useCallback(() => {
+    const availableWidth =
+      previewSplitRef.current?.getBoundingClientRect().width ?? window.innerWidth;
+    const defaultWidth = getDefaultPreviewWidth();
+    const minMainWidth = Math.min(380, availableWidth * 0.55);
+    const max = Math.max(
+      defaultWidth,
+      Math.min(defaultWidth * 1.3, availableWidth - minMainWidth, 884)
+    );
+    const min = Math.min(
+      defaultWidth,
+      Math.max(Math.min(280, max), Math.min(360, availableWidth * 0.36))
+    );
+    return { min, max };
+  }, [getDefaultPreviewWidth]);
+  const handlePreviewResizeStart = useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      const { min, max } = getPreviewWidthBounds();
+      const width = Math.max(min, Math.min(max, diagramPreviewWidth ?? getDefaultPreviewWidth()));
+      previewResizeRef.current = { pointerX: event.clientX, width };
+      setDiagramPreviewWidth(width);
+      event.currentTarget.setPointerCapture(event.pointerId);
+    },
+    [diagramPreviewWidth, getDefaultPreviewWidth, getPreviewWidthBounds]
+  );
+  const handlePreviewResizeMove = useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      const start = previewResizeRef.current;
+      if (!start) return;
+      const { min, max } = getPreviewWidthBounds();
+      setDiagramPreviewWidth(
+        Math.max(min, Math.min(max, start.width + start.pointerX - event.clientX))
+      );
+    },
+    [getPreviewWidthBounds]
+  );
+  const handlePreviewResizeEnd = useCallback(() => {
+    previewResizeRef.current = null;
+  }, []);
   const openDiagramPreview = useCallback((preview: DiagramPreview) => {
     setDiagramPreview(preview);
   }, []);
   const closeDiagramPreview = useCallback(() => {
     setDiagramPreview(null);
+    setDiagramPreviewFullscreen(false);
+  }, []);
+  const fitPreviewToView = useCallback(() => {
+    const viewport = previewViewportRef.current;
+    const svg = previewGraphicRef.current?.querySelector("svg");
+    const values = svg
+      ?.getAttribute("viewBox")
+      ?.trim()
+      .split(/[\s,]+/)
+      .map(Number);
+    if (!viewport || !values || values.length !== 4 || !values[2] || !values[3]) return;
+    const availableWidth = Math.max(1, viewport.clientWidth - 40);
+    const availableHeight = Math.max(1, viewport.clientHeight - 40);
+    const diagramHeightAtFullWidth = (availableWidth * values[3]) / values[2];
+    const fitScale = Math.max(0.35, Math.min(1, availableHeight / diagramHeightAtFullWidth));
+    setDiagramPreviewZoom(Number(fitScale.toFixed(2)));
+    setDiagramPreviewIsFit(true);
+    viewport.scrollTo({ top: 0, left: 0, behavior: "smooth" });
   }, []);
   const diagramPreviewController = useMemo(
     () => ({
@@ -347,17 +427,107 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const [isSkillsModalOpen, setIsSkillsModalOpen] = useState(false);
 
   useEffect(() => {
-    setDiagramPreview(null);
-  }, [activeConversationId, isTemporaryChat]);
+    closeDiagramPreview();
+  }, [activeConversationId, closeDiagramPreview, isTemporaryChat]);
+
+  useEffect(() => {
+    if (!diagramPreview) return;
+    setDiagramPreviewZoom(1);
+    setDiagramPreviewIsFit(true);
+    setFocusedDiagramNode(null);
+    const resize = () => {
+      const { min, max } = getPreviewWidthBounds();
+      setDiagramPreviewWidth((current) =>
+        Math.max(min, Math.min(max, current ?? getDefaultPreviewWidth()))
+      );
+    };
+    resize();
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, [diagramPreview, getDefaultPreviewWidth, getPreviewWidthBounds]);
+
+  useEffect(() => {
+    if (!diagramPreview || !diagramPreviewIsFit) return;
+    const viewport = previewViewportRef.current;
+    if (!viewport) return;
+    const frame = window.requestAnimationFrame(fitPreviewToView);
+    const observer = new ResizeObserver(() => {
+      window.requestAnimationFrame(fitPreviewToView);
+    });
+    observer.observe(viewport);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [diagramPreview, diagramPreviewFullscreen, diagramPreviewIsFit, fitPreviewToView]);
+
+  useEffect(() => {
+    const root = previewGraphicRef.current;
+    if (!root) return;
+    const nodes = Array.from(root.querySelectorAll<SVGGElement>("g.node, g.cluster"));
+    const edges = Array.from(root.querySelectorAll<SVGGElement>("g.edgePath, g.edgeLabel"));
+    nodes.forEach((node) => {
+      const label = node.querySelector("text")?.textContent?.trim() || "Diagram component";
+      node.setAttribute("data-preview-node", "true");
+      node.setAttribute("data-preview-selected", String(node.id === focusedDiagramNode));
+      node.setAttribute("tabindex", "0");
+      node.setAttribute("role", "button");
+      node.setAttribute("aria-label", `Focus ${label}`);
+    });
+    const markRelated = (node: SVGGElement | null) => {
+      const nodeKey = node?.id
+        .replace(/^(?:flowchart|stateDiagram|classDiagram|sequenceDiagram)-/, "")
+        .replace(/-\d+$/, "");
+      const matcher = nodeKey
+        ? new RegExp(`(^|[_-])${nodeKey.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([_-]|$)`)
+        : null;
+      nodes.forEach((candidate) => {
+        candidate.setAttribute("data-preview-related", String(Boolean(node && candidate === node)));
+      });
+      edges.forEach((edge) => {
+        edge.setAttribute(
+          "data-preview-related",
+          String(Boolean(matcher && matcher.test(edge.id)))
+        );
+      });
+    };
+    const handlePointer = (event: Event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      markRelated(target?.closest<SVGGElement>("g.node, g.cluster") ?? null);
+    };
+    const handleFocus = (event: FocusEvent) => {
+      const target = event.target instanceof Element ? event.target : null;
+      markRelated(target?.closest<SVGGElement>("g.node, g.cluster") ?? null);
+    };
+    const clearRelated = () => markRelated(null);
+    root.addEventListener("mouseover", handlePointer);
+    root.addEventListener("mouseleave", clearRelated);
+    root.addEventListener("focusin", handleFocus);
+    root.addEventListener("focusout", clearRelated);
+    if (focusedDiagramNode) {
+      markRelated(nodes.find((node) => node.id === focusedDiagramNode) ?? null);
+    }
+    return () => {
+      root.removeEventListener("mouseover", handlePointer);
+      root.removeEventListener("mouseleave", clearRelated);
+      root.removeEventListener("focusin", handleFocus);
+      root.removeEventListener("focusout", clearRelated);
+    };
+  }, [diagramPreview, focusedDiagramNode]);
 
   useEffect(() => {
     if (!diagramPreview) return;
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setDiagramPreview(null);
+      if (event.key !== "Escape") return;
+      if (diagramPreviewFullscreen) {
+        setDiagramPreviewFullscreen(false);
+      } else {
+        closeDiagramPreview();
+      }
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [diagramPreview]);
+  }, [closeDiagramPreview, diagramPreview, diagramPreviewFullscreen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1610,8 +1780,16 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             </div>
           ) : (
             <>
-              <div className="relative flex min-h-0 flex-1">
-                <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+              <div
+                ref={previewSplitRef}
+                className={`chat-preview-split relative flex min-h-0 flex-1 overflow-hidden ${diagramPreview ? "has-diagram-preview" : ""}`}
+                style={
+                  {
+                    "--diagram-preview-width": `${diagramPreviewWidth ?? getDefaultPreviewWidth()}px`,
+                  } as React.CSSProperties
+                }
+              >
+                <div className="chat-preview-main flex min-h-0 min-w-0 flex-1 flex-col">
                   {/* Scrollable Conversation Thread */}
                   <DiagramPreviewContext.Provider value={diagramPreviewController}>
                     <ChatMessages
@@ -1753,67 +1931,210 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       {saveMessageWarning}
                     </p>
                   )}
+                  <div className="relative z-10 w-full shrink-0 animate-in fade-in duration-150 pb-6">
+                    <ChatInput
+                      initialText={composerDraftPrompt}
+                      initialTextNonce={composerDraftNonce}
+                      isTemporaryChat={isTemporaryChat}
+                      onSendMessage={(msg, m, eff, files) => {
+                        setComposerDraftPrompt("");
+                        handleSendMessage(msg, m, eff, undefined, files);
+                      }}
+                      isThinking={isThinking}
+                      onStopThinking={stopGeneration}
+                      placeholder={isTemporaryChat ? "Message Temporary Chat…" : "Ask anything…"}
+                      selectedModel={selectedModel}
+                      onChangeModel={handleModelChange}
+                      onOpenProjects={() => handleSelectView("projects")}
+                      onOpenPlugins={() => handleSelectView("plugins")}
+                      onOpenSkills={handleOpenSkillsTab}
+                      onOpenBenchmarks={() => handleSelectView("benchmarks")}
+                      onOpenProviders={handleOpenProvidersTab}
+                      onOpenSkillsModal={() => setIsSkillsModalOpen(true)}
+                    />
+                  </div>
                 </div>
                 {diagramPreview && (
-                  <aside
-                    aria-label="Diagram preview panel"
-                    className="absolute inset-0 z-30 flex min-h-0 min-w-0 flex-col bg-white animate-in slide-in-from-right-2 duration-200 lg:relative lg:inset-auto lg:z-10 lg:w-[min(48%,680px)] lg:min-w-[360px] lg:shrink-0 lg:border-l lg:border-neutral-100/70"
-                  >
-                    <header className="flex min-h-16 shrink-0 items-center gap-4 border-b border-neutral-100/70 px-5 sm:px-6">
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#5b50e6]">
-                          Preview
-                        </p>
-                        <h2 className="mt-0.5 truncate text-[14px] font-semibold tracking-[-0.01em] text-neutral-900">
-                          {diagramPreview.title}
-                        </h2>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setDiagramPreview(null)}
-                        aria-label="Close diagram preview"
-                        className="grid size-9 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047ff]/40"
-                      >
-                        <X size={17} />
-                      </button>
-                    </header>
-                    <div className="min-h-0 flex-1 overflow-auto px-5 py-5 sm:px-6 sm:py-6">
-                      <div
-                        className="mx-auto w-full min-w-0 [&>svg]:!max-h-none [&>svg]:h-auto"
-                        dangerouslySetInnerHTML={{ __html: diagramPreview.svg }}
-                      />
+                  <>
+                    <div
+                      role="separator"
+                      aria-label="Resize diagram preview"
+                      aria-orientation="vertical"
+                      aria-valuemin={Math.round(getPreviewWidthBounds().min)}
+                      aria-valuemax={Math.round(getPreviewWidthBounds().max)}
+                      aria-valuenow={Math.round(diagramPreviewWidth ?? getDefaultPreviewWidth())}
+                      tabIndex={0}
+                      className="chat-diagram-preview-resizer group absolute inset-y-0 z-20 hidden w-3 cursor-col-resize touch-none items-center justify-center outline-none xl:flex"
+                      onPointerDown={handlePreviewResizeStart}
+                      onPointerMove={handlePreviewResizeMove}
+                      onPointerUp={handlePreviewResizeEnd}
+                      onPointerCancel={handlePreviewResizeEnd}
+                      onKeyDown={(event) => {
+                        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+                        event.preventDefault();
+                        const { min, max } = getPreviewWidthBounds();
+                        const direction = event.key === "ArrowLeft" ? 1 : -1;
+                        setDiagramPreviewWidth((current) =>
+                          Math.max(
+                            min,
+                            Math.min(max, (current ?? getDefaultPreviewWidth()) + direction * 24)
+                          )
+                        );
+                      }}
+                    >
+                      <span className="h-12 w-1 rounded-full bg-transparent transition-colors group-hover:bg-[#0047ff]/60 group-focus-visible:bg-[#0047ff]" />
                     </div>
-                  </aside>
+                    <aside
+                      aria-label="Diagram preview panel"
+                      className={`chat-diagram-preview absolute inset-0 z-30 flex min-h-0 min-w-0 flex-col bg-white animate-in slide-in-from-right-2 duration-200 xl:relative xl:inset-auto xl:z-10 xl:h-full xl:min-w-0 xl:max-w-[min(68%,884px)] xl:shrink-0 ${diagramPreviewFullscreen ? "chat-diagram-preview-fullscreen" : ""}`}
+                    >
+                      <header className="flex min-h-16 shrink-0 items-center gap-4 px-5 sm:px-6">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#0047ff]">
+                            Preview
+                          </p>
+                          <h2 className="mt-0.5 truncate text-[14px] font-semibold tracking-[-0.01em] text-neutral-900">
+                            {diagramPreview.title}
+                          </h2>
+                          <p className="sr-only" aria-live="polite">
+                            {focusedDiagramNode
+                              ? `Focused diagram component: ${focusedDiagramNode}`
+                              : "Select or tab to a diagram component to focus it."}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDiagramPreviewIsFit(false);
+                              setDiagramPreviewZoom((zoom) =>
+                                Math.max(0.25, +(zoom - 0.2).toFixed(1))
+                              );
+                            }}
+                            aria-label="Zoom out"
+                            className="grid size-8 place-items-center rounded-full text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047ff]/40"
+                          >
+                            <ZoomOut size={16} />
+                          </button>
+                          <span
+                            className="w-10 text-center text-[11px] tabular-nums text-neutral-500"
+                            aria-live="polite"
+                          >
+                            {Math.round(diagramPreviewZoom * 100)}%
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDiagramPreviewIsFit(false);
+                              setDiagramPreviewZoom((zoom) =>
+                                Math.min(2.5, +(zoom + 0.2).toFixed(1))
+                              );
+                            }}
+                            aria-label="Zoom in"
+                            className="grid size-8 place-items-center rounded-full text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047ff]/40"
+                          >
+                            <ZoomIn size={16} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={fitPreviewToView}
+                            aria-label="Fit diagram to preview"
+                            title="Fit diagram"
+                            className="grid size-8 place-items-center rounded-full text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047ff]/40"
+                          >
+                            <RotateCcw size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDiagramPreviewFullscreen((fullscreen) => !fullscreen)}
+                            aria-label={
+                              diagramPreviewFullscreen
+                                ? "Exit fullscreen preview"
+                                : "Expand preview fullscreen"
+                            }
+                            className="grid size-8 place-items-center rounded-full text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047ff]/40"
+                          >
+                            {diagramPreviewFullscreen ? (
+                              <Minimize2 size={15} />
+                            ) : (
+                              <Maximize2 size={15} />
+                            )}
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={closeDiagramPreview}
+                          aria-label="Close diagram preview"
+                          className="grid size-9 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047ff]/40"
+                        >
+                          <X size={17} />
+                        </button>
+                      </header>
+                      <div
+                        ref={previewViewportRef}
+                        className={`chat-diagram-preview-viewport relative min-h-0 flex-1 overflow-auto px-5 py-5 sm:px-6 sm:py-6 ${diagramPreviewZoom > 1 ? "is-zoomed cursor-grab active:cursor-grabbing" : ""}`}
+                        onClick={(event) => {
+                          const node = (event.target as Element).closest<SVGGElement>(
+                            'g[data-preview-node="true"]'
+                          );
+                          if (node) setFocusedDiagramNode(node.id);
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key !== "Enter" && event.key !== " ") return;
+                          const node = (event.target as Element).closest<SVGGElement>(
+                            'g[data-preview-node="true"]'
+                          );
+                          if (!node) return;
+                          event.preventDefault();
+                          setFocusedDiagramNode(node.id);
+                        }}
+                        onPointerDown={(event) => {
+                          if (diagramPreviewZoom <= 1 || event.button !== 0) return;
+                          previewPanRef.current = {
+                            x: event.clientX,
+                            y: event.clientY,
+                            left: event.currentTarget.scrollLeft,
+                            top: event.currentTarget.scrollTop,
+                          };
+                          event.currentTarget.setPointerCapture(event.pointerId);
+                        }}
+                        onPointerMove={(event) => {
+                          const start = previewPanRef.current;
+                          if (!start) return;
+                          event.currentTarget.scrollLeft = start.left - (event.clientX - start.x);
+                          event.currentTarget.scrollTop = start.top - (event.clientY - start.y);
+                        }}
+                        onPointerUp={() => (previewPanRef.current = null)}
+                        onPointerCancel={() => (previewPanRef.current = null)}
+                      >
+                        <div
+                          ref={previewGraphicRef}
+                          className="mx-auto flex min-h-full min-w-0 items-center justify-center [&>svg]:!max-h-none [&>svg]:h-auto [&>svg]:max-w-none"
+                          style={{ width: `${diagramPreviewZoom * 100}%` }}
+                          dangerouslySetInnerHTML={{ __html: diagramPreview.svg }}
+                        />
+                        <DiagramMiniMap
+                          key={diagramPreview.id}
+                          viewportRef={previewViewportRef}
+                          contentRef={previewGraphicRef}
+                          zoom={diagramPreviewZoom}
+                        />
+                      </div>
+                    </aside>
+                  </>
                 )}
-              </div>
-
-              {/* Centered Floating Bottom Input */}
-              <div className="relative z-10 animate-in fade-in duration-150 pb-6">
-                <ChatInput
-                  initialText={composerDraftPrompt}
-                  initialTextNonce={composerDraftNonce}
-                  isTemporaryChat={isTemporaryChat}
-                  onSendMessage={(msg, m, eff, files) => {
-                    setComposerDraftPrompt("");
-                    handleSendMessage(msg, m, eff, undefined, files);
-                  }}
-                  isThinking={isThinking}
-                  onStopThinking={stopGeneration}
-                  placeholder={isTemporaryChat ? "Message Temporary Chat…" : "Ask anything…"}
-                  selectedModel={selectedModel}
-                  onChangeModel={handleModelChange}
-                  onOpenProjects={() => handleSelectView("projects")}
-                  onOpenPlugins={() => handleSelectView("plugins")}
-                  onOpenSkills={handleOpenSkillsTab}
-                  onOpenBenchmarks={() => handleSelectView("benchmarks")}
-                  onOpenProviders={handleOpenProvidersTab}
-                  onOpenSkillsModal={() => setIsSkillsModalOpen(true)}
-                />
               </div>
             </>
           )}
           {clarificationRequest && (
-            <div className="pointer-events-none absolute inset-x-0 bottom-[128px] z-40 px-4 sm:px-6">
+            <div
+              className={`chat-clarification-overlay pointer-events-none absolute inset-x-0 bottom-[128px] z-40 px-4 sm:px-6 ${diagramPreview ? "has-diagram-preview" : ""}`}
+              style={
+                {
+                  "--diagram-preview-width": `${diagramPreviewWidth ?? getDefaultPreviewWidth()}px`,
+                } as React.CSSProperties
+              }
+            >
               <ChatClarificationPanel
                 request={clarificationRequest}
                 onDismiss={() => setClarificationRequest(null)}
