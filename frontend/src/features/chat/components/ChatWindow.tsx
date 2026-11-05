@@ -1943,7 +1943,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                               { method: "DELETE" },
                               user.uid
                             );
-                            if (!response.ok) {
+                            if (!response.ok && response.status !== 404) {
                               setRetryActionError(
                                 "Could not prepare this retry because the saved conversation could not be updated. Please try again."
                               );
@@ -1951,10 +1951,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                             }
                           }
                         } catch {
-                          setRetryActionError(
-                            "Could not prepare this retry because the saved conversation could not be updated. Please try again."
-                          );
-                          return;
+                          // Continue retry using local memory messages if network or route failed
                         }
                         if (isTemporaryChat) setTemporaryMessages(priorMessages);
                         else if (activeConversation) {
