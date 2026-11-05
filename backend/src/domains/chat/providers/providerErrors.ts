@@ -152,7 +152,7 @@ export function actionableProviderError(message: string): string {
   if (
     status === "401" ||
     status === "403" ||
-    /api_key_invalid|invalid[\s_-]*api[\s_-]*key|authentication_error|permission_(?:denied|error)|unauthenticated/i.test(
+    /api_key_invalid|invalid[\s_-]*api[\s_-]*key|authentication_error|unauthenticated/i.test(
       sanitized
     )
   ) {

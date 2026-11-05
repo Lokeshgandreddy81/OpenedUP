@@ -2,6 +2,7 @@ import type { Request } from "express";
 import { getModelMeta, type ChatRequest, type ProviderId } from "@charan-interiors/contracts";
 import { sanitizeApiKey, sanitizeBaseUrl } from "../../../platform/config/index.js";
 import { getProviderCredential } from "./credentialVault.js";
+import { logEvent } from "../../../platform/observability/logger.js";
 
 export type ProviderModelRequest = Pick<ChatRequest, "model" | "customModel" | "customProvider">;
 
@@ -29,8 +30,12 @@ export async function resolveRequestProviderCredential(
   if (req.principal?.uid) {
     try {
       savedCredential = await getProviderCredential(req.principal.uid, provider);
-    } catch {
-      // An unavailable vault entry cannot be used for this request.
+    } catch (error) {
+      logEvent("WARN getProviderCredential failed in resolveRequestProviderCredential", {
+        userId: req.principal.uid,
+        provider,
+        error: error instanceof Error ? error.message : "UnknownError",
+      });
     }
   }
 

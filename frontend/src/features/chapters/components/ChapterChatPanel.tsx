@@ -122,7 +122,12 @@ async function consumeChapterChatStream(
       .map((line) => line.slice(5).trim())
       .join("\n");
     if (!rawData) return;
-    const data = JSON.parse(rawData) as Record<string, unknown>;
+    let data: Record<string, unknown>;
+    try {
+      data = JSON.parse(rawData) as Record<string, unknown>;
+    } catch {
+      return;
+    }
     if (name === "phase" && (data.phase === "thinking" || data.phase === "responding")) {
       onPhase(data.phase);
     } else if (name === "done") {
@@ -132,6 +137,7 @@ async function consumeChapterChatStream(
     }
   };
 
+  let completed = false;
   try {
     while (true) {
       const { value, done } = await reader.read();
@@ -140,11 +146,15 @@ async function consumeChapterChatStream(
       pending = events.pop() || "";
       for (const event of events) handleEvent(event);
       if (done) {
+        completed = true;
         if (pending.trim()) handleEvent(pending);
         break;
       }
     }
   } finally {
+    if (!completed) {
+      await reader.cancel().catch(() => undefined);
+    }
     reader.releaseLock();
   }
   if (streamError) throw new Error(streamError);

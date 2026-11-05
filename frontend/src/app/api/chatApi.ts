@@ -46,7 +46,12 @@ export async function consumeChatStream(
       .map((line) => line.slice(5).trim())
       .join("\n");
     if (!rawData) return;
-    const data = JSON.parse(rawData) as Record<string, unknown>;
+    let data: Record<string, unknown>;
+    try {
+      data = JSON.parse(rawData) as Record<string, unknown>;
+    } catch {
+      return;
+    }
     onEvent({ type: eventName || "message", data });
     if (eventName === "progress" && data.type === "clarification") {
       clarificationRequested = true;
@@ -67,6 +72,7 @@ export async function consumeChatStream(
     }
   };
 
+  let completed = false;
   try {
     while (true) {
       const { value, done } = await reader.read();
@@ -75,11 +81,15 @@ export async function consumeChatStream(
       pending = events.pop() || "";
       for (const event of events) handleEvent(event);
       if (done) {
+        completed = true;
         if (pending.trim()) handleEvent(pending);
         break;
       }
     }
   } finally {
+    if (!completed) {
+      await reader.cancel().catch(() => undefined);
+    }
     reader.releaseLock();
   }
   if (streamError) throw new Error(streamError);

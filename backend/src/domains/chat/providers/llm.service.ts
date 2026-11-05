@@ -218,7 +218,32 @@ export function normalizeMessages(messages: ChatMessage[], hasImages: boolean): 
       content: hasImages ? "Please analyze the attached image(s)." : "Hello",
     });
   }
-  return list;
+
+  // Ensure first message has role "user" (required by Anthropic and Gemini)
+  const normalized: ChatMessage[] = [];
+  if (list[0]!.role === "assistant") {
+    normalized.push({
+      role: "user",
+      content: "Hello",
+    });
+  }
+
+  // Merge consecutive turns of the same role so providers with strict alternating turn requirements never reject the request
+  for (const m of list) {
+    const prev = normalized[normalized.length - 1];
+    if (prev && prev.role === m.role) {
+      const prevContent = prev.content?.trim() || "";
+      const currentContent = m.content?.trim() || "";
+      prev.content =
+        prevContent && currentContent
+          ? `${prevContent}\n\n${currentContent}`
+          : prevContent || currentContent;
+    } else {
+      normalized.push({ role: m.role, content: m.content });
+    }
+  }
+
+  return normalized;
 }
 
 export function buildGeminiContents(
@@ -507,6 +532,30 @@ export async function generateMultiProviderChatStream(
       }
     );
   }
+  // Some Gemini-compatible endpoints close a successful stream without emitting text.
+  // Retry that empty stream once using the non-streaming endpoint before failing the turn.
+  if (!text.trim() && provider === "google" && !googleBlockReason && !params.signal?.aborted) {
+    try {
+      const fallback = await callGoogleGemini({
+        apiKey,
+        baseUrl,
+        model: upstreamModelId,
+        messages: params.messages,
+        systemInstruction: params.systemInstruction,
+        effort: effectiveEffort,
+        supportsNativeEffort,
+        maxTokens,
+        images: allImages,
+        signal: params.signal,
+      });
+      if (fallback.text?.trim()) {
+        text = fallback.text;
+        onDelta(text);
+      }
+    } catch {
+      // Fall through to error diagnostics below
+    }
+  }
   if (!text.trim()) {
     if (provider === "google" && googleBlockReason) {
       throw new Error(`EMPTY_PROVIDER_RESPONSE:google:PROMPT_BLOCKED:${googleBlockReason}`);
@@ -712,9 +761,18 @@ export async function fetchProvider(url: string, init: RequestInit): Promise<Res
     return fetchProviderAttempt(url, init);
   }
 
-  // An HTTP response means the provider received the generation request. Replaying it
-  // on 5xx can start a second billable generation, so only retry connection failures above.
-  return response;
+  if (
+    ![500, 502, 503, 504, 529].includes(response.status) ||
+    !canReplayBody ||
+    init.signal?.aborted
+  ) {
+    return response;
+  }
+
+  // A transient upstream 5xx outage should not immediately fail an otherwise valid chat turn.
+  await response.body?.cancel().catch(() => undefined);
+  await waitForProviderRetry(init.signal);
+  return fetchProviderAttempt(url, init);
 }
 
 function safeProviderReason(value: unknown): string | undefined {
@@ -746,20 +804,32 @@ function waitForProviderRetry(signal?: AbortSignal | null): Promise<void> {
 }
 
 function isTransientProviderNetworkError(error: unknown): boolean {
-  // Only replay failures that prove no HTTP request reached the provider; generation retries may be billed twice.
   const connectionFailureCodes = new Set([
     "ECONNREFUSED",
+    "ECONNRESET",
     "EAI_AGAIN",
     "ENETUNREACH",
     "EHOSTUNREACH",
     "ENOTFOUND",
+    "ETIMEDOUT",
+    "EPIPE",
     "UND_ERR_CONNECT_TIMEOUT",
+    "UND_ERR_SOCKET",
+    "UND_ERR_HEADERS_TIMEOUT",
+    "UND_ERR_BODY_TIMEOUT",
   ]);
   let cause: unknown = error;
   for (let depth = 0; depth < 4 && cause instanceof Error; depth += 1) {
     if (cause.name === "AbortError") return false;
     const code = (cause as Error & { code?: unknown }).code;
     if (typeof code === "string" && connectionFailureCodes.has(code)) return true;
+    if (
+      /econnreset|socket hang up|connection reset|econnrefused|enetunreach|ehostunreach|fetch failed/i.test(
+        cause.message
+      )
+    ) {
+      return true;
+    }
     cause = cause.cause;
   }
   return false;
@@ -779,7 +849,7 @@ async function fetchProviderAttempt(url: string, init: RequestInit): Promise<Res
   if (!addresses.length || addresses.some(({ address }) => isPrivateAddress(address))) {
     throw new Error("Provider URL cannot resolve to a private or local network address.");
   }
-  const pinnedAddress = addresses[0]!;
+  const preferredAddress = addresses.find((a) => a.family === 4) ?? addresses[0]!;
   const pinnedLookup = ((
     _hostname: string,
     optionsOrCallback: number | { all?: boolean } | ((...args: unknown[]) => void) | undefined,
@@ -788,8 +858,8 @@ async function fetchProviderAttempt(url: string, init: RequestInit): Promise<Res
     const callback = typeof optionsOrCallback === "function" ? optionsOrCallback : maybeCallback;
     const options = typeof optionsOrCallback === "object" ? optionsOrCallback : undefined;
     if (!callback) return;
-    if (options?.all) callback(null, [pinnedAddress]);
-    else callback(null, pinnedAddress.address, pinnedAddress.family);
+    if (options?.all) callback(null, addresses);
+    else callback(null, preferredAddress.address, preferredAddress.family);
   }) as LookupFunction;
   const dispatcher = new Agent({ connect: { lookup: pinnedLookup } });
   let response: Response;

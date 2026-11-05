@@ -203,7 +203,9 @@ export async function handleChatStream(
   });
 
   const sendEvent = (event: string, data: unknown) => {
-    res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    if (!res.destroyed && !res.writableEnded) {
+      res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    }
   };
 
   try {
@@ -283,6 +285,10 @@ export async function handleChatStream(
   } catch (error: unknown) {
     const elapsedMs = Date.now() - startTime;
     const message = error instanceof Error ? error.message : "Failed to stream chat";
+    console.error(
+      `[Chat Stream Error] Request ${req.id} (${providerForModelRequest(payload)}/${payload.model}):`,
+      error
+    );
     logEvent("ERROR /api/chat/stream", {
       requestId: req.id,
       errorType: error instanceof Error ? error.name : "UnknownError",
@@ -347,7 +353,7 @@ export async function handleChapterChat(
       message.startsWith("UNKNOWN_MODEL:") ||
       message.startsWith("MISSING_CUSTOM_MODEL:") ||
       message.includes("does not support image analysis");
-    const status = isBadRequest ? 400 : 500;
+    const status = error instanceof AppError ? error.statusCode : isBadRequest ? 400 : 500;
     const errorText = timeoutSignal.aborted
       ? "This model took too long to respond. Try again or choose another model."
       : status === 500
@@ -416,6 +422,10 @@ export async function handleChapterChatStream(
   } catch (error: unknown) {
     if (abortController.signal.aborted) return;
     const message = error instanceof Error ? error.message : "Chapter chat failed.";
+    console.error(
+      `[Chapter Chat Stream Error] ${req.id} [${providerForModelRequest(request)}/${request.model}]:`,
+      error instanceof Error ? error.stack || error.message : error
+    );
     logEvent("ERROR /api/chat/chapter/stream", {
       requestId: req.id,
       errorType: error instanceof Error ? error.name : "UnknownError",
@@ -427,6 +437,9 @@ export async function handleChapterChatStream(
       error: timeoutSignal.aborted
         ? "This model took too long to respond. Try again or choose another model."
         : publicProviderError(message),
+      requestId: req.id,
+      provider: providerForModelRequest(request),
+      model: request.model,
     });
     if (!res.destroyed && !res.writableEnded) res.end();
   }

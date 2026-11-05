@@ -339,6 +339,32 @@ test("5. Target user message selection for multi-turn history", () => {
   assert.equal(gemini[2]!.parts.length, 2); // text + inlineData
 });
 
+test("5b. Message normalization guarantees user-first and strictly alternating turns", () => {
+  // Prepend user turn if conversation starts with assistant
+  const startsWithAssistant = buildAnthropicMessages(
+    [
+      { role: "assistant" as const, content: "Welcome to Sara!" },
+      { role: "user" as const, content: "Can you help?" },
+    ],
+    []
+  );
+  assert.equal(startsWithAssistant[0]!.role, "user");
+  assert.equal(startsWithAssistant[1]!.role, "assistant");
+  assert.equal(startsWithAssistant[2]!.role, "user");
+
+  // Merge consecutive turns of the same role
+  const consecutiveUsers = buildAnthropicMessages(
+    [
+      { role: "user" as const, content: "first thought" },
+      { role: "user" as const, content: "second thought" },
+    ],
+    []
+  );
+  assert.equal(consecutiveUsers.length, 1);
+  assert.equal(consecutiveUsers[0]!.role, "user");
+  assert.equal(consecutiveUsers[0]!.content, "first thought\n\nsecond thought");
+});
+
 test("6. Gemini thinking level resolution", () => {
   assert.equal(resolveGeminiThinkingLevel("low"), ThinkingLevel.LOW);
   assert.equal(resolveGeminiThinkingLevel("medium"), ThinkingLevel.MEDIUM);
@@ -1712,32 +1738,39 @@ test("Google streaming returns generated text and emits incremental candidate co
   });
 });
 
-test("Google streaming does not replay an empty generation through a second endpoint", async (t) => {
+test("Google streaming retries an empty stream through the non-streaming endpoint", async (t) => {
   const requests: string[] = [];
   t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL) => {
     const url = input instanceof Request ? input.url : String(input);
     requests.push(url);
-    return chunkedSseResponse([]);
+    if (url.includes(":streamGenerateContent")) {
+      return chunkedSseResponse([]);
+    }
+    return new Response(
+      JSON.stringify({
+        candidates: [{ content: { role: "model", parts: [{ text: "Recovered" }] } }],
+      }),
+      { headers: { "Content-Type": "application/json" } }
+    );
   });
 
   const deltas: string[] = [];
-  await assert.rejects(
-    generateMultiProviderChatStream(
-      {
-        modelId: "gemini-3.5-flash-lite",
-        messages: [{ role: "user", content: "hello" }],
-        systemInstruction: "Be concise.",
-        injectedApiKey: "google-enterprise-token",
-        injectedBaseUrl: "https://1.1.1.1/v1beta",
-      },
-      (delta) => deltas.push(delta)
-    ),
-    /EMPTY_PROVIDER_RESPONSE:google/
+  const result = await generateMultiProviderChatStream(
+    {
+      modelId: "gemini-3.5-flash-lite",
+      messages: [{ role: "user", content: "hello" }],
+      systemInstruction: "Be concise.",
+      injectedApiKey: "google-enterprise-token",
+      injectedBaseUrl: "https://1.1.1.1/v1beta",
+    },
+    (delta) => deltas.push(delta)
   );
 
-  assert.equal(requests.length, 1);
+  assert.equal(requests.length, 2);
   assert.match(requests[0]!, /:streamGenerateContent/);
-  assert.deepEqual(deltas, []);
+  assert.match(requests[1]!, /:generateContent/);
+  assert.deepEqual(deltas, ["Recovered"]);
+  assert.equal(result.text, "Recovered");
 });
 
 test("Google empty generation preserves safe candidate and block diagnostics", async (t) => {
@@ -1770,7 +1803,36 @@ test("Google empty generation preserves safe candidate and block diagnostics", a
   );
 });
 
-test("an upstream 5xx generation response is not replayed", async (t) => {
+test("an upstream 5xx generation response is retried once on transient failure", async (t) => {
+  let requestCount = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    requestCount += 1;
+    if (requestCount === 1) {
+      return new Response(JSON.stringify({ error: { message: "temporary failure" } }), {
+        status: 503,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    return new Response(
+      JSON.stringify({ choices: [{ message: { content: "Recovered from 503" } }] }),
+      {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }
+    );
+  });
+
+  const result = await generateMultiProviderChat({
+    modelId: "openrouter-flint-v1-free",
+    messages: [{ role: "user", content: "hello" }],
+    systemInstruction: "Be concise.",
+    injectedApiKey: "sk-or-v1-test-key",
+  });
+  assert.equal(requestCount, 2);
+  assert.equal(result.text, "Recovered from 503");
+});
+
+test("an upstream 5xx failure stops after one retry and reports the error", async (t) => {
   let requestCount = 0;
   t.mock.method(globalThis, "fetch", async () => {
     requestCount += 1;
@@ -1788,7 +1850,35 @@ test("an upstream 5xx generation response is not replayed", async (t) => {
       injectedApiKey: "sk-or-v1-test-key",
     })
   );
-  assert.equal(requestCount, 1);
+  assert.equal(requestCount, 2);
+});
+
+test("transient network failures like ECONNRESET are retried once", async (t) => {
+  let requestCount = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    requestCount += 1;
+    if (requestCount === 1) {
+      const err = new Error("read ECONNRESET");
+      (err as Error & { code?: string }).code = "ECONNRESET";
+      throw err;
+    }
+    return new Response(
+      JSON.stringify({ choices: [{ message: { content: "Recovered from ECONNRESET" } }] }),
+      {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }
+    );
+  });
+
+  const result = await generateMultiProviderChat({
+    modelId: "openrouter-flint-v1-free",
+    messages: [{ role: "user", content: "hello" }],
+    systemInstruction: "Be concise.",
+    injectedApiKey: "sk-or-v1-test-key",
+  });
+  assert.equal(requestCount, 2);
+  assert.equal(result.text, "Recovered from ECONNRESET");
 });
 
 test("Google streaming does not switch models when the selected model is unavailable", async (t) => {

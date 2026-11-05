@@ -138,6 +138,9 @@ export async function runAnthropicToolLoop(
   publishActivity("Using your selected skill");
 
   while (iteration < maxIterations) {
+    if (options.signal?.aborted) {
+      break;
+    }
     iteration++;
 
     const payload = {
@@ -211,6 +214,9 @@ export async function runAnthropicToolLoop(
     }> = [];
 
     for (const block of toolUseBlocks) {
+      if (options.signal?.aborted) {
+        break;
+      }
       const toolUseId = block.id || "toolu_unknown";
       const toolName = block.name || "";
       const toolInput = block.input || {};
