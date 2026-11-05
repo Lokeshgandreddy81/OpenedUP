@@ -215,6 +215,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const [artifactActionError, setArtifactActionError] = useState("");
   const [retryActionError, setRetryActionError] = useState("");
   const [saveMessageWarning, setSaveMessageWarning] = useState("");
+  const pendingUserMessageSavesRef = useRef(
+    new Map<string, { conversationId: string; persistedId: Promise<string | null> }>()
+  );
 
   useEffect(() => {
     if (processedInitialViewRef.current === initialView) return;
@@ -804,6 +807,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       let streamedAssistantMessage: ChatMessage | null = null;
       let targetId = activeConversationId;
       let userMessageSavePromise: Promise<void> | null = null;
+      let flushPendingStreamText = () => {};
+      let cancelPendingStreamText = () => {};
 
       try {
         if (import.meta.env.DEV) {
@@ -815,6 +820,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           performance.mark("chat:send-click");
         }
         setSaveMessageWarning("");
+        setRetryActionError("");
         const userMessage: ChatMessage = {
           id: `msg-u-${Date.now()}`,
           role: "user",
@@ -1066,6 +1072,19 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               }
             }
           })();
+          const pendingUserMessageSave = {
+            conversationId: currentTargetId,
+            persistedId: userMessageSavePromise.then(() =>
+              userMessage.id === currentClientId ? null : userMessage.id
+            ),
+          };
+          pendingUserMessageSavesRef.current.set(currentClientId, pendingUserMessageSave);
+          if (pendingUserMessageSavesRef.current.size > 100) {
+            const oldestPendingSaveId = pendingUserMessageSavesRef.current.keys().next().value;
+            if (oldestPendingSaveId) {
+              pendingUserMessageSavesRef.current.delete(oldestPendingSaveId);
+            }
+          }
         }
 
         const priorMessages =
@@ -1157,6 +1176,33 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 )
               );
           };
+          let queuedText = "";
+          let contentFlushTimer: number | null = null;
+          flushPendingStreamText = () => {
+            if (contentFlushTimer !== null) {
+              window.clearTimeout(contentFlushTimer);
+              contentFlushTimer = null;
+            }
+            if (!queuedText) return;
+            const nextText = queuedText;
+            queuedText = "";
+            updateAssistant({ content: assistantMessage.content + nextText });
+          };
+          cancelPendingStreamText = () => {
+            if (contentFlushTimer !== null) window.clearTimeout(contentFlushTimer);
+            contentFlushTimer = null;
+            queuedText = "";
+          };
+          const queueStreamText = (delta: string, flushNow = false) => {
+            queuedText += delta;
+            if (flushNow) {
+              flushPendingStreamText();
+            } else if (contentFlushTimer === null) {
+              // Rendering the full Markdown transcript for every provider token
+              // can block the main thread. Batch small deltas to a steady cadence.
+              contentFlushTimer = window.setTimeout(flushPendingStreamText, 50);
+            }
+          };
           let firstTokenAt: number | null = null;
           let clarificationReceived = false;
           await consumeChatStream(
@@ -1177,9 +1223,15 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 );
                 setThinkingElapsedSeconds(elapsedThinking);
                 setIsResponding(true);
-                updateAssistant({ thinkingTime: `${elapsedThinking}s` });
+                queuedText += delta;
+                updateAssistant({
+                  thinkingTime: `${elapsedThinking}s`,
+                  content: assistantMessage.content + queuedText,
+                });
+                queuedText = "";
+                return;
               }
-              updateAssistant({ content: assistantMessage.content + delta });
+              queueStreamText(delta);
             },
             (event) => {
               if (event.type !== "progress" || currentUserIdRef.current !== ownerUserId) return;
@@ -1194,6 +1246,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               setThinkingProgress((progress) => applyChatProgressEvent(progress, event.data));
             }
           );
+          flushPendingStreamText();
           if (currentUserIdRef.current !== ownerUserId) return;
           if (clarificationReceived) {
             pendingStreamMessageId = null;
@@ -1312,6 +1365,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         }
       } catch (error: unknown) {
         if (currentUserIdRef.current !== ownerUserId) return;
+        flushPendingStreamText();
         setClarificationRequest(null);
         const elapsedSeconds = Math.max(1, Math.ceil((Date.now() - generationStartMs) / 1000));
         if (userStoppedRequestRef.current) {
@@ -1408,6 +1462,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           }
         }
       } finally {
+        cancelPendingStreamText();
         if (requestTimeoutId) clearTimeout(requestTimeoutId);
         setImageUploadProgress(null);
         if (currentUserIdRef.current === ownerUserId) {
@@ -1823,17 +1878,29 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                         );
                         const previousUserMessage =
                           previousUserIndex >= 0 ? currentMessages[previousUserIndex] : undefined;
+                        let persistedUserMessageId = previousUserMessage?.id;
+                        if (persistedUserMessageId?.startsWith("msg-u-")) {
+                          const pendingSave = pendingUserMessageSavesRef.current.get(
+                            persistedUserMessageId
+                          );
+                          if (pendingSave && pendingSave.conversationId === activeConversation?.id) {
+                            persistedUserMessageId = (await pendingSave.persistedId) ?? undefined;
+                          } else {
+                            // An optimistic client ID is never a database message ID.
+                            // If its save did not complete, retry by appending a fresh turn.
+                            persistedUserMessageId = undefined;
+                          }
+                        }
                         try {
                           if (
                             user &&
                             !isTemporaryChat &&
                             activeConversation &&
                             !activeConversation.id.startsWith("chat-") &&
-                            previousUserMessage?.id &&
-                            !previousUserMessage.id.startsWith("msg-u-")
+                            persistedUserMessageId
                           ) {
                             const response = await authenticatedChatFetch(
-                              `/api/conversations/${encodeURIComponent(activeConversation.id)}/messages/${encodeURIComponent(previousUserMessage.id)}`,
+                              `/api/conversations/${encodeURIComponent(activeConversation.id)}/messages/${encodeURIComponent(persistedUserMessageId)}`,
                               { method: "DELETE" },
                               user.uid
                             );
@@ -1859,6 +1926,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                                 : conversation
                             )
                           );
+                        }
+                        if (previousUserMessage?.id.startsWith("msg-u-")) {
+                          pendingUserMessageSavesRef.current.delete(previousUserMessage.id);
                         }
                         setSelectedModel(retryPayload.model);
                         void handleSendMessage(

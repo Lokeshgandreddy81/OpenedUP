@@ -12,11 +12,11 @@ interface AssistantResponseProps {
   isLatestResponse?: boolean;
 }
 
-export const AssistantResponse: React.FC<AssistantResponseProps> = ({
+export const AssistantResponse = React.memo(function AssistantResponse({
   content,
   isStreaming,
   isLatestResponse = false,
-}) => {
+}: AssistantResponseProps) {
   const [isSettling, setIsSettling] = useState(false);
 
   useEffect(() => {
@@ -51,7 +51,7 @@ export const AssistantResponse: React.FC<AssistantResponseProps> = ({
       </div>
     </div>
   );
-};
+});
 
 function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming: boolean }) {
   const navigationId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
