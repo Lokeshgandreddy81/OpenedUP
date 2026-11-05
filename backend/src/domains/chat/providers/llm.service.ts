@@ -686,6 +686,26 @@ export function isPrivateAddress(address: string): boolean {
 }
 
 export async function fetchProvider(url: string, init: RequestInit): Promise<Response> {
+  const response = await fetchProviderAttempt(url, init);
+  const canReplayBody = init.body == null || typeof init.body === "string";
+  if (
+    ![500, 502, 503, 504].includes(response.status) ||
+    !canReplayBody ||
+    init.signal?.aborted
+  ) {
+    return response;
+  }
+
+  // A transient upstream 5xx should not immediately fail an otherwise valid chat turn.
+  await response.body?.cancel().catch(() => undefined);
+  await new Promise((resolve) => setTimeout(resolve, 350));
+  if (init.signal?.aborted) {
+    throw new DOMException("The provider request was cancelled.", "AbortError");
+  }
+  return fetchProviderAttempt(url, init);
+}
+
+async function fetchProviderAttempt(url: string, init: RequestInit): Promise<Response> {
   const parsed = new URL(url);
   const hostAddress = parsed.hostname.replace(/^\[|\]$/g, "");
   if (parsed.protocol !== "https:") throw new Error("Provider URL must use HTTPS.");
