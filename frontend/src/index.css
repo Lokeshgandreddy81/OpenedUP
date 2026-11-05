@@ -2083,18 +2083,47 @@ select:focus-visible,
   outline: none;
 }
 
-.chat-diagram-preview [data-preview-node="true"]:focus-visible,
-.chat-diagram-preview [data-preview-selected="true"] {
-  filter: drop-shadow(0 0 5px rgb(0 71 255 / 40%));
-}
-
 .chat-diagram-preview [data-preview-related="true"] {
   filter: drop-shadow(0 0 4px rgb(0 71 255 / 35%));
 }
 
-.chat-diagram-preview g.edgePath[data-preview-related="true"] path {
-  stroke: #0038cc !important;
-  stroke-width: 2.2px !important;
+.chat-diagram-preview [data-preview-node="true"]:focus-visible,
+.chat-diagram-preview [data-preview-selected="true"],
+.chat-diagram-preview [data-preview-presenting="true"],
+.chat-diagram-preview [data-preview-trace-start="true"] {
+  filter: drop-shadow(0 0 6px rgb(0 71 255 / 48%));
+}
+
+.chat-diagram-preview g.edgePath[data-diagram-edge-id] {
+  cursor: pointer;
+  outline: none;
+}
+
+.chat-diagram-preview g.edgePath[data-diagram-edge-id]:focus-visible path,
+.chat-diagram-preview g.edgePath[data-preview-selected-edge="true"] path,
+.chat-diagram-preview g.edgePath[data-preview-active-route="true"] path {
+  stroke: #0047ff !important;
+  stroke-width: 3.25px !important;
+}
+
+.chat-diagram-preview g.edgePath[data-preview-active-route="true"] path {
+  filter: drop-shadow(0 0 2px rgb(0 71 255 / 35%));
+}
+
+.chat-diagram-preview [data-preview-whatif-hidden="true"] {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+.chat-diagram-preview [data-preview-whatif-affected="true"] {
+  filter: drop-shadow(0 0 6px rgb(0 71 255 / 55%));
+}
+
+.chat-diagram-preview g.edgePath[data-preview-whatif-broken="true"] path {
+  stroke: #ef4444 !important;
+  stroke-width: 3px !important;
+  stroke-dasharray: 6 5 !important;
+  opacity: 0.7;
 }
 
 .chat-diagram-preview-resizer:focus-visible span,

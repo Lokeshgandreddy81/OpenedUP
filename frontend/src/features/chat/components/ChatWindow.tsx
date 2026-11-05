@@ -1,11 +1,11 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import React, { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from "react";
 import { ChatSidebar } from "./ChatSidebar";
 import { ChatMessages } from "./ChatMessages";
 import { ChatInput } from "./ChatInput";
 import { ChatClarificationPanel } from "./ChatClarificationPanel";
 import { ThinkingProgressIndicator } from "./ThinkingProgressIndicator";
 import { DiagramPreviewContext, type DiagramPreview } from "./intelligent-ui/DiagramPreviewContext";
-import { DiagramMiniMap } from "./intelligent-ui/DiagramMiniMap";
+import { DiagramPreviewTools } from "./intelligent-ui/DiagramPreviewTools";
 import { Maximize2, Minimize2, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
 import type { CustomizeCategory } from "../../customize";
 import {
@@ -38,6 +38,11 @@ import {
 } from "./thinkingProgress";
 
 const DEFAULT_CHAT_MODEL: AiModelId = "openrouter-nemotron-3.5-lightning-free";
+
+interface ScopedDiagramPreview {
+  conversationKey: string;
+  preview: DiagramPreview;
+}
 
 function getSelectableChatModel(model?: AiModelId): AiModelId {
   return model && getModelMeta(model).isChatModel ? model : DEFAULT_CHAT_MODEL;
@@ -294,12 +299,15 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   }, [handleSelectView, onOpenScheduledTasks]);
 
   const [isThinking, setIsThinking] = useState(false);
+  const [activeConversationId, setActiveConversationId] = useState<string>("");
+  const [isTemporaryChat, setIsTemporaryChat] = useState(false);
   const [diagramPreview, setDiagramPreview] = useState<DiagramPreview | null>(null);
+  const [availableDiagramPreviews, setAvailableDiagramPreviews] = useState<ScopedDiagramPreview[]>([]);
+  const diagramConversationKey = `${isTemporaryChat ? "temporary" : "saved"}:${activeConversationId}`;
   const [diagramPreviewWidth, setDiagramPreviewWidth] = useState<number | null>(null);
   const [diagramPreviewZoom, setDiagramPreviewZoom] = useState(1);
   const [diagramPreviewIsFit, setDiagramPreviewIsFit] = useState(true);
   const [diagramPreviewFullscreen, setDiagramPreviewFullscreen] = useState(false);
-  const [focusedDiagramNode, setFocusedDiagramNode] = useState<string | null>(null);
   const previewViewportRef = useRef<HTMLDivElement | null>(null);
   const previewGraphicRef = useRef<HTMLDivElement | null>(null);
   const previewPanRef = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
@@ -356,9 +364,27 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const handlePreviewResizeEnd = useCallback(() => {
     previewResizeRef.current = null;
   }, []);
+  const registerDiagramPreview = useCallback((preview: DiagramPreview) => {
+    setAvailableDiagramPreviews((current) => {
+      const existingIndex = current.findIndex((item) => item.conversationKey === diagramConversationKey && item.preview.id === preview.id);
+      if (existingIndex === -1) return [...current, { conversationKey: diagramConversationKey, preview }];
+      const existing = current[existingIndex].preview;
+      if (existing.source === preview.source && existing.svg === preview.svg && existing.title === preview.title) return current;
+      return current.map((item, index) => index === existingIndex ? { conversationKey: diagramConversationKey, preview } : item);
+    });
+  }, [diagramConversationKey]);
   const openDiagramPreview = useCallback((preview: DiagramPreview) => {
+    registerDiagramPreview(preview);
     setDiagramPreview(preview);
-  }, []);
+  }, [registerDiagramPreview]);
+  const updateDiagramPreviewSource = useCallback(async (source: string) => {
+    const current = diagramPreview;
+    if (!current) return;
+    const svg = await current.renderSource(source);
+    const updated = { ...current, source, svg };
+    setDiagramPreview((active) => active?.id === current.id ? updated : active);
+    setAvailableDiagramPreviews((items) => items.map((item) => item.conversationKey === diagramConversationKey && item.preview.id === current.id ? { ...item, preview: updated } : item));
+  }, [diagramConversationKey, diagramPreview]);
   const closeDiagramPreview = useCallback(() => {
     setDiagramPreview(null);
     setDiagramPreviewFullscreen(false);
@@ -383,10 +409,14 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const diagramPreviewController = useMemo(
     () => ({
       activeDiagramId: diagramPreview?.id ?? null,
+      availableDiagrams: availableDiagramPreviews
+        .filter((item) => item.conversationKey === diagramConversationKey)
+        .map((item) => item.preview),
+      register: registerDiagramPreview,
       open: openDiagramPreview,
       close: closeDiagramPreview,
     }),
-    [closeDiagramPreview, diagramPreview?.id, openDiagramPreview]
+    [availableDiagramPreviews, closeDiagramPreview, diagramConversationKey, diagramPreview?.id, openDiagramPreview, registerDiagramPreview]
   );
   const [isResponding, setIsResponding] = useState(false);
   const [thinkingElapsedSeconds, setThinkingElapsedSeconds] = useState(0);
@@ -397,7 +427,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const activeRequestControllerRef = useRef<AbortController | null>(null);
   const generationStartedAtRef = useRef<number | null>(null);
   const userStoppedRequestRef = useRef(false);
-  const [isTemporaryChat, setIsTemporaryChat] = useState(false);
   const [temporaryMessages, setTemporaryMessages] = useState<ChatMessage[]>([]);
 
   useEffect(() => {
@@ -422,9 +451,12 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     () => (conversationsReady ? conversations : []),
     [conversationsReady, conversations]
   );
-  const [activeConversationId, setActiveConversationId] = useState<string>("");
   const [enabledSkills, setEnabledSkills] = useState<SkillItem[]>([]);
   const [isSkillsModalOpen, setIsSkillsModalOpen] = useState(false);
+
+  useLayoutEffect(() => {
+    setAvailableDiagramPreviews((current) => current.filter((item) => item.conversationKey === diagramConversationKey));
+  }, [diagramConversationKey]);
 
   useEffect(() => {
     closeDiagramPreview();
@@ -434,7 +466,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     if (!diagramPreview) return;
     setDiagramPreviewZoom(1);
     setDiagramPreviewIsFit(true);
-    setFocusedDiagramNode(null);
     const resize = () => {
       const { min, max } = getPreviewWidthBounds();
       setDiagramPreviewWidth((current) =>
@@ -444,7 +475,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     resize();
     window.addEventListener("resize", resize);
     return () => window.removeEventListener("resize", resize);
-  }, [diagramPreview, getDefaultPreviewWidth, getPreviewWidthBounds]);
+  }, [diagramPreview?.id, getDefaultPreviewWidth, getPreviewWidthBounds]);
 
   useEffect(() => {
     if (!diagramPreview || !diagramPreviewIsFit) return;
@@ -461,59 +492,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     };
   }, [diagramPreview, diagramPreviewFullscreen, diagramPreviewIsFit, fitPreviewToView]);
 
-  useEffect(() => {
-    const root = previewGraphicRef.current;
-    if (!root) return;
-    const nodes = Array.from(root.querySelectorAll<SVGGElement>("g.node, g.cluster"));
-    const edges = Array.from(root.querySelectorAll<SVGGElement>("g.edgePath, g.edgeLabel"));
-    nodes.forEach((node) => {
-      const label = node.querySelector("text")?.textContent?.trim() || "Diagram component";
-      node.setAttribute("data-preview-node", "true");
-      node.setAttribute("data-preview-selected", String(node.id === focusedDiagramNode));
-      node.setAttribute("tabindex", "0");
-      node.setAttribute("role", "button");
-      node.setAttribute("aria-label", `Focus ${label}`);
-    });
-    const markRelated = (node: SVGGElement | null) => {
-      const nodeKey = node?.id
-        .replace(/^(?:flowchart|stateDiagram|classDiagram|sequenceDiagram)-/, "")
-        .replace(/-\d+$/, "");
-      const matcher = nodeKey
-        ? new RegExp(`(^|[_-])${nodeKey.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([_-]|$)`)
-        : null;
-      nodes.forEach((candidate) => {
-        candidate.setAttribute("data-preview-related", String(Boolean(node && candidate === node)));
-      });
-      edges.forEach((edge) => {
-        edge.setAttribute(
-          "data-preview-related",
-          String(Boolean(matcher && matcher.test(edge.id)))
-        );
-      });
-    };
-    const handlePointer = (event: Event) => {
-      const target = event.target instanceof Element ? event.target : null;
-      markRelated(target?.closest<SVGGElement>("g.node, g.cluster") ?? null);
-    };
-    const handleFocus = (event: FocusEvent) => {
-      const target = event.target instanceof Element ? event.target : null;
-      markRelated(target?.closest<SVGGElement>("g.node, g.cluster") ?? null);
-    };
-    const clearRelated = () => markRelated(null);
-    root.addEventListener("mouseover", handlePointer);
-    root.addEventListener("mouseleave", clearRelated);
-    root.addEventListener("focusin", handleFocus);
-    root.addEventListener("focusout", clearRelated);
-    if (focusedDiagramNode) {
-      markRelated(nodes.find((node) => node.id === focusedDiagramNode) ?? null);
-    }
-    return () => {
-      root.removeEventListener("mouseover", handlePointer);
-      root.removeEventListener("mouseleave", clearRelated);
-      root.removeEventListener("focusin", handleFocus);
-      root.removeEventListener("focusout", clearRelated);
-    };
-  }, [diagramPreview, focusedDiagramNode]);
 
   useEffect(() => {
     if (!diagramPreview) return;
@@ -1996,11 +1974,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                           <h2 className="mt-0.5 truncate text-[14px] font-semibold tracking-[-0.01em] text-neutral-900">
                             {diagramPreview.title}
                           </h2>
-                          <p className="sr-only" aria-live="polite">
-                            {focusedDiagramNode
-                              ? `Focused diagram component: ${focusedDiagramNode}`
-                              : "Select or tab to a diagram component to focus it."}
-                          </p>
                         </div>
                         <div className="flex shrink-0 items-center gap-1">
                           <button
@@ -2070,56 +2043,26 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                           <X size={17} />
                         </button>
                       </header>
-                      <div
-                        ref={previewViewportRef}
-                        className={`chat-diagram-preview-viewport relative min-h-0 flex-1 overflow-auto px-5 py-5 sm:px-6 sm:py-6 ${diagramPreviewZoom > 1 ? "is-zoomed cursor-grab active:cursor-grabbing" : ""}`}
-                        onClick={(event) => {
-                          const node = (event.target as Element).closest<SVGGElement>(
-                            'g[data-preview-node="true"]'
-                          );
-                          if (node) setFocusedDiagramNode(node.id);
-                        }}
-                        onKeyDown={(event) => {
-                          if (event.key !== "Enter" && event.key !== " ") return;
-                          const node = (event.target as Element).closest<SVGGElement>(
-                            'g[data-preview-node="true"]'
-                          );
-                          if (!node) return;
-                          event.preventDefault();
-                          setFocusedDiagramNode(node.id);
-                        }}
-                        onPointerDown={(event) => {
+                      <DiagramPreviewTools
+                        key={diagramPreview.id}
+                        preview={diagramPreview}
+                        zoom={diagramPreviewZoom}
+                        viewportRef={previewViewportRef}
+                        contentRef={previewGraphicRef}
+                        onCanvasPointerDown={(event) => {
                           if (diagramPreviewZoom <= 1 || event.button !== 0) return;
-                          previewPanRef.current = {
-                            x: event.clientX,
-                            y: event.clientY,
-                            left: event.currentTarget.scrollLeft,
-                            top: event.currentTarget.scrollTop,
-                          };
+                          previewPanRef.current = { x: event.clientX, y: event.clientY, left: event.currentTarget.scrollLeft, top: event.currentTarget.scrollTop };
                           event.currentTarget.setPointerCapture(event.pointerId);
                         }}
-                        onPointerMove={(event) => {
+                        onCanvasPointerMove={(event) => {
                           const start = previewPanRef.current;
                           if (!start) return;
                           event.currentTarget.scrollLeft = start.left - (event.clientX - start.x);
                           event.currentTarget.scrollTop = start.top - (event.clientY - start.y);
                         }}
-                        onPointerUp={() => (previewPanRef.current = null)}
-                        onPointerCancel={() => (previewPanRef.current = null)}
-                      >
-                        <div
-                          ref={previewGraphicRef}
-                          className="mx-auto flex min-h-full min-w-0 items-center justify-center [&>svg]:!max-h-none [&>svg]:h-auto [&>svg]:max-w-none"
-                          style={{ width: `${diagramPreviewZoom * 100}%` }}
-                          dangerouslySetInnerHTML={{ __html: diagramPreview.svg }}
-                        />
-                        <DiagramMiniMap
-                          key={diagramPreview.id}
-                          viewportRef={previewViewportRef}
-                          contentRef={previewGraphicRef}
-                          zoom={diagramPreviewZoom}
-                        />
-                      </div>
+                        onCanvasPointerEnd={() => { previewPanRef.current = null; }}
+                        onSourceChange={updateDiagramPreviewSource}
+                      />
                     </aside>
                   </>
                 )}

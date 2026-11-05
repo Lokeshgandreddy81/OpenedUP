@@ -366,6 +366,20 @@ function makeResponsiveSvg(svg: string, maxHeight: number | null): string {
   });
 }
 
+async function renderPreviewSvg(source: string, renderPrefix: string): Promise<string> {
+  const cleanSource = beautifyMermaidChart(source);
+  const renderId = `${renderPrefix}_preview_edit_${Date.now()}`;
+  const { svg } = await mermaid.render(renderId, cleanSource);
+  const horizontalSource = horizontalPreviewSource(cleanSource);
+  if (!horizontalSource) return makeResponsiveSvg(svg, null);
+  try {
+    const { svg: horizontalSvg } = await mermaid.render(`${renderId}_horizontal`, horizontalSource);
+    return makeResponsiveSvg(horizontalSvg, null);
+  } catch {
+    return makeResponsiveSvg(svg, null);
+  }
+}
+
 export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
   chart,
   isStreaming = false,
@@ -383,6 +397,17 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
   const hasStreamedRef = useRef(false);
   const didAutoPreviewRef = useRef(false);
   const isPreviewActive = previewController?.activeDiagramId === uniqueId;
+
+  useEffect(() => {
+    if (isStreaming || !previewController || !previewSvgHtml || renderedChart !== chart) return;
+    previewController.register({
+      id: uniqueId,
+      title: title || "Diagram preview",
+      svg: previewSvgHtml,
+      source: beautifyMermaidChart(chart),
+      renderSource: (source) => renderPreviewSvg(source, uniqueId),
+    });
+  }, [chart, isStreaming, previewController, previewSvgHtml, renderedChart, title, uniqueId]);
 
   useEffect(() => {
     if (!isExpanded) return;
@@ -490,6 +515,8 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
       id: uniqueId,
       title: title || "Diagram preview",
       svg: previewSvgHtml,
+      source: beautifyMermaidChart(chart),
+      renderSource: (source) => renderPreviewSvg(source, uniqueId),
     });
     didAutoPreviewRef.current = true;
   }, [
@@ -564,6 +591,8 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
                     svg:
                       previewSvgHtml ||
                       svgHtml.replace(/max-height:\s*420px;/g, "max-height:none;"),
+                    source: beautifyMermaidChart(chart),
+                    renderSource: (source) => renderPreviewSvg(source, uniqueId),
                   });
                 }
               } else {
