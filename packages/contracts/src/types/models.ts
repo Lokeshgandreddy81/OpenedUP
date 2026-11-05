@@ -28,7 +28,7 @@ export type ModelApiProtocol =
   | "openai-chat-completions"
   | "anthropic-messages"
   | "gemini-generate-content"
-  | "user-configured-openai-compatible";
+  | "user-configured-provider-native";
 
 export interface ModelMetadata {
   id: string;
@@ -503,9 +503,9 @@ export const MODEL_REGISTRY: Record<string, ModelMetadata> = {
     provider: "custom",
     upstreamModelId: "custom-model",
     envKeyName: "OPENROUTER_API_KEY",
-    description: "Use a model ID from your connected OpenAI-compatible endpoint",
+    description: "Use a model ID from the selected provider’s API",
     isChatModel: true,
-    apiProtocol: "user-configured-openai-compatible",
+    apiProtocol: "user-configured-provider-native",
     inputModalities: ["text"],
     catalogStatus: "user-configured",
     sourceUrl: "https://openrouter.ai/docs/api-reference/chat/send-chat-completion",

@@ -79,6 +79,40 @@ export function actionableProviderError(message: string): string {
   if (sanitized.startsWith("UNKNOWN_MODEL:") || sanitized.startsWith("MISSING_CUSTOM_MODEL:"))
     return sanitized;
   if (sanitized.startsWith("EMPTY_PROVIDER_RESPONSE:")) {
+    if (/^EMPTY_PROVIDER_RESPONSE:google:PROMPT_BLOCKED:SAFETY\b/.test(sanitized)) {
+      return "Google blocked this prompt under its safety settings. Rephrase the request and try again.";
+    }
+    if (/^EMPTY_PROVIDER_RESPONSE:google:PROMPT_BLOCKED:[A-Z0-9_]+$/.test(sanitized)) {
+      return "Google did not return an answer because it blocked the prompt. Rephrase the request and try again.";
+    }
+    const finishReason = sanitized.match(
+      /^EMPTY_PROVIDER_RESPONSE:google:FINISH_REASON:([A-Z0-9_]+)$/
+    )?.[1];
+    if (finishReason === "MAX_TOKENS") {
+      return "Google stopped before returning visible text because the response reached its output limit. Ask for a shorter answer and try again.";
+    }
+    if (finishReason === "SAFETY") {
+      return "Google blocked the response under its safety settings. Rephrase the request and try again.";
+    }
+    if (finishReason) {
+      return `Google finished generation (${finishReason}) without returning visible text. Retry, or choose another model if this continues.`;
+    }
+    const compatibleFinishReason = sanitized
+      .match(/^EMPTY_PROVIDER_RESPONSE:[a-z0-9_-]+:FINISH_REASON:([A-Z0-9_]+)$/i)?.[1]
+      ?.toUpperCase();
+    if (compatibleFinishReason === "MAX_TOKENS" || compatibleFinishReason === "LENGTH") {
+      return "The provider stopped before returning visible text because the response reached its output limit. Ask for a shorter answer and try again.";
+    }
+    if (
+      compatibleFinishReason === "SAFETY" ||
+      compatibleFinishReason === "CONTENT_FILTER" ||
+      compatibleFinishReason === "CONTENT_FILTERED"
+    ) {
+      return "The provider blocked this response under its safety settings. Rephrase the request and try again.";
+    }
+    if (compatibleFinishReason) {
+      return `The provider finished generation (${compatibleFinishReason}) without returning visible text. Retry, or choose another model if this continues.`;
+    }
     return "The selected provider returned an empty response. Check the model and endpoint configuration, then retry.";
   }
   if (sanitized.includes("does not support image analysis")) {

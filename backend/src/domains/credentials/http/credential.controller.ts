@@ -19,6 +19,102 @@ import { MODEL_REGISTRY } from "@charan-interiors/contracts";
 import { isValidApiKey } from "../../../platform/config/index.js";
 import { fetchProvider, normalizeBaseUrl } from "../../chat/providers/llm.service.js";
 
+type GoogleProbeResponse = {
+  candidates?: Array<{
+    content?: { parts?: Array<{ text?: unknown }> };
+    finishReason?: unknown;
+  }>;
+  promptFeedback?: { blockReason?: unknown };
+};
+
+const GOOGLE_PROBE_FINISH_REASONS = new Set([
+  "STOP",
+  "MAX_TOKENS",
+  "SAFETY",
+  "RECITATION",
+  "LANGUAGE",
+  "BLOCKLIST",
+  "PROHIBITED_CONTENT",
+  "SPII",
+  "MALFORMED_FUNCTION_CALL",
+  "OTHER",
+]);
+const GOOGLE_PROBE_BLOCK_REASONS = new Set([
+  "BLOCK_REASON_UNSPECIFIED",
+  "SAFETY",
+  "BLOCKLIST",
+  "PROHIBITED_CONTENT",
+  "IMAGE_SAFETY",
+  "OTHER",
+]);
+
+/** Convert Google's diagnostic fields into safe, actionable probe output. */
+export function parseGoogleModelProbeResponse(
+  payload: unknown,
+  modelName: string
+): { ok: boolean; message: string; finishReason?: string; blockReason?: string } {
+  const response = payload && typeof payload === "object" ? (payload as GoogleProbeResponse) : {};
+  const candidate = Array.isArray(response.candidates) ? response.candidates[0] : undefined;
+  const finishReason =
+    typeof candidate?.finishReason === "string" &&
+    GOOGLE_PROBE_FINISH_REASONS.has(candidate.finishReason)
+      ? candidate.finishReason
+      : undefined;
+  const blockReason =
+    typeof response.promptFeedback?.blockReason === "string" &&
+    GOOGLE_PROBE_BLOCK_REASONS.has(response.promptFeedback.blockReason)
+      ? response.promptFeedback.blockReason
+      : undefined;
+  const parts = Array.isArray(candidate?.content?.parts) ? candidate.content.parts : [];
+  const generatedText = parts
+    .map((part) =>
+      part && typeof part === "object" && typeof part.text === "string" ? part.text : ""
+    )
+    .join("")
+    .trim();
+
+  if (blockReason) {
+    return {
+      ok: false,
+      message:
+        "Google blocked the test prompt before generating a response. Check the model’s safety settings and try again.",
+      ...(finishReason ? { finishReason } : {}),
+      blockReason,
+    };
+  }
+  if (
+    finishReason &&
+    ["SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII"].includes(finishReason)
+  ) {
+    return {
+      ok: false,
+      message: "Google stopped the test response because of a safety or content filter.",
+      finishReason,
+    };
+  }
+  if (generatedText) {
+    return {
+      ok: true,
+      message: `${modelName} generated a test response successfully.`,
+      ...(finishReason ? { finishReason } : {}),
+    };
+  }
+  if (finishReason === "MAX_TOKENS") {
+    return {
+      ok: false,
+      message:
+        "Google used the model’s output budget before returning visible text. Try again, or check whether this model needs a larger output budget.",
+      finishReason,
+    };
+  }
+  return {
+    ok: false,
+    message:
+      "Google accepted the request but returned no visible text. The model may not support text output for this request.",
+    ...(finishReason ? { finishReason } : {}),
+  };
+}
+
 function getAuthenticatedUid(req: Request, res: Response): string | null {
   const uid = req.principal?.uid;
   if (!uid) {
@@ -75,7 +171,10 @@ export async function checkGoogleModelAccess(req: Request, res: Response): Promi
           },
           body: JSON.stringify({
             contents: [{ parts: [{ text: "Reply with OK." }] }],
-            generationConfig: { maxOutputTokens: 4, temperature: 0 },
+            // Google counts internal thinking tokens against this limit too. A
+            // small probe budget can end a reasoning model's response before it
+            // emits visible text, so keep the probe budget aligned with real use.
+            generationConfig: { maxOutputTokens: 1024 },
           }),
           signal: AbortSignal.timeout(15_000),
         }
@@ -94,24 +193,17 @@ export async function checkGoogleModelAccess(req: Request, res: Response): Promi
         res.status(200).json({ test: { modelId, ok: false, message } });
         return;
       }
-      const payload = (await response.json()) as {
-        candidates?: Array<{ content?: { parts?: Array<{ text?: unknown }> } }>;
-      };
-      const generatedText = payload.candidates?.[0]?.content?.parts
-        ?.map((part) => (typeof part.text === "string" ? part.text : ""))
-        .join("")
-        .trim();
+      const payload = (await response.json()) as GoogleProbeResponse;
+      const result = parseGoogleModelProbeResponse(payload, model.name);
       res.status(200).json({
         test: {
           modelId,
-          ok: Boolean(generatedText),
-          message: generatedText
-            ? `${model.name} generated a test response successfully.`
-            : "Google accepted the request but returned no text. Check safety settings or model output support.",
+          ...result,
         },
       });
     } catch (error) {
-      const timedOut = error instanceof Error && error.name === "TimeoutError";
+      const timedOut =
+        error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
       res.status(200).json({
         test: {
           modelId,

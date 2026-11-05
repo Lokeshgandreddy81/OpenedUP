@@ -64,7 +64,8 @@ function getSseProviderError(
 async function consumeSseResponse(
   response: Response,
   extract: (data: unknown) => string | null,
-  onDelta: (delta: string) => void
+  onDelta: (delta: string) => void,
+  onEvent?: (data: unknown, eventType: string) => void
 ): Promise<string> {
   if (!response.ok) {
     const body = await response.text().catch(() => "");
@@ -106,6 +107,7 @@ async function consumeSseResponse(
       );
     }
 
+    onEvent?.(parsed, eventType);
     const delta = extract(parsed);
     if (delta) {
       full += delta;
@@ -385,6 +387,9 @@ export async function generateMultiProviderChatStream(
     ? (getModelMeta(params.modelId).maxOutputTokens ?? 8192)
     : maxOutputTokensForEffort("medium");
   let text = "";
+  let googleFinishReason: string | undefined;
+  let googleBlockReason: string | undefined;
+  let providerFinishReason: string | undefined;
   let modelUsed = upstreamModelId;
   const allImages = resolveAllImages(params);
   assertTextRequestFitsContextWindow(params, maxTokens, allImages.length > 0);
@@ -410,6 +415,11 @@ export async function generateMultiProviderChatStream(
       },
     });
     for await (const chunk of stream) {
+      const candidates = (chunk as { candidates?: Array<{ finishReason?: unknown }> }).candidates;
+      googleFinishReason ??= safeProviderReason(candidates?.[0]?.finishReason);
+      const promptFeedback = (chunk as { promptFeedback?: { blockReason?: unknown } })
+        .promptFeedback;
+      googleBlockReason ??= safeProviderReason(promptFeedback?.blockReason);
       const delta = chunk.text || "";
       if (delta) {
         text += delta;
@@ -443,7 +453,13 @@ export async function generateMultiProviderChatStream(
           ? item.delta.text || null
           : null;
       },
-      onDelta
+      onDelta,
+      (data) => {
+        const item = data as { type?: string; delta?: { stop_reason?: unknown } };
+        if (item.type === "message_delta") {
+          providerFinishReason ??= safeProviderReason(item.delta?.stop_reason);
+        }
+      }
     );
   } else {
     const response = await fetchProvider(`${baseUrl.replace(/\/+$/, "")}/chat/completions`, {
@@ -472,7 +488,10 @@ export async function generateMultiProviderChatStream(
       response,
       (data) => {
         const item = data as {
-          choices?: Array<{ delta?: { content?: string | Array<{ text?: string }> } }>;
+          choices?: Array<{
+            delta?: { content?: string | Array<{ text?: string }> };
+            finish_reason?: unknown;
+          }>;
         };
         const content = item.choices?.[0]?.delta?.content;
         return typeof content === "string"
@@ -481,28 +500,23 @@ export async function generateMultiProviderChatStream(
             ? content.map((part) => part.text || "").join("")
             : null;
       },
-      onDelta
+      onDelta,
+      (data) => {
+        const item = data as { choices?: Array<{ finish_reason?: unknown }> };
+        providerFinishReason ??= safeProviderReason(item.choices?.[0]?.finish_reason);
+      }
     );
   }
-  // Some Gemini-compatible endpoints close a successful stream without emitting text.
-  // Retry that empty stream once using the non-streaming endpoint before failing the turn.
-  if (!text.trim() && provider === "google") {
-    const fallback = await callGoogleGemini({
-      apiKey,
-      baseUrl,
-      model: upstreamModelId,
-      messages: params.messages,
-      systemInstruction: params.systemInstruction,
-      effort: effectiveEffort,
-      supportsNativeEffort,
-      maxTokens,
-      images: allImages,
-      signal: params.signal,
-    });
-    text = fallback.text;
-    onDelta(text);
-  }
   if (!text.trim()) {
+    if (provider === "google" && googleBlockReason) {
+      throw new Error(`EMPTY_PROVIDER_RESPONSE:google:PROMPT_BLOCKED:${googleBlockReason}`);
+    }
+    if (provider === "google" && googleFinishReason) {
+      throw new Error(`EMPTY_PROVIDER_RESPONSE:google:FINISH_REASON:${googleFinishReason}`);
+    }
+    if (providerFinishReason) {
+      throw new Error(`EMPTY_PROVIDER_RESPONSE:${provider}:FINISH_REASON:${providerFinishReason}`);
+    }
     throw new Error(`EMPTY_PROVIDER_RESPONSE:${provider}:The selected provider returned no text.`);
   }
   return { text, modelUsed, providerUsed: provider };
@@ -698,14 +712,15 @@ export async function fetchProvider(url: string, init: RequestInit): Promise<Res
     return fetchProviderAttempt(url, init);
   }
 
-  if (![500, 502, 503, 504].includes(response.status) || !canReplayBody || init.signal?.aborted) {
-    return response;
-  }
+  // An HTTP response means the provider received the generation request. Replaying it
+  // on 5xx can start a second billable generation, so only retry connection failures above.
+  return response;
+}
 
-  // A transient upstream 5xx should not immediately fail an otherwise valid chat turn.
-  await response.body?.cancel().catch(() => undefined);
-  await waitForProviderRetry(init.signal);
-  return fetchProviderAttempt(url, init);
+function safeProviderReason(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const normalized = value.trim().toUpperCase();
+  return /^[A-Z][A-Z0-9_]{0,39}$/.test(normalized) ? normalized : undefined;
 }
 
 function waitForProviderRetry(signal?: AbortSignal | null): Promise<void> {
@@ -961,6 +976,7 @@ function resolveProviderReasoningEffort(
 }
 
 function supportsProviderReasoningEffort(provider: ProviderId, modelId: string): boolean {
+  if (provider === "google") return getModelMeta(modelId).supportsReasoning === true;
   return (
     resolveProviderReasoningEffort(provider, modelId, "medium") !== undefined ||
     (provider === "xai" && modelId === "grok-4.7") ||
@@ -1007,6 +1023,18 @@ function normalizeUsage(input: unknown, output: unknown, total: unknown) {
   return Object.keys(usage).length ? usage : undefined;
 }
 
+function estimateInputTokens(text: string): number {
+  let asciiCharacters = 0;
+  let nonAsciiTokens = 0;
+  for (const character of text) {
+    const codePoint = character.codePointAt(0) ?? 0;
+    if (codePoint <= 0x7f) asciiCharacters += 1;
+    else nonAsciiTokens += codePoint > 0xffff ? 2 : 1;
+  }
+  // This is only a preflight estimate; the provider's tokenizer remains authoritative.
+  return Math.ceil((asciiCharacters / 4 + nonAsciiTokens) * 1.3);
+}
+
 function assertTextRequestFitsContextWindow(
   params: LlmGenerateParams,
   outputTokenBudget: number,
@@ -1016,19 +1044,16 @@ function assertTextRequestFitsContextWindow(
   const contextWindowTokens = getModelMeta(params.modelId).contextWindowTokens;
   if (!contextWindowTokens) return;
 
-  const textBytes =
-    Buffer.byteLength(params.systemInstruction, "utf8") +
-    params.messages.reduce(
-      (total, message) => total + Buffer.byteLength(message.content, "utf8"),
-      0
-    );
+  const estimatedInputTokens =
+    estimateInputTokens(params.systemInstruction) +
+    params.messages.reduce((total, message) => total + estimateInputTokens(message.content), 0);
   const messageOverheadReserve = 512 + params.messages.length * 16;
-  const availableInputBytes = Math.max(
+  const availableInputTokens = Math.max(
     0,
     contextWindowTokens - outputTokenBudget - messageOverheadReserve
   );
 
-  if (textBytes > availableInputBytes) {
+  if (estimatedInputTokens > availableInputTokens) {
     throw new Error(
       "Request exceeds the model context window after reserving output tokens and message overhead."
     );
@@ -1198,6 +1223,16 @@ async function callGoogleGemini(params: {
     response.usageMetadata?.candidatesTokenCount,
     response.usageMetadata?.totalTokenCount
   );
+  if (!response.text?.trim()) {
+    const blockReason = safeProviderReason(response.promptFeedback?.blockReason);
+    const finishReason = safeProviderReason(response.candidates?.[0]?.finishReason);
+    if (blockReason) {
+      throw new Error(`EMPTY_PROVIDER_RESPONSE:google:PROMPT_BLOCKED:${blockReason}`);
+    }
+    if (finishReason) {
+      throw new Error(`EMPTY_PROVIDER_RESPONSE:google:FINISH_REASON:${finishReason}`);
+    }
+  }
   return {
     text: requireProviderText(response.text, "google"),
     modelUsed: params.model,

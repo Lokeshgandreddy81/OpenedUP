@@ -26,6 +26,7 @@ import {
 } from "@charan-interiors/contracts";
 import { useProviderKeys } from "../../customize/publicApi";
 import { useChatAuth } from "../../../app/auth/useChatAuth";
+import { authenticatedChatFetch } from "../../../app/api/chatApi";
 import { useSpeechInput } from "../../../app/hooks/useSpeechInput";
 import {
   readChatAttachments,
@@ -172,6 +173,11 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const [isFileDragActive, setIsFileDragActive] = useState(false);
   const [isModelDropdownOpen, setIsModelDropdownOpen] = useState(false);
   const [isModelCatalogOpen, setIsModelCatalogOpen] = useState(false);
+  const [googleModelAvailability, setGoogleModelAvailability] = useState<Record<
+    string,
+    boolean
+  > | null>(null);
+  const [isCheckingGoogleModels, setIsCheckingGoogleModels] = useState(false);
 
   const { customModelId, customModelProvider, hasKey } = useProviderKeys();
   const freeModels = useMemo(
@@ -186,6 +192,41 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       }),
     [hasKey]
   );
+  const hasGoogleKey = hasKey("google");
+
+  useEffect(() => {
+    if (!isModelDropdownOpen || !userId || !hasGoogleKey) return;
+    let active = true;
+    setIsCheckingGoogleModels(true);
+    void authenticatedChatFetch(
+      "/api/credentials/google/models/check",
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" },
+      userId
+    )
+      .then(async (response) => {
+        const payload = (await response.json().catch(() => null)) as {
+          models?: Array<{ id?: unknown; available?: unknown }>;
+        } | null;
+        if (!response.ok) throw new Error("Could not check Google model access.");
+        const availability = Object.fromEntries(
+          (payload?.models ?? [])
+            .filter((model) => typeof model.id === "string")
+            .map((model) => [model.id as string, model.available === true])
+        );
+        if (active) {
+          setGoogleModelAvailability(Object.keys(availability).length > 0 ? availability : null);
+        }
+      })
+      .catch(() => {
+        if (active) setGoogleModelAvailability(null);
+      })
+      .finally(() => {
+        if (active) setIsCheckingGoogleModels(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isModelDropdownOpen, userId, hasGoogleKey]);
   const connectedModelIds = useMemo(
     () => new Set(connectedProviderModels.map((model) => model.id)),
     [connectedProviderModels]
@@ -730,7 +771,9 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   role="status"
                 >
                   <LoaderCircle size={14} className="animate-spin" />
-                  {fileReadProgress?.phase === "extracting" ? "Extracting PDF" : "Preparing file"}{" "}
+                  {fileReadProgress?.phase === "extracting"
+                    ? "Extracting PDF"
+                    : "Preparing file"}{" "}
                   {fileReadProgress?.current ?? 1} of {fileReadProgress?.total ?? 1}
                   {fileReadProgress?.fileName ? " · " + fileReadProgress.fileName : "…"}
                 </div>
@@ -1198,10 +1241,28 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                                   aria-label={`${PROVIDER_CATALOG[providerId].name} models`}
                                 >
                                   <div className="px-2.5 pt-1.5 pb-1">
-                                    <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
-                                      {PROVIDER_CATALOG[providerId].name}
-                                    </span>
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                                        {PROVIDER_CATALOG[providerId].name}
+                                      </span>
+                                      {providerId === "google" && hasGoogleKey && (
+                                        <span className="text-[10px] font-medium text-neutral-500">
+                                          {isCheckingGoogleModels
+                                            ? "Checking model listing…"
+                                            : googleModelAvailability
+                                              ? "Catalog checked"
+                                              : "Check model listing in Providers"}
+                                        </span>
+                                      )}
+                                    </div>
                                   </div>
+                                  {providerId === "google" && hasGoogleKey && (
+                                    <p className="px-2.5 pb-1.5 text-[11px] leading-4 text-neutral-500">
+                                      {googleModelAvailability
+                                        ? "Google lists different models for each key. This check confirms catalog listing, not quota or a successful response."
+                                        : "Google model listings vary by key. Check Providers to see which models Google lists for this key."}
+                                    </p>
+                                  )}
                                   <div className="space-y-1">
                                     {connectedProviderModels
                                       .filter(
@@ -1209,15 +1270,28 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                                       )
                                       .map((model) => {
                                         const isSelected = model.id === selectedModel;
+                                        const googleModelNotListed =
+                                          providerId === "google" &&
+                                          googleModelAvailability?.[model.id] === false;
                                         return (
                                           <button
                                             key={model.id}
                                             type="button"
                                             onClick={() => handleModelSelection(model.id)}
+                                            disabled={googleModelNotListed}
+                                            aria-label={
+                                              googleModelNotListed
+                                                ? `${model.name}, not listed for this Google key`
+                                                : model.name
+                                            }
                                             className={`w-full text-left px-3.5 py-2.5 rounded-xl flex items-center justify-between transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
                                               isSelected
                                                 ? "bg-neutral-100 text-neutral-950 font-semibold"
                                                 : "text-neutral-800 hover:bg-neutral-50"
+                                            } ${
+                                              googleModelNotListed
+                                                ? "cursor-not-allowed opacity-55 hover:bg-transparent"
+                                                : ""
                                             }`}
                                           >
                                             <span className="min-w-0">
@@ -1225,10 +1299,20 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                                                 {model.name}
                                               </span>
                                               <span className="mt-0.5 block truncate text-[10px] font-normal text-neutral-500">
-                                                {describeModelCapabilities(getModelMeta(model.id))}
+                                                {googleModelNotListed
+                                                  ? "Not listed for this Google key"
+                                                  : describeModelCapabilities(
+                                                      getModelMeta(model.id)
+                                                    )}
                                               </span>
                                             </span>
-                                            {isSelected && (
+                                            {googleModelAvailability?.[model.id] === true &&
+                                              providerId === "google" && (
+                                                <span className="mr-2 shrink-0 text-[10px] font-medium text-emerald-700">
+                                                  Listed
+                                                </span>
+                                              )}
+                                            {isSelected && !googleModelNotListed && (
                                               <Check
                                                 size={14}
                                                 className="shrink-0 text-neutral-900"

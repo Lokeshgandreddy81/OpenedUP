@@ -63,7 +63,7 @@ Sources were reviewed on 2026-10-26 and are recorded on the corresponding model 
 ## Failure and stream lifecycle status
 
 - Ordinary chat requests, chat streams, and chapter streams use a 90-second server-side generation deadline. Disconnect cancellation remains separate from timeout handling.
-- Gemini falls back only for a 404 that identifies the requested model as unavailable, and only before emitting output. Other providers do not automatically retry requests, avoiding duplicate billable generations.
+- Model fallback is limited to Gemini 404 responses that identify the selected model as unavailable, and only before output is emitted. Provider HTTP responses, including 5xx, are never replayed; only connection failures known to occur before dispatch may be retried, avoiding duplicate billable generations.
 - Invalid JSON inside a provider SSE event now fails the generation with safe, actionable guidance instead of being silently dropped.
 - If generation fails after tokens reached the client, chat and project surfaces retain those tokens and append the interruption reason. A retry remains an explicit user action.
 - Provider tests cover malformed streams, upstream SSE errors, cancellation, partial-output failures, and the allowed Gemini fallback behavior. No live provider credentials are needed.

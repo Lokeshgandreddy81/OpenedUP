@@ -11,6 +11,7 @@ import {
   updateCredentialEndpoint,
   removeCredential,
   getAttestation,
+  parseGoogleModelProbeResponse,
 } from "./credential.controller.js";
 import { getProviderCredential } from "../application/credentialVault.js";
 import { getChatDatabase } from "../../../platform/database/chatDatabase.js";
@@ -68,6 +69,45 @@ function mockResponse() {
 
   return res;
 }
+
+test("Google model probe reports useful safe completion diagnostics", () => {
+  const budgetExceeded = parseGoogleModelProbeResponse(
+    { candidates: [{ finishReason: "MAX_TOKENS" }] },
+    "Gemini"
+  );
+  assert.equal(budgetExceeded.ok, false);
+  assert.equal(budgetExceeded.finishReason, "MAX_TOKENS");
+  assert.match(budgetExceeded.message, /output budget/i);
+
+  const promptBlocked = parseGoogleModelProbeResponse(
+    { promptFeedback: { blockReason: "SAFETY" } },
+    "Gemini"
+  );
+  assert.equal(promptBlocked.ok, false);
+  assert.equal(promptBlocked.blockReason, "SAFETY");
+  assert.match(promptBlocked.message, /blocked the test prompt/i);
+
+  const successful = parseGoogleModelProbeResponse(
+    { candidates: [{ content: { parts: [{ text: "OK" }] }, finishReason: "STOP" }] },
+    "Gemini"
+  );
+  assert.equal(successful.ok, true);
+  assert.equal(successful.finishReason, "STOP");
+
+  const untrustedDiagnostics = parseGoogleModelProbeResponse(
+    {
+      candidates: [{ finishReason: "private-provider-detail" }],
+      promptFeedback: { blockReason: "key=secret-provider-key" },
+    },
+    "Gemini"
+  );
+  assert.equal(untrustedDiagnostics.finishReason, undefined);
+  assert.equal(untrustedDiagnostics.blockReason, undefined);
+  assert.doesNotMatch(
+    JSON.stringify(untrustedDiagnostics),
+    /secret-provider-key|private-provider-detail/
+  );
+});
 
 test("Credential HTTP Controller: list, put, patch endpoint, and remove", async () => {
   const { cleanup } = setupIsolatedEnv();

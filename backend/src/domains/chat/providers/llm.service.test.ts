@@ -165,7 +165,7 @@ test("every selectable catalog model reaches its documented provider adapter", a
         : model.provider === "anthropic"
           ? "anthropic-messages"
           : model.id === "custom-model"
-            ? "user-configured-openai-compatible"
+            ? "user-configured-provider-native"
             : "openai-chat-completions";
     assert.equal(model.apiProtocol, expectedProtocol, model.id);
   }
@@ -833,7 +833,7 @@ test("text-only requests exceeding the catalog context budget stop before provid
   });
   const params = {
     modelId: "openrouter-flint-v1-free",
-    messages: [{ role: "user" as const, content: "x".repeat(260_593) }],
+    messages: [{ role: "user" as const, content: "x".repeat(900_000) }],
     systemInstruction: "",
     effort: "low",
     injectedApiKey: "sk-or-v1-test-key",
@@ -845,6 +845,28 @@ test("text-only requests exceeding the catalog context budget stop before provid
     /exceeds the model context window/
   );
   assert.equal(fetchCalled, false);
+});
+
+test("Unicode text is not rejected as if UTF-8 bytes were provider tokens", async (t) => {
+  let fetchCalled = false;
+  t.mock.method(globalThis, "fetch", async () => {
+    fetchCalled = true;
+    return new Response(
+      JSON.stringify({ choices: [{ message: { content: "The request was accepted." } }] }),
+      { headers: { "Content-Type": "application/json" } }
+    );
+  });
+
+  const result = await generateMultiProviderChat({
+    modelId: "openrouter-flint-v1-free",
+    messages: [{ role: "user", content: "漢".repeat(100_000) }],
+    systemInstruction: "",
+    effort: "low",
+    injectedApiKey: "sk-or-v1-test-key",
+  });
+
+  assert.equal(result.text, "The request was accepted.");
+  assert.equal(fetchCalled, true);
 });
 
 test("OpenAI-compatible generation sends the selected model and returns provider content", async (t) => {
@@ -1227,6 +1249,34 @@ test("Google generation forwards Low, Medium, and High effort to the selected mo
   );
 });
 
+test("Google models without reasoning metadata omit thinkingConfig and keep the normal output budget", async (t) => {
+  let requestBody: Record<string, unknown> | undefined;
+  t.mock.method(globalThis, "fetch", async (_input: RequestInfo | URL, init?: RequestInit) => {
+    requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    return new Response(
+      JSON.stringify({
+        candidates: [{ content: { role: "model", parts: [{ text: "Gemini reply" }] } }],
+      }),
+      { headers: { "Content-Type": "application/json" } }
+    );
+  });
+
+  await generateMultiProviderChat({
+    modelId: "custom-model",
+    customModel: "vendor-gemini-compatible",
+    customProvider: "google",
+    messages: [{ role: "user", content: "hello" }],
+    systemInstruction: "Be concise.",
+    injectedApiKey: "google-enterprise-token",
+    injectedBaseUrl: "https://1.1.1.1/v1beta",
+    effort: "High",
+  });
+
+  const generationConfig = requestBody?.generationConfig as Record<string, unknown>;
+  assert.equal("thinkingConfig" in generationConfig!, false);
+  assert.equal(generationConfig?.maxOutputTokens, 2048);
+});
+
 test("OpenAI generation forwards all advertised effort levels for every catalog model", async (t) => {
   const requests: Array<{ url: string; body: Record<string, unknown> }> = [];
   t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -1532,6 +1582,30 @@ test("OpenAI-compatible streaming delivers fragmented SSE deltas and final conte
   });
 });
 
+test("OpenAI-compatible empty streams preserve safe finish reasons", async (t) => {
+  t.mock.method(globalThis, "fetch", async () =>
+    chunkedSseResponse(['data: {"choices":[{"delta":{},"finish_reason":"length"}]}\n\n'])
+  );
+
+  await assert.rejects(
+    generateMultiProviderChatStream(
+      {
+        modelId: "deepseek-v4.1-flash",
+        messages: [{ role: "user", content: "hello" }],
+        systemInstruction: "Be concise.",
+        injectedApiKey: "test-provider-key",
+        injectedBaseUrl: "https://1.1.1.1/v1",
+      },
+      () => assert.fail("An empty provider result must not emit text")
+    ),
+    /EMPTY_PROVIDER_RESPONSE:deepseek:FINISH_REASON:LENGTH/
+  );
+  assert.match(
+    actionableProviderError("EMPTY_PROVIDER_RESPONSE:deepseek:FINISH_REASON:LENGTH"),
+    /reached its output limit/i
+  );
+});
+
 test("Anthropic streaming extracts text_delta events and returns accumulated content", async (t) => {
   let requestUrl = "";
   let requestInit: RequestInit | undefined;
@@ -1638,39 +1712,83 @@ test("Google streaming returns generated text and emits incremental candidate co
   });
 });
 
-test("Google streaming retries an empty stream through the non-streaming endpoint", async (t) => {
+test("Google streaming does not replay an empty generation through a second endpoint", async (t) => {
   const requests: string[] = [];
   t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL) => {
     const url = input instanceof Request ? input.url : String(input);
     requests.push(url);
-    if (url.includes(":streamGenerateContent")) {
-      return chunkedSseResponse([]);
-    }
-    return new Response(
-      JSON.stringify({
-        candidates: [{ content: { role: "model", parts: [{ text: "Recovered" }] } }],
-      }),
-      { headers: { "Content-Type": "application/json" } }
-    );
+    return chunkedSseResponse([]);
   });
 
   const deltas: string[] = [];
-  const result = await generateMultiProviderChatStream(
-    {
-      modelId: "gemini-3.5-flash-lite",
-      messages: [{ role: "user", content: "hello" }],
-      systemInstruction: "Be concise.",
-      injectedApiKey: "google-enterprise-token",
-      injectedBaseUrl: "https://1.1.1.1/v1beta",
-    },
-    (delta) => deltas.push(delta)
+  await assert.rejects(
+    generateMultiProviderChatStream(
+      {
+        modelId: "gemini-3.5-flash-lite",
+        messages: [{ role: "user", content: "hello" }],
+        systemInstruction: "Be concise.",
+        injectedApiKey: "google-enterprise-token",
+        injectedBaseUrl: "https://1.1.1.1/v1beta",
+      },
+      (delta) => deltas.push(delta)
+    ),
+    /EMPTY_PROVIDER_RESPONSE:google/
   );
 
-  assert.equal(requests.length, 2);
+  assert.equal(requests.length, 1);
   assert.match(requests[0]!, /:streamGenerateContent/);
-  assert.match(requests[1]!, /:generateContent/);
-  assert.deepEqual(deltas, ["Recovered"]);
-  assert.equal(result.text, "Recovered");
+  assert.deepEqual(deltas, []);
+});
+
+test("Google empty generation preserves safe candidate and block diagnostics", async (t) => {
+  t.mock.method(globalThis, "fetch", async () =>
+    chunkedSseResponse([
+      'data: {"promptFeedback":{"blockReason":"SAFETY"},"candidates":[{"finishReason":"SAFETY"}]}\n\n',
+    ])
+  );
+
+  await assert.rejects(
+    generateMultiProviderChatStream(
+      {
+        modelId: "gemini-3.5-flash-lite",
+        messages: [{ role: "user", content: "hello" }],
+        systemInstruction: "Be concise.",
+        injectedApiKey: "google-enterprise-token",
+        injectedBaseUrl: "https://1.1.1.1/v1beta",
+      },
+      () => assert.fail("Blocked output must not emit text")
+    ),
+    /EMPTY_PROVIDER_RESPONSE:google:PROMPT_BLOCKED:SAFETY/
+  );
+  assert.match(
+    actionableProviderError("EMPTY_PROVIDER_RESPONSE:google:PROMPT_BLOCKED:SAFETY"),
+    /Google blocked this prompt under its safety settings/i
+  );
+  assert.match(
+    actionableProviderError("EMPTY_PROVIDER_RESPONSE:google:FINISH_REASON:MAX_TOKENS"),
+    /reached its output limit/i
+  );
+});
+
+test("an upstream 5xx generation response is not replayed", async (t) => {
+  let requestCount = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    requestCount += 1;
+    return new Response(JSON.stringify({ error: { message: "temporary failure" } }), {
+      status: 503,
+      headers: { "Content-Type": "application/json" },
+    });
+  });
+
+  await assert.rejects(
+    generateMultiProviderChat({
+      modelId: "openrouter-flint-v1-free",
+      messages: [{ role: "user", content: "hello" }],
+      systemInstruction: "Be concise.",
+      injectedApiKey: "sk-or-v1-test-key",
+    })
+  );
+  assert.equal(requestCount, 1);
 });
 
 test("Google streaming does not switch models when the selected model is unavailable", async (t) => {
