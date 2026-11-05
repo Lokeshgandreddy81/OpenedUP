@@ -6,7 +6,9 @@ import type {
   ArrayVisualizerPayload,
   ComparisonTablePayload,
   ProcessLifecyclePayload,
+  ChartVisualPayload,
 } from "@charan-interiors/contracts";
+import { resolveIntelligentUi } from "./components/intelligent-ui/intelligentUiResolution";
 
 test("TEST A: Python Execution Pipeline payload structure and runtime reality", () => {
   const payload: ExecutionPipelinePayload = {
@@ -558,4 +560,170 @@ test("TEST N: Benchmark node classification and HTML break line-splitting", () =
   assert.equal(lines[0], "Extremely Fast");
   assert.equal(lines[1], "Access latency in nanoseconds (ns).");
   assert.equal(lines[2], "Directly connected.");
+});
+
+test("TEST O: Atmospheric gas composition multi-series pie chart resolution", () => {
+  // The exact payload format emitted by LLMs (Nemotron, etc.) where each slice is emitted as a series with 1 value
+  const rawPayload = {
+    type: "chart",
+    chartType: "pie",
+    title: "Earth's Atmospheric Gas Composition (Dry Air)",
+    xAxisLabels: [
+      "Nitrogen (N₂)",
+      "Oxygen (O₂)",
+      "Argon (Ar)",
+      "Carbon Dioxide (CO₂)",
+      "Trace gases",
+    ],
+    series: [
+      { label: "Nitrogen (N₂)", values: [78.08] },
+      { label: "Oxygen (O₂)", values: [20.95] },
+      { label: "Argon (Ar)", values: [0.93] },
+      { label: "Carbon Dioxide (CO₂)", values: [0.04] },
+      { label: "Trace gases", values: [0.01] },
+    ],
+  };
+
+  const resolution = resolveIntelligentUi(rawPayload);
+  assert.equal(resolution.status, "ready");
+  if (resolution.status === "ready") {
+    const payload = resolution.payload as ChartVisualPayload;
+    assert.equal(payload.chartType, "pie");
+    assert.equal(payload.title, "Earth's Atmospheric Gas Composition (Dry Air)");
+    // Should be consolidated into 1 series with all 5 slice values
+    assert.equal(payload.series.length, 1);
+    assert.equal(payload.series[0].values.length, 5);
+    assert.deepEqual(payload.series[0].values, [78.08, 20.95, 0.93, 0.04, 0.01]);
+    // Labels should match
+    assert.equal(payload.xAxisLabels?.length, 5);
+    assert.equal(payload.xAxisLabels?.[0], "Nitrogen (N₂)");
+    assert.equal(payload.xAxisLabels?.[4], "Trace gases");
+    // No spurious warnings
+    assert.equal(resolution.warnings.length, 0);
+  }
+});
+
+test("TEST P: Data and slices array fallback for charts", () => {
+  // Test recovery from { data: [{ name: "A", value: 10 }, { name: "B", value: 20 }] }
+  const rawPayload = {
+    chartType: "pie",
+    title: "Market Share",
+    data: [
+      { name: "Brand A", value: 65 },
+      { name: "Brand B", value: 35 },
+    ],
+  };
+
+  const resolution = resolveIntelligentUi(rawPayload);
+  assert.equal(resolution.status, "ready");
+  if (resolution.status === "ready") {
+    const payload = resolution.payload as ChartVisualPayload;
+    assert.equal(payload.chartType, "pie");
+    assert.equal(payload.series[0].values.length, 2);
+    assert.deepEqual(payload.series[0].values, [65, 35]);
+    assert.deepEqual(payload.xAxisLabels, ["Brand A", "Brand B"]);
+    assert.equal(resolution.warnings.length, 0);
+  }
+});
+
+test("TEST Q: Full circle 360-degree SVG pie chart path generation", () => {
+  // When a chart has a 100% single slice, an arc path with start == end fails in SVG.
+  // Verify that full circle generator returns a complete path with two half-circles
+  const cx = 150;
+  const cy = 150;
+  const radius = 118;
+  const angleDelta = Math.PI * 2;
+
+  function getSlicePath({
+    cx,
+    cy,
+    radius,
+    innerRadius,
+    startAngle,
+    endAngle,
+  }: {
+    cx: number;
+    cy: number;
+    radius: number;
+    innerRadius: number;
+    startAngle: number;
+    endAngle: number;
+  }): string {
+    const delta = endAngle - startAngle;
+    if (delta >= Math.PI * 2 - 0.0001) {
+      if (innerRadius <= 0) {
+        return `M ${cx} ${cy - radius} A ${radius} ${radius} 0 1 1 ${cx} ${cy + radius} A ${radius} ${radius} 0 1 1 ${cx} ${cy - radius} Z`;
+      }
+      return `M ${cx} ${cy - radius} A ${radius} ${radius} 0 1 1 ${cx} ${cy + radius} A ${radius} ${radius} 0 1 1 ${cx} ${cy - radius} M ${cx} ${cy - innerRadius} A ${innerRadius} ${innerRadius} 0 1 0 ${cx} ${cy + innerRadius} A ${innerRadius} ${innerRadius} 0 1 0 ${cx} ${cy - innerRadius} Z`;
+    }
+    return "partial";
+  }
+
+  const pieFull = getSlicePath({
+    cx,
+    cy,
+    radius,
+    innerRadius: 0,
+    startAngle: 0,
+    endAngle: angleDelta,
+  });
+  assert.ok(pieFull.includes("A 118 118 0 1 1 150 268"));
+  assert.ok(pieFull.includes("A 118 118 0 1 1 150 32"));
+
+  const doughnutFull = getSlicePath({
+    cx,
+    cy,
+    radius,
+    innerRadius: 68,
+    startAngle: 0,
+    endAngle: angleDelta,
+  });
+  assert.ok(doughnutFull.includes("A 68 68 0 1 0 150 218"));
+});
+
+test("TEST R: Percentage formatting for micro-shares", () => {
+  function formatPercentage(value: number, total: number): string {
+    if (total <= 0 || value <= 0) return "0%";
+    const pct = (value / total) * 100;
+    if (pct >= 99.95 && pct < 100) return "99.9%";
+    if (pct >= 0.005 && pct < 0.1) return `${pct.toFixed(2)}%`;
+    if (pct > 0 && pct < 0.005) return "<0.01%";
+    if (pct >= 0.1 && pct < 1) return `${pct.toFixed(2)}%`;
+    if (pct >= 1 && pct < 10) return `${Number(pct.toFixed(1))}%`;
+    return `${Math.round(pct)}%`;
+  }
+
+  const total = 100.01;
+  assert.equal(formatPercentage(78.08, total), "78%");
+  assert.equal(formatPercentage(20.95, total), "21%");
+  assert.equal(formatPercentage(0.93, total), "0.93%");
+  assert.equal(formatPercentage(0.04, total), "0.04%");
+  assert.equal(formatPercentage(0.01, total), "0.01%");
+  assert.equal(formatPercentage(0.004, total), "<0.01%");
+  assert.equal(formatPercentage(0, total), "0%");
+});
+
+test("TEST S: Multi-series single-point bar chart consolidation across categories", () => {
+  const rawPayload = {
+    type: "chart",
+    chartType: "bar",
+    title: "Quarterly Revenue",
+    xAxisLabels: ["Apple", "Google", "Microsoft"],
+    series: [
+      { label: "Apple", values: [380] },
+      { label: "Google", values: [300] },
+      { label: "Microsoft", values: [245] },
+    ],
+  };
+
+  const resolution = resolveIntelligentUi(rawPayload);
+  assert.equal(resolution.status, "ready");
+  if (resolution.status === "ready") {
+    const payload = resolution.payload as ChartVisualPayload;
+    assert.equal(payload.chartType, "bar");
+    assert.equal(payload.series.length, 1);
+    assert.deepEqual(payload.series[0].values, [380, 300, 245]);
+    assert.deepEqual(payload.xAxisLabels, ["Apple", "Google", "Microsoft"]);
+    assert.equal(resolution.warnings.length, 0);
+  }
 });

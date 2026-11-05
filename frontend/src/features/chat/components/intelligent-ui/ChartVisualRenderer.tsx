@@ -1,12 +1,11 @@
-import React, { useState } from "react";
+import React, { useState, useId } from "react";
 import type { ChartVisualPayload } from "@charan-interiors/contracts";
 
 interface ChartVisualRendererProps {
   data: ChartVisualPayload;
 }
 
-// The Benchmarks UI uses saturated creator colors. Keep chart series equally bold
-// so multi-series charts remain easy to tell apart at a glance.
+// Vibrant, accessible palette with high contrast and distinct series colors
 const PALETTE = [
   "#0047FF",
   "#00A878",
@@ -16,6 +15,10 @@ const PALETTE = [
   "#008FB8",
   "#D9482B",
   "#1C65D8",
+  "#10B981",
+  "#8B5CF6",
+  "#F59E0B",
+  "#EC4899",
 ];
 const CATEGORY_PALETTE = PALETTE;
 const WIDTH = 760;
@@ -27,17 +30,35 @@ const colorFor = (color: string | undefined, index: number) =>
 const finiteValues = (values: number[]) =>
   values.map((value) => (Number.isFinite(value) ? value : 0));
 
+function formatPercentage(value: number, total: number): string {
+  if (total <= 0 || value <= 0) return "0%";
+  const pct = (value / total) * 100;
+  if (pct >= 99.95 && pct < 100) return "99.9%";
+  if (pct >= 0.005 && pct < 0.1) return `${pct.toFixed(2)}%`;
+  if (pct > 0 && pct < 0.005) return "<0.01%";
+  if (pct >= 0.1 && pct < 1) return `${pct.toFixed(2)}%`;
+  if (pct >= 1 && pct < 10) return `${Number(pct.toFixed(1))}%`;
+  return `${Math.round(pct)}%`;
+}
+
 function makeAxisScale(values: number[], includeZero = true) {
   const finite = values.filter(Number.isFinite);
-  const rawMin = finite.length ? Math.min(...finite, ...(includeZero ? [0] : [])) : 0;
-  const rawMax = finite.length ? Math.max(...finite, ...(includeZero ? [0] : [])) : 1;
-  const rawRange = rawMax - rawMin || Math.max(1, Math.abs(rawMax));
+  if (!finite.length) return { min: 0, max: 1, ticks: [0, 0.5, 1] };
+  const rawMin = Math.min(...finite);
+  const rawMax = Math.max(...finite);
+  const spread = rawMax - rawMin;
+
+  // Don't force zero on line/area charts if all values are positive and far from zero
+  const shouldZero = includeZero && !(rawMin > 0 && spread > 0 && rawMin > spread * 1.5);
+  const effMin = shouldZero ? Math.min(0, rawMin) : rawMin;
+  const effMax = shouldZero ? Math.max(0, rawMax) : rawMax;
+  const rawRange = effMax - effMin || Math.max(1, Math.abs(effMax));
   const roughStep = rawRange / 5;
-  const magnitude = 10 ** Math.floor(Math.log10(roughStep));
+  const magnitude = 10 ** Math.floor(Math.log10(roughStep || 1));
   const normalized = roughStep / magnitude;
   const step = (normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10) * magnitude;
-  const min = Math.floor(rawMin / step) * step;
-  const max = Math.max(step, Math.ceil(rawMax / step) * step);
+  const min = Math.floor(effMin / step) * step;
+  const max = Math.max(min + step, Math.ceil(effMax / step) * step);
   const ticks: number[] = [];
   for (let value = min; value <= max + step * 0.001; value += step) ticks.push(value);
   return { min, max, ticks };
@@ -45,6 +66,76 @@ function makeAxisScale(values: number[], includeZero = true) {
 
 const formatAxisValue = (value: number) =>
   new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value);
+
+// Catmull-Rom to Cubic Bezier smooth spline converter
+function createSmoothPath(points: Array<{ x: number; y: number }>): string {
+  if (points.length === 0) return "";
+  if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
+  if (points.length === 2) {
+    return `M ${points[0].x.toFixed(2)} ${points[0].y.toFixed(2)} L ${points[1].x.toFixed(2)} ${points[1].y.toFixed(2)}`;
+  }
+
+  let path = `M ${points[0].x.toFixed(2)} ${points[0].y.toFixed(2)}`;
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[Math.max(0, i - 1)];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[Math.min(points.length - 1, i + 2)];
+
+    const tension = 0.2;
+    const cp1x = p1.x + (p2.x - p0.x) * tension;
+    const cp1y = p1.y + (p2.y - p0.y) * tension;
+    const cp2x = p2.x - (p3.x - p1.x) * tension;
+    const cp2y = p2.y - (p3.y - p1.y) * tension;
+
+    path += ` C ${cp1x.toFixed(2)} ${cp1y.toFixed(2)}, ${cp2x.toFixed(2)} ${cp2y.toFixed(2)}, ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`;
+  }
+  return path;
+}
+
+function getSlicePath({
+  cx,
+  cy,
+  radius,
+  innerRadius,
+  startAngle,
+  endAngle,
+}: {
+  cx: number;
+  cy: number;
+  radius: number;
+  innerRadius: number;
+  startAngle: number;
+  endAngle: number;
+}): string {
+  const angleDelta = endAngle - startAngle;
+  // If angle is full circle (or effectively 360 degrees)
+  if (angleDelta >= Math.PI * 2 - 0.0001) {
+    if (innerRadius <= 0) {
+      // Full circle pie
+      return `M ${cx} ${cy - radius} A ${radius} ${radius} 0 1 1 ${cx} ${cy + radius} A ${radius} ${radius} 0 1 1 ${cx} ${cy - radius} Z`;
+    }
+    // Full circle doughnut
+    return `M ${cx} ${cy - radius} A ${radius} ${radius} 0 1 1 ${cx} ${cy + radius} A ${radius} ${radius} 0 1 1 ${cx} ${cy - radius} M ${cx} ${cy - innerRadius} A ${innerRadius} ${innerRadius} 0 1 0 ${cx} ${cy + innerRadius} A ${innerRadius} ${innerRadius} 0 1 0 ${cx} ${cy - innerRadius} Z`;
+  }
+
+  const largeArc = angleDelta > Math.PI ? 1 : 0;
+  const startX = cx + radius * Math.cos(startAngle);
+  const startY = cy + radius * Math.sin(startAngle);
+  const endX = cx + radius * Math.cos(endAngle);
+  const endY = cy + radius * Math.sin(endAngle);
+
+  if (innerRadius <= 0) {
+    return `M ${cx} ${cy} L ${startX.toFixed(2)} ${startY.toFixed(2)} A ${radius} ${radius} 0 ${largeArc} 1 ${endX.toFixed(2)} ${endY.toFixed(2)} Z`;
+  }
+
+  const innerStartX = cx + innerRadius * Math.cos(startAngle);
+  const innerStartY = cy + innerRadius * Math.sin(startAngle);
+  const innerEndX = cx + innerRadius * Math.cos(endAngle);
+  const innerEndY = cy + innerRadius * Math.sin(endAngle);
+
+  return `M ${startX.toFixed(2)} ${startY.toFixed(2)} A ${radius} ${radius} 0 ${largeArc} 1 ${endX.toFixed(2)} ${endY.toFixed(2)} L ${innerEndX.toFixed(2)} ${innerEndY.toFixed(2)} A ${innerRadius} ${innerRadius} 0 ${largeArc} 0 ${innerStartX.toFixed(2)} ${innerStartY.toFixed(2)} Z`;
+}
 
 interface HoveredPoint {
   x: number;
@@ -55,95 +146,277 @@ interface HoveredPoint {
   color: string;
 }
 
-function PolarChart({ data, doughnut = false }: { data: ChartVisualPayload; doughnut?: boolean }) {
+function extractPolarSlices(data: ChartVisualPayload) {
+  // If multi-series where series each have 1 value (or multi-series pie chart)
+  if (data.series.length > 1 && data.series.every((s) => s.values.length === 1)) {
+    const values = data.series.map((s) => Math.max(0, finiteValues(s.values)[0] ?? 0));
+    const labels =
+      data.xAxisLabels && data.xAxisLabels.length === data.series.length
+        ? data.xAxisLabels
+        : data.series.map((s, i) => s.label || `Item ${i + 1}`);
+    const colors = data.series.map((s, i) => colorFor(s.color, i));
+    return { values, labels, colors };
+  }
+
+  // Single series or default series
   const series = data.series[0];
   const values = finiteValues(series?.values ?? []).map((value) => Math.max(0, value));
   const labels = data.xAxisLabels ?? values.map((_, index) => `Item ${index + 1}`);
+  const colors = values.map((_, index) => colorFor(undefined, index));
+  return { values, labels, colors };
+}
+
+function PolarChart({ data, doughnut = false }: { data: ChartVisualPayload; doughnut?: boolean }) {
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const { values, labels, colors } = extractPolarSlices(data);
   const total = values.reduce((sum, value) => sum + value, 0);
   const chartTitle = data.title?.trim() || `${doughnut ? "Doughnut" : "Pie"} chart`;
   const cx = 150;
   const cy = 150;
   const radius = 118;
-  let angle = -Math.PI / 2;
+  const innerRadius = doughnut ? 68 : 0;
+
+  // Calculate slice angles with a minimum visual angle for non-zero items so tiny fractions remain visible and hoverable
+  const nonZeroIndices = values
+    .map((v, i) => (v > 0 ? i : -1))
+    .filter((i) => i !== -1);
+  const hasMultipleNonZero = nonZeroIndices.length > 1;
+  const minVisualAngle = hasMultipleNonZero ? 0.026 : 0; // ~1.5 degrees minimum slice thickness
+
+  let totalAngleBudget = Math.PI * 2;
+  const rawAngles = values.map((v) => (total > 0 ? (v / total) * Math.PI * 2 : 0));
+  const visualAngles = [...rawAngles];
+
+  if (hasMultipleNonZero) {
+    let reservedAngle = 0;
+    let flexibleAngle = 0;
+    values.forEach((v) => {
+      if (v > 0) {
+        const raw = (v / total) * Math.PI * 2;
+        if (raw < minVisualAngle) {
+          reservedAngle += minVisualAngle;
+        } else {
+          flexibleAngle += raw;
+        }
+      }
+    });
+
+    const scale =
+      flexibleAngle > 0 ? (totalAngleBudget - reservedAngle) / flexibleAngle : 1;
+    values.forEach((v, i) => {
+      if (v > 0) {
+        const raw = (v / total) * Math.PI * 2;
+        visualAngles[i] = raw < minVisualAngle ? minVisualAngle : raw * scale;
+      } else {
+        visualAngles[i] = 0;
+      }
+    });
+  }
+
+  let currentAngle = -Math.PI / 2;
   const slices = values.map((value, index) => {
-    const nextAngle = angle + (total > 0 ? (value / total) * Math.PI * 2 : 0);
-    const largeArc = nextAngle - angle > Math.PI ? 1 : 0;
-    const start = { x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle) };
-    const end = { x: cx + radius * Math.cos(nextAngle), y: cy + radius * Math.sin(nextAngle) };
+    const sliceAngle = total > 0 ? visualAngles[index] : 0;
+    const startAngle = currentAngle;
+    const endAngle = currentAngle + sliceAngle;
+    const midAngle = (startAngle + endAngle) / 2;
+    const midX = cx + radius * 0.72 * Math.cos(midAngle);
+    const midY = cy + radius * 0.72 * Math.sin(midAngle);
+
     const path =
-      total <= 0
+      total <= 0 || value <= 0
         ? ""
-        : `M ${cx} ${cy} L ${start.x} ${start.y} A ${radius} ${radius} 0 ${largeArc} 1 ${end.x} ${end.y} Z`;
-    const result = { path, value, index, color: colorFor(undefined, index) };
-    angle = nextAngle;
+        : getSlicePath({
+            cx,
+            cy,
+            radius,
+            innerRadius,
+            startAngle,
+            endAngle,
+          });
+
+    const result = {
+      path,
+      value,
+      index,
+      label: labels[index] ?? `Item ${index + 1}`,
+      color: colors[index] ?? colorFor(undefined, index),
+      formattedPercentage: formatPercentage(value, total),
+      midX,
+      midY,
+    };
+    currentAngle = endAngle;
     return result;
   });
 
+  const activeSlice = hoveredIndex !== null ? slices[hoveredIndex] : null;
+
   return (
-    <div className="flex flex-col items-center gap-5 md:flex-row md:justify-center">
-      <svg
-        viewBox="0 0 300 300"
-        role="group"
-        aria-label={chartTitle}
-        className="h-64 w-64 max-w-full overflow-visible"
-      >
-        <title>{chartTitle}</title>
-        <desc>
-          {`${series?.label ?? "Values"} distribution across ${values.length} categories. The legend lists each value and its share of the total.`}
-        </desc>
-        {slices.map((slice) => (
-          <path
-            key={slice.index}
-            d={slice.path}
-            fill={slice.color}
-            stroke="white"
-            strokeWidth="3"
-          />
-        ))}
-        {doughnut && (
-          <>
-            <circle cx={cx} cy={cy} r="67" fill="white" />
-            <text
-              x={cx}
-              y={cy - 3}
-              textAnchor="middle"
-              className="fill-neutral-900 text-2xl font-bold"
-            >
-              {total.toLocaleString()}
-            </text>
-            <text x={cx} y={cy + 18} textAnchor="middle" className="fill-neutral-500 text-[11px]">
-              total
-            </text>
-          </>
-        )}
-      </svg>
-      <div className="grid gap-x-5 gap-y-2 sm:grid-cols-2">
-        {values.map((value, index) => (
+    <div className="flex flex-col items-center gap-6 md:flex-row md:justify-center md:items-start">
+      <div className="relative shrink-0">
+        <svg
+          viewBox="0 0 300 300"
+          role="group"
+          aria-label={chartTitle}
+          className="h-64 w-64 max-w-full overflow-visible"
+        >
+          <title>{chartTitle}</title>
+          <desc>
+            {`${data.title || "Data"} distribution across ${values.length} categories. Interactive slices highlight details on focus or hover.`}
+          </desc>
+
+          {/* Empty state when all values are 0 */}
+          {total <= 0 && (
+            <g>
+              <circle
+                cx={cx}
+                cy={cy}
+                r={radius}
+                fill="#F8FAFC"
+                stroke="#E2E8F0"
+                strokeWidth="1.5"
+                strokeDasharray="4 4"
+              />
+              <text
+                x={cx}
+                y={cy}
+                textAnchor="middle"
+                className="fill-neutral-400 text-xs font-medium"
+              >
+                No data available
+              </text>
+            </g>
+          )}
+
+          {/* Slices */}
+          {slices.map((slice) => {
+            if (!slice.path) return null;
+            const isHovered = hoveredIndex === slice.index;
+            return (
+              <path
+                key={slice.index}
+                d={slice.path}
+                fill={slice.color}
+                stroke="#FFFFFF"
+                strokeWidth={slices.filter((s) => s.value > 0).length > 1 ? "2.5" : "0"}
+                strokeLinejoin="round"
+                tabIndex={0}
+                role="graphics-symbol"
+                aria-label={`${slice.label}: ${slice.value.toLocaleString()} (${slice.formattedPercentage})`}
+                onClick={() => setHoveredIndex((prev) => (prev === slice.index ? null : slice.index))}
+                onMouseEnter={() => setHoveredIndex(slice.index)}
+                onMouseLeave={() => setHoveredIndex(null)}
+                onFocus={() => setHoveredIndex(slice.index)}
+                onBlur={() => setHoveredIndex(null)}
+                className="cursor-pointer transition-all duration-200 ease-out focus-visible:outline-none"
+                style={{
+                  transform: isHovered ? "scale(1.03)" : "scale(1)",
+                  transformOrigin: `${cx}px ${cy}px`,
+                  transformBox: "view-box",
+                  willChange: "transform, opacity, filter",
+                  filter: isHovered ? "drop-shadow(0 4px 10px rgba(0, 0, 0, 0.2))" : "none",
+                  opacity: hoveredIndex !== null && !isHovered ? 0.65 : 1,
+                }}
+              />
+            );
+          })}
+
+          {/* Doughnut center label */}
+          {doughnut && (
+            <>
+              <circle cx={cx} cy={cy} r={innerRadius - 1} fill="white" />
+              <text
+                x={cx}
+                y={cy - 2}
+                textAnchor="middle"
+                className="fill-neutral-900 text-2xl font-bold tracking-tight"
+              >
+                {activeSlice ? activeSlice.value.toLocaleString() : total.toLocaleString()}
+              </text>
+              <text
+                x={cx}
+                y={cy + 18}
+                textAnchor="middle"
+                className="fill-neutral-500 text-[11px] font-medium"
+              >
+                {activeSlice ? activeSlice.label : "total"}
+              </text>
+            </>
+          )}
+        </svg>
+
+        {/* Floating Tooltip over Slice */}
+        {activeSlice && (
           <div
-            key={`${labels[index]}-${index}`}
-            className="flex min-w-32 items-center gap-2 text-xs text-neutral-700"
+            className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-[120%] rounded-lg bg-neutral-900/90 px-3 py-1.5 text-xs text-white shadow-xl backdrop-blur-sm transition-all"
+            style={{
+              left: `${Math.min(84, Math.max(16, (activeSlice.midX / 300) * 100))}%`,
+              top: `${Math.max(10, (activeSlice.midY / 300) * 100)}%`,
+            }}
           >
-            <span
-              className="h-2.5 w-2.5 rounded-sm"
-              style={{ backgroundColor: colorFor(undefined, index) }}
-            />
-            <span className="max-w-36 truncate" title={labels[index]}>
-              {labels[index]}
-            </span>
-            <strong className="ml-auto tabular-nums text-neutral-900">
-              {value.toLocaleString()}
-            </strong>
-            <span className="min-w-10 text-right tabular-nums text-neutral-400">
-              {total > 0 ? `${Math.round((value / total) * 100)}%` : "0%"}
-            </span>
+            <div className="flex items-center gap-1.5 font-semibold">
+              <span
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: activeSlice.color }}
+              />
+              <span>{activeSlice.label}</span>
+            </div>
+            <div className="mt-0.5 text-[11px] text-neutral-300">
+              <span className="font-semibold text-white">
+                {activeSlice.value.toLocaleString()}
+              </span>
+              <span className="ml-1.5 text-neutral-400">
+                ({activeSlice.formattedPercentage})
+              </span>
+            </div>
           </div>
-        ))}
+        )}
+      </div>
+
+      {/* Interactive Legend */}
+      <div className="grid w-full max-w-sm gap-x-5 gap-y-1.5 sm:grid-cols-2 md:max-w-none">
+        {slices.map((slice) => {
+          const isHovered = hoveredIndex === slice.index;
+          return (
+            <div
+              key={`${slice.label}-${slice.index}`}
+              tabIndex={0}
+              role="button"
+              onMouseEnter={() => setHoveredIndex(slice.index)}
+              onMouseLeave={() => setHoveredIndex(null)}
+              onFocus={() => setHoveredIndex(slice.index)}
+              onBlur={() => setHoveredIndex(null)}
+              className={`flex min-w-32 items-center gap-2 rounded-md px-2 py-1 text-xs transition-colors cursor-pointer ${
+                isHovered
+                  ? "bg-neutral-100 font-medium text-neutral-900 shadow-sm"
+                  : "text-neutral-700 hover:bg-neutral-50"
+              }`}
+            >
+              <span
+                className="h-2.5 w-2.5 shrink-0 rounded-sm transition-transform duration-150"
+                style={{
+                  backgroundColor: slice.color,
+                  transform: isHovered ? "scale(1.25)" : "scale(1)",
+                }}
+              />
+              <span className="max-w-36 truncate" title={slice.label}>
+                {slice.label}
+              </span>
+              <strong className="ml-auto tabular-nums text-neutral-900">
+                {slice.value.toLocaleString()}
+              </strong>
+              <span className="min-w-10 text-right tabular-nums text-neutral-500">
+                {slice.formattedPercentage}
+              </span>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
 }
 
 function CartesianChart({ data }: { data: ChartVisualPayload }) {
+  const chartUid = useId().replace(/[:]/g, "_");
   const [hoveredPoint, setHoveredPoint] = useState<HoveredPoint | null>(null);
   const series = data.series.map((entry) => ({ ...entry, values: finiteValues(entry.values) }));
   const count = Math.max(0, ...series.map((entry) => entry.values.length));
@@ -165,17 +438,20 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
       return `${entry.label}: ${entry.values.length} values, from ${formatAxisValue(min)} to ${formatAxisValue(max)}`;
     })
     .join(". ");
-  const yScale = makeAxisScale(values);
+
+  const isLineOrArea = data.chartType === "line" || data.chartType === "area";
+  const yScale = makeAxisScale(values, !isLineOrArea);
   const { min: minValue, max: maxValue } = yScale;
   const range = maxValue - minValue || 1;
   const plotWidth = WIDTH - PLOT.left - PLOT.right;
   const plotHeight = HEIGHT - PLOT.top - PLOT.bottom;
+
   const xForIndex = (index: number) =>
     data.chartType === "bar"
       ? PLOT.left + ((index + 0.5) / Math.max(count, 1)) * plotWidth
       : PLOT.left + (count <= 1 ? plotWidth / 2 : (index / (count - 1)) * plotWidth);
   const yForValue = (value: number) => PLOT.top + ((maxValue - value) / range) * plotHeight;
-  const baseline = yForValue(0);
+  const baseline = yForValue(Math.max(minValue, Math.min(maxValue, 0)));
   const barGroupWidth = plotWidth / Math.max(count, 1);
   const barWidth = Math.min(42, (barGroupWidth * 0.72) / Math.max(series.length, 1));
   const barColorFor = (
@@ -204,6 +480,28 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
       >
         <title>{chartTitle}</title>
         <desc>{`${data.chartType} chart. ${chartDescription}. Data points can be focused to hear their category and value.`}</desc>
+
+        <defs>
+          {data.chartType === "area" &&
+            series.map((entry, seriesIndex) => {
+              const color = colorFor(entry.color, seriesIndex);
+              return (
+                <linearGradient
+                  key={`area-grad-${chartUid}-${seriesIndex}`}
+                  id={`area-grad-${chartUid}-${seriesIndex}`}
+                  x1="0"
+                  y1="0"
+                  x2="0"
+                  y2="1"
+                >
+                  <stop offset="0%" stopColor={color} stopOpacity="0.28" />
+                  <stop offset="95%" stopColor={color} stopOpacity="0.02" />
+                </linearGradient>
+              );
+            })}
+        </defs>
+
+        {/* Y Axis Grid Lines & Ticks */}
         {yScale.ticks.map((value) => {
           const y = yForValue(value);
           return (
@@ -213,7 +511,7 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
                 x2={WIDTH - PLOT.right}
                 y1={y}
                 y2={y}
-                stroke={value === 0 ? "#CBD5E1" : "#E5E7EB"}
+                stroke={value === 0 ? "#CBD5E1" : "#F1F5F9"}
                 strokeWidth={value === 0 ? 1.25 : 1}
                 strokeDasharray={value === 0 ? undefined : "4 5"}
               />
@@ -228,20 +526,38 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
             </g>
           );
         })}
+
+        {/* Crosshair Guideline on Hover */}
+        {hoveredPoint && (
+          <line
+            x1={hoveredPoint.x}
+            x2={hoveredPoint.x}
+            y1={PLOT.top}
+            y2={HEIGHT - PLOT.bottom}
+            stroke="#94A3B8"
+            strokeWidth="1"
+            strokeDasharray="3 3"
+            opacity="0.45"
+            pointerEvents="none"
+          />
+        )}
+
+        {/* Bar Chart Rendering */}
         {data.chartType === "bar" &&
           series.flatMap((entry, seriesIndex) =>
             entry.values.map((value, index) => {
               const x = xForIndex(index) - (series.length * barWidth) / 2 + seriesIndex * barWidth;
               const y = yForValue(Math.max(0, value));
               const width = Math.max(2, barWidth - 3);
+              const height = Math.max(0, Math.abs(baseline - yForValue(value)));
               return (
                 <g key={`${seriesIndex}-${index}`}>
                   <rect
                     x={x}
-                    y={y}
+                    y={value >= 0 ? y : baseline}
                     width={width}
-                    height={Math.max(0, Math.abs(baseline - yForValue(value)))}
-                    rx="5"
+                    height={height}
+                    rx="4"
                     fill={barColorFor(entry, seriesIndex, index)}
                     className="cursor-crosshair transition-[filter] duration-150 hover:brightness-110 focus-visible:outline-none"
                     tabIndex={0}
@@ -250,7 +566,7 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
                     onFocus={() =>
                       setHoveredPoint({
                         x: x + width / 2,
-                        y,
+                        y: value >= 0 ? y : baseline + height,
                         series: entry.label,
                         label: labels[index] ?? `Item ${index + 1}`,
                         value,
@@ -261,7 +577,7 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
                     onMouseEnter={() =>
                       setHoveredPoint({
                         x: x + width / 2,
-                        y,
+                        y: value >= 0 ? y : baseline + height,
                         series: entry.label,
                         label: labels[index] ?? `Item ${index + 1}`,
                         value,
@@ -286,72 +602,83 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
               );
             })
           )}
+
+        {/* Smooth Line and Area Chart Rendering */}
         {(data.chartType === "line" || data.chartType === "area") &&
           series.map((entry, seriesIndex) => {
-            const points = entry.values.map(
-              (value, index) => `${xForIndex(index)},${yForValue(value)}`
-            );
-            const linePath = points.length ? `M ${points.join(" L ")}` : "";
-            const areaPath = points.length
-              ? `${linePath} L ${xForIndex(entry.values.length - 1)},${baseline} L ${xForIndex(0)},${baseline} Z`
+            const coords = entry.values.map((value, index) => ({
+              x: xForIndex(index),
+              y: yForValue(value),
+            }));
+            const smoothLine = createSmoothPath(coords);
+            const smoothArea = coords.length
+              ? `${smoothLine} L ${coords[coords.length - 1].x.toFixed(2)} ${baseline.toFixed(2)} L ${coords[0].x.toFixed(2)} ${baseline.toFixed(2)} Z`
               : "";
             const color = colorFor(entry.color, seriesIndex);
             return (
               <g key={entry.label}>
-                {data.chartType === "area" && <path d={areaPath} fill={color} fillOpacity="0.15" />}
+                {data.chartType === "area" && (
+                  <path
+                    d={smoothArea}
+                    fill={`url(#area-grad-${chartUid}-${seriesIndex})`}
+                  />
+                )}
                 <path
-                  d={linePath}
+                  d={smoothLine}
                   fill="none"
                   stroke={color}
-                  strokeWidth="3.5"
+                  strokeWidth="3.2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
-                {entry.values.map((value, index) => (
-                  <circle
-                    key={index}
-                    cx={xForIndex(index)}
-                    cy={yForValue(value)}
-                    r={
-                      hoveredPoint?.series === entry.label && hoveredPoint.label === labels[index]
-                        ? 6.5
-                        : 5
-                    }
-                    fill="white"
-                    stroke={color}
-                    strokeWidth="3"
-                    tabIndex={0}
-                    role="img"
-                    aria-label={`${entry.label}, ${labels[index] ?? `item ${index + 1}`}: ${formatAxisValue(value)}`}
-                    onFocus={() =>
-                      setHoveredPoint({
-                        x: xForIndex(index),
-                        y: yForValue(value),
-                        series: entry.label,
-                        label: labels[index] ?? `Item ${index + 1}`,
-                        value,
-                        color,
-                      })
-                    }
-                    onBlur={() => setHoveredPoint(null)}
-                    onMouseEnter={() =>
-                      setHoveredPoint({
-                        x: xForIndex(index),
-                        y: yForValue(value),
-                        series: entry.label,
-                        label: labels[index] ?? `Item ${index + 1}`,
-                        value,
-                        color,
-                      })
-                    }
-                    onMouseLeave={() => setHoveredPoint(null)}
-                  >
-                    <title>{`${entry.label} · ${labels[index] ?? index + 1}: ${value}`}</title>
-                  </circle>
-                ))}
+                {entry.values.map((value, index) => {
+                  const isHovered =
+                    hoveredPoint?.series === entry.label && hoveredPoint.label === labels[index];
+                  return (
+                    <circle
+                      key={index}
+                      cx={xForIndex(index)}
+                      cy={yForValue(value)}
+                      r={isHovered ? 6.5 : 4.5}
+                      fill="white"
+                      stroke={color}
+                      strokeWidth={isHovered ? 3 : 2.5}
+                      tabIndex={0}
+                      role="img"
+                      className="cursor-pointer transition-all duration-150"
+                      aria-label={`${entry.label}, ${labels[index] ?? `item ${index + 1}`}: ${formatAxisValue(value)}`}
+                      onFocus={() =>
+                        setHoveredPoint({
+                          x: xForIndex(index),
+                          y: yForValue(value),
+                          series: entry.label,
+                          label: labels[index] ?? `Item ${index + 1}`,
+                          value,
+                          color,
+                        })
+                      }
+                      onBlur={() => setHoveredPoint(null)}
+                      onMouseEnter={() =>
+                        setHoveredPoint({
+                          x: xForIndex(index),
+                          y: yForValue(value),
+                          series: entry.label,
+                          label: labels[index] ?? `Item ${index + 1}`,
+                          value,
+                          color,
+                        })
+                      }
+                      onMouseLeave={() => setHoveredPoint(null)}
+                    >
+                      <title>{`${entry.label} · ${labels[index] ?? index + 1}: ${value}`}</title>
+                    </circle>
+                  );
+                })}
               </g>
             );
           })}
+
+        {/* Scatter Chart Rendering */}
         {data.chartType === "scatter" &&
           xScale.ticks.map((value) => {
             const x = xForScatterValue(value);
@@ -362,7 +689,7 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
                   x2={x}
                   y1={PLOT.top}
                   y2={HEIGHT - PLOT.bottom}
-                  stroke="#E5E7EB"
+                  stroke="#F1F5F9"
                   strokeDasharray="4 5"
                 />
                 <text
@@ -424,6 +751,8 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
               );
             })
           )}
+
+        {/* X Axis Labels */}
         {data.chartType !== "scatter" &&
           labels.map((label, index) => {
             if (index % xLabelInterval !== 0 && index !== labels.length - 1) return null;
@@ -443,21 +772,27 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
             );
           })}
       </svg>
+
+      {/* Floating Tooltip */}
       {hoveredPoint && (
         <div
-          className="pointer-events-none absolute z-10 max-w-[min(68%,18rem)] -translate-x-1/2 -translate-y-[115%] break-words text-[11px] font-semibold leading-4 text-neutral-900 [text-shadow:0_1px_2px_white,0_1px_4px_white]"
+          className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-[120%] rounded-lg bg-neutral-900/90 px-3 py-1.5 text-xs text-white shadow-xl backdrop-blur-sm transition-all"
           style={{
-            left: `${Math.min(84, Math.max(16, (hoveredPoint.x / WIDTH) * 100))}%`,
-            top: `${Math.max(19, (hoveredPoint.y / HEIGHT) * 100)}%`,
+            left: `${Math.min(88, Math.max(12, (hoveredPoint.x / WIDTH) * 100))}%`,
+            top: `${Math.max(12, (hoveredPoint.y / HEIGHT) * 100)}%`,
           }}
         >
-          <span
-            className="mr-1.5 inline-block h-2 w-2 rounded-full"
-            style={{ backgroundColor: hoveredPoint.color }}
-          />
-          <span>
-            {hoveredPoint.series} · {hoveredPoint.label}: {formatAxisValue(hoveredPoint.value)}
-          </span>
+          <div className="flex items-center gap-1.5 font-semibold">
+            <span
+              className="h-2 w-2 rounded-full"
+              style={{ backgroundColor: hoveredPoint.color }}
+            />
+            <span>{hoveredPoint.series}</span>
+          </div>
+          <div className="mt-0.5 text-[11px] text-neutral-300">
+            <span>{hoveredPoint.label}: </span>
+            <span className="font-semibold text-white">{formatAxisValue(hoveredPoint.value)}</span>
+          </div>
         </div>
       )}
     </div>
@@ -465,6 +800,7 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
 }
 
 function RadarChart({ data }: { data: ChartVisualPayload }) {
+  const [hoveredPoint, setHoveredPoint] = useState<HoveredPoint | null>(null);
   const dimensions = Math.max(0, ...data.series.map((entry) => entry.values.length));
   const labels =
     data.xAxisLabels ?? Array.from({ length: dimensions }, (_, index) => `Metric ${index + 1}`);
@@ -483,72 +819,116 @@ function RadarChart({ data }: { data: ChartVisualPayload }) {
     labels
       .map((_, index) => {
         const position = point(index, maximum, scale);
-        return `${index === 0 ? "M" : "L"} ${position.x} ${position.y}`;
+        return `${index === 0 ? "M" : "L"} ${position.x.toFixed(2)} ${position.y.toFixed(2)}`;
       })
       .join(" ") + " Z";
 
   return (
-    <svg
-      viewBox="0 0 380 330"
-      role="img"
-      aria-label={data.title?.trim() || "Radar chart"}
-      className="h-auto max-h-[390px] min-h-64 w-full"
-    >
-      {[0.25, 0.5, 0.75, 1].map((scale) => (
-        <path
-          key={scale}
-          d={gridPath(scale)}
-          fill="none"
-          stroke="#DDE4EE"
-          strokeDasharray={scale === 1 ? undefined : "3 4"}
-        />
-      ))}
-      {labels.map((label, index) => {
-        const edge = point(index, maximum);
-        const text = {
-          x: cx + Math.cos(angleFor(index)) * (radius + 22),
-          y: cy + Math.sin(angleFor(index)) * (radius + 22) + 4,
-        };
-        return (
-          <g key={`${label}-${index}`}>
-            <line x1={cx} y1={cy} x2={edge.x} y2={edge.y} stroke="#E5E7EB" />
-            <text
-              x={text.x}
-              y={text.y}
-              textAnchor="middle"
-              className="fill-neutral-600 text-[10px]"
-            >
-              <title>{label}</title>
-              {label.length > 14 ? `${label.slice(0, 13)}…` : label}
-            </text>
-          </g>
-        );
-      })}
-      {series.map((entry, seriesIndex) => {
-        const positions = finiteValues(entry.values)
-          .slice(0, labels.length)
-          .map((value, index) => point(index, Math.max(0, value)));
-        const points = positions.map(({ x, y }) => `${x},${y}`).join(" ");
-        const color = colorFor(entry.color, seriesIndex);
-        return (
-          <g key={entry.label}>
-            <polygon
-              points={points}
-              fill={color}
-              fillOpacity="0.15"
-              stroke={color}
-              strokeWidth="2.5"
-              strokeLinejoin="round"
+    <div className="relative">
+      <svg
+        viewBox="0 0 380 330"
+        role="img"
+        aria-label={data.title?.trim() || "Radar chart"}
+        className="h-auto max-h-[390px] min-h-64 w-full"
+      >
+        {[0.25, 0.5, 0.75, 1].map((scale) => (
+          <path
+            key={scale}
+            d={gridPath(scale)}
+            fill="none"
+            stroke="#E2E8F0"
+            strokeDasharray={scale === 1 ? undefined : "3 4"}
+          />
+        ))}
+        {labels.map((label, index) => {
+          const edge = point(index, maximum);
+          const textPosition = {
+            x: cx + Math.cos(angleFor(index)) * (radius + 22),
+            y: cy + Math.sin(angleFor(index)) * (radius + 22) + 4,
+          };
+          return (
+            <g key={`${label}-${index}`}>
+              <line x1={cx} y1={cy} x2={edge.x} y2={edge.y} stroke="#E2E8F0" />
+              <text
+                x={textPosition.x}
+                y={textPosition.y}
+                textAnchor="middle"
+                className="fill-neutral-600 text-[10px]"
+              >
+                <title>{label}</title>
+                {label.length > 14 ? `${label.slice(0, 13)}…` : label}
+              </text>
+            </g>
+          );
+        })}
+        {series.map((entry, seriesIndex) => {
+          const positions = finiteValues(entry.values)
+            .slice(0, labels.length)
+            .map((value, index) => point(index, Math.max(0, value)));
+          const points = positions.map(({ x, y }) => `${x.toFixed(2)},${y.toFixed(2)}`).join(" ");
+          const color = colorFor(entry.color, seriesIndex);
+          return (
+            <g key={entry.label}>
+              <polygon
+                points={points}
+                fill={color}
+                fillOpacity="0.18"
+                stroke={color}
+                strokeWidth="2.5"
+                strokeLinejoin="round"
+              />
+              {positions.map(({ x, y }, index) => (
+                <circle
+                  key={index}
+                  cx={x}
+                  cy={y}
+                  r="4.5"
+                  fill={color}
+                  stroke="white"
+                  strokeWidth="2"
+                  tabIndex={0}
+                  className="cursor-pointer transition-all duration-150"
+                  onMouseEnter={() =>
+                    setHoveredPoint({
+                      x,
+                      y,
+                      series: entry.label,
+                      label: labels[index] ?? `Metric ${index + 1}`,
+                      value: entry.values[index] ?? 0,
+                      color,
+                    })
+                  }
+                  onMouseLeave={() => setHoveredPoint(null)}
+                >
+                  <title>{`${entry.label} · ${labels[index]}: ${entry.values[index]}`}</title>
+                </circle>
+              ))}
+            </g>
+          );
+        })}
+      </svg>
+      {hoveredPoint && (
+        <div
+          className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-[120%] rounded-lg bg-neutral-900/90 px-3 py-1.5 text-xs text-white shadow-xl backdrop-blur-sm transition-all"
+          style={{
+            left: `${Math.min(88, Math.max(12, (hoveredPoint.x / 380) * 100))}%`,
+            top: `${Math.max(12, (hoveredPoint.y / 330) * 100)}%`,
+          }}
+        >
+          <div className="flex items-center gap-1.5 font-semibold">
+            <span
+              className="h-2 w-2 rounded-full"
+              style={{ backgroundColor: hoveredPoint.color }}
             />
-            {positions.map(({ x, y }, index) => (
-              <circle key={index} cx={x} cy={y} r="4" fill={color} stroke="white" strokeWidth="2">
-                <title>{`${entry.label} · ${labels[index]}: ${entry.values[index]}`}</title>
-              </circle>
-            ))}
-          </g>
-        );
-      })}
-    </svg>
+            <span>{hoveredPoint.series}</span>
+          </div>
+          <div className="mt-0.5 text-[11px] text-neutral-300">
+            <span>{hoveredPoint.label}: </span>
+            <span className="font-semibold text-white">{formatAxisValue(hoveredPoint.value)}</span>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -561,8 +941,11 @@ export const ChartVisualRenderer: React.FC<ChartVisualRendererProps> = ({ data }
   );
   const needsCategoryScroll =
     chartType !== "scatter" &&
+    chartType !== "pie" &&
+    chartType !== "doughnut" &&
     (categoryCount > 8 || (categoryCount > 2 && longestCategoryLabel > 12));
   const chartMinWidth = Math.min(920, Math.max(560, categoryCount * 72));
+
   return (
     <figure className="chat-visual-column @container my-4">
       <figcaption className="mb-2 px-1">
@@ -590,22 +973,26 @@ export const ChartVisualRenderer: React.FC<ChartVisualRendererProps> = ({ data }
           </div>
         )}
       </div>
-      {!(chartType === "bar" && data.series.length === 1) && (
-        <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2 px-1">
-          {data.series.map((entry, index) => (
-            <span
-              key={entry.label}
-              className="inline-flex items-center gap-2 text-xs font-medium text-neutral-600"
-            >
+
+      {/* Series legend for multi-series cartesian/radar charts (suppressed for pie/doughnut which have their own legend) */}
+      {chartType !== "pie" &&
+        chartType !== "doughnut" &&
+        !(chartType === "bar" && data.series.length === 1) && (
+          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 px-1">
+            {data.series.map((entry, index) => (
               <span
-                className="h-2.5 w-2.5 rounded-full"
-                style={{ backgroundColor: colorFor(entry.color, index) }}
-              />
-              {entry.label}
-            </span>
-          ))}
-        </div>
-      )}
+                key={entry.label}
+                className="inline-flex items-center gap-2 text-xs font-medium text-neutral-600"
+              >
+                <span
+                  className="h-2.5 w-2.5 rounded-full"
+                  style={{ backgroundColor: colorFor(entry.color, index) }}
+                />
+                {entry.label}
+              </span>
+            ))}
+          </div>
+        )}
     </figure>
   );
 };

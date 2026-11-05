@@ -436,12 +436,19 @@ function renderVisualOrCodeBlock({
     );
   }
 
-  // 2. Intelligent UI Direct Dispatch (sara-ui, sara-ui:*, json:*, gantt)
+  // 2. Intelligent UI Direct Dispatch (sara-ui, sara-ui:*, json:*, gantt, chart, pie, etc.)
   const isSaraUiBlock =
     normLang === "sara-ui" ||
     normLang.startsWith("sara-ui:") ||
     normLang.startsWith("json:") ||
-    normLang === "gantt";
+    normLang === "gantt" ||
+    normLang === "chart" ||
+    normLang === "pie" ||
+    normLang === "doughnut" ||
+    normLang === "donut" ||
+    normLang === "barchart" ||
+    normLang === "linechart" ||
+    normLang === "areachart";
 
   if (isSaraUiBlock) {
     if (normLang === "gantt" && /^\s*gantt\b/i.test(code)) {
@@ -463,6 +470,18 @@ function renderVisualOrCodeBlock({
       fenceType = normLang.slice("json:".length).trim();
     } else if (normLang === "gantt") {
       fenceType = "gantt";
+    } else if (
+      [
+        "chart",
+        "pie",
+        "doughnut",
+        "donut",
+        "barchart",
+        "linechart",
+        "areachart",
+      ].includes(normLang)
+    ) {
+      fenceType = normLang;
     }
 
     const tryParseJson = (raw: string): unknown => {

@@ -168,7 +168,14 @@ function inferType(
   hint?: string
 ): ResolvedVisualType | undefined {
   const nested = record(record(value)?.visualization) ?? record(record(value)?.data);
-  const declared = [raw?.type, nested?.type].find((candidate) => typeof candidate === "string");
+  const declared = [
+    raw?.type,
+    raw?.chartType,
+    raw?.chart_type,
+    nested?.type,
+    nested?.chartType,
+    nested?.chart_type,
+  ].find((candidate) => typeof candidate === "string");
   if (typeof declared === "string") {
     const type = normalizeTypeName(declared);
     if (type) return type;
@@ -529,17 +536,26 @@ function normalizeTable(raw: RecordValue): unknown {
 }
 
 function normalizeChart(raw: RecordValue): unknown {
-  const rawSeries = list(raw.series);
   const labelAliases: Record<string, string> = {
     bar: "bar",
+    barchart: "bar",
+    column: "bar",
+    columnchart: "bar",
     line: "line",
+    linechart: "line",
     area: "area",
+    areachart: "area",
     pie: "pie",
+    piechart: "pie",
     doughnut: "doughnut",
     donut: "doughnut",
+    donutchart: "doughnut",
     scatter: "scatter",
     scatterplot: "scatter",
     radar: "radar",
+    radarchart: "radar",
+    spider: "radar",
+    polar: "pie",
   };
   const rawChartType = text(
     first(
@@ -555,22 +571,139 @@ function normalizeChart(raw: RecordValue): unknown {
     .replace(/[-_ ]/g, "")
     .replace(/chart$/, "");
   const chartType = labelAliases[rawChartType] ?? rawChartType;
+
+  let rawSeriesList = list(raw.series);
+  let rawXAxisLabels = first(raw.xAxisLabels, raw.x_axis_labels, raw.labels);
+
+  // If series is empty, attempt recovery from data, slices, items, or labels+values
+  if (rawSeriesList.length === 0) {
+    const rawData = list(first(raw.data, raw.slices, raw.items));
+    if (rawData.length > 0) {
+      const labelsFromData: string[] = [];
+      const valuesFromData: number[] = [];
+      rawData.forEach((item, idx) => {
+        const entry = record(item);
+        if (entry) {
+          labelsFromData.push(
+            text(
+              first(entry.label, entry.name, entry.category, entry.title, entry.x),
+              `Item ${idx + 1}`
+            )
+          );
+          const val = number(first(entry.value, entry.val, entry.y, entry.count, entry.amount));
+          valuesFromData.push(val !== undefined && !Number.isNaN(val) ? val : 0);
+        } else if (typeof item === "number" && Number.isFinite(item)) {
+          labelsFromData.push(`Item ${idx + 1}`);
+          valuesFromData.push(item);
+        }
+      });
+      if (valuesFromData.length > 0) {
+        if (!rawXAxisLabels) rawXAxisLabels = labelsFromData;
+        rawSeriesList = [
+          {
+            label: text(raw.title, "Values"),
+            values: valuesFromData,
+          },
+        ];
+      }
+    } else if (Array.isArray(raw.labels) && Array.isArray(raw.values)) {
+      rawXAxisLabels = raw.labels;
+      rawSeriesList = [
+        {
+          label: text(raw.title, "Values"),
+          values: list(raw.values).map(number),
+        },
+      ];
+    }
+  }
+
+  const parsedSeries = rawSeriesList.map((value, idx) => {
+    const series = record(value) ?? {};
+    const rawValues = first(series.values, series.data, series.points);
+    const valuesList = Array.isArray(rawValues)
+      ? rawValues
+      : typeof rawValues === "number" || typeof rawValues === "string"
+        ? [rawValues]
+        : first(series.value, series.val, series.y, series.count) !== undefined
+          ? [first(series.value, series.val, series.y, series.count)]
+          : [];
+    const values = valuesList
+      .map((item) => number(item))
+      .filter((n): n is number => n !== undefined && !Number.isNaN(n));
+
+    return {
+      label: text(
+        first(series.label, series.name, series.title, series.category, series.id),
+        `Series ${idx + 1}`
+      ),
+      values: values.length > 0 ? values : [0],
+      xValues: first(series.xValues, series.x_values, series.x),
+      color: optionalText(first(series.color, series.fill, series.stroke)),
+    };
+  });
+
+  const xAxisLabelsList = Array.isArray(rawXAxisLabels)
+    ? list(rawXAxisLabels).map((label) => text(label))
+    : undefined;
+
+  // Case 1: Pie / Doughnut where multiple series each have 1 value (e.g. LLM emitted one series per slice)
+  if (
+    (chartType === "pie" || chartType === "doughnut") &&
+    parsedSeries.length > 1 &&
+    parsedSeries.every((s) => s.values.length === 1)
+  ) {
+    const sliceLabels =
+      xAxisLabelsList && xAxisLabelsList.length === parsedSeries.length
+        ? xAxisLabelsList
+        : parsedSeries.map((s, idx) => s.label || `Item ${idx + 1}`);
+    const sliceValues = parsedSeries.map((s) => s.values[0] ?? 0);
+    return {
+      type: "chart",
+      chartType,
+      title: optionalText(raw.title),
+      xAxisLabels: sliceLabels,
+      series: [
+        {
+          label: text(raw.title, "Composition"),
+          values: sliceValues,
+          color: parsedSeries[0]?.color,
+        },
+      ],
+    };
+  }
+
+  // Case 2: Bar chart where multiple series each have 1 value (single comparison across categories)
+  if (
+    chartType === "bar" &&
+    parsedSeries.length > 1 &&
+    parsedSeries.every((s) => s.values.length === 1) &&
+    (xAxisLabelsList ? xAxisLabelsList.length === parsedSeries.length : true)
+  ) {
+    const barLabels =
+      xAxisLabelsList && xAxisLabelsList.length === parsedSeries.length
+        ? xAxisLabelsList
+        : parsedSeries.map((s, idx) => s.label || `Item ${idx + 1}`);
+    const barValues = parsedSeries.map((s) => s.values[0] ?? 0);
+    return {
+      type: "chart",
+      chartType,
+      title: optionalText(raw.title),
+      xAxisLabels: barLabels,
+      series: [
+        {
+          label: text(raw.title, "Values"),
+          values: barValues,
+        },
+      ],
+    };
+  }
+
   return {
     type: "chart",
     chartType,
     title: optionalText(raw.title),
-    xAxisLabels: Array.isArray(first(raw.xAxisLabels, raw.x_axis_labels, raw.labels))
-      ? list(first(raw.xAxisLabels, raw.x_axis_labels, raw.labels)).map((label) => text(label))
-      : first(raw.xAxisLabels, raw.x_axis_labels, raw.labels),
-    series: rawSeries.map((value) => {
-      const series = record(value) ?? {};
-      return {
-        label: text(first(series.label, series.name, series.title)),
-        values: list(series.values).map((item) => number(item)),
-        xValues: first(series.xValues, series.x_values, series.x),
-        color: optionalText(series.color),
-      };
-    }),
+    xAxisLabels: xAxisLabelsList,
+    series: parsedSeries,
   };
 }
 
@@ -612,7 +745,12 @@ function domainWarnings(
   if (type === "chart") {
     const chart = payload as ChartVisualPayload;
     const count = Math.max(0, ...chart.series.map((series) => series.values.length));
-    if (chart.xAxisLabels && chart.xAxisLabels.length !== count) {
+    if (
+      chart.xAxisLabels &&
+      chart.xAxisLabels.length !== count &&
+      chart.chartType !== "pie" &&
+      chart.chartType !== "doughnut"
+    ) {
       warnings.push({
         path: "xAxisLabels",
         message:
