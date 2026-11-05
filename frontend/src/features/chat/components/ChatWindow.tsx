@@ -1181,30 +1181,65 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               );
           };
           let queuedText = "";
-          let contentFlushTimer: number | null = null;
+          let rafId: number | null = null;
+          let lastTickAt = 0;
+          const CADENCE_MS = 25;
+
+          const stepPacer = (now: number) => {
+            rafId = null;
+            if (!queuedText) return;
+
+            const elapsed = now - lastTickAt;
+            if (elapsed < CADENCE_MS) {
+              rafId = window.requestAnimationFrame(stepPacer);
+              return;
+            }
+
+            lastTickAt = now;
+            const len = queuedText.length;
+            const sliceSize =
+              len <= 4
+                ? len
+                : len <= 16
+                  ? Math.min(len, 4)
+                  : len <= 60
+                    ? Math.ceil(len / 3)
+                    : Math.ceil(len / 2);
+
+            const chunk = queuedText.slice(0, sliceSize);
+            queuedText = queuedText.slice(sliceSize);
+            updateAssistant({ content: assistantMessage.content + chunk });
+
+            if (queuedText.length > 0) {
+              rafId = window.requestAnimationFrame(stepPacer);
+            }
+          };
+
           flushPendingStreamText = () => {
-            if (contentFlushTimer !== null) {
-              window.clearTimeout(contentFlushTimer);
-              contentFlushTimer = null;
+            if (rafId !== null) {
+              window.cancelAnimationFrame(rafId);
+              rafId = null;
             }
             if (!queuedText) return;
-            const nextText = queuedText;
+            const remaining = queuedText;
             queuedText = "";
-            updateAssistant({ content: assistantMessage.content + nextText });
+            updateAssistant({ content: assistantMessage.content + remaining });
           };
+
           cancelPendingStreamText = () => {
-            if (contentFlushTimer !== null) window.clearTimeout(contentFlushTimer);
-            contentFlushTimer = null;
+            if (rafId !== null) {
+              window.cancelAnimationFrame(rafId);
+              rafId = null;
+            }
             queuedText = "";
           };
+
           const queueStreamText = (delta: string, flushNow = false) => {
             queuedText += delta;
             if (flushNow) {
               flushPendingStreamText();
-            } else if (contentFlushTimer === null) {
-              // Rendering the full Markdown transcript for every provider token
-              // can block the main thread. Batch small deltas to a steady cadence.
-              contentFlushTimer = window.setTimeout(flushPendingStreamText, 50);
+            } else if (rafId === null) {
+              rafId = window.requestAnimationFrame(stepPacer);
             }
           };
           let firstTokenAt: number | null = null;

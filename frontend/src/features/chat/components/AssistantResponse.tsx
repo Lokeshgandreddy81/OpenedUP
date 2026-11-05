@@ -48,6 +48,12 @@ export const AssistantResponse = React.memo(function AssistantResponse({
       )}
       <div className="assistant-response-content">
         <MarkdownBlocks content={content} isStreaming={isStreaming} />
+        {isStreaming && isLatestResponse && content.trim() && (
+          <span
+            className="inline-block w-1.5 h-3.5 ml-1 align-baseline rounded-full bg-neutral-900 animate-pulse pointer-events-none"
+            aria-hidden="true"
+          />
+        )}
       </div>
     </div>
   );

@@ -158,11 +158,14 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
       lastUserMessageIdRef.current = lastUserMessageId;
     }
     if (shouldFollowLatestRef.current) {
-      const behavior = isThinking || latestMessage?.isStreaming ? "auto" : "smooth";
-      scrollContainer.scrollTo({
-        top: scrollContainer.scrollHeight,
-        behavior,
-      });
+      if (isThinking || latestMessage?.isStreaming) {
+        scrollContainer.scrollTop = scrollContainer.scrollHeight;
+      } else {
+        scrollContainer.scrollTo({
+          top: scrollContainer.scrollHeight,
+          behavior: "smooth",
+        });
+      }
       setShowJumpToLatest(false);
     }
   }, [
