@@ -408,9 +408,10 @@ export async function generateMultiProviderChatStream(
   const supportsNativeEffort =
     params.modelId !== "custom-model" && supportsProviderReasoningEffort(provider, params.modelId);
   const effectiveEffort = supportsNativeEffort ? effort : "medium";
-  const maxTokens = supportsNativeEffort
-    ? (getModelMeta(params.modelId).maxOutputTokens ?? 8192)
-    : maxOutputTokensForEffort("medium");
+  const modelMeta = getModelMeta(params.modelId);
+  const maxTokens =
+    modelMeta.maxOutputTokens ??
+    (supportsNativeEffort ? 8192 : maxOutputTokensForEffort("medium"));
   let text = "";
   let googleFinishReason: string | undefined;
   let googleBlockReason: string | undefined;
@@ -532,25 +533,65 @@ export async function generateMultiProviderChatStream(
       }
     );
   }
-  // Some Gemini-compatible endpoints close a successful stream without emitting text.
-  // Retry that empty stream once using the non-streaming endpoint before failing the turn.
-  if (!text.trim() && provider === "google" && !googleBlockReason && !params.signal?.aborted) {
+  // If streaming finished without emitting any visible text, fall back once to non-streaming
+  // with a boosted token budget before failing the turn. This recovers from streaming chunk drops,
+  // reasoning models exhausting small streaming buffers, or empty SSE streams.
+  if (!text.trim() && !params.signal?.aborted) {
+    const recoveryTokens = Math.max(maxTokens, 16384);
     try {
-      const fallback = await callGoogleGemini({
-        apiKey,
-        baseUrl,
-        model: upstreamModelId,
-        messages: params.messages,
-        systemInstruction: params.systemInstruction,
-        effort: effectiveEffort,
-        supportsNativeEffort,
-        maxTokens,
-        images: allImages,
-        signal: params.signal,
-      });
-      if (fallback.text?.trim()) {
-        text = fallback.text;
-        onDelta(text);
+      if (provider === "google" && !googleBlockReason) {
+        const fallback = await callGoogleGemini({
+          apiKey,
+          baseUrl,
+          model: upstreamModelId,
+          messages: params.messages,
+          systemInstruction: params.systemInstruction,
+          effort: effectiveEffort,
+          supportsNativeEffort,
+          maxTokens: recoveryTokens,
+          images: allImages,
+          signal: params.signal,
+        });
+        if (fallback.text?.trim()) {
+          text = fallback.text;
+          onDelta(text);
+        }
+      } else if (provider === "anthropic") {
+        const fallback = await callAnthropic({
+          apiKey,
+          baseUrl,
+          model: upstreamModelId,
+          messages: params.messages,
+          systemInstruction: params.systemInstruction,
+          effort: effectiveEffort,
+          supportsNativeEffort,
+          maxTokens: recoveryTokens,
+          images: allImages,
+          signal: params.signal,
+        });
+        if (fallback.text?.trim()) {
+          text = fallback.text;
+          onDelta(text);
+        }
+      } else {
+        const fallback = await callOpenAICompatible({
+          apiKey,
+          baseUrl,
+          model: upstreamModelId,
+          messages: params.messages,
+          systemInstruction: params.systemInstruction,
+          effort: effectiveEffort,
+          supportsNativeEffort,
+          maxTokens: recoveryTokens,
+          provider,
+          modelId: params.modelId,
+          images: allImages,
+          signal: params.signal,
+        });
+        if (fallback.text?.trim()) {
+          text = fallback.text;
+          onDelta(text);
+        }
       }
     } catch {
       // Fall through to error diagnostics below
@@ -1345,9 +1386,10 @@ export async function generateMultiProviderChat(
   const supportsNativeEffort =
     params.modelId !== "custom-model" && supportsProviderReasoningEffort(provider, params.modelId);
   const effectiveEffort = supportsNativeEffort ? effort : "medium";
-  const maxTokens = supportsNativeEffort
-    ? (getModelMeta(params.modelId).maxOutputTokens ?? 8192)
-    : maxOutputTokensForEffort("medium");
+  const modelMeta = getModelMeta(params.modelId);
+  const maxTokens =
+    modelMeta.maxOutputTokens ??
+    (supportsNativeEffort ? 8192 : maxOutputTokensForEffort("medium"));
   const allImages = resolveAllImages(params);
   assertTextRequestFitsContextWindow(params, maxTokens, allImages.length > 0);
 

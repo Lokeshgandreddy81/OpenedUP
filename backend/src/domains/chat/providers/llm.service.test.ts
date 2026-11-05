@@ -1497,7 +1497,7 @@ test("effort settings map to each provider's documented request format", async (
   });
   const unsupportedBody = requests.at(-1)!;
   assert.equal(unsupportedBody.reasoning_effort, undefined);
-  assert.equal(unsupportedBody.max_tokens, 2048);
+  assert.equal(unsupportedBody.max_tokens, 32_768);
 });
 
 test("custom models without declared native effort support do not imply it was applied", async (t) => {
