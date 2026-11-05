@@ -1175,10 +1175,13 @@ async function callAnthropic(params: {
     content?: Array<{ type: string; text?: string }>;
     usage?: { input_tokens?: number; output_tokens?: number };
   };
-  const textBlock = data.content?.find((c) => c.type === "text");
+  const text = data.content
+    ?.filter((c) => c.type === "text" && typeof c.text === "string")
+    .map((c) => c.text)
+    .join("\n");
   const usage = normalizeUsage(data.usage?.input_tokens, data.usage?.output_tokens, undefined);
   return {
-    text: requireProviderText(textBlock?.text, "anthropic"),
+    text: requireProviderText(text, "anthropic"),
     ...(usage ? { usage } : {}),
   };
 }
@@ -1235,7 +1238,7 @@ async function callOpenAICompatible(params: {
   }
 
   const data = (await response.json()) as {
-    choices?: Array<{ message?: { content?: string } }>;
+    choices?: Array<{ message?: { content?: string | Array<{ text?: string }> } }>;
     usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
   };
   const usage = normalizeUsage(
@@ -1243,8 +1246,15 @@ async function callOpenAICompatible(params: {
     data.usage?.completion_tokens,
     data.usage?.total_tokens
   );
+  const rawContent = data.choices?.[0]?.message?.content;
+  const contentText =
+    typeof rawContent === "string"
+      ? rawContent
+      : Array.isArray(rawContent)
+        ? rawContent.map((part) => part.text || "").join("")
+        : undefined;
   return {
-    text: requireProviderText(data.choices?.[0]?.message?.content, params.provider),
+    text: requireProviderText(contentText, params.provider),
     ...(usage ? { usage } : {}),
   };
 }
