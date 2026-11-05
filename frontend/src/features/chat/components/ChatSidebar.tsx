@@ -83,22 +83,23 @@ interface ChatSidebarProps {
   ) => void;
 }
 
-export const ChatSidebar: React.FC<ChatSidebarProps> = ({
-  conversations,
-  activeConversationId,
-  onSelectConversation,
-  onNewChat,
-  onBack,
-  isOpen,
-  onToggleOpen,
-  onDeleteConversation,
-  onPinConversation,
-  onRenameConversation,
-  onArchiveConversation,
-  onOpenScheduledTasks,
-  activeView = "chat",
-  onSelectView,
-}) => {
+export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
+  function ChatSidebar({
+    conversations,
+    activeConversationId,
+    onSelectConversation,
+    onNewChat,
+    onBack,
+    isOpen,
+    onToggleOpen,
+    onDeleteConversation,
+    onPinConversation,
+    onRenameConversation,
+    onArchiveConversation,
+    onOpenScheduledTasks,
+    activeView = "chat",
+    onSelectView,
+  }) {
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
   const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -746,4 +747,25 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
       )}
     </aside>
   );
-};
+},
+(prev, next) => {
+  if (prev.isOpen !== next.isOpen) return false;
+  if (prev.activeConversationId !== next.activeConversationId) return false;
+  if (prev.activeView !== next.activeView) return false;
+  if (prev.conversations.length !== next.conversations.length) return false;
+  for (let i = 0; i < prev.conversations.length; i++) {
+    const p = prev.conversations[i]!;
+    const n = next.conversations[i]!;
+    if (
+      p.id !== n.id ||
+      p.title !== n.title ||
+      p.isPinned !== n.isPinned ||
+      p.isArchived !== n.isArchived ||
+      p.lastUpdated !== n.lastUpdated
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+);
