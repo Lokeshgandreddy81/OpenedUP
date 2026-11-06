@@ -1273,7 +1273,7 @@ select:focus-visible,
   margin-left: auto;
 }
 .assistant-markdown p {
-  max-width: min(100%, 75ch);
+  max-width: 100%;
   margin: 0 0 1rem;
   white-space: normal;
   color: #202124;
@@ -1366,7 +1366,7 @@ select:focus-visible,
   list-style: decimal;
 }
 .assistant-markdown li {
-  max-width: min(100%, 75ch);
+  max-width: 100%;
   padding-left: 0.25rem;
   margin: 0.35rem 0;
   line-height: 1.65;

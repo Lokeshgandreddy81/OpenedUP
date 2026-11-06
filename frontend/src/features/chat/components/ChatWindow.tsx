@@ -6,7 +6,7 @@ import { ChatClarificationPanel } from "./ChatClarificationPanel";
 import { ThinkingProgressIndicator } from "./ThinkingProgressIndicator";
 import { DiagramPreviewContext, type DiagramPreview } from "./intelligent-ui/DiagramPreviewContext";
 import { DiagramPreviewTools } from "./intelligent-ui/DiagramPreviewTools";
-import { Maximize2, Minimize2, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ChevronDown, Maximize2, Minimize2, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
 import type { CustomizeCategory } from "../../customize";
 import {
   ChatWorkspaceScreens,
