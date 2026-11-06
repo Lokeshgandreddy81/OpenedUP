@@ -370,6 +370,12 @@ async function renderPreviewSvg(source: string, renderPrefix: string): Promise<s
   const cleanSource = beautifyMermaidChart(source);
   const renderId = `${renderPrefix}_preview_edit_${Date.now()}`;
   const { svg } = await mermaid.render(renderId, cleanSource);
+  const viewBox = /\bviewBox="[-\d.]+\s+[-\d.]+\s+([\d.]+)\s+([\d.]+)"/i.exec(svg);
+  const viewWidth = Number(viewBox?.[1]);
+  const viewHeight = Number(viewBox?.[2]);
+  const isSeriouslyLargeDiagram = viewWidth > 1500 || (viewWidth > 1000 && viewHeight > 900);
+  if (isSeriouslyLargeDiagram) return makeResponsiveSvg(svg, null);
+
   const horizontalSource = horizontalPreviewSource(cleanSource);
   if (!horizontalSource) return makeResponsiveSvg(svg, null);
   try {
@@ -462,7 +468,10 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
           // Keep Mermaid's measured viewBox, while letting the chat column own the width.
           const responsiveSvg = makeResponsiveSvg(svg, shouldOfferExpandedView ? 420 : 560);
           let responsivePreviewSvg = makeResponsiveSvg(svg, null);
-          const horizontalSource = shouldOfferExpandedView
+          const isSeriouslyLargeDiagram = viewWidth > 1500 || (viewWidth > 1000 && viewHeight > 900);
+          // If it fits inside the preview panel, render horizontally (LR).
+          // If it is seriously very large, keep the natural vertical (TD) layout so it scrolls comfortably.
+          const horizontalSource = !isSeriouslyLargeDiagram
             ? horizontalPreviewSource(cleanChart)
             : null;
           if (horizontalSource) {
