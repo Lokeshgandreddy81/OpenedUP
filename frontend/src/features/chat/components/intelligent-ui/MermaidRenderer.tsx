@@ -49,14 +49,17 @@ mermaid.initialize({
       filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.12)) !important;
       transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
     }
-    .node .label, .node .label text, .node text {
+    .node .label, .node .label text, .node text, .node .nodeLabel, .node foreignObject * {
       font-family: ui-sans-serif, system-ui, -apple-system, sans-serif !important;
       font-weight: 700 !important;
-      font-size: 12px !important;
+      font-size: 13px !important;
       line-height: 1.35 !important;
       text-align: center !important;
       fill: #ffffff !important;
       color: #ffffff !important;
+      text-shadow: none !important;
+      stroke: none !important;
+      -webkit-text-stroke: 0 !important;
     }
     .node foreignObject > div {
       box-sizing: border-box !important;
@@ -78,7 +81,7 @@ mermaid.initialize({
       font-family: ui-sans-serif, system-ui, -apple-system, sans-serif !important;
       font-weight: 700 !important;
       font-size: 11px !important;
-      fill: #64748b !important;
+      fill: #1e293b !important;
       text-transform: uppercase !important;
       letter-spacing: 0.06em !important;
     }
@@ -102,12 +105,12 @@ mermaid.initialize({
       font-weight: 700 !important;
       line-height: 1.35 !important;
       letter-spacing: 0.01em !important;
-      color: #334155 !important;
-      padding: 2px 5px !important;
+      color: #0f172a !important;
+      padding: 2px 6px !important;
       border-radius: 4px !important;
       border: 0 !important;
       box-shadow: none !important;
-      text-shadow: 0 0 2px #fff, 0 0 4px #fff !important;
+      text-shadow: none !important;
     }
     .edgeLabel div,
     .edgeLabel span,
@@ -115,24 +118,24 @@ mermaid.initialize({
     .edgeLabel text,
     .edgeLabel tspan {
       background-color: #ffffff !important;
-      color: #334155 !important;
-      fill: #334155 !important;
+      color: #0f172a !important;
+      fill: #0f172a !important;
       font-size: 12px !important;
       font-weight: 700 !important;
       text-shadow: none !important;
+      stroke: none !important;
       -webkit-text-stroke: 0 !important;
-      paint-order: stroke fill !important;
     }
     .edgeLabel tspan,
     .messageText,
     .labelText {
-      fill: #334155 !important;
+      fill: #0f172a !important;
+      color: #0f172a !important;
       font-size: 11px !important;
       font-weight: 600 !important;
-      paint-order: stroke fill !important;
-      stroke: #fff !important;
-      stroke-width: 3px !important;
-      stroke-linejoin: round !important;
+      stroke: none !important;
+      stroke-width: 0 !important;
+      text-shadow: none !important;
     }
     .actor text,
     text.actor {
@@ -593,7 +596,14 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
         </figcaption>
       )}
       {isLargeDiagram && !isExpanded && (
-        <div className="mb-1 flex justify-end">
+        <div className="mb-1 flex items-center justify-between gap-3">
+          {isPreviewActive ? (
+            <p className="text-[12px] leading-5 text-neutral-500">
+              Diagram open in the side preview.
+            </p>
+          ) : (
+            <span />
+          )}
           <button
             type="button"
             onClick={() => {
@@ -627,11 +637,7 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
           </button>
         </div>
       )}
-      {isPreviewActive ? (
-        <p className="py-2 text-[12px] leading-5 text-neutral-500">
-          Diagram open in the side preview.
-        </p>
-      ) : (
+      {!isPreviewActive && (
         <div className="w-full min-w-0 transition-opacity duration-300 ease-out animate-in fade-in duration-200">
           <div className="w-full min-w-0" dangerouslySetInnerHTML={{ __html: svgHtml }} />
         </div>

@@ -408,7 +408,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     const availableWidth = Math.max(1, viewport.clientWidth - 40);
     const availableHeight = Math.max(1, viewport.clientHeight - 40);
     const diagramHeightAtFullWidth = (availableWidth * values[3]) / values[2];
-    const fitScale = Math.max(0.35, Math.min(1, availableHeight / diagramHeightAtFullWidth));
+    const heightFitScale = availableHeight / diagramHeightAtFullWidth;
+    const readableScale = diagramHeightAtFullWidth < 260
+      ? Math.min(1.6, Math.max(1, 260 / diagramHeightAtFullWidth))
+      : 1;
+    const fitScale = Math.max(0.4, Math.min(readableScale, heightFitScale));
     setDiagramPreviewZoom(Number(fitScale.toFixed(2)));
     setDiagramPreviewIsFit(true);
     viewport.scrollTo({ top: 0, left: 0, behavior: "smooth" });
@@ -2070,7 +2074,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     </div>
                     <aside
                       aria-label="Diagram preview panel"
-                      className={`chat-diagram-preview absolute inset-0 z-30 flex min-h-0 min-w-0 flex-col bg-white animate-in slide-in-from-right-2 duration-200 xl:relative xl:inset-auto xl:z-10 xl:h-full xl:min-w-0 xl:max-w-[min(68%,884px)] xl:shrink-0 ${diagramPreviewFullscreen ? "chat-diagram-preview-fullscreen" : ""}`}
+                      className={`chat-diagram-preview absolute inset-0 z-30 flex min-h-0 min-w-0 flex-col bg-white border-l border-neutral-200 animate-in slide-in-from-right-2 duration-200 xl:relative xl:inset-auto xl:z-10 xl:h-full xl:min-w-0 xl:max-w-[min(68%,884px)] xl:shrink-0 ${diagramPreviewFullscreen ? "chat-diagram-preview-fullscreen" : ""}`}
                     >
                       <header className="flex min-h-16 shrink-0 items-center gap-4 px-5 sm:px-6">
                         <div className="min-w-0 flex-1">
