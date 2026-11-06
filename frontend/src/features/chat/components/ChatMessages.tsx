@@ -37,48 +37,6 @@ const MessageTimestamp: React.FC<{ timestamp?: string }> = ({ timestamp }) => {
   );
 };
 
-const ConversationDateDivider: React.FC<{ date: { label: string; iso: string } }> = ({ date }) => (
-  <div
-    className="my-1 flex justify-center"
-    role="separator"
-    aria-label={`Messages from ${date.label}`}
-  >
-    <time
-      dateTime={date.iso}
-      className="rounded-full bg-neutral-50 px-3 py-1 text-[11px] font-medium text-neutral-400"
-    >
-      {date.label}
-    </time>
-  </div>
-);
-
-function conversationDate(timestamp?: string) {
-  if (!timestamp) return null;
-  const date = new Date(timestamp);
-  if (Number.isNaN(date.getTime())) return null;
-  const key = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
-  const today = new Date();
-  const todayKey = `${today.getFullYear()}-${today.getMonth()}-${today.getDate()}`;
-  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
-  const yesterdayKey = `${yesterday.getFullYear()}-${yesterday.getMonth()}-${yesterday.getDate()}`;
-  const label =
-    key === todayKey
-      ? "Today"
-      : key === yesterdayKey
-        ? "Yesterday"
-        : date.toLocaleDateString([], {
-            month: "short",
-            day: "numeric",
-            ...(date.getFullYear() !== today.getFullYear() ? { year: "numeric" } : {}),
-          });
-  const iso = [
-    String(date.getFullYear()).padStart(4, "0"),
-    String(date.getMonth() + 1).padStart(2, "0"),
-    String(date.getDate()).padStart(2, "0"),
-  ].join("-");
-  return { key, label, iso };
-}
-
 type MessageUploadProgress = {
   messageId: string;
   total: number;
@@ -299,10 +257,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
         className="absolute inset-0 overflow-y-auto px-5 sm:px-8 lg:px-10 pt-10 pb-8 md:pt-14 select-text flex flex-col justify-start no-native-scrollbar no-scrollbar"
       >
         <div className="chat-content-column flex flex-1 flex-col gap-6 pb-10">
-          {messages.map((message, messageIndex) => {
-            const date = conversationDate(message.timestamp);
-            const previousDate = conversationDate(messages[messageIndex - 1]?.timestamp);
-            const showDateDivider = Boolean(date && date.key !== previousDate?.key);
+          {messages.map((message) => {
             if (message.role === "user") {
               // Keep user prompts visually distinct while preserving a compact conversation rhythm.
               const isCopied = copiedId === message.id;
@@ -310,9 +265,8 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
 
               return (
                 <React.Fragment key={message.id}>
-                  {showDateDivider && date && <ConversationDateDivider date={date} />}
                   <div className="flex justify-end w-full group/user-msg">
-                    <div className="relative flex flex-col items-end max-w-[min(76%,620px)] w-full">
+                    <div className="relative flex flex-col items-end max-w-[min(82%,680px)] w-full">
                       {isEditing ? (
                         /* ─── Inline edit mode: textarea with Cancel / Send ─── */
                         <div className="w-full rounded-2xl border-0 bg-neutral-100 shadow-sm overflow-hidden">
@@ -339,7 +293,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                                 setEditingText("");
                               }
                             }}
-                            className="w-full bg-transparent text-[14px] text-neutral-900 leading-relaxed font-normal resize-none outline-none px-5 py-3.5 min-h-[44px] max-h-[220px]"
+                            className="w-full bg-transparent text-[16px] text-neutral-900 leading-[1.65] font-normal resize-none outline-none px-5 py-3.5 min-h-[44px] max-h-[220px]"
                             autoFocus
                           />
                           <div className="flex items-center justify-end gap-2 px-4 pb-3 pt-1">
@@ -373,7 +327,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                       ) : (
                         /* ─── Normal display mode ─── */
                         <>
-                          <div className="max-w-full rounded-[22px] rounded-br-[6px] border-0 bg-neutral-100 px-5 py-3 text-[14.5px] font-normal leading-[1.6] text-neutral-900 shadow-xs select-text break-words whitespace-pre-wrap">
+                          <div className="max-w-full rounded-[22px] rounded-br-[6px] border-0 bg-neutral-100 px-5 py-3.5 text-[16px] font-normal leading-[1.65] text-neutral-900 shadow-xs select-text break-words whitespace-pre-wrap">
                             {message.attachments && message.attachments.length > 0 && (
                               <div className="mb-2.5 flex flex-wrap gap-2.5">
                                 {message.attachments.map((file, index) => {
@@ -557,7 +511,6 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
             const isError = message.generationStatus === "error";
             return (
               <React.Fragment key={message.id}>
-                {showDateDivider && date && <ConversationDateDivider date={date} />}
                 <div
                   data-message-id={message.id}
                   className="group/assistant flex items-start w-full max-w-full"

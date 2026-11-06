@@ -1737,12 +1737,12 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             {/* Left: Brand Title + Conversation Breadcrumb */}
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="font-semibold text-[13px] tracking-tight text-neutral-950 shrink-0">
+                <span className="font-semibold text-[13.5px] tracking-tight text-neutral-950 shrink-0">
                   Sara
                 </span>
                 <span className="text-neutral-300 text-[12px] select-none">/</span>
                 <p
-                  className="truncate text-[12px] font-medium text-neutral-600 max-w-[160px] sm:max-w-[280px] md:max-w-[400px]"
+                  className="truncate text-[13px] font-medium text-neutral-700 max-w-[200px] sm:max-w-[340px] md:max-w-[500px] cursor-default"
                   title={
                     isTemporaryChat ? "Temporary chat" : activeConversation?.title || "New chat"
                   }
@@ -1769,18 +1769,21 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     : "Turn on temporary chat (history not saved)"
                 }
                 aria-label="Temporary chat"
-                className={`h-8 px-2 sm:px-2.5 rounded-lg flex items-center gap-1.5 text-[12px] font-medium transition-all duration-150 cursor-pointer border-0 ${
+                className={`h-7 px-2.5 rounded-full flex items-center gap-1.5 text-[12px] font-medium transition-all duration-150 cursor-pointer border ${
                   isTemporaryChat
-                    ? "bg-neutral-900 text-white hover:bg-neutral-800 shadow-xs"
-                    : "text-neutral-600 hover:text-neutral-950 hover:bg-neutral-100"
+                    ? "bg-neutral-900 text-white border-neutral-900 shadow-2xs"
+                    : "text-neutral-600 hover:text-neutral-950 hover:bg-neutral-100 border-neutral-200/80 bg-white"
                 }`}
               >
+                {isTemporaryChat && (
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                )}
                 <GhostIcon
-                  size={16}
-                  className={isTemporaryChat ? "text-white" : "text-neutral-600"}
+                  size={14}
+                  className={isTemporaryChat ? "text-white" : "text-neutral-500"}
                 />
-                <span className="hidden md:inline">
-                  {isTemporaryChat ? "Temporary On" : "Temporary"}
+                <span className="hidden sm:inline">
+                  {isTemporaryChat ? "Temporary on" : "Temporary"}
                 </span>
               </button>
             </div>
@@ -2019,7 +2022,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       {saveMessageWarning}
                     </p>
                   )}
-                  <div className="relative z-10 w-full shrink-0 animate-in fade-in duration-150 pb-6">
+                  <div className="relative z-10 w-full shrink-0 animate-in fade-in duration-150 pt-2 pb-5 sm:pb-6 bg-gradient-to-t from-white via-white/95 to-transparent">
                     <ChatInput
                       initialText={composerDraftPrompt}
                       initialTextNonce={composerDraftNonce}

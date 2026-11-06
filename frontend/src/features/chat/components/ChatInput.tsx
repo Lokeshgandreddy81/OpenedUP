@@ -669,7 +669,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             setIsFileDragActive(false);
             void handleFilesSelected(event.dataTransfer.files);
           }}
-          className={`relative flex flex-col gap-1 rounded-[24px] border border-neutral-200/90 bg-white px-4 pt-3 pb-2.5 shadow-[0_3px_16px_rgba(15,23,42,0.055)] transition-[border-color,box-shadow,background-color] duration-200 hover:border-neutral-300 focus-within:border-neutral-300 focus-within:shadow-[0_5px_24px_rgba(15,23,42,0.09)] ${
+          className={`relative flex flex-col gap-1 rounded-[24px] border border-neutral-200/90 bg-white px-4.5 pt-3.5 pb-2.5 shadow-[0_4px_20px_-2px_rgba(0,0,0,0.06),0_1px_2px_rgba(0,0,0,0.03)] transition-all duration-200 hover:border-neutral-300 focus-within:border-neutral-400 focus-within:ring-2 focus-within:ring-neutral-900/[0.04] focus-within:shadow-[0_8px_30px_rgba(0,0,0,0.08)] ${
             stableFrame ? "shadow-[0_2px_12px_rgba(15,23,42,0.045)]" : ""
           } ${isFileDragActive ? "bg-blue-50 ring-2 ring-blue-500/40 border-blue-400" : ""}`}
         >
@@ -815,7 +815,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             onKeyDown={handleKeyDown}
             placeholder={isDictating ? "Listening… speak now…" : placeholder}
             rows={1}
-            className="chat-composer-input w-full resize-none select-text bg-transparent px-1 py-1 text-base font-normal leading-6 tracking-normal text-neutral-900 text-left outline-none placeholder:font-normal placeholder:text-neutral-400 focus:placeholder:text-neutral-300 min-h-[32px] max-h-[200px]"
+            className="chat-composer-input w-full resize-none select-text bg-transparent px-1 py-1 text-[15px] font-normal leading-[1.6] tracking-normal text-neutral-900 text-left outline-none placeholder:font-normal placeholder:text-neutral-400 placeholder:text-[14.5px] focus:placeholder:text-neutral-300 min-h-[32px] max-h-[200px]"
           />
 
           {/* Bottom action row: Plus on left, Model selector + Stop/Send on right */}
@@ -854,12 +854,12 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   aria-label="Add context"
                   aria-expanded={isPlusMenuOpen}
                   disabled={visibleIsReadingFiles}
-                  className={`h-7 w-7 rounded-full transition-all duration-150 cursor-pointer flex items-center justify-center disabled:cursor-wait disabled:opacity-40 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                  className={`h-8 w-8 rounded-full transition-all duration-150 cursor-pointer flex items-center justify-center disabled:cursor-wait disabled:opacity-40 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
                     isPlusMenuOpen
                       ? "bg-neutral-100 text-neutral-900"
                       : landingMode
                         ? "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
-                        : "text-neutral-400 hover:text-neutral-700 hover:bg-neutral-200/60"
+                        : "text-neutral-500 hover:text-neutral-800 hover:bg-neutral-100"
                   }`}
                 >
                   <Plus size={16} strokeWidth={2} />
@@ -1389,16 +1389,16 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 aria-label={isDictating ? "Stop dictation" : "Dictate (Speech to text)"}
                 aria-pressed={isDictating}
                 onClick={toggleDictation}
-                className={`relative h-7 w-7 flex items-center justify-center rounded-full transition-all duration-150 cursor-pointer active:scale-95 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                className={`relative h-8 w-8 flex items-center justify-center rounded-full transition-all duration-150 cursor-pointer active:scale-95 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
                   isDictating
-                    ? "text-neutral-900 bg-neutral-200 shadow-xs"
+                    ? "text-red-600 bg-red-50 ring-2 ring-red-500/30"
                     : landingMode
                       ? "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
-                      : "text-neutral-400 hover:text-neutral-700 hover:bg-neutral-200/60"
+                      : "text-neutral-500 hover:text-neutral-800 hover:bg-neutral-100"
                 }`}
               >
                 {isDictating && (
-                  <span className="absolute inset-0 rounded-full bg-neutral-400 opacity-25 animate-ping pointer-events-none" />
+                  <span className="absolute inset-0 rounded-full bg-red-400 opacity-25 animate-ping pointer-events-none" />
                 )}
                 <Mic
                   size={15}
@@ -1414,7 +1414,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   onClick={() => onStopThinking?.()}
                   title="Stop generation"
                   aria-label="Stop generation"
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-neutral-900 text-white shadow-xs transition-all hover:bg-black active:scale-95 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-neutral-900 text-white shadow-xs transition-all hover:bg-black active:scale-95 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer"
                 >
                   <Square size={12} fill="currentColor" strokeWidth={0} />
                 </button>
@@ -1440,13 +1440,11 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                           : "Send message"
                   }
                   aria-label={visibleIsReadingFiles ? "Reading files…" : "Send message"}
-                  className={`group h-7 w-7 rounded-full flex items-center justify-center transition-all duration-150 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                  className={`group h-8 w-8 rounded-full flex items-center justify-center transition-all duration-150 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
                     (Boolean(visibleText.trim()) || visibleAttachments.length > 0) &&
                     !isImageCapabilityBlocked
-                      ? "bg-neutral-900 text-white shadow-sm hover:bg-black hover:scale-105 active:scale-95 cursor-pointer"
-                      : landingMode
-                        ? "bg-black/[0.04] text-neutral-400 cursor-not-allowed scale-100 shadow-none"
-                        : "bg-neutral-200/80 text-neutral-400 cursor-not-allowed scale-100 shadow-none"
+                      ? "bg-neutral-900 text-white shadow-2xs hover:bg-black hover:scale-105 active:scale-95 cursor-pointer"
+                      : "bg-neutral-100 text-neutral-400 border border-neutral-200/60 cursor-not-allowed scale-100 shadow-none"
                   }`}
                 >
                   {visibleIsReadingFiles ? (
