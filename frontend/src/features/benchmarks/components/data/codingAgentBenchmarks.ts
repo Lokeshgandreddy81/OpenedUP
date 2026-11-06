@@ -303,6 +303,38 @@ export const ALL_CODING_AGENT_MODELS: CodingAgentModelItem[] = [
     isDefault15: true,
   },
   {
+    id: "codex-gpt-6-cyber",
+    name: "GPT-6 Cyber (frontier)",
+    modelLines: ["GPT-6 Cyber", "(frontier)"],
+    agentName: "Codex",
+    creatorId: "openai",
+    creatorName: "OpenAI",
+    modelColor: "#1F1F1F",
+    agentColor: "#1F1F1F",
+    providerDisplay: "[OpenAI]",
+    indexScore: 61,
+    costUsd: 8.92,
+    costDisplay: "$8.92",
+    executionTimeMinutes: 26.8,
+    timeDisplay: "26.8m",
+    turnsPerTask: 24,
+    deepSweRate: 78.4,
+    terminalBenchRate: 83.2,
+    sweAtlasRate: 80.5,
+    inputTokens: 0.15,
+    cachedInputTokens: 4.2,
+    outputTokens: 0.12,
+    tokenPercentiles: { p5: 3.5, p25: 11.2, p50: 19.5, p75: 32.0, p95: 54.0 },
+    benchmarkTokens: { deepSwe: 28.5, terminalBench: 24.2, sweAtlas: 32.0 },
+    safetyRefusals: {
+      index: { blocked: 0.8, fallbackOpus48: 0, fallbackOpus5: 0 },
+      deepSwe: { blocked: 0, fallbackOpus48: 0, fallbackOpus5: 0 },
+      terminalBench: { blocked: 0, fallbackOpus48: 0, fallbackOpus5: 0 },
+      sweAtlas: { blocked: 1.2, fallbackOpus48: 0, fallbackOpus5: 0 },
+    },
+    isDefault15: true,
+  },
+  {
     id: "codex-gpt-6-astra",
     name: "GPT-6 Astra (max)",
     modelLines: ["GPT-6 Astra", "(max)"],
@@ -1126,6 +1158,7 @@ export const DEFAULT_CODING_AGENT_MODEL_IDS: string[] = ALL_CODING_AGENT_MODELS.
  * Resolves a coding agent benchmark item to its underlying AI foundation model
  */
 export function resolveCodingAgentToModelId(agentModelId: string): string {
+  if (agentModelId.includes("gpt-6-cyber")) return "gpt-6-cyber";
   if (agentModelId.includes("sonnet-5-5")) return "claude-sonnet-5-5-max-with-fallback";
   if (agentModelId.includes("opus-5-5")) return "claude-opus-5-5-max-with-fallback";
   if (agentModelId.includes("fable-5-1")) return "claude-fable-5-1-max-with-fallback";

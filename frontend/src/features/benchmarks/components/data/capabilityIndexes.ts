@@ -265,8 +265,14 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
     title: "Sara Analysis Engineering Index",
     evaluations:
       "Incorporates 6 evaluations: AA-Omniscience, Humanity's Last Exam, CritPt, GDPval-AA v2.1, AA-Briefcase v1.1, Terminal-Bench 4.0",
-    totalModels: 273,
+    totalModels: 274,
     models: [
+      {
+        name: "GPT-6 Cyber",
+        creator: "openai",
+        color: "#1f1f1f",
+        value: 64,
+      },
       {
         name: "Gemini 4 Carbon (high)",
         creator: "google",

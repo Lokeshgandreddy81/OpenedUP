@@ -10,7 +10,7 @@ const PLOT_BOTTOM = 355;
 const PLOT_WIDTH = PLOT_RIGHT - PLOT_LEFT;
 const PLOT_HEIGHT = PLOT_BOTTOM - PLOT_TOP;
 const T_MIN = new Date("2022-11-01T00:00:00Z").getTime();
-const T_MAX = new Date("2026-11-01T00:00:00Z").getTime();
+const T_MAX = new Date("2026-11-15T00:00:00Z").getTime();
 
 function getXCoordinate(dateStr: string): number {
   const t = new Date(dateStr + (dateStr.length === 10 ? "T00:00:00Z" : "")).getTime();
@@ -479,6 +479,16 @@ const TIMELINE_MODELS_DATA: TimelineModelPoint[] = [
     dateStr: "2026-09-29",
     displayDate: "September 29, 2026",
     score: 55,
+  },
+  {
+    id: "openai-gpt-6-cyber-15",
+    name: "GPT-6 Cyber",
+    creatorId: "openai",
+    creatorName: "OpenAI",
+    color: "#1f1f1f",
+    dateStr: "2026-11-06",
+    displayDate: "November 6, 2026",
+    score: 60,
   },
 
   // ── Google (#34A853) ──
@@ -1421,6 +1431,7 @@ const X_AXIS_TICKS = [
   { label: "Oct 25", date: "2025-10-01" },
   { label: "Mar 26", date: "2026-03-01" },
   { label: "Oct 26", date: "2026-10-01" },
+  { label: "Nov 26", date: "2026-11-06" },
 ];
 
 const Y_AXIS_TICKS = [60, 45, 30, 15, 0];

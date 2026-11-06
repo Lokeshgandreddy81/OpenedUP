@@ -12,6 +12,24 @@ export const IMAGE_MODELS_DATA: {
     metricLabel: "Higher is better",
     items: [
       {
+        name: "GPT Image 2.6\nSunburst (max)",
+        creator: "openai",
+        value: 1242,
+        label: "1242",
+        color: "#171717",
+        ciLower: 1228,
+        ciUpper: 1256,
+      },
+      {
+        name: "GPT Image\n2.6 Flare (max)",
+        creator: "openai",
+        value: 1228,
+        label: "1228",
+        color: "#171717",
+        ciLower: 1216,
+        ciUpper: 1240,
+      },
+      {
         name: "GPT Image 2.5\nSunburst (max)",
         creator: "openai",
         value: 1220,
@@ -175,6 +193,24 @@ export const IMAGE_MODELS_DATA: {
     accentColor: "#EAB308",
     metricLabel: "Higher is better",
     items: [
+      {
+        name: "GPT Image 2.6\nSunburst (max)",
+        creator: "openai",
+        value: 1242,
+        label: "1242",
+        color: "#171717",
+        ciLower: 1228,
+        ciUpper: 1256,
+      },
+      {
+        name: "GPT Image\n2.6 Flare (max)",
+        creator: "openai",
+        value: 1228,
+        label: "1228",
+        color: "#171717",
+        ciLower: 1216,
+        ciUpper: 1240,
+      },
       {
         name: "GPT Image 2.5\nSunburst (max)",
         creator: "openai",
