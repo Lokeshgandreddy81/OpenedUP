@@ -1733,18 +1733,19 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           className="relative flex h-full min-w-0 flex-1 flex-col justify-between overflow-hidden bg-white"
         >
           {/* Top Header Bar: Responsive Navigation, Brand, Temporary Chat Indicator & Profile */}
-          <header className="w-full flex items-center justify-between gap-3 px-4 sm:px-6 py-2.5 sm:py-3 z-30 shrink-0 relative bg-white/95 backdrop-blur-xs border-b border-neutral-200/80">
-            {/* Left: Conversation Title */}
+          <header className="w-full flex items-center justify-between gap-3 px-4 sm:px-6 py-3 z-30 shrink-0 relative bg-white border-b-0">
+            {/* Left: Conversation Title with subtle dropdown chevron */}
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex items-center gap-2 min-w-0">
+              <div className="flex items-center gap-1.5 min-w-0 group cursor-default">
                 <p
-                  className="truncate text-[13px] font-medium text-neutral-800 max-w-[240px] sm:max-w-[400px] md:max-w-[560px] cursor-default"
+                  className="truncate text-[14px] font-semibold text-neutral-800 max-w-[240px] sm:max-w-[400px] md:max-w-[560px]"
                   title={
                     isTemporaryChat ? "Temporary chat" : activeConversation?.title || "New chat"
                   }
                 >
                   {isTemporaryChat ? "Temporary chat" : activeConversation?.title || "New chat"}
                 </p>
+                <ChevronDown size={14} className="text-neutral-400 shrink-0" />
               </div>
             </div>
 
@@ -1985,7 +1986,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     thinkingProgress?.mode === "tasks" &&
                     !clarificationRequest && (
                       <div className="z-20 w-full shrink-0 px-5 pb-2 sm:px-8 lg:px-10">
-                        <div className="mx-auto w-full max-w-[56.25rem]">
+                        <div className="mx-auto w-full max-w-[48rem]">
                           <ThinkingProgressIndicator
                             progress={thinkingProgress}
                             elapsedSeconds={thinkingElapsedSeconds}
@@ -2039,6 +2040,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       onOpenProviders={handleOpenProvidersTab}
                       onOpenSkillsModal={() => setIsSkillsModalOpen(true)}
                     />
+                    <p className="text-center text-[11.5px] text-neutral-400 select-none pt-2 pb-0">
+                      Sara can make mistakes. Check important info.
+                    </p>
                   </div>
                 </div>
                 {diagramPreview && (

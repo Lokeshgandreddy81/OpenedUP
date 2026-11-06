@@ -165,7 +165,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
 
   if (!isOpen) {
     return (
-      <div className="hidden sm:flex h-full w-11 shrink-0 flex-col items-center gap-2 border-r border-neutral-200 bg-white py-3 select-none">
+      <div className="hidden sm:flex h-full w-14 shrink-0 flex-col items-center gap-2 border-r border-neutral-200/80 bg-white py-3 select-none">
         {/* Sidebar toggle — always visible, works in every feature */}
         <button
           type="button"
@@ -302,7 +302,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
     <aside
       ref={sidebarRef}
       aria-label="Chat history"
-      className="absolute inset-y-0 left-0 z-40 flex h-full w-[min(88vw,296px)] shrink-0 flex-col border-r border-neutral-200 bg-white py-3 select-none shadow-[12px_0_36px_-28px_rgba(0,0,0,0.12)] transition-all duration-150 sm:static sm:w-64 sm:shadow-none md:w-72"
+      className="absolute inset-y-0 left-0 z-40 flex h-full w-[min(88vw,260px)] shrink-0 flex-col border-r border-neutral-200/80 bg-white py-3 select-none shadow-[12px_0_36px_-28px_rgba(0,0,0,0.12)] transition-all duration-150 sm:static sm:w-[260px] sm:shadow-none md:w-[260px]"
     >
       {/* Top action row: Sara brand + Back navigation + Collapse sidebar */}
       <div className="flex items-center justify-between px-3 pb-3 mb-1 border-b border-neutral-200/80">
@@ -337,7 +337,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
         <button
           type="button"
           onClick={onOpenScheduledTasks}
-          className={`w-full flex items-center gap-2.5 px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg text-[13px] transition-colors cursor-pointer border-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
+          className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
             activeView === "scheduled"
               ? "bg-neutral-100 text-neutral-950 font-medium"
               : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-50 font-normal"
@@ -353,7 +353,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
             onSelectView?.("chat");
             onNewChat();
           }}
-          className="w-full flex items-center gap-2.5 px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg text-[13px] font-medium text-neutral-900 hover:text-neutral-950 hover:bg-neutral-100/70 transition-colors cursor-pointer border-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
+          className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[14px] leading-5 font-normal text-neutral-800 hover:text-neutral-950 hover:bg-neutral-100/70 transition-colors cursor-pointer border-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
         >
           <SquarePen size={16} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
           <span>New chat</span>
@@ -362,7 +362,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
         <button
           type="button"
           onClick={() => onSelectView?.("projects")}
-          className={`w-full flex items-center gap-2.5 px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg text-[13px] transition-colors cursor-pointer border-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
+          className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
             activeView === "projects"
               ? "bg-neutral-100 text-neutral-950 font-medium"
               : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-50 font-normal"
@@ -375,7 +375,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
         <button
           type="button"
           onClick={() => onSelectView?.("artifacts")}
-          className={`w-full flex items-center gap-2.5 px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg text-[13px] transition-colors cursor-pointer border-0 text-left ${
+          className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
             activeView === "artifacts"
               ? "bg-neutral-100 text-neutral-950 font-medium"
               : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-50 font-normal"
@@ -388,7 +388,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
         <button
           type="button"
           onClick={() => onSelectView?.("customize")}
-          className={`w-full flex items-center gap-2.5 px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg text-[13px] transition-colors cursor-pointer border-0 text-left ${
+          className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
             activeView === "customize"
               ? "bg-neutral-100 text-neutral-950 font-medium"
               : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-50 font-normal"
@@ -401,7 +401,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
         <button
           type="button"
           onClick={() => onSelectView?.("benchmarks")}
-          className={`w-full flex items-center gap-2.5 px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg text-[13px] transition-colors cursor-pointer border-0 text-left ${
+          className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
             activeView === "benchmarks"
               ? "bg-neutral-100 text-neutral-950 font-medium"
               : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-50 font-normal"
@@ -414,7 +414,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
         <button
           type="button"
           onClick={() => onSelectView?.("chapters")}
-          className={`w-full flex items-center gap-2.5 px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg text-[13px] transition-colors cursor-pointer border-0 text-left ${
+          className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
             activeView === "chapters"
               ? "bg-neutral-100 text-neutral-950 font-medium"
               : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-50 font-normal"
@@ -427,7 +427,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
         <button
           type="button"
           onClick={() => onSelectView?.("roadmaps")}
-          className={`w-full flex items-center gap-2.5 px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg text-[13px] transition-colors cursor-pointer border-0 text-left ${
+          className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
             activeView === "roadmaps"
               ? "bg-neutral-100 text-neutral-950 font-medium"
               : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-50 font-normal"
@@ -465,7 +465,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                     key={conv.id}
                     role="group"
                     aria-label={`Conversation: ${conv.title}`}
-                    className={`group relative flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[13px] transition-colors select-none ${
+                    className={`group relative flex items-center justify-between rounded-lg px-2.5 py-2 text-[14px] leading-5 transition-colors select-none ${
                       isActive
                         ? "bg-neutral-100 text-neutral-950 font-medium"
                         : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-50/90 font-normal"
