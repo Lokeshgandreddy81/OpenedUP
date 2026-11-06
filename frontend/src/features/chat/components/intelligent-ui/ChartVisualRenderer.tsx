@@ -1020,7 +1020,7 @@ export const ChartVisualRenderer: React.FC<ChartVisualRendererProps> = ({ data }
                 className="inline-flex items-center gap-2 text-xs font-medium text-neutral-600"
               >
                 <span
-                  className="h-2.5 w-2.5 rounded-full"
+                  className={`h-2.5 w-2.5 ${chartType === "bar" ? "rounded-xs" : "rounded-full"}`}
                   style={{ backgroundColor: colorFor(entry.color, index) }}
                 />
                 {entry.label}
