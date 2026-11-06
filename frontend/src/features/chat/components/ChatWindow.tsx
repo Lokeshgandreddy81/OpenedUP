@@ -1734,15 +1734,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         >
           {/* Top Header Bar: Responsive Navigation, Brand, Temporary Chat Indicator & Profile */}
           <header className="w-full flex items-center justify-between gap-3 px-4 sm:px-6 py-2.5 sm:py-3 z-30 shrink-0 relative bg-white/95 backdrop-blur-xs border-b border-neutral-200/80">
-            {/* Left: Brand Title + Conversation Breadcrumb */}
+            {/* Left: Conversation Title */}
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="font-semibold text-[13.5px] tracking-tight text-neutral-950 shrink-0">
-                  Sara
-                </span>
-                <span className="text-neutral-300 text-[12px] select-none">/</span>
                 <p
-                  className="truncate text-[13px] font-medium text-neutral-700 max-w-[200px] sm:max-w-[340px] md:max-w-[500px] cursor-default"
+                  className="truncate text-[13px] font-medium text-neutral-800 max-w-[240px] sm:max-w-[400px] md:max-w-[560px] cursor-default"
                   title={
                     isTemporaryChat ? "Temporary chat" : activeConversation?.title || "New chat"
                   }
