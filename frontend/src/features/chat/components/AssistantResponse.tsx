@@ -902,7 +902,7 @@ function parseTableAlignments(separator: string): Array<"left" | "center" | "rig
 
 function renderMarkdownSpan(span: string): React.ReactNode {
   const tokens = span.split(
-    /(`[^`]+`|\$\$[\s\S]+?\$\$|\$(?!\s)[^$\n]+?\$|\*\*[^*]+\*\*|\*[^*]+\*|~~[^~]+~~|\[[^\]]+\]\([^)]+\))/g
+    /(`[^`]+`|\$\$[\s\S]+?\$\$|\$(?!\s)[^$\n]+?\$|\*\*(?!\s)[^*\n]+?(?<!\s)\*\*|\*(?!\s)[^*\n]+?(?<!\s)\*|~~[^~]+~~|\[[^\]]+\]\([^)]+\))/g
   );
   return tokens.map((token, index) => {
     if (token.startsWith("$") && token.endsWith("$")) {

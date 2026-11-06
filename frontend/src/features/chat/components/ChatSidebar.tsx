@@ -302,7 +302,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
     <aside
       ref={sidebarRef}
       aria-label="Chat history"
-      className="absolute inset-y-0 left-0 z-40 flex h-full w-[min(84vw,280px)] shrink-0 flex-col border-r border-neutral-200 bg-white py-3 select-none shadow-[12px_0_36px_-28px_rgba(0,0,0,0.12)] transition-all duration-150 sm:static sm:w-56 sm:shadow-none md:w-60"
+      className="absolute inset-y-0 left-0 z-40 flex h-full w-[min(88vw,296px)] shrink-0 flex-col border-r border-neutral-200 bg-white py-3 select-none shadow-[12px_0_36px_-28px_rgba(0,0,0,0.12)] transition-all duration-150 sm:static sm:w-64 sm:shadow-none md:w-72"
     >
       {/* Top action row: Back navigation + Collapse sidebar */}
       <div className="flex items-center justify-between px-3 pb-3 mb-1 border-b border-neutral-200/80">
