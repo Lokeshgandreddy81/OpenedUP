@@ -21,39 +21,42 @@ mermaid.initialize({
     fontFamily:
       "ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
     fontSize: "13px",
-    primaryColor: "#f8fafc",
-    primaryTextColor: "#0f172a",
+    primaryColor: "#1e293b",
+    primaryTextColor: "#ffffff",
     primaryBorderColor: "transparent",
-    lineColor: "#64748b",
-    secondaryColor: "#f1f5f9",
-    tertiaryColor: "#ffffff",
+    lineColor: "#475569",
+    secondaryColor: "#0f172a",
+    tertiaryColor: "#18181b",
     mainBkg: "transparent",
     nodeBorder: "transparent",
-    nodeTextColor: "#0f172a",
+    nodeTextColor: "#ffffff",
     clusterBkg: "transparent",
-    clusterBorder: "#e2e8f0",
+    clusterBorder: "#cbd5e1",
     edgeLabelBackground: "#ffffff",
-    actorBkg: "#f8fafc",
+    actorBkg: "#1e293b",
     actorBorder: "transparent",
-    actorTextColor: "#0f172a",
-    signalColor: "#64748b",
+    actorTextColor: "#ffffff",
+    signalColor: "#475569",
     signalTextColor: "#0f172a",
   },
   themeCSS: `
     .background { fill: transparent !important; }
     .node rect, .node circle, .node ellipse, .node polygon, .node path {
-      rx: 8px !important;
-      ry: 8px !important;
+      rx: 6px !important;
+      ry: 6px !important;
       stroke: transparent !important;
       stroke-width: 0 !important;
-      filter: none !important;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.12)) !important;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
     }
-    .node .label {
+    .node .label, .node .label text, .node text {
       font-family: ui-sans-serif, system-ui, -apple-system, sans-serif !important;
       font-weight: 700 !important;
       font-size: 12px !important;
       line-height: 1.35 !important;
       text-align: center !important;
+      fill: #ffffff !important;
+      color: #ffffff !important;
     }
     .node foreignObject > div {
       box-sizing: border-box !important;
@@ -180,41 +183,41 @@ function classifyNode(id: string, label: string): { fill: string; stroke: string
   if (/course|program|curriculum/i.test(combined)) {
     return { fill: "#1D4ED8", stroke: "transparent", text: "#FFFFFF" };
   }
-  // 1. Client / Frontend / UI / User (Google Blue)
+  // 1. Client / Frontend / UI / User (Deep Cobalt Blue)
   if (
     /client|web|mobile|frontend|browser|user|ui|app\b|device|viewer/i.test(combined) &&
     !/service|backend|api|server|cluster/i.test(combined)
   ) {
     return { fill: "#1D4ED8", stroke: "transparent", text: "#FFFFFF" };
   }
-  // 2. Gateway / Edge / Ingress / Proxy (Slate Neutral)
+  // 2. Gateway / Edge / Ingress / Proxy (Deep Graphite Slate)
   if (/gateway|proxy|ingress|router|edge|nginx|loadbalancer|envoy|traefik/i.test(combined)) {
-    return { fill: "#475569", stroke: "transparent", text: "#FFFFFF" };
+    return { fill: "#1E293B", stroke: "transparent", text: "#FFFFFF" };
   }
-  // 3. Auth / Security / Identity / Permissions (Deep Purple / Violet)
+  // 3. Auth / Security / Identity / Permissions (Deep Violet Purple)
   if (/auth|identity|jwt|oauth|security|login|session|permission|iam|rbac/i.test(combined)) {
     return { fill: "#6D28D9", stroke: "transparent", text: "#FFFFFF" };
   }
-  // 4. In-Memory Cache (OpenAI Emerald Mint)
+  // 4. In-Memory Cache (Deep Emerald Mint)
   if (/cache|redis|memcache|in-memory|hazelcast/i.test(combined)) {
     return { fill: "#047857", stroke: "transparent", text: "#FFFFFF" };
   }
-  // 5. Database / Persistence / Storage (Warm Amber Gold)
+  // 5. Database / Persistence / Storage (Rich Terracotta Bronze)
   if (
     /db|database|postgres|mysql|mongo|sql|primary|replica|storage|sqlite|s3|blob/i.test(combined)
   ) {
     return { fill: "#B45309", stroke: "transparent", text: "#FFFFFF" };
   }
-  // 6. Queue / Streaming / Broker / Events (Warm Peach Orange)
+  // 6. Queue / Streaming / Broker / Events (Warm Burnt Coral)
   if (/queue|kafka|rabbit|sqs|event|pubsub|stream|broker|topic/i.test(combined)) {
     return { fill: "#C2410C", stroke: "transparent", text: "#FFFFFF" };
   }
-  // 7. Core Services / Backend / API / Microservice (Deep Indigo)
+  // 7. Core Services / Backend / API / Microservice (Deep Midnight Indigo)
   if (/service|backend|core|worker|engine|api|server|microservice|appservice/i.test(combined)) {
-    return { fill: "#1D4ED8", stroke: "transparent", text: "#FFFFFF" };
+    return { fill: "#1E3A8A", stroke: "transparent", text: "#FFFFFF" };
   }
-  // Default clean slate
-  return { fill: "#475569", stroke: "transparent", text: "#FFFFFF" };
+  // Default dark slate node
+  return { fill: "#1E293B", stroke: "transparent", text: "#FFFFFF" };
 }
 
 function beautifyMermaidChart(rawChart: string): string {
@@ -255,48 +258,45 @@ function beautifyMermaidChart(rawChart: string): string {
     }
 
     const cleanBody = filteredLines.join("\n");
-    // Extract nodes defined with shapes: [label], (label), [(label)], >label], [[label]], etc.
+    const reserved = new Set([
+      "subgraph",
+      "end",
+      "graph",
+      "flowchart",
+      "classdef",
+      "class",
+      "style",
+      "click",
+      "direction",
+      "tb",
+      "td",
+      "bt",
+      "lr",
+      "rl",
+    ]);
+
+    // Extract nodes defined with shapes: [label], (label), [(label)], >label], [[label]], {{label}}, {label}, [/label/], etc.
     const pattern =
-      /(?:^|[\s;>\-&|])([a-zA-Z][a-zA-Z0-9_]*)\s*(?:\[\[|\[\(|\(\[|\[|\(|\{|\(\(|>)\s*["']?([^\])}"'\n]+?)["']?\s*(?:\]\]|\)\]|\]\)|\]|\)|\}|\)\)|\])/g;
+      /(?:^|[\s;>\-&|])([a-zA-Z0-9_.-]+)\s*(?:\[\[|\[\(|\(\[|\[\/|\[\\|\[|\(|\{\{|\{|\(\(|>)\s*["']?([^\])}"'\n]+?)["']?\s*(?:\/\]|\\\]|\]\]|\)\]|\]\)|\]|\)|\}\}|\}|\)\)|\])/g;
     let match: RegExpExecArray | null;
     while ((match = pattern.exec(cleanBody)) !== null) {
       const id = match[1].trim();
       const label = match[2].trim();
-      const reserved = [
-        "subgraph",
-        "end",
-        "graph",
-        "flowchart",
-        "classdef",
-        "class",
-        "style",
-        "click",
-      ];
-      if (!reserved.includes(id.toLowerCase()) && !subgraphIds.has(id) && !nodes.has(id)) {
+      if (!reserved.has(id.toLowerCase()) && !subgraphIds.has(id) && !nodes.has(id)) {
         nodes.set(id, label);
       }
     }
 
     // Also extract bare nodes used in arrows: e.g. "Client --> APIGateway"
     const bareArrowPattern =
-      /(?:^|[\s;])([a-zA-Z][a-zA-Z0-9_]*)\s*(?:-->|---|==>|-\.->)\s*(?:\|[^|\n]*\|\s*)?([a-zA-Z][a-zA-Z0-9_]*)/g;
+      /(?:^|[\s;])([a-zA-Z0-9_.-]+)\s*(?:-->|---|==>|-\.->|<-->|--[ox]|[ox]--|<--|<==)\s*(?:\|[^|\n]*\|\s*|["'][^"'\n]*["']\s*)?([a-zA-Z0-9_.-]+)/g;
     while ((match = bareArrowPattern.exec(cleanBody)) !== null) {
       const id1 = match[1].trim();
       const id2 = match[2].trim();
-      const reserved = [
-        "subgraph",
-        "end",
-        "graph",
-        "flowchart",
-        "classdef",
-        "class",
-        "style",
-        "click",
-      ];
-      if (!reserved.includes(id1.toLowerCase()) && !subgraphIds.has(id1) && !nodes.has(id1)) {
+      if (!reserved.has(id1.toLowerCase()) && !subgraphIds.has(id1) && !nodes.has(id1)) {
         nodes.set(id1, id1);
       }
-      if (!reserved.includes(id2.toLowerCase()) && !subgraphIds.has(id2) && !nodes.has(id2)) {
+      if (!reserved.has(id2.toLowerCase()) && !subgraphIds.has(id2) && !nodes.has(id2)) {
         nodes.set(id2, id2);
       }
     }
@@ -623,7 +623,7 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
           Diagram open in the side preview.
         </p>
       ) : (
-        <div className="w-full min-w-0">
+        <div className="w-full min-w-0 transition-opacity duration-300 ease-out animate-in fade-in duration-200">
           <div className="w-full min-w-0" dangerouslySetInnerHTML={{ __html: svgHtml }} />
         </div>
       )}

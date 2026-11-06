@@ -564,7 +564,7 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
                     y={value >= 0 ? y : baseline}
                     width={width}
                     height={height}
-                    rx="4"
+                    rx="0"
                     fill={barColorFor(entry, seriesIndex, index)}
                     className="cursor-crosshair transition-[filter] duration-150 hover:brightness-110 focus-visible:outline-none"
                     tabIndex={0}
