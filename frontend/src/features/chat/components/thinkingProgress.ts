@@ -71,7 +71,7 @@ const SIMPLE_THINKING_LABELS = [
 ] as const;
 
 export const SIMPLE_THINKING_LABEL_COUNT = SIMPLE_THINKING_LABELS.length;
-export const SIMPLE_THINKING_LABEL_INTERVAL_SECONDS = 4;
+export const SIMPLE_THINKING_LABEL_INTERVAL_SECONDS = 1.5;
 
 /** Returns a stable per-reply permutation so simple status copy varies without implying task completion. */
 export function getSimpleThinkingLabel(elapsedSeconds: number, seed: number): string {
@@ -86,7 +86,7 @@ export function getSimpleThinkingLabel(elapsedSeconds: number, seed: number): st
     [labels[index], labels[swapIndex]] = [labels[swapIndex]!, labels[index]!];
   }
   const labelIndex = Math.floor(
-    Math.max(0, elapsedSeconds - 1) / SIMPLE_THINKING_LABEL_INTERVAL_SECONDS
+    Math.max(0, elapsedSeconds) / SIMPLE_THINKING_LABEL_INTERVAL_SECONDS
   );
   return labels[labelIndex % labels.length]!;
 }

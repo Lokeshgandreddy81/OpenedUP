@@ -442,11 +442,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     const updateElapsedTime = () => {
       const startedAt = generationStartedAtRef.current;
       if (startedAt !== null) {
-        setThinkingElapsedSeconds(Math.max(1, Math.ceil((Date.now() - startedAt) / 1000)));
+        setThinkingElapsedSeconds((Date.now() - startedAt) / 1000);
       }
     };
     updateElapsedTime();
-    const timer = window.setInterval(updateElapsedTime, 1000);
+    const timer = window.setInterval(updateElapsedTime, 250);
     return () => window.clearInterval(timer);
   }, [isThinking]);
 
