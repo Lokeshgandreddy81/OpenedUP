@@ -187,7 +187,14 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     useState<CustomizeCategory>(initialCustomizeCategory);
   const processedInitialViewRef = useRef<typeof initialView | null>(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(
-    () => window.matchMedia("(min-width: 640px)").matches
+    () =>
+      window.matchMedia("(min-width: 640px)").matches &&
+      !(
+        initialView === "scheduled" ||
+        initialView === "benchmarks" ||
+        initialView === "chapters" ||
+        initialView === "roadmaps"
+      )
   );
   const { isOpen: isWelcomeIntroOpen, closeIntro: handleCloseWelcomeIntro } =
     useFeatureIntroModal("welcome_screen");
@@ -250,7 +257,16 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       if (view === "benchmarks") {
         setBenchmarksNavKey((key) => key + 1);
       }
-      if (window.matchMedia("(max-width: 639px)").matches) setIsSidebarOpen(false);
+      const dualViews: ChatWorkspaceView[] = ["scheduled", "benchmarks", "chapters", "roadmaps"];
+      if (dualViews.includes(view)) {
+        setIsSidebarOpen(false);
+      } else if (dualViews.includes(activeView)) {
+        if (window.matchMedia("(min-width: 640px)").matches) {
+          setIsSidebarOpen(true);
+        }
+      } else if (window.matchMedia("(max-width: 639px)").matches) {
+        setIsSidebarOpen(false);
+      }
       if (view === "customize") {
         setCustomizeInitialCategory("Connectors");
       }
