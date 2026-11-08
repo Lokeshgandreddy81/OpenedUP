@@ -106,12 +106,10 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState<string>("");
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
-  const [railAccountMenuOpen, setRailAccountMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const menuRef = useRef<HTMLDivElement>(null);
   const accountMenuRef = useRef<HTMLDivElement>(null);
-  const accountRailMenuRef = useRef<HTMLDivElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   const { user, signOut } = useChatAuth();
   const accountLabel = user?.displayName || user?.email?.split("@")[0] || "Guest";
@@ -151,19 +149,15 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
   }, [menuOpenId]);
 
   useEffect(() => {
-    if (!accountMenuOpen && !railAccountMenuOpen) return;
+    if (!accountMenuOpen) return;
     const handleClickOutside = (event: MouseEvent) => {
       if (accountMenuRef.current && !accountMenuRef.current.contains(event.target as Node)) {
         setAccountMenuOpen(false);
-      }
-      if (accountRailMenuRef.current && !accountRailMenuRef.current.contains(event.target as Node)) {
-        setRailAccountMenuOpen(false);
       }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setAccountMenuOpen(false);
-        setRailAccountMenuOpen(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
@@ -172,7 +166,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [accountMenuOpen, railAccountMenuOpen]);
+  }, [accountMenuOpen]);
 
   const menuConv = conversations.find((c) => c.id === menuOpenId);
 
@@ -181,28 +175,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
       {/* ─── DUAL-FEATURE PRIMARY RAIL (56px) — Visible in non-chat features ─── */}
       {activeView !== "chat" && (
         <div className="hidden sm:flex h-full w-14 shrink-0 flex-col items-center gap-2 border-r border-neutral-200/80 bg-white py-3 select-none z-30">
-          {/* Sidebar toggle — always visible, works in every feature */}
-          <button
-            type="button"
-            onClick={onToggleOpen}
-            title={isOpen ? "Collapse sidebar" : "Open sidebar"}
-            aria-label={isOpen ? "Collapse sidebar" : "Open sidebar"}
-            className="w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
-          >
-            <PanelLeft size={16} strokeWidth={1.75} />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              onSelectView?.("chat");
-              onNewChat();
-            }}
-            title="New chat"
-            aria-label="New chat"
-            className="w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
-          >
-            <SquarePen size={16} strokeWidth={1.75} />
-          </button>
+          {/* Scheduled */}
           <button
             type="button"
             onClick={onOpenScheduledTasks}
@@ -216,145 +189,37 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
           >
             <Clock size={16} strokeWidth={1.75} />
           </button>
-        <button
-          type="button"
-          onClick={() => onSelectView?.("projects")}
-          title="Projects"
-          aria-label="Projects"
-          className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
-            activeView === "projects"
-              ? "bg-neutral-100 text-neutral-950 font-medium"
-              : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
-          }`}
-        >
-          <ProjectsIcon size={16} />
-        </button>
-        <button
-          type="button"
-          onClick={() => onSelectView?.("artifacts")}
-          title="Artifacts"
-          aria-label="Artifacts"
-          className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
-            activeView === "artifacts"
-              ? "bg-neutral-100 text-neutral-950 font-medium"
-              : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
-          }`}
-        >
-          <Shapes size={16} strokeWidth={1.75} />
-        </button>
-        <button
-          type="button"
-          onClick={() => onSelectView?.("customize")}
-          title="Customize"
-          aria-label="Customize"
-          className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
-            activeView === "customize"
-              ? "bg-neutral-100 text-neutral-950 font-medium"
-              : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
-          }`}
-        >
-          <Briefcase size={16} strokeWidth={1.75} />
-        </button>
-        <button
-          type="button"
-          onClick={() => onSelectView?.("benchmarks")}
-          title="Benchmarks"
-          aria-label="Benchmarks"
-          className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
-            activeView === "benchmarks"
-              ? "bg-neutral-100 text-neutral-950 font-medium"
-              : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
-          }`}
-        >
-          <BarChart3 size={16} strokeWidth={1.75} />
-        </button>
-        <button
-          type="button"
-          onClick={() => onSelectView?.("chapters")}
-          title="Chapters"
-          aria-label="Chapters"
-          className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
-            activeView === "chapters"
-              ? "bg-neutral-100 text-neutral-950 font-medium"
-              : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
-          }`}
-        >
-          <BookOpen size={16} strokeWidth={1.75} />
-        </button>
-        <button
-          type="button"
-          onClick={() => onSelectView?.("roadmaps")}
-          title="Roadmaps"
-          aria-label="Roadmaps"
-          className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
-            activeView === "roadmaps"
-              ? "bg-neutral-100 text-neutral-950 font-medium"
-              : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
-          }`}
-        >
-          <GitFork size={16} strokeWidth={1.75} />
-        </button>
 
-        {/* Bottom profile avatar in permanent rail */}
-        <div ref={accountRailMenuRef} className="mt-auto pt-2 relative">
+          {/* Benchmarks */}
           <button
             type="button"
-            onClick={() => setRailAccountMenuOpen((open) => !open)}
-            title={`${accountLabel} · Free plan`}
-            aria-label={`${accountLabel} (Free plan)`}
-            className="w-8 h-8 rounded-full bg-neutral-200 text-neutral-700 flex items-center justify-center text-[12px] font-medium hover:ring-2 hover:ring-neutral-300 transition-all cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
+            onClick={() => onSelectView?.("benchmarks")}
+            title="Benchmarks"
+            aria-label="Benchmarks"
+            className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
+              activeView === "benchmarks"
+                ? "bg-neutral-100 text-neutral-950 font-medium"
+                : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
+            }`}
           >
-            {accountInitial}
+            <BarChart3 size={16} strokeWidth={1.75} />
           </button>
-          {railAccountMenuOpen && (
-            <div
-              role="menu"
-              aria-label="Account menu"
-              className="absolute bottom-2 left-12 z-50 w-56 overflow-hidden rounded-xl border border-neutral-200 bg-white p-1.5 text-[12px] text-neutral-700 shadow-xl ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-100"
-            >
-              <div className="px-2.5 py-2 border-b border-neutral-100 mb-1">
-                <p className="truncate text-[13px] font-semibold text-neutral-900">{accountLabel}</p>
-                <p className="mt-0.5 text-[11px] text-neutral-500 truncate">{user?.email || "Free plan"}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  onSelectView?.("customize");
-                  setRailAccountMenuOpen(false);
-                }}
-                className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-neutral-100 transition-colors flex items-center gap-2 cursor-pointer border-0 text-neutral-700"
-              >
-                <Briefcase size={14} className="text-neutral-500" />
-                <span>Customize</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onSelectView?.("archived");
-                  setRailAccountMenuOpen(false);
-                }}
-                className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-neutral-100 transition-colors flex items-center gap-2 cursor-pointer border-0 text-neutral-700"
-              >
-                <Archive size={14} className="text-neutral-500" />
-                <span>Archived chats</span>
-              </button>
-              {user && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRailAccountMenuOpen(false);
-                    void signOut();
-                  }}
-                  className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-red-50 text-red-600 transition-colors flex items-center gap-2 cursor-pointer border-0 mt-1 pt-1 border-t border-neutral-100"
-                >
-                  <LogOut size={14} />
-                  <span>Log out</span>
-                </button>
-              )}
-            </div>
-          )}
+
+          {/* Roadmaps */}
+          <button
+            type="button"
+            onClick={() => onSelectView?.("roadmaps")}
+            title="Roadmaps"
+            aria-label="Roadmaps"
+            className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
+              activeView === "roadmaps"
+                ? "bg-neutral-100 text-neutral-950 font-medium"
+                : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
+            }`}
+          >
+            <GitFork size={16} strokeWidth={1.75} />
+          </button>
         </div>
-      </div>
       )}
 
       {/* ─── DEDICATED SARA SIDEBAR (260px) — Opens across all views ─── */}
@@ -439,19 +304,6 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
 
             <button
               type="button"
-              onClick={onOpenScheduledTasks}
-              className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
-                activeView === "scheduled"
-                  ? "bg-neutral-100 text-neutral-950 font-medium"
-                  : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100/70 font-normal"
-              }`}
-            >
-              <Clock size={16} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
-              <span className="truncate">Scheduled</span>
-            </button>
-
-            <button
-              type="button"
               onClick={() => onSelectView?.("projects")}
               className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
                 activeView === "projects"
@@ -478,19 +330,6 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
 
             <button
               type="button"
-              onClick={() => onSelectView?.("benchmarks")}
-              className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
-                activeView === "benchmarks"
-                  ? "bg-neutral-100 text-neutral-950 font-medium"
-                  : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100/70 font-normal"
-              }`}
-            >
-              <BarChart3 size={16} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
-              <span>Benchmarks</span>
-            </button>
-
-            <button
-              type="button"
               onClick={() => onSelectView?.("chapters")}
               className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
                 activeView === "chapters"
@@ -500,19 +339,6 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
             >
               <BookOpen size={16} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
               <span>Chapters</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onSelectView?.("roadmaps")}
-              className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
-                activeView === "roadmaps"
-                  ? "bg-neutral-100 text-neutral-950 font-medium"
-                  : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100/70 font-normal"
-              }`}
-            >
-              <GitFork size={16} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
-              <span>Roadmaps</span>
             </button>
 
             <button
@@ -756,6 +582,20 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
               <MessageSquareQuote size={15} strokeWidth={1.8} className="shrink-0 text-neutral-500" />
               <span className="flex-1">Feedback</span>
             </button>
+            {user && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setAccountMenuOpen(false);
+                  void signOut();
+                }}
+                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left font-medium text-red-600 transition-colors border-0 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 cursor-pointer mt-1 pt-1 border-t border-neutral-100"
+              >
+                <LogOut size={15} strokeWidth={1.8} className="shrink-0 text-red-500" />
+                <span className="flex-1">Log out</span>
+              </button>
+            )}
           </div>
         )}
       </div>
