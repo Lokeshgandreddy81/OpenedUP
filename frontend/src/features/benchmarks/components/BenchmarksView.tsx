@@ -284,7 +284,7 @@ export const BenchmarksView: React.FC<BenchmarksViewProps> = ({
       </header>
 
       {/* Mobile Responsive Pill Bar */}
-      <div className="flex h-12 lg:hidden items-center px-3 bg-white border-b border-transparent gap-2 overflow-x-auto no-scrollbar shrink-0">
+      <div className="flex h-12 md:hidden items-center px-3 bg-white border-b border-neutral-100 gap-2 overflow-x-auto no-scrollbar shrink-0">
         {categories.map((cat) => {
           const Icon = cat.icon;
           const isActive = activeTab === cat.id;
@@ -306,8 +306,76 @@ export const BenchmarksView: React.FC<BenchmarksViewProps> = ({
         })}
       </div>
 
-      {/* Main Viewport Content Area */}
-      <main className="flex-1 w-full overflow-y-auto no-scrollbar relative p-3 sm:p-4 md:p-8 flex flex-col gap-6 sm:gap-10 bg-white">
+      {/* Stage: Secondary Benchmarks Sidebar (Codex-style 240px) + Main Viewport */}
+      <div className="flex-1 min-h-0 flex flex-row overflow-hidden">
+        {/* Dedicated Secondary Sidebar for Benchmarks on Desktop */}
+        <aside
+          aria-label="Benchmarks navigation"
+          className="hidden md:flex flex-col w-60 shrink-0 border-r border-neutral-200/80 bg-neutral-50/50 h-full select-none"
+        >
+          {/* Header row: "Benchmarks" title + Model count */}
+          <div className="h-13 px-4 flex items-center justify-between border-b border-neutral-200/60 shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <BarChart3 size={16} strokeWidth={1.75} className="text-neutral-700 shrink-0" />
+              <h2 className="text-[13px] font-semibold text-neutral-900 tracking-tight truncate">
+                Benchmarks
+              </h2>
+            </div>
+            <span className="text-[11px] font-medium text-neutral-500 bg-neutral-200/60 px-2 py-0.5 rounded-full tabular-nums">
+              {BENCHMARK_MODELS.length}
+            </span>
+          </div>
+
+          {/* Navigation Items */}
+          <nav className="p-2 flex flex-col gap-0.5 overflow-y-auto no-scrollbar flex-1">
+            <div className="px-2.5 pt-2 pb-1 text-[10px] font-semibold tracking-wider text-neutral-400 uppercase">
+              Views
+            </div>
+            {categories.map((cat) => {
+              const Icon = cat.icon;
+              const isActive = activeTab === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setActiveTab(cat.id)}
+                  className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-[13px] leading-5 transition-colors cursor-pointer border-0 text-left ${
+                    isActive
+                      ? "bg-white text-neutral-950 font-semibold shadow-xs ring-1 ring-neutral-200/70"
+                      : "text-neutral-600 hover:text-neutral-950 hover:bg-neutral-100/70 font-normal"
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Icon
+                      size={15}
+                      className={isActive ? "text-neutral-950" : "text-neutral-500"}
+                    />
+                    <span className="truncate">{cat.label}</span>
+                  </div>
+                  {cat.badge && (
+                    <span
+                      className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full tabular-nums ${
+                        isActive
+                          ? "bg-neutral-100 text-neutral-900 font-semibold"
+                          : "bg-neutral-200/60 text-neutral-500"
+                      }`}
+                    >
+                      {cat.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Footer note */}
+          <div className="p-3 border-t border-neutral-200/60 shrink-0 text-[11px] text-neutral-400">
+            <span>Verified AI Benchmarks</span>
+          </div>
+        </aside>
+
+        {/* Main Viewport Content Area */}
+        <main className="flex-1 min-w-0 h-full overflow-y-auto no-scrollbar relative p-3 sm:p-4 md:p-8 flex flex-col gap-6 sm:gap-10 bg-white">
         {/* VIEW: BENCHMARKS (evaluation catalog with score charts) */}
         {activeTab === "benchmarks" && <BenchmarkCatalogView onSelectModel={handleSelectModel} />}
 
@@ -364,6 +432,7 @@ export const BenchmarksView: React.FC<BenchmarksViewProps> = ({
           </div>
         )}
       </main>
+      </div>
 
       {/* Model Detail Inspector Modal / Drawer */}
       <ModelDetailModal

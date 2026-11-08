@@ -105,8 +105,10 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState<string>("");
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [railAccountMenuOpen, setRailAccountMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const accountMenuRef = useRef<HTMLDivElement>(null);
+  const accountRailMenuRef = useRef<HTMLDivElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   const { user, signOut } = useChatAuth();
   const accountLabel = user?.displayName || user?.email?.split("@")[0] || "Guest";
@@ -146,14 +148,20 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
   }, [menuOpenId]);
 
   useEffect(() => {
-    if (!accountMenuOpen) return;
+    if (!accountMenuOpen && !railAccountMenuOpen) return;
     const handleClickOutside = (event: MouseEvent) => {
       if (accountMenuRef.current && !accountMenuRef.current.contains(event.target as Node)) {
         setAccountMenuOpen(false);
       }
+      if (accountRailMenuRef.current && !accountRailMenuRef.current.contains(event.target as Node)) {
+        setRailAccountMenuOpen(false);
+      }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setAccountMenuOpen(false);
+      if (event.key === "Escape") {
+        setAccountMenuOpen(false);
+        setRailAccountMenuOpen(false);
+      }
     };
     document.addEventListener("mousedown", handleClickOutside);
     document.addEventListener("keydown", handleKeyDown);
@@ -161,17 +169,20 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [accountMenuOpen]);
+  }, [accountMenuOpen, railAccountMenuOpen]);
 
-  if (!isOpen) {
-    return (
-      <div className="hidden sm:flex h-full w-14 shrink-0 flex-col items-center gap-2 border-r border-neutral-200/80 bg-white py-3 select-none">
+  const menuConv = conversations.find((c) => c.id === menuOpenId);
+
+  return (
+    <>
+      {/* ─── PERMANENT PRIMARY RAIL (56px) ─── */}
+      <div className="hidden sm:flex h-full w-14 shrink-0 flex-col items-center gap-2 border-r border-neutral-200/80 bg-white py-3 select-none z-30">
         {/* Sidebar toggle — always visible, works in every feature */}
         <button
           type="button"
           onClick={onToggleOpen}
-          title="Open sidebar"
-          aria-label="Open sidebar"
+          title={isOpen ? "Collapse sidebar" : "Open sidebar"}
+          aria-label={isOpen ? "Collapse sidebar" : "Open sidebar"}
           className="w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
         >
           <PanelLeft size={16} strokeWidth={1.75} />
@@ -184,7 +195,11 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
           }}
           title="New chat"
           aria-label="New chat"
-          className="w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
+          className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
+            activeView === "chat"
+              ? "bg-neutral-100 text-neutral-950 font-medium"
+              : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
+          }`}
         >
           <SquarePen size={16} strokeWidth={1.75} />
         </button>
@@ -280,30 +295,74 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
           <GitFork size={16} strokeWidth={1.75} />
         </button>
 
-        {/* Bottom profile avatar in collapsed rail */}
-        <div className="mt-auto pt-2">
+        {/* Bottom profile avatar in permanent rail */}
+        <div ref={accountRailMenuRef} className="mt-auto pt-2 relative">
           <button
             type="button"
-            onClick={onToggleOpen}
+            onClick={() => setRailAccountMenuOpen((open) => !open)}
             title={`${accountLabel} · Free plan`}
             aria-label={`${accountLabel} (Free plan)`}
             className="w-8 h-8 rounded-full bg-neutral-200 text-neutral-700 flex items-center justify-center text-[12px] font-medium hover:ring-2 hover:ring-neutral-300 transition-all cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
           >
             {accountInitial}
           </button>
+          {railAccountMenuOpen && (
+            <div
+              role="menu"
+              aria-label="Account menu"
+              className="absolute bottom-2 left-12 z-50 w-56 overflow-hidden rounded-xl border border-neutral-200 bg-white p-1.5 text-[12px] text-neutral-700 shadow-xl ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-100"
+            >
+              <div className="px-2.5 py-2 border-b border-neutral-100 mb-1">
+                <p className="truncate text-[13px] font-semibold text-neutral-900">{accountLabel}</p>
+                <p className="mt-0.5 text-[11px] text-neutral-500 truncate">{user?.email || "Free plan"}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectView?.("customize");
+                  setRailAccountMenuOpen(false);
+                }}
+                className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-neutral-100 transition-colors flex items-center gap-2 cursor-pointer border-0 text-neutral-700"
+              >
+                <Briefcase size={14} className="text-neutral-500" />
+                <span>Customize</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectView?.("archived");
+                  setRailAccountMenuOpen(false);
+                }}
+                className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-neutral-100 transition-colors flex items-center gap-2 cursor-pointer border-0 text-neutral-700"
+              >
+                <Archive size={14} className="text-neutral-500" />
+                <span>Archived chats</span>
+              </button>
+              {user && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRailAccountMenuOpen(false);
+                    void signOut();
+                  }}
+                  className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-red-50 text-red-600 transition-colors flex items-center gap-2 cursor-pointer border-0 mt-1 pt-1 border-t border-neutral-100"
+                >
+                  <LogOut size={14} />
+                  <span>Log out</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
-    );
-  }
 
-  const menuConv = conversations.find((c) => c.id === menuOpenId);
-
-  return (
-    <aside
-      ref={sidebarRef}
-      aria-label="Chat history"
-      className="absolute inset-y-0 left-0 z-40 flex h-full w-[min(88vw,260px)] shrink-0 flex-col border-r border-neutral-200/80 bg-white py-3 select-none shadow-[12px_0_36px_-28px_rgba(0,0,0,0.12)] transition-all duration-150 sm:static sm:w-[260px] sm:shadow-none md:w-[260px]"
-    >
+      {/* ─── DEDICATED CHAT SECONDARY SIDEBAR (260px) ─── */}
+      {Boolean(isOpen && (activeView === "chat" || !activeView)) && (
+        <aside
+          ref={sidebarRef}
+          aria-label="Chat history"
+          className="absolute inset-y-0 left-0 z-40 flex h-full w-[min(88vw,260px)] shrink-0 flex-col border-r border-neutral-200/80 bg-white py-3 select-none shadow-[12px_0_36px_-28px_rgba(0,0,0,0.12)] transition-all duration-150 sm:static sm:w-[260px] sm:shadow-none md:w-[260px]"
+        >
       {/* Top action row: Sara brand + Back navigation + Collapse sidebar */}
       <div className="flex items-center justify-between px-3 pb-3 mb-1 border-b border-neutral-200/80">
         <div className="flex items-center gap-2">
@@ -750,6 +809,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
         </div>
       )}
     </aside>
+    )}
+    </>
   );
 },
 (prev, next) => {
