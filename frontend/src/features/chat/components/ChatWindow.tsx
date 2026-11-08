@@ -6,7 +6,7 @@ import { ChatClarificationPanel } from "./ChatClarificationPanel";
 import { ThinkingProgressIndicator } from "./ThinkingProgressIndicator";
 import { DiagramPreviewContext, type DiagramPreview } from "./intelligent-ui/DiagramPreviewContext";
 import { DiagramPreviewTools } from "./intelligent-ui/DiagramPreviewTools";
-import { ChevronDown, Maximize2, Minimize2, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ChevronDown, Maximize2, Minimize2, PanelLeft, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
 import type { CustomizeCategory } from "../../customize";
 import {
   ChatWorkspaceScreens,
@@ -1750,8 +1750,19 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         >
           {/* Top Header Bar: Responsive Navigation, Brand, Temporary Chat Indicator & Profile */}
           <header className="w-full flex items-center justify-between gap-3 px-4 sm:px-6 py-3 z-30 shrink-0 relative bg-white border-b-0">
-            {/* Left: Conversation Title with subtle dropdown chevron */}
-            <div className="flex items-center gap-2.5 min-w-0">
+            {/* Left: Sidebar toggle (when sidebar closed) + Conversation Title with subtle dropdown chevron */}
+            <div className="flex items-center gap-2 min-w-0">
+              {!isSidebarOpen && (
+                <button
+                  type="button"
+                  onClick={() => setIsSidebarOpen(true)}
+                  title="Open sidebar"
+                  aria-label="Open sidebar"
+                  className="w-8 h-8 rounded-md flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0 shrink-0"
+                >
+                  <PanelLeft size={16} strokeWidth={1.75} />
+                </button>
+              )}
               <div className="flex items-center gap-1.5 min-w-0 group cursor-default">
                 <p
                   className="truncate text-[14px] font-semibold text-neutral-800 max-w-[240px] sm:max-w-[400px] md:max-w-[560px]"

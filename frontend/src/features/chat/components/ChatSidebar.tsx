@@ -17,6 +17,7 @@ import {
   Archive,
   MessageSquareQuote,
   LogOut,
+  Search,
 } from "lucide-react";
 import type { ChatConversation } from "./chatTypes";
 import { useChatAuth } from "../../../app/auth/useChatAuth";
@@ -106,6 +107,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
   const [editingTitle, setEditingTitle] = useState<string>("");
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [railAccountMenuOpen, setRailAccountMenuOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const menuRef = useRef<HTMLDivElement>(null);
   const accountMenuRef = useRef<HTMLDivElement>(null);
   const accountRailMenuRef = useRef<HTMLDivElement>(null);
@@ -175,47 +178,44 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
 
   return (
     <>
-      {/* ─── PERMANENT PRIMARY RAIL (56px) ─── */}
-      <div className="hidden sm:flex h-full w-14 shrink-0 flex-col items-center gap-2 border-r border-neutral-200/80 bg-white py-3 select-none z-30">
-        {/* Sidebar toggle — always visible, works in every feature */}
-        <button
-          type="button"
-          onClick={onToggleOpen}
-          title={isOpen ? "Collapse sidebar" : "Open sidebar"}
-          aria-label={isOpen ? "Collapse sidebar" : "Open sidebar"}
-          className="w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
-        >
-          <PanelLeft size={16} strokeWidth={1.75} />
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            onSelectView?.("chat");
-            onNewChat();
-          }}
-          title="New chat"
-          aria-label="New chat"
-          className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
-            activeView === "chat"
-              ? "bg-neutral-100 text-neutral-950 font-medium"
-              : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
-          }`}
-        >
-          <SquarePen size={16} strokeWidth={1.75} />
-        </button>
-        <button
-          type="button"
-          onClick={onOpenScheduledTasks}
-          title="Scheduled tasks"
-          aria-label="Scheduled tasks"
-          className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
-            activeView === "scheduled"
-              ? "bg-neutral-100 text-neutral-950 font-medium"
-              : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
-          }`}
-        >
-          <Clock size={16} strokeWidth={1.75} />
-        </button>
+      {/* ─── DUAL-FEATURE PRIMARY RAIL (56px) — Visible in non-chat features ─── */}
+      {activeView !== "chat" && (
+        <div className="hidden sm:flex h-full w-14 shrink-0 flex-col items-center gap-2 border-r border-neutral-200/80 bg-white py-3 select-none z-30">
+          {/* Sidebar toggle — always visible, works in every feature */}
+          <button
+            type="button"
+            onClick={onToggleOpen}
+            title={isOpen ? "Collapse sidebar" : "Open sidebar"}
+            aria-label={isOpen ? "Collapse sidebar" : "Open sidebar"}
+            className="w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
+          >
+            <PanelLeft size={16} strokeWidth={1.75} />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onSelectView?.("chat");
+              onNewChat();
+            }}
+            title="New chat"
+            aria-label="New chat"
+            className="w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
+          >
+            <SquarePen size={16} strokeWidth={1.75} />
+          </button>
+          <button
+            type="button"
+            onClick={onOpenScheduledTasks}
+            title="Scheduled tasks"
+            aria-label="Scheduled tasks"
+            className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
+              activeView === "scheduled"
+                ? "bg-neutral-100 text-neutral-950 font-medium"
+                : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
+            }`}
+          >
+            <Clock size={16} strokeWidth={1.75} />
+          </button>
         <button
           type="button"
           onClick={() => onSelectView?.("projects")}
@@ -355,6 +355,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
           )}
         </div>
       </div>
+      )}
 
       {/* ─── DEDICATED CHAT SECONDARY SIDEBAR (260px) ─── */}
       {Boolean(isOpen && (activeView === "chat" || !activeView)) && (
@@ -363,158 +364,194 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
           aria-label="Chat history"
           className="absolute inset-y-0 left-0 z-40 flex h-full w-[min(88vw,260px)] shrink-0 flex-col border-r border-neutral-200/80 bg-white py-3 select-none shadow-[12px_0_36px_-28px_rgba(0,0,0,0.12)] transition-all duration-150 sm:static sm:w-[260px] sm:shadow-none md:w-[260px]"
         >
-      {/* Top action row: Sara brand + Back navigation + Collapse sidebar */}
-      <div className="flex items-center justify-between px-3 pb-3 mb-1 border-b border-neutral-200/80">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onBack}
-            title="Go back"
-            aria-label="Go back"
-            className="flex items-center justify-center w-7 h-7 text-neutral-600 hover:text-neutral-950 rounded-md hover:bg-neutral-100 transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
-          >
-            <ArrowLeft size={16} strokeWidth={1.75} />
-          </button>
-          <span className="font-semibold text-[15px] tracking-tight text-neutral-950 select-none">
-            Sara
-          </span>
-        </div>
+          {/* Top action row: Sara brand + Search + Collapse sidebar matching screenshot */}
+          <div className="flex items-center justify-between px-3.5 pb-2.5 mb-1">
+            <span className="font-semibold text-[16px] tracking-tight text-neutral-900 select-none">
+              Sara
+            </span>
 
-        <button
-          type="button"
-          onClick={onToggleOpen}
-          title="Collapse sidebar"
-          aria-label="Collapse sidebar"
-          className="w-7 h-7 rounded-md flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
-        >
-          <PanelLeft size={16} strokeWidth={1.75} />
-        </button>
-      </div>
-
-      {/* Navigation action list: Scheduled chats, New chat, Projects, Artifacts, Customize */}
-      <div className="px-2 mb-3 flex flex-col gap-0.5">
-        <button
-          type="button"
-          onClick={onOpenScheduledTasks}
-          className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
-            activeView === "scheduled"
-              ? "bg-neutral-100 text-neutral-950 font-medium"
-              : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-50 font-normal"
-          }`}
-        >
-          <Clock size={16} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
-          <span className="truncate">Scheduled tasks</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            onSelectView?.("chat");
-            onNewChat();
-          }}
-          className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[14px] leading-5 font-normal text-neutral-800 hover:text-neutral-950 hover:bg-neutral-100/70 transition-colors cursor-pointer border-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
-        >
-          <SquarePen size={16} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
-          <span>New chat</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onSelectView?.("projects")}
-          className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
-            activeView === "projects"
-              ? "bg-neutral-100 text-neutral-950 font-medium"
-              : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-50 font-normal"
-          }`}
-        >
-          <ProjectsIcon size={16} className="text-neutral-600 shrink-0" />
-          <span>Projects</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onSelectView?.("artifacts")}
-          className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
-            activeView === "artifacts"
-              ? "bg-neutral-100 text-neutral-950 font-medium"
-              : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-50 font-normal"
-          }`}
-        >
-          <Shapes size={16} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
-          <span>Artifacts</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onSelectView?.("customize")}
-          className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
-            activeView === "customize"
-              ? "bg-neutral-100 text-neutral-950 font-medium"
-              : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-50 font-normal"
-          }`}
-        >
-          <Briefcase size={16} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
-          <span>Customize</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onSelectView?.("benchmarks")}
-          className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
-            activeView === "benchmarks"
-              ? "bg-neutral-100 text-neutral-950 font-medium"
-              : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-50 font-normal"
-          }`}
-        >
-          <BarChart3 size={16} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
-          <span>Benchmarks</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onSelectView?.("chapters")}
-          className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
-            activeView === "chapters"
-              ? "bg-neutral-100 text-neutral-950 font-medium"
-              : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-50 font-normal"
-          }`}
-        >
-          <BookOpen size={16} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
-          <span>Chapters</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onSelectView?.("roadmaps")}
-          className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
-            activeView === "roadmaps"
-              ? "bg-neutral-100 text-neutral-950 font-medium"
-              : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-50 font-normal"
-          }`}
-        >
-          <GitFork size={16} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
-          <span>Roadmaps</span>
-        </button>
-      </div>
-
-      {/* Recents section */}
-      <div className="mt-1 flex-1 min-h-0 flex flex-col overflow-y-auto border-t border-neutral-200/80 px-2 pt-2 pb-3 no-native-scrollbar no-scrollbar">
-        <div className="px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-400 select-none">
-          Recents
-        </div>
-
-        <div className="flex flex-col gap-0.5 mt-0.5">
-          {conversations.filter((c) => !c.isArchived).length === 0 ? (
-            <div className="px-2.5 py-4 text-[12px] text-neutral-500 font-medium select-none">
-              No recent chats
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsSearchOpen((prev) => !prev);
+                  if (isSearchOpen) setSearchQuery("");
+                }}
+                title="Search chats"
+                aria-label="Search chats"
+                className={`w-7 h-7 rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 ${
+                  isSearchOpen ? "bg-neutral-100 text-neutral-900" : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
+                }`}
+              >
+                <Search size={16} strokeWidth={1.75} />
+              </button>
+              <button
+                type="button"
+                onClick={onToggleOpen}
+                title="Collapse sidebar"
+                aria-label="Collapse sidebar"
+                className="w-7 h-7 rounded-md flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0"
+              >
+                <PanelLeft size={16} strokeWidth={1.75} />
+              </button>
             </div>
-          ) : (
-            [...conversations.filter((c) => !c.isArchived)]
-              .sort((a, b) => {
-                if (a.isPinned && !b.isPinned) return -1;
-                if (!a.isPinned && b.isPinned) return 1;
-                return 0;
-              })
+          </div>
+
+          {/* Search input when open */}
+          {isSearchOpen && (
+            <div className="px-2.5 mb-2">
+              <div className="flex items-center gap-2 bg-neutral-100/90 rounded-lg px-2.5 py-1.5 ring-1 ring-neutral-200/60">
+                <Search size={14} className="text-neutral-400 shrink-0" />
+                <input
+                  type="text"
+                  autoFocus
+                  placeholder="Search chats..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full bg-transparent text-[13px] text-neutral-900 placeholder:text-neutral-400 outline-none border-0 p-0"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    className="text-neutral-400 hover:text-neutral-600 text-[11px] cursor-pointer border-0 bg-transparent"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Navigation action list matching ChatGPT sidebar */}
+          <div className="px-2 mb-2 flex flex-col gap-0.5">
+            <button
+              type="button"
+              onClick={() => {
+                onSelectView?.("chat");
+                onNewChat();
+              }}
+              className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[14px] leading-5 font-normal text-neutral-800 hover:text-neutral-950 hover:bg-neutral-100/70 transition-colors cursor-pointer border-0 text-left"
+            >
+              <SquarePen size={16} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
+              <span>New chat</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenScheduledTasks}
+              className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
+                activeView === "scheduled"
+                  ? "bg-neutral-100 text-neutral-950 font-medium"
+                  : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100/70 font-normal"
+              }`}
+            >
+              <Clock size={16} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
+              <span className="truncate">Scheduled</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onSelectView?.("projects")}
+              className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
+                activeView === "projects"
+                  ? "bg-neutral-100 text-neutral-950 font-medium"
+                  : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100/70 font-normal"
+              }`}
+            >
+              <ProjectsIcon size={16} className="text-neutral-600 shrink-0" />
+              <span>Projects</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onSelectView?.("artifacts")}
+              className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
+                activeView === "artifacts"
+                  ? "bg-neutral-100 text-neutral-950 font-medium"
+                  : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100/70 font-normal"
+              }`}
+            >
+              <Shapes size={16} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
+              <span>Artifacts</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onSelectView?.("benchmarks")}
+              className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
+                activeView === "benchmarks"
+                  ? "bg-neutral-100 text-neutral-950 font-medium"
+                  : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100/70 font-normal"
+              }`}
+            >
+              <BarChart3 size={16} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
+              <span>Benchmarks</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onSelectView?.("chapters")}
+              className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
+                activeView === "chapters"
+                  ? "bg-neutral-100 text-neutral-950 font-medium"
+                  : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100/70 font-normal"
+              }`}
+            >
+              <BookOpen size={16} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
+              <span>Chapters</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onSelectView?.("roadmaps")}
+              className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
+                activeView === "roadmaps"
+                  ? "bg-neutral-100 text-neutral-950 font-medium"
+                  : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100/70 font-normal"
+              }`}
+            >
+              <GitFork size={16} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
+              <span>Roadmaps</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onSelectView?.("customize")}
+              className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
+                activeView === "customize"
+                  ? "bg-neutral-100 text-neutral-950 font-medium"
+                  : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100/70 font-normal"
+              }`}
+            >
+              <Briefcase size={16} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
+              <span>Customize</span>
+            </button>
+          </div>
+
+          {/* Recents section */}
+          <div className="mt-1 flex-1 min-h-0 flex flex-col overflow-y-auto px-2 pt-2 pb-3 no-native-scrollbar no-scrollbar">
+            <div className="px-2.5 pt-2 pb-1 text-[11px] font-medium text-neutral-400 uppercase tracking-wider select-none">
+              Recents
+            </div>
+
+            <div className="flex flex-col gap-0.5 mt-0.5">
+              {conversations.filter((c) => !c.isArchived).length === 0 ? (
+                <div className="px-2.5 py-4 text-[12px] text-neutral-400 font-normal select-none">
+                  No recent chats
+                </div>
+              ) : (
+                conversations
+                  .filter((c) => {
+                    if (c.isArchived) return false;
+                    if (!searchQuery.trim()) return true;
+                    return c.title.toLowerCase().includes(searchQuery.toLowerCase());
+                  })
+                  .sort((a, b) => {
+                    if (a.isPinned && !b.isPinned) return -1;
+                    if (!a.isPinned && b.isPinned) return 1;
+                    return 0;
+                  })
               .map((conv) => {
                 const isActive = conv.id === activeConversationId;
                 const isMenuOpen = menuOpenId === conv.id;
@@ -656,41 +693,36 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
       </div>
 
       {/* Account identity */}
+      {/* Account identity matching screenshot */}
       <div
         ref={accountMenuRef}
-        className="relative mt-auto min-w-0 border-t border-neutral-200/80 px-2 pt-2 pb-1 select-none"
+        className="relative mt-auto min-w-0 border-t border-neutral-200/80 px-3 py-2.5 select-none"
       >
-        <div className="flex min-w-0 items-center gap-1">
+        <div className="flex min-w-0 items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => setAccountMenuOpen((open) => !open)}
             aria-haspopup="menu"
             aria-expanded={accountMenuOpen}
             aria-label={`Account menu for ${accountLabel}`}
-            className={`flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 py-1.5 text-left transition-colors border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
-              activeView === "archived" || activeView === "feedback" ? "bg-neutral-100/80" : "hover:bg-neutral-100/80"
-            }`}
+            className="flex min-w-0 flex-1 items-center gap-2.5 text-left transition-colors border-0 cursor-pointer rounded-lg hover:bg-neutral-100/80 p-1 -m-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
           >
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-neutral-200 text-[11px] font-semibold text-neutral-800">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#E03E3E] text-[12px] font-bold text-white tracking-wide">
               {accountInitial}
             </span>
-            <span className="flex min-w-0 items-center gap-1.5 text-[13px]">
-              <span className="truncate font-bold text-neutral-950">{accountLabel}</span>
-              <span className="text-neutral-400 font-medium">·</span>
-              <span className="shrink-0 text-neutral-600 font-medium">Free</span>
-            </span>
+            <div className="flex min-w-0 flex-col leading-tight">
+              <span className="truncate text-[13px] font-semibold text-neutral-950">{accountLabel}</span>
+              <span className="text-[11px] text-neutral-500 font-normal">Free</span>
+            </div>
           </button>
-          {user && (
-            <button
-              type="button"
-              onClick={() => void signOut()}
-              title="Sign out"
-              aria-label="Sign out"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-900 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-            >
-              <LogOut size={15} />
-            </button>
-          )}
+
+          <button
+            type="button"
+            onClick={() => onSelectView?.("customize")}
+            className="shrink-0 px-2.5 py-1 rounded-md border border-neutral-200 text-[11px] font-semibold text-neutral-700 hover:bg-neutral-100 transition-colors cursor-pointer bg-transparent"
+          >
+            Upgrade
+          </button>
         </div>
         {accountMenuOpen && (
           <div
