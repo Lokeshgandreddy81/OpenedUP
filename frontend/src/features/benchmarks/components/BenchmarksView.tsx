@@ -208,7 +208,7 @@ export const BenchmarksView: React.FC<BenchmarksViewProps> = ({
             </button>
           </div>
         ) : (
-          <div className="w-6 shrink-0" />
+          <div className="w-10 shrink-0" />
         )}
 
         {/* Center: Main Navigation Tabs (Desktop) */}

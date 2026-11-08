@@ -821,7 +821,7 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
         className={`${selectedTaskId || mobileShowTemplates ? "hidden md:flex" : "flex"} w-full md:w-60 shrink-0 border-r border-neutral-200/60 bg-neutral-50/50 flex-col h-full select-none`}
       >
         {/* Header row: "Scheduled Tasks" title + Count + Search icon */}
-        <div className="h-13 px-3 flex items-center justify-between border-b-0 shrink-0">
+        <div className={`h-13 px-3 ${isEmbedded ? "pl-11" : ""} flex items-center justify-between border-b-0 shrink-0`}>
           <div className="flex items-center gap-1.5 min-w-0">
             {openedFromChat && !isEmbedded && (
               <button

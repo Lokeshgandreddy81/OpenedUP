@@ -1749,7 +1749,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           onClick={() => setIsSidebarOpen(true)}
           title="Open sidebar"
           aria-label="Open sidebar"
-          className="fixed top-3 left-3 sm:left-16 z-30 w-8 h-8 rounded-md bg-white/90 backdrop-blur shadow-xs border border-neutral-200/80 flex items-center justify-center text-neutral-600 hover:text-neutral-900 transition-colors cursor-pointer"
+          className="fixed top-2.5 left-3 sm:left-[64px] z-30 w-8 h-8 rounded-md flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0 bg-transparent shadow-none outline-none"
         >
           <PanelLeft size={16} strokeWidth={1.75} />
         </button>
