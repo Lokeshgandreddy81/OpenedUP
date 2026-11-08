@@ -172,55 +172,53 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
 
   return (
     <>
-      {/* ─── DUAL-FEATURE PRIMARY RAIL (56px) — Visible in non-chat features ─── */}
-      {activeView !== "chat" && (
-        <div className="hidden sm:flex h-full w-14 shrink-0 flex-col items-center gap-2 border-r border-neutral-200/80 bg-white py-3 select-none z-30">
-          {/* Scheduled */}
-          <button
-            type="button"
-            onClick={onOpenScheduledTasks}
-            title="Scheduled tasks"
-            aria-label="Scheduled tasks"
-            className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
-              activeView === "scheduled"
-                ? "bg-neutral-100 text-neutral-950 font-medium"
-                : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
-            }`}
-          >
-            <Clock size={16} strokeWidth={1.75} />
-          </button>
+      {/* ─── PERMANENT PRIMARY RAIL (56px) — Always visible on desktop across all views ─── */}
+      <div className="hidden sm:flex h-full w-14 shrink-0 flex-col items-center gap-2 border-r border-neutral-200/80 bg-white py-3 select-none z-30">
+        {/* Scheduled */}
+        <button
+          type="button"
+          onClick={onOpenScheduledTasks}
+          title="Scheduled tasks"
+          aria-label="Scheduled tasks"
+          className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
+            activeView === "scheduled"
+              ? "bg-neutral-100 text-neutral-950 font-medium"
+              : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
+          }`}
+        >
+          <Clock size={16} strokeWidth={1.75} />
+        </button>
 
-          {/* Benchmarks */}
-          <button
-            type="button"
-            onClick={() => onSelectView?.("benchmarks")}
-            title="Benchmarks"
-            aria-label="Benchmarks"
-            className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
-              activeView === "benchmarks"
-                ? "bg-neutral-100 text-neutral-950 font-medium"
-                : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
-            }`}
-          >
-            <BarChart3 size={16} strokeWidth={1.75} />
-          </button>
+        {/* Benchmarks */}
+        <button
+          type="button"
+          onClick={() => onSelectView?.("benchmarks")}
+          title="Benchmarks"
+          aria-label="Benchmarks"
+          className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
+            activeView === "benchmarks"
+              ? "bg-neutral-100 text-neutral-950 font-medium"
+              : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
+          }`}
+        >
+          <BarChart3 size={16} strokeWidth={1.75} />
+        </button>
 
-          {/* Roadmaps */}
-          <button
-            type="button"
-            onClick={() => onSelectView?.("roadmaps")}
-            title="Roadmaps"
-            aria-label="Roadmaps"
-            className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
-              activeView === "roadmaps"
-                ? "bg-neutral-100 text-neutral-950 font-medium"
-                : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
-            }`}
-          >
-            <GitFork size={16} strokeWidth={1.75} />
-          </button>
-        </div>
-      )}
+        {/* Roadmaps */}
+        <button
+          type="button"
+          onClick={() => onSelectView?.("roadmaps")}
+          title="Roadmaps"
+          aria-label="Roadmaps"
+          className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
+            activeView === "roadmaps"
+              ? "bg-neutral-100 text-neutral-950 font-medium"
+              : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
+          }`}
+        >
+          <GitFork size={16} strokeWidth={1.75} />
+        </button>
+      </div>
 
       {/* ─── DEDICATED SARA SIDEBAR (260px) — Opens across all views ─── */}
       {isOpen && (
