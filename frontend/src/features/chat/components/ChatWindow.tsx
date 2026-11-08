@@ -1743,6 +1743,18 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         />
       )}
 
+      {!isSidebarOpen && activeView !== "chat" && (
+        <button
+          type="button"
+          onClick={() => setIsSidebarOpen(true)}
+          title="Open sidebar"
+          aria-label="Open sidebar"
+          className="fixed top-3 left-3 z-30 sm:hidden w-8 h-8 rounded-md bg-white/90 backdrop-blur shadow-xs border border-neutral-200/80 flex items-center justify-center text-neutral-600 hover:text-neutral-900 transition-colors cursor-pointer"
+        >
+          <PanelLeft size={16} strokeWidth={1.75} />
+        </button>
+      )}
+
       {activeView === "chat" ? (
         <main
           aria-label="Chat canvas"

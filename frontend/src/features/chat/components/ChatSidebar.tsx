@@ -357,12 +357,12 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
       </div>
       )}
 
-      {/* ─── DEDICATED CHAT SECONDARY SIDEBAR (260px) ─── */}
-      {Boolean(isOpen && (activeView === "chat" || !activeView)) && (
+      {/* ─── DEDICATED SARA SIDEBAR (260px) — Opens across all views ─── */}
+      {isOpen && (
         <aside
           ref={sidebarRef}
           aria-label="Chat history"
-          className="absolute inset-y-0 left-0 z-40 flex h-full w-[min(88vw,260px)] shrink-0 flex-col border-r border-neutral-200/80 bg-white py-3 select-none shadow-[12px_0_36px_-28px_rgba(0,0,0,0.12)] transition-all duration-150 sm:static sm:w-[260px] sm:shadow-none md:w-[260px]"
+          className="absolute inset-y-0 left-0 z-40 flex h-full w-[260px] min-w-[260px] max-w-[260px] shrink-0 flex-col border-r border-neutral-200/80 bg-white py-3 select-none shadow-[12px_0_36px_-28px_rgba(0,0,0,0.12)] transition-all duration-150 sm:static sm:w-[260px] sm:shadow-none"
         >
           {/* Top action row: Sara brand + Search + Collapse sidebar matching screenshot */}
           <div className="flex items-center justify-between px-3.5 pb-2.5 mb-1">
@@ -698,7 +698,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
         ref={accountMenuRef}
         className="relative mt-auto min-w-0 border-t border-neutral-200/80 px-3 py-2.5 select-none"
       >
-        <div className="flex min-w-0 items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center justify-between">
           <button
             type="button"
             onClick={() => setAccountMenuOpen((open) => !open)}
@@ -714,14 +714,6 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
               <span className="truncate text-[13px] font-semibold text-neutral-950">{accountLabel}</span>
               <span className="text-[11px] text-neutral-500 font-normal">Free</span>
             </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onSelectView?.("customize")}
-            className="shrink-0 px-2.5 py-1 rounded-md border border-neutral-200 text-[11px] font-semibold text-neutral-700 hover:bg-neutral-100 transition-colors cursor-pointer bg-transparent"
-          >
-            Upgrade
           </button>
         </div>
         {accountMenuOpen && (
