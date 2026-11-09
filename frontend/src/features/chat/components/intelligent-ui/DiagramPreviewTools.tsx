@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw, StepBack, StepForward } from "lucide-react";
 import type { DiagramPreview } from "./DiagramPreviewContext";
 import { useDiagramPreview } from "./DiagramPreviewContext";
@@ -128,6 +128,11 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
     return new Set<string>();
   }, [currentMotionEdge, graph, mode, presentationIndex, selectedEdgeId, traceEdges]);
 
+  const getNodeLabel = useCallback(
+    (id: string) => graph?.nodes.find((node) => node.id === id)?.label ?? id,
+    [graph]
+  );
+
   useEffect(() => {
     if (!motionPlaying || mode !== "motion" || !graph?.edges.length) return;
     const timer = window.setTimeout(() => {
@@ -174,7 +179,7 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
       const to = nodeBySvgId.get(edge.to)?.label ?? edge.to;
       svgEdge.setAttribute("aria-label", `Trace flow from ${from} to ${to}${edge.label ? `: ${edge.label}` : ""}`);
     });
-  }, [graph, preview.svg]);
+  }, [contentRef, graph, preview.svg]);
 
   useEffect(() => {
     const root = contentRef.current;
@@ -219,7 +224,7 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
       )));
       if (model) edge.setAttribute("aria-label", `${mode === "whatif" ? "Select connection to break" : "Inspect connection"}: ${getNodeLabel(model.from)} to ${getNodeLabel(model.to)}${model.label ? `, ${model.label}` : ""}`);
     });
-  }, [activeEdgeIds, graph, mode, presentationIndex, selectedEdgeId, selectedNodeId, traceEdges, traceStartId, whatIfChange, whatIfImpact]);
+  }, [activeEdgeIds, contentRef, getNodeLabel, graph, mode, presentationIndex, selectedEdgeId, selectedNodeId, traceEdges, traceStartId, whatIfChange, whatIfImpact]);
 
   // Animate a small marker on the renderer-authored SVG path. The graph parser
   // only supplies edge identity; geometry always comes from Mermaid itself.
@@ -378,7 +383,6 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
     ? graph.edges.filter((edge) => edge.from === selectedNode.id || edge.to === selectedNode.id)
     : [];
   const currentPresentationEdge = graph?.edges[presentationIndex];
-  const getNodeLabel = (id: string) => graph?.nodes.find((node) => node.id === id)?.label ?? id;
 
   const modes: Array<{ id: PreviewMode; label: string }> = [
     { id: "inspect", label: "Explore" },

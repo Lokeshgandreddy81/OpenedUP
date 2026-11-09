@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
 import {
-  ArrowLeft,
   PanelLeft,
   SquarePen,
   Clock,
@@ -90,7 +89,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
     activeConversationId,
     onSelectConversation,
     onNewChat,
-    onBack,
+    onBack: _onBack,
     isOpen,
     onToggleOpen,
     onDeleteConversation,

@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { z } from "zod";
 import { PDFDocument } from "pdf-lib";
@@ -63,6 +64,7 @@ export async function renderPdfPagesForOcr(pdfBuffer: Buffer): Promise<RenderedP
     const scriptCandidates = [
       path.join(process.cwd(), "python", "src", "pdf_page_renderer.py"),
       path.join(process.cwd(), "..", "python", "src", "pdf_page_renderer.py"),
+      fileURLToPath(new URL("../../../../../python/src/pdf_page_renderer.py", import.meta.url)),
       path.join(os.homedir(), "Desktop", "journal", "python", "src", "pdf_page_renderer.py"),
     ];
     const rendererPath = scriptCandidates.find((candidate) => fs.existsSync(candidate));
@@ -188,6 +190,7 @@ export async function parsePdfChapters(
   const scriptCandidates = [
     path.join(process.cwd(), "python", "src", "pdf_chapter_extractor.py"),
     path.join(process.cwd(), "..", "python", "src", "pdf_chapter_extractor.py"),
+    fileURLToPath(new URL("../../../../../python/src/pdf_chapter_extractor.py", import.meta.url)),
     path.join(os.homedir(), "Desktop", "journal", "python", "src", "pdf_chapter_extractor.py"),
   ];
   let scriptPath = scriptCandidates[0]!;

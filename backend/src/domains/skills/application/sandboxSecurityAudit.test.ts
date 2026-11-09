@@ -67,7 +67,7 @@ test("SECURITY AUDIT: postgresPlaceholders correctly ignores question marks insi
     ) {
       executedSql = sql;
       executedValues = values ?? [];
-      return { rows: [] as Row[], rowCount: 0 } as any;
+      return { rows: [] as Row[], rowCount: 0 } as unknown as import("pg").QueryResult<Row>;
     },
   };
 

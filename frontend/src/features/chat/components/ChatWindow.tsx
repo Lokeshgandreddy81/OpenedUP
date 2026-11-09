@@ -502,7 +502,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     resize();
     window.addEventListener("resize", resize);
     return () => window.removeEventListener("resize", resize);
-  }, [diagramPreview?.id, getDefaultPreviewWidth, getPreviewWidthBounds]);
+  }, [diagramPreview, getDefaultPreviewWidth, getPreviewWidthBounds]);
 
   useEffect(() => {
     if (!diagramPreview || !diagramPreviewIsFit) return;
