@@ -9,6 +9,14 @@ import { getRequestIdentity } from "../../../platform/auth/identity.js";
 const repository = new FeedbackRepository();
 const notificationService = new FeedbackNotificationService();
 
+const VALID_FEEDBACK_STATUSES = new Set<FeedbackStatus>([
+  "received",
+  "under_discussion",
+  "in_review",
+  "planned",
+  "resolved",
+]);
+
 function getFeedbackIdentity(req: Request): { userId?: string; isAdmin: boolean } {
   if (!req.principal?.uid && process.env["NODE_ENV"] === "production") {
     return { isAdmin: false };
@@ -173,8 +181,11 @@ export async function updateFeedbackStatus(
   try {
     const { id } = req.params;
     const { status } = req.body as { status?: FeedbackStatus };
-    if (!id || !status) {
-      res.status(400).json({ error: "Feedback ID and status are required", requestId: req.id });
+    if (!id || !status || !VALID_FEEDBACK_STATUSES.has(status)) {
+      res.status(400).json({
+        error: "Valid feedback ID and status ('received', 'under_discussion', 'in_review', 'planned', 'resolved') are required",
+        requestId: req.id,
+      });
       return;
     }
 

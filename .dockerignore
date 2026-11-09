@@ -1,0 +1,39 @@
+# Version control
+.git/
+.gitignore
+
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Environment files and Secrets
+.env
+.env*
+**/.env
+**/.env*
+!.env.example
+!**/.env.example
+
+# Build artifacts and cache
+dist/
+**/dist/
+build/
+**/build/
+coverage/
+**/coverage/
+*.tsbuildinfo
+**/*.tsbuildinfo
+.turbo/
+.cache/
+
+# Local data, scratch files, and logs
+*.sqlite*
+**/*.sqlite*
+*.log
+**/*.log
+.gemini/
+marketing/
+notes/
+test-results/
+playwright-report/
+tmp/

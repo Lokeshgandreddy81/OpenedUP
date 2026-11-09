@@ -14,7 +14,7 @@ interface MermaidRendererProps {
 mermaid.initialize({
   startOnLoad: false,
   theme: "base",
-  securityLevel: "loose",
+  securityLevel: "strict",
   fontFamily:
     "ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
   themeVariables: {

@@ -55,6 +55,50 @@ interface RenderedPdfPage {
   base64Data: string;
 }
 
+class AsyncSemaphore {
+  private running = 0;
+  private readonly queue: Array<() => void> = [];
+
+  constructor(private readonly maxConcurrent: number) {}
+
+  async acquire(): Promise<() => void> {
+    if (this.running < this.maxConcurrent) {
+      this.running += 1;
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        this.running -= 1;
+        const next = this.queue.shift();
+        if (next) {
+          this.running += 1;
+          next();
+        }
+      };
+    }
+
+    return new Promise<() => void>((resolve) => {
+      this.queue.push(() => {
+        let released = false;
+        resolve(() => {
+          if (released) return;
+          released = true;
+          this.running -= 1;
+          const next = this.queue.shift();
+          if (next) {
+            this.running += 1;
+            next();
+          }
+        });
+      });
+    });
+  }
+}
+
+const pdfSubprocessSemaphore = new AsyncSemaphore(
+  parseInt(process.env["PDF_MAX_CONCURRENT_SUBPROCESSES"] || "4", 10)
+);
+
 export async function renderPdfPagesForOcr(pdfBuffer: Buffer): Promise<RenderedPdfPage[]> {
   const tempDirectory = await fs.promises.mkdtemp(path.join(os.tmpdir(), "shoebox_pdf_ocr_"));
   const sourcePath = path.join(tempDirectory, "source.pdf");
@@ -71,6 +115,7 @@ export async function renderPdfPagesForOcr(pdfBuffer: Buffer): Promise<RenderedP
     if (!rendererPath) throw new AppError("The local scanned-PDF renderer is unavailable.", 503);
 
     let stdout: string;
+    const release = await pdfSubprocessSemaphore.acquire();
     try {
       ({ stdout } = await execFileAsync("python3", [rendererPath, sourcePath, outputDirectory], {
         maxBuffer: 1_000_000,
@@ -84,6 +129,8 @@ export async function renderPdfPagesForOcr(pdfBuffer: Buffer): Promise<RenderedP
         throw new AppError("Scanned PDFs must have eight pages or fewer for provider OCR.", 400);
       }
       throw new AppError("Could not render scanned PDF pages for the selected provider.", 422);
+    } finally {
+      release();
     }
     const response = JSON.parse(stdout) as {
       pages?: Array<{
