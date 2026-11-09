@@ -2058,7 +2058,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       {saveMessageWarning}
                     </p>
                   )}
-                  <div className="relative z-10 w-full shrink-0 animate-in fade-in duration-150 pt-2 pb-5 sm:pb-6 bg-gradient-to-t from-white via-white/95 to-transparent">
+                  <div className="relative z-10 w-full shrink-0 animate-in fade-in duration-150 pt-1 pb-2 sm:pb-2.5 bg-gradient-to-t from-white via-white/95 to-transparent">
                     <ChatInput
                       initialText={composerDraftPrompt}
                       initialTextNonce={composerDraftNonce}
@@ -2079,7 +2079,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       onOpenProviders={handleOpenProvidersTab}
                       onOpenSkillsModal={() => setIsSkillsModalOpen(true)}
                     />
-                    <p className="text-center text-[11.5px] text-neutral-400 select-none pt-2 pb-0">
+                    <p className="text-center text-[11px] text-neutral-400 select-none pt-1.5 pb-0">
                       Sara can make mistakes. Check important info.
                     </p>
                   </div>
