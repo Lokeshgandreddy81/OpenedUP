@@ -183,6 +183,7 @@
 
 :root {
   --chat-content-max-width: 48rem;
+  --chat-composer-max-width: 43.2rem;
   --chat-layout-gutter: 1.25rem;
   --brand-purple: #0047ff;
   --brand-purple-dark: #0038cc;
@@ -1131,7 +1132,7 @@ select:focus-visible,
 .chat-composer-column {
   width: 100%;
   max-width: calc(
-    var(--chat-content-max-width) + var(--chat-layout-gutter) + var(--chat-layout-gutter)
+    var(--chat-composer-max-width, 43.2rem) + var(--chat-layout-gutter) + var(--chat-layout-gutter)
   );
   min-width: 0;
   margin-inline: auto;

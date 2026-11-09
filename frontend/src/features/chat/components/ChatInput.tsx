@@ -669,7 +669,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             setIsFileDragActive(false);
             void handleFilesSelected(event.dataTransfer.files);
           }}
-          className={`relative flex flex-col gap-1 rounded-[24px] border border-neutral-200/90 bg-white px-4.5 pt-3.5 pb-2.5 shadow-[0_4px_20px_-2px_rgba(0,0,0,0.06),0_1px_2px_rgba(0,0,0,0.03)] transition-all duration-200 hover:border-neutral-300 focus-within:border-neutral-400 focus-within:ring-2 focus-within:ring-neutral-900/[0.04] focus-within:shadow-[0_8px_30px_rgba(0,0,0,0.08)] ${
+          className={`relative flex flex-col gap-0.5 rounded-[22px] border border-neutral-200/90 bg-white px-4 pt-2.5 pb-2 shadow-[0_4px_16px_-2px_rgba(0,0,0,0.05),0_1px_2px_rgba(0,0,0,0.02)] transition-all duration-200 hover:border-neutral-300 focus-within:border-neutral-400 focus-within:ring-2 focus-within:ring-neutral-900/[0.04] focus-within:shadow-[0_6px_24px_rgba(0,0,0,0.07)] ${
             stableFrame ? "shadow-[0_2px_12px_rgba(15,23,42,0.045)]" : ""
           } ${isFileDragActive ? "bg-blue-50 ring-2 ring-blue-500/40 border-blue-400" : ""}`}
         >
@@ -815,7 +815,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             onKeyDown={handleKeyDown}
             placeholder={isDictating ? "Listening… speak now…" : placeholder}
             rows={1}
-            className="chat-composer-input w-full resize-none select-text bg-transparent px-1 py-1 text-[15px] font-normal leading-[1.6] tracking-normal text-neutral-900 text-left outline-none placeholder:font-normal placeholder:text-neutral-400 placeholder:text-[14.5px] focus:placeholder:text-neutral-300 min-h-[32px] max-h-[200px]"
+            className="chat-composer-input w-full resize-none select-text bg-transparent px-1 py-0.5 text-[14.5px] font-normal leading-[1.5] tracking-normal text-neutral-900 text-left outline-none placeholder:font-normal placeholder:text-neutral-400 placeholder:text-[14px] focus:placeholder:text-neutral-300 min-h-[28px] max-h-[200px]"
           />
 
           {/* Bottom action row: Plus on left, Model selector + Stop/Send on right */}
