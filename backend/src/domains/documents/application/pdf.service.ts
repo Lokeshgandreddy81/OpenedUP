@@ -129,17 +129,29 @@ export async function renderPdfPagesForOcr(pdfBuffer: Buffer): Promise<RenderedP
 }
 
 export async function parsePdfChapters(
-  params: { mimeType?: string; base64Data: string; fileName?: string } & ParsePdfModelOptions
+  params: { mimeType?: string; base64Data?: string; pdfBuffer?: Buffer; fileName?: string } & ParsePdfModelOptions
 ): Promise<ParsedPdfResult> {
   const startTime = Date.now();
   const { mimeType, base64Data, fileName } = params;
 
-  const cleanBase64 = base64Data.includes(",")
-    ? base64Data.slice(base64Data.indexOf(",") + 1).trim()
-    : base64Data.trim();
+  let pdfBuffer: Buffer;
+  if (params.pdfBuffer) {
+    pdfBuffer = params.pdfBuffer;
+  } else {
+    const raw = base64Data || "";
+    const cleanBase64 = raw.includes(",")
+      ? raw.slice(raw.indexOf(",") + 1).trim()
+      : raw.trim();
 
-  if (!cleanBase64) {
-    throw new AppError("No PDF data provided.", 400);
+    if (!cleanBase64) {
+      throw new AppError("No PDF data provided.", 400);
+    }
+
+    try {
+      pdfBuffer = Buffer.from(cleanBase64, "base64");
+    } catch {
+      throw new AppError("Failed to decode base64 PDF payload.", 400);
+    }
   }
 
   const effectiveMime = (mimeType || "").toLowerCase().trim();
@@ -151,13 +163,6 @@ export async function parsePdfChapters(
 
   if (!isPdfLike) {
     throw new AppError(`Invalid MIME type "${mimeType}". Expected a PDF document.`, 400);
-  }
-
-  let pdfBuffer: Buffer;
-  try {
-    pdfBuffer = Buffer.from(cleanBase64, "base64");
-  } catch {
-    throw new AppError("Failed to decode base64 PDF payload.", 400);
   }
 
   const headerChunk = pdfBuffer.slice(0, 1024).toString("latin1");

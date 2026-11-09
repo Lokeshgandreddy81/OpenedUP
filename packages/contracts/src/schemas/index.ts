@@ -249,6 +249,8 @@ export const WorkspaceRulesRequestSchema = z.object({
 export const CreateConversationRequestSchema = z.object({
   title: z.string().trim().min(1).max(200).default("New chat"),
   model: z.string().min(1).max(200).default("gemini-3.8-flash"),
+  projectId: z.string().trim().min(1).max(200).optional(),
+  project_id: z.string().trim().min(1).max(200).optional(),
 });
 
 export const UpdateConversationRequestSchema = z.object({

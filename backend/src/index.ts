@@ -2,6 +2,7 @@ import { createApp } from "./app.js";
 import { envConfig } from "./platform/config/index.js";
 import { logger } from "./platform/observability/logger.js";
 import { ScheduledTaskWorker } from "./domains/scheduled/application/scheduledTaskWorker.js";
+import { closePostgresPool } from "./platform/database/postgres.js";
 import {
   startSandboxJanitor,
   stopSandboxJanitor,
@@ -39,13 +40,19 @@ if (!isVercel || isVercelContainer) {
     if (scheduledTaskWorker) {
       stopSandboxJanitor();
     }
-    void (scheduledTaskWorker?.stop() ?? Promise.resolve()).finally(() => {
-      server.close(() => {
-        clearTimeout(forceExit);
-        logger.info("HTTP server closed. Exiting process.");
-        process.exit(0);
+    void (scheduledTaskWorker?.stop() ?? Promise.resolve())
+      .catch((err) => logger.warn({ err }, "Error stopping scheduled worker during shutdown"))
+      .finally(() => {
+        void closePostgresPool()
+          .catch((err) => logger.warn({ err }, "Error closing postgres pool during shutdown"))
+          .finally(() => {
+            server.close(() => {
+              clearTimeout(forceExit);
+              logger.info("HTTP server closed. Exiting process.");
+              process.exit(0);
+            });
+          });
       });
-    });
   }
 
   process.on("SIGTERM", () => handleShutdown("SIGTERM"));

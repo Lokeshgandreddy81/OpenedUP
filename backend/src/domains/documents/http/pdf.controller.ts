@@ -21,20 +21,20 @@ import {
 
 export async function handleParsePdfChapters(req: Request, res: Response): Promise<void> {
   const startTime = Date.now();
-  let payload = req.body as ParsePdfChaptersRequest;
+  const payload = req.body as ParsePdfChaptersRequest;
   const uploadedPath = payload.storagePath;
   if (uploadedPath && req.principal?.uid) {
     res.once("finish", () => void deleteUserUploads(req.principal!.uid, [uploadedPath]));
   }
   const provider = providerForModelRequest(payload);
   try {
+    let downloadedBuffer: Buffer | undefined;
     if (uploadedPath) {
       if (!req.principal?.uid) {
         res.status(401).json({ error: "Sign in to process this upload.", requestId: req.id });
         return;
       }
-      const pdfBytes = await downloadUserUpload(req.principal.uid, uploadedPath, "pdf");
-      payload = { ...payload, base64Data: pdfBytes.toString("base64") };
+      downloadedBuffer = await downloadUserUpload(req.principal.uid, uploadedPath, "pdf");
     }
     const selectableImageModel = getChatModels().some(
       (model) =>
@@ -53,6 +53,7 @@ export async function handleParsePdfChapters(req: Request, res: Response): Promi
     const result = await parsePdfChapters({
       mimeType: payload.mimeType,
       base64Data: payload.base64Data,
+      ...(downloadedBuffer ? { pdfBuffer: downloadedBuffer } : {}),
       ...(payload.fileName ? { fileName: payload.fileName } : {}),
       modelId: payload.model,
       ...(payload.customModel ? { customModel: payload.customModel } : {}),
