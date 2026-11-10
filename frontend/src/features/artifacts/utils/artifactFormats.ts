@@ -17,6 +17,8 @@ export function getArtifactFileInfo(fileName: string): {
     tsx: "tsx",
     py: "python",
     html: "html",
+    svg: "svg",
+    xml: "xml",
     css: "css",
     json: "json",
     yaml: "yaml",
@@ -39,6 +41,7 @@ const languageAliases: Record<string, string> = {
   ts: "typescript",
   tsx: "tsx",
   html: "markup",
+  svg: "markup",
   xml: "markup",
   yml: "yaml",
   sh: "bash",
@@ -54,6 +57,7 @@ const extensionByLanguage: Record<string, string> = {
   tsx: "tsx",
   python: "py",
   html: "html",
+  svg: "svg",
   markup: "html",
   xml: "xml",
   css: "css",
@@ -82,4 +86,26 @@ export function getArtifactExtension(category: ArtifactCategory, language?: stri
 export function normalizeArtifactLanguage(language?: string): string {
   const normalized = language?.trim().toLowerCase() || "text";
   return languageAliases[normalized] || normalized;
+}
+
+export function isRenderableMarkup(category: ArtifactCategory, language?: string, content?: string): boolean {
+  if (category !== "Code") return false;
+  const lang = (language || "").trim().toLowerCase();
+  if (lang === "html" || lang === "svg" || lang === "xml" || lang === "markup") {
+    return true;
+  }
+  if (content) {
+    const trimmed = content.trim();
+    if (/^<svg[\s>]/i.test(trimmed) || /^<!doctype\s+html/i.test(trimmed) || /^<html[\s>]/i.test(trimmed)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function formatArtifactSize(byteCount: number): string {
+  if (!Number.isFinite(byteCount) || byteCount <= 0) return "0 B";
+  if (byteCount < 1024) return `${byteCount} B`;
+  if (byteCount < 1024 * 1024) return `${(byteCount / 1024).toFixed(1)} KB`;
+  return `${(byteCount / (1024 * 1024)).toFixed(1)} MB`;
 }
