@@ -90,3 +90,13 @@ Every agent in the 14-member fleet operates under strict adherence to our core m
 2. **Single-Agent Single-Responsibility:** Strict ownership of assigned domain to eliminate side effects.
 3. **Multi-Context Sharing:** Transparent knowledge propagation via contracts and design tokens.
 4. **Parallel Execution & Quality Gates:** Zero typecheck errors, 100% passing tests (325/325), and clean Vite bundle builds prior to any git push.
+
+---
+
+## 5. Related Repository Guidelines & Documentation
+
+- [Autonomous Multi-Agent Guidelines (AGENTS.md)](AGENTS.md)
+- [Production Deployment Guide (DEPLOY.md)](DEPLOY.md)
+- [Repository Overview & Architecture (README.md)](README.md)
+- [Autonomous Concurrency & Sync Engine (scripts/autonomous-sync.mjs)](scripts/autonomous-sync.mjs)
+

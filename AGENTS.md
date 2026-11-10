@@ -48,3 +48,13 @@ These are mandatory operating guidelines and architectural moats for all agents,
 5. **Commit & Push (Atomic):**
    - Stage and commit only the files belonging to the verified atomic piece.
    - Maintain clean, descriptive commit messages documenting the single piece completed.
+
+---
+
+## Related Documentation
+
+- [Executive Orchestrator Operating Charter (ORCHESTRATOR.md)](ORCHESTRATOR.md)
+- [Production Deployment Guide (DEPLOY.md)](DEPLOY.md)
+- [Repository Overview & Architecture (README.md)](README.md)
+- [Autonomous Concurrency & Sync Engine (scripts/autonomous-sync.mjs)](scripts/autonomous-sync.mjs)
+

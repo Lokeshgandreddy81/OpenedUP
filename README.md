@@ -1,4 +1,4 @@
-# Openedup
+# Sara (Openedup)
 
 [![CI](https://github.com/Lokeshgandreddy81/OpenedUP/actions/workflows/ci.yml/badge.svg)](https://github.com/Lokeshgandreddy81/OpenedUP/actions/workflows/ci.yml)
 [![Security & Audit](https://github.com/Lokeshgandreddy81/OpenedUP/actions/workflows/security.yml/badge.svg)](https://github.com/Lokeshgandreddy81/OpenedUP/actions/workflows/security.yml)
@@ -6,7 +6,7 @@
 [![Node.js](https://img.shields.io/badge/Node.js-24.12%2B-green.svg)](https://nodejs.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Openedup brings document analysis, spend review, model-backed chat, and coding tools into one workspace.
+Sara ([www.tosara.in](https://www.tosara.in)) brings document analysis, spend review, frontier model-backed chat, interactive code execution artifacts, and automated engineering workflows into one unified workspace.
 
 ## Supabase Auth setup
 
@@ -87,6 +87,10 @@ The root [`package.json`](package.json) owns the current workspace commands; CI 
 
 ## Documentation
 
+- [Autonomous Multi-Agent Guidelines (AGENTS.md)](AGENTS.md)
+- [Executive Orchestrator Operating Charter (ORCHESTRATOR.md)](ORCHESTRATOR.md)
+- [Production Deployment Guide (DEPLOY.md)](DEPLOY.md)
+- [Pre-deployment Runbook (PREDEPLOY.md)](PREDEPLOY.md)
 - [OpenAPI contract](packages/docs/api/openapi.yaml)
 - [BYOK provider catalog](specs/byok-catalog-adapters/README.md)
 - [Feature implementation notes](specs/)

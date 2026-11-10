@@ -1,6 +1,6 @@
 # Production Deployment Guide: Vercel + Supabase Postgres
 
-This document details the operational configuration, environment variables, Supabase connection settings, GoDaddy DNS setup, and pre-launch checklist for deploying Charan Interiors (`journal`) on **Vercel** with a **Supabase PostgreSQL** database.
+This document details the operational configuration, environment variables, Supabase connection settings, GoDaddy DNS setup, and pre-launch checklist for deploying Sara ([www.tosara.in](https://www.tosara.in)) on **Vercel** with a **Supabase PostgreSQL** database.
 
 ---
 
@@ -74,11 +74,12 @@ Set these in **Vercel Project Settings > Environment Variables** for the `Produc
 1. In Supabase Dashboard: Navigate to **Authentication > URL Configuration**.
 2. **Site URL**: Set to your production custom domain:
    ```
-   https://journal.charaninteriors.com
+   https://www.tosara.in
    ```
 3. **Redirect URLs**: Add the following patterns to allow OAuth sign-in and email confirmation redirects:
    ```
-   https://journal.charaninteriors.com/**
+   https://www.tosara.in/**
+   https://tosara.in/**
    https://*-your-team.vercel.app/**
    https://*.vercel.app/**
    http://localhost:5173/**
@@ -98,19 +99,19 @@ Ensure the following private buckets exist in Supabase Storage (created automati
 
 ## 4. GoDaddy Custom Domain DNS Setup
 
-To route your domain (e.g. `charaninteriors.com` or `journal.charaninteriors.com`) to Vercel:
+To route your production domain (`tosara.in` and `www.tosara.in`) to Vercel:
 
-### Option A: Subdomain Setup (Recommended, e.g. `journal.charaninteriors.com`)
+### Option A: Subdomain Setup (Recommended, `www.tosara.in`)
 
 1. Go to **GoDaddy > My Products > Domains > Manage DNS**.
 2. Add a `CNAME` record:
    - **Type**: `CNAME`
-   - **Name**: `journal` (or your subdomain prefix)
+   - **Name**: `www`
    - **Value**: `cname.vercel-dns.com.`
    - **TTL**: `1/2 Hour` (or 600 seconds)
-3. In Vercel Project Settings: Navigate to **Domains**, enter `journal.charaninteriors.com`, and click **Add**.
+3. In Vercel Project Settings: Navigate to **Domains**, enter `www.tosara.in`, and click **Add**.
 
-### Option B: Apex / Root Domain Setup (e.g. `charaninteriors.com`)
+### Option B: Apex / Root Domain Setup (`tosara.in`)
 
 1. Go to **GoDaddy > Manage DNS**.
 2. Add or update the `A` record for the apex:
@@ -118,13 +119,8 @@ To route your domain (e.g. `charaninteriors.com` or `journal.charaninteriors.com
    - **Name**: `@`
    - **Value**: `76.76.21.21` (Vercel Anycast IP)
    - **TTL**: `1/2 Hour` (or 600 seconds)
-3. Add a `CNAME` record for `www`:
-   - **Type**: `CNAME`
-   - **Name**: `www`
-   - **Value**: `cname.vercel-dns.com.`
-   - **TTL**: `1/2 Hour`
-4. In Vercel: Add both `charaninteriors.com` and `www.charaninteriors.com`. Configure Vercel to redirect `www` to apex (or vice versa).
-5. Vercel automatically provisions and renews SSL certificates via Let's Encrypt once DNS records propagate.
+3. In Vercel: Add both `tosara.in` and `www.tosara.in`. Configure Vercel to redirect `tosara.in` to canonical `www.tosara.in`.
+4. Vercel automatically provisions and renews SSL certificates via Let's Encrypt once DNS records propagate.
 
 ---
 
@@ -231,7 +227,7 @@ jobs:
 - [ ] **Dev Header Auth Disabled**: `ALLOW_DEV_HEADER_AUTH` is unset or `false`.
 - [ ] **Supabase Auth Redirect URLs Added**: Custom domain and Vercel preview domains whitelisted in Supabase Dashboard.
 - [ ] **GoDaddy DNS Records Propagated**: `CNAME` or `A` records verified with `dig` or `nslookup`.
-- [ ] **Health Check Responding**: `curl -f https://yourdomain.com/health` returns `{"status":"ok","database":"ok"}` with HTTP 200.
+- [ ] **Health Check Responding**: `curl -f https://www.tosara.in/health` returns `{"status":"ok","database":"ok"}` with HTTP 200.
 - [ ] **Database Migrations Applied**: All migrations in `supabase/migrations/` executed against Supabase Postgres.
 
 ---
@@ -269,3 +265,12 @@ exec node dist/server.js
 ```bash
 litestream restore -config /etc/litestream.yml -o /var/data/journal/chat.sqlite https://journal-sqlite-backups.s3.amazonaws.com/db
 ```
+
+---
+
+## Related Documentation
+
+- [Autonomous Multi-Agent Guidelines (AGENTS.md)](AGENTS.md)
+- [Executive Orchestrator Operating Charter (ORCHESTRATOR.md)](ORCHESTRATOR.md)
+- [Repository Overview & Setup (README.md)](README.md)
+
