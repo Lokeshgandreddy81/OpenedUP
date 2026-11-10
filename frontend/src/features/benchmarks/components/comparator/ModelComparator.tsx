@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
-import { Plus, X, Zap, Clock, Check, Trophy, ChevronDown, Search } from "lucide-react";
+import { Plus, X, Zap, Clock, Check, Trophy, ChevronDown, Search, Award, Cpu, DollarSign, Layers } from "lucide-react";
 import { AIModelBenchmark } from "../types";
 import { CreatorLogo } from "../ui/CreatorLogo";
 import { getCreatorColor } from "../ui/creatorBranding";
@@ -15,7 +15,7 @@ const SLOT_LABELS = ["A", "B", "C", "D", "E"] as const;
 type SlotKey = (typeof SLOT_LABELS)[number];
 
 /**
- * Format context window into human readable tokens (200K, 1M, etc.)
+ * Format context window or output capacity into human readable tokens (200K, 1M, etc.)
  */
 function formatContextTokens(tokens: number): string {
   if (tokens >= 1_000_000) {
@@ -24,6 +24,78 @@ function formatContextTokens(tokens: number): string {
   }
   return `${Math.round(tokens / 1_000)}K tokens`;
 }
+
+function formatReasoningType(type?: string, isReasoning?: boolean): string {
+  if (!isReasoning) return "Standard (Direct)";
+  if (type === "extended-thinking") return "Extended CoT (Thinking)";
+  if (type === "hybrid") return "Hybrid Reasoning";
+  if (type === "test-time-compute") return "Test-Time Compute";
+  return "Reasoning Model";
+}
+
+function formatModalities(modalities?: string[]): string {
+  if (!modalities || modalities.length === 0) return "Text";
+  return modalities.map((m) => m.charAt(0).toUpperCase() + m.slice(1)).join(", ");
+}
+
+interface ComparisonPreset {
+  id: string;
+  label: string;
+  description: string;
+  modelIds: string[];
+}
+
+const COMPARISON_PRESETS: ComparisonPreset[] = [
+  {
+    id: "frontier-flagships",
+    label: "Frontier Flagships",
+    description: "Claude Fable 5.2 vs Gemini 4 Carbon vs GPT-6 Cyber",
+    modelIds: [
+      "claude-fable-5-2-max-with-fallback",
+      "gemini-4-carbon-high",
+      "gpt-6-cyber",
+    ],
+  },
+  {
+    id: "fable-max-vs-fast",
+    label: "Fable 5.2 Max vs Fast",
+    description: "Peak Intelligence Index (65) vs High-Throughput (215 tok/s)",
+    modelIds: [
+      "claude-fable-5-2-max-with-fallback",
+      "claude-fable-5-2-fast",
+    ],
+  },
+  {
+    id: "cyber-coding-titans",
+    label: "Cyber & Coding Titans",
+    description: "Claude Mythos 5.2 vs Claude Fable 5.2 vs Gemini 4 Carbon",
+    modelIds: [
+      "claude-mythos-5-2-cyber",
+      "claude-fable-5-2-max-with-fallback",
+      "gemini-4-carbon-high",
+    ],
+  },
+  {
+    id: "open-weights-leaders",
+    label: "Open Weights Leaders",
+    description: "Muse Wonder Full vs Kimi K3.1 Pro vs DeepSeek V4 Pro",
+    modelIds: [
+      "muse-wonder-full-max",
+      "kimi-k3-1-pro",
+      "deepseek-v4-pro-0813-max",
+    ],
+  },
+  {
+    id: "speed-champions",
+    label: "Speed Champions",
+    description: "High-throughput models with sub-second TTFT streaming",
+    modelIds: [
+      "claude-fable-5-2-fast",
+      "muse-wonder-full-max",
+      "gemini-3-8-flash-medium",
+    ],
+  },
+];
 
 export const ModelComparator: React.FC<ModelComparatorProps> = ({
   models,
@@ -36,10 +108,11 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
       const found = models.find((m) => m.id === initialModelIds[0]);
       if (found) return found;
     }
-    // Default to Claude Opus 5.5, Claude Sonnet 5.5, or highest intelligence model
+    // Default to Claude Fable 5.2, Gemini 4 Carbon, or highest intelligence model
     return (
+      models.find((m) => m.id === "claude-fable-5-2-max-with-fallback") ||
+      models.find((m) => m.id === "gemini-4-carbon-high") ||
       models.find((m) => m.id === "claude-opus-5-5-max-with-fallback") ||
-      models.find((m) => m.id === "claude-sonnet-5-5-max-with-fallback") ||
       models[0]
     );
   }, [models, initialModelIds]);
@@ -49,11 +122,11 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
       const found = models.find((m) => m.id === initialModelIds[1]);
       if (found) return found;
     }
-    // Default to GPT-6 Astra, GPT-6.1 Sol, or DeepSeek V4.1
+    // Default to Gemini 4 Carbon, GPT-6 Astra, or Claude Fable 5.2 Fast
     return (
+      models.find((m) => m.id === "gemini-4-carbon-high") ||
       models.find((m) => m.id === "gpt-6-astra-max") ||
-      models.find((m) => m.id === "gpt-6-1-sol-max") ||
-      models.find((m) => m.id === "deepseek-v4-1-flash-max") ||
+      models.find((m) => m.id === "claude-fable-5-2-fast") ||
       models[1] ||
       models[0]
     );
@@ -244,19 +317,50 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
     return list;
   }, [models, pickerSearchQuery, pickerSort]);
 
+  const applyPreset = (preset: ComparisonPreset) => {
+    const next: AIModelBenchmark[] = [];
+    const seen = new Set<string>();
+    for (const id of preset.modelIds) {
+      const found = models.find((m) => m.id === id);
+      if (found && !seen.has(found.id)) {
+        next.push(found);
+        seen.add(found.id);
+      }
+    }
+    if (next.length >= 2) {
+      setSelectedModels(next);
+    }
+  };
+
+  const activePresetId = useMemo(() => {
+    const currentIds = selectedModels.map((m) => m.id);
+    const match = COMPARISON_PRESETS.find(
+      (p) =>
+        p.modelIds.length === currentIds.length &&
+        p.modelIds.every((id, i) => id === currentIds[i])
+    );
+    return match ? match.id : null;
+  }, [selectedModels]);
+
   // Winner comparison calculation helper
   const calculateWinner = (
-    values: { slot: SlotKey; val: number | null }[],
+    values: { slot: SlotKey; val: number | null | undefined }[],
     direction: "higher" | "lower"
   ) => {
     const sortedValues = values
-      .filter((value): value is { slot: SlotKey; val: number } => value.val !== null)
+      .filter(
+        (value): value is { slot: SlotKey; val: number } =>
+          value.val != null && !Number.isNaN(value.val) && Number.isFinite(value.val)
+      )
       .sort((a, b) => (direction === "higher" ? b.val - a.val : a.val - b.val));
 
     const winner = sortedValues[0];
     const runnerUp = sortedValues[1];
-    if (!winner || !runnerUp) {
-      return { winnerSlot: winner?.slot, winnerVal: winner?.val ?? 0, deltaLabel: "", isTie: true };
+    if (!winner) {
+      return { winnerSlot: undefined, winnerVal: 0, deltaLabel: "", isTie: true };
+    }
+    if (!runnerUp) {
+      return { winnerSlot: winner.slot, winnerVal: winner.val, deltaLabel: "", isTie: false };
     }
 
     let deltaLabel = "";
@@ -321,10 +425,31 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
               )}
             </div>
           </div>
-          <div className="text-center">
+          <div className="flex flex-col items-center gap-2.5">
             <p className="text-[12px] text-slate-700 font-semibold whitespace-nowrap">
               Select up to {MAX_MODELS} models to compare side-by-side
             </p>
+            <div className="flex items-center justify-center gap-1.5 flex-wrap">
+              <span className="text-[11px] font-medium text-slate-400 mr-0.5">Featured:</span>
+              {COMPARISON_PRESETS.map((preset) => {
+                const isActive = activePresetId === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => applyPreset(preset)}
+                    title={preset.description}
+                    className={`h-7 px-3 rounded-full text-[11px] font-medium transition-all cursor-pointer border-0 ${
+                      isActive
+                        ? "bg-neutral-900 text-white shadow-xs"
+                        : "bg-neutral-100 hover:bg-neutral-200/80 text-neutral-700"
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Primary models: grid layout perfectly matching comparison columns */}
@@ -578,21 +703,28 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
         </div>
 
         {/* Matrix Container */}
-        <div className="w-full overflow-x-auto no-scrollbar rounded-2xl">
+        <div className="w-full overflow-x-auto no-scrollbar rounded-2xl space-y-8">
+          {/* ====================================================
+              GROUP 1: INTELLIGENCE & QUALITY BENCHMARKS
+              ==================================================== */}
           <div
-            className="min-w-[560px] sm:min-w-0 rounded-2xl border border-transparent bg-white overflow-hidden shadow-xs"
-            style={{ "--cols": activeModels.length + 1 } as React.CSSProperties}
+            className="rounded-2xl border border-neutral-200/80 bg-white overflow-hidden shadow-xs"
+            style={{
+              "--cols": activeModels.length + 1,
+              minWidth: `${Math.max(640, (activeModels.length + 1) * 150)}px`,
+            } as React.CSSProperties}
           >
             {/* Table Header: Models & Slots */}
-            <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] bg-transparent border-b border-transparent text-[12px] font-bold text-slate-800 p-3.5">
-              <div className={`text-slate-500 uppercase tracking-wider text-[13px] font-bold`}>
-                Benchmark
+            <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] bg-neutral-50/80 border-b border-neutral-200/80 text-[12px] font-bold text-slate-800 p-3.5 items-center">
+              <div className="text-slate-500 uppercase tracking-wider text-[11px] font-bold flex items-center gap-1.5">
+                <Award size={14} className="text-slate-600" />
+                <span>Intelligence & Quality</span>
               </div>
 
               {activeModels.map(({ slot, model }) => (
                 <div key={slot} className="flex items-center justify-center gap-2">
                   <span
-                    className="truncate px-2 py-1 rounded text-white text-[11px] font-bold"
+                    className="truncate px-2.5 py-1 rounded-md text-white text-[11px] font-bold shadow-2xs"
                     style={{ backgroundColor: getCreatorColor(model.creator) }}
                   >
                     {model.name}
@@ -601,14 +733,7 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
               ))}
             </div>
 
-            {/* ====================================================
-              GROUP 1: INTELLIGENCE & QUALITY BENCHMARKS
-              ==================================================== */}
-            <div className="border-b border-transparent">
-              <div className="px-4 py-2 bg-transparent text-[11px] font-bold text-slate-900 text-[14.4px] uppercase tracking-wider flex items-center justify-center gap-1.5">
-                <span></span>
-              </div>
-
+            <div className="divide-y divide-neutral-100">
               {/* Row: Sara Analysis Intelligence Index */}
               {(() => {
                 const res = calculateWinner(
@@ -619,8 +744,8 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                   "higher"
                 );
                 return (
-                  <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3 text-[12px] border-b border-transparent hover:bg-slate-50/60 transition-colors items-center">
-                    <div className={`font-bold text-slate-900 text-[14.4px]`}>
+                  <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3.5 text-[12px] hover:bg-slate-50/60 transition-colors items-center">
+                    <div className="font-bold text-slate-900 text-[13px]">
                       Intelligence Index
                       <div className="text-[10px] text-slate-400 font-normal">
                         Sara Analysis composite (0-100)
@@ -631,13 +756,13 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                       return (
                         <div
                           key={slot}
-                          className={` flex items-center justify-center gap-2 tabular-nums font-bold text-[14px] ${
-                            isWinner ? "text-slate-900" : "text-slate-800"
+                          className={`flex items-center justify-center gap-2 tabular-nums font-bold text-[14px] ${
+                            isWinner ? "text-slate-900" : "text-slate-700"
                           }`}
                         >
                           <span>{model.quality.intelligenceIndex?.toFixed(1) ?? "—"}</span>
                           {isWinner && (
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-slate-900 border border-transparent">
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-800 border border-blue-200/60">
                               <Trophy size={10} />
                               <span>{res.deltaLabel}</span>
                             </span>
@@ -649,18 +774,21 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                 );
               })()}
 
-              {/* Row: MMLU-Pro */}
+              {/* Row: Humanity'''s Last Exam (HLE) */}
               {(() => {
                 const res = calculateWinner(
-                  activeModels.map(({ slot, model }) => ({ slot, val: model.quality.mmluPro })),
+                  activeModels.map(({ slot, model }) => ({
+                    slot,
+                    val: model.quality.humanitiesLastExam,
+                  })),
                   "higher"
                 );
                 return (
-                  <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3 text-[12px] border-b border-transparent hover:bg-slate-50/60 transition-colors items-center">
-                    <div className={`font-bold text-slate-700 text-[14.4px]`}>
-                      MMLU-Pro
+                  <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3.5 text-[12px] hover:bg-slate-50/60 transition-colors items-center">
+                    <div className="font-bold text-slate-700 text-[13px]">
+                      Humanity'''s Last Exam (HLE)
                       <div className="text-[10px] text-slate-400 font-normal">
-                        Multi-task reasoning accuracy (%)
+                        Multidisciplinary expert reasoning (%)
                       </div>
                     </div>
                     {activeModels.map(({ slot, model }) => {
@@ -668,17 +796,17 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                       return (
                         <div
                           key={slot}
-                          className={` flex items-center justify-center gap-2 tabular-nums font-bold ${
-                            isWinner ? "text-slate-900 font-bold" : "text-slate-700"
+                          className={`flex items-center justify-center gap-2 tabular-nums font-bold ${
+                            isWinner ? "text-slate-900" : "text-slate-700"
                           }`}
                         >
                           <span>
-                            {model.quality.mmluPro == null
+                            {model.quality.humanitiesLastExam == null
                               ? "—"
-                              : `${model.quality.mmluPro.toFixed(1)}%`}
+                              : `${model.quality.humanitiesLastExam.toFixed(1)}%`}
                           </span>
                           {isWinner && (
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-slate-900 border border-transparent">
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
                               {res.deltaLabel}
                             </span>
                           )}
@@ -689,18 +817,21 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                 );
               })()}
 
-              {/* Row: GPQA Diamond */}
+              {/* Row: Chatbot Arena Elo */}
               {(() => {
                 const res = calculateWinner(
-                  activeModels.map(({ slot, model }) => ({ slot, val: model.quality.gpqaDiamond })),
+                  activeModels.map(({ slot, model }) => ({
+                    slot,
+                    val: model.quality.chatbotArenaElo,
+                  })),
                   "higher"
                 );
                 return (
-                  <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3 text-[12px] border-b border-transparent hover:bg-slate-50/60 transition-colors items-center">
-                    <div className={`font-bold text-slate-700 text-[14.4px]`}>
-                      GPQA Diamond
+                  <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3.5 text-[12px] hover:bg-slate-50/60 transition-colors items-center">
+                    <div className="font-bold text-slate-700 text-[13px]">
+                      Chatbot Arena Elo
                       <div className="text-[10px] text-slate-400 font-normal">
-                        Graduate-level QA without web (%)
+                        LMSYS crowdsourced human preference Elo
                       </div>
                     </div>
                     {activeModels.map(({ slot, model }) => {
@@ -708,17 +839,17 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                       return (
                         <div
                           key={slot}
-                          className={` flex items-center justify-center gap-2 tabular-nums font-bold ${
-                            isWinner ? "text-slate-900 font-bold" : "text-slate-700"
+                          className={`flex items-center justify-center gap-2 tabular-nums font-bold ${
+                            isWinner ? "text-slate-900" : "text-slate-700"
                           }`}
                         >
                           <span>
-                            {model.quality.gpqaDiamond == null
+                            {model.quality.chatbotArenaElo == null
                               ? "—"
-                              : `${model.quality.gpqaDiamond.toFixed(1)}%`}
+                              : Math.round(model.quality.chatbotArenaElo)}
                           </span>
                           {isWinner && (
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-slate-900 border border-transparent">
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
                               {res.deltaLabel}
                             </span>
                           )}
@@ -739,11 +870,11 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                   "higher"
                 );
                 return (
-                  <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3 text-[12px] border-b border-transparent hover:bg-slate-50/60 transition-colors items-center">
-                    <div className={`font-bold text-slate-700 text-[14.4px]`}>
+                  <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3.5 text-[12px] hover:bg-slate-50/60 transition-colors items-center">
+                    <div className="font-bold text-slate-700 text-[13px]">
                       SWE-bench Verified
                       <div className="text-[10px] text-slate-400 font-normal">
-                        Real-world coding issues resolve (%)
+                        Real-world software engineering resolve (%)
                       </div>
                     </div>
                     {activeModels.map(({ slot, model }) => {
@@ -751,8 +882,8 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                       return (
                         <div
                           key={slot}
-                          className={` flex items-center justify-center gap-2 tabular-nums font-bold ${
-                            isWinner ? "text-slate-900 font-bold" : "text-slate-700"
+                          className={`flex items-center justify-center gap-2 tabular-nums font-bold ${
+                            isWinner ? "text-slate-900" : "text-slate-700"
                           }`}
                         >
                           <span>
@@ -761,7 +892,93 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                               : `${model.quality.sweBenchVerified.toFixed(1)}%`}
                           </span>
                           {isWinner && (
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-slate-900 border border-transparent">
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
+                              {res.deltaLabel}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+
+              {/* Row: Terminal-Bench 4.0 */}
+              {(() => {
+                const res = calculateWinner(
+                  activeModels.map(({ slot, model }) => ({
+                    slot,
+                    val: model.quality.terminalBench40,
+                  })),
+                  "higher"
+                );
+                return (
+                  <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3.5 text-[12px] hover:bg-slate-50/60 transition-colors items-center">
+                    <div className="font-bold text-slate-700 text-[13px]">
+                      Terminal-Bench 4.0
+                      <div className="text-[10px] text-slate-400 font-normal">
+                        Agentic coding & CLI execution (%)
+                      </div>
+                    </div>
+                    {activeModels.map(({ slot, model }) => {
+                      const isWinner = res.winnerSlot === slot && !res.isTie;
+                      return (
+                        <div
+                          key={slot}
+                          className={`flex items-center justify-center gap-2 tabular-nums font-bold ${
+                            isWinner ? "text-slate-900" : "text-slate-700"
+                          }`}
+                        >
+                          <span>
+                            {model.quality.terminalBench40 == null
+                              ? "—"
+                              : `${model.quality.terminalBench40.toFixed(1)}%`}
+                          </span>
+                          {isWinner && (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
+                              {res.deltaLabel}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+
+              {/* Row: GPQA Diamond */}
+              {(() => {
+                const res = calculateWinner(
+                  activeModels.map(({ slot, model }) => ({
+                    slot,
+                    val: model.quality.gpqaDiamond,
+                  })),
+                  "higher"
+                );
+                return (
+                  <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3.5 text-[12px] hover:bg-slate-50/60 transition-colors items-center">
+                    <div className="font-bold text-slate-700 text-[13px]">
+                      GPQA Diamond
+                      <div className="text-[10px] text-slate-400 font-normal">
+                        Graduate-level QA without web (%)
+                      </div>
+                    </div>
+                    {activeModels.map(({ slot, model }) => {
+                      const isWinner = res.winnerSlot === slot && !res.isTie;
+                      return (
+                        <div
+                          key={slot}
+                          className={`flex items-center justify-center gap-2 tabular-nums font-bold ${
+                            isWinner ? "text-slate-900" : "text-slate-700"
+                          }`}
+                        >
+                          <span>
+                            {model.quality.gpqaDiamond == null
+                              ? "—"
+                              : `${model.quality.gpqaDiamond.toFixed(1)}%`}
+                          </span>
+                          {isWinner && (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
                               {res.deltaLabel}
                             </span>
                           )}
@@ -775,12 +992,15 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
               {/* Row: MATH-500 */}
               {(() => {
                 const res = calculateWinner(
-                  activeModels.map(({ slot, model }) => ({ slot, val: model.quality.math500 })),
+                  activeModels.map(({ slot, model }) => ({
+                    slot,
+                    val: model.quality.math500,
+                  })),
                   "higher"
                 );
                 return (
-                  <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3 text-[12px] hover:bg-slate-50/60 transition-colors items-center">
-                    <div className={`font-bold text-slate-700 text-[14.4px]`}>
+                  <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3.5 text-[12px] hover:bg-slate-50/60 transition-colors items-center">
+                    <div className="font-bold text-slate-700 text-[13px]">
                       MATH-500
                       <div className="text-[10px] text-slate-400 font-normal">
                         Competition mathematics accuracy (%)
@@ -791,8 +1011,8 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                       return (
                         <div
                           key={slot}
-                          className={` flex items-center justify-center gap-2 tabular-nums font-bold ${
-                            isWinner ? "text-slate-900 font-bold" : "text-slate-700"
+                          className={`flex items-center justify-center gap-2 tabular-nums font-bold ${
+                            isWinner ? "text-slate-900" : "text-slate-700"
                           }`}
                         >
                           <span>
@@ -801,7 +1021,50 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                               : `${model.quality.math500.toFixed(1)}%`}
                           </span>
                           {isWinner && (
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-slate-900 border border-transparent">
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
+                              {res.deltaLabel}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+
+              {/* Row: MMLU-Pro */}
+              {(() => {
+                const res = calculateWinner(
+                  activeModels.map(({ slot, model }) => ({
+                    slot,
+                    val: model.quality.mmluPro,
+                  })),
+                  "higher"
+                );
+                return (
+                  <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3.5 text-[12px] hover:bg-slate-50/60 transition-colors items-center">
+                    <div className="font-bold text-slate-700 text-[13px]">
+                      MMLU-Pro
+                      <div className="text-[10px] text-slate-400 font-normal">
+                        Multi-task academic reasoning accuracy (%)
+                      </div>
+                    </div>
+                    {activeModels.map(({ slot, model }) => {
+                      const isWinner = res.winnerSlot === slot && !res.isTie;
+                      return (
+                        <div
+                          key={slot}
+                          className={`flex items-center justify-center gap-2 tabular-nums font-bold ${
+                            isWinner ? "text-slate-900" : "text-slate-700"
+                          }`}
+                        >
+                          <span>
+                            {model.quality.mmluPro == null
+                              ? "—"
+                              : `${model.quality.mmluPro.toFixed(1)}%`}
+                          </span>
+                          {isWinner && (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
                               {res.deltaLabel}
                             </span>
                           )}
@@ -814,20 +1077,27 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
             </div>
           </div>
 
+          {/* ====================================================
+              GROUP 2: SPEED & LATENCY BENCHMARKS
+              ==================================================== */}
           <div
-            className="rounded-2xl border border-transparent bg-white overflow-hidden shadow-xs"
-            style={{ "--cols": activeModels.length + 1 } as React.CSSProperties}
+            className="rounded-2xl border border-neutral-200/80 bg-white overflow-hidden shadow-xs"
+            style={{
+              "--cols": activeModels.length + 1,
+              minWidth: `${Math.max(640, (activeModels.length + 1) * 150)}px`,
+            } as React.CSSProperties}
           >
             {/* Table Header: Models & Slots */}
-            <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] bg-transparent border-b border-transparent text-[12px] font-bold text-slate-800 p-3.5">
-              <div className={`text-slate-500 uppercase tracking-wider text-[13px] font-bold`}>
-                Benchmark
+            <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] bg-neutral-50/80 border-b border-neutral-200/80 text-[12px] font-bold text-slate-800 p-3.5 items-center">
+              <div className="text-slate-500 uppercase tracking-wider text-[11px] font-bold flex items-center gap-1.5">
+                <Zap size={14} className="text-slate-600" />
+                <span>Throughput & Latency</span>
               </div>
 
               {activeModels.map(({ slot, model }) => (
                 <div key={slot} className="flex items-center justify-center gap-2">
                   <span
-                    className="truncate px-2 py-1 rounded text-white text-[11px] font-bold"
+                    className="truncate px-2.5 py-1 rounded-md text-white text-[11px] font-bold shadow-2xs"
                     style={{ backgroundColor: getCreatorColor(model.creator) }}
                   >
                     {model.name}
@@ -835,14 +1105,8 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                 </div>
               ))}
             </div>
-            {/* ====================================================
-              GROUP 2: SPEED & LATENCY BENCHMARKS
-              ==================================================== */}
-            <div className="border-b border-transparent">
-              <div className="px-4 py-2 bg-transparent text-[11px] font-bold text-slate-900 text-[14.4px] uppercase tracking-wider flex items-center justify-center gap-1.5">
-                <span>Throughput & Latency Performance</span>
-              </div>
 
+            <div className="divide-y divide-neutral-100">
               {/* Row: Output Speed (Median) */}
               {(() => {
                 const res = calculateWinner(
@@ -853,11 +1117,11 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                   "higher"
                 );
                 return (
-                  <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3 text-[12px] border-b border-transparent hover:bg-slate-50/60 transition-colors items-center">
-                    <div className={`font-bold text-slate-900 text-[14.4px]`}>
+                  <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3.5 text-[12px] hover:bg-slate-50/60 transition-colors items-center">
+                    <div className="font-bold text-slate-900 text-[13px]">
                       Output Speed (Median)
                       <div className="text-[10px] text-slate-400 font-normal">
-                        Tokens generated per second
+                        Measured tokens generated per second
                       </div>
                     </div>
                     {activeModels.map(({ slot, model }) => {
@@ -865,15 +1129,15 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                       return (
                         <div
                           key={slot}
-                          className={` flex items-center justify-center gap-2 tabular-nums font-bold text-[14px] ${
-                            isWinner ? "text-slate-900" : "text-slate-800"
+                          className={`flex items-center justify-center gap-2 tabular-nums font-bold text-[14px] ${
+                            isWinner ? "text-slate-900" : "text-slate-700"
                           }`}
                         >
                           <span>
                             {Math.round(model.performance.outputSpeedTokensPerSec.median)} t/s
                           </span>
                           {isWinner && (
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-slate-900 border border-transparent">
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
                               <Zap size={10} />
                               <span>{res.deltaLabel}</span>
                             </span>
@@ -895,8 +1159,8 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                   "lower"
                 );
                 return (
-                  <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3 text-[12px] border-b border-transparent hover:bg-slate-50/60 transition-colors items-center">
-                    <div className={`font-bold text-slate-900 text-[14.4px]`}>
+                  <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3.5 text-[12px] hover:bg-slate-50/60 transition-colors items-center">
+                    <div className="font-bold text-slate-900 text-[13px]">
                       Time to First Token (TTFT)
                       <div className="text-[10px] text-slate-400 font-normal">
                         Median streaming response latency
@@ -907,13 +1171,13 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                       return (
                         <div
                           key={slot}
-                          className={` flex items-center justify-center gap-2 tabular-nums font-bold text-[14px] ${
-                            isWinner ? "text-slate-900" : "text-slate-800"
+                          className={`flex items-center justify-center gap-2 tabular-nums font-bold text-[14px] ${
+                            isWinner ? "text-slate-900" : "text-slate-700"
                           }`}
                         >
                           <span>{model.performance.ttftSeconds.median.toFixed(2)}s</span>
                           {isWinner && (
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-slate-900 border border-transparent">
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
                               <Clock size={10} />
                               <span>{res.deltaLabel}</span>
                             </span>
@@ -938,8 +1202,8 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                   "lower"
                 );
                 return (
-                  <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3 text-[12px] hover:bg-slate-50/60 transition-colors items-center">
-                    <div className={`font-bold text-slate-700 text-[14.4px]`}>
+                  <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3.5 text-[12px] hover:bg-slate-50/60 transition-colors items-center">
+                    <div className="font-bold text-slate-700 text-[13px]">
                       500-Token Completion
                       <div className="text-[10px] text-slate-400 font-normal">
                         End-to-end duration for 500 tokens
@@ -950,8 +1214,8 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                       return (
                         <div
                           key={slot}
-                          className={` flex items-center justify-center gap-2 tabular-nums font-bold ${
-                            isWinner ? "text-slate-900 font-bold" : "text-slate-700"
+                          className={`flex items-center justify-center gap-2 tabular-nums font-bold ${
+                            isWinner ? "text-slate-900" : "text-slate-700"
                           }`}
                         >
                           <span>
@@ -960,7 +1224,53 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                               : "—"}
                           </span>
                           {isWinner && (
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-slate-900 border border-transparent">
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
+                              {res.deltaLabel}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+
+              {/* Row: Reasoning / Thinking Duration */}
+              {(() => {
+                const res = calculateWinner(
+                  activeModels.map(({ slot, model }) => ({
+                    slot,
+                    val: model.performance.reasoningDurationMedianSec ?? null,
+                  })),
+                  "lower"
+                );
+                return (
+                  <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3.5 text-[12px] hover:bg-slate-50/60 transition-colors items-center">
+                    <div className="font-bold text-slate-700 text-[13px]">
+                      Reasoning Deliberation Time
+                      <div className="text-[10px] text-slate-400 font-normal">
+                        Median CoT thinking duration (for reasoning models)
+                      </div>
+                    </div>
+                    {activeModels.map(({ slot, model }) => {
+                      const isWinner = res.winnerSlot === slot && !res.isTie;
+                      const hasVal = model.performance.reasoningDurationMedianSec != null;
+                      return (
+                        <div
+                          key={slot}
+                          className={`flex items-center justify-center gap-2 tabular-nums font-bold ${
+                            isWinner ? "text-slate-900" : "text-slate-700"
+                          }`}
+                        >
+                          <span>
+                            {hasVal
+                              ? `${model.performance.reasoningDurationMedianSec!.toFixed(1)}s`
+                              : model.isReasoningModel
+                                ? "—"
+                                : "Direct (0s)"}
+                          </span>
+                          {isWinner && hasVal && (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
                               {res.deltaLabel}
                             </span>
                           )}
@@ -973,20 +1283,27 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
             </div>
           </div>
 
+          {/* ====================================================
+              GROUP 3: PRICING & TOKEN ECONOMICS
+              ==================================================== */}
           <div
-            className="rounded-2xl border border-transparent bg-white overflow-hidden shadow-xs"
-            style={{ "--cols": activeModels.length + 1 } as React.CSSProperties}
+            className="rounded-2xl border border-neutral-200/80 bg-white overflow-hidden shadow-xs"
+            style={{
+              "--cols": activeModels.length + 1,
+              minWidth: `${Math.max(640, (activeModels.length + 1) * 150)}px`,
+            } as React.CSSProperties}
           >
             {/* Table Header: Models & Slots */}
-            <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] bg-transparent border-b border-transparent text-[12px] font-bold text-slate-800 p-3.5">
-              <div className={`text-slate-500 uppercase tracking-wider text-[13px] font-bold`}>
-                Benchmark
+            <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] bg-neutral-50/80 border-b border-neutral-200/80 text-[12px] font-bold text-slate-800 p-3.5 items-center">
+              <div className="text-slate-500 uppercase tracking-wider text-[11px] font-bold flex items-center gap-1.5">
+                <DollarSign size={14} className="text-slate-600" />
+                <span>Pricing & Cost Economics</span>
               </div>
 
               {activeModels.map(({ slot, model }) => (
                 <div key={slot} className="flex items-center justify-center gap-2">
                   <span
-                    className="truncate px-2 py-1 rounded text-white text-[11px] font-bold"
+                    className="truncate px-2.5 py-1 rounded-md text-white text-[11px] font-bold shadow-2xs"
                     style={{ backgroundColor: getCreatorColor(model.creator) }}
                   >
                     {model.name}
@@ -994,14 +1311,8 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                 </div>
               ))}
             </div>
-            {/* ====================================================
-              GROUP 3: PRICING & TOKEN ECONOMICS
-              ==================================================== */}
-            <div className="border-b border-transparent">
-              <div className="px-4 py-2 bg-transparent text-[11px] font-bold text-slate-900 text-[14.4px] uppercase tracking-wider flex items-center justify-center gap-1.5">
-                <span>Token Pricing & Economics</span>
-              </div>
 
+            <div className="divide-y divide-neutral-100">
               {/* Row: Blended Price per 1M */}
               {(() => {
                 const res = calculateWinner(
@@ -1012,8 +1323,8 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                   "lower"
                 );
                 return (
-                  <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3 text-[12px] border-b border-transparent hover:bg-slate-50/60 transition-colors items-center">
-                    <div className={`font-bold text-slate-900 text-[14.4px]`}>
+                  <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3.5 text-[12px] hover:bg-slate-50/60 transition-colors items-center">
+                    <div className="font-bold text-slate-900 text-[13px]">
                       Blended Price / 1M
                       <div className="text-[10px] text-slate-400 font-normal">
                         Standard 3:1 input/output token ratio
@@ -1024,13 +1335,13 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                       return (
                         <div
                           key={slot}
-                          className={` flex items-center justify-center gap-2 tabular-nums font-bold text-[14px] ${
-                            isWinner ? "text-slate-900" : "text-slate-800"
+                          className={`flex items-center justify-center gap-2 tabular-nums font-bold text-[14px] ${
+                            isWinner ? "text-slate-900" : "text-slate-700"
                           }`}
                         >
                           <span>${model.pricing.blendedPricePer1M.toFixed(2)}</span>
                           {isWinner && (
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-slate-900 border border-transparent">
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
                               <span>{res.deltaLabel} cheaper</span>
                             </span>
                           )}
@@ -1051,8 +1362,8 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                   "lower"
                 );
                 return (
-                  <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3 text-[12px] border-b border-transparent hover:bg-slate-50/60 transition-colors items-center">
-                    <div className={`font-bold text-slate-700 text-[14.4px]`}>
+                  <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3.5 text-[12px] hover:bg-slate-50/60 transition-colors items-center">
+                    <div className="font-bold text-slate-700 text-[13px]">
                       Input Price / 1M
                       <div className="text-[10px] text-slate-400 font-normal">
                         Prompt token execution cost
@@ -1063,11 +1374,16 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                       return (
                         <div
                           key={slot}
-                          className={` flex items-center justify-center gap-2 tabular-nums font-bold ${
-                            isWinner ? "text-slate-900 font-bold" : "text-slate-700"
+                          className={`flex items-center justify-center gap-2 tabular-nums font-bold ${
+                            isWinner ? "text-slate-900" : "text-slate-700"
                           }`}
                         >
                           <span>${model.pricing.inputPricePer1M.toFixed(2)}</span>
+                          {isWinner && (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
+                              {res.deltaLabel}
+                            </span>
+                          )}
                         </div>
                       );
                     })}
@@ -1085,8 +1401,8 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                   "lower"
                 );
                 return (
-                  <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3 text-[12px] hover:bg-slate-50/60 transition-colors items-center">
-                    <div className={`font-bold text-slate-700 text-[14.4px]`}>
+                  <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3.5 text-[12px] hover:bg-slate-50/60 transition-colors items-center">
+                    <div className="font-bold text-slate-700 text-[13px]">
                       Output Price / 1M
                       <div className="text-[10px] text-slate-400 font-normal">
                         Completion generation cost
@@ -1097,53 +1413,13 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                       return (
                         <div
                           key={slot}
-                          className={` flex items-center justify-center gap-2 tabular-nums font-bold ${
-                            isWinner ? "text-slate-900 font-bold" : "text-slate-700"
+                          className={`flex items-center justify-center gap-2 tabular-nums font-bold ${
+                            isWinner ? "text-slate-900" : "text-slate-700"
                           }`}
                         >
                           <span>${model.pricing.outputPricePer1M.toFixed(2)}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                );
-              })()}
-            </div>
-
-            {/* ====================================================
-              GROUP 4: ARCHITECTURE & TECHNICAL SPECIFICATIONS
-              ==================================================== */}
-            <div>
-              <div className="px-4 py-2 bg-transparent text-[11px] font-bold text-slate-900 text-[14.4px] uppercase tracking-wider flex items-center justify-center gap-1.5">
-                <span>Technical Specifications</span>
-              </div>
-
-              {/* Row: Context Window */}
-              {(() => {
-                const res = calculateWinner(
-                  activeModels.map(({ slot, model }) => ({ slot, val: model.contextWindowTokens })),
-                  "higher"
-                );
-                return (
-                  <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3 text-[12px] border-b border-transparent hover:bg-slate-50/60 transition-colors items-center">
-                    <div className={`font-bold text-slate-900 text-[14.4px]`}>
-                      Context Window
-                      <div className="text-[10px] text-slate-400 font-normal">
-                        Max input capacity
-                      </div>
-                    </div>
-                    {activeModels.map(({ slot, model }) => {
-                      const isWinner = res.winnerSlot === slot && !res.isTie;
-                      return (
-                        <div
-                          key={slot}
-                          className={` flex items-center justify-center gap-2 tabular-nums font-bold ${
-                            isWinner ? "text-slate-900 font-bold" : "text-slate-700"
-                          }`}
-                        >
-                          <span>{formatContextTokens(model.contextWindowTokens)}</span>
                           {isWinner && (
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-slate-900 border border-transparent">
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
                               {res.deltaLabel}
                             </span>
                           )}
@@ -1154,20 +1430,250 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                 );
               })()}
 
+              {/* Row: Prompt Cache Hit Price */}
+              {(() => {
+                const res = calculateWinner(
+                  activeModels.map(({ slot, model }) => ({
+                    slot,
+                    val: model.pricing.cacheHitPricePer1M,
+                  })),
+                  "lower"
+                );
+                return (
+                  <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3.5 text-[12px] hover:bg-slate-50/60 transition-colors items-center">
+                    <div className="font-bold text-slate-700 text-[13px]">
+                      Prompt Cache Hit / 1M
+                      <div className="text-[10px] text-slate-400 font-normal">
+                        Cached prompt read cost (crucial for agent workflows)
+                      </div>
+                    </div>
+                    {activeModels.map(({ slot, model }) => {
+                      const isWinner = res.winnerSlot === slot && !res.isTie;
+                      return (
+                        <div
+                          key={slot}
+                          className={`flex items-center justify-center gap-2 tabular-nums font-bold ${
+                            isWinner ? "text-slate-900" : "text-slate-700"
+                          }`}
+                        >
+                          <span>${model.pricing.cacheHitPricePer1M.toFixed(2)}</span>
+                          {isWinner && (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
+                              {res.deltaLabel}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+
+              {/* Row: Estimated Standard Task Cost */}
+              {(() => {
+                const res = calculateWinner(
+                  activeModels.map(({ slot, model }) => ({
+                    slot,
+                    val: model.pricing.costPerTaskUsd,
+                  })),
+                  "lower"
+                );
+                return (
+                  <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3.5 text-[12px] hover:bg-slate-50/60 transition-colors items-center">
+                    <div className="font-bold text-slate-700 text-[13px]">
+                      Standard Task Cost
+                      <div className="text-[10px] text-slate-400 font-normal">
+                        Estimated execution cost for a standard benchmark task
+                      </div>
+                    </div>
+                    {activeModels.map(({ slot, model }) => {
+                      const isWinner = res.winnerSlot === slot && !res.isTie;
+                      return (
+                        <div
+                          key={slot}
+                          className={`flex items-center justify-center gap-2 tabular-nums font-bold ${
+                            isWinner ? "text-slate-900" : "text-slate-700"
+                          }`}
+                        >
+                          <span>${model.pricing.costPerTaskUsd.toFixed(2)}</span>
+                          {isWinner && (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
+                              {res.deltaLabel}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+            </div>
+          </div>
+
+          {/* ====================================================
+              GROUP 4: ARCHITECTURE & TECHNICAL SPECIFICATIONS
+              ==================================================== */}
+          <div
+            className="rounded-2xl border border-neutral-200/80 bg-white overflow-hidden shadow-xs"
+            style={{
+              "--cols": activeModels.length + 1,
+              minWidth: `${Math.max(640, (activeModels.length + 1) * 150)}px`,
+            } as React.CSSProperties}
+          >
+            {/* Table Header: Models & Slots */}
+            <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] bg-neutral-50/80 border-b border-neutral-200/80 text-[12px] font-bold text-slate-800 p-3.5 items-center">
+              <div className="text-slate-500 uppercase tracking-wider text-[11px] font-bold flex items-center gap-1.5">
+                <Cpu size={14} className="text-slate-600" />
+                <span>Architecture & Specs</span>
+              </div>
+
+              {activeModels.map(({ slot, model }) => (
+                <div key={slot} className="flex items-center justify-center gap-2">
+                  <span
+                    className="truncate px-2.5 py-1 rounded-md text-white text-[11px] font-bold shadow-2xs"
+                    style={{ backgroundColor: getCreatorColor(model.creator) }}
+                  >
+                    {model.name}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div className="divide-y divide-neutral-100">
+              {/* Row: Context Window */}
+              {(() => {
+                const res = calculateWinner(
+                  activeModels.map(({ slot, model }) => ({
+                    slot,
+                    val: model.contextWindowTokens,
+                  })),
+                  "higher"
+                );
+                return (
+                  <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3.5 text-[12px] hover:bg-slate-50/60 transition-colors items-center">
+                    <div className="font-bold text-slate-900 text-[13px]">
+                      Context Window
+                      <div className="text-[10px] text-slate-400 font-normal">
+                        Maximum prompt input capacity
+                      </div>
+                    </div>
+                    {activeModels.map(({ slot, model }) => {
+                      const isWinner = res.winnerSlot === slot && !res.isTie;
+                      return (
+                        <div
+                          key={slot}
+                          className={`flex items-center justify-center gap-2 tabular-nums font-bold ${
+                            isWinner ? "text-slate-900" : "text-slate-700"
+                          }`}
+                        >
+                          <span>{formatContextTokens(model.contextWindowTokens)}</span>
+                          {isWinner && (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-800 border border-blue-200/60">
+                              {res.deltaLabel}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+
+              {/* Row: Max Output Capacity */}
+              {(() => {
+                const res = calculateWinner(
+                  activeModels.map(({ slot, model }) => ({
+                    slot,
+                    val: model.maxOutputTokens,
+                  })),
+                  "higher"
+                );
+                return (
+                  <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3.5 text-[12px] hover:bg-slate-50/60 transition-colors items-center">
+                    <div className="font-bold text-slate-700 text-[13px]">
+                      Max Output Capacity
+                      <div className="text-[10px] text-slate-400 font-normal">
+                        Maximum output tokens generated per completion
+                      </div>
+                    </div>
+                    {activeModels.map(({ slot, model }) => {
+                      const isWinner = res.winnerSlot === slot && !res.isTie;
+                      return (
+                        <div
+                          key={slot}
+                          className={`flex items-center justify-center gap-2 tabular-nums font-bold ${
+                            isWinner ? "text-slate-900" : "text-slate-700"
+                          }`}
+                        >
+                          <span>{formatContextTokens(model.maxOutputTokens)}</span>
+                          {isWinner && (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-800 border border-blue-200/60">
+                              {res.deltaLabel}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+
+              {/* Row: Reasoning Architecture */}
+              <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3.5 text-[12px] hover:bg-slate-50/60 transition-colors items-center">
+                <div className="font-bold text-slate-700 text-[13px]">
+                  Reasoning Architecture
+                  <div className="text-[10px] text-slate-400 font-normal">
+                    Operational reasoning & thinking mechanism
+                  </div>
+                </div>
+                {activeModels.map(({ slot, model }) => (
+                  <div
+                    key={slot}
+                    className="flex items-center justify-center text-center text-slate-700 font-medium text-[11px]"
+                  >
+                    <span className={`px-2.5 py-1 rounded-full ${
+                      model.isReasoningModel
+                        ? "bg-purple-50 text-purple-800 border border-purple-200/60 font-semibold"
+                        : "bg-slate-100 text-slate-600"
+                    }`}>
+                      {formatReasoningType(model.reasoningType, model.isReasoningModel)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Row: Supported Modalities */}
+              <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3.5 text-[12px] hover:bg-slate-50/60 transition-colors items-center">
+                <div className="font-bold text-slate-700 text-[13px]">
+                  Supported Modalities
+                  <div className="text-[10px] text-slate-400 font-normal">
+                    Input & output data modalities
+                  </div>
+                </div>
+                {activeModels.map(({ slot, model }) => (
+                  <div
+                    key={slot}
+                    className="flex items-center justify-center text-slate-700 font-medium text-[11px]"
+                  >
+                    {formatModalities(model.modalities)}
+                  </div>
+                ))}
+              </div>
+
               {/* Row: License / Weights */}
-              <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3 text-[12px] border-b border-transparent hover:bg-slate-50/60 transition-colors items-center">
-                <div className={`font-bold text-slate-700 text-[14.4px]`}>
+              <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3.5 text-[12px] hover:bg-slate-50/60 transition-colors items-center">
+                <div className="font-bold text-slate-700 text-[13px]">
                   License Model
                   <div className="text-[10px] text-slate-400 font-normal">Weights distribution</div>
                 </div>
                 {activeModels.map(({ slot, model }) => (
-                  <div key={slot} className={` flex items-center justify-center gap-1.5`}>
+                  <div key={slot} className="flex items-center justify-center gap-1.5">
                     {model.weightsType === "open-weights" ? (
-                      <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-slate-900 border border-transparent">
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
                         Open Weights
                       </span>
                     ) : (
-                      <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 border border-transparent">
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200/60">
                         Proprietary
                       </span>
                     )}
@@ -1176,8 +1682,8 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
               </div>
 
               {/* Row: Parameters */}
-              <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3 text-[12px] border-b border-transparent hover:bg-slate-50/60 transition-colors items-center">
-                <div className={`font-bold text-slate-700 text-[14.4px]`}>
+              <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3.5 text-[12px] hover:bg-slate-50/60 transition-colors items-center">
+                <div className="font-bold text-slate-700 text-[13px]">
                   Parameters
                   <div className="text-[10px] text-slate-400 font-normal">
                     Disclosed model weights
@@ -1186,12 +1692,12 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                 {activeModels.map(({ slot, model }) => (
                   <div
                     key={slot}
-                    className={`flex items-center justify-center text-slate-700 font-medium tabular-nums`}
+                    className="flex items-center justify-center text-slate-700 font-medium tabular-nums text-center text-[11px]"
                   >
                     {model.totalParametersB ? `${model.totalParametersB}B params` : "Undisclosed"}
                     {model.activeParametersB && (
                       <span className="text-[10px] text-slate-400 ml-1">
-                        ({model.activeParametersB}B active MoE)
+                        (${model.activeParametersB}B active MoE)
                       </span>
                     )}
                   </div>
@@ -1199,15 +1705,15 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
               </div>
 
               {/* Row: Release Date */}
-              <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3 text-[12px] hover:bg-slate-50/60 transition-colors items-center">
-                <div className={`font-bold text-slate-700 text-[14.4px]`}>
+              <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3.5 text-[12px] hover:bg-slate-50/60 transition-colors items-center">
+                <div className="font-bold text-slate-700 text-[13px]">
                   Release Date
                   <div className="text-[10px] text-slate-400 font-normal">Launch timeline</div>
                 </div>
                 {activeModels.map(({ slot, model }) => (
                   <div
                     key={slot}
-                    className={`flex items-center justify-center text-slate-700 font-medium tabular-nums`}
+                    className="flex items-center justify-center text-slate-700 font-medium tabular-nums text-[11px]"
                   >
                     {model.releaseDate}
                   </div>

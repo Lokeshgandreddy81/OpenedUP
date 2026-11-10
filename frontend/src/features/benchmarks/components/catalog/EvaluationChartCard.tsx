@@ -62,6 +62,25 @@ export const EvaluationChartCard: React.FC<EvaluationChartCardProps> = ({
           className="relative flex flex-col pt-14 pl-14"
           style={{ minWidth: `${56 + ranked.length * 24}px` }}
         >
+          {/* Y-Axis scale tick labels */}
+          <div className="pointer-events-none absolute left-1 top-14 h-[170px] w-11 select-none">
+            <span className="absolute top-0 right-0 -translate-y-1/2 text-[10px] font-mono text-neutral-400">
+              {evaluation.unit === "elo" ? Math.round(scaleMax) : `${Math.round(scaleMax)}%`}
+            </span>
+            <span className="absolute top-[25%] right-0 -translate-y-1/2 text-[10px] font-mono text-neutral-400">
+              {evaluation.unit === "elo" ? Math.round(scaleMax * 0.75) : `${Math.round(scaleMax * 0.75)}%`}
+            </span>
+            <span className="absolute top-[50%] right-0 -translate-y-1/2 text-[10px] font-mono text-neutral-400">
+              {evaluation.unit === "elo" ? Math.round(scaleMax * 0.5) : `${Math.round(scaleMax * 0.5)}%`}
+            </span>
+            <span className="absolute top-[75%] right-0 -translate-y-1/2 text-[10px] font-mono text-neutral-400">
+              {evaluation.unit === "elo" ? Math.round(scaleMax * 0.25) : `${Math.round(scaleMax * 0.25)}%`}
+            </span>
+            <span className="absolute bottom-0 right-0 translate-y-1/2 text-[10px] font-mono text-neutral-400">
+              0{evaluation.unit === "percent" ? "%" : ""}
+            </span>
+          </div>
+
           {/* Plot area */}
           <div className="relative grid h-[170px]" style={gridStyle}>
             <div className="pointer-events-none absolute inset-x-0 top-[25%] border-b border-dashed border-neutral-200" />

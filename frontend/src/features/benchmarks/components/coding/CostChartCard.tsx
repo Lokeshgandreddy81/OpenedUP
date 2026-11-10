@@ -498,7 +498,7 @@ export const CostChartCard: React.FC = () => {
                     value: model.costUsd ?? 0,
                     label: model.costDisplay ?? formatUsd(model.costUsd ?? 0),
                   })),
-                  COST_MAX_USD,
+                  Math.max(COST_MAX_USD, ...chartModels.map((m) => m.costUsd ?? 0)),
                   "cost-clip",
                   12.5,
                   true

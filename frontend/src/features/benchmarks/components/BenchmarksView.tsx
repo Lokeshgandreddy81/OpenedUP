@@ -54,7 +54,7 @@ function getInitialCompareModels(): string[] {
   } catch {
     // fallback
   }
-  return ["claude-opus-5-5-max-with-fallback", "gpt-6-astra-max", "deepseek-v4-1-flash-max"];
+  return ["claude-fable-5-2-max-with-fallback", "gemini-4-carbon-high", "gpt-6-astra-max"];
 }
 
 export const BenchmarksView: React.FC<BenchmarksViewProps> = ({

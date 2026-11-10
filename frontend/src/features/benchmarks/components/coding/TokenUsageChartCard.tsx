@@ -101,6 +101,11 @@ export const TokenUsageChartCard: React.FC = () => {
     [selectedModelIds]
   );
 
+  const effectiveMaxTokens = useMemo(() => {
+    const maxObserved = Math.max(...chartModels.map(tokenTotal), 0.1);
+    return Math.max(MAX_TOTAL_TOKENS_M, Math.ceil(maxObserved / 5) * 5);
+  }, [chartModels]);
+
   const toggleNote = (noteId: string) => {
     setOpenNoteIds((prev) =>
       prev.includes(noteId) ? prev.filter((id) => id !== noteId) : [...prev, noteId]
@@ -179,7 +184,7 @@ export const TokenUsageChartCard: React.FC = () => {
               >
                 {/* Gridlines */}
                 {GRIDLINE_VALUES.map((value) => {
-                  const y = BASELINE_Y - (value / MAX_TOTAL_TOKENS_M) * MAX_BAR_HEIGHT;
+                  const y = BASELINE_Y - (value / effectiveMaxTokens) * MAX_BAR_HEIGHT;
                   return (
                     <line
                       key={value}
@@ -201,7 +206,7 @@ export const TokenUsageChartCard: React.FC = () => {
                   const segments = segmentsFor(model).filter((segment) => segment.value > 0);
 
                   const heightFor = (segment: { value: number }) =>
-                    (segment.value / MAX_TOTAL_TOKENS_M) * MAX_BAR_HEIGHT;
+                    (segment.value / effectiveMaxTokens) * MAX_BAR_HEIGHT;
 
                   const totalHeight = segments.reduce(
                     (sum, segment) => sum + heightFor(segment),

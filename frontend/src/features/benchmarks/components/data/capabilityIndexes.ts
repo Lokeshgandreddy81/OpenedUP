@@ -25,7 +25,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
     title: "Sara Analysis Finance & Accounting Index",
     evaluations:
       "Incorporates 7 evaluations: AA-Omniscience, GDPval-AA v2.1, AA-Briefcase v1.1, Humanity's Last Exam, AutomationBench-AA, AA-LCR v1.1, GDP.pdf",
-    totalModels: 275,
+    totalModels: 279,
     models: [
       {
         name: "Claude Fable 5.2 (max with fallback)",
@@ -94,7 +94,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
     title: "Sara Analysis Strategy & Ops Index",
     evaluations:
       "Incorporates 6 evaluations: GDPval-AA v2.1, AA-Briefcase v1.1, AA-Omniscience, AutomationBench-AA, AA-LCR v1.1, GDP.pdf",
-    totalModels: 275,
+    totalModels: 279,
     models: [
       {
         name: "Claude Fable 5.2 (max with fallback)",
@@ -163,7 +163,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
     title: "Sara Analysis Legal Index",
     evaluations:
       "Incorporates 7 evaluations: AA-Omniscience, GDPval-AA v2.1, AA-Briefcase v1.1, Humanity's Last Exam, AA-LCR v1.1, GDP.pdf, AutomationBench-AA",
-    totalModels: 275,
+    totalModels: 279,
     models: [
       {
         name: "Claude Fable 5.2 (max with fallback)",
@@ -295,7 +295,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
     title: "Sara Analysis Engineering Index",
     evaluations:
       "Incorporates 6 evaluations: AA-Omniscience, Humanity's Last Exam, CritPt, GDPval-AA v2.1, AA-Briefcase v1.1, Terminal-Bench 4.0",
-    totalModels: 276,
+    totalModels: 279,
     models: [
       {
         name: "Claude Fable 5.2 (max with fallback)",
@@ -370,7 +370,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
     title: "Sara Analysis Economics Index",
     evaluations:
       "Incorporates 5 evaluations: AA-Omniscience, Humanity's Last Exam, GDPval-AA v2.1, AA-Briefcase v1.1, AA-LCR v1.1",
-    totalModels: 275,
+    totalModels: 279,
     models: [
       {
         name: "Claude Fable 5.2 (max with fallback)",

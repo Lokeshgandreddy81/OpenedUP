@@ -303,6 +303,38 @@ export const ALL_CODING_AGENT_MODELS: CodingAgentModelItem[] = [
     isDefault15: true,
   },
   {
+    id: "claude-code-fable-5-2-fast",
+    name: "Fable 5.2 (fast)",
+    modelLines: ["Fable 5.2", "(fast)"],
+    agentName: "Claude Code",
+    creatorId: "anthropic",
+    creatorName: "Anthropic",
+    modelColor: "#CC785C",
+    agentColor: "#CC785C",
+    providerDisplay: "[Anthropic]",
+    indexScore: 66,
+    costUsd: 14.8,
+    costDisplay: "$14.80",
+    executionTimeMinutes: 7.4,
+    timeDisplay: "7.4m",
+    turnsPerTask: 22,
+    deepSweRate: 84.1,
+    terminalBenchRate: 82.5,
+    sweAtlasRate: 87.0,
+    inputTokens: 0.28,
+    cachedInputTokens: 6.8,
+    outputTokens: 0.22,
+    tokenPercentiles: { p5: 2.0, p25: 3.2, p50: 4.1, p75: 5.1, p95: 14.5 },
+    benchmarkTokens: { deepSwe: 5.8, terminalBench: 7.2, sweAtlas: 3.2 },
+    safetyRefusals: {
+      index: { blocked: 0, fallbackOpus48: 3.8, fallbackOpus5: 0.5 },
+      deepSwe: { blocked: 0, fallbackOpus48: 0, fallbackOpus5: 0 },
+      terminalBench: { blocked: 0, fallbackOpus48: 4.5, fallbackOpus5: 1.2 },
+      sweAtlas: { blocked: 0, fallbackOpus48: 5.5, fallbackOpus5: 0.2 },
+    },
+    isDefault15: false,
+  },
+  {
     id: "claude-code-fable-5-1",
     name: "Fable 5.1 (max) (with fallback)",
     modelLines: ["Fable 5.1", "(max)", "(fallback)"],
@@ -1193,6 +1225,7 @@ export function resolveCodingAgentToModelId(agentModelId: string): string {
   if (agentModelId.includes("gpt-6-cyber")) return "gpt-6-cyber";
   if (agentModelId.includes("sonnet-5-5")) return "claude-sonnet-5-5-max-with-fallback";
   if (agentModelId.includes("opus-5-5")) return "claude-opus-5-5-max-with-fallback";
+  if (agentModelId.includes("fable-5-2-fast")) return "claude-fable-5-2-fast";
   if (agentModelId.includes("fable-5-2")) return "claude-fable-5-2-max-with-fallback";
   if (agentModelId.includes("fable-5-1")) return "claude-fable-5-1-max-with-fallback";
   if (agentModelId.includes("haiku-5-5")) return "claude-haiku-5-5-max";

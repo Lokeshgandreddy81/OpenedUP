@@ -65,6 +65,13 @@ const LANGUAGE_MODELS_DATA: {
         color: "#CC785C",
       },
       {
+        name: "Claude Fable\n5.2 (fast)",
+        creator: "anthropic",
+        value: 63,
+        label: "63",
+        color: "#CC785C",
+      },
+      {
         name: "Gemini 4\nCarbon (high)",
         creator: "google",
         value: 59,
@@ -134,6 +141,13 @@ const LANGUAGE_MODELS_DATA: {
         value: 227,
         label: "227",
         color: "#2243E6",
+      },
+      {
+        name: "Claude Fable\n5.2 (fast)",
+        creator: "anthropic",
+        value: 215,
+        label: "215",
+        color: "#CC785C",
       },
       { name: "Muse\nWonder (max)", creator: "meta", value: 176, label: "176", color: "#0084FF" },
       {
@@ -312,6 +326,15 @@ const INTELLIGENCE_INDEX_MODELS: FullIndexModelItem[] = [
     name: "Claude Mythos\n5.2 (cyber)",
     creator: "anthropic",
     score: 65,
+    color: "#CC785C",
+    weights: "proprietary",
+    modality: "multimodal",
+    country: "us",
+  },
+  {
+    name: "Claude Fable\n5.2 (fast)",
+    creator: "anthropic",
+    score: 63,
     color: "#CC785C",
     weights: "proprietary",
     modality: "multimodal",
@@ -629,7 +652,7 @@ export const IntelligenceIndexFullChart: React.FC = () => {
   ];
 
   const CHART_HEIGHT = 290;
-  const maxScore = 60;
+  const maxScore = 70;
 
   // Title and subtitle per tab
   const getHeaderInfo = () => {
@@ -1180,12 +1203,12 @@ const TASK_TIME_MODELS: TaskTimeModelItem[] = [
   { name: "Beam 1.0", creator: "reflection", color: "#14532D", minutes: 1.2 },
   { name: "Nemotron\n3.5 Super VL", creator: "nvidia", color: "#65A30D", minutes: 1.7 },
   { name: "Inkling (xhigh)", creator: "thinkingmachines", color: "#52525B", minutes: 2.3 },
+  { name: "Claude Fable\n5.2 (fast)", creator: "anthropic", color: "#CC785C", minutes: 2.6 },
   { name: "Muse Spark\nOpen (xhigh)", creator: "meta", color: "#0084FF", minutes: 4.8 },
   { name: "DeepSeek V4.1\nFlash (max)", creator: "deepseek", color: "#2243E6", minutes: 4.9 },
   { name: "Muse\nWonder (max)", creator: "meta", color: "#0084FF", minutes: 5.0 },
-  { name: "GPT-6\nLuna (max)", creator: "openai", color: "#171717", minutes: 6.7 },
-  { name: "Claude Fable\n5.2 (fast)", creator: "anthropic", color: "#CC785C", minutes: 2.6 },
   { name: "Claude Fable\n5.2 (standard)", creator: "anthropic", color: "#CC785C", minutes: 6.5 },
+  { name: "GPT-6\nLuna (max)", creator: "openai", color: "#171717", minutes: 6.7 },
   { name: "GPT-6\nAstra (max)", creator: "openai", color: "#171717", minutes: 6.9 },
   { name: "MiniMax-M3", creator: "minimax", color: "#EC4899", minutes: 7.0 },
   { name: "Claude Haiku\n5.5 (max)", creator: "anthropic", color: "#CC785C", minutes: 7.1 },
@@ -1405,15 +1428,6 @@ const TASK_TOKENS_MODELS: TaskTokensModelItem[] = [
     answerK: 47,
   },
   {
-    name: "Claude Fable\n5.2 (max with\nfallback)",
-    creator: "anthropic",
-    color: "#CC785C",
-    totalK: 98,
-    totalLabel: "98k",
-    reasoningK: 44,
-    answerK: 54,
-  },
-  {
     name: "Grok 4.7 (xhigh)",
     creator: "spacexai",
     color: "#736CD3",
@@ -1439,6 +1453,15 @@ const TASK_TOKENS_MODELS: TaskTokensModelItem[] = [
     totalLabel: "95k",
     reasoningK: 48,
     answerK: 47,
+  },
+  {
+    name: "Claude Fable\n5.2 (max with\nfallback)",
+    creator: "anthropic",
+    color: "#CC785C",
+    totalK: 98,
+    totalLabel: "98k",
+    reasoningK: 44,
+    answerK: 54,
   },
   {
     name: "Qwen 3.6\nMax (0902)",
@@ -1967,7 +1990,7 @@ export const CostFullSection: React.FC = () => {
                   style={{ height: `${CHART_HEIGHT}px` }}
                 >
                   {activeModels.map((item, idx) => {
-                    const maxCost = 8.0;
+                    const maxCost = 16.0;
                     const ratio = Math.min(1.0, item.totalCost / maxCost);
                     const barHeightPx =
                       item.totalCost === 0
@@ -2072,6 +2095,12 @@ interface ContextWindowModelItem {
 const TASK_CONTEXT_MODELS: ContextWindowModelItem[] = [
   {
     name: "Claude Fable\n5.2 (max with\nfallback)",
+    creator: "anthropic",
+    color: "#CC785C",
+    tokens: 1000000,
+  },
+  {
+    name: "Claude Fable\n5.2 (fast)",
     creator: "anthropic",
     color: "#CC785C",
     tokens: 1000000,
@@ -2336,6 +2365,14 @@ interface ResponseTimeModelItem {
 }
 
 const TASK_RESPONSE_MODELS: ResponseTimeModelItem[] = [
+  {
+    name: "Claude Fable\n5.2 (fast)",
+    creator: "anthropic",
+    color: "#CC785C",
+    total: 3.17,
+    ttft: 0.85,
+    input: 0.1,
+  },
   {
     name: "K2 Horizon\n375B A23B",
     creator: "cohere",
@@ -3217,11 +3254,11 @@ export const BenchmarkBarCard: React.FC<{
 const MODELS_FAQ_ITEMS: { q: string; a: string }[] = [
   {
     q: "Which is the most intelligent AI model?",
-    a: "Gemini 4 Carbon (high) currently leads the Sara Analysis Intelligence Index with a score of 59, out of 274 models evaluated.",
+    a: "Claude Fable 5.2 (max with fallback) and Claude Mythos 5.2 currently lead the Sara Analysis Intelligence Index with a score of 65, out of 279 models evaluated.",
   },
   {
     q: "What are the top AI models?",
-    a: "The top AI models by Intelligence Index are: 1. Gemini 4 Carbon (high) (59), 2. Claude Opus 5.5 (max with fallback) (58), 3. GPT-6 Astra (max) (57), 4. Muse Wonder Full (max) (56), and 5. GPT-6.1 Sol (max) (55) / Kimi K3.1 Pro (55).",
+    a: "The top AI models by Intelligence Index are: 1. Claude Fable 5.2 (max with fallback) (65) and Claude Mythos 5.2 (65), 2. Claude Fable 5.2 Fast (63), 3. Gemini 4 Carbon (high) (59), 4. Claude Opus 5.5 (max with fallback) (58), and 5. GPT-6 Astra (max) (57).",
   },
   {
     q: "Which is the fastest AI model?",
@@ -3237,7 +3274,7 @@ const MODELS_FAQ_ITEMS: { q: string; a: string }[] = [
   },
   {
     q: "Which is the best open weights AI model?",
-    a: "MiMo-V2.6-Pro is the highest-ranked open weights model with an Intelligence Index score of 46. There are 129 open weights models out of 273 total evaluated.",
+    a: "MiMo-V2.6-Pro is the highest-ranked open weights model with an Intelligence Index score of 46. There are 129 open weights models out of 279 total evaluated.",
   },
   {
     q: "What are the top open weights AI models?",
@@ -3245,11 +3282,11 @@ const MODELS_FAQ_ITEMS: { q: string; a: string }[] = [
   },
   {
     q: "Which is the best reasoning model?",
-    a: "Claude Opus 5.5 (max with fallback) leads among 118 reasoning models with an Intelligence Index score of 58. Reasoning models use extended thinking to work through complex problems before providing answers.",
+    a: "Claude Fable 5.2 (max with fallback) leads among 118 reasoning models with an Intelligence Index score of 65. Reasoning models use extended thinking to work through complex problems before providing answers.",
   },
   {
     q: "How are AI models compared on Sara Analysis?",
-    a: "Models are compared across multiple dimensions including intelligence (quality), pricing, output speed (tokens per second), latency (time to first token), end-to-end response time, and context window size. Performance metrics are measured directly using standardized prompts across 273 models.",
+    a: "Models are compared across multiple dimensions including intelligence (quality), pricing, output speed (tokens per second), latency (time to first token), end-to-end response time, and context window size. Performance metrics are measured directly using standardized prompts across 279 models.",
   },
   {
     q: "How do I compare a specific model against others?",

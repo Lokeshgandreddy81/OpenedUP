@@ -103,7 +103,10 @@ export const ExecutionTimeChartCard: React.FC = () => {
     [activeTab, selectedModelIds]
   );
 
-  const metricMax = activeTab === "turns" ? TURNS_MAX : TIME_MAX_MINUTES;
+  const metricMax = Math.max(
+    activeTab === "turns" ? TURNS_MAX : TIME_MAX_MINUTES,
+    ...metricRows.map((r) => r.value)
+  );
   const header = TAB_HEADERS[activeTab];
 
   const toggleNote = (noteId: string) => {

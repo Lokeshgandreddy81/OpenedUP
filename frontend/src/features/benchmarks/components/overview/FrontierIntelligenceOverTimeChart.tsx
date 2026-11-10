@@ -19,8 +19,10 @@ function getXCoordinate(dateStr: string): number {
   return PLOT_LEFT + ((t - T_MIN) / (T_MAX - T_MIN)) * PLOT_WIDTH;
 }
 
+const MAX_SCORE = 70;
+
 function getYCoordinate(score: number): number {
-  const ratio = Math.max(0, Math.min(60, score)) / 60;
+  const ratio = Math.max(0, Math.min(MAX_SCORE, score)) / MAX_SCORE;
   return PLOT_BOTTOM - ratio * PLOT_HEIGHT;
 }
 
@@ -245,6 +247,16 @@ const TIMELINE_MODELS_DATA: TimelineModelPoint[] = [
     dateStr: "2026-11-10",
     displayDate: "November 10, 2026",
     score: 65,
+  },
+  {
+    id: "anthropic-claude-fable-5-2-fast-18",
+    name: "Claude Fable 5.2 (Fast)",
+    creatorId: "anthropic",
+    creatorName: "Anthropic",
+    color: "#cc785c",
+    dateStr: "2026-11-10",
+    displayDate: "November 10, 2026",
+    score: 63,
   },
 
   // ── Meta (#0089f4) ──
@@ -1451,10 +1463,10 @@ const X_AXIS_TICKS = [
   { label: "Oct 25", date: "2025-10-01" },
   { label: "Mar 26", date: "2026-03-01" },
   { label: "Oct 26", date: "2026-10-01" },
-  { label: "Nov 26", date: "2026-11-06" },
+  { label: "Nov 26", date: "2026-11-10" },
 ];
 
-const Y_AXIS_TICKS = [60, 45, 30, 15, 0];
+const Y_AXIS_TICKS = [70, 60, 50, 40, 30, 20, 10, 0];
 
 export const FrontierIntelligenceOverTimeChart: React.FC = () => {
   const [selectedCreators, setSelectedCreators] = useState<string[]>(
@@ -1550,14 +1562,14 @@ export const FrontierIntelligenceOverTimeChart: React.FC = () => {
     const xIntervals = 32;
     const xStep = PLOT_WIDTH / xIntervals;
 
-    for (let s = 0; s <= 60; s += 15) {
+    for (let s = 0; s <= 70; s += 10) {
       const y = getYCoordinate(s);
       for (let i = 0; i <= xIntervals; i++) {
         dots.push({ x: PLOT_LEFT + i * xStep, y });
       }
     }
-    // Intermediate dots at 7.5, 22.5, 37.5, 52.5
-    for (let s = 7.5; s < 60; s += 15) {
+    // Intermediate dots at 5, 15, 25, 35, 45, 55, 65
+    for (let s = 5; s < 70; s += 10) {
       const y = getYCoordinate(s);
       for (let i = 0; i <= xIntervals; i += 2) {
         dots.push({ x: PLOT_LEFT + i * xStep, y });

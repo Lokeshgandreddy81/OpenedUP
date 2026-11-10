@@ -115,6 +115,14 @@ const CodingAgentSectionHeading: React.FC<CodingAgentSectionHeadingProps> = ({
 
 const CODING_AGENT_FAQ_ITEMS: { q: string; a: string }[] = [
   {
+    q: "Which coding agent ranks #1 in the Coding Agent Index?",
+    a: "Claude Code powered by Claude Fable 5.2 (max with fallback) holds the #1 position on the Sara Analysis Coding Agent Index with a composite score of 71, leading across DeepSWE v1.1 (88.5%), Terminal-Bench 4.0 (86.2%), and SWE-Atlas-QnA (91.0%).",
+  },
+  {
+    q: "What are the top-ranking coding agents?",
+    a: "The top coding agents by index score are: 1. Claude Code + Fable 5.2 (71), 2. Muse Code + Muse Wonder (63), 3. Claude Code + Opus 5.5 (62), 4. Codex + GPT-6 Cyber (61), and 5. Kimi Code CLI + Kimi K3.1 Pro (61).",
+  },
+  {
     q: "What is the Sara Analysis Coding Agent Index?",
     a: "The Sara Analysis Coding Agent Index is our composite score for coding-agent performance across the public benchmark suite on this page. It combines DeepSWE v1.1, Terminal-Bench 4.0, and SWE-Atlas-QnA to capture implementation, terminal workflow, repository-understanding, and broader software-engineering performance in a single headline metric.",
   },

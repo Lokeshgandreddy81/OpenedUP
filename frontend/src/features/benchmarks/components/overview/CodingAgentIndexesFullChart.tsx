@@ -25,7 +25,7 @@ const BENCHMARK_SERIES: {
   { key: "sweAtlas", label: "SWE-Atlas-QnA", color: "#F97316" },
 ];
 
-const BENCHMARK_MAX = 90;
+const BENCHMARK_MAX = 100;
 const GROUPED_BAR_GAP = 3;
 
 const metricValueFor = (item: CodingAgentModelItem, tab: MetricTab): number => {

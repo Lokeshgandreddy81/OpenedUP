@@ -2,7 +2,7 @@
  * Artificial Analysis Official AI Model Benchmark Dataset
  *
  * Sourced directly from live Artificial Analysis evaluation platform:
- * - 273 frontier and open-weights models
+ * - 279 frontier and open-weights models
  * - Verified Quality Index (0-100 composite Artificial Analysis Intelligence Index)
  * - Real API pricing ($/1M blended, input, output)
  * - Measured latency (TTFT seconds) and output throughput (tokens/sec)

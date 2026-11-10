@@ -977,11 +977,11 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
           {[
             {
               q: "Which AI model ranks 1st on the LLM Leaderboard?",
-              a: "Claude Opus 5.5 (max with fallback) currently holds the #1 position on the Sara Analysis Intelligence Index with a score of 58, out of 273 models ranked.",
+              a: "Claude Fable 5.2 (max with fallback) and Claude Mythos 5.2 currently hold the #1 position on the Sara Analysis Intelligence Index with a score of 65, out of 279 models ranked.",
             },
             {
               q: "What are the top models on the LLM Leaderboard?",
-              a: "The top models by Intelligence Index are: 1. Claude Opus 5.5 (max with fallback) (58), 2. Claude Sonnet 5.5 (max with fallback) (56), 3. Muse Wonder Full (max) (56), 4. Kimi K3.1 Pro (55), and 5. Claude Opus 5.5 (high with fallback) (54).",
+              a: "The top models by Intelligence Index are: 1. Claude Fable 5.2 (max with fallback) (65) and Claude Mythos 5.2 (65), 2. Claude Fable 5.2 Fast (63), 3. Gemini 4 Carbon (high) (59), 4. Claude Opus 5.5 (max with fallback) (58), and 5. Claude Sonnet 5.5 (max with fallback) (56).",
             },
             {
               q: "Which AI model has the fastest output speed?",
@@ -989,11 +989,11 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
             },
             {
               q: "Which AI model is the best all-rounder?",
-              a: "For the optimal balance of intelligence, latency, and cost per task, Claude Sonnet 5.5 (max with fallback) and Claude Haiku 5.5 (max) represent the frontier sweet-spot for production deployments.",
+              a: "For the optimal balance of intelligence, latency, and cost per task, Claude Fable 5.2 Fast (215 tok/s, 63 Index), Claude Sonnet 5.5 (max with fallback), and Claude Haiku 5.5 (max) represent the frontier sweet-spot for production deployments.",
             },
             {
               q: "Which is the best open weights model on the leaderboard?",
-              a: "MiMo-V2.6-Pro is the highest-ranked open weights model with an Intelligence Index score of 46. There are 129 open weights models out of 273 total on the leaderboard.",
+              a: "MiMo-V2.6-Pro is the highest-ranked open weights model with an Intelligence Index score of 46. There are 129 open weights models out of 279 total on the leaderboard.",
             },
             {
               q: "What are the top open weights models on the leaderboard?",
@@ -1001,7 +1001,7 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
             },
             {
               q: "Which is the best reasoning model on the leaderboard?",
-              a: "Claude Opus 5.5 (max with fallback) leads among 118 reasoning models with an Intelligence Index score of 58, using extended thinking to solve complex problems before responding.",
+              a: "Claude Fable 5.2 (max with fallback) leads among 118 reasoning models with an Intelligence Index score of 65, using extended thinking to solve complex problems before responding.",
             },
             {
               q: "How do I filter models on the leaderboard?",
