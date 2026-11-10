@@ -1,0 +1,96 @@
+{
+  "system": "Sara Autonomous Engineering Fleet",
+  "version": "1.0.0",
+  "lastUpdated": "2026-11-10T14:05:56.459Z",
+  "concurrencyLock": {
+    "status": "UNLOCKED",
+    "lockFile": ".git/autonomous-sync.lock"
+  },
+  "agents": {
+    "sara-executive-orchestrator": {
+      "role": "CEO & Technical Co-founder",
+      "status": "VERIFYING_QUALITY_GATES",
+      "cadence": "Hourly at :30",
+      "domain": "Entire platform, quality verdict, full-stack supervision",
+      "lastSeen": "2026-11-10T14:05:56.459Z"
+    },
+    "sara-vercel-maintainer": {
+      "role": "Vercel DevOps & Production Infrastructure Maintainer",
+      "status": "IDLE",
+      "cadence": "Hourly at :15",
+      "domain": "vercel.json, deployments, runtime errors, edge routing"
+    },
+    "sara-supabase-maintainer": {
+      "role": "Supabase Database Architect & Maintainer",
+      "status": "IDLE",
+      "cadence": "Hourly at :15",
+      "domain": "supabase/migrations, database schemas, RLS policies, indexing"
+    },
+    "sara-qa-engineer": {
+      "role": "Lead QA & Test Reliability Engineer",
+      "status": "IDLE",
+      "cadence": "Hourly at :45",
+      "domain": "tests/, unit & integration tests, typecheck integrity"
+    },
+    "sara-github-maintainer": {
+      "role": "Lead GitHub & Release Maintainer",
+      "status": "IDLE",
+      "cadence": "Hourly at :45",
+      "domain": "git history, releases, repository hygiene, dependencies"
+    },
+    "sara-security-sentinel": {
+      "role": "Lead Security & Compliance Sentinel",
+      "status": "IDLE",
+      "cadence": "Hourly at :45",
+      "domain": ".gitleaks.toml, secret scanning, auth guards, CVEs"
+    },
+    "sara-design-system-sentinel": {
+      "role": "Lead Design System & UI/UX Enforcer",
+      "status": "IDLE",
+      "cadence": "Hourly at :45",
+      "domain": "frontend/src/styles, design tokens, typography, pills"
+    },
+    "benchmarks-feature-manager": {
+      "role": "Benchmarks & AI Models Feature Manager",
+      "status": "IDLE",
+      "cadence": "Daily 08:00 IST",
+      "domain": "frontend/src/features/benchmarks/"
+    },
+    "sara-frontend-codex-sentinel": {
+      "role": "Sara Frontend Codex Sentinel",
+      "status": "IDLE",
+      "cadence": "Hourly at :00",
+      "domain": "frontend/src/features/chat/, chat composer"
+    },
+    "roadmaps-sh-sentinel": {
+      "role": "Roadmaps.sh Alignment Sentinel",
+      "status": "IDLE",
+      "cadence": "Hourly at :00",
+      "domain": "frontend/src/features/roadmaps/"
+    },
+    "sara-schedule-codex-sentinel": {
+      "role": "Sara Schedule Codex Sentinel",
+      "status": "IDLE",
+      "cadence": "Hourly at :00",
+      "domain": "frontend/src/features/scheduled/, backend/src/domains/scheduled/"
+    },
+    "sara-projects-claude-sentinel": {
+      "role": "Sara Projects Claude Sentinel",
+      "status": "IDLE",
+      "cadence": "Hourly at :00",
+      "domain": "frontend/src/features/projects/, backend/src/domains/projects/"
+    },
+    "sara-chapters-uiux-sentinel": {
+      "role": "Sara Chapters UI/UX Sentinel",
+      "status": "IDLE",
+      "cadence": "Hourly at :00",
+      "domain": "frontend/src/features/chapters/, backend/src/domains/chapters/"
+    },
+    "sara-artifacts-uiux-sentinel": {
+      "role": "Sara Artifacts UI/UX Sentinel",
+      "status": "IDLE",
+      "cadence": "Hourly at :00",
+      "domain": "frontend/src/features/artifacts/"
+    }
+  }
+}
