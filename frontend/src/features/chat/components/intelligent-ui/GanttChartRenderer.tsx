@@ -97,18 +97,18 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({
   }, [normalizedProcesses]);
 
   return (
-    <section className="@container my-5 w-full space-y-5 text-slate-800">
+    <section className="@container my-5 w-full rounded-2xl border border-neutral-200/80 bg-white p-5 sm:p-6 shadow-2xs space-y-5 text-neutral-800">
       <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h3 className="text-sm font-semibold tracking-tight text-slate-900">
+        <h3 className="text-sm font-semibold tracking-tight text-neutral-900">
           {title || "CPU scheduling"}
         </h3>
-        <span className="text-xs font-medium text-slate-500">
+        <span className="text-xs font-medium text-neutral-500">
           {algorithm || "CPU scheduling algorithm"}
         </span>
       </header>
 
       <div aria-label="Gantt chart timeline">
-        <div className="mb-2 flex items-baseline justify-between text-xs font-medium text-slate-500">
+        <div className="mb-2 flex items-baseline justify-between text-xs font-medium text-neutral-500">
           <span>Execution timeline</span>
           <span className="font-mono tabular-nums">
             0–{maxTime} {timeUnit}
@@ -134,7 +134,7 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({
                   aria-label={`CPU idle: ${start} to ${end} ${timeUnit}`}
                   title={`CPU idle: ${start} → ${end} ${timeUnit}`}
                   style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-                  className="absolute inset-y-0 flex min-w-0 flex-col items-center justify-center overflow-hidden bg-slate-200 px-1 text-center text-slate-600"
+                  className="absolute inset-y-0 flex min-w-0 flex-col items-center justify-center overflow-hidden bg-neutral-200 px-1 text-center text-neutral-600 rounded-md"
                 >
                   <span className="w-full truncate text-xs font-semibold leading-5">Idle</span>
                   <span className="w-full truncate font-mono text-[10px] font-medium leading-4 tabular-nums">
@@ -159,7 +159,7 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({
                 onMouseLeave={() => setHoveredProcessId(null)}
                 onFocus={() => setHoveredProcessId(proc.id)}
                 onBlur={() => setHoveredProcessId(null)}
-                className={`group absolute inset-y-0 flex min-w-0 flex-col items-center justify-center overflow-hidden px-1 text-center transition-[filter] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${colors.bg} ${isHovered ? "brightness-90" : ""}`}
+                className={`group absolute inset-y-0 flex min-w-0 flex-col items-center justify-center overflow-hidden px-1 text-center rounded-md transition-[filter] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${colors.bg} ${isHovered ? "brightness-90" : ""}`}
               >
                 <span className={`w-full truncate text-xs font-bold leading-5 ${colors.text}`}>
                   {proc.label || proc.id}
@@ -172,7 +172,7 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({
           })}
         </div>
 
-        <div className="relative mt-2 h-5 select-none font-mono text-[11px] text-slate-500 tabular-nums">
+        <div className="relative mt-2 h-5 select-none font-mono text-[11px] text-neutral-500 tabular-nums">
           <span className="absolute left-0">0</span>
           {[...new Set(normalizedProcesses.flatMap((proc) => [proc.start, proc.end]))]
             .filter((time) => time > 0)
@@ -208,29 +208,29 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-6">
-        <div className="min-w-0">
-          <div className="text-xs font-medium text-slate-500">
+      <div className="grid grid-cols-2 gap-4 sm:gap-6">
+        <div className="min-w-0 rounded-xl bg-neutral-50/80 border border-neutral-200/80 p-3.5 sm:p-4">
+          <div className="text-xs font-medium text-neutral-500">
             <span className="@max-sm:hidden">Average waiting time</span>
             <span className="hidden @max-sm:inline">Avg. waiting</span>
           </div>
           <div className="mt-1 flex items-baseline gap-1.5">
-            <span className="font-mono text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">
+            <span className="font-mono text-2xl font-semibold tracking-tight text-neutral-900 tabular-nums">
               {schedule.averageWaitingTime}
             </span>
-            <span className="text-xs text-slate-500">{timeUnit}</span>
+            <span className="text-xs text-neutral-500 font-medium">{timeUnit}</span>
           </div>
         </div>
-        <div className="min-w-0">
-          <div className="text-xs font-medium text-slate-500">
+        <div className="min-w-0 rounded-xl bg-neutral-50/80 border border-neutral-200/80 p-3.5 sm:p-4">
+          <div className="text-xs font-medium text-neutral-500">
             <span className="@max-sm:hidden">Average turnaround time</span>
             <span className="hidden @max-sm:inline">Avg. turnaround</span>
           </div>
           <div className="mt-1 flex items-baseline gap-1.5">
-            <span className="font-mono text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">
+            <span className="font-mono text-2xl font-semibold tracking-tight text-neutral-900 tabular-nums">
               {schedule.averageTurnaroundTime}
             </span>
-            <span className="text-xs text-slate-500">{timeUnit}</span>
+            <span className="text-xs text-neutral-500 font-medium">{timeUnit}</span>
           </div>
         </div>
       </div>

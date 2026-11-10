@@ -38,7 +38,7 @@ export const InsightMetrics: React.FC = () => (
         {insightMetrics.map((metric, index) => (
           <Reveal key={metric.id} delay={index * 45}>
             <div className="h-full rounded-[20px] bg-[#fafafa] p-6 sm:p-7">
-              <p className="text-[30px] font-medium leading-none tracking-[-0.04em] text-neutral-950 sm:text-[36px]">
+              <p className="text-[30px] font-medium leading-none tracking-[-0.04em] text-neutral-950 sm:text-[36px] tabular-nums">
                 {metric.value}
               </p>
               <p className="mt-3 text-[13px] font-medium text-neutral-800">{metric.label}</p>
@@ -59,7 +59,7 @@ export const InsightMetrics: React.FC = () => (
                 17 – 23 April 2023
               </p>
             </div>
-            <span className="rounded-full px-2.5 py-1 text-[10.5px] font-semibold text-[#2f91fd]">
+            <span className="rounded-full px-2.5 py-1 text-[10.5px] font-semibold text-[#2f91fd] tabular-nums">
               556 at peak
             </span>
           </div>
@@ -78,7 +78,7 @@ export const InsightMetrics: React.FC = () => (
                 <div key={bar.day} className="flex flex-1 flex-col items-center gap-2">
                   <div className="relative flex w-full flex-1 items-end">
                     {bar.peak && (
-                      <span className="absolute -top-5 left-1/2 -translate-x-1/2 whitespace-nowrap text-[10px] font-semibold text-[#2f91fd]">
+                      <span className="absolute -top-5 left-1/2 -translate-x-1/2 whitespace-nowrap text-[10px] font-semibold text-[#2f91fd] tabular-nums">
                         556
                       </span>
                     )}

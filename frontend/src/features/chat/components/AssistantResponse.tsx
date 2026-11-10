@@ -716,7 +716,7 @@ const AssistantCodeBlock = React.memo(function AssistantCodeBlock({
                 copied ? "Code copied to clipboard" : copyFailed ? "Copy code failed" : "Copy code"
               }
               title={copied ? "Copied!" : copyFailed ? "Copy failed" : "Copy code"}
-              className={`assistant-code-copy border-0 ${copied ? "!text-neutral-900 bg-neutral-200/80 font-medium" : ""}`}
+              className={`assistant-code-copy ${copied ? "!text-neutral-950 !bg-neutral-100 !border-neutral-300 font-medium" : ""}`}
             >
               {copied ? (
                 <Check size={14} aria-hidden="true" strokeWidth={2} className="text-neutral-900" />

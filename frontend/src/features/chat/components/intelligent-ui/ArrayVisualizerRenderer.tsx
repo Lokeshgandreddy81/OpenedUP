@@ -185,24 +185,26 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
     currentStep?.action === "found" || (Boolean(effectiveResult?.found) && isSearchComplete);
 
   return (
-    <section className="my-5 w-full space-y-5 text-slate-800">
+    <section className="my-5 w-full rounded-2xl border border-neutral-200/80 bg-white p-5 sm:p-6 shadow-2xs space-y-5 text-slate-800">
       <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h3 className="text-sm font-semibold tracking-tight text-slate-900">
+        <h3 className="text-sm font-semibold tracking-tight text-neutral-900">
           {typeof title === "string" && title.trim() ? title : "Array visualization"}
         </h3>
         {target !== undefined && (
-          <span className="text-xs font-semibold text-violet-700">Target: {String(target)}</span>
+          <span className="text-xs font-medium text-neutral-600">
+            Target: <span className="font-mono font-semibold text-neutral-900 tabular-nums">{String(target)}</span>
+          </span>
         )}
       </header>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={handlePrev}
             disabled={currentStepIndex === 0}
             aria-label="Previous step"
-            className="rounded-md p-1 text-slate-500 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-30 cursor-pointer border-0"
+            className="rounded-full p-1.5 text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 disabled:opacity-30 cursor-pointer border-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
           >
             <ChevronLeft size={15} />
           </button>
@@ -210,9 +212,9 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
             type="button"
             onClick={() => setIsPlaying(!isPlaying)}
             aria-label={isPlaying ? "Pause" : "Play"}
-            className="flex items-center gap-1 rounded-md bg-violet-700 hover:bg-violet-800 text-white px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer border-0"
+            className="flex items-center gap-1.5 rounded-full bg-neutral-900 hover:bg-black text-white px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer border-0 shadow-2xs active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
           >
-            {isPlaying ? <Pause size={11} /> : <Play size={11} />}
+            {isPlaying ? <Pause size={12} /> : <Play size={12} />}
             <span>{isPlaying ? "pause" : "auto-play"}</span>
           </button>
           <button
@@ -220,7 +222,7 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
             onClick={handleNext}
             disabled={currentStepIndex >= effectiveSteps.length - 1}
             aria-label="Next step"
-            className="rounded-md p-1 text-slate-500 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-30 cursor-pointer border-0"
+            className="rounded-full p-1.5 text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 disabled:opacity-30 cursor-pointer border-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
           >
             <ChevronRight size={15} />
           </button>
@@ -229,24 +231,24 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
             onClick={handleReset}
             aria-label="Reset"
             title="Reset"
-            className="rounded-md p-1 text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer border-0"
+            className="rounded-full p-1.5 text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 cursor-pointer border-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
           >
-            <RotateCcw size={12} />
+            <RotateCcw size={13} />
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-medium text-slate-500">
+        <div className="flex items-center gap-2.5">
+          <span className="text-xs font-medium text-neutral-500">
             step{" "}
-            <span className="font-mono text-slate-900 font-semibold tabular-nums">
+            <span className="font-mono text-neutral-900 font-semibold tabular-nums">
               {safeStepIndex + 1}
             </span>{" "}
             of{" "}
-            <span className="font-mono text-slate-700 tabular-nums">{effectiveSteps.length}</span>
+            <span className="font-mono text-neutral-700 tabular-nums">{effectiveSteps.length}</span>
           </span>
-          <div className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-100">
+          <div className="h-1.5 w-16 overflow-hidden rounded-full bg-neutral-100 border border-neutral-200/60">
             <div
-              className="h-full bg-violet-600 transition-all duration-200"
+              className="h-full bg-neutral-900 transition-all duration-200"
               style={{
                 width: `${((safeStepIndex + 1) / Math.max(1, effectiveSteps.length)) * 100}%`,
               }}
@@ -255,8 +257,8 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
         </div>
       </div>
 
-      <div className="w-full pb-1">
-        <div className="flex w-full flex-wrap items-start justify-center gap-x-2 gap-y-4 px-1 py-1">
+      <div className="w-full overflow-x-auto pb-1">
+        <div className="flex min-w-max flex-nowrap items-start justify-center gap-x-2 px-1 py-1">
           {array.map((val, idx) => {
             const isLow = idx === low;
             const isHigh = idx === high;
@@ -285,23 +287,23 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
                 role="group"
                 aria-label={`Index ${idx}: value ${val} (${pointerLabel})`}
               >
-                {/* Minimal Pointer Badges matching Benchmark theme */}
+                {/* Pointer Badges matching clean Codex design */}
                 <div className="h-5 flex items-center justify-center gap-1 select-none mb-1">
                   {isLow && (
-                    <span className="text-[10px] font-mono font-bold text-sky-700" title="Low pointer">
+                    <span className="text-[10px] font-mono font-bold text-neutral-900" title="Low pointer">
                       L
                     </span>
                   )}
                   {isMid && (
                     <span
-                      className="text-[10px] font-mono font-bold text-violet-700"
+                      className="text-[10px] font-mono font-bold text-neutral-900"
                       title="Mid pointer"
                     >
                       M
                     </span>
                   )}
                   {isHigh && (
-                    <span className="text-[10px] font-mono font-bold text-amber-700" title="High pointer">
+                    <span className="text-[10px] font-mono font-bold text-neutral-900" title="High pointer">
                       H
                     </span>
                   )}
@@ -309,21 +311,21 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
 
                 {/* Array Cell */}
                 <div
-                  className={`flex h-12 w-11 sm:w-12 items-center justify-center rounded-lg font-mono text-sm font-semibold tabular-nums transition-all duration-150 ${
+                  className={`flex h-12 w-11 sm:w-12 items-center justify-center rounded-xl font-mono text-sm font-semibold tabular-nums transition-all duration-150 ${
                     isTargetMatch
-                      ? "bg-emerald-600 text-white scale-105"
+                      ? "bg-emerald-600 text-white scale-105 shadow-xs"
                       : isMid
-                        ? "bg-violet-700 text-white"
+                        ? "bg-neutral-900 text-white shadow-xs"
                         : isInActiveRange
-                          ? "bg-slate-100 text-slate-800"
-                          : "text-slate-300"
+                          ? "bg-neutral-100 text-neutral-900 border border-neutral-200/80"
+                          : "text-neutral-300 bg-neutral-50/60"
                   }`}
                 >
                   {val}
                 </div>
 
                 {/* Index */}
-                <span className="mt-1 font-mono text-[10px] text-slate-400 select-none tabular-nums">
+                <span className="mt-1 font-mono text-[10px] text-neutral-400 select-none tabular-nums">
                   {idx}
                 </span>
               </div>

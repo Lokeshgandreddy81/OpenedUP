@@ -579,7 +579,7 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
   }
 
   return (
-    <figure className="chat-visual-column @container my-3.5">
+    <figure className="chat-visual-column @container my-3.5 rounded-2xl border border-neutral-200/80 bg-white p-4 sm:p-5 shadow-2xs">
       {title && (
         <figcaption className="mb-2 text-[15px] font-semibold tracking-tight text-neutral-900">
           {title}
@@ -615,7 +615,7 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
                 setIsExpanded(true);
               }
             }}
-            className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047ff]/40"
+            className="inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-neutral-600 bg-neutral-100 hover:bg-neutral-200/80 hover:text-neutral-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
             aria-label={isPreviewActive ? "Close diagram preview" : "Open diagram preview"}
           >
             {isPreviewActive ? (
@@ -648,7 +648,7 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
                 type="button"
                 onClick={() => setIsExpanded(false)}
                 aria-label="Close full diagram"
-                className="grid size-9 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047ff]/40"
+                className="grid size-9 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
               >
                 <X size={17} />
               </button>

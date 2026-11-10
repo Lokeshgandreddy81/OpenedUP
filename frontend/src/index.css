@@ -1404,12 +1404,13 @@ select:focus-visible,
   text-decoration-color: currentColor;
 }
 .assistant-markdown :not(pre) > code {
-  padding: 0.06rem 0.12rem;
-  border-radius: 0.2rem;
-  background: transparent;
-  color: #4f46a5;
+  padding: 0.12rem 0.34rem;
+  border-radius: 0.35rem;
+  background: #f1f5f9;
+  border: 1px solid rgba(226, 232, 240, 0.85);
+  color: #0f172a;
   font-size: 0.86em;
-  font-weight: 600;
+  font-weight: 500;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 .assistant-code-block {
@@ -1417,29 +1418,29 @@ select:focus-visible,
   min-width: 0;
   margin: 1rem 0 1.3rem;
   overflow: hidden;
-  border: 0;
+  border: 1px solid rgba(226, 232, 240, 0.85);
   border-radius: 0.85rem;
-  background: #f7f8fb;
+  background: #f8fafc;
   box-shadow: none;
 }
 .assistant-code-toolbar {
   display: flex;
-  min-height: 2.5rem;
+  min-height: 2.25rem;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
   padding: 0.35rem 0.75rem 0.2rem 0.85rem;
-  border-bottom: 0;
-  background: transparent;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.85);
+  background: #f1f5f9;
 }
 .assistant-code-language {
-  color: #4f46a5;
+  color: #475569;
   font:
-    500 11px/1.4 "Figtree",
-    "DM Sans",
-    sans-serif;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+    600 11px/1.4 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 .assistant-code-actions {
@@ -1447,79 +1448,74 @@ select:focus-visible,
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 0.2rem;
+  gap: 0.35rem;
 }
 .assistant-code-expand {
   display: inline-flex;
-  min-height: 2.25rem;
+  min-height: 1.85rem;
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
-  border: 0;
-  border-radius: 0.45rem;
-  padding: 0.35rem 0.6rem;
-  background: transparent;
-  color: #737373;
-  font:
-    500 11px/1 "Figtree",
-    "DM Sans",
-    sans-serif;
+  border: 1px solid rgba(226, 232, 240, 0.85);
+  border-radius: 9999px;
+  padding: 0.2rem 0.55rem;
+  background: #ffffff;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 500;
   cursor: pointer;
   transition:
     background-color 140ms ease,
     color 140ms ease;
 }
 .assistant-code-expand:hover {
-  background: #edecfb;
-  color: #38318a;
+  background: #f8fafc;
+  color: #0f172a;
 }
 .assistant-code-expand:focus-visible {
-  outline: 2px solid #6559df;
+  outline: 2px solid #737373;
   outline-offset: 2px;
 }
 .assistant-code-copy {
   display: inline-flex;
-  min-height: 2.25rem;
+  min-height: 1.85rem;
   align-items: center;
   justify-content: center;
-  gap: 0.45rem;
-  border: 0;
-  border-radius: 0.45rem;
-  padding: 0.35rem 0.65rem;
-  background: transparent;
-  color: #38318a;
-  background: #efefff;
-  font:
-    500 11px/1 "Figtree",
-    "DM Sans",
-    sans-serif;
+  gap: 0.35rem;
+  border: 1px solid rgba(226, 232, 240, 0.85);
+  border-radius: 9999px;
+  padding: 0.2rem 0.6rem;
+  background: #ffffff;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 500;
   cursor: pointer;
   transition:
     background-color 140ms ease,
-    color 140ms ease;
+    color 140ms ease,
+    border-color 140ms ease;
 }
 .assistant-code-copy:hover {
-  background: #e1e0ff;
-  color: #38318a;
+  background: #f8fafc;
+  color: #0f172a;
+  border-color: rgba(203, 213, 225, 0.9);
 }
 .assistant-code-copy:focus-visible {
-  outline: 2px solid #6559df;
+  outline: 2px solid #737373;
   outline-offset: 2px;
 }
 .assistant-code-wrap {
   display: inline-flex;
-  min-height: 2.25rem;
+  min-height: 1.85rem;
   align-items: center;
   justify-content: center;
-  border: 0;
-  border-radius: 0.45rem;
-  padding: 0.35rem 0.55rem;
-  background: transparent;
-  color: #535b68;
-  font:
-    500 11px/1 "Figtree",
-    "DM Sans",
-    sans-serif;
+  border: 1px solid rgba(226, 232, 240, 0.85);
+  border-radius: 9999px;
+  padding: 0.2rem 0.55rem;
+  background: #ffffff;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 500;
   cursor: pointer;
   transition:
     background-color 140ms ease,
@@ -1527,11 +1523,12 @@ select:focus-visible,
 }
 .assistant-code-wrap:hover,
 .assistant-code-wrap[aria-pressed="true"] {
-  background: #efefff;
-  color: #38318a;
+  background: #f1f5f9;
+  color: #0f172a;
+  border-color: rgba(203, 213, 225, 0.9);
 }
 .assistant-code-wrap:focus-visible {
-  outline: 2px solid #6559df;
+  outline: 2px solid #737373;
   outline-offset: 2px;
 }
 .assistant-code-wrap-lines pre code {
@@ -1845,29 +1842,18 @@ select:focus-visible,
   top: 0;
   z-index: 2;
   background: #fff;
-  color: #263041;
-  font-weight: 700;
-  font-size: 0.72rem;
-  letter-spacing: 0.035em;
+  color: #0f172a;
+  font-weight: 600;
+  font-size: 0.74rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   padding: 0.7rem 0.85rem;
-  border-bottom: 2px solid #d9dced;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.9);
   white-space: normal;
   text-wrap: pretty;
 }
-.assistant-table-scroll th:nth-child(4n + 1) {
-  border-bottom-color: #6c63e6;
-}
-.assistant-table-scroll th:nth-child(4n + 2) {
-  border-bottom-color: #16a394;
-}
-.assistant-table-scroll th:nth-child(4n + 3) {
-  border-bottom-color: #e99a31;
-}
-.assistant-table-scroll th:nth-child(4n + 4) {
-  border-bottom-color: #e45a83;
-}
 .assistant-table-scroll th:first-child {
-  border-bottom-color: #aab1c0;
+  border-bottom-color: rgba(226, 232, 240, 0.9);
 }
 .assistant-table-scroll.assistant-markdown-table th:first-child {
   min-width: 7rem;
@@ -1887,18 +1873,19 @@ select:focus-visible,
   background: #fff;
 }
 .assistant-table-scroll td {
-  padding: 0.8rem 0.85rem;
-  border-bottom: 1px solid #eceef3;
+  padding: 0.75rem 0.85rem;
+  border-bottom: 1px solid rgba(241, 245, 249, 0.9);
   vertical-align: top;
-  color: #2d3440;
+  color: #334155;
   font-size: 0.82rem;
   line-height: 1.58;
+  font-variant-numeric: tabular-nums;
   word-break: normal;
   overflow-wrap: anywhere;
 }
 .assistant-table-scroll td:first-child {
-  font-weight: 700;
-  color: #24233d;
+  font-weight: 600;
+  color: #0f172a;
   background: transparent;
   min-width: 7rem;
 }
@@ -1906,10 +1893,10 @@ select:focus-visible,
   min-width: 7.5rem;
 }
 .assistant-table-scroll tr:hover td {
-  background-color: #f8f8fc;
+  background-color: #f8fafc;
 }
 .assistant-table-scroll tr:hover td:first-child {
-  background-color: #f2f1fd;
+  background-color: #f8fafc;
 }
 .assistant-table-scroll tr:last-child td {
   border-bottom: 0;

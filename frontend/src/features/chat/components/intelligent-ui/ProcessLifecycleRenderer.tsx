@@ -97,7 +97,7 @@ export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> =
   };
 
   return (
-    <section className="@container my-6 w-full py-1" aria-label="Process lifecycle">
+    <section className="@container my-5 w-full rounded-2xl border border-neutral-200/80 bg-white p-5 sm:p-6 shadow-2xs space-y-5" aria-label="Process lifecycle">
       <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h3 className="text-[16px] font-semibold tracking-[-0.02em] text-neutral-900">
           {title || "Process lifecycle"}
@@ -352,23 +352,23 @@ export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> =
           </p>
 
           {(activeState.pcbContext || activeState.activeHardware) && (
-            <div className="mt-4 grid gap-x-8 gap-y-4 sm:grid-cols-2">
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
               {activeState.pcbContext && (
-                <div>
-                  <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-neutral-500">
+                <div className="rounded-xl border border-neutral-200/80 bg-neutral-50/80 p-3.5 sm:p-4">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-neutral-500">
                     PCB context
                   </p>
-                  <p className="mt-1 text-[13px] leading-5 text-neutral-700">
+                  <p className="mt-1 text-[13px] leading-5 text-neutral-800">
                     {activeState.pcbContext}
                   </p>
                 </div>
               )}
               {activeState.activeHardware && (
-                <div>
-                  <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-neutral-500">
+                <div className="rounded-xl border border-neutral-200/80 bg-neutral-50/80 p-3.5 sm:p-4">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-neutral-500">
                     Active subsystem
                   </p>
-                  <p className="mt-1 text-[13px] leading-5 text-neutral-700">
+                  <p className="mt-1 text-[13px] leading-5 text-neutral-800">
                     {activeState.activeHardware}
                   </p>
                 </div>

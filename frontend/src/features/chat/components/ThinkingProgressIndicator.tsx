@@ -43,7 +43,7 @@ export function ThinkingProgressIndicator({
   if (progress.mode === "status") {
     return (
       <div className="chat-thinking-status chat-thinking-active inline-flex min-w-0 items-center gap-2.5 py-1 text-neutral-600">
-        <TosaraThinkingAnimation size={24} color="#6750d8" label={label} />
+        <TosaraThinkingAnimation size={24} color="#171717" label={label} />
         <span className="min-w-0 text-[13px] font-medium leading-5 tracking-tight text-neutral-800" aria-live="off">
           {statusLabel}
         </span>
@@ -69,13 +69,13 @@ export function ThinkingProgressIndicator({
     >
       <header className="flex items-center justify-between gap-3 mb-2">
         <div className="flex items-center gap-2 min-w-0 flex-1">
-          <TosaraThinkingAnimation size={18} color="#6750d8" label={label} />
+          <TosaraThinkingAnimation size={18} color="#171717" label={label} />
           <div aria-live="off" className="truncate text-[13px] font-medium leading-5 tracking-tight text-neutral-800">
             {statusLabel}
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <span className="inline-flex items-center rounded-full bg-neutral-100/80 px-2 py-0.5 text-[11px] font-medium text-neutral-600 tabular-nums">
+          <span className="inline-flex items-center rounded-full bg-neutral-100 px-2.5 py-0.5 text-[11px] font-medium text-neutral-700 tabular-nums border border-neutral-200/80">
             {completedCount}/{totalCount}
           </span>
           <div

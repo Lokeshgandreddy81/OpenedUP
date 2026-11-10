@@ -361,10 +361,10 @@ function PolarChart({ data, doughnut = false }: { data: ChartVisualPayload; doug
               <span>{activeSlice.label}</span>
             </div>
             <div className="mt-0.5 text-[11px] text-neutral-300">
-              <span className="font-semibold text-white">
+              <span className="font-semibold text-white tabular-nums">
                 {activeSlice.value.toLocaleString()}
               </span>
-              <span className="ml-1.5 text-neutral-400">
+              <span className="ml-1.5 text-neutral-400 tabular-nums">
                 ({activeSlice.formattedPercentage})
               </span>
             </div>
@@ -805,7 +805,7 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
           </div>
           <div className="mt-0.5 text-[11px] text-neutral-300">
             <span>{hoveredPoint.label}: </span>
-            <span className="font-semibold text-white">{formatAxisValue(hoveredPoint.value)}</span>
+            <span className="font-semibold text-white tabular-nums">{formatAxisValue(hoveredPoint.value)}</span>
           </div>
         </div>
       )}
@@ -959,7 +959,7 @@ function RadarChart({ data }: { data: ChartVisualPayload }) {
           </div>
           <div className="mt-0.5 text-[11px] text-neutral-300">
             <span>{hoveredPoint.label}: </span>
-            <span className="font-semibold text-white">{formatAxisValue(hoveredPoint.value)}</span>
+            <span className="font-semibold text-white tabular-nums">{formatAxisValue(hoveredPoint.value)}</span>
           </div>
         </div>
       )}
@@ -982,7 +982,7 @@ export const ChartVisualRenderer: React.FC<ChartVisualRendererProps> = ({ data }
   const chartMinWidth = Math.min(920, Math.max(560, categoryCount * 72));
 
   return (
-    <figure className="chat-visual-column @container my-4">
+    <figure className="chat-visual-column @container my-4 rounded-2xl border border-neutral-200/80 bg-white p-5 sm:p-6 shadow-2xs">
       <figcaption className="mb-2 px-1">
         <h3 className="text-[15px] font-semibold tracking-tight text-neutral-900">
           {data.title || "Chart"}
