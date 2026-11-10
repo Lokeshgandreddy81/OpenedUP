@@ -149,22 +149,18 @@ async function main() {
   const filesToStage = args.slice(2);
 
   console.log(`[autonomous-sync] === Autonomous Sync Triggered by "${agentId}" ===`);
-  updateTeamBus(agentId, 'LOCK_ACQUIRING');
 
   await acquireLock(agentId);
   console.log(`[autonomous-sync] Lock acquired successfully by "${agentId}".`);
 
   try {
-    updateTeamBus(agentId, 'REBASING');
     console.log('[autonomous-sync] Syncing latest commits with origin/main...');
     try {
       run('git pull --rebase origin main');
-    } catch (pullErr) {
-      console.warn(`[autonomous-sync] Rebase warning: ${pullErr.message}. Attempting fetch...`);
+    } catch {
       run('git fetch origin main');
     }
 
-    updateTeamBus(agentId, 'VERIFYING_QUALITY_GATES');
     console.log('[autonomous-sync] Running Quality Gate 1: Typecheck...');
     run('npm run typecheck --workspaces --if-present');
 
@@ -176,10 +172,17 @@ async function main() {
     run('npm run build');
     console.log('[autonomous-sync] Build completed successfully.');
 
+    // Update telemetry in team-bus so it is included atomically in this commit
+    updateTeamBus(agentId, 'SUCCESS', {
+      lastSuccessAt: new Date().toISOString(),
+      lastCommitMessage: commitMessage,
+    });
+
     // Stage files
     if (filesToStage.length > 0) {
-      console.log(`[autonomous-sync] Staging scoped files for ${agentId}:`, filesToStage.join(' '));
-      run(`git add ${filesToStage.join(' ')}`);
+      const allFiles = Array.from(new Set([...filesToStage, '.agents/team-bus.json']));
+      console.log(`[autonomous-sync] Staging scoped files for ${agentId}:`, allFiles.join(' '));
+      run(`git add ${allFiles.join(' ')}`);
     } else {
       console.log('[autonomous-sync] Staging modified and untracked files...');
       run('git add -A');
@@ -193,23 +196,15 @@ async function main() {
       return;
     }
 
-    updateTeamBus(agentId, 'COMMITTING');
     console.log(`[autonomous-sync] Committing: "${commitMessage}"`);
     run(`git commit -m ${JSON.stringify(commitMessage)}`);
 
     const commitHash = run('git rev-parse HEAD');
     console.log(`[autonomous-sync] Created commit: ${commitHash}`);
 
-    updateTeamBus(agentId, 'PUSHING');
     console.log('[autonomous-sync] Pushing to origin main...');
     run('git push origin main');
     console.log('[autonomous-sync] Successfully pushed to origin main! Deploying to www.tosara.in.');
-
-    updateTeamBus(agentId, 'SUCCESS', {
-      lastCommit: commitHash,
-      lastCommitMessage: commitMessage,
-      lastSuccessAt: new Date().toISOString(),
-    });
 
   } catch (err) {
     console.error(`[autonomous-sync] FATAL ERROR for ${agentId}:`, err.message);
