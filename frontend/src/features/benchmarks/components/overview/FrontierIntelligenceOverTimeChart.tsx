@@ -226,6 +226,26 @@ const TIMELINE_MODELS_DATA: TimelineModelPoint[] = [
     displayDate: "September 22, 2026",
     score: 58,
   },
+  {
+    id: "anthropic-claude-fable-5-2-16",
+    name: "Claude Fable 5.2 (Max)",
+    creatorId: "anthropic",
+    creatorName: "Anthropic",
+    color: "#cc785c",
+    dateStr: "2026-11-10",
+    displayDate: "November 10, 2026",
+    score: 57,
+  },
+  {
+    id: "anthropic-claude-mythos-5-2-17",
+    name: "Claude Mythos 5.2 (Restricted Frontier)",
+    creatorId: "anthropic",
+    creatorName: "Anthropic",
+    color: "#cc785c",
+    dateStr: "2026-11-10",
+    displayDate: "November 10, 2026",
+    score: 58,
+  },
 
   // ── Meta (#0089f4) ──
   {

@@ -52,6 +52,7 @@ export type AiModelId =
   | "openrouter-nemotron-3-super-free"
   | "openrouter-flint-v1-free"
   | "claude-opus-5.5"
+  | "claude-fable-5.2"
   | "claude-fable-5.1"
   | "gpt-6-astra"
   | "gemini-4-argon"

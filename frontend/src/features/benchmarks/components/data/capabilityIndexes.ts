@@ -25,7 +25,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
     title: "Sara Analysis Finance & Accounting Index",
     evaluations:
       "Incorporates 7 evaluations: AA-Omniscience, GDPval-AA v2.1, AA-Briefcase v1.1, Humanity's Last Exam, AutomationBench-AA, AA-LCR v1.1, GDP.pdf",
-    totalModels: 273,
+    totalModels: 275,
     models: [
       {
         name: "Gemini 4 Carbon (high)",
@@ -38,6 +38,12 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
         creator: "anthropic",
         color: "#cc785c",
         value: 61,
+      },
+      {
+        name: "Claude Fable 5.2 (max with fallback)",
+        creator: "anthropic",
+        color: "#cc785c",
+        value: 59,
       },
       {
         name: "Claude Sonnet 5.5 (max with fallback)",
@@ -88,7 +94,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
     title: "Sara Analysis Strategy & Ops Index",
     evaluations:
       "Incorporates 6 evaluations: GDPval-AA v2.1, AA-Briefcase v1.1, AA-Omniscience, AutomationBench-AA, AA-LCR v1.1, GDP.pdf",
-    totalModels: 273,
+    totalModels: 275,
     models: [
       {
         name: "Gemini 4 Carbon (high)",
@@ -101,6 +107,12 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
         creator: "anthropic",
         color: "#cc785c",
         value: 64,
+      },
+      {
+        name: "Claude Fable 5.2 (max with fallback)",
+        creator: "anthropic",
+        color: "#cc785c",
+        value: 63,
       },
       {
         name: "Claude Fable 5.1 (max with fallback)",
@@ -151,7 +163,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
     title: "Sara Analysis Legal Index",
     evaluations:
       "Incorporates 7 evaluations: AA-Omniscience, GDPval-AA v2.1, AA-Briefcase v1.1, Humanity's Last Exam, AA-LCR v1.1, GDP.pdf, AutomationBench-AA",
-    totalModels: 273,
+    totalModels: 275,
     models: [
       {
         name: "Gemini 4 Carbon (high)",
@@ -164,6 +176,12 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
         creator: "anthropic",
         color: "#cc785c",
         value: 63,
+      },
+      {
+        name: "Claude Fable 5.2 (max with fallback)",
+        creator: "anthropic",
+        color: "#cc785c",
+        value: 62,
       },
       {
         name: "Claude Fable 5.1 (max with fallback)",
@@ -214,8 +232,14 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
     title: "Sara Analysis Healthcare & Medical Index",
     evaluations:
       "Incorporates 6 evaluations: AA-Omniscience, GDPval-AA v2.1, AA-Briefcase v1.1, MLCR-AA, Humanity's Last Exam, AutomationBench-AA",
-    totalModels: 82,
+    totalModels: 84,
     models: [
+      {
+        name: "Claude Mythos 5.2 (cyber-frontier)",
+        creator: "anthropic",
+        color: "#cc785c",
+        value: 64,
+      },
       {
         name: "Gemini 4 Carbon (high)",
         creator: "google",
@@ -227,6 +251,12 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
         creator: "anthropic",
         color: "#cc785c",
         value: 61,
+      },
+      {
+        name: "Claude Fable 5.2 (max with fallback)",
+        creator: "anthropic",
+        color: "#cc785c",
+        value: 60,
       },
       {
         name: "Claude Sonnet 5.5 (max with fallback)",
@@ -265,8 +295,14 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
     title: "Sara Analysis Engineering Index",
     evaluations:
       "Incorporates 6 evaluations: AA-Omniscience, Humanity's Last Exam, CritPt, GDPval-AA v2.1, AA-Briefcase v1.1, Terminal-Bench 4.0",
-    totalModels: 274,
+    totalModels: 276,
     models: [
+      {
+        name: "Claude Fable 5.2 (max with fallback)",
+        creator: "anthropic",
+        color: "#cc785c",
+        value: 65,
+      },
       {
         name: "GPT-6 Cyber",
         creator: "openai",
@@ -334,7 +370,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
     title: "Sara Analysis Economics Index",
     evaluations:
       "Incorporates 5 evaluations: AA-Omniscience, Humanity's Last Exam, GDPval-AA v2.1, AA-Briefcase v1.1, AA-LCR v1.1",
-    totalModels: 273,
+    totalModels: 275,
     models: [
       {
         name: "Gemini 4 Carbon (high)",
@@ -347,6 +383,12 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
         creator: "anthropic",
         color: "#cc785c",
         value: 66,
+      },
+      {
+        name: "Claude Fable 5.2 (max with fallback)",
+        creator: "anthropic",
+        color: "#cc785c",
+        value: 65,
       },
       {
         name: "Claude Fable 5.1 (max with fallback)",

@@ -58,10 +58,24 @@ const LANGUAGE_MODELS_DATA: {
         color: "#34A853",
       },
       {
+        name: "Claude Mythos\n5.2 (cyber)",
+        creator: "anthropic",
+        value: 58,
+        label: "58",
+        color: "#CC785C",
+      },
+      {
         name: "Claude Opus\n5.5 (max)",
         creator: "anthropic",
         value: 58,
         label: "58",
+        color: "#CC785C",
+      },
+      {
+        name: "Claude Fable\n5.2 (max)",
+        creator: "anthropic",
+        value: 57,
+        label: "57",
         color: "#CC785C",
       },
       { name: "GPT-6\nAstra (max)", creator: "openai", value: 57, label: "57", color: "#171717" },
@@ -138,6 +152,13 @@ const LANGUAGE_MODELS_DATA: {
       },
       { name: "Grok 4.7\n(xhigh)", creator: "spacexai", value: 97, label: "97", color: "#736CD3" },
       { name: "GLM-5.3\n(max)", creator: "zai", value: 93, label: "93", color: "#2563EB" },
+      {
+        name: "Claude Fable\n5.2 (max)",
+        creator: "anthropic",
+        value: 92,
+        label: "92",
+        color: "#CC785C",
+      },
       {
         name: "GPT-6.1\nTerra (max)",
         creator: "openai",
@@ -288,9 +309,27 @@ const INTELLIGENCE_INDEX_MODELS: FullIndexModelItem[] = [
     country: "us",
   },
   {
+    name: "Claude Mythos\n5.2 (cyber)",
+    creator: "anthropic",
+    score: 58,
+    color: "#CC785C",
+    weights: "proprietary",
+    modality: "multimodal",
+    country: "us",
+  },
+  {
     name: "Claude Opus\n5.5 (max\nwith fallback)",
     creator: "anthropic",
     score: 58,
+    color: "#CC785C",
+    weights: "proprietary",
+    modality: "multimodal",
+    country: "us",
+  },
+  {
+    name: "Claude Fable\n5.2 (max with\nfallback)",
+    creator: "anthropic",
+    score: 57,
     color: "#CC785C",
     weights: "proprietary",
     modality: "multimodal",
@@ -2016,6 +2055,18 @@ interface ContextWindowModelItem {
 }
 
 const TASK_CONTEXT_MODELS: ContextWindowModelItem[] = [
+  {
+    name: "Claude Fable\n5.2 (max with\nfallback)",
+    creator: "anthropic",
+    color: "#CC785C",
+    tokens: 1000000,
+  },
+  {
+    name: "Claude Mythos\n5.2 (cyber)",
+    creator: "anthropic",
+    color: "#CC785C",
+    tokens: 1000000,
+  },
   { name: "GPT-6.1 Terra (max)", creator: "openai", color: "#171717", tokens: 1000000 },
   { name: "GPT-6.1 Terra (xhigh)", creator: "openai", color: "#171717", tokens: 1000000 },
   { name: "GPT-6.1 Terra (high)", creator: "openai", color: "#171717", tokens: 1000000 },
@@ -2406,6 +2457,14 @@ const TASK_RESPONSE_MODELS: ResponseTimeModelItem[] = [
     color: "#171717",
     total: 102.88,
     ttft: 98.84,
+    input: 0,
+  },
+  {
+    name: "Claude Fable\n5.2 (max with\nfallback)",
+    creator: "anthropic",
+    color: "#CC785C",
+    total: 125.8,
+    ttft: 120.4,
     input: 0,
   },
   {

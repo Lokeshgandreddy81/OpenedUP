@@ -271,6 +271,38 @@ export const ALL_CODING_AGENT_MODELS: CodingAgentModelItem[] = [
     isDefault15: true,
   },
   {
+    id: "claude-code-fable-5-2",
+    name: "Fable 5.2 (max) (with fallback)",
+    modelLines: ["Fable 5.2", "(max)", "(fallback)"],
+    agentName: "Claude Code",
+    creatorId: "anthropic",
+    creatorName: "Anthropic",
+    modelColor: "#CC785C",
+    agentColor: "#CC785C",
+    providerDisplay: "[Anthropic]",
+    indexScore: 59,
+    costUsd: 14.2,
+    costDisplay: "$14.20",
+    executionTimeMinutes: 24.2,
+    timeDisplay: "24.2m",
+    turnsPerTask: 27,
+    deepSweRate: 77.4,
+    terminalBenchRate: 81.2,
+    sweAtlasRate: 78.5,
+    inputTokens: 0.28,
+    cachedInputTokens: 6.8,
+    outputTokens: 0.22,
+    tokenPercentiles: { p5: 2.0, p25: 3.2, p50: 4.1, p75: 5.1, p95: 14.5 },
+    benchmarkTokens: { deepSwe: 5.8, terminalBench: 7.2, sweAtlas: 3.2 },
+    safetyRefusals: {
+      index: { blocked: 0, fallbackOpus48: 4.2, fallbackOpus5: 0.8 },
+      deepSwe: { blocked: 0, fallbackOpus48: 0, fallbackOpus5: 0 },
+      terminalBench: { blocked: 0, fallbackOpus48: 5.1, fallbackOpus5: 1.8 },
+      sweAtlas: { blocked: 0, fallbackOpus48: 6.2, fallbackOpus5: 0.3 },
+    },
+    isDefault15: true,
+  },
+  {
     id: "claude-code-fable-5-1",
     name: "Fable 5.1 (max) (with fallback)",
     modelLines: ["Fable 5.1", "(max)", "(fallback)"],
@@ -1161,6 +1193,7 @@ export function resolveCodingAgentToModelId(agentModelId: string): string {
   if (agentModelId.includes("gpt-6-cyber")) return "gpt-6-cyber";
   if (agentModelId.includes("sonnet-5-5")) return "claude-sonnet-5-5-max-with-fallback";
   if (agentModelId.includes("opus-5-5")) return "claude-opus-5-5-max-with-fallback";
+  if (agentModelId.includes("fable-5-2")) return "claude-fable-5-2-max-with-fallback";
   if (agentModelId.includes("fable-5-1")) return "claude-fable-5-1-max-with-fallback";
   if (agentModelId.includes("haiku-5-5")) return "claude-haiku-5-5-max";
   if (agentModelId.includes("gpt-6-astra")) return "gpt-6-astra-max";

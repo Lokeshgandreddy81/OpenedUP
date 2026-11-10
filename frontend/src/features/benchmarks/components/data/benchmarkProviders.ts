@@ -507,6 +507,14 @@ export const BENCHMARK_PROVIDERS: InferenceProvider[] = [
     hardwareType: "AWS Trainium2 & NVIDIA H100 Enterprise Infrastructure",
     modelSupport: [
       {
+        modelId: "claude-fable-5-2-max-with-fallback",
+        medianTps: 94,
+        p90Tps: 112,
+        medianTtft: 0.62,
+        blendedPricePer1M: 16.0,
+        uptimePercent: 99.99,
+      },
+      {
         modelId: "claude-opus-5-5-max-with-fallback",
         medianTps: 102,
         p90Tps: 125,
@@ -663,6 +671,14 @@ export const BENCHMARK_PROVIDERS: InferenceProvider[] = [
         medianTtft: 0.48,
         blendedPricePer1M: 1.99,
         uptimePercent: 99.99,
+      },
+      {
+        modelId: "claude-fable-5-2-max-with-fallback",
+        medianTps: 91,
+        p90Tps: 108,
+        medianTtft: 0.64,
+        blendedPricePer1M: 16.0,
+        uptimePercent: 99.98,
       },
       {
         modelId: "claude-opus-5-5-max-with-fallback",
