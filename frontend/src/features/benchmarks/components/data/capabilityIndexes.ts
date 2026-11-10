@@ -28,6 +28,12 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
     totalModels: 275,
     models: [
       {
+        name: "Claude Fable 5.2 (max with fallback)",
+        creator: "anthropic",
+        color: "#cc785c",
+        value: 64,
+      },
+      {
         name: "Gemini 4 Carbon (high)",
         creator: "google",
         color: "#34A853",
@@ -38,12 +44,6 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
         creator: "anthropic",
         color: "#cc785c",
         value: 61,
-      },
-      {
-        name: "Claude Fable 5.2 (max with fallback)",
-        creator: "anthropic",
-        color: "#cc785c",
-        value: 59,
       },
       {
         name: "Claude Sonnet 5.5 (max with fallback)",
@@ -97,6 +97,12 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
     totalModels: 275,
     models: [
       {
+        name: "Claude Fable 5.2 (max with fallback)",
+        creator: "anthropic",
+        color: "#cc785c",
+        value: 66,
+      },
+      {
         name: "Gemini 4 Carbon (high)",
         creator: "google",
         color: "#34A853",
@@ -107,12 +113,6 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
         creator: "anthropic",
         color: "#cc785c",
         value: 64,
-      },
-      {
-        name: "Claude Fable 5.2 (max with fallback)",
-        creator: "anthropic",
-        color: "#cc785c",
-        value: 63,
       },
       {
         name: "Claude Fable 5.1 (max with fallback)",
@@ -166,6 +166,12 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
     totalModels: 275,
     models: [
       {
+        name: "Claude Fable 5.2 (max with fallback)",
+        creator: "anthropic",
+        color: "#cc785c",
+        value: 66,
+      },
+      {
         name: "Gemini 4 Carbon (high)",
         creator: "google",
         color: "#34A853",
@@ -176,12 +182,6 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
         creator: "anthropic",
         color: "#cc785c",
         value: 63,
-      },
-      {
-        name: "Claude Fable 5.2 (max with fallback)",
-        creator: "anthropic",
-        color: "#cc785c",
-        value: 62,
       },
       {
         name: "Claude Fable 5.1 (max with fallback)",
@@ -238,7 +238,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
         name: "Claude Mythos 5.2 (cyber-frontier)",
         creator: "anthropic",
         color: "#cc785c",
-        value: 64,
+        value: 68,
       },
       {
         name: "Gemini 4 Carbon (high)",
@@ -301,7 +301,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
         name: "Claude Fable 5.2 (max with fallback)",
         creator: "anthropic",
         color: "#cc785c",
-        value: 65,
+        value: 72,
       },
       {
         name: "GPT-6 Cyber",
@@ -373,6 +373,12 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
     totalModels: 275,
     models: [
       {
+        name: "Claude Fable 5.2 (max with fallback)",
+        creator: "anthropic",
+        color: "#cc785c",
+        value: 68,
+      },
+      {
         name: "Gemini 4 Carbon (high)",
         creator: "google",
         color: "#34A853",
@@ -383,12 +389,6 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
         creator: "anthropic",
         color: "#cc785c",
         value: 66,
-      },
-      {
-        name: "Claude Fable 5.2 (max with fallback)",
-        creator: "anthropic",
-        color: "#cc785c",
-        value: 65,
       },
       {
         name: "Claude Fable 5.1 (max with fallback)",

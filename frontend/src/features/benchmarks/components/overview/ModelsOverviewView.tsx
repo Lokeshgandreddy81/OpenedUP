@@ -51,6 +51,20 @@ const LANGUAGE_MODELS_DATA: {
     metricLabel: "Higher is better",
     items: [
       {
+        name: "Claude Fable\n5.2 (max)",
+        creator: "anthropic",
+        value: 65,
+        label: "65",
+        color: "#CC785C",
+      },
+      {
+        name: "Claude Mythos\n5.2 (cyber)",
+        creator: "anthropic",
+        value: 65,
+        label: "65",
+        color: "#CC785C",
+      },
+      {
         name: "Gemini 4\nCarbon (high)",
         creator: "google",
         value: 59,
@@ -58,24 +72,10 @@ const LANGUAGE_MODELS_DATA: {
         color: "#34A853",
       },
       {
-        name: "Claude Mythos\n5.2 (cyber)",
-        creator: "anthropic",
-        value: 58,
-        label: "58",
-        color: "#CC785C",
-      },
-      {
         name: "Claude Opus\n5.5 (max)",
         creator: "anthropic",
         value: 58,
         label: "58",
-        color: "#CC785C",
-      },
-      {
-        name: "Claude Fable\n5.2 (max)",
-        creator: "anthropic",
-        value: 57,
-        label: "57",
         color: "#CC785C",
       },
       { name: "GPT-6\nAstra (max)", creator: "openai", value: 57, label: "57", color: "#171717" },
@@ -300,10 +300,10 @@ interface FullIndexModelItem {
 
 const INTELLIGENCE_INDEX_MODELS: FullIndexModelItem[] = [
   {
-    name: "Gemini 4\nCarbon (high)",
-    creator: "google",
-    score: 59,
-    color: "#34A853",
+    name: "Claude Fable\n5.2 (max with\nfallback)",
+    creator: "anthropic",
+    score: 65,
+    color: "#CC785C",
     weights: "proprietary",
     modality: "multimodal",
     country: "us",
@@ -311,26 +311,17 @@ const INTELLIGENCE_INDEX_MODELS: FullIndexModelItem[] = [
   {
     name: "Claude Mythos\n5.2 (cyber)",
     creator: "anthropic",
-    score: 58,
+    score: 65,
     color: "#CC785C",
     weights: "proprietary",
     modality: "multimodal",
     country: "us",
   },
   {
-    name: "Claude Opus\n5.5 (max\nwith fallback)",
-    creator: "anthropic",
-    score: 58,
-    color: "#CC785C",
-    weights: "proprietary",
-    modality: "multimodal",
-    country: "us",
-  },
-  {
-    name: "Claude Fable\n5.2 (max with\nfallback)",
-    creator: "anthropic",
-    score: 57,
-    color: "#CC785C",
+    name: "Gemini 4\nCarbon (high)",
+    creator: "google",
+    score: 59,
+    color: "#34A853",
     weights: "proprietary",
     modality: "multimodal",
     country: "us",
@@ -1162,6 +1153,19 @@ const TASK_COST_MODELS: TaskCostModelItem[] = [
       { value: 1.86, label: "$1.86", opacity: 1.0 },
     ],
   },
+  {
+    name: "Claude Fable\n5.2 (max with\nfallback)",
+    creator: "anthropic",
+    color: "#CC785C",
+    totalCost: 14.2,
+    totalLabel: "$14.20",
+    segments: [
+      { value: 2.8, label: "$2.80", opacity: 0.65 },
+      { value: 4.4, label: "$4.40", opacity: 0.78 },
+      { value: 3.5, label: "$3.50", opacity: 0.89 },
+      { value: 3.5, label: "$3.50", opacity: 1.0 },
+    ],
+  },
 ];
 
 interface TaskTimeModelItem {
@@ -1180,6 +1184,8 @@ const TASK_TIME_MODELS: TaskTimeModelItem[] = [
   { name: "DeepSeek V4.1\nFlash (max)", creator: "deepseek", color: "#2243E6", minutes: 4.9 },
   { name: "Muse\nWonder (max)", creator: "meta", color: "#0084FF", minutes: 5.0 },
   { name: "GPT-6\nLuna (max)", creator: "openai", color: "#171717", minutes: 6.7 },
+  { name: "Claude Fable\n5.2 (fast)", creator: "anthropic", color: "#CC785C", minutes: 2.6 },
+  { name: "Claude Fable\n5.2 (standard)", creator: "anthropic", color: "#CC785C", minutes: 6.5 },
   { name: "GPT-6\nAstra (max)", creator: "openai", color: "#171717", minutes: 6.9 },
   { name: "MiniMax-M3", creator: "minimax", color: "#EC4899", minutes: 7.0 },
   { name: "Claude Haiku\n5.5 (max)", creator: "anthropic", color: "#CC785C", minutes: 7.1 },
@@ -1397,6 +1403,15 @@ const TASK_TOKENS_MODELS: TaskTokensModelItem[] = [
     totalLabel: "78k",
     reasoningK: 31,
     answerK: 47,
+  },
+  {
+    name: "Claude Fable\n5.2 (max with\nfallback)",
+    creator: "anthropic",
+    color: "#CC785C",
+    totalK: 98,
+    totalLabel: "98k",
+    reasoningK: 44,
+    answerK: 54,
   },
   {
     name: "Grok 4.7 (xhigh)",
