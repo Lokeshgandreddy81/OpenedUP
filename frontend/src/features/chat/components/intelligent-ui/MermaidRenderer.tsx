@@ -569,7 +569,7 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
             </pre>
           </details>
         </div>
-        <p className="mt-1 text-xs text-slate-500">
+        <p className="mt-1 text-xs text-neutral-500">
           {answerContext.trim()
             ? "The written explanation remains above."
             : "Use the surrounding answer for the explanation; the diagram source is available if needed."}
@@ -615,7 +615,7 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
                 setIsExpanded(true);
               }
             }}
-            className="inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-neutral-600 bg-neutral-100 hover:bg-neutral-200/80 hover:text-neutral-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+            className="inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-neutral-700 bg-neutral-100 hover:bg-neutral-200 hover:text-neutral-950 border border-neutral-200/60 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 active:scale-[0.98]"
             aria-label={isPreviewActive ? "Close diagram preview" : "Open diagram preview"}
           >
             {isPreviewActive ? (
@@ -629,7 +629,7 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
       )}
       {!isPreviewActive && (
         <div className="w-full min-w-0 transition-opacity duration-300 ease-out animate-in fade-in duration-200">
-          <div className="w-full min-w-0" dangerouslySetInnerHTML={{ __html: svgHtml }} />
+          <div className="w-full min-w-0 overflow-x-auto overflow-y-hidden" dangerouslySetInnerHTML={{ __html: svgHtml }} />
         </div>
       )}
       {isExpanded && (

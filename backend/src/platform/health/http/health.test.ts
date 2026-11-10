@@ -71,6 +71,7 @@ test("/readyz returns 503 when the conversations table is missing", async () => 
   const oldChatDbPath = process.env["CHAT_DB_PATH"];
   delete process.env["DATABASE_URL"];
   process.env["CHAT_DB_PATH"] = ":memory:";
+  closeChatDatabase();
   resetDatabaseClientForTests();
   const database = getChatDatabase();
   database.exec("DROP TABLE conversations");

@@ -17,7 +17,7 @@ export const RoadmapHeaderNode = memo(({ data }: NodeProps & { data: RoadmapHead
       <div className="w-0 h-5 border-l-2 border-dotted border-neutral-400 mb-2" />
 
       {/* Main Document Title */}
-      <h1 className="text-xl md:text-2xl font-bold text-neutral-900 tracking-tight font-sans leading-snug break-words max-w-[390px]">
+      <h1 className="text-xl md:text-2xl font-normal text-neutral-900 tracking-tight font-serif leading-snug break-words max-w-[390px]">
         {title}
       </h1>
 
@@ -26,13 +26,13 @@ export const RoadmapHeaderNode = memo(({ data }: NodeProps & { data: RoadmapHead
       </p>
 
       {typeof totalChapters === "number" && totalChapters > 0 && (
-        <div className="mt-2.5 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-neutral-100 border-0 text-[11px] font-mono text-neutral-800 font-medium">
+        <div className="mt-2.5 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-neutral-100 border border-neutral-200/60 text-[11px] font-mono text-neutral-800 font-medium">
           <span className="w-2 h-2 rounded-full bg-neutral-900" />
-          <span className="text-neutral-900 font-semibold">
+          <span className="text-neutral-900 font-semibold tabular-nums">
             {completedCount ?? 0} of {totalChapters} chapters completed
           </span>
           <span className="text-neutral-400">·</span>
-          <span className="text-neutral-600 font-semibold">
+          <span className="text-neutral-600 font-semibold tabular-nums">
             {Math.round(((completedCount ?? 0) / totalChapters) * 100)}%
           </span>
         </div>

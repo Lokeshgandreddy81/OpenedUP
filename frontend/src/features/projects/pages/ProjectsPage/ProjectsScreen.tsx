@@ -9,6 +9,7 @@ import {
   Trash2,
   ListChecks,
   FileText,
+  Files,
 } from "lucide-react";
 import { getProviderChatRequestConfig } from "../../../customize/publicApi";
 import { useChatAuth } from "../../../../app/auth/useChatAuth";
@@ -864,7 +865,7 @@ export const ProjectsScreen: React.FC<{
       {projectSyncNotice}
       <div className="w-full px-6 sm:px-8 md:px-10 lg:px-12 pt-7 md:pt-8 pb-12 flex flex-col min-h-full">
         {/* ── Top Header Bar ── */}
-        <header className="w-full flex items-center justify-between gap-4 shrink-0 border-b border-neutral-200/70 pb-4 md:pb-5">
+        <header className="w-full flex items-center justify-between gap-4 shrink-0 border-b border-neutral-200/60 pb-4 md:pb-5">
           {/* Left: Projects Title in Editorial Serif */}
           <div className="flex items-center gap-3">
             <div>
@@ -950,7 +951,7 @@ export const ProjectsScreen: React.FC<{
                   id="project-sort-options"
                   role="group"
                   aria-label="Sort projects by"
-                  className="absolute right-0 top-full z-50 mt-2 w-48 rounded-xl border-0 bg-white p-1 text-[11px] shadow-[0_14px_36px_rgba(15,23,42,0.12)] animate-in fade-in duration-100"
+                  className="absolute right-0 top-full z-50 mt-2 w-48 rounded-2xl border border-neutral-200/60 bg-white p-1.5 text-[11px] shadow-[0_14px_36px_rgba(15,23,42,0.12)] animate-in fade-in duration-100"
                 >
                   <div className="px-2.5 py-1 text-[10px] font-medium text-neutral-400 uppercase tracking-wider">
                     Sort by
@@ -1085,7 +1086,7 @@ export const ProjectsScreen: React.FC<{
                   return (
                     <article
                       key={project.id}
-                      className="group relative flex min-h-[160px] cursor-pointer select-none flex-col justify-between rounded-2xl border border-neutral-300 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition-colors duration-150 hover:border-neutral-400 hover:bg-neutral-50/60 sm:p-5"
+                      className="group relative flex min-h-[160px] cursor-pointer select-none flex-col justify-between rounded-2xl border border-neutral-200/60 bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.02)] transition-all duration-150 hover:border-neutral-300 hover:shadow-xs sm:p-5"
                     >
                       <button
                         type="button"
@@ -1107,12 +1108,20 @@ export const ProjectsScreen: React.FC<{
                                 {project.description}
                               </p>
                             )}
-                            {project.customInstructions && (
-                              <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-neutral-100/80 px-2 py-1 text-[11px] font-medium text-neutral-600">
-                                <ListChecks size={12} className="text-neutral-500" />
-                                <span>Custom instructions</span>
-                              </div>
-                            )}
+                            <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
+                              {project.customInstructions && (
+                                <div className="inline-flex items-center gap-1.5 rounded-full bg-neutral-100 border border-neutral-200/60 px-2.5 py-0.5 text-[11px] font-medium text-neutral-600">
+                                  <ListChecks size={12} className="text-neutral-500" />
+                                  <span>Custom instructions</span>
+                                </div>
+                              )}
+                              {project.files && project.files.length > 0 && (
+                                <div className="inline-flex items-center gap-1.5 rounded-full bg-neutral-100 border border-neutral-200/60 px-2.5 py-0.5 text-[11px] font-medium text-neutral-600 tabular-nums">
+                                  <Files size={12} className="text-neutral-500" />
+                                  <span>{project.files.length} {project.files.length === 1 ? "file" : "files"}</span>
+                                </div>
+                              )}
+                            </div>
                           </div>
 
                           <div
@@ -1137,7 +1146,7 @@ export const ProjectsScreen: React.FC<{
                             {cardMenuOpenId === project.id && (
                               <div
                                 onClick={(e) => e.stopPropagation()}
-                                className="absolute right-0 top-full z-30 mt-1 w-40 rounded-xl border-0 bg-white p-1 text-xs shadow-[0_12px_28px_rgba(0,0,0,0.08)] animate-in fade-in duration-100"
+                                className="absolute right-0 top-full z-30 mt-1 w-40 rounded-2xl border border-neutral-200/60 bg-white p-1 text-xs shadow-[0_12px_28px_rgba(0,0,0,0.08)] animate-in fade-in duration-100"
                               >
                                 <button
                                   type="button"
@@ -1153,12 +1162,12 @@ export const ProjectsScreen: React.FC<{
                           </div>
                         </div>
 
-                        <div className="mt-3.5 flex items-center justify-between text-[12px] text-neutral-500">
-                          <span className="font-medium text-neutral-600">
+                        <div className="mt-3.5 flex items-center justify-between text-[12px] text-neutral-500 border-t border-neutral-200/60 pt-3">
+                          <span className="font-medium text-neutral-600 tabular-nums">
                             {project.sessions?.length ?? 0}{" "}
                             {(project.sessions?.length ?? 0) === 1 ? "session" : "sessions"}
                           </span>
-                          <span>{formatRelativeTime(project.updatedAt)}</span>
+                          <span className="tabular-nums">{formatRelativeTime(project.updatedAt)}</span>
                         </div>
                       </div>
                     </article>
@@ -1180,7 +1189,7 @@ export const ProjectsScreen: React.FC<{
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[570px] rounded-2xl sm:rounded-[22px] border border-neutral-200/80 bg-white p-6 shadow-[0_24px_64px_rgba(15,23,42,0.14)] flex flex-col animate-in zoom-in-95 duration-150 select-none sm:p-7"
+            className="w-full max-w-[570px] rounded-3xl border border-neutral-200/60 bg-white p-6 shadow-[0_24px_64px_rgba(15,23,42,0.12)] flex flex-col animate-in zoom-in-95 duration-150 select-none sm:p-7"
           >
             {/* Modal Header */}
             <div className="flex items-center justify-between mb-6">
@@ -1192,7 +1201,7 @@ export const ProjectsScreen: React.FC<{
                 onClick={() => setIsCreateModalOpen(false)}
                 aria-label="Close dialog"
                 title="Close"
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
               >
                 <X size={18} strokeWidth={1.75} />
               </button>
@@ -1212,7 +1221,7 @@ export const ProjectsScreen: React.FC<{
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="Name your project"
-                  className="w-full rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 text-[14px] text-neutral-900 placeholder-neutral-400 outline-none transition-[border-color,box-shadow] focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900/10"
+                  className="w-full rounded-xl border border-neutral-200/60 bg-white px-3.5 py-2.5 text-[14px] text-neutral-900 placeholder-neutral-400 outline-none transition-[border-color,box-shadow] focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900/10"
                 />
               </div>
 
@@ -1226,7 +1235,7 @@ export const ProjectsScreen: React.FC<{
                   value={newDesc}
                   onChange={(e) => setNewDesc(e.target.value)}
                   placeholder="Describe your project, goals, subject, etc..."
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 hover:border-neutral-300 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900/10 text-[14px] text-neutral-900 placeholder-neutral-400 outline-none transition-all resize-y min-h-[96px]"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200/60 hover:border-neutral-300 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900/10 text-[14px] text-neutral-900 placeholder-neutral-400 outline-none transition-all resize-y min-h-[96px]"
                 />
               </div>
 
@@ -1243,7 +1252,7 @@ export const ProjectsScreen: React.FC<{
                     <button
                       type="button"
                       onClick={() => modalFileInputRef.current?.click()}
-                      className="text-xs text-neutral-700 hover:text-neutral-900 font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 rounded"
+                      className="text-xs text-neutral-700 hover:text-neutral-900 font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 rounded-full px-2.5 py-0.5 hover:bg-neutral-100 transition-colors"
                     >
                       + Add more files
                     </button>
@@ -1268,23 +1277,23 @@ export const ProjectsScreen: React.FC<{
                   <button
                     type="button"
                     onClick={() => modalFileInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-800 text-[13px] font-normal shadow-2xs transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-neutral-200/60 bg-white hover:bg-neutral-50 text-neutral-800 text-[13px] font-normal shadow-2xs transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
                   >
                     <Plus size={14} className="text-neutral-700 stroke-[2.2]" />
                     <span>Add context</span>
                   </button>
                 ) : (
-                  <div className="flex flex-col gap-2 p-2.5 rounded-2xl bg-neutral-50/80 border border-neutral-200/80 animate-in fade-in duration-150">
+                  <div className="flex flex-col gap-2 p-2.5 rounded-2xl bg-neutral-50/80 border border-neutral-200/60 animate-in fade-in duration-150">
                     <div className="flex flex-col gap-1.5 max-h-36 overflow-y-auto pr-1">
                       {modalFiles.map((f) => (
                         <div
                           key={f.id}
-                          className="flex items-center justify-between px-3 py-2 rounded-xl bg-white border border-neutral-200/70 text-[13px] text-neutral-800 shadow-2xs"
+                          className="flex items-center justify-between px-3 py-2 rounded-xl bg-white border border-neutral-200/60 text-[13px] text-neutral-800 shadow-2xs"
                         >
                           <div className="flex items-center gap-2 min-w-0">
                             <FileText size={14} className="text-neutral-500 shrink-0" />
                             <span className="truncate max-w-[280px] font-medium">{f.name}</span>
-                            <span className="text-neutral-500 text-xs shrink-0">
+                            <span className="text-neutral-500 text-xs shrink-0 tabular-nums">
                               · {formatFileSize(f.size)}
                             </span>
                           </div>
@@ -1309,14 +1318,14 @@ export const ProjectsScreen: React.FC<{
                 <button
                   type="button"
                   onClick={() => setIsCreateModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-neutral-200/90 bg-white hover:bg-neutral-50 text-[13.5px] font-medium text-neutral-900 transition-colors cursor-pointer shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
+                  className="px-4.5 py-2 rounded-full border border-neutral-200/60 bg-white hover:bg-neutral-50 text-[13.5px] font-medium text-neutral-800 transition-colors cursor-pointer shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={!newName.trim()}
-                  className="px-4.5 py-2 rounded-xl bg-neutral-950 text-white hover:bg-neutral-800 disabled:bg-neutral-300 disabled:text-neutral-500 disabled:pointer-events-none text-[13.5px] font-medium transition-colors cursor-pointer shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
+                  className="px-5 py-2 rounded-full bg-neutral-900 text-white hover:bg-neutral-800 disabled:bg-neutral-200 disabled:text-neutral-400 disabled:pointer-events-none text-[13.5px] font-medium transition-colors cursor-pointer shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
                 >
                   Create project
                 </button>

@@ -23,18 +23,18 @@ export const PluginDetailModal: React.FC<PluginDetailModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-3xl shadow-[0_30px_90px_-20px_rgba(0,0,0,0.3)] w-full max-w-lg overflow-hidden animate-in zoom-in-95 duration-150 border-0 flex flex-col"
+        className="bg-white rounded-3xl shadow-[0_30px_90px_-20px_rgba(0,0,0,0.3)] w-full max-w-lg overflow-hidden animate-in zoom-in-95 duration-150 border border-neutral-200/60 flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="px-6 py-4 flex items-center justify-between border-b border-neutral-100 shrink-0">
           <div className="flex items-center gap-2">
-            <h2 className="text-base font-medium text-neutral-900 tracking-tight">{plugin.name}</h2>
-            <span className="text-[10px] font-medium text-neutral-600 bg-neutral-100 px-2 py-0.5 rounded-full border-0">
+            <h2 className="text-base font-serif font-medium text-neutral-900 tracking-tight">{plugin.name}</h2>
+            <span className="text-[10px] font-medium text-neutral-600 bg-neutral-100 px-2 py-0.5 rounded-full border border-neutral-200/60">
               {plugin.category}
             </span>
             {plugin.version && (
-              <span className="text-[10px] font-mono text-neutral-400">v{plugin.version}</span>
+              <span className="text-[10px] font-mono text-neutral-400 tabular-nums">v{plugin.version}</span>
             )}
           </div>
           <button
@@ -102,7 +102,7 @@ export const PluginDetailModal: React.FC<PluginDetailModalProps> = ({
           <button
             type="button"
             onClick={() => onToggleInstall(plugin)}
-            className={`h-8 px-4 rounded-full text-[11px] font-medium transition-colors cursor-pointer border-0 ${
+            className={`h-8 px-4 rounded-full text-[11px] font-medium transition-all active:scale-95 cursor-pointer border-0 ${
               isInstalled
                 ? "bg-neutral-200/80 hover:bg-neutral-300 text-neutral-800"
                 : "bg-neutral-900 hover:bg-neutral-800 text-white"

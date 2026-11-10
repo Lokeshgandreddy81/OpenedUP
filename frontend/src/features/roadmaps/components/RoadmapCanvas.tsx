@@ -537,7 +537,7 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
             ref={headerRef}
             className="w-[680px] flex flex-col items-center text-center select-none pt-2 pb-3 gap-2.5"
           >
-            <h1 className="text-xl md:text-2xl font-bold text-neutral-900 tracking-tight font-sans leading-snug break-words max-w-[620px]">
+            <h1 className="text-xl md:text-2xl font-normal text-neutral-900 tracking-tight font-serif leading-snug break-words max-w-[620px]">
               {docTitle}
             </h1>
 
@@ -850,16 +850,16 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
                 <div className="flex-1 min-h-0 overflow-y-auto no-native-scrollbar no-scrollbar">
                   {/* Title & Metadata */}
                   <div className="px-5 pt-4 pb-3">
-                    <h2 className="text-[16px] font-semibold text-neutral-900 tracking-tight leading-snug">
+                    <h2 className="text-[16px] font-serif font-semibold text-neutral-900 tracking-tight leading-snug">
                       {displayTitle}
                     </h2>
                     <div className="flex items-center gap-2 mt-2 text-[11.5px] text-neutral-500 font-medium">
-                      <span className="flex items-center gap-1.5 text-neutral-700">
+                      <span className="flex items-center gap-1.5 text-neutral-700 tabular-nums">
                         <BookOpen size={12} className="text-neutral-400" />~
                         {selectedTopic.estimatedMinutes || 10} min read
                       </span>
                       <span className="text-neutral-300">·</span>
-                      <span className="px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-700 text-[10.5px] font-semibold border-0">
+                      <span className="px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-700 text-[10.5px] font-semibold border border-neutral-200/60">
                         {selectedTopic.difficulty || "Core"}
                       </span>
                     </div>

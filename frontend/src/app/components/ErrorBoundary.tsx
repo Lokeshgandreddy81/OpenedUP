@@ -55,19 +55,19 @@ export class ErrorBoundary extends Component<Props, State> {
           role="alert"
           className="min-h-screen bg-white flex flex-col items-center justify-center p-6 text-center select-none"
         >
-          <div className="w-14 h-14 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mb-4">
+          <div className="w-14 h-14 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mb-4 border border-rose-100">
             <AlertCircle size={28} />
           </div>
 
-          <h1 className="text-xl font-semibold text-slate-800 mb-2">
+          <h1 className="text-2xl sm:text-[26px] font-serif font-normal tracking-tight text-neutral-900 mb-2">
             {this.props.fallbackTitle || "Something went wrong"}
           </h1>
 
-          <p className="text-sm text-slate-500 max-w-md mb-4 leading-relaxed">
+          <p className="text-sm text-neutral-500 max-w-md mb-4 leading-relaxed">
             A component encountered an issue while rendering. Your session data is intact.
           </p>
 
-          <div className="w-full max-w-md p-3 mb-6 bg-slate-100 border border-slate-200 rounded-xl text-xs font-mono text-slate-700 break-words max-h-32 overflow-y-auto text-left">
+          <div className="w-full max-w-md p-3 mb-6 bg-neutral-50 border border-neutral-200/60 rounded-2xl text-xs font-mono text-neutral-700 break-words max-h-32 overflow-y-auto text-left">
             {errorMessage}
           </div>
 
@@ -75,7 +75,7 @@ export class ErrorBoundary extends Component<Props, State> {
             <button
               type="button"
               onClick={this.handleReset}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-medium hover:bg-slate-800 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-neutral-900 text-white text-sm font-medium hover:bg-neutral-800 transition-all active:scale-[0.98] cursor-pointer shadow-xs border-0"
             >
               <RotateCcw size={15} />
               Try Again
@@ -83,7 +83,7 @@ export class ErrorBoundary extends Component<Props, State> {
             <button
               type="button"
               onClick={this.handleReload}
-              className="inline-flex items-center px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-sm font-medium hover:bg-slate-50 transition-colors cursor-pointer"
+              className="inline-flex items-center px-5 py-2.5 rounded-full bg-white border border-neutral-200/60 text-neutral-700 text-sm font-medium hover:bg-neutral-50 hover:text-neutral-900 transition-all active:scale-[0.98] cursor-pointer"
             >
               Reload Page
             </button>

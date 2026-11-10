@@ -23,7 +23,7 @@ import { useArtifacts, type ArtifactItem, type ArtifactVersion } from "../servic
 import { useChatAuth } from "../../../app/auth/useChatAuth";
 import { ArtifactContentView } from "../components/ArtifactContentView";
 import { ArtifactCodeEditor } from "../components/ArtifactCodeEditor";
-import { getArtifactExtension, getArtifactFileInfo } from "../utils/artifactFormats";
+import { getArtifactExtension, getArtifactFileInfo, formatArtifactSize } from "../utils/artifactFormats";
 import { diffArtifactContent } from "../utils/artifactDiff";
 import { extractPdfText } from "../services/pdfTextImport";
 import { ArtifactsIntroModal } from "../components/ArtifactsIntroModal";
@@ -214,6 +214,7 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
   const [artifactVersions, setArtifactVersions] = useState<ArtifactVersion[]>([]);
   const [isHistoryVisible, setIsHistoryVisible] = useState(false);
   const [compareVersion, setCompareVersion] = useState<ArtifactVersion | null>(null);
+  const [diffViewMode, setDiffViewMode] = useState<"split" | "unified">("split");
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const historyRequestGenerationRef = useRef(0);
   const [restoringVersionId, setRestoringVersionId] = useState<string | null>(null);
@@ -705,7 +706,14 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
   };
 
   const exportArtifact = (artifact: ArtifactItem) => {
-    const blob = new Blob([artifact.content], { type: "text/plain;charset=utf-8" });
+    let mimeType = "text/plain;charset=utf-8";
+    const lang = (artifact.language || "").toLowerCase();
+    if (lang === "svg") mimeType = "image/svg+xml;charset=utf-8";
+    else if (lang === "html") mimeType = "text/html;charset=utf-8";
+    else if (lang === "json") mimeType = "application/json;charset=utf-8";
+    else if (artifact.category === "Documents") mimeType = "text/markdown;charset=utf-8";
+
+    const blob = new Blob([artifact.content], { type: mimeType });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -767,7 +775,7 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
             </h1>
             {!loading && filteredArtifacts.length > 0 && (
               <p aria-live="polite" className="mt-1 text-sm text-neutral-500">
-                {filteredArtifacts.length}{" "}
+                <span className="tabular-nums font-medium text-neutral-700">{filteredArtifacts.length}</span>{" "}
                 {filteredArtifacts.length === 1 ? "artifact" : "artifacts"}
               </p>
             )}
@@ -1085,7 +1093,7 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
 
             {/* Live Count & Reset Filters */}
             <div className="flex items-center gap-2 ml-auto shrink-0">
-              <span className="text-[11px] text-neutral-500 whitespace-nowrap">
+              <span className="text-[11px] tabular-nums font-medium text-neutral-500 whitespace-nowrap">
                 Showing {filteredArtifacts.length} of {artifacts.length}
               </span>
               {(searchQuery ||
@@ -1164,7 +1172,7 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
             return (
               <article
                 key={art.id}
-                className="relative overflow-hidden rounded-2xl border border-neutral-200/80 bg-white"
+                className="relative overflow-hidden rounded-2xl border border-neutral-200/60 bg-white transition-all hover:border-neutral-300 hover:shadow-xs"
               >
                 <button
                   type="button"
@@ -1186,10 +1194,10 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
                           {art.category === "Code" ? <Code2 size={17} /> : <FileText size={17} />}
                         </div>
                         <div className="min-w-0">
-                          <h3 className="truncate text-[15px] font-semibold tracking-[-0.015em] text-neutral-950">
+                          <h3 className="truncate font-serif text-[16px] font-medium tracking-tight text-neutral-950">
                             {displayTitle}
                           </h3>
-                          <p className="mt-1 text-xs text-neutral-500">
+                          <p className="mt-0.5 text-xs text-neutral-500">
                             {preview.label ||
                               (art.category === "Code" ? art.language || "Code" : "Document")}
                             {art.isShared ? " · Shared" : ""}
@@ -1214,7 +1222,12 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
                     </div>
 
                     <div className="mt-3 flex items-center justify-between text-xs text-neutral-500">
-                      <span>{formatUpdatedAt(art.updatedAt)}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="tabular-nums">{formatUpdatedAt(art.updatedAt)}</span>
+                        <span className="rounded-full bg-neutral-100 px-2 py-0.5 font-mono text-[10px] tabular-nums text-neutral-400">
+                          {formatArtifactSize(art.content.length)}
+                        </span>
+                      </div>
                       <span className="inline-flex items-center gap-1.5 font-medium text-neutral-800">
                         Open <ArrowUpRight size={14} />
                       </span>
@@ -1280,16 +1293,16 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
                   <button
                     type="button"
                     onClick={() => handleOpenCreate("Documents")}
-                    className="inline-flex h-10 items-center gap-2 rounded-lg bg-neutral-950 px-4 text-sm font-medium text-white transition-colors hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2"
+                    className="inline-flex h-9 items-center gap-2 rounded-full bg-neutral-950 px-4 text-xs font-medium text-white transition-all hover:bg-neutral-800 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                   >
-                    <FileText size={15} /> New document
+                    <FileText size={14} /> New document
                   </button>
                   <button
                     type="button"
                     onClick={() => handleOpenCreate("Code")}
-                    className="inline-flex h-10 items-center gap-2 rounded-lg px-3.5 text-sm font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2"
+                    className="inline-flex h-9 items-center gap-2 rounded-full border border-neutral-200/60 px-4 text-xs font-medium text-neutral-700 transition-all hover:bg-neutral-100 hover:text-neutral-950 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                   >
-                    <Code2 size={15} /> Code
+                    <Code2 size={14} /> Code
                   </button>
                 </div>
               </div>
@@ -1318,14 +1331,14 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
               <div>
                 <h2
                   id="artifact-preview-title"
-                  className="max-w-[min(70vw,760px)] truncate text-[19px] font-semibold tracking-[-0.02em] text-neutral-950"
+                  className="max-w-[min(70vw,760px)] truncate text-[19px] font-serif font-semibold tracking-tight text-neutral-950"
                 >
                   {presentArtifactTitle(selectedArtifact.title)}
                 </h2>
                 <span className="mt-1 block text-[12px] text-neutral-500">
                   {selectedArtifact.isOwner === false
-                    ? "Shared with you · Read only"
-                    : `${selectedArtifact.category === "Documents" ? "Document" : "Code"} · ${formatUpdatedAt(selectedArtifact.updatedAt)}`}
+                    ? `Shared with you · Read only · ${formatArtifactSize(selectedArtifact.content.length)}`
+                    : `${selectedArtifact.category === "Documents" ? "Document" : selectedArtifact.language || "Code"} · ${formatArtifactSize(selectedArtifact.content.length)} · ${formatUpdatedAt(selectedArtifact.updatedAt)}`}
                 </span>
               </div>
               <button
@@ -1383,7 +1396,7 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
                   type="button"
                   disabled={organizationSavingId === selectedArtifact.id}
                   onClick={() => void handleSaveOrganization()}
-                  className="h-10 rounded-xl bg-neutral-950 px-4 text-xs font-medium text-white transition-colors hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 disabled:opacity-50"
+                  className="h-9 rounded-full bg-neutral-950 px-4 text-xs font-medium text-white shadow-xs transition-all hover:bg-neutral-800 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 disabled:opacity-50"
                 >
                   {organizationSavingId === selectedArtifact.id ? "Saving…" : "Save"}
                 </button>
@@ -1391,127 +1404,277 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
             )}
 
             {compareVersion && (
-              <div className="mb-4 max-h-64 overflow-auto rounded-xl border border-neutral-200 bg-neutral-50 p-3">
-                <div className="mb-2 flex items-center justify-between gap-3">
-                  <p className="text-xs font-medium text-neutral-700">
-                    Current version compared with{" "}
-                    {new Date(compareVersion.updatedAt).toLocaleString()}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setCompareVersion(null)}
-                    className="text-xs text-neutral-500 hover:text-neutral-900"
-                  >
-                    Close comparison
-                  </button>
+              <div className="mb-5 overflow-hidden rounded-2xl border border-neutral-200/60 bg-white shadow-xs">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200/60 bg-neutral-50/80 px-4 py-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-serif text-xs font-semibold tracking-tight text-neutral-900">
+                      Comparing versions
+                    </span>
+                    <span className="text-[11px] text-neutral-500">
+                      ({new Date(compareVersion.updatedAt).toLocaleDateString(undefined, {
+                        month: "short",
+                        day: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}{" "}
+                      → Current)
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div
+                      role="group"
+                      aria-label="Diff view mode"
+                      className="inline-flex items-center rounded-full bg-neutral-200/60 p-0.5"
+                    >
+                      <button
+                        type="button"
+                        aria-pressed={diffViewMode === "split"}
+                        onClick={() => setDiffViewMode("split")}
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer border-0 ${
+                          diffViewMode === "split"
+                            ? "bg-white text-neutral-900 shadow-2xs"
+                            : "text-neutral-600 hover:text-neutral-900"
+                        }`}
+                      >
+                        Split
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={diffViewMode === "unified"}
+                        onClick={() => setDiffViewMode("unified")}
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer border-0 ${
+                          diffViewMode === "unified"
+                            ? "bg-white text-neutral-900 shadow-2xs"
+                            : "text-neutral-600 hover:text-neutral-900"
+                        }`}
+                      >
+                        Unified
+                      </button>
+                    </div>
+                    {(() => {
+                      const diff = diffArtifactContent(
+                        compareVersion.content,
+                        selectedArtifact.content
+                      );
+                      if (diff.tooLarge) return null;
+                      return (
+                        <div className="flex items-center gap-1.5 font-mono text-[11px] tabular-nums">
+                          <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
+                            +{diff.addedCount}
+                          </span>
+                          <span className="inline-flex items-center rounded-full bg-rose-50 px-2 py-0.5 font-medium text-rose-700 ring-1 ring-inset ring-rose-600/20">
+                            −{diff.removedCount}
+                          </span>
+                        </div>
+                      );
+                    })()}
+                    <button
+                      type="button"
+                      onClick={() => setCompareVersion(null)}
+                      className="rounded-full border border-neutral-200/60 bg-white px-2.5 py-1 text-[11px] font-medium text-neutral-600 shadow-2xs transition-colors hover:bg-neutral-50 hover:text-neutral-900 active:scale-95"
+                    >
+                      Close comparison
+                    </button>
+                  </div>
                 </div>
                 {(() => {
                   const diff = diffArtifactContent(
                     compareVersion.content,
                     selectedArtifact.content
                   );
-                  return diff.tooLarge ? (
-                    <p className="text-xs text-neutral-500">
-                      This artifact is too large for an in-place comparison. Restore or export
-                      either version to review it.
-                    </p>
-                  ) : (
-                    <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-5">
-                      {diff.lines.map((line, index) => (
-                        <span
-                          key={`${index}-${line.kind}`}
-                          className={
-                            line.kind === "added"
-                              ? "block bg-emerald-100 text-emerald-900"
-                              : line.kind === "removed"
-                                ? "block bg-rose-100 text-rose-900"
-                                : "block text-neutral-600"
-                          }
-                        >
-                          {line.kind === "added" ? "+ " : line.kind === "removed" ? "− " : "  "}
-                          {line.text || " "}
-                        </span>
-                      ))}
-                    </pre>
+                  if (diff.tooLarge) {
+                    return (
+                      <div className="p-5 text-center text-xs text-neutral-500">
+                        This artifact is too large for an in-place visual diff. Restore or export
+                        either version to inspect changes.
+                      </div>
+                    );
+                  }
+                  if (diffViewMode === "unified") {
+                    return (
+                      <div className="max-h-72 overflow-x-auto overflow-y-auto">
+                        <div className="divide-y divide-neutral-100 font-mono text-[11px] leading-5">
+                          {diff.lines.map((line, index) => (
+                            <div
+                              key={index}
+                              className={`flex items-start px-3 py-0.5 ${
+                                line.kind === "added"
+                                  ? "bg-emerald-50/70 text-emerald-900"
+                                  : line.kind === "removed"
+                                    ? "bg-rose-50/70 text-rose-900"
+                                    : "text-neutral-700 bg-white"
+                              }`}
+                            >
+                              <span className="w-5 shrink-0 select-none text-left font-bold text-[10px]">
+                                {line.kind === "added" ? "+" : line.kind === "removed" ? "−" : " "}
+                              </span>
+                              <span className="min-w-0 flex-1 whitespace-pre-wrap break-all">
+                                {line.text || " "}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  }
+                  return (
+                    <div className="max-h-72 overflow-x-auto overflow-y-auto">
+                      <div className="grid min-w-[560px] grid-cols-2 border-b border-neutral-200/60 bg-neutral-100/50 text-[10px] font-medium uppercase tracking-wider text-neutral-500">
+                        <div className="border-r border-neutral-200/60 px-3 py-1.5">
+                          Earlier Version
+                        </div>
+                        <div className="px-3 py-1.5">
+                          Current Version
+                        </div>
+                      </div>
+                      <div className="divide-y divide-neutral-100 font-mono text-[11px] leading-5">
+                        {diff.splitRows.map((row, index) => (
+                          <div key={index} className="grid min-w-[560px] grid-cols-2">
+                            {/* Left: Previous version */}
+                            <div
+                              className={`flex items-start border-r border-neutral-200/60 px-2 py-0.5 ${
+                                row.left?.kind === "removed"
+                                  ? "bg-rose-50/70 text-rose-900"
+                                  : "text-neutral-700 bg-white"
+                              }`}
+                            >
+                              <span className="w-8 shrink-0 select-none pr-2 text-right text-[10px] text-neutral-400 tabular-nums">
+                                {row.left?.lineNumber ?? ""}
+                              </span>
+                              <span className="min-w-0 flex-1 whitespace-pre-wrap break-all">
+                                {row.left?.text ?? " "}
+                              </span>
+                            </div>
+                            {/* Right: Current version */}
+                            <div
+                              className={`flex items-start px-2 py-0.5 ${
+                                row.right?.kind === "added"
+                                  ? "bg-emerald-50/70 text-emerald-900"
+                                  : "text-neutral-700 bg-white"
+                              }`}
+                            >
+                              <span className="w-8 shrink-0 select-none pr-2 text-right text-[10px] text-neutral-400 tabular-nums">
+                                {row.right?.lineNumber ?? ""}
+                              </span>
+                              <span className="min-w-0 flex-1 whitespace-pre-wrap break-all">
+                                {row.right?.text ?? " "}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   );
                 })()}
               </div>
             )}
 
             {isHistoryVisible && (
-              <div className="max-h-40 overflow-y-auto rounded-xl border border-neutral-200 p-3">
+              <div className="mb-5 rounded-2xl border border-neutral-200/60 bg-neutral-50/40 p-4 shadow-xs">
+                <div className="mb-3 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <ArchiveRestore size={14} className="text-neutral-500" />
+                    <h3 className="font-serif text-sm font-semibold tracking-tight text-neutral-900">
+                      Version timeline
+                    </h3>
+                  </div>
+                  <span className="text-[11px] tabular-nums text-neutral-500">
+                    {artifactVersions.length}{" "}
+                    {artifactVersions.length === 1 ? "saved snapshot" : "saved snapshots"}
+                  </span>
+                </div>
                 {artifactVersions.length === 0 ? (
-                  <p className="text-xs text-neutral-500">No earlier versions yet.</p>
+                  <p className="py-4 text-center text-xs text-neutral-500">No earlier versions yet.</p>
                 ) : (
-                  artifactVersions.map((version) => (
-                    <div
-                      key={version.id}
-                      className="flex items-center justify-between gap-3 border-b border-neutral-100 py-2 last:border-0"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-medium text-neutral-800">
-                          {version.title}
-                        </p>
-                        <p className="text-[11px] text-neutral-500">
-                          {new Date(version.updatedAt).toLocaleString()}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setCompareVersion(version)}
-                        className="shrink-0 rounded-lg border border-neutral-200 px-2 py-1 text-[11px] text-neutral-700 hover:bg-neutral-50"
+                  <div className="max-h-52 divide-y divide-neutral-200/40 overflow-y-auto pr-1">
+                    {artifactVersions.map((version, vIndex) => (
+                      <div
+                        key={version.id}
+                        className="flex items-center justify-between gap-3 py-2.5"
                       >
-                        Compare
-                      </button>
-                      {selectedArtifact.isOwner !== false && (
-                        <button
-                          type="button"
-                          disabled={restoringVersionId === version.id}
-                          onClick={async () => {
-                            if (restoringVersionId || !ownerStateIsCurrent) return;
-                            const identity = renderAuthIdentity;
-                            const targetArtifactId = selectedArtifact.id;
-                            setRestoringVersionId(version.id);
-                            try {
-                              const restored = await updateArtifact(targetArtifactId, {
-                                title: version.title,
-                                category: version.category,
-                                content: version.content,
-                                language: version.language,
-                                modelUsed: version.modelUsed,
-                                isShared: Boolean(selectedArtifact.isShared),
-                              });
-                              if (
-                                !isCurrentAuthIdentity(identity) ||
-                                selectedArtifactRef.current?.id !== targetArtifactId
-                              )
-                                return;
-                              setSelectedArtifact(restored);
-                              const versions = await getVersions(restored.id);
-                              if (
-                                !isCurrentAuthIdentity(identity) ||
-                                selectedArtifactRef.current?.id !== targetArtifactId
-                              )
-                                return;
-                              setArtifactVersions(versions);
-                            } catch (error) {
-                              if (!isCurrentAuthIdentity(identity)) return;
-                              setArtifactError(
-                                error instanceof Error
-                                  ? error.message
-                                  : "Could not restore this version."
-                              );
-                            } finally {
-                              if (isCurrentAuthIdentity(identity)) setRestoringVersionId(null);
-                            }
-                          }}
-                          className="shrink-0 rounded-lg border border-neutral-200 px-2 py-1 text-[11px] hover:bg-neutral-50 disabled:cursor-wait disabled:opacity-60"
-                        >
-                          {restoringVersionId === version.id ? "Restoring…" : "Restore"}
-                        </button>
-                      )}
-                    </div>
-                  ))
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span className="shrink-0 rounded-full bg-neutral-100 px-2 py-0.5 font-mono text-[10px] font-medium text-neutral-600 tabular-nums">
+                            v{artifactVersions.length - vIndex}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-medium text-neutral-800">
+                              {version.title}
+                            </p>
+                            <div className="flex items-center gap-1.5 text-[11px] text-neutral-500 tabular-nums">
+                              <span>
+                                {new Date(version.updatedAt).toLocaleDateString(undefined, {
+                                  month: "short",
+                                  day: "numeric",
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })}
+                              </span>
+                              <span aria-hidden="true" className="text-neutral-300">·</span>
+                              <span className="font-mono text-[10px] text-neutral-400">
+                                {formatArtifactSize(version.content.length)}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setCompareVersion(version)}
+                            className="rounded-full border border-neutral-200/60 bg-white px-3 py-1 text-[11px] font-medium text-neutral-700 shadow-2xs transition-all hover:bg-neutral-50 active:scale-95"
+                          >
+                            Compare
+                          </button>
+                          {selectedArtifact.isOwner !== false && (
+                            <button
+                              type="button"
+                              disabled={restoringVersionId === version.id}
+                              onClick={async () => {
+                                if (restoringVersionId || !ownerStateIsCurrent) return;
+                                const identity = renderAuthIdentity;
+                                const targetArtifactId = selectedArtifact.id;
+                                setRestoringVersionId(version.id);
+                                try {
+                                  const restored = await updateArtifact(targetArtifactId, {
+                                    title: version.title,
+                                    category: version.category,
+                                    content: version.content,
+                                    language: version.language,
+                                    modelUsed: version.modelUsed,
+                                    isShared: Boolean(selectedArtifact.isShared),
+                                  });
+                                  if (
+                                    !isCurrentAuthIdentity(identity) ||
+                                    selectedArtifactRef.current?.id !== targetArtifactId
+                                  )
+                                    return;
+                                  setSelectedArtifact(restored);
+                                  const versions = await getVersions(restored.id);
+                                  if (
+                                    !isCurrentAuthIdentity(identity) ||
+                                    selectedArtifactRef.current?.id !== targetArtifactId
+                                  )
+                                    return;
+                                  setArtifactVersions(versions);
+                                } catch (error) {
+                                  if (!isCurrentAuthIdentity(identity)) return;
+                                  setArtifactError(
+                                    error instanceof Error
+                                      ? error.message
+                                      : "Could not restore this version."
+                                  );
+                                } finally {
+                                  if (isCurrentAuthIdentity(identity)) setRestoringVersionId(null);
+                                }
+                              }}
+                              className="rounded-full bg-neutral-900 px-3 py-1 text-[11px] font-medium text-white shadow-2xs transition-all hover:bg-neutral-800 active:scale-95 disabled:cursor-wait disabled:opacity-60"
+                            >
+                              {restoringVersionId === version.id ? "Restoring…" : "Restore"}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
             )}
@@ -1522,14 +1685,14 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
               </p>
             )}
 
-            <div className="flex flex-wrap items-center gap-1.5 border-t border-neutral-100 pt-4">
+            <div className="flex flex-wrap items-center gap-2 border-t border-neutral-100 pt-4">
               {selectedArtifact.isOwner !== false && (
                 <>
                   <button
                     type="button"
                     disabled={organizationSavingId === selectedArtifact.id}
                     onClick={() => void handleToggleFavorite(selectedArtifact)}
-                    className={`inline-flex min-h-10 items-center gap-2 rounded-xl px-3.5 text-[12.5px] font-medium transition-colors ${selectedArtifact.isFavorite ? "bg-[#f3f0e8] text-[#756344]" : "bg-neutral-100/70 text-neutral-700 hover:bg-neutral-100"}`}
+                    className={`inline-flex min-h-9 items-center gap-2 rounded-full px-4 text-[12.5px] font-medium transition-colors ${selectedArtifact.isFavorite ? "bg-[#f3f0e8] text-[#756344]" : "bg-neutral-100/70 text-neutral-700 hover:bg-neutral-100"}`}
                   >
                     <Star size={13} fill={selectedArtifact.isFavorite ? "currentColor" : "none"} />
                     {selectedArtifact.isFavorite ? "Favorited" : "Favorite"}
@@ -1542,7 +1705,7 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
                       setIsOrganizationEditorOpen((open) => !open);
                     }}
                     aria-expanded={isOrganizationEditorOpen}
-                    className={`inline-flex min-h-10 items-center rounded-xl px-3.5 text-[12.5px] font-medium transition-colors ${isOrganizationEditorOpen ? "bg-[#f0eee8] text-[#66563e]" : "bg-neutral-100/70 text-neutral-700 hover:bg-neutral-100"}`}
+                    className={`inline-flex min-h-9 items-center rounded-full px-4 text-[12.5px] font-medium transition-colors ${isOrganizationEditorOpen ? "bg-[#f0eee8] text-[#66563e]" : "bg-neutral-100/70 text-neutral-700 hover:bg-neutral-100"}`}
                   >
                     Organize
                   </button>
@@ -1566,7 +1729,7 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
                     setSelectedArtifact(null);
                     setIsCreateOpen(true);
                   }}
-                  className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-neutral-100/70 px-3.5 text-[12.5px] font-medium text-neutral-800 transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                  className="inline-flex min-h-9 items-center gap-2 rounded-full bg-neutral-100/70 px-4 text-[12.5px] font-medium text-neutral-800 transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                 >
                   <Pencil size={13} /> Edit
                 </button>
@@ -1577,7 +1740,7 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
                   aria-expanded={isArtifactActionsOpen}
                   aria-controls="artifact-more-actions"
                   onClick={() => setIsArtifactActionsOpen((open) => !open)}
-                  className="inline-flex h-10 items-center gap-2 rounded-xl bg-neutral-100/70 px-3 text-[12.5px] font-medium text-neutral-700 transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-300"
+                  className="inline-flex h-9 items-center gap-2 rounded-full bg-neutral-100/70 px-3.5 text-[12.5px] font-medium text-neutral-700 transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-300"
                 >
                   <MoreHorizontal size={16} /> More
                 </button>
@@ -1710,7 +1873,7 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
                     setSelectedArtifact(null);
                     onNavigateToChat(prompt);
                   }}
-                  className="ml-auto inline-flex min-h-10 items-center rounded-xl bg-neutral-950 px-4 text-[12.5px] font-medium text-white transition-colors hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2"
+                  className="ml-auto inline-flex min-h-9 items-center rounded-full bg-neutral-900 px-5 text-[12.5px] font-medium text-white transition-all hover:bg-neutral-800 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2"
                 >
                   Continue in Chat
                 </button>
@@ -1730,8 +1893,8 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
           }}
           className="fixed inset-0 z-[60] flex items-center justify-center bg-black/35 p-4 backdrop-blur-[2px]"
         >
-          <div className="w-full max-w-sm rounded-2xl border border-neutral-200 bg-white p-5 shadow-2xl">
-            <h2 id="delete-artifact-title" className="text-base font-semibold text-neutral-900">
+          <div className="w-full max-w-sm rounded-2xl border border-neutral-200/60 bg-white p-5 shadow-2xl">
+            <h2 id="delete-artifact-title" className="text-base font-serif font-semibold tracking-tight text-neutral-900">
               Delete this artifact?
             </h2>
             <p className="mt-2 break-words text-sm text-neutral-600">
@@ -1748,7 +1911,7 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
                 type="button"
                 onClick={() => setDeleteTarget(null)}
                 disabled={isDeleting}
-                className="rounded-xl border border-neutral-200 px-3.5 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50"
+                className="rounded-full border border-neutral-200/60 px-4 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 active:scale-95 transition-all"
               >
                 Cancel
               </button>
@@ -1776,7 +1939,7 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
                   }
                 }}
                 disabled={isDeleting}
-                className="rounded-xl bg-rose-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-rose-700 disabled:cursor-wait disabled:opacity-60"
+                className="rounded-full bg-rose-600 px-4 py-2 text-sm font-medium text-white hover:bg-rose-700 active:scale-95 transition-all disabled:cursor-wait disabled:opacity-60"
               >
                 {isDeleting ? "Deleting…" : "Delete artifact"}
               </button>
@@ -1808,7 +1971,7 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
               <div>
                 <h2
                   id="artifact-editor-title"
-                  className="text-[18px] font-semibold text-neutral-900"
+                  className="text-[18px] font-serif font-semibold tracking-tight text-neutral-900"
                 >
                   {editingArtifactId ? "Edit artifact" : "Create artifact"}
                 </h2>
@@ -1904,7 +2067,7 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
               placeholder="Artifact title..."
-              className="h-12 w-full shrink-0 rounded-xl border border-neutral-200 bg-neutral-50/60 px-4 text-[14px] text-neutral-900 outline-none transition focus:border-neutral-400 focus:bg-white focus:ring-2 focus:ring-neutral-100"
+              className="h-12 w-full shrink-0 rounded-2xl border border-neutral-200/60 bg-neutral-50/60 px-4 text-[14px] text-neutral-900 outline-none transition focus:border-neutral-400 focus:bg-white focus:ring-2 focus:ring-neutral-100"
             />
 
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1958,10 +2121,10 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
                 <div className="min-h-[320px]">
                   <label
                     htmlFor="artifact-content"
-                    className="mb-2 flex items-center justify-between text-xs font-medium uppercase tracking-wide text-[#756f66]"
+                    className="mb-2 flex items-center justify-between text-xs font-medium uppercase tracking-wide text-neutral-500"
                   >
                     <span>Content</span>
-                    <span>{newContent.length.toLocaleString()} / 200,000</span>
+                    <span className="tabular-nums font-mono text-[11px]">{newContent.length.toLocaleString()} / 200,000</span>
                   </label>
                   <textarea
                     id="artifact-content"
@@ -1971,19 +2134,19 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
                     value={newContent}
                     onChange={(e) => setNewContent(e.target.value)}
                     placeholder="Write Markdown or notes..."
-                    className="h-[min(36vh,360px)] min-h-[320px] w-full resize-none rounded-2xl border border-neutral-200 bg-neutral-50/40 px-4 py-4 font-mono text-[13px] leading-6 text-neutral-900 outline-none transition focus:border-neutral-400 focus:bg-white focus:ring-2 focus:ring-neutral-100"
+                    className="h-[min(36vh,360px)] min-h-[320px] w-full resize-none rounded-2xl border border-neutral-200/60 bg-neutral-50/40 px-4 py-4 font-mono text-[13px] leading-6 text-neutral-900 outline-none transition focus:border-neutral-400 focus:bg-white focus:ring-2 focus:ring-neutral-100"
                   />
                 </div>
               )}
               {editorMode !== "Edit" && (
                 <div className="min-h-[320px]">
-                  <p className="mb-2 text-xs font-medium uppercase tracking-wide text-[#756f66]">
+                  <p className="mb-2 text-xs font-medium uppercase tracking-wide text-neutral-500">
                     {newCategory === "Code" && newLanguage.toLowerCase() === "html"
                       ? "Isolated preview"
                       : "Preview"}
                   </p>
                   <div
-                    className={`h-[min(36vh,360px)] min-h-[320px] overflow-hidden ${newCategory === "Documents" ? "rounded-2xl border border-neutral-200 bg-white p-1" : ""}`}
+                    className={`h-[min(36vh,360px)] min-h-[320px] overflow-hidden ${newCategory === "Documents" ? "rounded-2xl border border-neutral-200/60 bg-white p-1" : ""}`}
                   >
                     <ArtifactContentView
                       category={newCategory}
@@ -2006,14 +2169,14 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
                 <button
                   type="button"
                   onClick={requestCloseEditor}
-                  className="h-10 rounded-xl px-4 text-[13px] font-medium text-neutral-600 transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-300"
+                  className="h-9 rounded-full border border-neutral-200/60 bg-white px-4 text-[13px] font-medium text-neutral-700 transition-all hover:bg-neutral-50 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-300"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSaving || !newTitle.trim() || !newContent.trim()}
-                  className="h-10 rounded-xl bg-neutral-950 px-4 text-[13px] font-medium text-white transition-colors hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-neutral-300 disabled:text-neutral-500"
+                  className="h-9 rounded-full bg-neutral-900 px-5 text-[13px] font-medium text-white shadow-xs transition-all hover:bg-neutral-800 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-neutral-300 disabled:text-neutral-500"
                 >
                   {isSaving ? "Saving…" : editingArtifactId ? "Save changes" : "Save artifact"}
                 </button>
@@ -2037,8 +2200,8 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
           }}
           className="fixed inset-0 z-[70] flex items-center justify-center bg-black/35 p-4 backdrop-blur-[2px]"
         >
-          <div className="w-full max-w-sm rounded-2xl border border-neutral-200 bg-white p-5 shadow-2xl">
-            <h2 id="discard-artifact-title" className="text-base font-semibold text-neutral-900">
+          <div className="w-full max-w-sm rounded-2xl border border-neutral-200/60 bg-white p-5 shadow-2xl">
+            <h2 id="discard-artifact-title" className="text-base font-serif font-semibold tracking-tight text-neutral-900">
               Discard unsaved changes?
             </h2>
             <p className="mt-2 text-sm text-neutral-600">
@@ -2048,7 +2211,7 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
               <button
                 type="button"
                 onClick={() => setIsDiscardConfirmationOpen(false)}
-                className="rounded-xl border border-neutral-200 px-3.5 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50"
+                className="rounded-full border border-neutral-200/60 px-4 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 active:scale-95 transition-all"
               >
                 Keep editing
               </button>
@@ -2060,7 +2223,7 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
                   setIsCreateOpen(false);
                   setEditingArtifactId(null);
                 }}
-                className="rounded-xl bg-neutral-950 px-3.5 py-2 text-sm font-medium text-white hover:bg-neutral-800"
+                className="rounded-full bg-neutral-950 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 active:scale-95 transition-all"
               >
                 Discard changes
               </button>

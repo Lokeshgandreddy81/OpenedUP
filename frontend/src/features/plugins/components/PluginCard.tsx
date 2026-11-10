@@ -17,20 +17,20 @@ export const PluginCard: React.FC<PluginCardProps> = ({
   const [isHovered, setIsHovered] = useState(false);
 
   return (
-    <div className="group rounded-2xl bg-neutral-100/70 hover:bg-neutral-100 transition-colors border-0 p-5 flex flex-col justify-between min-h-[160px]">
+    <div className="group rounded-2xl bg-neutral-100/70 hover:bg-neutral-100 transition-colors border border-neutral-200/60 p-5 flex flex-col justify-between min-h-[160px]">
       <div>
         {/* Top Badges & Title */}
         <div className="flex items-center justify-between gap-2 mb-1.5">
-          <h3 className="text-[13px] font-semibold text-neutral-900 tracking-tight">
+          <h3 className="text-[13px] font-serif font-semibold text-neutral-900 tracking-tight">
             {plugin.name}
           </h3>
           <div className="flex items-center gap-1.5 shrink-0">
             {plugin.featured && (
-              <span className="text-[10px] font-medium text-neutral-700 bg-neutral-200/60 px-2 py-0.5 rounded-full border-0">
+              <span className="text-[10px] font-medium text-neutral-700 bg-neutral-200/60 px-2 py-0.5 rounded-full border border-neutral-200/60">
                 Featured
               </span>
             )}
-            <span className="text-[10px] font-medium text-neutral-600 bg-neutral-200/80 px-2 py-0.5 rounded-full border-0">
+            <span className="text-[10px] font-medium text-neutral-600 bg-neutral-200/80 px-2 py-0.5 rounded-full border border-neutral-200/60">
               {plugin.category}
             </span>
           </div>
@@ -49,7 +49,7 @@ export const PluginCard: React.FC<PluginCardProps> = ({
           onClick={() => onViewDetails(plugin)}
           className="text-[11px] font-medium text-neutral-500 hover:text-neutral-900 transition-colors cursor-pointer border-0"
         >
-          {plugin.permissions.length}{" "}
+          <span className="tabular-nums">{plugin.permissions.length}</span>{" "}
           {plugin.permissions.length === 1 ? "capability" : "capabilities"}
         </button>
 
@@ -58,7 +58,7 @@ export const PluginCard: React.FC<PluginCardProps> = ({
           onMouseEnter={() => setIsHovered(true)}
           onMouseLeave={() => setIsHovered(false)}
           onClick={() => onToggleInstall(plugin)}
-          className={`h-7 px-3.5 rounded-full text-[11px] font-medium transition-colors cursor-pointer border-0 select-none ${
+          className={`h-7 px-3.5 rounded-full text-[11px] font-medium transition-all active:scale-95 cursor-pointer border-0 select-none ${
             isInstalled
               ? isHovered
                 ? "bg-neutral-300 text-neutral-900"

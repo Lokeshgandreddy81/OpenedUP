@@ -21,15 +21,15 @@ export const ExecutionPipelineRenderer: React.FC<ExecutionPipelineRendererProps>
   const activeColor = stageColors[safeStageIndex % stageColors.length];
 
   return (
-    <section className="@container my-5 w-full py-1" aria-label="Execution pipeline">
-      <header className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <h3 className="text-[16px] font-semibold tracking-[-0.02em] text-neutral-900">
+    <section className="@container my-5 w-full rounded-2xl border border-neutral-200/80 bg-white p-5 sm:p-6 shadow-2xs space-y-5" aria-label="Execution pipeline">
+      <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h3 className="text-sm font-semibold tracking-tight text-neutral-900">
           {title || "Execution pipeline"}
         </h3>
-        <span className="text-[13px] font-medium text-neutral-500">{technology}</span>
+        <span className="text-xs font-medium text-neutral-500">{technology}</span>
       </header>
 
-      <nav className="@max-sm:hidden mt-6 overflow-x-auto pb-1" aria-label="Pipeline stages">
+      <nav className="@max-sm:hidden mt-4 overflow-x-auto pb-1" aria-label="Pipeline stages">
         <ol className="chat-visual-column flex min-w-[600px] items-start">
           {stages.map((stage, index) => {
             const isSelected = safeStageIndex === index;
@@ -43,7 +43,7 @@ export const ExecutionPipelineRenderer: React.FC<ExecutionPipelineRendererProps>
                   onClick={() => setSelectedStageIndex(index)}
                   aria-current={isSelected ? "step" : undefined}
                   aria-label={`Stage ${index + 1}: ${stage.title}${stage.subtitle ? `, ${stage.subtitle}` : ""}`}
-                  className="group w-full cursor-pointer rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+                  className="group w-full cursor-pointer rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                 >
                   <span className="flex items-center pr-3">
                     <span
@@ -97,7 +97,7 @@ export const ExecutionPipelineRenderer: React.FC<ExecutionPipelineRendererProps>
                   onClick={() => setSelectedStageIndex(index)}
                   aria-current={isSelected ? "step" : undefined}
                   aria-label={`Stage ${index + 1}: ${stage.title}${stage.subtitle ? `, ${stage.subtitle}` : ""}`}
-                  className="flex w-full items-center gap-3 py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+                  className="flex w-full items-center gap-3 py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                 >
                   <span
                     className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
@@ -133,15 +133,15 @@ export const ExecutionPipelineRenderer: React.FC<ExecutionPipelineRendererProps>
       </nav>
 
       {activeStage && (
-        <div className="mt-7 max-w-3xl" aria-live="polite">
+        <div className="mt-5 w-full rounded-xl border border-neutral-200/80 bg-neutral-50/80 p-4 sm:p-5" aria-live="polite">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <span
-              className="text-[12px] font-semibold uppercase tracking-[0.1em]"
+              className="text-[11px] font-semibold uppercase tracking-[0.1em]"
               style={{ color: activeColor }}
             >
               Stage {safeStageIndex + 1}
             </span>
-            <h4 className="text-[18px] font-semibold tracking-[-0.025em] text-neutral-900">
+            <h4 className="text-[16px] font-semibold tracking-tight text-neutral-900">
               {activeStage.title}
             </h4>
             {activeStage.inputFormat && activeStage.outputFormat && (
@@ -153,34 +153,34 @@ export const ExecutionPipelineRenderer: React.FC<ExecutionPipelineRendererProps>
           </div>
 
           {activeStage.description && (
-            <p className="mt-2 text-[14px] leading-6 text-neutral-700">{activeStage.description}</p>
+            <p className="mt-2 text-[13px] leading-5 text-neutral-700">{activeStage.description}</p>
           )}
 
           {activeStage.internalMechanism && (
-            <div className="mt-4">
-              <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-neutral-500">
+            <div className="mt-3.5 rounded-lg border border-neutral-200/60 bg-white/80 p-3">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-neutral-500">
                 How it works
               </p>
-              <p className="mt-1 text-[14px] leading-6 text-neutral-700">
+              <p className="mt-1 text-[13px] leading-5 text-neutral-700">
                 {activeStage.internalMechanism}
               </p>
             </div>
           )}
 
           {activeStage.runtimeRealityNote && (
-            <p className="mt-4 text-[13px] leading-6 text-amber-800">
-              <span className="mr-2 font-semibold text-amber-700">Runtime note</span>
+            <div className="mt-3 rounded-lg border border-amber-200/80 bg-amber-50/50 p-3 text-[13px] leading-5 text-amber-900">
+              <span className="mr-1.5 font-semibold text-amber-800">Runtime note:</span>
               {activeStage.runtimeRealityNote}
-            </p>
+            </div>
           )}
         </div>
       )}
 
       {criticalInsight && (
-        <p className="mt-5 max-w-3xl text-[13px] leading-6 text-neutral-600">
-          <span className="font-semibold text-neutral-800">Key insight </span>
+        <div className="rounded-xl border border-neutral-200/80 bg-neutral-50/60 p-3.5 text-[13px] leading-5 text-neutral-600">
+          <span className="font-semibold text-neutral-800">Key insight: </span>
           {criticalInsight}
-        </p>
+        </div>
       )}
     </section>
   );

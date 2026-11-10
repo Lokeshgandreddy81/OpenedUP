@@ -285,7 +285,7 @@ export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> =
                 type="button"
                 aria-pressed={isSelected}
                 onClick={() => setSelectedStateId(state.id)}
-                className="flex w-full items-start gap-3 py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2"
+                className="flex w-full items-start gap-3 py-0.5 text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2"
               >
                 <span
                   className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
@@ -295,12 +295,12 @@ export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> =
                 </span>
                 <span className="min-w-0 flex-1">
                   <span
-                    className={`block text-sm leading-5 ${isSelected ? "font-semibold" : "font-medium text-slate-700"}`}
+                    className={`block text-sm leading-5 ${isSelected ? "font-semibold" : "font-medium text-neutral-700"}`}
                     style={isSelected ? { color } : undefined}
                   >
                     {state.name}
                   </span>
-                  <span className="block text-xs leading-5 text-slate-500">{state.shortDesc}</span>
+                  <span className="block text-xs leading-5 text-neutral-500">{state.shortDesc}</span>
                 </span>
               </button>
               {outgoing.length > 0 && (
@@ -310,7 +310,7 @@ export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> =
                     return (
                       <li
                         key={`${transition.to}-${transitionIndex}`}
-                        className="flex flex-wrap items-baseline gap-x-1.5 text-xs leading-5 text-slate-600"
+                        className="flex flex-wrap items-baseline gap-x-1.5 text-xs leading-5 text-neutral-600"
                       >
                         <span
                           aria-hidden="true"
@@ -319,7 +319,7 @@ export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> =
                         >
                           →
                         </span>
-                        <span className="font-semibold text-slate-700">
+                        <span className="font-semibold text-neutral-700">
                           {targetState?.name ?? transition.to}
                         </span>
                         {transition.event && <span>{transition.event}</span>}
@@ -354,7 +354,7 @@ export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> =
           {(activeState.pcbContext || activeState.activeHardware) && (
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               {activeState.pcbContext && (
-                <div className="rounded-xl border border-neutral-200/80 bg-neutral-50/80 p-3.5 sm:p-4">
+                <div className="rounded-2xl border border-neutral-200/80 bg-neutral-50/80 p-3.5 sm:p-4 shadow-2xs">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-neutral-500">
                     PCB context
                   </p>
@@ -364,7 +364,7 @@ export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> =
                 </div>
               )}
               {activeState.activeHardware && (
-                <div className="rounded-xl border border-neutral-200/80 bg-neutral-50/80 p-3.5 sm:p-4">
+                <div className="rounded-2xl border border-neutral-200/80 bg-neutral-50/80 p-3.5 sm:p-4 shadow-2xs">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-neutral-500">
                     Active subsystem
                   </p>

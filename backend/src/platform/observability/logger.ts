@@ -21,6 +21,13 @@ const SECRET_PATTERNS = [
   /\bxai-[a-zA-Z0-9_-]{16,}\b/g,
   /\bgsk_[a-zA-Z0-9_-]{20,}\b/g,
   /\bpplx-[a-zA-Z0-9_-]{20,}\b/g,
+  /\b(?:ghp_[0-9a-zA-Z]{36}|github_pat_[0-9a-zA-Z_]{82})\b/g,
+  /\b(?:A3T[A-Z0-9]|AKIA|AGPA|AIDA|AROA|AIPA|ANPA|ANVA|ASIA)[A-Z0-9]{16}\b/g,
+  /\bxox[baprs]-[0-9a-zA-Z-]{10,}\b/g,
+  /\bghp_[a-zA-Z0-9]{30,}\b/g,
+  /\bgithub_pat_[a-zA-Z0-9_]{80,}\b/g,
+  /\bAKIA[0-9A-Z]{16}\b/g,
+  /\bxox[baprs]-[a-zA-Z0-9-]{20,}\b/g,
   /(?:x-provider-key|x-api-key|x-goog-api-key):\s*[^\s,]+/gi,
   /"(?:x-provider-key|x-api-key|x-goog-api-key|apiKey|api_key|injectedApiKey|token|secret|password|authorization)"\s*:\s*"[^"]+"/gi,
   /(?:apiKey|api_key|injectedApiKey|token|secret|password|key)=([^&\s]+)/gi,
@@ -66,7 +73,9 @@ export function redactSecretsObject<T>(obj: T): T {
   const result: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(obj)) {
     const lowerKey = key.toLowerCase();
-    if (
+    if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+      result[key] = redactSecretsObject(value);
+    } else if (
       lowerKey.includes("key") ||
       lowerKey.includes("secret") ||
       lowerKey.includes("token") ||

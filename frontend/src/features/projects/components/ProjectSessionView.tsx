@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
-import { ChevronDown, Trash2 } from "lucide-react";
+import { ChevronDown, Trash2, Files, FileText, X } from "lucide-react";
 import { getModelMeta } from "@charan-interiors/contracts";
 import {
   getKeyForModel,
@@ -25,6 +25,12 @@ import {
   type ChatAttachmentFile,
 } from "../../../app/files/chatAttachments";
 import type { ProjectItem, ProjectSession, ProjectSessionMessage } from "./projectTypes";
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 export interface ProjectSessionViewProps {
   project: ProjectItem;
@@ -58,6 +64,7 @@ export const ProjectSessionView: React.FC<ProjectSessionViewProps> = ({
   onStopInitialGeneration,
 }) => {
   const [isHeaderMenuOpen, setIsHeaderMenuOpen] = useState(false);
+  const [isKnowledgeDrawerOpen, setIsKnowledgeDrawerOpen] = useState(false);
   const [selectedModelId, setSelectedModelId] = useState<AiModelId>(
     (session.modelId as AiModelId | undefined) || "openrouter-nemotron-3.5-lightning-free"
   );
@@ -342,36 +349,47 @@ export const ProjectSessionView: React.FC<ProjectSessionViewProps> = ({
     );
   };
 
+  useEffect(() => {
+    if (!isKnowledgeDrawerOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsKnowledgeDrawerOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isKnowledgeDrawerOpen]);
+
   return (
     <div className="flex-1 w-full h-full bg-white flex flex-col font-sans select-none overflow-hidden animate-in fade-in duration-150">
       {/* Session navigation */}
-      <header className="w-full shrink-0 bg-white">
-        <div className="flex h-14 w-full items-center justify-start gap-4 px-4 sm:px-5">
+      <header className="w-full shrink-0 bg-white border-b border-neutral-200/60">
+        <div className="flex h-14 w-full items-center justify-between gap-4 px-4 sm:px-6">
           {/* Left: Breadcrumbs */}
           <div className="flex items-center gap-2 text-[14px] min-w-0">
             <button
               type="button"
               onClick={onBackToWorkspace}
-              className="text-neutral-500 hover:text-neutral-950 font-normal transition-colors cursor-pointer shrink-0"
+              className="text-neutral-500 hover:text-neutral-950 font-normal transition-colors cursor-pointer shrink-0 rounded-full px-2 py-0.5 hover:bg-neutral-100"
             >
               {project.name}
             </button>
-            <span className="text-neutral-400 font-light">/</span>
+            <span className="text-neutral-300 font-light">/</span>
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setIsHeaderMenuOpen((v) => !v)}
-                className="flex items-center gap-1 text-neutral-900 font-medium hover:text-neutral-700 transition-colors cursor-pointer max-w-[min(42vw,520px)]"
+                className="flex items-center gap-1.5 text-neutral-900 font-medium hover:text-neutral-700 transition-colors cursor-pointer max-w-[min(42vw,520px)] rounded-full px-2 py-0.5 hover:bg-neutral-100"
               >
                 <span className="truncate">{session.title || "New session"}</span>
-                <ChevronDown size={14} className="text-neutral-500 mt-0.5" />
+                <ChevronDown size={14} className="text-neutral-400 mt-0.5" />
               </button>
 
               {/* Session dropdown options */}
               {isHeaderMenuOpen && (
                 <div
                   onClick={(e) => e.stopPropagation()}
-                  className="absolute left-0 top-full mt-2 w-44 bg-white rounded-xl shadow-lg border border-neutral-200/90 py-1.5 z-40 text-xs animate-in fade-in duration-100"
+                  className="absolute left-0 top-full mt-2 w-48 bg-white rounded-2xl shadow-xl border border-neutral-200/70 py-1.5 z-40 text-xs animate-in fade-in duration-100"
                 >
                   <button
                     type="button"
@@ -379,7 +397,7 @@ export const ProjectSessionView: React.FC<ProjectSessionViewProps> = ({
                       setIsHeaderMenuOpen(false);
                       onDeleteSession(session.id);
                     }}
-                    className="w-full text-left px-3 py-1.5 text-rose-600 hover:bg-rose-50 flex items-center gap-2 cursor-pointer"
+                    className="w-full text-left px-3.5 py-2 text-rose-600 hover:bg-rose-50 flex items-center gap-2.5 cursor-pointer font-medium transition-colors"
                   >
                     <Trash2 size={13} />
                     <span>Delete session</span>
@@ -388,6 +406,32 @@ export const ProjectSessionView: React.FC<ProjectSessionViewProps> = ({
               )}
             </div>
           </div>
+
+          {/* Right: Project Knowledge Drawer Toggle (Claude Projects Standard) */}
+          <button
+            type="button"
+            onClick={() => setIsKnowledgeDrawerOpen((v) => !v)}
+            aria-expanded={isKnowledgeDrawerOpen}
+            className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer border shadow-2xs ${
+              isKnowledgeDrawerOpen
+                ? "bg-neutral-900 text-white border-neutral-900"
+                : "bg-white text-neutral-700 border-neutral-200/70 hover:bg-neutral-50 hover:text-neutral-950"
+            }`}
+          >
+            <Files size={13} className={isKnowledgeDrawerOpen ? "text-white" : "text-neutral-500"} />
+            <span>Project knowledge</span>
+            {project.files && project.files.length > 0 && (
+              <span
+                className={`rounded-full px-1.5 py-0.2 text-[10.5px] font-semibold tabular-nums ${
+                  isKnowledgeDrawerOpen
+                    ? "bg-neutral-800 text-neutral-200"
+                    : "bg-neutral-100 text-neutral-600"
+                }`}
+              >
+                {project.files.length}
+              </span>
+            )}
+          </button>
         </div>
       </header>
 
@@ -461,6 +505,85 @@ export const ProjectSessionView: React.FC<ProjectSessionViewProps> = ({
           />
         </footer>
       </main>
+
+      {/* Slide-over Project Knowledge Drawer (Claude Projects Standard) */}
+      {isKnowledgeDrawerOpen && (
+        <div
+          role="complementary"
+          aria-label="Project knowledge context"
+          className="fixed inset-y-0 right-0 z-50 w-full sm:w-96 bg-white border-l border-neutral-200/70 shadow-2xl flex flex-col animate-in slide-in-from-right duration-200"
+        >
+          {/* Drawer Header */}
+          <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200/60">
+            <div>
+              <h2 className="text-[17px] font-serif text-neutral-900 tracking-tight font-normal">
+                Project knowledge
+              </h2>
+              <p className="text-[11.5px] text-neutral-500">
+                Active in this session
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsKnowledgeDrawerOpen(false)}
+              aria-label="Close project knowledge"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-neutral-400 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer"
+            >
+              <X size={16} />
+            </button>
+          </div>
+
+          {/* Drawer Body */}
+          <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-6">
+            {/* Custom Instructions */}
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-2 text-neutral-900 font-medium text-xs uppercase tracking-wider">
+                <FileText size={14} className="text-neutral-500" />
+                <span>Custom instructions</span>
+              </div>
+              {project.customInstructions ? (
+                <div className="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200/60 text-[13px] text-neutral-700 leading-relaxed whitespace-pre-wrap">
+                  {project.customInstructions}
+                </div>
+              ) : (
+                <p className="text-xs text-neutral-400 italic">No instructions set for this project.</p>
+              )}
+            </div>
+
+            {/* Knowledge Files */}
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between text-neutral-900 font-medium text-xs uppercase tracking-wider">
+                <div className="flex items-center gap-2">
+                  <Files size={14} className="text-neutral-500" />
+                  <span>Files ({project.files?.length || 0})</span>
+                </div>
+              </div>
+              {project.files && project.files.length > 0 ? (
+                <div className="flex flex-col gap-2">
+                  {project.files.map((file) => (
+                    <div
+                      key={file.id}
+                      className="flex items-center justify-between p-3 rounded-xl bg-neutral-50 border border-neutral-200/60 text-xs text-neutral-800"
+                    >
+                      <div className="flex items-center gap-2 min-w-0 pr-2">
+                        <FileText size={14} className="text-neutral-400 shrink-0" />
+                        <span className="truncate font-medium">{file.name}</span>
+                      </div>
+                      {file.size ? (
+                        <span className="text-neutral-400 text-[11px] shrink-0 tabular-nums">
+                          {formatFileSize(file.size)}
+                        </span>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-neutral-400 italic">No files uploaded to this project.</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

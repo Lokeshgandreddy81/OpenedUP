@@ -71,7 +71,7 @@ export function ChatClarificationPanel({
   return (
     <section
       aria-label="Clarify your request"
-      className="pointer-events-auto mx-auto flex max-h-[min(56dvh,34rem)] w-full max-w-[44rem] flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-[0_12px_40px_rgba(15,23,42,0.12)]"
+      className="pointer-events-auto mx-auto flex max-h-[min(56dvh,34rem)] w-full max-w-[44rem] flex-col overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-[0_12px_40px_rgba(15,23,42,0.10)]"
     >
       <header className="flex shrink-0 items-center gap-3 px-5 pt-4">
         <div className="min-w-0 flex-1 text-sm font-medium text-neutral-600">
@@ -84,7 +84,7 @@ export function ChatClarificationPanel({
           {request.questions.map((item, index) => (
             <span
               key={item.id}
-              className={`h-[3px] w-5 rounded-full ${index < questionIndex ? "bg-[#0047ff]" : index === questionIndex ? "bg-neutral-800" : "bg-neutral-200"}`}
+              className={`h-[3px] w-5 rounded-full ${index <= questionIndex ? "bg-neutral-900" : "bg-neutral-200"}`}
             />
           ))}
         </div>
@@ -92,7 +92,7 @@ export function ChatClarificationPanel({
           type="button"
           onClick={onDismiss}
           aria-label="Dismiss clarifying questions"
-          className="grid size-8 shrink-0 place-items-center rounded-full text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047ff]/40"
+          className="grid size-8 shrink-0 place-items-center rounded-full text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
         >
           <X size={16} />
         </button>
@@ -111,10 +111,10 @@ export function ChatClarificationPanel({
                 type="button"
                 onClick={() => chooseOption(option.id)}
                 aria-pressed={selected}
-                className={`flex min-h-11 w-full items-start gap-3 rounded-xl px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047ff]/40 ${selected ? "bg-[#eff4ff] text-neutral-950" : "text-neutral-800 hover:bg-neutral-50"}`}
+                className={`flex min-h-11 w-full items-start gap-3 rounded-xl px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${selected ? "bg-neutral-100 text-neutral-950 font-medium" : "text-neutral-800 hover:bg-neutral-50"}`}
               >
                 <span
-                  className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border text-xs font-semibold tabular-nums ${selected ? "border-[#0047ff] bg-[#0047ff] text-white" : "border-neutral-200 bg-neutral-50 text-neutral-500"}`}
+                  className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border text-xs font-semibold tabular-nums ${selected ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-200 bg-neutral-50 text-neutral-500"}`}
                 >
                   {selected ? <Check size={13} strokeWidth={2.5} /> : index + 1}
                 </span>
@@ -148,7 +148,7 @@ export function ChatClarificationPanel({
             }
             rows={2}
             placeholder="Type your answer…"
-            className="mt-2 w-full resize-y rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm leading-5 text-neutral-900 outline-none placeholder:text-neutral-400 focus:border-[#0047ff]/50 focus:ring-2 focus:ring-[#0047ff]/10"
+            className="mt-2 w-full resize-y rounded-xl border border-neutral-200/80 bg-neutral-50 px-3 py-2.5 text-sm leading-5 text-neutral-900 outline-none placeholder:text-neutral-400 focus:border-neutral-400 focus:ring-2 focus:ring-neutral-200"
           />
         )}
       </div>
@@ -157,7 +157,7 @@ export function ChatClarificationPanel({
         <button
           type="button"
           onClick={onDismiss}
-          className="rounded-lg px-2 py-2 text-sm font-medium text-neutral-500 transition hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-300"
+          className="rounded-full px-3 py-1.5 text-sm font-medium text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
         >
           Dismiss
         </button>
@@ -166,7 +166,7 @@ export function ChatClarificationPanel({
             <button
               type="button"
               onClick={() => setQuestionIndex((index) => Math.max(0, index - 1))}
-              className="inline-flex h-9 items-center gap-1 rounded-lg px-3 text-sm font-medium text-neutral-700 transition hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-300"
+              className="inline-flex h-9 items-center gap-1 rounded-full px-3 text-sm font-medium text-neutral-700 transition hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
             >
               <ChevronLeft size={15} /> Back
             </button>
@@ -175,7 +175,7 @@ export function ChatClarificationPanel({
             type="button"
             onClick={continueFlow}
             disabled={!canContinue}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-neutral-900 px-3.5 text-sm font-semibold text-white transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-neutral-900 px-4 text-sm font-semibold text-white transition hover:bg-black disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 shadow-2xs"
           >
             {questionIndex === request.questions.length - 1 ? "Submit" : "Next"}
             {questionIndex < request.questions.length - 1 && <ChevronRight size={15} />}

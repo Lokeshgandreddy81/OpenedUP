@@ -39,7 +39,7 @@ export const DEFAULT_TASK_TEMPLATES: TaskTemplate[] = [
     description: "Send me a daily roundup of news on topics I care about.",
     icon: "☀️",
     suggestedFrequency: "daily",
-    suggestedTime: "08:00 AM",
+    suggestedTime: "8:00 AM",
   },
   {
     id: "email-monitor",
@@ -47,7 +47,7 @@ export const DEFAULT_TASK_TEMPLATES: TaskTemplate[] = [
     description: "Scan my emails and let me know anything that needs my attention",
     icon: "✉️",
     suggestedFrequency: "weekdays",
-    suggestedTime: "09:00 AM",
+    suggestedTime: "9:00 AM",
   },
   {
     id: "weekend-reads",
@@ -55,7 +55,7 @@ export const DEFAULT_TASK_TEMPLATES: TaskTemplate[] = [
     description: "Send me a great article to read every Saturday.",
     icon: "📖",
     suggestedFrequency: "weekly",
-    suggestedTime: "09:00 AM",
+    suggestedTime: "9:00 AM",
     suggestedDay: "Saturday",
   },
   {
@@ -72,7 +72,7 @@ export const DEFAULT_TASK_TEMPLATES: TaskTemplate[] = [
     description: "Check weekly for new concerts that match my taste.",
     icon: "🎵",
     suggestedFrequency: "weekly",
-    suggestedTime: "04:00 PM",
+    suggestedTime: "4:00 PM",
     suggestedDay: "Friday",
   },
   {
@@ -81,7 +81,7 @@ export const DEFAULT_TASK_TEMPLATES: TaskTemplate[] = [
     description: "Send me local weekend ideas every Thursday.",
     icon: "🎉",
     suggestedFrequency: "weekly",
-    suggestedTime: "05:00 PM",
+    suggestedTime: "5:00 PM",
     suggestedDay: "Thursday",
   },
 ];

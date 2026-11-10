@@ -1749,7 +1749,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           onClick={() => setIsSidebarOpen(true)}
           title="Open sidebar"
           aria-label="Open sidebar"
-          className="fixed top-2.5 left-3 sm:left-[64px] z-30 w-8 h-8 rounded-md flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0 bg-transparent shadow-none outline-none"
+          className="fixed top-2.5 left-3 sm:left-[64px] z-30 w-8 h-8 rounded-full flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0 bg-transparent shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
         >
           <PanelLeft size={16} strokeWidth={1.75} />
         </button>
@@ -1770,7 +1770,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                   onClick={() => setIsSidebarOpen(true)}
                   title="Open sidebar"
                   aria-label="Open sidebar"
-                  className="w-8 h-8 rounded-md flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0 shrink-0"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                 >
                   <PanelLeft size={16} strokeWidth={1.75} />
                 </button>
@@ -2037,7 +2037,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                   {artifactActionError && (
                     <p
                       role="alert"
-                      className="mx-auto mb-3 w-[min(800px,calc(100%-2.5rem))] rounded-xl border-0 bg-neutral-100 px-4 py-3 text-xs font-medium text-neutral-900"
+                      className="mx-auto mb-3 w-[min(800px,calc(100%-2.5rem))] rounded-2xl border border-neutral-200/80 bg-neutral-50 px-4 py-3 text-xs font-medium text-neutral-900 shadow-2xs"
                     >
                       {artifactActionError}
                     </p>
@@ -2045,7 +2045,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                   {retryActionError && (
                     <p
                       role="alert"
-                      className="mx-auto mb-3 w-[min(800px,calc(100%-2.5rem))] rounded-xl border-0 bg-neutral-100 px-4 py-3 text-xs font-medium text-neutral-900"
+                      className="mx-auto mb-3 w-[min(800px,calc(100%-2.5rem))] rounded-2xl border border-neutral-200/80 bg-neutral-50 px-4 py-3 text-xs font-medium text-neutral-900 shadow-2xs"
                     >
                       {retryActionError}
                     </p>
@@ -2053,7 +2053,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                   {saveMessageWarning && (
                     <p
                       role="alert"
-                      className="mx-auto mb-3 w-[min(800px,calc(100%-2.5rem))] rounded-xl border-0 bg-neutral-100 px-4 py-3 text-xs font-medium text-neutral-900"
+                      className="mx-auto mb-3 w-[min(800px,calc(100%-2.5rem))] rounded-2xl border border-neutral-200/80 bg-neutral-50 px-4 py-3 text-xs font-medium text-neutral-900 shadow-2xs"
                     >
                       {saveMessageWarning}
                     </p>

@@ -213,14 +213,14 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({
               </a>
             ))}
           </nav>
-          <div className="mt-5 flex flex-col gap-2 pt-5 border-t border-slate-200">
+          <div className="mt-5 flex flex-col gap-2 pt-5 border-t border-neutral-200/80">
             <button
               type="button"
               onClick={() => {
                 setMobileMenuOpen(false);
                 navigate("/sign-in");
               }}
-              className="flex h-10 w-full items-center justify-center rounded-full border border-slate-200 text-[13px] font-medium text-slate-800"
+              className="flex h-10 w-full items-center justify-center rounded-full border border-neutral-200/80 text-[13px] font-medium text-neutral-800 transition-colors hover:bg-neutral-50"
             >
               Sign in
             </button>
@@ -230,7 +230,7 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({
                 setMobileMenuOpen(false);
                 handleStart();
               }}
-              className="flex h-10 w-full items-center justify-center rounded-full bg-black text-[13px] font-medium text-white shadow"
+              className="flex h-10 w-full items-center justify-center rounded-full bg-neutral-900 hover:bg-black text-[13px] font-medium text-white shadow-2xs transition-colors"
             >
               Get Started
             </button>

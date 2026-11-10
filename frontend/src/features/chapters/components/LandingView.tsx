@@ -169,8 +169,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
           <div className="mx-auto max-w-[1200px]">
             <div className="text-center">
               <h2
-                className="text-[38px] sm:text-[46px] md:text-[52px] font-semibold text-black tracking-[-0.035em] leading-tight"
-                style={{ fontWeight: 600 }}
+                className="font-serif text-[38px] sm:text-[46px] md:text-[52px] font-medium text-black tracking-[-0.035em] leading-tight"
               >
                 Get started
               </h2>
@@ -179,9 +178,9 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
               </p>
             </div>
             <div className="mt-12 sm:mt-14 mx-auto grid max-w-[890px] grid-cols-1 md:grid-cols-2 gap-6 sm:gap-7 items-stretch">
-              <div className="relative flex h-full flex-col justify-between rounded-none border border-neutral-200/90 bg-white p-7 sm:p-8 shadow-[0_4px_24px_rgba(0,0,0,0.03),0_1px_3px_rgba(0,0,0,0.02)]">
+              <div className="relative flex h-full flex-col justify-between rounded-2xl border border-neutral-200/60 bg-white p-7 sm:p-8 shadow-[0_4px_24px_rgba(0,0,0,0.03),0_1px_3px_rgba(0,0,0,0.02)]">
                 <div>
-                  <h3 className="text-[21px] sm:text-[23px] font-semibold tracking-[-0.02em] text-neutral-950">
+                  <h3 className="font-serif text-[21px] sm:text-[23px] font-medium tracking-[-0.02em] text-neutral-950">
                     Closed Source
                   </h3>
                   <p className="mt-2.5 text-[13.5px] text-neutral-600 leading-[1.6]">
@@ -190,9 +189,9 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
                   </p>
                 </div>
 
-                <div className="mt-10 pt-6 border-t border-neutral-100 flex flex-col">
+                <div className="mt-10 pt-6 border-t border-neutral-200/60 flex flex-col">
                   <div className="flex items-baseline gap-2">
-                    <span className="text-[30px] sm:text-[34px] font-semibold tracking-[-0.03em] text-neutral-950">
+                    <span className="text-[30px] sm:text-[34px] font-semibold tracking-[-0.03em] text-neutral-950 tabular-nums">
                       BYOK
                     </span>
                     <span className="text-[13px] text-neutral-500 font-normal">/ Cloud API</span>
@@ -206,9 +205,9 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
                   </div>
                 </div>
               </div>
-              <div className="relative flex h-full flex-col justify-between rounded-none border border-neutral-200/90 bg-white p-7 sm:p-8 shadow-[0_4px_24px_rgba(0,0,0,0.03),0_1px_3px_rgba(0,0,0,0.02)]">
+              <div className="relative flex h-full flex-col justify-between rounded-2xl border border-neutral-200/60 bg-white p-7 sm:p-8 shadow-[0_4px_24px_rgba(0,0,0,0.03),0_1px_3px_rgba(0,0,0,0.02)]">
                 <div>
-                  <h3 className="text-[21px] sm:text-[23px] font-semibold tracking-[-0.02em] text-neutral-950">
+                  <h3 className="font-serif text-[21px] sm:text-[23px] font-medium tracking-[-0.02em] text-neutral-950">
                     Open Weight
                   </h3>
                   <p className="mt-2.5 text-[13.5px] text-neutral-600 leading-[1.6]">
@@ -217,9 +216,9 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
                   </p>
                 </div>
 
-                <div className="mt-10 pt-6 border-t border-neutral-100 flex flex-col">
+                <div className="mt-10 pt-6 border-t border-neutral-200/60 flex flex-col">
                   <div className="flex items-baseline gap-2">
-                    <span className="text-[30px] sm:text-[34px] font-semibold tracking-[-0.03em] text-neutral-950">
+                    <span className="text-[30px] sm:text-[34px] font-semibold tracking-[-0.03em] text-neutral-950 tabular-nums">
                       OpenRouter
                     </span>
                     <span className="text-[13px] text-neutral-500 font-normal">/ BYOK Key</span>

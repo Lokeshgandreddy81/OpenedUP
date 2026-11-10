@@ -22,6 +22,7 @@ const CODE_LANGUAGES: { value: string; label: string; icon?: SimpleIcon }[] = [
   { value: "tsx", label: "TSX", icon: siTypescript },
   { value: "python", label: "Python", icon: siPython },
   { value: "html", label: "HTML", icon: siHtml5 },
+  { value: "svg", label: "SVG" },
   { value: "css", label: "CSS", icon: siCss },
   { value: "json", label: "JSON", icon: siJson },
   { value: "yaml", label: "YAML", icon: siYaml },
@@ -122,14 +123,14 @@ export const ArtifactCodeEditor: React.FC<ArtifactCodeEditorProps> = ({
   return (
     <section
       aria-label="Code editor"
-      className="flex h-[min(36vh,360px)] min-h-[320px] flex-col overflow-visible rounded-2xl border border-[#e7e5df] bg-white text-[#4b463f] shadow-sm"
+      className="flex h-[min(36vh,360px)] min-h-[320px] flex-col overflow-visible rounded-2xl border border-neutral-200/60 bg-white text-neutral-800 shadow-xs"
     >
-      <header className="flex min-h-12 items-center justify-between gap-3 rounded-t-[15px] border-b border-[#e8e6e1] bg-[#f8f7f4] px-4">
+      <header className="flex min-h-12 items-center justify-between gap-3 rounded-t-[15px] border-b border-neutral-200/60 bg-neutral-50/60 px-4">
         <div className="flex min-w-0 items-center gap-2.5">
           <LanguageMark language={language} compact />
-          <span className="truncate font-mono text-xs text-[#4b463f]">{fileName}</span>
+          <span className="truncate font-mono text-xs text-neutral-800">{fileName}</span>
         </div>
-        <div className="flex shrink-0 items-center gap-3 text-[11px] text-[#756f66]">
+        <div className="flex shrink-0 items-center gap-3 text-[11px] text-neutral-500">
           <div className="relative" ref={languagePickerRef}>
             <button
               ref={languageTriggerRef}
@@ -150,14 +151,14 @@ export const ArtifactCodeEditor: React.FC<ArtifactCodeEditorProps> = ({
                   openLanguageMenu();
                 }
               }}
-              className="inline-flex h-8 max-w-40 items-center gap-2 rounded-lg border border-[#e5e2dc] bg-white px-2.5 text-xs font-medium text-[#4b463f] outline-none transition-colors hover:bg-[#faf9f6] focus-visible:ring-2 focus-visible:ring-[#d6d3cc]"
+              className="inline-flex h-7 max-w-40 items-center gap-2 rounded-full border border-neutral-200/60 bg-white px-2.5 text-xs font-medium text-neutral-800 outline-none transition-colors hover:bg-neutral-50 focus-visible:ring-2 focus-visible:ring-neutral-400"
             >
               <LanguageMark language={language} />
               <span className="truncate">{activeLanguage.label}</span>
               <svg
                 aria-hidden="true"
                 viewBox="0 0 16 16"
-                className="h-4 w-4 shrink-0 text-[#756f66]"
+                className="h-3.5 w-3.5 shrink-0 text-neutral-400"
                 fill="none"
                 stroke="currentColor"
                 strokeLinecap="round"
@@ -171,7 +172,7 @@ export const ArtifactCodeEditor: React.FC<ArtifactCodeEditorProps> = ({
               <div
                 role="listbox"
                 aria-label="Code language"
-                className="artifact-language-menu absolute right-0 top-full z-50 mt-2 max-h-[min(420px,calc(100vh-4rem))] w-56 overscroll-contain overflow-y-auto rounded-xl border border-[#e7e5df] bg-white p-1 shadow-[0_14px_36px_rgba(48,40,30,0.14)] max-[480px]:max-h-[208px]"
+                className="artifact-language-menu absolute right-0 top-full z-50 mt-2 max-h-[min(420px,calc(100vh-4rem))] w-56 overscroll-contain overflow-y-auto rounded-2xl border border-neutral-200/60 bg-white p-1.5 shadow-[0_14px_36px_rgba(0,0,0,0.08)] max-[480px]:max-h-[208px]"
               >
                 {CODE_LANGUAGES.map((option, index) => {
                   const selected = option.value === language;
@@ -210,11 +211,11 @@ export const ArtifactCodeEditor: React.FC<ArtifactCodeEditorProps> = ({
                           languageTriggerRef.current?.focus();
                         }
                       }}
-                      className={`flex h-7 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-xs transition-colors ${selected ? "bg-[#f3f1ec] font-medium text-[#4b463f]" : "text-[#686158] hover:bg-[#f8f7f4] hover:text-[#332f29]"}`}
+                      className={`flex h-8 w-full items-center gap-2.5 rounded-xl px-2.5 text-left text-xs transition-colors ${selected ? "bg-neutral-100 font-medium text-neutral-900" : "text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900"}`}
                     >
                       <LanguageMark language={option.value} />
                       <span className="flex-1">{option.label}</span>
-                      {selected && <Check size={14} className="text-[#756f66]" />}
+                      {selected && <Check size={14} className="text-neutral-900" />}
                     </button>
                   );
                 })}
@@ -231,7 +232,7 @@ export const ArtifactCodeEditor: React.FC<ArtifactCodeEditorProps> = ({
         <div
           ref={gutterRef}
           aria-hidden="true"
-          className="w-12 shrink-0 overflow-hidden border-r border-[#eceae5] pr-3 text-right text-[#aaa49a] select-none"
+          className="w-12 shrink-0 overflow-hidden border-r border-neutral-200/60 pr-3 text-right text-neutral-400 select-none tabular-nums"
         >
           {Array.from({ length: lineCount }, (_, index) => (
             <div key={index} className="h-6">
@@ -265,10 +266,10 @@ export const ArtifactCodeEditor: React.FC<ArtifactCodeEditorProps> = ({
             });
           }}
           placeholder="Start writing code…"
-          className="min-w-0 flex-1 resize-none overflow-auto border-0 bg-transparent px-3 pr-4 text-[#39352f] caret-[#756344] outline-none placeholder:text-[#aaa49a] selection:bg-[#e8e3d9] focus:ring-0"
+          className="min-w-0 flex-1 resize-none overflow-auto border-0 bg-transparent px-3 pr-4 text-neutral-900 caret-neutral-900 outline-none placeholder:text-neutral-400 selection:bg-neutral-200/70 focus:ring-0"
         />
       </div>
-      <footer className="flex h-8 shrink-0 items-center justify-between rounded-b-[15px] border-t border-[#e8e6e1] bg-[#f8f7f4] px-4 text-[10px] text-[#756f66]">
+      <footer className="flex h-8 shrink-0 items-center justify-between rounded-b-[15px] border-t border-neutral-200/60 bg-neutral-50/60 px-4 text-[10px] text-neutral-500">
         <span>Tab inserts 2 spaces</span>
         <span className="tabular-nums">{content.length.toLocaleString()} / 200,000</span>
       </footer>

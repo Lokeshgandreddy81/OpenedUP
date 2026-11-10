@@ -118,7 +118,7 @@ export const PdfCanvasPages: React.FC<PdfCanvasPagesProps> = ({
   return (
     <div
       ref={scrollRef}
-      className={`${className} ${zoom > 1 ? "chapter-page-zoom overflow-x-auto items-start" : ""}`}
+      className={`${className} ${zoom > 1 ? "chapter-page-zoom overflow-x-auto items-start" : "overflow-x-hidden"} max-w-full`}
       style={style}
     >
       {doc ? (
@@ -135,7 +135,7 @@ export const PdfCanvasPages: React.FC<PdfCanvasPagesProps> = ({
         ))
       ) : (
         <div
-          className="shrink-0"
+          className="shrink-0 rounded-xl border border-neutral-200/60 bg-white"
           style={{ width: `${zoom * 100}%`, aspectRatio: String(placeholderAspect) }}
         />
       )}
@@ -264,11 +264,17 @@ const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
     <div
       ref={wrapRef}
       data-original-page={originalPageNumber}
-      className={`relative shrink-0 rounded-xl overflow-hidden bg-transparent${separated ? " mt-4 border-t border-transparent" : ""}`}
+      className={`group relative shrink-0 rounded-xl overflow-hidden bg-white border border-neutral-200/60 shadow-[0_2px_12px_rgba(0,0,0,0.03)]${separated ? " mt-6" : ""}`}
       style={{ width: `${zoom * 100}%`, aspectRatio: String(aspect) }}
     >
       <canvas ref={canvasRef} className="block w-full h-full rounded-xl" />
       <div ref={textLayerRef} className="pdf-text-layer absolute inset-0 select-text" />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-full bg-neutral-900/65 backdrop-blur-xs text-white text-[10px] font-mono tabular-nums opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+      >
+        p. {originalPageNumber}
+      </div>
     </div>
   );
 };

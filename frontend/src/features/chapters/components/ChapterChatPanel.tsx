@@ -629,10 +629,10 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
                 key={citation.id}
                 type="button"
                 onClick={() => onOpenCitation(citation.pageNumber)}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-neutral-100 hover:bg-neutral-200 text-neutral-700 hover:text-neutral-900 text-[11px] font-medium transition-colors cursor-pointer border-0"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-neutral-100 hover:bg-neutral-200 text-neutral-700 hover:text-neutral-900 text-[11px] font-medium transition-colors cursor-pointer border border-neutral-200/60"
                 aria-label={`Go to page ${citation.pageNumber}`}
               >
-                <span>Page {citation.pageNumber}</span>
+                <span className="tabular-nums">Page {citation.pageNumber}</span>
                 <ArrowRight size={11} aria-hidden="true" />
               </button>
             ))}
@@ -654,7 +654,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
                 key={label}
                 type="button"
                 onClick={() => void sendQuestion(prompt, selectedModel)}
-                className="rounded-full border-0 bg-neutral-100 hover:bg-neutral-200 px-3 py-1.5 text-[11px] font-medium text-neutral-700 hover:text-neutral-900 transition-colors cursor-pointer"
+                className="rounded-full border border-neutral-200/60 bg-neutral-100 hover:bg-neutral-200 px-3 py-1.5 text-[11px] font-medium text-neutral-700 hover:text-neutral-900 transition-colors cursor-pointer"
               >
                 {label}
               </button>
@@ -704,7 +704,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
         <div className="chat-canvas-ambient-wash" />
         <div className="chat-canvas-composer-wash" />
       </div>
-      <div className="relative z-10 flex shrink-0 items-center justify-between border-b border-neutral-100 bg-white px-4 py-2.5">
+      <div className="relative z-10 flex shrink-0 items-center justify-between border-b border-neutral-200/60 bg-white px-4 py-2.5">
         <div className="flex items-center gap-2 min-w-0">
           {isDocumentScope ? (
             <Layers size={14} className="shrink-0 text-neutral-900" />
@@ -718,12 +718,12 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
                 : "Entire Document"
               : title}
           </span>
-          <span className="shrink-0 rounded-full bg-neutral-100 px-2 py-0.5 font-mono text-[10px] text-neutral-600 tabular-nums">
+          <span className="shrink-0 rounded-full bg-neutral-100 px-2 py-0.5 font-mono text-[10px] text-neutral-600 tabular-nums border border-neutral-200/60">
             {pageRange}
           </span>
         </div>
         <div
-          className="flex items-center rounded-lg bg-neutral-100 p-0.5 text-[11px] font-medium text-neutral-600 shrink-0"
+          className="flex items-center rounded-full bg-neutral-100 p-0.5 text-[11px] font-medium text-neutral-600 shrink-0 border border-neutral-200/60"
           role="tablist"
           aria-label="Chat scope"
         >
@@ -732,7 +732,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
             role="tab"
             aria-selected={!isDocumentScope}
             onClick={() => setScope("chapter")}
-            className={`rounded-md px-2.5 py-1 text-[11px] transition-all cursor-pointer border-0 ${
+            className={`rounded-full px-3 py-1 text-[11px] transition-all cursor-pointer border-0 ${
               !isDocumentScope
                 ? "bg-neutral-900 text-white font-medium shadow-none"
                 : "text-neutral-500 hover:text-neutral-900"
@@ -745,7 +745,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
             role="tab"
             aria-selected={isDocumentScope}
             onClick={() => setScope("document")}
-            className={`rounded-md px-2.5 py-1 text-[11px] transition-all cursor-pointer border-0 ${
+            className={`rounded-full px-3 py-1 text-[11px] transition-all cursor-pointer border-0 ${
               isDocumentScope
                 ? "bg-neutral-900 text-white font-medium shadow-none"
                 : "text-neutral-500 hover:text-neutral-900"
@@ -775,11 +775,11 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
                 <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-400">
                   {isDocumentScope ? "Document chat" : "Chapter chat"}
                 </p>
-                <h2 className="text-[18px] font-semibold tracking-tight text-neutral-900">
+                <h2 className="font-serif text-[20px] font-medium tracking-tight text-neutral-900">
                   {isDocumentScope ? "Ask about the entire document" : "Ask about this chapter"}
                 </h2>
                 <p className="mt-1 text-[12px] leading-relaxed text-neutral-500">
-                  Answers use {pageRange} and link directly to supporting citations.
+                  Answers use <span className="tabular-nums">{pageRange}</span> and link directly to supporting citations.
                 </p>
               </div>
               {source &&
@@ -802,7 +802,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
                           key={label}
                           type="button"
                           onClick={() => void sendQuestion(prompt, selectedModel)}
-                          className="group flex min-h-[60px] w-full items-center justify-between gap-4 p-3.5 rounded-2xl bg-neutral-50 hover:bg-neutral-100 text-left text-[13px] font-medium text-neutral-900 transition-colors border-0 cursor-pointer"
+                          className="group flex min-h-[60px] w-full items-center justify-between gap-4 p-3.5 rounded-2xl bg-neutral-50/80 hover:bg-neutral-100/90 text-left text-[13px] font-medium text-neutral-900 transition-colors border border-neutral-200/60 hover:border-neutral-300 cursor-pointer"
                         >
                           <span className="flex min-w-0 flex-col gap-0.5">
                             <span className="font-semibold text-neutral-900">{label}</span>

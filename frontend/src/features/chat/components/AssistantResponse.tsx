@@ -240,7 +240,11 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
         <Tag
           key={`heading-${index}`}
           id={sectionId}
-          className={sectionId ? "assistant-section" : undefined}
+          className={
+            sectionId
+              ? "assistant-section font-serif tracking-tight font-medium"
+              : "font-serif tracking-tight font-medium"
+          }
         >
           <InlineMarkdown text={heading[2] ?? ""} />
         </Tag>
@@ -503,12 +507,15 @@ function renderVisualOrCodeBlock({
 
     if (!isCodeComplete && isStreaming) {
       return (
-        <p
+        <div
           key={`sara-ui-loading-${startIndex}`}
-          className="my-3 text-center text-sm text-slate-500 animate-pulse"
+          className="my-4 flex items-center justify-center py-2"
         >
-          Preparing visual…
-        </p>
+          <span className="inline-flex items-center gap-2 rounded-full border border-neutral-200/80 bg-neutral-50 px-3.5 py-1 text-xs font-medium text-neutral-600 shadow-2xs">
+            <span className="h-1.5 w-1.5 rounded-full bg-neutral-900 animate-pulse" />
+            Preparing visual…
+          </span>
+        </div>
       );
     }
 
@@ -716,14 +723,14 @@ const AssistantCodeBlock = React.memo(function AssistantCodeBlock({
                 copied ? "Code copied to clipboard" : copyFailed ? "Copy code failed" : "Copy code"
               }
               title={copied ? "Copied!" : copyFailed ? "Copy failed" : "Copy code"}
-              className={`assistant-code-copy ${copied ? "!text-neutral-950 !bg-neutral-100 !border-neutral-300 font-medium" : ""}`}
+              className={`assistant-code-copy ${copied ? "!text-white !bg-neutral-900 !border-neutral-900 font-medium shadow-2xs" : ""}`}
             >
               {copied ? (
-                <Check size={14} aria-hidden="true" strokeWidth={2} className="text-neutral-900" />
+                <Check size={14} aria-hidden="true" strokeWidth={2} className="text-white" />
               ) : (
                 <Copy size={14} aria-hidden="true" strokeWidth={1.75} />
               )}
-              <span className={copied ? "text-neutral-900 font-medium" : ""}>
+              <span className={copied ? "text-white font-medium" : ""}>
                 {copied ? "Copied" : copyFailed ? "Try copy" : "Copy code"}
               </span>
             </button>

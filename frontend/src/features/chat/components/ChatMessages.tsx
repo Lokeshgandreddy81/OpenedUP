@@ -303,7 +303,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                                 setEditingMessageId(null);
                                 setEditingText("");
                               }}
-                              className="px-3 py-1.5 text-[12px] font-medium text-neutral-600 hover:text-neutral-900 rounded-lg hover:bg-neutral-200 transition-colors cursor-pointer border-0"
+                              className="px-3.5 py-1.5 text-[12px] font-medium text-neutral-600 hover:text-neutral-900 rounded-full hover:bg-neutral-200 transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                             >
                               Cancel
                             </button>
@@ -318,7 +318,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                                 }
                               }}
                               disabled={!editingText.trim()}
-                              className="px-4 py-1.5 text-[12px] font-medium text-white bg-neutral-900 hover:bg-black disabled:opacity-40 disabled:cursor-not-allowed rounded-lg transition-colors cursor-pointer border-0"
+                              className="px-4 py-1.5 text-[12px] font-medium text-white bg-neutral-900 hover:bg-black disabled:opacity-40 disabled:cursor-not-allowed rounded-full transition-colors cursor-pointer border-0 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                             >
                               Send
                             </button>
@@ -435,7 +435,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                               }}
                               title="Edit input"
                               aria-label="Edit input"
-                              className="p-1 rounded-md hover:bg-neutral-200/60 hover:text-neutral-900 transition-colors cursor-pointer border-0"
+                              className="p-1 rounded-full hover:bg-neutral-200/60 hover:text-neutral-900 transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                             >
                               <Pencil size={13} strokeWidth={1.75} />
                             </button>
@@ -456,7 +456,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                                     ? "Copy failed"
                                     : "Copy input"
                               }
-                              className="p-1 rounded-md hover:bg-neutral-200/60 hover:text-neutral-900 transition-colors cursor-pointer border-0"
+                              className="p-1 rounded-full hover:bg-neutral-200/60 hover:text-neutral-900 transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                             >
                               {isCopied ? (
                                 <Check size={12} className="text-neutral-900" strokeWidth={2} />
@@ -532,7 +532,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                             <div className="chat-thinking-status inline-flex items-center gap-2.5 py-1 text-[13px] font-medium leading-5 text-neutral-600">
                               <TosaraThinkingAnimation
                                 size={24}
-                                color="#6750d8"
+                                color="#171717"
                                 label={responsePhaseLabel}
                               />
                               <span>{responsePhaseLabel}</span>
@@ -555,7 +555,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                           <div
                             className={`${message.id === lastAssistantMessageId ? "chat-thinking-status" : ""} chat-thinking-complete inline-flex items-center gap-1.5 py-0.5 text-[12px] font-medium text-neutral-600 select-none leading-none`}
                           >
-                            <TosaraThinkingAnimation size="inline" fixedStage={8} color="#737373" />
+                            <TosaraThinkingAnimation size="inline" fixedStage={8} color="#171717" />
                             <span className="leading-none">Thought for {thinkingDuration}</span>
                           </div>
                         )}

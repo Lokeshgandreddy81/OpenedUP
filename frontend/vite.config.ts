@@ -43,6 +43,13 @@ export default defineConfig(({ mode }) => {
               return "xyflow";
             if (id.includes("src/features/benchmarks/components/data")) return "benchmark-data";
             if (
+              id.includes("node_modules/monaco-editor") ||
+              id.includes("node_modules/@monaco-editor") ||
+              id.includes("node_modules/vscode-languageserver") ||
+              id.includes("node_modules/vscode-jsonrpc")
+            )
+              return "monaco";
+            if (
               id.includes("node_modules/react") ||
               id.includes("node_modules/react-dom") ||
               id.includes("node_modules/react-router")
@@ -51,7 +58,7 @@ export default defineConfig(({ mode }) => {
           },
         },
       },
-      chunkSizeWarningLimit: 1400,
+      chunkSizeWarningLimit: 1600,
     },
     server: {
       port: 5173,

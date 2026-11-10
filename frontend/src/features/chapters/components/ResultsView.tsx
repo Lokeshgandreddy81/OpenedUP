@@ -1202,14 +1202,21 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
         }}
       >
         {isChapterRow ? (
-          <span className="truncate flex-1 min-w-0 text-[13px] leading-normal font-normal">
-            {formatDisplayTitle(
-              stripChapterNumberPrefix(
-                r.chapter_title ?? r.merchant ?? "",
-                r.chapter_number ?? r.row
-              )
+          <div className="flex items-center justify-between gap-1.5 min-w-0 flex-1">
+            <span className="truncate min-w-0 text-[13px] leading-normal font-normal">
+              {formatDisplayTitle(
+                stripChapterNumberPrefix(
+                  r.chapter_title ?? r.merchant ?? "",
+                  r.chapter_number ?? r.row
+                )
+              )}
+            </span>
+            {r.start_page !== undefined && (
+              <span className="shrink-0 text-[10.5px] font-mono text-neutral-400 tabular-nums group-hover:text-neutral-600 transition-colors">
+                p. {r.start_page}
+              </span>
             )}
-          </span>
+          </div>
         ) : (
           /* Single-line tabular row for receipt mode */
           <div
@@ -1440,7 +1447,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                   ? "clamp(220px, 16.72vw, 274px)"
                   : `${SIDEBAR_WIDTH_PERCENT}%`,
                 "--sidebar-min-w": isPdfDocument ? "213px" : "200px",
-                borderRight: isPdfDocument ? "1px solid rgba(226, 232, 240, 0.7)" : undefined,
+                borderRight: isPdfDocument ? "1px solid rgba(226, 232, 240, 0.6)" : undefined,
                 visibility:
                   isChaptersDrawerOpen || sidebarAnimPhase !== "closed" ? "visible" : "hidden",
                 pointerEvents: isChaptersDrawerOpen ? "auto" : "none",
@@ -1487,17 +1494,17 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                         <div
                           role="tablist"
                           aria-label="View mode"
-                          className="flex items-center p-0.5 rounded-lg bg-neutral-100"
+                          className="flex items-center p-0.5 rounded-full border border-neutral-200/60 bg-neutral-100/80 shadow-2xs"
                         >
                           <button
                             type="button"
                             role="tab"
                             aria-selected={activeNavTab === "chapters"}
                             onClick={() => setActiveNavTab("chapters")}
-                            className={`px-2.5 py-1 text-[11px] rounded-md transition-all duration-150 cursor-pointer border-0 ${
+                            className={`px-3 py-1 text-[11px] rounded-full transition-all duration-150 cursor-pointer border-0 ${
                               activeNavTab === "chapters"
-                                ? "bg-neutral-900 text-white font-medium shadow-none"
-                                : "text-neutral-500 hover:text-neutral-900 font-normal"
+                                ? "bg-neutral-900 text-white font-medium shadow-2xs"
+                                : "text-neutral-500 hover:text-neutral-900 font-normal hover:bg-neutral-200/50"
                             }`}
                           >
                             Chapters
@@ -1507,10 +1514,10 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                             role="tab"
                             aria-selected={activeNavTab === "roadmap"}
                             onClick={() => setActiveNavTab("roadmap")}
-                            className={`px-2.5 py-1 text-[11px] rounded-md transition-all duration-150 cursor-pointer border-0 ${
+                            className={`px-3 py-1 text-[11px] rounded-full transition-all duration-150 cursor-pointer border-0 ${
                               activeNavTab === "roadmap"
-                                ? "bg-neutral-900 text-white font-medium shadow-none"
-                                : "text-neutral-500 hover:text-neutral-900 font-normal"
+                                ? "bg-neutral-900 text-white font-medium shadow-2xs"
+                                : "text-neutral-500 hover:text-neutral-900 font-normal hover:bg-neutral-200/50"
                             }`}
                           >
                             Roadmap
@@ -1989,19 +1996,19 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                               >
                                 <div className="flex items-center gap-1.5 min-w-0 flex-1">
                                   <span
-                                    className={`truncate min-w-0 font-semibold ${
+                                    className={`truncate min-w-0 font-serif font-medium ${
                                       isDocActive
                                         ? "text-neutral-900"
-                                        : "text-neutral-600 group-hover:text-neutral-900"
+                                        : "text-neutral-700 group-hover:text-neutral-950"
                                     } ${
                                       tagAsTitle
-                                        ? "text-[11px] tracking-[0.04em] uppercase"
-                                        : "text-[11.5px]"
+                                        ? "text-[12px] tracking-[0.03em] uppercase"
+                                        : "text-[13px] tracking-[-0.01em]"
                                     }`}
                                   >
                                     {tagAsTitle ? docParts.tag : docParts.base}
                                   </span>
-                                  <span className="text-[10.5px] font-mono text-neutral-400">
+                                  <span className="text-[10px] font-mono text-neutral-400 tabular-nums">
                                     ({docSec.totalChapters})
                                   </span>
                                 </div>
@@ -2198,19 +2205,19 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                     <BookOpen size={24} strokeWidth={1.75} />
                   </div>
                   <div className="space-y-1.5">
-                    <h3 className="text-[18px] font-semibold text-neutral-900 tracking-tight">
+                    <h3 className="font-serif text-[21px] sm:text-[23px] font-medium text-neutral-900 tracking-tight">
                       Couldn&apos;t analyze this PDF
                     </h3>
                     <p className="text-[12.5px] text-neutral-600 break-words">
                       {failedPdf.errorText || "Chapter extraction failed. Please try again."}
                     </p>
                   </div>
-                  <div className="flex flex-wrap items-center justify-center gap-2">
+                  <div className="flex flex-wrap items-center justify-center gap-2.5">
                     {onRetryFailedBatches && (
                       <button
                         type="button"
                         onClick={onRetryFailedBatches}
-                        className="px-4 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white text-[12px] font-medium transition-colors cursor-pointer border-0"
+                        className="px-5 py-2 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white text-[12px] font-medium transition-colors cursor-pointer border-0 shadow-2xs active:scale-[0.98]"
                       >
                         Try again
                       </button>
@@ -2219,7 +2226,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => addFilesInputRef.current?.click()}
-                        className="px-4 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-800 text-[12px] font-medium transition-colors cursor-pointer border-0"
+                        className="px-5 py-2 rounded-full border border-neutral-200/60 bg-neutral-100 hover:bg-neutral-200 text-neutral-800 text-[12px] font-medium transition-colors cursor-pointer shadow-2xs active:scale-[0.98]"
                       >
                         Add another PDF
                       </button>
@@ -2228,16 +2235,19 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                 </div>
               ) : (
                 <>
-                  <div className="w-12 h-12 flex items-center justify-center mb-4 text-neutral-800 rounded-full bg-neutral-100 border-0">
+                  <div className="w-12 h-12 flex items-center justify-center mb-4 text-neutral-800 rounded-full bg-neutral-100 border border-neutral-200/60 shadow-2xs">
                     <BookOpen size={24} strokeWidth={1.75} />
                   </div>
-                  <h3 className="text-[18px] font-semibold text-neutral-900 m-0 mb-4 tracking-tight">
+                  <h3 className="font-serif text-[22px] sm:text-[24px] font-medium text-neutral-900 m-0 mb-2 tracking-tight">
                     No PDF loaded
                   </h3>
+                  <p className="text-[13px] text-neutral-500 m-0 mb-4 max-w-xs">
+                    Upload a document to extract chapter outlines and explore with AI.
+                  </p>
                   <button
                     type="button"
                     onClick={() => addFilesInputRef.current?.click()}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white text-[12px] font-medium tracking-tight transition-colors cursor-pointer select-none border-0"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white text-[13px] font-medium tracking-tight transition-all cursor-pointer select-none border-0 shadow-sm active:scale-[0.98]"
                   >
                     <Plus size={14} strokeWidth={2} />
                     <span>Add PDF</span>

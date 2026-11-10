@@ -74,3 +74,38 @@ test("timezone conversion preserves the local wall time across DST transitions",
     "2026-03-09T06:30:00.000Z"
   );
 });
+
+test("recurrence enforces strict time format validation and rejects malformed values", () => {
+  const base = { frequency: "daily" as const, timezone: "UTC" };
+  assert.throws(
+    () => nextScheduledOccurrence(Date.now(), { ...base, time: "9:00" }),
+    /Scheduled time must use HH:mm format/
+  );
+  assert.throws(
+    () => nextScheduledOccurrence(Date.now(), { ...base, time: "24:00" }),
+    /Scheduled time is invalid/
+  );
+  assert.throws(
+    () => nextScheduledOccurrence(Date.now(), { ...base, time: "12:60" }),
+    /Scheduled time is invalid/
+  );
+  assert.throws(
+    () => nextScheduledOccurrence(Date.now(), { ...base, time: "invalid" }),
+    /Scheduled time must use HH:mm format/
+  );
+});
+
+test("weekly recurrence correctly targets Sundays (dayOfWeek: 0)", () => {
+  // 2026-10-27 is a Tuesday. Next Sunday is 2026-11-01.
+  assert.equal(
+    new Date(
+      nextScheduledOccurrence(Date.parse("2026-10-27T00:00:00Z"), {
+        frequency: "weekly",
+        time: "10:00",
+        timezone: "UTC",
+        dayOfWeek: 0,
+      })
+    ).toISOString(),
+    "2026-11-01T10:00:00.000Z"
+  );
+});

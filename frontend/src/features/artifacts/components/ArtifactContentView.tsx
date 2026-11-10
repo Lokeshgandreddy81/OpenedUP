@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Check, Code2, Copy, Eye } from "lucide-react";
 import Prism from "prismjs";
 import "../../../app/rendering/registerPrismLanguages";
-import { isRenderableMarkup, normalizeArtifactLanguage } from "../utils/artifactFormats";
+import { formatArtifactSize, isRenderableMarkup, normalizeArtifactLanguage } from "../utils/artifactFormats";
 
 interface ArtifactContentViewProps {
   category: "Code" | "Documents";
@@ -96,6 +96,10 @@ export const ArtifactContentView: React.FC<ArtifactContentViewProps> = ({
         <div className="flex items-center gap-2">
           <span className="text-[11px] tabular-nums text-neutral-400">
             {lineCount} {lineCount === 1 ? "line" : "lines"}
+          </span>
+          <span className="text-[11px] text-neutral-300">·</span>
+          <span className="text-[11px] tabular-nums text-neutral-400">
+            {formatArtifactSize(new Blob([content]).size)}
           </span>
           <button
             type="button"

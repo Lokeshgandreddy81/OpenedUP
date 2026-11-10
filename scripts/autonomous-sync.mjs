@@ -25,7 +25,7 @@ const BUS_DIR = path.join(ROOT_DIR, '.agents');
 const BUS_FILE = path.join(BUS_DIR, 'team-bus.json');
 
 const LOCK_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes max lock age
-const MAX_RETRIES = 30; // 30 retries * 2s average = 60s max wait time
+const MAX_RETRIES = 90; // 90 retries * ~2s = ~180s max wait time
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));

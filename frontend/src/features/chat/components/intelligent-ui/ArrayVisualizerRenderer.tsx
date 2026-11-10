@@ -185,7 +185,21 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
     currentStep?.action === "found" || (Boolean(effectiveResult?.found) && isSearchComplete);
 
   return (
-    <section className="my-5 w-full rounded-2xl border border-neutral-200/80 bg-white p-5 sm:p-6 shadow-2xs space-y-5 text-slate-800">
+    <section
+      className="my-5 w-full rounded-2xl border border-neutral-200/80 bg-white p-5 sm:p-6 shadow-2xs space-y-5 text-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+      tabIndex={0}
+      role="region"
+      aria-label={`${typeof title === "string" && title.trim() ? title : "Array visualization"}. Use left and right arrow keys to step through.`}
+      onKeyDown={(event) => {
+        if (event.key === "ArrowLeft") {
+          event.preventDefault();
+          handlePrev();
+        } else if (event.key === "ArrowRight") {
+          event.preventDefault();
+          handleNext();
+        }
+      }}
+    >
       <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h3 className="text-sm font-semibold tracking-tight text-neutral-900">
           {typeof title === "string" && title.trim() ? title : "Array visualization"}
@@ -336,15 +350,17 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
 
       {/* Step Explanation Surface */}
       {currentStep && (
-        <div className="text-sm text-slate-700">
+        <div className="text-sm text-neutral-700">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1.5">
-            <span className="text-xs font-semibold text-slate-900">Step {currentStep.step}:</span>
-            <span className="text-xs font-mono text-slate-500 tabular-nums">
+            <span className="text-xs font-semibold text-neutral-900">
+              Step <span className="tabular-nums">{currentStep.step}</span>:
+            </span>
+            <span className="text-xs font-mono text-neutral-500 tabular-nums">
               range [{low}..{high}] &bull; mid [{mid !== undefined ? mid : "N/A"}] ={" "}
               {mid !== undefined ? array[mid] : "N/A"}
             </span>
           </div>
-          <p className="text-sm text-slate-700 leading-relaxed">{currentStep.explanation}</p>
+          <p className="text-sm text-neutral-700 leading-relaxed">{currentStep.explanation}</p>
         </div>
       )}
 

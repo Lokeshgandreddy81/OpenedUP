@@ -25,14 +25,22 @@ const StatusDot: React.FC<{
   if (!status) return null;
 
   if (status === "optional") {
-    return <span aria-hidden="true" className="h-2 w-2 shrink-0 bg-slate-400" />;
+    return (
+      <span
+        aria-hidden="true"
+        className="h-2 w-2 shrink-0 rounded-full border border-dashed border-slate-400 bg-transparent"
+      />
+    );
   }
 
   if (status === "personal") {
     return (
       <span
         aria-hidden="true"
-        className={["h-2 w-2 shrink-0", variant === "dark" ? "bg-white" : "bg-[#0F172A]"].join(" ")}
+        className={[
+          "h-2 w-2 shrink-0 rounded-full",
+          variant === "dark" ? "bg-white" : "bg-slate-900",
+        ].join(" ")}
       />
     );
   }
@@ -41,8 +49,8 @@ const StatusDot: React.FC<{
     <span
       aria-hidden="true"
       className={[
-        "h-2 w-2 shrink-0 border bg-transparent",
-        variant === "dark" ? "border-white" : "border-[#0F172A]",
+        "h-2 w-2 shrink-0 rounded-full border bg-transparent",
+        variant === "dark" ? "border-white" : "border-slate-900",
       ].join(" ")}
     />
   );
@@ -53,13 +61,18 @@ const NodeTile: React.FC<{
   onSelectRoadmap: (roadmapId: string) => void;
 }> = ({ node, onSelectRoadmap }) => {
   const className =
-    "inline-flex max-w-full items-center gap-2 border border-slate-300 bg-white px-3 py-2 text-left text-[12px] leading-snug text-slate-700";
+    "inline-flex max-w-full items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-left text-[12px] leading-snug text-slate-800 transition-colors shadow-2xs hover:border-slate-400 hover:bg-slate-50/60";
 
   const content = (
     <>
       <StatusDot status={node.status} variant="light" />
-      <span>{node.title}</span>
-      {node.roadmapId ? <ArrowRight size={11} className="shrink-0" /> : null}
+      <span className="truncate">{node.title}</span>
+      {node.roadmapId ? (
+        <ArrowRight
+          size={11}
+          className="shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-700"
+        />
+      ) : null}
     </>
   );
 
@@ -68,7 +81,7 @@ const NodeTile: React.FC<{
       <button
         type="button"
         onClick={() => onSelectRoadmap(node.roadmapId!)}
-        className={[className, "cursor-pointer hover:border-slate-500 transition-colors"].join(" ")}
+        className={[className, "cursor-pointer group"].join(" ")}
       >
         {content}
       </button>
@@ -96,16 +109,16 @@ const BranchGroup: React.FC<{
           <button
             type="button"
             onClick={() => onSelectRoadmap(group.parent!.roadmapId!)}
-            className="inline-flex max-w-full items-center gap-2 border border-slate-400 bg-white px-3 py-2 text-left text-[12px] font-semibold leading-snug text-slate-800 cursor-pointer hover:border-slate-600 transition-colors"
+            className="inline-flex max-w-full items-center gap-2 rounded-md border border-slate-300 bg-slate-50/70 px-3 py-1.5 text-left text-[12px] font-semibold leading-snug text-slate-900 shadow-2xs cursor-pointer hover:border-slate-400 transition-colors"
           >
             <StatusDot status={group.parent.status} variant="light" />
             <span>{group.parent.title}</span>
-            <ArrowRight size={11} className="shrink-0" />
+            <ArrowRight size={11} className="shrink-0 text-slate-500" />
           </button>
         ) : (
-          <span className="inline-flex max-w-full items-center gap-2 border border-slate-400 bg-white px-3 py-2 text-left text-[12px] font-semibold leading-snug text-slate-800">
+          <span className="inline-flex max-w-full items-center gap-2 rounded-md border border-slate-300 bg-slate-50/70 px-3 py-1.5 text-left text-[12px] font-semibold leading-snug text-slate-900 shadow-2xs">
             <StatusDot status={group.parent.status} variant="light" />
-            {group.parent.title}
+            <span>{group.parent.title}</span>
           </span>
         )}
       </div>
@@ -181,7 +194,7 @@ const StageRow: React.FC<{
           <button
             type="button"
             onClick={() => onSelectRoadmap(stage.node.roadmapId!)}
-            className="relative w-full max-w-[280px] bg-[#0F172A] px-5 py-3 text-center text-[13px] font-medium leading-snug tracking-wide text-white cursor-pointer hover:bg-slate-800 transition-colors"
+            className="relative w-full max-w-[280px] rounded-xl bg-slate-900 px-5 py-3 text-center text-[13px] font-semibold leading-snug tracking-wide text-white shadow-sm cursor-pointer hover:bg-slate-800 transition-colors"
           >
             {stage.left?.length ? (
               <span className="absolute right-full top-1/2 hidden h-px w-5 -translate-y-1/2 bg-slate-300 md:block" />
@@ -192,7 +205,7 @@ const StageRow: React.FC<{
             <span className="inline-flex items-center justify-center gap-2">{spineContent}</span>
           </button>
         ) : (
-          <div className="relative w-full max-w-[280px] bg-[#0F172A] px-5 py-3 text-center text-[13px] font-medium leading-snug tracking-wide text-white">
+          <div className="relative w-full max-w-[280px] rounded-xl bg-slate-900 px-5 py-3 text-center text-[13px] font-semibold leading-snug tracking-wide text-white shadow-sm">
             {stage.left?.length ? (
               <span className="absolute right-full top-1/2 hidden h-px w-5 -translate-y-1/2 bg-slate-300 md:block" />
             ) : null}
@@ -212,14 +225,15 @@ const StageRow: React.FC<{
 };
 
 const Note: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <p className="relative z-10 mx-auto max-w-2xl border-y border-slate-200 bg-white px-4 py-3 text-center text-[13px] leading-relaxed text-slate-600">
+  <p className="relative z-10 mx-auto max-w-2xl rounded-lg border border-slate-200 bg-slate-50/80 px-4 py-3 text-center text-[12.5px] leading-relaxed text-slate-600">
     {children}
   </p>
 );
 
 const ProjectIdea: React.FC<{ label: string }> = ({ label }) => (
   <div className="relative z-10 flex justify-center">
-    <span className="inline-flex border border-dashed border-slate-400 bg-white px-3 py-2 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-700">
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-slate-300 bg-white px-3.5 py-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-slate-700 shadow-2xs">
+      <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
       {label}
     </span>
   </div>
@@ -242,10 +256,10 @@ const RoadmapLink: React.FC<{
   <button
     type="button"
     onClick={() => onSelectRoadmap(link.roadmapId)}
-    className="inline-flex cursor-pointer items-center gap-1 border-b border-slate-300 pb-0.5 text-[12px] text-slate-700 hover:border-slate-500 transition-colors"
+    className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1 text-[12px] font-medium text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-50"
   >
-    {link.label}
-    <ArrowRight size={11} className="shrink-0" />
+    <span>{link.label}</span>
+    <ArrowRight size={11} className="shrink-0 text-slate-400" />
   </button>
 );
 
@@ -255,7 +269,7 @@ const MarkerStack: React.FC<{
 }> = ({ horizontal = false, className }) => (
   <div
     className={[
-      "border border-slate-200 bg-white p-3",
+      "rounded-lg border border-slate-200 bg-white p-3 shadow-2xs",
       horizontal ? "flex flex-wrap items-center gap-4" : "flex flex-col gap-2",
       className,
     ].join(" ")}
@@ -279,7 +293,7 @@ export const DevOpsRoadmapPage: React.FC<DevOpsRoadmapPageProps> = ({
     if (onSelectRoadmapProp) {
       onSelectRoadmapProp(roadmapId);
     } else {
-      navigate(`/roadmap?id=${roadmapId}`);
+      navigate(`/roadmap?roadmap=${roadmapId}`);
     }
   };
 
@@ -294,8 +308,8 @@ export const DevOpsRoadmapPage: React.FC<DevOpsRoadmapPageProps> = ({
   };
 
   return (
-    <div className="min-h-full w-full bg-white font-sans text-[#0F172A]">
-      <div className="sticky top-0 z-40 flex items-center justify-between border-b border-slate-200 bg-white/95 px-6 py-3 backdrop-blur-xs">
+    <div className="fixed inset-0 z-[60] flex flex-col overflow-y-auto overscroll-contain bg-white font-sans text-slate-900 animate-in fade-in duration-150">
+      <div className="sticky top-0 z-50 flex items-center justify-between border-b border-slate-100 bg-white/95 px-6 py-3 backdrop-blur-xs">
         <button
           type="button"
           aria-label="Back to roadmaps"
@@ -304,78 +318,60 @@ export const DevOpsRoadmapPage: React.FC<DevOpsRoadmapPageProps> = ({
         >
           <ArrowLeft size={16} strokeWidth={2} />
         </button>
-
-        <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
-          Role Roadmap
+        <span className="font-mono text-[12px] font-medium uppercase tracking-wider text-slate-400">
+          Role
         </span>
       </div>
 
-      <div className="mx-auto w-full max-w-5xl px-6 pb-24 pt-10 sm:pt-14">
-        <div className="relative mb-12 sm:mb-16">
-          <div className="text-center">
-            <h1 className="font-serif text-4xl sm:text-5xl font-normal text-slate-900 tracking-tight leading-tight">
-              DevOps
-            </h1>
-            <p className="mx-auto mt-3 max-w-xl text-[14px] leading-relaxed text-slate-600">
-              Step by step guide to becoming a modern DevOps or SRE engineer in 2026.
-            </p>
-          </div>
-
-          <div className="mt-6 flex justify-center sm:absolute sm:right-0 sm:top-0 sm:mt-0">
-            <MarkerStack />
-          </div>
+      <div className="mx-auto flex w-full max-w-[1180px] flex-1 flex-col px-6 pb-24 pt-12 sm:pt-[4rem]">
+        <div className="relative flex items-center justify-center">
+          <h1 className="text-center font-serif text-4xl font-normal leading-tight tracking-tight text-slate-900 sm:text-5xl">
+            DevOps Roadmap
+          </h1>
+          <MarkerStack className="absolute right-0 top-1/2 hidden -translate-y-1/2 md:flex" />
         </div>
 
-        <div className="relative flex flex-col gap-10">
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute left-1/2 top-4 bottom-4 hidden w-px -translate-x-1/2 bg-slate-300 md:block"
-          />
+        <MarkerStack horizontal className="mt-6 md:hidden" />
 
-          {DEVOPS_SECTIONS.map((section) => (
-            <section key={section.id} className="relative flex flex-col gap-6">
-              {section.title ? <SectionHeading title={section.title} /> : null}
+        <section className="mt-10 border-t border-slate-200 pt-6">
+          <h2 className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+            Related Roadmaps
+          </h2>
+          <div className="mt-3 flex flex-wrap gap-2.5">
+            {DEVOPS_RELATED_ROADMAPS.map((link) => (
+              <RoadmapLink key={link.roadmapId} link={link} onSelectRoadmap={handleSelectRoadmap} />
+            ))}
+          </div>
+        </section>
 
-              {section.stages.map((stg) => (
-                <React.Fragment key={stg.id}>
-                  <StageRow stage={stg} onSelectRoadmap={handleSelectRoadmap} />
-                  {stg.noteAfter ? <Note>{stg.noteAfter}</Note> : null}
-                  {stg.projectIdea ? <ProjectIdea label={stg.projectIdea} /> : null}
-                </React.Fragment>
-              ))}
-            </section>
-          ))}
-        </div>
-
-        <div className="mt-16 border-t border-slate-200 pt-10">
-          <div className="grid gap-8 sm:grid-cols-2">
-            <div>
-              <h2 className="mb-3 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-                Related Roadmaps
-              </h2>
-              <ul className="flex flex-wrap gap-x-4 gap-y-2">
-                {DEVOPS_RELATED_ROADMAPS.map((link) => (
-                  <li key={link.roadmapId}>
-                    <RoadmapLink link={link} onSelectRoadmap={handleSelectRoadmap} />
-                  </li>
+        <section aria-label="DevOps roadmap" className="relative mt-12">
+          <div className="pointer-events-none absolute left-1/2 top-0 hidden h-full w-px -translate-x-1/2 bg-slate-200 md:block" />
+          <div className="relative space-y-8 md:space-y-10">
+            {DEVOPS_SECTIONS.map((section) => (
+              <div key={section.id} className="space-y-8 md:space-y-10">
+                {section.title ? <SectionHeading title={section.title} /> : null}
+                {section.stages.map((stage) => (
+                  <div key={stage.id} className="space-y-5">
+                    <StageRow stage={stage} onSelectRoadmap={handleSelectRoadmap} />
+                    {stage.noteAfter ? <Note>{stage.noteAfter}</Note> : null}
+                    {stage.projectIdea ? <ProjectIdea label={stage.projectIdea} /> : null}
+                  </div>
                 ))}
-              </ul>
-            </div>
-
-            <div>
-              <h2 className="mb-3 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-                Continue Learning
-              </h2>
-              <ul className="flex flex-wrap gap-x-4 gap-y-2">
-                {DEVOPS_CONTINUE_LEARNING.map((link) => (
-                  <li key={link.roadmapId}>
-                    <RoadmapLink link={link} onSelectRoadmap={handleSelectRoadmap} />
-                  </li>
-                ))}
-              </ul>
-            </div>
+              </div>
+            ))}
           </div>
-        </div>
+        </section>
+
+        <section className="mt-16 border-t border-slate-200 pt-8">
+          <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+            Continue Learning with following relevant tracks
+          </h2>
+          <div className="mt-4 flex flex-wrap gap-2.5">
+            {DEVOPS_CONTINUE_LEARNING.map((link) => (
+              <RoadmapLink key={link.roadmapId} link={link} onSelectRoadmap={handleSelectRoadmap} />
+            ))}
+          </div>
+        </section>
       </div>
     </div>
   );

@@ -107,19 +107,23 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({
         </span>
       </header>
 
-      <div aria-label="Gantt chart timeline">
-        <div className="mb-2 flex items-baseline justify-between text-xs font-medium text-neutral-500">
-          <span>Execution timeline</span>
-          <span className="font-mono tabular-nums">
-            0–{maxTime} {timeUnit}
-          </span>
-        </div>
-
+      <div aria-label="Gantt chart timeline" className="w-full overflow-x-auto pb-1">
         <div
-          className="relative h-[4.25rem] w-full"
-          role="list"
-          aria-label="Process execution intervals"
+          className="w-full min-w-[340px]"
+          style={{ minWidth: `${Math.max(340, normalizedProcesses.length * 52)}px` }}
         >
+          <div className="mb-2 flex items-baseline justify-between text-xs font-medium text-neutral-500">
+            <span>Execution timeline</span>
+            <span className="font-mono tabular-nums">
+              0–{maxTime} {timeUnit}
+            </span>
+          </div>
+
+          <div
+            className="relative h-[4.25rem] w-full"
+            role="list"
+            aria-label="Process execution intervals"
+          >
           {timelineBlocks.map((block) => {
             const start = block.kind === "idle" ? block.start : block.process.start;
             const end = block.kind === "idle" ? block.end : block.process.end;
@@ -200,6 +204,7 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({
               );
             })}
         </div>
+        </div>
         {schedule.warnings.length > 0 && (
           <p className="mt-2 text-xs font-medium text-amber-700">
             Schedule details conflict. Burst, completion, turnaround, waiting, and average values
@@ -209,7 +214,7 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({
       </div>
 
       <div className="grid grid-cols-2 gap-4 sm:gap-6">
-        <div className="min-w-0 rounded-xl bg-neutral-50/80 border border-neutral-200/80 p-3.5 sm:p-4">
+        <div className="min-w-0 rounded-2xl bg-neutral-50/80 border border-neutral-200/80 p-3.5 sm:p-4 shadow-2xs">
           <div className="text-xs font-medium text-neutral-500">
             <span className="@max-sm:hidden">Average waiting time</span>
             <span className="hidden @max-sm:inline">Avg. waiting</span>
@@ -221,7 +226,7 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({
             <span className="text-xs text-neutral-500 font-medium">{timeUnit}</span>
           </div>
         </div>
-        <div className="min-w-0 rounded-xl bg-neutral-50/80 border border-neutral-200/80 p-3.5 sm:p-4">
+        <div className="min-w-0 rounded-2xl bg-neutral-50/80 border border-neutral-200/80 p-3.5 sm:p-4 shadow-2xs">
           <div className="text-xs font-medium text-neutral-500">
             <span className="@max-sm:hidden">Average turnaround time</span>
             <span className="hidden @max-sm:inline">Avg. turnaround</span>
@@ -241,7 +246,7 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({
             const colors = getProcessColor(row.id);
             return (
               <section key={row.id} aria-label={`${row.id} scheduling results`}>
-                <h4 className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-900">
+                <h4 className="mb-2 flex items-center gap-2 text-sm font-semibold text-neutral-900">
                   <span className={`inline-block h-2.5 w-2.5 rounded-full ${colors.bg}`} />
                   {row.id}
                 </h4>
@@ -254,8 +259,8 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({
                     ["Waiting", row.waitingTime],
                   ].map(([label, value]) => (
                     <div key={label}>
-                      <dt className="text-[10px] font-medium text-slate-500">{label}</dt>
-                      <dd className="mt-0.5 font-mono text-sm font-medium text-slate-800 tabular-nums">
+                      <dt className="text-[10px] font-medium text-neutral-500">{label}</dt>
+                      <dd className="mt-0.5 font-mono text-sm font-medium text-neutral-800 tabular-nums">
                         {value}
                       </dd>
                     </div>
@@ -267,10 +272,10 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({
         </div>
       </div>
 
-      <div className="hidden overflow-x-auto @sm:block">
+      <div className="hidden w-full min-w-0 overflow-x-auto @sm:block">
         <table className="w-full min-w-[34rem] table-fixed border-collapse text-sm">
           <thead>
-            <tr className="text-xs font-medium text-slate-500">
+            <tr className="text-xs font-medium text-neutral-500">
               <th className="w-[22%] pb-2 text-left font-medium">Process</th>
               <th className="pb-2 text-right font-medium">Arrival</th>
               <th className="pb-2 text-right font-medium">Burst</th>
@@ -292,7 +297,7 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({
                   onMouseLeave={() => setHoveredProcessId(null)}
                   onFocus={() => setHoveredProcessId(row.id)}
                   onBlur={() => setHoveredProcessId(null)}
-                  className={`h-10 transition-colors focus-visible:outline-none focus-visible:bg-slate-50 ${isHovered ? "text-slate-950 bg-slate-50/60" : "text-slate-700"}`}
+                  className={`h-10 transition-colors focus-visible:outline-none focus-visible:bg-neutral-50 ${isHovered ? "text-neutral-950 bg-neutral-50/60" : "text-neutral-700"}`}
                 >
                   <td className="text-left font-sans font-semibold">
                     <span
@@ -313,7 +318,7 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({
         </table>
       </div>
 
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-neutral-500">
         Turnaround = completion − arrival <span aria-hidden="true">·</span> Waiting = turnaround −
         burst
       </p>

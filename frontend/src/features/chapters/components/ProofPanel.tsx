@@ -674,7 +674,7 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
             <div className="relative flex min-h-0 min-w-0 flex-1 basis-[46%] flex-col lg:basis-[60.5%]">
               <div
                 aria-label="Reading breadcrumb"
-                className="absolute inset-x-0 top-0 z-20 flex h-14 select-none items-center justify-center bg-white/95 backdrop-blur px-3 sm:px-6 border-b border-neutral-100"
+                className="absolute inset-x-0 top-0 z-20 flex h-14 select-none items-center justify-center bg-white/95 backdrop-blur px-3 sm:px-6 border-b border-neutral-200/60"
               >
                 <div className="pointer-events-none flex w-full max-w-[90%] items-center justify-center gap-2 truncate pr-24 text-center text-[13px] tracking-normal sm:pr-0">
                   <span className="hidden max-w-[320px] truncate font-medium text-neutral-400 sm:inline sm:max-w-[460px]">
@@ -683,14 +683,14 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                   <span className="hidden select-none px-0.5 font-normal text-neutral-300 sm:inline">
                     ›
                   </span>
-                  <span className="max-w-[360px] truncate font-semibold text-neutral-900 sm:max-w-[540px]">
+                  <span className="max-w-[360px] truncate font-serif text-[15px] sm:text-[16px] font-medium tracking-tight text-neutral-900 sm:max-w-[540px]">
                     {breadcrumbChapter}
                   </span>
                 </div>
                 <div
                   role="group"
                   aria-label="PDF zoom controls"
-                  className="absolute right-2 top-2 inline-flex h-9 items-center gap-0.5 rounded-full border-0 bg-neutral-100 px-1 shadow-none sm:right-3"
+                  className="absolute right-2 top-2.5 inline-flex h-9 items-center gap-0.5 rounded-full border border-neutral-200/60 bg-neutral-100/80 px-1 shadow-2xs sm:right-3"
                 >
                   <button
                     type="button"
@@ -701,7 +701,7 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                       hasManualChapterZoomRef.current = true;
                       setChapterZoom((zoom) => Math.max(0.8, Number((zoom - 0.1).toFixed(1))));
                     }}
-                    className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-600 hover:bg-neutral-200 hover:text-neutral-900 disabled:text-neutral-300 transition-colors border-0 cursor-pointer"
+                    className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-600 hover:bg-neutral-200/70 hover:text-neutral-900 disabled:text-neutral-300 transition-colors border-0 cursor-pointer"
                   >
                     <Minus size={14} aria-hidden="true" />
                   </button>
@@ -713,7 +713,7 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                       hasManualChapterZoomRef.current = true;
                       setChapterZoom(1);
                     }}
-                    className="min-w-9 rounded-full px-1 text-center text-[10.5px] font-medium tabular-nums text-neutral-700 hover:bg-neutral-200 transition-colors border-0 cursor-pointer"
+                    className="min-w-9 rounded-full px-1 text-center font-mono text-[11px] font-medium tabular-nums text-neutral-700 hover:bg-neutral-200/70 transition-colors border-0 cursor-pointer"
                   >
                     {Math.round(chapterZoom * 100)}%
                   </button>
@@ -726,7 +726,7 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                       hasManualChapterZoomRef.current = true;
                       setChapterZoom((zoom) => Math.min(1.8, Number((zoom + 0.1).toFixed(1))));
                     }}
-                    className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-600 hover:bg-neutral-200 hover:text-neutral-900 disabled:text-neutral-300 transition-colors border-0 cursor-pointer"
+                    className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-600 hover:bg-neutral-200/70 hover:text-neutral-900 disabled:text-neutral-300 transition-colors border-0 cursor-pointer"
                   >
                     <Plus size={14} aria-hidden="true" />
                   </button>
@@ -788,7 +788,7 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                 )}
               </div>
             </div>
-            <div className="flex min-h-0 min-w-0 flex-1 basis-[54%] border-l border-neutral-100 max-lg:border-l-0 max-lg:border-t lg:basis-[39.5%]">
+            <div className="flex min-h-0 min-w-0 flex-1 basis-[54%] border-l border-neutral-200/60 max-lg:border-l-0 max-lg:border-t max-lg:border-neutral-200/60 lg:basis-[39.5%]">
               <ChapterChatPanel
                 key={chapterChatKey}
                 pdfUrl={photo?.objectUrl}
@@ -951,7 +951,7 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
 
                     {/* "Row N" tag popping on spring */}
                     <div
-                      className="absolute -top-7 left-0 px-2 py-0.5 bg-[#006EFF] text-white text-[15px] tabular-nums whitespace-nowrap"
+                      className="absolute -top-7 left-0 px-2.5 py-0.5 rounded-full bg-[#006EFF] text-white text-[13px] font-medium tabular-nums whitespace-nowrap shadow-xs"
                       style={{
                         transform:
                           stage >= 4 ? "scale(1) translateY(0)" : "scale(0.6) translateY(6px)",
@@ -988,7 +988,7 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                             setDraggingCorner(corner);
                           }}
                           title="Drag corner to adjust receipt bounding box"
-                          className={`pointer-events-auto absolute w-3 h-3 bg-white border-2 border-[#006EFF] ${posClass}`}
+                          className={`pointer-events-auto absolute w-3.5 h-3.5 rounded-full bg-white border-2 border-[#006EFF] shadow-xs hover:scale-125 transition-transform ${posClass}`}
                           style={{
                             opacity: stage >= 2 ? 1 : 0,
                             transition: "opacity 200ms var(--ease-out)",

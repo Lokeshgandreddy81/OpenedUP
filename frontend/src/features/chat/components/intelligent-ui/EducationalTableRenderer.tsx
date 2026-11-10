@@ -37,19 +37,25 @@ export const EducationalTableRenderer: React.FC<EducationalTableRendererProps> =
   const [viewMode, setViewMode] = useState<"table" | "cards">("table");
 
   return (
-    <section className="@container my-5 w-full space-y-4 text-slate-800 assistant-educational-table">
+    <section className="@container my-5 w-full rounded-2xl border border-neutral-200/80 bg-white p-5 sm:p-6 shadow-2xs space-y-4 text-neutral-800 assistant-educational-table">
       <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
-        <h3 className="text-base font-bold tracking-tight text-slate-900">
+        <h3 className="text-base font-bold tracking-tight text-neutral-900">
           {typeof title === "string" && title.trim() ? title : "Comparison table"}
         </h3>
 
-        <div className="flex items-center gap-3">
+        <div
+          className="flex items-center rounded-full bg-neutral-100 p-0.5 text-[11px] font-medium text-neutral-600 shrink-0 border border-neutral-200/80"
+          role="group"
+          aria-label="View mode"
+        >
           <button
             type="button"
             onClick={() => setViewMode("table")}
             aria-pressed={viewMode === "table"}
-            className={`px-2 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 ${
-              viewMode === "table" ? "text-sky-700 bg-sky-50" : "text-slate-500 hover:text-slate-800"
+            className={`rounded-full px-3 py-1 text-[11px] transition-all cursor-pointer border-0 ${
+              viewMode === "table"
+                ? "bg-neutral-900 text-white font-medium shadow-none"
+                : "text-neutral-500 hover:text-neutral-900"
             }`}
           >
             Table
@@ -58,8 +64,10 @@ export const EducationalTableRenderer: React.FC<EducationalTableRendererProps> =
             type="button"
             onClick={() => setViewMode("cards")}
             aria-pressed={viewMode === "cards"}
-            className={`px-2 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 ${
-              viewMode === "cards" ? "text-sky-700 bg-sky-50" : "text-slate-500 hover:text-slate-800"
+            className={`rounded-full px-3 py-1 text-[11px] transition-all cursor-pointer border-0 ${
+              viewMode === "cards"
+                ? "bg-neutral-900 text-white font-medium shadow-none"
+                : "text-neutral-500 hover:text-neutral-900"
             }`}
           >
             Cards
@@ -89,12 +97,12 @@ export const EducationalTableRenderer: React.FC<EducationalTableRendererProps> =
                 ))}
               </colgroup>
               <thead>
-                <tr className="text-xs font-semibold text-slate-500">
+                <tr className="text-xs font-semibold text-neutral-500">
                   <th className="w-[22%] pb-2.5 pr-4 font-semibold uppercase tracking-wide text-[10px]">
                     Criterion
                   </th>
                   {columns.map((col: ComparisonTableColumn, index) => (
-                    <th key={col.key} className="px-3 pb-2.5 font-semibold text-slate-700">
+                    <th key={col.key} className="px-3 pb-2.5 font-semibold text-neutral-700">
                       <span className={COLUMN_ACCENTS[index % COLUMN_ACCENTS.length]}>
                         {col.header}
                       </span>
@@ -102,10 +110,10 @@ export const EducationalTableRenderer: React.FC<EducationalTableRendererProps> =
                   ))}
                 </tr>
               </thead>
-              <tbody className="text-[13px] text-slate-700">
+              <tbody className="text-[13px] text-neutral-700 tabular-nums">
                 {rows.map((row: ComparisonTableRow, idx: number) => (
                   <tr key={idx} className="align-top">
-                    <th scope="row" className="py-2.5 pr-4 text-left font-semibold text-slate-900">
+                    <th scope="row" className="py-2.5 pr-4 text-left font-semibold text-neutral-900">
                       {row.criterion}
                     </th>
                     {columns.map((col: ComparisonTableColumn) => {
@@ -113,7 +121,7 @@ export const EducationalTableRenderer: React.FC<EducationalTableRendererProps> =
                       return (
                         <td
                           key={col.key}
-                          className={`px-3 py-2.5 leading-relaxed ${col.isPrimary ? "font-medium text-slate-900" : ""}`}
+                          className={`px-3 py-2.5 leading-relaxed ${col.isPrimary ? "font-medium text-neutral-900" : ""}`}
                         >
                           {renderTableCell(val)}
                         </td>
@@ -127,7 +135,7 @@ export const EducationalTableRenderer: React.FC<EducationalTableRendererProps> =
           <div className="@max-sm:block @sm:hidden space-y-5">
             {rows.map((row: ComparisonTableRow, rowIndex) => (
               <section key={rowIndex} aria-label={String(row.criterion)}>
-                <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-500">
                   {row.criterion}
                 </h4>
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
@@ -138,7 +146,7 @@ export const EducationalTableRenderer: React.FC<EducationalTableRendererProps> =
                       >
                         {col.header}
                       </dt>
-                      <dd className="mt-0.5 text-[13px] leading-relaxed text-slate-700">
+                      <dd className="mt-0.5 text-[13px] leading-relaxed text-neutral-700">
                         {renderTableCell(String(row[col.key] ?? row[col.header] ?? ""))}
                       </dd>
                     </div>
@@ -160,10 +168,10 @@ export const EducationalTableRenderer: React.FC<EducationalTableRendererProps> =
               <dl className="space-y-4">
                 {rows.map((row: ComparisonTableRow, idx: number) => (
                   <div key={idx}>
-                    <dt className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                    <dt className="text-[10px] font-semibold uppercase tracking-wide text-neutral-500">
                       {row.criterion}
                     </dt>
-                    <dd className="mt-1 text-[13px] leading-relaxed text-slate-700">
+                    <dd className="mt-1 text-[13px] leading-relaxed text-neutral-700">
                       {renderTableCell(String(row[col.key] ?? row[col.header] ?? ""))}
                     </dd>
                   </div>
@@ -175,7 +183,7 @@ export const EducationalTableRenderer: React.FC<EducationalTableRendererProps> =
       )}
 
       {takeaway && (
-        <p className="text-[13px] leading-relaxed text-slate-700">
+        <p className="text-[13px] leading-relaxed text-neutral-700">
           <span className="mr-2 font-semibold text-amber-700">Key takeaway</span>
           {takeaway}
         </p>

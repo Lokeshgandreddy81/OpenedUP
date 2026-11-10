@@ -1328,8 +1328,10 @@ select:focus-visible,
 .assistant-markdown h2,
 .assistant-markdown h3,
 .assistant-markdown h4 {
-  color: #202124;
-  font-weight: 600;
+  font-family: var(--font-serif);
+  color: #171717;
+  font-weight: 500;
+  letter-spacing: -0.025em;
   text-wrap: pretty;
 }
 .assistant-markdown h1 {
@@ -1418,9 +1420,9 @@ select:focus-visible,
   min-width: 0;
   margin: 1rem 0 1.3rem;
   overflow: hidden;
-  border: 1px solid rgba(226, 232, 240, 0.85);
-  border-radius: 0.85rem;
-  background: #f8fafc;
+  border: 1px solid rgba(229, 229, 229, 0.85);
+  border-radius: 1rem;
+  background: #fafafa;
   box-shadow: none;
 }
 .assistant-code-toolbar {
@@ -1429,12 +1431,12 @@ select:focus-visible,
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.35rem 0.75rem 0.2rem 0.85rem;
-  border-bottom: 1px solid rgba(226, 232, 240, 0.85);
-  background: #f1f5f9;
+  padding: 0.35rem 0.75rem 0.25rem 0.85rem;
+  border-bottom: 1px solid rgba(229, 229, 229, 0.85);
+  background: #f5f5f5;
 }
 .assistant-code-language {
-  color: #475569;
+  color: #525252;
   font:
     600 11px/1.4 ui-monospace,
     SFMono-Regular,
@@ -1456,21 +1458,23 @@ select:focus-visible,
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
-  border: 1px solid rgba(226, 232, 240, 0.85);
+  border: 1px solid rgba(229, 229, 229, 0.85);
   border-radius: 9999px;
-  padding: 0.2rem 0.55rem;
+  padding: 0.2rem 0.65rem;
   background: #ffffff;
-  color: #64748b;
+  color: #525252;
   font-size: 11px;
   font-weight: 500;
   cursor: pointer;
   transition:
     background-color 140ms ease,
-    color 140ms ease;
+    color 140ms ease,
+    border-color 140ms ease;
 }
 .assistant-code-expand:hover {
-  background: #f8fafc;
-  color: #0f172a;
+  background: #f5f5f5;
+  color: #171717;
+  border-color: rgba(212, 212, 212, 0.9);
 }
 .assistant-code-expand:focus-visible {
   outline: 2px solid #737373;
@@ -1482,11 +1486,11 @@ select:focus-visible,
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
-  border: 1px solid rgba(226, 232, 240, 0.85);
+  border: 1px solid rgba(229, 229, 229, 0.85);
   border-radius: 9999px;
-  padding: 0.2rem 0.6rem;
+  padding: 0.2rem 0.65rem;
   background: #ffffff;
-  color: #475569;
+  color: #525252;
   font-size: 11px;
   font-weight: 500;
   cursor: pointer;
@@ -1496,9 +1500,9 @@ select:focus-visible,
     border-color 140ms ease;
 }
 .assistant-code-copy:hover {
-  background: #f8fafc;
-  color: #0f172a;
-  border-color: rgba(203, 213, 225, 0.9);
+  background: #f5f5f5;
+  color: #171717;
+  border-color: rgba(212, 212, 212, 0.9);
 }
 .assistant-code-copy:focus-visible {
   outline: 2px solid #737373;
@@ -1509,23 +1513,24 @@ select:focus-visible,
   min-height: 1.85rem;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgba(226, 232, 240, 0.85);
+  border: 1px solid rgba(229, 229, 229, 0.85);
   border-radius: 9999px;
-  padding: 0.2rem 0.55rem;
+  padding: 0.2rem 0.65rem;
   background: #ffffff;
-  color: #64748b;
+  color: #525252;
   font-size: 11px;
   font-weight: 500;
   cursor: pointer;
   transition:
     background-color 140ms ease,
-    color 140ms ease;
+    color 140ms ease,
+    border-color 140ms ease;
 }
 .assistant-code-wrap:hover,
 .assistant-code-wrap[aria-pressed="true"] {
-  background: #f1f5f9;
-  color: #0f172a;
-  border-color: rgba(203, 213, 225, 0.9);
+  background: #f5f5f5;
+  color: #171717;
+  border-color: rgba(212, 212, 212, 0.9);
 }
 .assistant-code-wrap:focus-visible {
   outline: 2px solid #737373;
@@ -1534,15 +1539,6 @@ select:focus-visible,
 .assistant-code-wrap-lines pre code {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-.assistant-educational-table > header button[aria-pressed="true"] {
-  color: #4f46a5;
-  box-shadow: inset 0 -2px #635bda;
-}
-.assistant-educational-table > header button:focus-visible {
-  border-radius: 0.2rem;
-  outline: 2px solid #6559df;
-  outline-offset: 3px;
 }
 .assistant-markdown pre {
   box-sizing: border-box;
@@ -1584,7 +1580,7 @@ select:focus-visible,
   white-space: inherit;
 }
 .assistant-code-with-line-numbers pre code .assistant-code-line:hover {
-  background: rgba(79, 70, 229, 0.045);
+  background: rgba(0, 0, 0, 0.025);
 }
 .assistant-markdown pre code .assistant-code-line-number {
   display: none;
@@ -1600,11 +1596,12 @@ select:focus-visible,
   padding-right: 0.55rem;
   border-right: 1px solid #e5e5e5;
   color: #a3a3a3;
+  font-variant-numeric: tabular-nums;
   text-align: right;
   user-select: none;
 }
 .assistant-code-with-line-numbers pre code .assistant-code-line:hover .assistant-code-line-number {
-  color: #5b50c5;
+  color: #525252;
 }
 .assistant-code-wrap-lines pre code .assistant-code-line {
   overflow-wrap: anywhere;

@@ -47,7 +47,28 @@ test("getArtifactExtension maps SVG and common languages accurately", () => {
   assert.equal(getArtifactExtension("Code", "svg"), "svg");
   assert.equal(getArtifactExtension("Code", "html"), "html");
   assert.equal(getArtifactExtension("Code", "javascript"), "js");
+  assert.equal(getArtifactExtension("Code", "TYPESCRIPT"), "ts");
+  assert.equal(getArtifactExtension("Code", "python"), "py");
+  assert.equal(getArtifactExtension("Code", "unknown_lang"), "txt");
   assert.equal(getArtifactExtension("Documents"), "md");
+  assert.equal(getArtifactExtension("Documents", "javascript"), "md");
+});
+
+test("getArtifactFileInfo handles edge cases, hidden files, and wide language matrix", () => {
+  // Edge cases
+  assert.equal(getArtifactFileInfo(""), null);
+  assert.equal(getArtifactFileInfo("no-extension"), null);
+  assert.equal(getArtifactFileInfo("trailing-dot."), null);
+
+  // Wide language matrix
+  assert.deepEqual(getArtifactFileInfo("app.py"), { category: "Code", language: "python" });
+  assert.deepEqual(getArtifactFileInfo("main.rs"), { category: "Code", language: "rust" });
+  assert.deepEqual(getArtifactFileInfo("query.sql"), { category: "Code", language: "sql" });
+  assert.deepEqual(getArtifactFileInfo("script.sh"), { category: "Code", language: "bash" });
+  assert.deepEqual(getArtifactFileInfo("config.yaml"), { category: "Code", language: "yaml" });
+  assert.deepEqual(getArtifactFileInfo("notes.txt"), { category: "Documents", language: "text" });
+  assert.deepEqual(getArtifactFileInfo("doc.markdown"), { category: "Documents", language: "markdown" });
+  assert.equal(getArtifactFileInfo("binary.wasm"), null);
 });
 
 test("diffArtifactContent calculates split rows, line counts and changes", () => {
@@ -70,4 +91,27 @@ test("diffArtifactContent calculates split rows, line counts and changes", () =>
   assert.equal(diff.splitRows[1]?.left?.text, "line 2 (old)");
   assert.equal(diff.splitRows[1]?.right?.kind, "added");
   assert.equal(diff.splitRows[1]?.right?.text, "line 2 (new)");
+});
+
+test("diffArtifactContent handles identical, empty, disjoint, and overflow bounds", () => {
+  // Empty
+  const emptyDiff = diffArtifactContent("", "");
+  assert.equal(emptyDiff.tooLarge, false);
+  assert.equal(emptyDiff.addedCount, 0);
+  assert.equal(emptyDiff.removedCount, 0);
+  assert.equal(emptyDiff.splitRows.length, 1);
+  assert.equal(emptyDiff.splitRows[0]?.left?.kind, "same");
+
+  // Completely disjoint
+  const disjoint = diffArtifactContent("alpha\nbeta", "gamma\ndelta");
+  assert.equal(disjoint.addedCount, 2);
+  assert.equal(disjoint.removedCount, 2);
+  assert.equal(disjoint.tooLarge, false);
+
+  // Overflow limit
+  const hugeOld = Array(1500).fill("line").join("\n");
+  const hugeNew = Array(1500).fill("other").join("\n");
+  const overflow = diffArtifactContent(hugeOld, hugeNew);
+  assert.equal(overflow.tooLarge, true);
+  assert.equal(overflow.splitRows.length, 0);
 });
