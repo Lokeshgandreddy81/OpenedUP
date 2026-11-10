@@ -1,8 +1,8 @@
-import React from "react";
-import { Code2 } from "lucide-react";
+import React, { useState } from "react";
+import { Check, Code2, Copy, Eye } from "lucide-react";
 import Prism from "prismjs";
 import "../../../app/rendering/registerPrismLanguages";
-import { normalizeArtifactLanguage } from "../utils/artifactFormats";
+import { isRenderableMarkup, normalizeArtifactLanguage } from "../utils/artifactFormats";
 
 interface ArtifactContentViewProps {
   category: "Code" | "Documents";
@@ -15,12 +15,30 @@ export const ArtifactContentView: React.FC<ArtifactContentViewProps> = ({
   content,
   language,
 }) => {
+  const [hasCopied, setHasCopied] = useState(false);
+  const canRenderLive = isRenderableMarkup(category, language, content);
+  const [activeTab, setActiveTab] = useState<"preview" | "code">(
+    canRenderLive ? "preview" : "code"
+  );
+
+  const handleCopy = async () => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(content);
+        setHasCopied(true);
+        setTimeout(() => setHasCopied(false), 1800);
+      }
+    } catch {
+      // Fallback: silent fail
+    }
+  };
+
   if (category === "Documents") return <MarkdownDocument content={content} />;
 
   if (!content.trim()) {
     return (
-      <div className="flex h-full min-h-[240px] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[#e7e5df] bg-[#faf9f6] px-6 text-center text-[#756f66]">
-        <Code2 size={18} className="text-[#a49a8a]" aria-hidden="true" />
+      <div className="flex h-full min-h-[240px] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-neutral-200/60 bg-neutral-50/50 px-6 text-center text-neutral-500">
+        <Code2 size={18} className="text-neutral-400" aria-hidden="true" />
         <p className="text-sm">Add code to preview it here</p>
       </div>
     );
@@ -28,48 +46,111 @@ export const ArtifactContentView: React.FC<ArtifactContentViewProps> = ({
 
   const normalizedLanguage = normalizeArtifactLanguage(language);
   const highlighted = tokenizeCode(content, normalizedLanguage);
-  if (normalizedLanguage === "markup") {
-    return (
-      <iframe
-        title="HTML artifact preview"
-        sandbox="allow-scripts"
-        referrerPolicy="no-referrer"
-        className="h-full min-h-[360px] w-full rounded-xl border border-[#e7e5df] bg-white"
-        srcDoc={makeSandboxedHtml(content)}
-      />
-    );
-  }
-
   const lineCount = content.split("\n").length;
+
   return (
-    <section className="artifact-code-view flex h-full min-h-[240px] flex-col overflow-hidden rounded-xl border border-[#e7e5df] bg-[#faf9f6] text-[13px] text-[#4b463f]">
-      <header className="flex h-11 shrink-0 items-center justify-between border-b border-[#e8e6e1] bg-[#f4f2ed] px-4">
-        <span className="font-mono text-xs text-[#686158]">{language || "text"}</span>
-        <span className="text-[11px] tabular-nums text-[#8b8479]">
-          {lineCount} {lineCount === 1 ? "line" : "lines"}
-        </span>
-      </header>
-      <div className="min-h-0 flex-1 overflow-auto py-4 font-mono leading-6">
-        <div className="grid w-max min-w-full grid-cols-[3rem_auto] gap-x-5 px-4">
-          <div aria-hidden="true" className="text-right text-[#aaa49a] select-none">
-            {Array.from({ length: lineCount }, (_, index) => (
-              <div key={index} className="h-6">
-                {index + 1}
-              </div>
-            ))}
-          </div>
-          <pre className="m-0 whitespace-pre font-mono leading-6">
-            <code>{highlighted ? renderCodeTokens(highlighted) : content}</code>
-          </pre>
+    <section className="artifact-code-view flex h-full min-h-[280px] flex-col overflow-hidden rounded-2xl border border-neutral-200/60 bg-white text-[13px] text-neutral-800 shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
+      <header className="flex h-11 shrink-0 items-center justify-between border-b border-neutral-200/60 bg-neutral-50/60 px-4">
+        <div className="flex items-center gap-2.5">
+          <span className="font-mono text-xs font-medium text-neutral-600">
+            {language || "text"}
+          </span>
+          {canRenderLive && (
+            <div
+              role="tablist"
+              aria-label="Preview and code views"
+              className="inline-flex items-center rounded-full bg-neutral-200/60 p-0.5"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "preview"}
+                onClick={() => setActiveTab("preview")}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+                  activeTab === "preview"
+                    ? "bg-white text-neutral-900 shadow-sm"
+                    : "text-neutral-600 hover:text-neutral-900"
+                }`}
+              >
+                <Eye size={12} />
+                <span>Live preview</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "code"}
+                onClick={() => setActiveTab("code")}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+                  activeTab === "code"
+                    ? "bg-white text-neutral-900 shadow-sm"
+                    : "text-neutral-600 hover:text-neutral-900"
+                }`}
+              >
+                <Code2 size={12} />
+                <span>Code</span>
+              </button>
+            </div>
+          )}
         </div>
-      </div>
+
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] tabular-nums text-neutral-400">
+            {lineCount} {lineCount === 1 ? "line" : "lines"}
+          </span>
+          <button
+            type="button"
+            aria-label={hasCopied ? "Code copied to clipboard" : "Copy code"}
+            onClick={handleCopy}
+            className="inline-flex h-7 items-center gap-1.5 rounded-full border border-neutral-200/60 bg-white px-2.5 text-[11px] font-medium text-neutral-700 shadow-xs transition-colors hover:bg-neutral-50 hover:text-neutral-900"
+          >
+            {hasCopied ? (
+              <>
+                <Check size={12} className="text-emerald-600" />
+                <span className="text-emerald-700">Copied</span>
+              </>
+            ) : (
+              <>
+                <Copy size={12} />
+                <span>Copy</span>
+              </>
+            )}
+          </button>
+        </div>
+      </header>
+
+      {canRenderLive && activeTab === "preview" ? (
+        <div className="min-h-0 flex-1 bg-neutral-50/30 p-2">
+          <iframe
+            title="Artifact live preview"
+            sandbox="allow-scripts"
+            referrerPolicy="no-referrer"
+            className="h-full min-h-[360px] w-full rounded-xl border border-neutral-200/60 bg-white shadow-xs"
+            srcDoc={makeSandboxedHtml(content)}
+          />
+        </div>
+      ) : (
+        <div className="min-h-0 flex-1 overflow-auto py-4 font-mono leading-6 bg-[#faf9f6]/40">
+          <div className="grid w-max min-w-full grid-cols-[3rem_auto] gap-x-5 px-4">
+            <div aria-hidden="true" className="text-right text-neutral-400 select-none tabular-nums">
+              {Array.from({ length: lineCount }, (_, index) => (
+                <div key={index} className="h-6">
+                  {index + 1}
+                </div>
+              ))}
+            </div>
+            <pre className="m-0 whitespace-pre font-mono leading-6">
+              <code>{highlighted ? renderCodeTokens(highlighted) : content}</code>
+            </pre>
+          </div>
+        </div>
+      )}
     </section>
   );
 };
 
 function tokenizeCode(content: string, language: string): Prism.TokenStream | null {
   const grammar = Prism.languages[language];
-  if (!grammar || language === "markup") return null;
+  if (!grammar) return null;
   return Prism.tokenize(content, grammar);
 }
 
@@ -89,7 +170,12 @@ function renderCodeTokens(tokens: Prism.TokenStream): React.ReactNode {
 }
 
 function makeSandboxedHtml(content: string): string {
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none';"><style>html{color-scheme:light}body{font:15px/1.55 system-ui,sans-serif;margin:24px;color:#172033}img,svg,canvas{max-width:100%}</style></head><body>${content}</body></html>`;
+  const isSvg = /^\s*<svg[\s>]/i.test(content.trim());
+  const bodyStyles = isSvg
+    ? "display:flex;align-items:center;justify-center;min-height:100vh;margin:0;padding:24px;box-sizing:border-box;background:#ffffff;"
+    : "font:15px/1.55 system-ui,-apple-system,sans-serif;margin:24px;color:#172033;background:#ffffff;";
+
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none';"><style>html{color-scheme:light;height:100%}body{${bodyStyles}}img,svg,canvas{max-width:100%;height:auto;display:block}</style></head><body>${content}</body></html>`;
 }
 
 const markdownInlinePattern =
@@ -112,7 +198,7 @@ function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
                 href={url.href}
                 target="_blank"
                 rel="noreferrer"
-                className="text-[#756344] underline decoration-[#c6b99f] underline-offset-2 hover:text-[#57472f]"
+                className="text-neutral-900 underline decoration-neutral-300 underline-offset-2 hover:text-black"
               >
                 {link[1]}
               </a>
@@ -127,14 +213,14 @@ function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
         return (
           <code
             key={key}
-            className="rounded bg-[#f3f1ec] px-1.5 py-0.5 font-mono text-[0.9em] text-[#514a40]"
+            className="rounded bg-neutral-100 px-1.5 py-0.5 font-mono text-[0.9em] text-neutral-800"
           >
             {part.slice(1, -1)}
           </code>
         );
       if (part.startsWith("**") || part.startsWith("__"))
         return (
-          <strong key={key} className="font-semibold">
+          <strong key={key} className="font-semibold text-neutral-900">
             {part.slice(2, -2)}
           </strong>
         );
@@ -149,6 +235,7 @@ const MarkdownDocument: React.FC<{ content: string }> = ({ content }) => {
   const blocks: React.ReactNode[] = [];
   let index = 0;
   let blockId = 0;
+
   while (index < lines.length) {
     const line = lines[index] ?? "";
     if (!line.trim()) {
@@ -167,7 +254,7 @@ const MarkdownDocument: React.FC<{ content: string }> = ({ content }) => {
       blocks.push(
         <pre
           key={`block-${blockId++}`}
-          className="my-4 overflow-x-auto rounded-xl border border-[#e7e5df] bg-[#f6f4ef] p-4 font-mono text-[13px] leading-6 text-[#4b463f]"
+          className="my-4 overflow-x-auto rounded-xl border border-neutral-200/60 bg-[#f9f8f5] p-4 font-mono text-[13px] leading-6 text-neutral-800"
         >
           <code>{codeLines.join("\n")}</code>
         </pre>
@@ -177,13 +264,18 @@ const MarkdownDocument: React.FC<{ content: string }> = ({ content }) => {
     const heading = line.match(/^(#{1,6})\s+(.+)$/);
     if (heading) {
       const level = heading[1]!.length;
-      const className = level === 1 ? "text-2xl" : level === 2 ? "text-xl" : "text-lg";
+      const headingClass =
+        level === 1
+          ? "font-serif text-2xl font-normal tracking-tight text-neutral-950 mt-6 mb-2"
+          : level === 2
+            ? "font-serif text-xl font-normal tracking-tight text-neutral-950 mt-5 mb-2"
+            : "font-serif text-lg font-normal tracking-tight text-neutral-900 mt-4 mb-1.5";
       blocks.push(
         React.createElement(
           `h${level}`,
           {
             key: `block-${blockId++}`,
-            className: `mt-6 mb-2 font-semibold tracking-tight text-[#302c26] ${className}`,
+            className: headingClass,
           },
           renderInline(heading[2]!, `h-${blockId}`)
         )
@@ -192,7 +284,7 @@ const MarkdownDocument: React.FC<{ content: string }> = ({ content }) => {
       continue;
     }
     if (/^\s*([-*_])(?:\s*\1){2,}\s*$/.test(line)) {
-      blocks.push(<hr key={`block-${blockId++}`} className="my-5 border-[#e7e5df]" />);
+      blocks.push(<hr key={`block-${blockId++}`} className="my-5 border-neutral-200/60" />);
       index += 1;
       continue;
     }
@@ -210,7 +302,7 @@ const MarkdownDocument: React.FC<{ content: string }> = ({ content }) => {
       blocks.push(
         <ListTag
           key={`block-${blockId++}`}
-          className={`my-3 space-y-1 pl-6 text-[15px] leading-7 text-[#514c44] ${ordered ? "list-decimal" : "list-disc"}`}
+          className={`my-3 space-y-1 pl-6 text-[15px] leading-7 text-neutral-700 ${ordered ? "list-decimal" : "list-disc"}`}
         >
           {items.map((item, itemIndex) => (
             <li key={itemIndex}>{renderInline(item, `li-${blockId}-${itemIndex}`)}</li>
@@ -224,7 +316,7 @@ const MarkdownDocument: React.FC<{ content: string }> = ({ content }) => {
       blocks.push(
         <blockquote
           key={`block-${blockId++}`}
-          className="my-3 border-l-2 border-[#d8d1c5] pl-4 text-[#686158]"
+          className="my-3 border-l-2 border-neutral-300 pl-4 italic text-neutral-600"
         >
           {renderInline(quote, `q-${blockId}`)}
         </blockquote>
@@ -245,15 +337,15 @@ const MarkdownDocument: React.FC<{ content: string }> = ({ content }) => {
     blocks.push(
       <p
         key={`block-${blockId++}`}
-        className="my-3 whitespace-pre-wrap text-[15px] leading-7 text-[#514c44]"
+        className="my-3 whitespace-pre-wrap text-[15px] leading-7 text-neutral-700"
       >
         {renderInline(paragraph.join("\n"), `p-${blockId}`)}
       </p>
     );
   }
   return (
-    <article className="h-full overflow-y-auto rounded-xl border border-[#e7e5df] bg-white px-6 py-5">
-      {blocks.length ? blocks : <p className="text-sm text-[#a49a8a]">This document is empty.</p>}
+    <article className="h-full overflow-y-auto rounded-2xl border border-neutral-200/60 bg-white px-7 py-6">
+      {blocks.length ? blocks : <p className="text-sm text-neutral-400">This document is empty.</p>}
     </article>
   );
 };
