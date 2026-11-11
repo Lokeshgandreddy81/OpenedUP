@@ -1,26 +1,17 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useMemo, useEffect } from "react";
 import { ChevronDown, Search, FileText, Files, Trash2, Edit2, X, Plus } from "lucide-react";
 import { getModelMeta } from "@charan-interiors/contracts";
 import { useProviderKeys } from "../../customize/publicApi";
-import type { ProjectItem, ProjectSession } from "./projectTypes";
+import {
+  MAX_PROJECT_TOKENS,
+  estimateProjectTokens,
+  formatTokens,
+  type ProjectItem,
+  type ProjectSession,
+} from "./projectTypes";
 import { readChatAttachments } from "../../../app/files/chatAttachments";
 import { ChatInput, type AiModelId, type EffortLevel } from "../../chat";
 import type { ChatAttachmentFile } from "../../../app/files/chatAttachments";
-
-const MAX_PROJECT_TOKENS = 200_000;
-
-function estimateProjectTokens(instructions?: string, files?: ChatAttachmentFile[]): number {
-  const instructionsChars = (instructions || "").length;
-  const filesBytes = (files || []).reduce((acc, f) => acc + (f.size || 0), 0);
-  const estimated = Math.ceil((instructionsChars + filesBytes) / 4);
-  return Math.min(MAX_PROJECT_TOKENS, Math.max(0, estimated));
-}
-
-function formatTokens(num: number): string {
-  if (num < 1000) return `${num}`;
-  if (num < 1_000_000) return `${(num / 1000).toFixed(1)}k`;
-  return `${(num / 1_000_000).toFixed(1)}M`;
-}
 
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -40,6 +31,7 @@ export interface ProjectWorkspaceViewProps {
   onOpenSession: (session: ProjectSession) => void;
   onUpdateProject: (updated: ProjectItem) => void;
   onDeleteProject: (projectId: string) => void;
+  onDeleteSession?: (sessionId: string) => void;
   onOpenProviders: () => void;
   onOpenSkills?: () => void;
   onOpenProjects: () => void;
@@ -54,6 +46,7 @@ export const ProjectWorkspaceView: React.FC<ProjectWorkspaceViewProps> = ({
   onOpenSession,
   onUpdateProject,
   onDeleteProject,
+  onDeleteSession,
   onOpenProviders,
   onOpenSkills,
   onOpenProjects,
@@ -65,18 +58,58 @@ export const ProjectWorkspaceView: React.FC<ProjectWorkspaceViewProps> = ({
   );
   const [isHeaderMenuOpen, setIsHeaderMenuOpen] = useState(false);
   const [isInstructionsModalOpen, setIsInstructionsModalOpen] = useState(false);
+  const [isEditDetailsModalOpen, setIsEditDetailsModalOpen] = useState(false);
   const [isSessionSearchOpen, setIsSessionSearchOpen] = useState(false);
   const [sessionSearch, setSessionSearch] = useState("");
   const [instructionsText, setInstructionsText] = useState(project.customInstructions || "");
   const [projectName, setProjectName] = useState(project.name);
   const [projectDescription, setProjectDescription] = useState(project.description || "");
   const [fileError, setFileError] = useState("");
+  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const headerMenuRef = useRef<HTMLDivElement>(null);
+
+  // Close menus and modal on Escape
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (isInstructionsModalOpen) {
+          setIsInstructionsModalOpen(false);
+        } else if (isEditDetailsModalOpen) {
+          setIsEditDetailsModalOpen(false);
+        } else if (isHeaderMenuOpen) {
+          setIsHeaderMenuOpen(false);
+        } else if (isSessionSearchOpen) {
+          setIsSessionSearchOpen(false);
+          setSessionSearch("");
+        }
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isInstructionsModalOpen, isEditDetailsModalOpen, isHeaderMenuOpen, isSessionSearchOpen]);
+
+  // Click outside header dropdown
+  useEffect(() => {
+    if (!isHeaderMenuOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (headerMenuRef.current && !headerMenuRef.current.contains(e.target as Node)) {
+        setIsHeaderMenuOpen(false);
+      }
+    };
+    window.addEventListener("mousedown", handleClickOutside);
+    return () => window.removeEventListener("mousedown", handleClickOutside);
+  }, [isHeaderMenuOpen]);
 
   const { hasKey } = useProviderKeys();
-  const filteredSessions = (project.sessions || []).filter((session) =>
-    session.title.toLocaleLowerCase().includes(sessionSearch.trim().toLocaleLowerCase())
-  );
+
+  const filteredSessions = useMemo(() => {
+    return [...(project.sessions || [])]
+      .filter((session) =>
+        session.title.toLocaleLowerCase().includes(sessionSearch.trim().toLocaleLowerCase())
+      )
+      .sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
+  }, [project.sessions, sessionSearch]);
 
   const estimatedTokens = estimateProjectTokens(project.customInstructions, project.files);
   const capacityPercentage = Math.min(100, Math.round((estimatedTokens / MAX_PROJECT_TOKENS) * 100));
@@ -118,10 +151,54 @@ export const ProjectWorkspaceView: React.FC<ProjectWorkspaceViewProps> = ({
     e.target.value = "";
   };
 
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDraggingFiles(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDraggingFiles(false);
+  };
+
+  const handleDropFiles = async (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDraggingFiles(false);
+    const files = e.dataTransfer.files;
+    if (!files || files.length === 0) return;
+    const result = await readChatAttachments(Array.from(files), project.files || []);
+    setFileError(result.errors.join(" "));
+    const newFiles = result.files;
+
+    onUpdateProject({
+      ...project,
+      files: [...(project.files || []), ...newFiles],
+      updatedAt: Date.now(),
+    });
+  };
+
   const handleRemoveFile = (fileId: string) => {
     onUpdateProject({
       ...project,
       files: (project.files || []).filter((f) => f.id !== fileId),
+      updatedAt: Date.now(),
+    });
+  };
+
+  const handleDeleteSession = (sessionId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (onDeleteSession) {
+      onDeleteSession(sessionId);
+      return;
+    }
+    const remaining = (project.sessions || []).filter((s) => s.id !== sessionId);
+    onUpdateProject({
+      ...project,
+      sessions: remaining,
+      sessionCount: Math.max(0, remaining.length),
       updatedAt: Date.now(),
     });
   };
@@ -155,7 +232,7 @@ export const ProjectWorkspaceView: React.FC<ProjectWorkspaceViewProps> = ({
               Projects
             </button>
             <span className="text-neutral-300 font-light mx-0.5">/</span>
-            <div className="relative">
+            <div className="relative" ref={headerMenuRef}>
               <button
                 type="button"
                 onClick={() => setIsHeaderMenuOpen((v) => !v)}
@@ -177,8 +254,7 @@ export const ProjectWorkspaceView: React.FC<ProjectWorkspaceViewProps> = ({
                       setIsHeaderMenuOpen(false);
                       setProjectName(project.name);
                       setProjectDescription(project.description || "");
-                      setInstructionsText(project.customInstructions || "");
-                      setIsInstructionsModalOpen(true);
+                      setIsEditDetailsModalOpen(true);
                     }}
                     className="w-full text-left px-3.5 py-2 text-neutral-700 hover:bg-neutral-50 flex items-center gap-2.5 cursor-pointer font-medium transition-colors"
                   >
@@ -294,7 +370,7 @@ export const ProjectWorkspaceView: React.FC<ProjectWorkspaceViewProps> = ({
                 )}
               </div>
               {filteredSessions.length > 0 ? (
-                <div className="divide-y divide-neutral-100">
+                <div className="divide-y divide-neutral-200/60">
                   {filteredSessions.map((sess) => (
                     <div
                       key={sess.id}
@@ -320,9 +396,20 @@ export const ProjectWorkspaceView: React.FC<ProjectWorkspaceViewProps> = ({
                           </span>
                         )}
                       </div>
-                      <span className="text-[12px] text-neutral-400 group-hover:text-neutral-600 font-normal shrink-0 tabular-nums">
-                        {formatRelativeTime(sess.updatedAt)}
-                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-[12px] text-neutral-400 group-hover:text-neutral-600 font-normal tabular-nums">
+                          {formatRelativeTime(sess.updatedAt)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => handleDeleteSession(sess.id, e)}
+                          title="Delete session"
+                          aria-label={`Delete session ${sess.title || "Untitled"}`}
+                          className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded-md text-neutral-400 hover:text-neutral-700 hover:bg-neutral-200/60 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 cursor-pointer"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -337,7 +424,21 @@ export const ProjectWorkspaceView: React.FC<ProjectWorkspaceViewProps> = ({
           </div>
 
           {/* Right Column: Context Capacity, Instructions, Files, Private Label */}
-          <div className="w-full shrink-0 self-start rounded-3xl bg-neutral-50/70 border border-neutral-200/60 p-6 shadow-xs flex flex-col gap-5">
+          <div
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDropFiles}
+            className={`w-full shrink-0 self-start rounded-3xl bg-neutral-50/70 border transition-all duration-150 p-6 shadow-xs flex flex-col gap-5 ${
+              isDraggingFiles
+                ? "border-neutral-900 bg-neutral-100 ring-2 ring-neutral-900/20"
+                : "border-neutral-200/60"
+            }`}
+          >
+            {isDraggingFiles && (
+              <div className="p-3 rounded-2xl bg-neutral-900 text-white text-center text-xs font-medium animate-in fade-in zoom-in-95">
+                Drop files here to add to project knowledge
+              </div>
+            )}
             <div>
               <h2 className="text-[16px] font-serif text-neutral-900 tracking-tight font-normal mb-1">
                 Project context
@@ -358,7 +459,11 @@ export const ProjectWorkspaceView: React.FC<ProjectWorkspaceViewProps> = ({
               <div className="h-1.5 w-full bg-neutral-100 rounded-full overflow-hidden">
                 <div
                   className={`h-full rounded-full transition-all duration-300 ${
-                    capacityPercentage > 85 ? "bg-amber-500" : "bg-neutral-900"
+                    capacityPercentage > 95
+                      ? "bg-rose-500"
+                      : capacityPercentage > 80
+                      ? "bg-amber-500"
+                      : "bg-neutral-900"
                   }`}
                   style={{ width: `${Math.max(capacityPercentage, estimatedTokens > 0 ? 3 : 0)}%` }}
                 />
@@ -398,13 +503,25 @@ export const ProjectWorkspaceView: React.FC<ProjectWorkspaceViewProps> = ({
             </div>
 
             {/* Files Section */}
-            <div className="flex flex-col gap-2 border-t border-neutral-200/60 pt-4">
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDraggingFiles(true);
+              }}
+              onDragLeave={() => setIsDraggingFiles(false)}
+              onDrop={handleDropFiles}
+              className={`flex flex-col gap-2 border-t border-neutral-200/60 pt-4 rounded-2xl transition-all ${
+                isDraggingFiles
+                  ? "bg-neutral-100/80 ring-2 ring-neutral-900/20 p-2 -mx-2"
+                  : ""
+              }`}
+            >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-neutral-900">
                   <Files size={16} strokeWidth={1.75} className="text-neutral-500" />
                   <span className="text-[13.5px] font-medium">Knowledge files</span>
                   {project.files && project.files.length > 0 && (
-                    <span className="rounded-full bg-neutral-200/70 px-2 py-0.2 text-[10.5px] font-medium text-neutral-700 tabular-nums">
+                    <span className="rounded-full bg-neutral-100 border border-neutral-200/60 px-2 py-0.5 text-[10.5px] font-medium text-neutral-600 tabular-nums">
                       {project.files.length}
                     </span>
                   )}
@@ -460,9 +577,19 @@ export const ProjectWorkspaceView: React.FC<ProjectWorkspaceViewProps> = ({
                   ))}
                 </div>
               ) : (
-                <p className="text-[12px] text-neutral-400 italic">
-                  No knowledge files uploaded.
-                </p>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="mt-1 flex flex-col items-center justify-center p-4 rounded-2xl border border-dashed border-neutral-300 hover:border-neutral-400 hover:bg-white/80 transition-colors text-center cursor-pointer group"
+                >
+                  <Files size={18} className="text-neutral-400 group-hover:text-neutral-600 transition-colors mb-1.5" />
+                  <span className="text-[12.5px] font-medium text-neutral-700 group-hover:text-neutral-900">
+                    Upload knowledge files
+                  </span>
+                  <span className="text-[11px] text-neutral-400 mt-0.5">
+                    Documents, notes, or data context
+                  </span>
+                </button>
               )}
               {fileError && (
                 <p role="alert" className="text-xs text-rose-600">
@@ -479,69 +606,91 @@ export const ProjectWorkspaceView: React.FC<ProjectWorkspaceViewProps> = ({
         </div>
       </div>
 
-      {/* ── Edit Project Details Modal / Drawer ── */}
+      {/* ── Edit Project Details Drawer (Claude Projects Standard) ── */}
       {isInstructionsModalOpen && (
         <div
           role="dialog"
           aria-modal="true"
           onClick={() => setIsInstructionsModalOpen(false)}
-          className="fixed inset-0 z-50 bg-neutral-900/35 backdrop-blur-[3px] flex items-center justify-center p-4 animate-in fade-in duration-150"
+          className="fixed inset-0 z-50 bg-neutral-900/35 backdrop-blur-[3px] flex justify-end animate-in fade-in duration-150"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-neutral-200/70 p-7 flex flex-col animate-in zoom-in-95 duration-150"
+            className="w-full sm:w-[480px] max-w-lg h-full bg-white border-l border-neutral-200/60 shadow-2xl p-6 sm:p-7 flex flex-col justify-between animate-in slide-in-from-right duration-200 overflow-y-auto"
           >
-            <div className="flex items-center justify-between mb-5">
-              <h2 className="font-serif text-[22px] font-normal tracking-tight text-neutral-900">
-                Project details
-              </h2>
-              <button
-                type="button"
-                onClick={() => setIsInstructionsModalOpen(false)}
-                aria-label="Close dialog"
-                title="Close"
-                className="w-8 h-8 rounded-full flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
-              >
-                <X size={16} />
-              </button>
+            <div>
+              <div className="flex items-center justify-between mb-5">
+                <div>
+                  <h2 className="font-serif text-[22px] font-normal tracking-tight text-neutral-900">
+                    Project details
+                  </h2>
+                  <p className="text-[12px] text-neutral-500 mt-0.5">
+                    Custom instructions and knowledge workspace
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsInstructionsModalOpen(false)}
+                  aria-label="Close dialog"
+                  title="Close"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="mb-4">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-[13px] font-medium text-neutral-900">Project name</span>
+                  <span className="text-[11px] text-neutral-400 font-normal tabular-nums">
+                    {projectName.length} / 200
+                  </span>
+                </div>
+                <input
+                  value={projectName}
+                  onChange={(e) => setProjectName(e.target.value)}
+                  maxLength={200}
+                  className="w-full rounded-xl border border-neutral-200/60 bg-white px-3.5 py-2.5 text-[13.5px] font-normal text-neutral-900 outline-none transition-[border-color,box-shadow] focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900/10"
+                />
+              </div>
+              <div className="mb-4">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-[13px] font-medium text-neutral-900">Description</span>
+                  <span className="text-[11px] text-neutral-400 font-normal tabular-nums">
+                    {projectDescription.length} / 4,000
+                  </span>
+                </div>
+                <textarea
+                  rows={2}
+                  value={projectDescription}
+                  onChange={(e) => setProjectDescription(e.target.value)}
+                  maxLength={4000}
+                  className="w-full resize-y rounded-xl border border-neutral-200/60 bg-white px-3.5 py-2.5 text-[13.5px] font-normal text-neutral-900 outline-none transition-[border-color,box-shadow] focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900/10"
+                />
+              </div>
+              <div className="mb-2">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-[13px] font-medium text-neutral-900">Custom instructions</span>
+                  <span className="text-[11px] text-neutral-400 font-normal tabular-nums">
+                    {instructionsText.length} / 4,000
+                  </span>
+                </div>
+              </div>
+
+              <textarea
+                rows={8}
+                value={instructionsText}
+                onChange={(e) => setInstructionsText(e.target.value)}
+                placeholder="e.g. Always reference financial formulas, cite specific document chapters, summarize key totals..."
+                className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200/60 bg-white focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900/10 text-[13.5px] text-neutral-900 outline-none transition-all resize-y leading-relaxed"
+              />
             </div>
 
-            <label className="mb-4 block text-[13px] font-medium text-neutral-900">
-              Project name
-              <input
-                value={projectName}
-                onChange={(e) => setProjectName(e.target.value)}
-                maxLength={200}
-                className="mt-1.5 w-full rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 text-[13.5px] font-normal text-neutral-900 outline-none transition-[border-color,box-shadow] focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900/10"
-              />
-            </label>
-            <label className="mb-4 block text-[13px] font-medium text-neutral-900">
-              Description
-              <textarea
-                rows={2}
-                value={projectDescription}
-                onChange={(e) => setProjectDescription(e.target.value)}
-                maxLength={4000}
-                className="mt-1.5 w-full resize-y rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 text-[13.5px] font-normal text-neutral-900 outline-none transition-[border-color,box-shadow] focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900/10"
-              />
-            </label>
-            <label className="mb-2 block text-[13px] font-medium text-neutral-900">
-              Custom instructions
-            </label>
-
-            <textarea
-              rows={6}
-              value={instructionsText}
-              onChange={(e) => setInstructionsText(e.target.value)}
-              placeholder="e.g. Always reference financial formulas, cite specific document chapters, summarize key totals..."
-              className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 bg-white focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900/10 text-[13.5px] text-neutral-900 outline-none transition-all resize-y"
-            />
-
-            <div className="flex items-center justify-end gap-3 mt-6">
+            <div className="flex items-center justify-end gap-3 mt-6 pt-4 border-t border-neutral-200/60">
               <button
                 type="button"
                 onClick={() => setIsInstructionsModalOpen(false)}
-                className="px-4.5 py-2 rounded-full border border-neutral-200/70 bg-white hover:bg-neutral-50 text-[13px] font-medium text-neutral-700 transition-colors cursor-pointer shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
+                className="px-4.5 py-2 rounded-full border border-neutral-200/60 bg-white hover:bg-neutral-50 text-[13px] font-medium text-neutral-700 transition-colors cursor-pointer shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
               >
                 Cancel
               </button>

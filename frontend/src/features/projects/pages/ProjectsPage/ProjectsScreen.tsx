@@ -10,6 +10,7 @@ import {
   ListChecks,
   FileText,
   Files,
+  FolderOpen,
 } from "lucide-react";
 import { getProviderChatRequestConfig } from "../../../customize/publicApi";
 import { useChatAuth } from "../../../../app/auth/useChatAuth";
@@ -373,13 +374,15 @@ export const ProjectsScreen: React.FC<{
         (p) =>
           (p.name && p.name.toLowerCase().includes(q)) ||
           (p.description && p.description.toLowerCase().includes(q)) ||
-          (p.customInstructions && p.customInstructions.toLowerCase().includes(q))
+          (p.customInstructions && p.customInstructions.toLowerCase().includes(q)) ||
+          p.files?.some((f) => f.name.toLowerCase().includes(q)) ||
+          p.sessions?.some((s) => s.title.toLowerCase().includes(q))
       );
     }
     list.sort((a, b) => {
-      if (sortBy === "updated") return (b.updatedAt || 0) - (a.updatedAt || 0);
+      if (sortBy === "updated" || sortBy === "recent") return (b.updatedAt || 0) - (a.updatedAt || 0);
       if (sortBy === "created") return (b.createdAt || 0) - (a.createdAt || 0);
-      if (sortBy === "name") return (a.name || "").localeCompare(b.name || "");
+      if (sortBy === "name" || sortBy === "title") return (a.name || "").localeCompare(b.name || "");
       return 0;
     });
     return list;
@@ -733,7 +736,7 @@ export const ProjectsScreen: React.FC<{
         <button
           type="button"
           onClick={retryProjectSync}
-          className="rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium text-neutral-800"
+          className="rounded-full border border-neutral-200/60 bg-white hover:bg-neutral-50 px-4 py-1.5 text-sm font-medium text-neutral-800 transition-colors shadow-2xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
         >
           Retry
         </button>
@@ -772,6 +775,21 @@ export const ProjectsScreen: React.FC<{
           onOpenSession={(sess) => {
             setActiveSessionId(sess.id);
             setViewState("session");
+          }}
+          onDeleteSession={(sId) => {
+            if (currentUidRef.current !== (user?.uid ?? null)) return;
+            const remaining = (activeProject.sessions || []).filter((s) => s.id !== sId);
+            const updatedProject: ProjectItem = {
+              ...activeProject,
+              sessions: remaining,
+              sessionCount: Math.max(0, remaining.length),
+              updatedAt: Date.now(),
+            };
+            setProjects((prev) =>
+              currentUidRef.current === (user?.uid ?? null)
+                ? prev.map((p) => (p.id === updatedProject.id ? updatedProject : p))
+                : prev
+            );
           }}
           onUpdateProject={(updated) => {
             if (currentUidRef.current !== (user?.uid ?? null)) return;
@@ -817,6 +835,14 @@ export const ProjectsScreen: React.FC<{
           onOpenPlugins={onOpenPlugins}
           onOpenBenchmarks={onOpenBenchmarks}
           onOpenArtifacts={onOpenArtifacts}
+          onUpdateProject={(updated) => {
+            if (currentUidRef.current !== (user?.uid ?? null)) return;
+            setProjects((prev) =>
+              currentUidRef.current === (user?.uid ?? null)
+                ? prev.map((p) => (p.id === updated.id ? updated : p))
+                : prev
+            );
+          }}
           isInitialGenerating={generatingSessionId === activeSession.id}
           onStopInitialGeneration={() => {
             if (
@@ -883,7 +909,7 @@ export const ProjectsScreen: React.FC<{
             {/* Search Toggle / Input */}
             <div className="relative flex items-center">
               {isSearchOpen ? (
-                <div className="flex items-center gap-2 bg-neutral-100 rounded-full px-3 py-1 border-0 transition-colors animate-in fade-in zoom-in-95">
+                <div className="flex items-center gap-2 bg-neutral-100 rounded-full px-3 py-1 border border-neutral-200/60 transition-colors animate-in fade-in zoom-in-95">
                   <Search size={13} className="text-neutral-400 shrink-0" />
                   <input
                     ref={searchInputRef}
@@ -919,7 +945,7 @@ export const ProjectsScreen: React.FC<{
                   onClick={() => setIsSearchOpen(true)}
                   title="Search projects (⌘K)"
                   aria-label="Search projects"
-                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-neutral-100 text-neutral-600 transition-colors hover:bg-neutral-200/60 hover:text-neutral-900 border-0"
+                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-neutral-100 text-neutral-600 transition-colors hover:bg-neutral-200/60 hover:text-neutral-900 border border-neutral-200/60"
                 >
                   <Search size={14} strokeWidth={1.75} />
                 </button>
@@ -935,13 +961,20 @@ export const ProjectsScreen: React.FC<{
                 aria-label="Sort projects"
                 aria-expanded={isSortMenuOpen}
                 aria-controls="project-sort-options"
-                className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[11px] font-medium transition-colors cursor-pointer border-0 ${
+                className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[11px] font-medium transition-colors cursor-pointer border ${
                   isSortMenuOpen
-                    ? "bg-neutral-900 text-white"
-                    : "bg-neutral-100 text-neutral-700 hover:text-neutral-900 hover:bg-neutral-200/60"
+                    ? "bg-neutral-900 text-white border-neutral-900"
+                    : "bg-neutral-100 text-neutral-700 hover:text-neutral-900 hover:bg-neutral-200/60 border-neutral-200/60"
                 }`}
               >
-                <span>Sort</span>
+                <span>
+                  Sort:{" "}
+                  {sortBy === "updated"
+                    ? "Recent"
+                    : sortBy === "name"
+                    ? "Title"
+                    : "Created"}
+                </span>
                 <ArrowUpDown size={12} strokeWidth={1.75} />
               </button>
 
@@ -958,15 +991,27 @@ export const ProjectsScreen: React.FC<{
                   </div>
                   <button
                     type="button"
-                    aria-pressed={sortBy === "updated"}
+                    aria-pressed={sortBy === "updated" || sortBy === "recent"}
                     onClick={() => {
-                      setSortBy("updated");
+                      setSortBy("recent");
                       setIsSortMenuOpen(false);
                     }}
                     className="flex w-full cursor-pointer items-center justify-between px-2.5 py-1.5 rounded-lg text-left text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-950 border-0"
                   >
-                    <span>Recently updated</span>
-                    {sortBy === "updated" && <Check size={12} className="text-neutral-900" />}
+                    <span>Recent activity</span>
+                    {(sortBy === "updated" || sortBy === "recent") && <Check size={12} className="text-neutral-900" />}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={sortBy === "name" || sortBy === "title"}
+                    onClick={() => {
+                      setSortBy("title");
+                      setIsSortMenuOpen(false);
+                    }}
+                    className="flex w-full cursor-pointer items-center justify-between px-2.5 py-1.5 rounded-lg text-left text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-950 border-0"
+                  >
+                    <span>Title (A to Z)</span>
+                    {(sortBy === "name" || sortBy === "title") && <Check size={12} className="text-neutral-900" />}
                   </button>
                   <button
                     type="button"
@@ -980,18 +1025,6 @@ export const ProjectsScreen: React.FC<{
                     <span>Date created</span>
                     {sortBy === "created" && <Check size={12} className="text-neutral-900" />}
                   </button>
-                  <button
-                    type="button"
-                    aria-pressed={sortBy === "name"}
-                    onClick={() => {
-                      setSortBy("name");
-                      setIsSortMenuOpen(false);
-                    }}
-                    className="flex w-full cursor-pointer items-center justify-between px-2.5 py-1.5 rounded-lg text-left text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-950 border-0"
-                  >
-                    <span>Name (A to Z)</span>
-                    {sortBy === "name" && <Check size={12} className="text-neutral-900" />}
-                  </button>
                 </div>
               )}
             </div>
@@ -1002,7 +1035,7 @@ export const ProjectsScreen: React.FC<{
               onClick={handleOpenCreateModal}
               title="Create new project"
               aria-label="New project"
-              className="inline-flex h-8 items-center justify-center rounded-full bg-neutral-900 px-3.5 text-[11px] font-medium text-white hover:bg-neutral-800 transition-colors cursor-pointer border-0 shrink-0"
+              className="inline-flex h-8 items-center justify-center rounded-full bg-neutral-900 px-3.5 text-[11px] font-medium text-white hover:bg-neutral-800 transition-colors cursor-pointer border border-neutral-900 shadow-2xs shrink-0"
             >
               New project
             </button>
@@ -1013,7 +1046,7 @@ export const ProjectsScreen: React.FC<{
         <main className="flex-1 w-full flex flex-col pb-12">
           {projects.length > 0 && (
             <div className="w-full flex items-center justify-between gap-2 pt-4 pb-1">
-              <span className="text-[11px] text-neutral-500 whitespace-nowrap">
+              <span className="text-[11px] text-neutral-500 whitespace-nowrap tabular-nums">
                 Showing {filteredProjects.length} of {projects.length}{" "}
                 {projects.length === 1 ? "project" : "projects"}
               </span>
@@ -1057,7 +1090,7 @@ export const ProjectsScreen: React.FC<{
               <button
                 type="button"
                 onClick={handleOpenCreateModal}
-                className="mt-4 px-4 py-1.5 rounded-full bg-neutral-900 text-white hover:bg-neutral-800 text-[11px] font-medium transition-colors cursor-pointer border-0"
+                className="mt-4 px-4 py-1.5 rounded-full bg-neutral-900 text-white hover:bg-neutral-800 text-[11px] font-medium transition-colors cursor-pointer border border-neutral-900 shadow-2xs"
               >
                 New project
               </button>
@@ -1073,7 +1106,7 @@ export const ProjectsScreen: React.FC<{
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="px-3.5 py-1.5 rounded-full bg-neutral-900 text-white hover:bg-neutral-800 text-[11px] font-medium transition-colors cursor-pointer border-0"
+                className="px-3.5 py-1.5 rounded-full bg-neutral-900 text-white hover:bg-neutral-800 text-[11px] font-medium transition-colors cursor-pointer border border-neutral-900 shadow-2xs"
               >
                 Clear search
               </button>
@@ -1146,15 +1179,28 @@ export const ProjectsScreen: React.FC<{
                             {cardMenuOpenId === project.id && (
                               <div
                                 onClick={(e) => e.stopPropagation()}
-                                className="absolute right-0 top-full z-30 mt-1 w-40 rounded-2xl border border-neutral-200/60 bg-white p-1 text-xs shadow-[0_12px_28px_rgba(0,0,0,0.08)] animate-in fade-in duration-100"
+                                className="absolute right-0 top-full z-30 mt-1 w-44 rounded-2xl border border-neutral-200/60 bg-white p-1 text-xs shadow-[0_12px_28px_rgba(0,0,0,0.08)] animate-in fade-in duration-100"
                               >
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setActiveProjectId(project.id);
+                                    setViewState("workspace");
+                                    setCardMenuOpenId(null);
+                                  }}
+                                  className="flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left text-neutral-800 transition-colors hover:bg-neutral-100 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 font-medium rounded-xl"
+                                >
+                                  <FolderOpen size={13} className="text-neutral-600 shrink-0" />
+                                  <span>Open workspace</span>
+                                </button>
+                                <div className="my-1 border-t border-neutral-100" />
                                 <button
                                   type="button"
                                   onClick={(e) => handleDeleteProject(project.id, e)}
                                   onKeyDown={(event) => event.stopPropagation()}
-                                  className="flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left text-neutral-800 transition-colors hover:bg-neutral-100 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 font-medium"
+                                  className="flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left text-rose-600 transition-colors hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 font-medium rounded-xl"
                                 >
-                                  <Trash2 size={13} className="text-neutral-700 shrink-0" />
+                                  <Trash2 size={13} className="text-rose-500 shrink-0" />
                                   <span>Delete project</span>
                                 </button>
                               </div>
@@ -1231,20 +1277,39 @@ export const ProjectsScreen: React.FC<{
                   What are you trying to achieve?
                 </label>
                 <textarea
-                  rows={4}
+                  rows={3}
                   value={newDesc}
                   onChange={(e) => setNewDesc(e.target.value)}
                   placeholder="Describe your project, goals, subject, etc..."
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200/60 hover:border-neutral-300 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900/10 text-[14px] text-neutral-900 placeholder-neutral-400 outline-none transition-all resize-y min-h-[96px]"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200/60 hover:border-neutral-300 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900/10 text-[14px] text-neutral-900 placeholder-neutral-400 outline-none transition-all resize-y min-h-[76px]"
                 />
               </div>
 
-              {/* Field 3: Context optional (Clicking "Add context" triggers file upload) */}
+              {/* Field 3: Custom instructions (optional) */}
+              <div className="mb-5">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[14px] md:text-[14.5px] font-medium text-neutral-900">
+                      Custom instructions
+                    </span>
+                    <span className="text-[13px] text-neutral-500 font-normal">optional</span>
+                  </div>
+                </div>
+                <textarea
+                  rows={3}
+                  value={newContext}
+                  onChange={(e) => setNewContext(e.target.value)}
+                  placeholder="How should Sara respond in this project? Provide specific guidance, domain context, tone, or formatting rules..."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200/60 hover:border-neutral-300 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900/10 text-[14px] text-neutral-900 placeholder-neutral-400 outline-none transition-all resize-y min-h-[76px]"
+                />
+              </div>
+
+              {/* Field 4: Context files (optional) */}
               <div className="mb-3">
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-2">
                     <span className="text-[14px] md:text-[14.5px] font-medium text-neutral-900">
-                      Context
+                      Files
                     </span>
                     <span className="text-[13px] text-neutral-500 font-normal">optional</span>
                   </div>
@@ -1280,7 +1345,7 @@ export const ProjectsScreen: React.FC<{
                     className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-neutral-200/60 bg-white hover:bg-neutral-50 text-neutral-800 text-[13px] font-normal shadow-2xs transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
                   >
                     <Plus size={14} className="text-neutral-700 stroke-[2.2]" />
-                    <span>Add context</span>
+                    <span>Add files</span>
                   </button>
                 ) : (
                   <div className="flex flex-col gap-2 p-2.5 rounded-2xl bg-neutral-50/80 border border-neutral-200/60 animate-in fade-in duration-150">

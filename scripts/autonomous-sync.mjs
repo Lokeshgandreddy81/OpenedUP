@@ -33,10 +33,19 @@ function sleep(ms) {
 
 function run(cmd, options = {}) {
   try {
-    return execSync(cmd, { cwd: ROOT_DIR, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], ...options }).trim();
+    return execSync(cmd, { cwd: ROOT_DIR, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024, ...options }).trim();
   } catch (err) {
     const stderr = err.stderr ? err.stderr.toString().trim() : err.message;
     throw new Error(`Command failed: ${cmd}\n${stderr}`);
+  }
+}
+
+function isProcessAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === 'EPERM';
   }
 }
 
@@ -58,8 +67,8 @@ async function acquireLock(agentId) {
         try {
           const content = fs.readFileSync(LOCK_FILE, 'utf8');
           const parsed = JSON.parse(content);
-          if (Date.now() - parsed.timestamp > LOCK_TIMEOUT_MS) {
-            console.warn(`[autonomous-sync] Detected stale lock from ${parsed.agentId} (${Math.round((Date.now() - parsed.timestamp) / 1000)}s old). Breaking lock.`);
+          if (Date.now() - parsed.timestamp > LOCK_TIMEOUT_MS || (parsed.pid && !isProcessAlive(parsed.pid))) {
+            console.warn(`[autonomous-sync] Detected dead/stale lock from ${parsed.agentId} (PID: ${parsed.pid}). Breaking lock.`);
             fs.unlinkSync(LOCK_FILE);
             continue;
           }
