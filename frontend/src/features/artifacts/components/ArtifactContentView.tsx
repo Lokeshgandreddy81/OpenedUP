@@ -133,7 +133,7 @@ export const ArtifactContentView: React.FC<ArtifactContentViewProps> = ({
           />
         </div>
       ) : (
-        <div className="min-h-0 flex-1 overflow-auto py-4 font-mono leading-6 bg-[#faf9f6]/40">
+        <div className="min-h-0 flex-1 overflow-auto py-4 font-mono leading-6 bg-neutral-50/40">
           <div className="grid w-max min-w-full grid-cols-[3rem_auto] gap-x-5 px-4">
             <div aria-hidden="true" className="text-right text-neutral-400 select-none tabular-nums">
               {Array.from({ length: lineCount }, (_, index) => (
@@ -176,7 +176,7 @@ function renderCodeTokens(tokens: Prism.TokenStream): React.ReactNode {
 function makeSandboxedHtml(content: string): string {
   const isSvg = /^\s*<svg[\s>]/i.test(content.trim());
   const bodyStyles = isSvg
-    ? "display:flex;align-items:center;justify-center;min-height:100vh;margin:0;padding:24px;box-sizing:border-box;background:#ffffff;"
+    ? "display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px;box-sizing:border-box;background:#ffffff;"
     : "font:15px/1.55 system-ui,-apple-system,sans-serif;margin:24px;color:#172033;background:#ffffff;";
 
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none';"><style>html{color-scheme:light;height:100%}body{${bodyStyles}}img,svg,canvas{max-width:100%;height:auto;display:block}</style></head><body>${content}</body></html>`;
@@ -249,19 +249,30 @@ const MarkdownDocument: React.FC<{ content: string }> = ({ content }) => {
     const fence = line.match(/^\s*```\s*([\w+-]*)\s*$/);
     if (fence) {
       const codeLines: string[] = [];
+      const rawLanguage = fence[1]?.trim().toLowerCase() || "";
       index += 1;
       while (index < lines.length && !/^\s*```\s*$/.test(lines[index] ?? "")) {
         codeLines.push(lines[index] ?? "");
         index += 1;
       }
       index += 1;
+      const codeContent = codeLines.join("\n");
+      const normalizedLang = rawLanguage ? normalizeArtifactLanguage(rawLanguage) : "";
+      const highlightedTokens = normalizedLang ? tokenizeCode(codeContent, normalizedLang) : null;
       blocks.push(
-        <pre
+        <div
           key={`block-${blockId++}`}
-          className="my-4 overflow-x-auto rounded-xl border border-neutral-200/60 bg-[#f9f8f5] p-4 font-mono text-[13px] leading-6 text-neutral-800"
+          className="my-4 overflow-hidden rounded-xl border border-neutral-200/60 bg-neutral-50/50 shadow-2xs"
         >
-          <code>{codeLines.join("\n")}</code>
-        </pre>
+          {rawLanguage && (
+            <div className="flex h-7 items-center justify-between border-b border-neutral-200/60 bg-neutral-50/80 px-3.5 text-[11px] font-mono text-neutral-500">
+              <span>{rawLanguage}</span>
+            </div>
+          )}
+          <pre className="overflow-x-auto p-4 font-mono text-[13px] leading-6 text-neutral-800">
+            <code>{highlightedTokens ? renderCodeTokens(highlightedTokens) : codeContent}</code>
+          </pre>
+        </div>
       );
       continue;
     }

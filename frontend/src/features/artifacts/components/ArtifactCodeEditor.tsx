@@ -40,7 +40,7 @@ const LanguageMark: React.FC<{ language: string; compact?: boolean }> = ({
   const icon = option?.icon;
 
   if (!icon) {
-    return <Code2 aria-hidden="true" size={compact ? 15 : 16} className="text-[#756344]" />;
+    return <Code2 aria-hidden="true" size={compact ? 15 : 16} className="text-neutral-500" />;
   }
 
   return (
