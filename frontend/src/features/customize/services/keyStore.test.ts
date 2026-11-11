@@ -7,6 +7,11 @@ import {
   getProviderChatRequestConfig,
   getUrlsForUser,
   migrateStoredUrlGroups,
+  purgeSensitiveKeysFromPersistentStorage,
+  getCustomModelId,
+  saveCustomModelId,
+  getCustomModelProvider,
+  saveCustomModelProvider,
 } from "./keyStore";
 
 function deferred<T>() {
@@ -146,6 +151,75 @@ test("chat provider config selects endpoint by the request's current account", (
       getProviderChatRequestConfig("gpt-6-astra", null).headers["X-Expected-User-Id"],
       undefined
     );
+  } finally {
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      value: originalWindow,
+    });
+  }
+});
+
+test("purgeSensitiveKeysFromPersistentStorage removes legacy keys from storage", () => {
+  const originalWindow = globalThis.window;
+  const storage = new Map<string, string>([
+    ["openedup_byok_keys_v1", JSON.stringify({ openai: "sk-secret-legacy" })],
+  ]);
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: {
+      localStorage: {
+        getItem: (k: string) => storage.get(k) ?? null,
+        setItem: (k: string, v: string) => storage.set(k, v),
+        removeItem: (k: string) => storage.delete(k),
+      },
+      sessionStorage: {
+        removeItem: (k: string) => storage.delete(k),
+      },
+    } as unknown as Window & typeof globalThis,
+  });
+
+  try {
+    assert.ok(storage.has("openedup_byok_keys_v1"));
+    purgeSensitiveKeysFromPersistentStorage();
+    assert.equal(storage.has("openedup_byok_keys_v1"), false);
+  } finally {
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      value: originalWindow,
+    });
+  }
+});
+
+test("custom model and provider persistence handles valid values and fallback defaults", () => {
+  const originalWindow = globalThis.window;
+  const storage = new Map<string, string>();
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: {
+      localStorage: {
+        getItem: (k: string) => storage.get(k) ?? null,
+        setItem: (k: string, v: string) => storage.set(k, v),
+        removeItem: (k: string) => storage.delete(k),
+      },
+      dispatchEvent: () => true,
+    } as unknown as Window & typeof globalThis,
+  });
+
+  try {
+    // Model ID
+    assert.equal(getCustomModelId(), "");
+    saveCustomModelId("  qwen-2.5-coder-32b  ");
+    assert.equal(getCustomModelId(), "qwen-2.5-coder-32b");
+    saveCustomModelId("   ");
+    assert.equal(getCustomModelId(), "");
+
+    // Model Provider
+    assert.equal(getCustomModelProvider(), "custom");
+    saveCustomModelProvider("anthropic");
+    assert.equal(getCustomModelProvider(), "anthropic");
+    // Invalid provider in storage defaults safely to 'custom'
+    storage.set("openedup_byok_custom_provider_v1", "invalid_unsupported_provider");
+    assert.equal(getCustomModelProvider(), "custom");
   } finally {
     Object.defineProperty(globalThis, "window", {
       configurable: true,
