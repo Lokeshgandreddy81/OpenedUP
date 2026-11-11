@@ -12,7 +12,7 @@
   ],
   "headers": [
     {
-      "source": "/assets/(.*)",
+      "source": "/assets/:path*",
       "headers": [
         {
           "key": "Cache-Control",
@@ -21,7 +21,7 @@
       ]
     },
     {
-      "source": "/(img|logos|videos)/(.*)",
+      "source": "/:folder(img|logos|videos)/:path*",
       "headers": [
         {
           "key": "Cache-Control",
@@ -30,7 +30,7 @@
       ]
     },
     {
-      "source": "/(.*\\.(?:ico|png|jpg|jpeg|gif|webp|svg|woff2?))",
+      "source": "/:path*\\.(ico|png|jpg|jpeg|gif|webp|svg|woff|woff2)",
       "headers": [
         {
           "key": "Cache-Control",
@@ -39,7 +39,7 @@
       ]
     },
     {
-      "source": "/(robots\\.txt|sitemap\\.xml)",
+      "source": "/:file(robots\\.txt|sitemap\\.xml)",
       "headers": [
         {
           "key": "Cache-Control",

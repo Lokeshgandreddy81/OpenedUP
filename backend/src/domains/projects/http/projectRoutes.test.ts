@@ -6,6 +6,11 @@ import path from "node:path";
 import test, { after, type TestContext } from "node:test";
 import { ProjectRepository } from "../repositories/projectRepository.js";
 
+const origChatDbPath = process.env["CHAT_DB_PATH"];
+const origSupabaseUrl = process.env["SUPABASE_URL"];
+const origSupabasePubKey = process.env["SUPABASE_PUBLISHABLE_KEY"];
+const origSupabaseSecKey = process.env["SUPABASE_SECRET_KEY"];
+
 const testDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "openedup-project-routes-"));
 process.env["CHAT_DB_PATH"] = path.join(testDirectory, "projects.sqlite");
 process.env["SUPABASE_URL"] = "https://openedup-project-routes-test.supabase.co";
@@ -23,6 +28,14 @@ const nativeFetch = globalThis.fetch.bind(globalThis);
 after(() => {
   closeChatDatabase();
   fs.rmSync(testDirectory, { recursive: true, force: true });
+  if (origChatDbPath === undefined) delete process.env["CHAT_DB_PATH"];
+  else process.env["CHAT_DB_PATH"] = origChatDbPath;
+  if (origSupabaseUrl === undefined) delete process.env["SUPABASE_URL"];
+  else process.env["SUPABASE_URL"] = origSupabaseUrl;
+  if (origSupabasePubKey === undefined) delete process.env["SUPABASE_PUBLISHABLE_KEY"];
+  else process.env["SUPABASE_PUBLISHABLE_KEY"] = origSupabasePubKey;
+  if (origSupabaseSecKey === undefined) delete process.env["SUPABASE_SECRET_KEY"];
+  else process.env["SUPABASE_SECRET_KEY"] = origSupabaseSecKey;
 });
 
 function tokenFor(uid: string): string {

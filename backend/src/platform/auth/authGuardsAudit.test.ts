@@ -12,13 +12,30 @@ test("security audit: API authorization guards enforce strict JWT verification &
   const origByok = process.env["BYOK_ENCRYPTION_KEY"];
   const origCron = process.env["CRON_SECRET"];
   const origDevAuth = process.env["ALLOW_DEV_HEADER_AUTH"];
+  const origSupabaseUrl = process.env["SUPABASE_URL"];
+  const origSupabaseKey = process.env["SUPABASE_PUBLISHABLE_KEY"];
+  const origSupabaseAnon = process.env["SUPABASE_ANON_KEY"];
 
   process.env["NODE_ENV"] = "production";
   process.env["CHAT_DB_PATH"] = path.join(directory, "chat.sqlite");
   process.env["DATABASE_URL"] = "postgres://test:test@127.0.0.1:5432/test";
   process.env["BYOK_ENCRYPTION_KEY"] = Buffer.alloc(32, 7).toString("base64");
   process.env["CRON_SECRET"] = "super-secure-production-cron-secret-32-chars";
+  process.env["SUPABASE_URL"] = "https://mock-auth-guards.supabase.co";
+  process.env["SUPABASE_PUBLISHABLE_KEY"] = "mock-publishable-key-for-auth-guard-test";
   delete process.env["ALLOW_DEV_HEADER_AUTH"];
+
+  const nativeFetch = globalThis.fetch;
+  globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (url.includes("/auth/v1/user")) {
+      return new Response(JSON.stringify({ message: "Invalid token" }), {
+        status: 401,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    return nativeFetch(input, init);
+  };
 
   let server: ReturnType<(typeof import("node:http"))["createServer"]> | undefined;
 
@@ -83,6 +100,7 @@ test("security audit: API authorization guards enforce strict JWT verification &
 
     closeChatDatabase();
   } finally {
+    globalThis.fetch = nativeFetch;
     if (server?.listening) {
       await new Promise<void>((resolve) => {
         server!.close(() => resolve());
@@ -100,6 +118,12 @@ test("security audit: API authorization guards enforce strict JWT verification &
     else process.env["CRON_SECRET"] = origCron;
     if (origDevAuth === undefined) delete process.env["ALLOW_DEV_HEADER_AUTH"];
     else process.env["ALLOW_DEV_HEADER_AUTH"] = origDevAuth;
+    if (origSupabaseUrl === undefined) delete process.env["SUPABASE_URL"];
+    else process.env["SUPABASE_URL"] = origSupabaseUrl;
+    if (origSupabaseKey === undefined) delete process.env["SUPABASE_PUBLISHABLE_KEY"];
+    else process.env["SUPABASE_PUBLISHABLE_KEY"] = origSupabaseKey;
+    if (origSupabaseAnon === undefined) delete process.env["SUPABASE_ANON_KEY"];
+    else process.env["SUPABASE_ANON_KEY"] = origSupabaseAnon;
 
     try {
       fs.rmSync(directory, { recursive: true, force: true });
