@@ -91,8 +91,6 @@ const TIME_OPTIONS: string[] = (() => {
   return list;
 })();
 
-export { normalizeTimeForSelection };
-
 function getFriendlyTimezone(tz: string): string {
   if (!tz) return "";
   if (tz.includes("Calcutta") || tz.includes("Kolkata")) return "India Time";
