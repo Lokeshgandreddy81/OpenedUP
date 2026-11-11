@@ -69,6 +69,16 @@ export function resolveModelCreator(modelId: string): string {
   return "openai";
 }
 
+export function normalizeTimeForSelection(time: string): string {
+  if (!time) return "9:00 AM";
+  const match = /^0?(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(time.trim());
+  if (!match) return time;
+  const h = Number(match[1]);
+  const m = match[2];
+  const p = match[3].toUpperCase();
+  return `${h}:${m} ${p}`;
+}
+
 function toDisplayTime(time: string): string {
   const [hourText, minute] = time.split(":");
   const hour = Number(hourText);
