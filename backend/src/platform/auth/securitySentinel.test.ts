@@ -6,6 +6,11 @@ import { redactSecretsString, redactSecretsObject } from "../observability/logge
 import { requireCronSecret } from "../cron/cron.routes.js";
 import { checkAdminAccess } from "./adminAuth.js";
 import { openChatDatabase, closeChatDatabase } from "../database/chatDatabase.js";
+import {
+  clearTokenVerificationCache,
+  verifySupabaseAccessToken,
+  InvalidSupabaseAccessTokenError,
+} from "./supabaseAuth.js";
 // @ts-ignore - audit-secrets.mjs is an ES module script
 import { runSecretsAudit } from "../../../../scripts/audit-secrets.mjs";
 
@@ -281,5 +286,19 @@ test("SECURITY SENTINEL: Path traversal sequences in resource paths are rejected
   assert.equal(sanitizePath("malicious\0file.txt"), null);
   assert.equal(sanitizePath("user_uploads/avatar.png"), "user_uploads/avatar.png");
 });
+
+test("SECURITY SENTINEL: Expired JWT tokens are rejected before external auth provider calls", async () => {
+  clearTokenVerificationCache();
+  const expiredPayload = Buffer.from(
+    JSON.stringify({ sub: "user-test-expired", exp: Math.floor(Date.now() / 1000) - 3600 })
+  ).toString("base64url");
+  const expiredToken = `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.${expiredPayload}.dummySignature`;
+
+  await assert.rejects(
+    () => verifySupabaseAccessToken(expiredToken),
+    (err: unknown) => err instanceof InvalidSupabaseAccessTokenError
+  );
+});
+
 
 

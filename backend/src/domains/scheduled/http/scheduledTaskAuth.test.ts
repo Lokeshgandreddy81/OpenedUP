@@ -10,10 +10,29 @@ test("production scheduled task routes require a verified signed-in user", async
   const originalNodeEnv = process.env["NODE_ENV"];
   const originalDatabaseUrl = process.env["DATABASE_URL"];
   const originalByokKey = process.env["BYOK_ENCRYPTION_KEY"];
+  const originalSupabaseUrl = process.env["SUPABASE_URL"];
+  const originalSupabaseKey = process.env["SUPABASE_PUBLISHABLE_KEY"];
+  const originalAllowDevHeader = process.env["ALLOW_DEV_HEADER_AUTH"];
+
   process.env["CHAT_DB_PATH"] = path.join(directory, "chat.sqlite");
   process.env["NODE_ENV"] = "production";
   process.env["DATABASE_URL"] = "postgres://test:test@127.0.0.1:5432/test";
   process.env["BYOK_ENCRYPTION_KEY"] = Buffer.alloc(32, 1).toString("base64");
+  process.env["SUPABASE_URL"] = "https://mock-scheduled-auth.supabase.co";
+  process.env["SUPABASE_PUBLISHABLE_KEY"] = "mock-publishable-key-for-scheduled-auth-test";
+  delete process.env["ALLOW_DEV_HEADER_AUTH"];
+
+  const nativeFetch = globalThis.fetch;
+  globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (url.includes("/auth/v1/user")) {
+      return new Response(JSON.stringify({ message: "Invalid token" }), {
+        status: 401,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    return nativeFetch(input, init);
+  };
 
   let server: ReturnType<(typeof import("node:http"))["createServer"]> | undefined;
   try {
@@ -46,6 +65,7 @@ test("production scheduled task routes require a verified signed-in user", async
     );
     closeChatDatabase();
   } finally {
+    globalThis.fetch = nativeFetch;
     if (server?.listening) {
       await new Promise<void>((resolve, reject) => {
         server!.close((error) => (error ? reject(error) : resolve()));
@@ -59,6 +79,12 @@ test("production scheduled task routes require a verified signed-in user", async
     else process.env["DATABASE_URL"] = originalDatabaseUrl;
     if (originalByokKey === undefined) delete process.env["BYOK_ENCRYPTION_KEY"];
     else process.env["BYOK_ENCRYPTION_KEY"] = originalByokKey;
+    if (originalSupabaseUrl === undefined) delete process.env["SUPABASE_URL"];
+    else process.env["SUPABASE_URL"] = originalSupabaseUrl;
+    if (originalSupabaseKey === undefined) delete process.env["SUPABASE_PUBLISHABLE_KEY"];
+    else process.env["SUPABASE_PUBLISHABLE_KEY"] = originalSupabaseKey;
+    if (originalAllowDevHeader === undefined) delete process.env["ALLOW_DEV_HEADER_AUTH"];
+    else process.env["ALLOW_DEV_HEADER_AUTH"] = originalAllowDevHeader;
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
