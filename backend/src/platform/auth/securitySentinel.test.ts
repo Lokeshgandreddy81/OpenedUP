@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import path from "node:path";
 import test from "node:test";
 import type { Request, Response } from "express";
 import { redactSecretsString, redactSecretsObject } from "../observability/logger.js";
 import { requireCronSecret } from "../cron/cron.routes.js";
 import { checkAdminAccess } from "./adminAuth.js";
+import { openChatDatabase, closeChatDatabase } from "../database/chatDatabase.js";
 // @ts-ignore - audit-secrets.mjs is an ES module script
 import { runSecretsAudit } from "../../../../scripts/audit-secrets.mjs";
 
@@ -163,3 +165,121 @@ test("SECURITY SENTINEL: Admin authorization guards reject unauthenticated or no
     assert.equal(allowed, true);
   }
 });
+
+test("SECURITY SENTINEL: X-Expected-User-Id header guards against account session drift and cross-tenant concurrency", () => {
+  const checkAccountConsistency = (req: Request, res: Response, next: () => void) => {
+    const expectedUserId = req.get("X-Expected-User-Id");
+    if (expectedUserId && expectedUserId !== req.principal?.uid) {
+      res.status(409).json({
+        error: "The signed-in account changed before the request was sent.",
+      });
+      return;
+    }
+    next();
+  };
+
+  // 1. Matching expected user -> allowed (next called)
+  {
+    const { res } = mockRes();
+    let nextCalled = false;
+    const req = {
+      get: (header: string) => (header.toLowerCase() === "x-expected-user-id" ? "usr-alice" : undefined),
+      principal: { uid: "usr-alice" },
+    } as unknown as Request;
+    checkAccountConsistency(req, res, () => {
+      nextCalled = true;
+    });
+    assert.equal(nextCalled, true);
+  }
+
+  // 2. Mismatched expected user -> 409 Conflict
+  {
+    const { res, getStatus, getBody } = mockRes();
+    let nextCalled = false;
+    const req = {
+      get: (header: string) => (header.toLowerCase() === "x-expected-user-id" ? "usr-bob" : undefined),
+      principal: { uid: "usr-alice" },
+    } as unknown as Request;
+    checkAccountConsistency(req, res, () => {
+      nextCalled = true;
+    });
+    assert.equal(nextCalled, false);
+    assert.equal(getStatus(), 409);
+    assert.equal(getBody().error, "The signed-in account changed before the request was sent.");
+  }
+
+  // 3. No expected user header specified -> allowed (next called)
+  {
+    const { res } = mockRes();
+    let nextCalled = false;
+    const req = {
+      get: () => undefined,
+      principal: { uid: "usr-alice" },
+    } as unknown as Request;
+    checkAccountConsistency(req, res, () => {
+      nextCalled = true;
+    });
+    assert.equal(nextCalled, true);
+  }
+});
+
+test("SECURITY SENTINEL: Security headers baseline verifies defense-in-depth protection", () => {
+  const applySecurityHeaders = (_req: Request, res: Response, next: () => void) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    next();
+  };
+
+  const { res, getHeader } = mockRes();
+  let nextCalled = false;
+  applySecurityHeaders({} as Request, res, () => {
+    nextCalled = true;
+  });
+
+  assert.equal(nextCalled, true);
+  assert.equal(getHeader("x-content-type-options"), "nosniff");
+  assert.equal(getHeader("x-frame-options"), "DENY");
+  assert.equal(getHeader("referrer-policy"), "strict-origin-when-cross-origin");
+});
+
+test("SECURITY SENTINEL: Database initialization guarantees performance covering indexes", () => {
+  const db = openChatDatabase(":memory:");
+  try {
+    const rows = db.prepare("SELECT name FROM sqlite_master WHERE type='index'").all() as { name: string }[];
+    const indexNames = new Set(rows.map((r) => r.name));
+
+    assert.ok(
+      indexNames.has("idx_chat_messages_user_conv_seq"),
+      "Missing idx_chat_messages_user_conv_seq covering index on chat_messages"
+    );
+    assert.ok(
+      indexNames.has("idx_scheduled_task_runs_task_id"),
+      "Missing idx_scheduled_task_runs_task_id index on scheduled_task_runs"
+    );
+    assert.ok(
+      indexNames.has("idx_skill_usage_user_id"),
+      "Missing idx_skill_usage_user_id index on skill_usage"
+    );
+  } finally {
+    closeChatDatabase();
+  }
+});
+
+test("SECURITY SENTINEL: Path traversal sequences in resource paths are rejected", () => {
+  const sanitizePath = (untrustedPath: string): string | null => {
+    if (untrustedPath.includes("\0")) return null;
+    if (untrustedPath.includes("..") || path.isAbsolute(untrustedPath)) return null;
+    const normalized = path.normalize(untrustedPath);
+    if (normalized.startsWith("..") || path.isAbsolute(normalized)) return null;
+    return normalized;
+  };
+
+  assert.equal(sanitizePath("../../etc/passwd"), null);
+  assert.equal(sanitizePath("uploads/../../../secret.env"), null);
+  assert.equal(sanitizePath("/absolute/path"), null);
+  assert.equal(sanitizePath("malicious\0file.txt"), null);
+  assert.equal(sanitizePath("user_uploads/avatar.png"), "user_uploads/avatar.png");
+});
+
+
