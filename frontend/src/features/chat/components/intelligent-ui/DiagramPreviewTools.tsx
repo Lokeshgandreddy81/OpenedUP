@@ -452,7 +452,7 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
                     setSelectedEdgeId(null);
                   }
                 }}
-                className={`shrink-0 rounded-md px-2.5 py-1.5 text-[12px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047ff]/40 ${mode === item.id ? "bg-[#0047ff]/[0.08] text-[#0047ff]" : "text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800"}`}
+                className={`shrink-0 rounded-full px-3 py-1 text-[12px] font-medium transition cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${mode === item.id ? "bg-neutral-900 text-white shadow-2xs" : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"}`}
               >
                 {item.label}
               </button>
@@ -483,21 +483,21 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
                   )}
                 </div>
                 {(traceStartId || traceEdges) && (
-                  <button type="button" onClick={() => { setTraceStartId(null); setTraceEdges(null); setTraceMessage(""); }} className="shrink-0 text-[11px] font-medium text-[#0047ff] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047ff]/40">Reset trace</button>
+                  <button type="button" onClick={() => { setTraceStartId(null); setTraceEdges(null); setTraceMessage(""); }} className="shrink-0 text-[11px] font-medium text-neutral-800 hover:text-black hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400">Reset trace</button>
                 )}
               </div>
             ) : mode === "present" ? (
               currentPresentationEdge ? (
                 <div className="flex items-center gap-2">
-                  <button type="button" aria-label="Previous presentation step" disabled={presentationIndex === 0} onClick={() => setPresentationIndex((index) => Math.max(0, index - 1))} className="grid size-7 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-neutral-100 disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047ff]/40"><ChevronLeft size={16} /></button>
+                  <button type="button" aria-label="Previous presentation step" disabled={presentationIndex === 0} onClick={() => setPresentationIndex((index) => Math.max(0, index - 1))} className="grid size-7 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-neutral-100 disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"><ChevronLeft size={16} /></button>
                   <p className="min-w-0 flex-1"><span className="font-semibold text-neutral-900">Step {presentationIndex + 1} of {graph.edges.length}.</span> {getNodeLabel(currentPresentationEdge.from)} {currentPresentationEdge.label ? `— ${currentPresentationEdge.label} →` : "→"} {getNodeLabel(currentPresentationEdge.to)}</p>
-                  <button type="button" aria-label="Next presentation step" disabled={presentationIndex >= graph.edges.length - 1} onClick={() => setPresentationIndex((index) => Math.min(graph.edges.length - 1, index + 1))} className="grid size-7 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-neutral-100 disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047ff]/40"><ChevronRight size={16} /></button>
+                  <button type="button" aria-label="Next presentation step" disabled={presentationIndex >= graph.edges.length - 1} onClick={() => setPresentationIndex((index) => Math.min(graph.edges.length - 1, index + 1))} className="grid size-7 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-neutral-100 disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"><ChevronRight size={16} /></button>
                 </div>
               ) : <p>This flowchart has no presentation steps.</p>
             ) : mode === "motion" ? (
               currentMotionEdge ? (
                 <div className="flex items-center gap-2">
-                  <button type="button" aria-label="Previous flow" disabled={motionIndex === 0} onClick={() => { setMotionPlaying(false); setMotionIndex((index) => Math.max(0, index - 1)); }} className="grid size-7 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-neutral-100 disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047ff]/40"><StepBack size={15} /></button>
+                  <button type="button" aria-label="Previous flow" disabled={motionIndex === 0} onClick={() => { setMotionPlaying(false); setMotionIndex((index) => Math.max(0, index - 1)); }} className="grid size-7 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-neutral-100 disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"><StepBack size={15} /></button>
                   <p className="min-w-0 flex-1"><span className="font-semibold text-neutral-900">Flow {motionIndex + 1} of {graph.edges.length}.</span> {getNodeLabel(currentMotionEdge.from)} <span className="text-neutral-400">{currentMotionEdge.label ? `— ${currentMotionEdge.label} →` : "→"}</span> {getNodeLabel(currentMotionEdge.to)}{!currentMotionEdge.label && <span className="ml-1 text-neutral-400">(no flow label)</span>}</p>
                   <button type="button" aria-label={motionPlaying ? "Pause flow animation" : motionIndex >= graph.edges.length - 1 ? "Replay flow animation" : "Play flow animation"} onClick={() => {
                     if (motionPlaying) setMotionPlaying(false);
@@ -505,8 +505,8 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
                       if (motionIndex >= graph.edges.length - 1) setMotionIndex(0);
                       setMotionPlaying(true);
                     }
-                  }} className="grid size-7 shrink-0 place-items-center rounded-full text-[#0047ff] transition hover:bg-[#0047ff]/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047ff]/40">{motionPlaying ? <Pause size={15} /> : motionIndex >= graph.edges.length - 1 ? <RotateCcw size={15} /> : <Play size={15} />}</button>
-                  <button type="button" aria-label="Next flow" disabled={motionIndex >= graph.edges.length - 1} onClick={() => { setMotionPlaying(false); setMotionIndex((index) => Math.min(graph.edges.length - 1, index + 1)); }} className="grid size-7 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-neutral-100 disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047ff]/40"><StepForward size={15} /></button>
+                  }} className="grid size-7 shrink-0 place-items-center rounded-full text-neutral-900 transition hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400">{motionPlaying ? <Pause size={15} /> : motionIndex >= graph.edges.length - 1 ? <RotateCcw size={15} /> : <Play size={15} />}</button>
+                  <button type="button" aria-label="Next flow" disabled={motionIndex >= graph.edges.length - 1} onClick={() => { setMotionPlaying(false); setMotionIndex((index) => Math.min(graph.edges.length - 1, index + 1)); }} className="grid size-7 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-neutral-100 disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"><StepForward size={15} /></button>
                 </div>
               ) : <p>This flowchart has no connections to animate.</p>
             ) : mode === "compare" ? (
@@ -519,7 +519,7 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
                       <select
                         value={comparisonCandidate.preview.id}
                         onChange={(event) => setComparisonDiagramId(event.target.value)}
-                        className="max-w-[180px] bg-transparent font-medium text-neutral-800 outline-none focus-visible:ring-2 focus-visible:ring-[#0047ff]/40"
+                        className="max-w-[180px] bg-transparent font-medium text-neutral-800 outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                       >
                         {comparisonCandidates.map(({ preview: candidate }) => (
                           <option key={candidate.id} value={candidate.id}>{candidate.title}</option>
@@ -567,7 +567,7 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
                           type="button"
                           disabled={whatIfChange?.kind === whatIfSelection.kind && whatIfChange.id === whatIfSelection.id}
                           onClick={() => setWhatIfChange(whatIfSelection)}
-                          className="shrink-0 text-[11px] font-semibold text-[#0047ff] hover:underline disabled:text-neutral-400 disabled:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047ff]/40"
+                          className="shrink-0 text-[11px] font-semibold text-neutral-900 hover:underline disabled:text-neutral-400 disabled:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                         >
                           {whatIfChange?.kind === whatIfSelection.kind && whatIfChange.id === whatIfSelection.id
                             ? "Scenario active"
@@ -594,7 +594,7 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
                           <p className="text-neutral-600">This diagram has no clear entry point, so downstream impact cannot be determined from its connections alone.</p>
                         )}
                         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-                          <button type="button" onClick={() => { setWhatIfChange(null); setWhatIfSelection(null); setSelectedNodeId(null); setSelectedEdgeId(null); }} className="text-[11px] font-semibold text-[#0047ff] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047ff]/40">Reset scenario</button>
+                          <button type="button" onClick={() => { setWhatIfChange(null); setWhatIfSelection(null); setSelectedNodeId(null); setSelectedEdgeId(null); }} className="text-[11px] font-semibold text-neutral-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400">Reset scenario</button>
                           <span className="text-[10px] text-neutral-400">Preview simulation only; the answer and diagram source are unchanged.</span>
                         </div>
                       </div>
@@ -605,13 +605,13 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
             ) : mode === "quality" ? (
               <div className="space-y-1.5">
                 {graph.diagnostics.length ? graph.diagnostics.map((diagnostic) => (
-                  <p key={diagnostic.id} className="flex gap-2"><span aria-hidden="true" className={diagnostic.severity === "attention" ? "text-amber-600" : "text-[#0047ff]"}>•</span><span>{diagnostic.message}</span></p>
+                  <p key={diagnostic.id} className="flex gap-2"><span aria-hidden="true" className={diagnostic.severity === "attention" ? "text-amber-600" : "text-neutral-900 font-bold"}>•</span><span>{diagnostic.message}</span></p>
                 )) : <p>The diagram structure looks connected and readable. This check cannot verify whether the design is semantically correct.</p>}
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1">
                   {graph.direction !== "LR" && (
-                    <button type="button" disabled={layoutBusy} onClick={() => void previewLeftToRight()} className="text-[11px] font-semibold text-[#0047ff] transition hover:underline disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047ff]/40">{layoutBusy ? "Updating preview…" : "Try left-to-right layout"}</button>
+                    <button type="button" disabled={layoutBusy} onClick={() => void previewLeftToRight()} className="text-[11px] font-semibold text-neutral-900 transition hover:underline disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400">{layoutBusy ? "Updating preview…" : "Try left-to-right layout"}</button>
                   )}
-                  {originalSource && <button type="button" disabled={layoutBusy} onClick={() => void undoLayout()} className="inline-flex items-center gap-1 text-[11px] font-medium text-neutral-500 hover:text-neutral-900 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047ff]/40"><RotateCcw size={12} /> Undo layout</button>}
+                  {originalSource && <button type="button" disabled={layoutBusy} onClick={() => void undoLayout()} className="inline-flex items-center gap-1 text-[11px] font-medium text-neutral-500 hover:text-neutral-900 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"><RotateCcw size={12} /> Undo layout</button>}
                   {originalSource && <span className="text-[10px] text-neutral-400">Preview only; the original answer is unchanged.</span>}
                   {layoutError && <span className="text-[11px] text-rose-700" role="status">{layoutError}</span>}
                 </div>
@@ -623,7 +623,7 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
                 {connectedFlows.length > 0 && (
                   <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5">
                     {connectedFlows.map((edge) => (
-                      <button key={edge.id} type="button" onClick={() => setSelectedEdgeId(edge.id)} className="max-w-full truncate text-left text-[11px] text-neutral-500 transition hover:text-[#0047ff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047ff]/40">
+                      <button key={edge.id} type="button" onClick={() => setSelectedEdgeId(edge.id)} className="max-w-full truncate text-left text-[11px] text-neutral-500 transition hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400">
                         {edge.from === selectedNode.id ? "To" : "From"} {getNodeLabel(edge.from === selectedNode.id ? edge.to : edge.from)}{edge.label ? ` · ${edge.label}` : ""}
                       </button>
                     ))}

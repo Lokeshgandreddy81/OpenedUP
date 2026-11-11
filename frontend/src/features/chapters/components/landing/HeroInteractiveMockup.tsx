@@ -151,7 +151,7 @@ export const HeroInteractiveMockup: React.FC = () => {
   };
 
   return (
-    <div className="relative w-full overflow-hidden rounded-[17px] border border-[rgba(208,217,232,0.95)] bg-[rgba(255,255,255,0.97)] text-[#182033] shadow-[0_16px_45px_rgba(51,68,105,0.15),0_2px_6px_rgba(35,48,75,0.08)] select-none">
+    <div className="relative w-full overflow-hidden rounded-2xl border border-neutral-200/80 bg-white/95 text-neutral-900 shadow-xl select-none">
       {/* macOS Title Bar */}
       <header className="flex h-[36px] shrink-0 items-center border-b border-[#f1f3f7] bg-[rgba(255,255,255,0.94)] px-[14px]">
         <div className="flex items-center gap-[8px]" aria-label="Window controls">

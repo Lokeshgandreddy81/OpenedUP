@@ -163,7 +163,7 @@ export const DiagramMiniMap: React.FC<DiagramMiniMapProps> = ({
       role="group"
       aria-label="Diagram overview. Use arrow keys or drag to pan the preview."
       tabIndex={0}
-      className="chat-diagram-minimap absolute bottom-4 right-4 z-10 h-[82px] w-[150px] touch-none overflow-hidden rounded-xl bg-white/95 shadow-lg outline-none focus-visible:ring-2 focus-visible:ring-[#0047ff]"
+      className="chat-diagram-minimap absolute bottom-4 right-4 z-10 h-[82px] w-[150px] touch-none overflow-hidden rounded-xl bg-white/95 border border-neutral-200/80 shadow-lg outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
       onPointerDown={(event) => {
         event.stopPropagation();
         draggingRef.current = true;
@@ -205,9 +205,9 @@ export const DiagramMiniMap: React.FC<DiagramMiniMapProps> = ({
         ))}
       </g>
       <g
-        fill="#bedbff"
+        fill="#e2e8f0"
         fillOpacity="0.8"
-        stroke="#0047ff"
+        stroke="#64748b"
         strokeOpacity="0.75"
         strokeWidth={Math.max(width, height) / 220}
       >
@@ -220,9 +220,9 @@ export const DiagramMiniMap: React.FC<DiagramMiniMapProps> = ({
         y={marker.y}
         width={marker.width}
         height={marker.height}
-        fill="#0047ff"
-        fillOpacity="0.12"
-        stroke="#0038cc"
+        fill="#0f172a"
+        fillOpacity="0.08"
+        stroke="#1e293b"
         strokeWidth={Math.max(width, height) / 120}
         vectorEffect="non-scaling-stroke"
       />

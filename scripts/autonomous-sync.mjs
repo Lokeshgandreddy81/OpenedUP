@@ -36,14 +36,15 @@ function run(cmd, options = {}) {
     const mergedNodeOptions = existingNodeOptions.includes('--max-old-space-size')
       ? existingNodeOptions
       : `${existingNodeOptions} ${defaultNodeOptions}`.trim();
-    return execSync(cmd, {
+    const result = execSync(cmd, {
       cwd: ROOT_DIR,
       encoding: 'utf8',
-      stdio: ['pipe', 'pipe', 'pipe'],
+      stdio: options.stdio || ['pipe', 'pipe', 'pipe'],
       maxBuffer: 64 * 1024 * 1024,
       env: { ...process.env, NODE_OPTIONS: mergedNodeOptions },
       ...options,
-    }).trim();
+    });
+    return result ? result.toString().trim() : '';
   } catch (err) {
     const stderr = err.stderr ? err.stderr.toString().trim() : err.message;
     throw new Error(`Command failed: ${cmd}\n${stderr}`);
@@ -177,14 +178,14 @@ async function main() {
 
   try {
     console.log('[autonomous-sync] Running Quality Gate 1: Typecheck...');
-    run('npm run typecheck --workspaces --if-present');
+    run('npm run typecheck --workspaces --if-present', { stdio: 'inherit' });
 
     console.log('[autonomous-sync] Running Quality Gate 2: Test Suite...');
-    run('npm run test --workspaces --if-present');
+    run('npm run test --workspaces --if-present', { stdio: 'inherit' });
     console.log('[autonomous-sync] 100% tests passed cleanly.');
 
     console.log('[autonomous-sync] Running Quality Gate 3: Production Build...');
-    run('npm run build');
+    run('npm run build', { stdio: 'inherit' });
     console.log('[autonomous-sync] Build completed successfully.');
 
     // Update telemetry in team-bus so it is included atomically in this commit
