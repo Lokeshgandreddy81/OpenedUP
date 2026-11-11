@@ -1,7 +1,7 @@
 {
   "system": "Sara Autonomous Engineering Fleet",
   "version": "1.0.0",
-  "lastUpdated": "2026-11-11T11:16:54.266Z",
+  "lastUpdated": "2026-11-11T11:18:10.791Z",
   "concurrencyLock": {
     "status": "UNLOCKED",
     "lockFile": ".git/autonomous-sync.lock"
@@ -43,8 +43,8 @@
       "status": "SUCCESS",
       "cadence": "Hourly at :45",
       "domain": "tests/, unit & integration tests, typecheck integrity",
-      "lastSeen": "2026-11-11T11:16:54.266Z",
-      "lastSuccessAt": "2026-11-11T11:16:54.265Z",
+      "lastSeen": "2026-11-11T11:18:10.791Z",
+      "lastSuccessAt": "2026-11-11T11:18:10.791Z",
       "lastCommitMessage": "test(qa): expand test suite and maintain 100% passing threshold"
     },
     "sara-github-maintainer": {
@@ -100,9 +100,14 @@
     },
     "sara-schedule-codex-sentinel": {
       "role": "Sara Schedule Codex Sentinel",
-      "status": "IDLE",
+      "status": "ERROR",
       "cadence": "Hourly at :00",
-      "domain": "frontend/src/features/scheduled/, backend/src/domains/scheduled/"
+      "domain": "frontend/src/features/scheduled/, backend/src/domains/scheduled/",
+      "lastSeen": "2026-11-11T11:17:34.140Z",
+      "lastSuccessAt": "2026-11-11T11:17:34.112Z",
+      "lastCommitMessage": "feat(scheduled): polish Sara schedule experience to Codex standards",
+      "error": "Command failed: git add frontend/src/features/scheduled/components/ClockIcon.tsx frontend/src/features/scheduled/components/ScheduledTasksView.tsx frontend/src/features/scheduled/services/scheduledTasksApi.ts frontend/src/features/scheduled/services/scheduledTasksApi.test.ts frontend/src/features/scheduled/components/clock.png .agents/team-bus.json\nfatal: pathspec 'frontend/src/features/scheduled/components/clock.png' did not match any files",
+      "failedAt": "2026-11-11T11:17:34.139Z"
     },
     "sara-projects-claude-sentinel": {
       "role": "Sara Projects Claude Sentinel",

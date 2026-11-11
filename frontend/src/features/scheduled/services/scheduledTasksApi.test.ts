@@ -7,7 +7,10 @@ import {
   deleteScheduledTask,
   listScheduledTaskRuns,
   listScheduledTasks,
+  normalizeTimeForSelection,
+  resolveModelCreator,
   runScheduledTask,
+  scheduledModelName,
   taskInput,
   updateScheduledTask,
 } from "./scheduledTasksApi";
@@ -224,4 +227,60 @@ test("failed legacy import remains retryable only by its reserved account", asyn
       globalThis.fetch = previousFetch;
     }
   });
+});
+
+test("normalizeTimeForSelection standardizes user and template times to 15-minute intervals", () => {
+  assert.equal(normalizeTimeForSelection(""), "9:00 AM");
+  assert.equal(normalizeTimeForSelection("09:00 AM"), "9:00 AM");
+  assert.equal(normalizeTimeForSelection("09:15 am"), "9:15 AM");
+  assert.equal(normalizeTimeForSelection("12:00 PM"), "12:00 PM");
+  assert.equal(normalizeTimeForSelection("12:45 AM"), "12:45 AM");
+  assert.equal(normalizeTimeForSelection("  4:30 pm "), "4:30 PM");
+  assert.equal(normalizeTimeForSelection("11:45 PM"), "11:45 PM");
+});
+
+test("resolveModelCreator accurately maps model identifiers to creator logos", () => {
+  assert.equal(resolveModelCreator("gpt-6-astra"), "openai");
+  assert.equal(resolveModelCreator("claude-opus-5.5"), "anthropic");
+  assert.equal(resolveModelCreator("gemini-4-argon"), "google");
+  assert.equal(resolveModelCreator("deepseek-v4-pro"), "deepseek");
+  assert.equal(resolveModelCreator("grok-4.7"), "xai");
+  assert.equal(resolveModelCreator("nemotron-5"), "nvidia");
+  assert.equal(resolveModelCreator("qwen-3-max"), "alibaba");
+});
+
+test("scheduledModelName returns human-readable model name or fallback", () => {
+  assert.ok(typeof scheduledModelName("gpt-6-astra") === "string");
+  assert.ok(scheduledModelName("gpt-6-astra").length > 0);
+  assert.equal(scheduledModelName("unknown-model-xyz"), "unknown-model-xyz");
+});
+
+test("taskInput transforms scheduled task draft into valid API payload", () => {
+  const weeklyDraft: ScheduledTask = {
+    id: "draft-1",
+    title: "Weekly Planning",
+    prompt: "Generate my weekly summary.",
+    icon: "🎉",
+    frequency: "weekly",
+    time: "10:15 AM",
+    dayOfWeek: "Friday",
+    timezone: "America/New_York",
+    isActive: true,
+    createdAt: 1000,
+    notifications: "Important updates",
+    startInNewChat: true,
+    model: "claude-opus-5.5",
+    effort: "High",
+  };
+
+  const payload = taskInput(weeklyDraft);
+  assert.equal(payload.title, "Weekly Planning");
+  assert.equal(payload.prompt, "Generate my weekly summary.");
+  assert.equal(payload.icon, "🎉");
+  assert.equal(payload.frequency, "weekly");
+  assert.equal(payload.time, "10:15");
+  assert.equal(payload.dayOfWeek, 5); // Friday = 5
+  assert.equal(payload.model, "claude-opus-5.5");
+  assert.equal(payload.effort, "High");
+  assert.equal(payload.startInNewChat, true);
 });
