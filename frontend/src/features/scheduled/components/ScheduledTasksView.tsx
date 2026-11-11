@@ -1103,7 +1103,7 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                       title={task.isActive ? "Schedule active" : "Schedule paused"}
                       className={`w-1.5 h-1.5 rounded-full shrink-0 ${
                         task.isActive
-                          ? "bg-emerald-500 shadow-[0_0_5px_rgba(16,185,129,0.5)]"
+                          ? "bg-emerald-500 shadow-[0_0_5px_rgba(16,185,129,0.5)] animate-pulse"
                           : "bg-neutral-300"
                       }`}
                     />
