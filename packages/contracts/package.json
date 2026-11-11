@@ -14,7 +14,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "tsc -b",
-    "test": "tsx --test 'src/**/*.test.ts'"
+    "test": "tsx --test --test-concurrency=1 'src/**/*.test.ts'"
   },
   "dependencies": {
     "zod": "^4.6.7"
