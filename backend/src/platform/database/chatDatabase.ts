@@ -35,6 +35,8 @@ CREATE TABLE IF NOT EXISTS chat_messages (
 );
 CREATE INDEX IF NOT EXISTS messages_conversation_sequence
   ON chat_messages(conversation_id, sequence);
+CREATE INDEX IF NOT EXISTS idx_chat_messages_user_conv_seq
+  ON chat_messages(user_id, conversation_id, sequence ASC);
 
 CREATE TABLE IF NOT EXISTS chat_artifacts (
   id TEXT PRIMARY KEY,
@@ -145,6 +147,8 @@ CREATE INDEX IF NOT EXISTS scheduled_task_runs_owner_task
   ON scheduled_task_runs(user_id, task_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS scheduled_task_runs_queue
   ON scheduled_task_runs(status, lease_until, created_at);
+CREATE INDEX IF NOT EXISTS idx_scheduled_task_runs_task_id
+  ON scheduled_task_runs(task_id);
 
 CREATE TABLE IF NOT EXISTS skills (
   id TEXT PRIMARY KEY,
@@ -219,6 +223,8 @@ CREATE TABLE IF NOT EXISTS skill_usage (
 );
 CREATE INDEX IF NOT EXISTS idx_skill_usage_conv
   ON skill_usage(conversation_id, timestamp DESC);
+CREATE INDEX IF NOT EXISTS idx_skill_usage_user_id
+  ON skill_usage(user_id, timestamp DESC);
 
 CREATE TABLE IF NOT EXISTS categories (
   id TEXT PRIMARY KEY,
@@ -376,6 +382,8 @@ function migrateChatDatabase(database: ChatDatabase): void {
     );
     CREATE INDEX IF NOT EXISTS idx_skill_usage_conv
       ON skill_usage(conversation_id, timestamp DESC);
+    CREATE INDEX IF NOT EXISTS idx_skill_usage_user_id
+      ON skill_usage(user_id, timestamp DESC);
   `);
 
   const skillsTableDef = database
