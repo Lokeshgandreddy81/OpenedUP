@@ -30,15 +30,28 @@ test("normalizeArtifactLanguage handles svg and markup aliases", () => {
 test("isRenderableMarkup detects HTML and SVG content and languages", () => {
   assert.equal(isRenderableMarkup("Code", "html"), true);
   assert.equal(isRenderableMarkup("Code", "svg"), true);
+  assert.equal(isRenderableMarkup("Code", "xml"), true);
+  assert.equal(isRenderableMarkup("Code", "markup"), true);
   assert.equal(isRenderableMarkup("Code", "python", "<svg viewBox='0 0 10 10'></svg>"), true);
   assert.equal(isRenderableMarkup("Code", "text", "<!doctype html><html></html>"), true);
+  assert.equal(isRenderableMarkup("Code", "text", "   <!DOCTYPE HTML> \n <html><body>Hello</body></html>"), true);
+  assert.equal(isRenderableMarkup("Code", "text", "  <SVG width='100' height='100'></SVG>"), true);
   assert.equal(isRenderableMarkup("Documents", "markdown"), false);
+  assert.equal(isRenderableMarkup("Documents", "html", "<html></html>"), false);
+  assert.equal(isRenderableMarkup("Documents", "svg", "<svg></svg>"), false);
   assert.equal(isRenderableMarkup("Code", "python", "print('hello')"), false);
+  assert.equal(isRenderableMarkup("Code", undefined, undefined), false);
 });
 
 test("formatArtifactSize produces tabular-friendly human readable sizes", () => {
   assert.equal(formatArtifactSize(0), "0 B");
+  assert.equal(formatArtifactSize(-100), "0 B");
+  assert.equal(formatArtifactSize(NaN), "0 B");
+  assert.equal(formatArtifactSize(Infinity), "0 B");
+  assert.equal(formatArtifactSize(1), "1 B");
   assert.equal(formatArtifactSize(512), "512 B");
+  assert.equal(formatArtifactSize(1023), "1023 B");
+  assert.equal(formatArtifactSize(1024), "1.0 KB");
   assert.equal(formatArtifactSize(2048), "2.0 KB");
   assert.equal(formatArtifactSize(1024 * 1024 * 2.5), "2.5 MB");
 });
@@ -49,6 +62,12 @@ test("getArtifactExtension maps SVG and common languages accurately", () => {
   assert.equal(getArtifactExtension("Code", "javascript"), "js");
   assert.equal(getArtifactExtension("Code", "TYPESCRIPT"), "ts");
   assert.equal(getArtifactExtension("Code", "python"), "py");
+  assert.equal(getArtifactExtension("Code", "css"), "css");
+  assert.equal(getArtifactExtension("Code", "scss"), "scss");
+  assert.equal(getArtifactExtension("Code", "json"), "json");
+  assert.equal(getArtifactExtension("Code", "yaml"), "yml");
+  assert.equal(getArtifactExtension("Code", "rust"), "rs");
+  assert.equal(getArtifactExtension("Code", "go"), "go");
   assert.equal(getArtifactExtension("Code", "unknown_lang"), "txt");
   assert.equal(getArtifactExtension("Documents"), "md");
   assert.equal(getArtifactExtension("Documents", "javascript"), "md");

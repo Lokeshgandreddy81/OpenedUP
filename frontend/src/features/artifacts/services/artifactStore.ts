@@ -168,7 +168,7 @@ export function saveArtifactItem(
     collection:
       item.collection === undefined ? existingArtifact?.collection : item.collection || undefined,
     tags: normalizeArtifactTags(item.tags ?? existingArtifact?.tags),
-    createdAt: now,
+    createdAt: existingArtifact?.createdAt ?? now,
     updatedAt: now,
   };
 
