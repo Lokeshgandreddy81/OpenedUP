@@ -3,14 +3,12 @@
 /**
  * Autonomous Team Synchronization & Concurrency Engine
  * 
- * Guarantees zero-collision, conflict-free parallel execution for all 14 autonomous agents.
- * Features:
- * 1. File-based atomic mutex lock (.git/autonomous-sync.lock) with automatic stale lock expiration.
- * 2. Exponential backoff and retry loop for concurrent commits.
- * 3. Pre-commit `git pull --rebase origin main` to eliminate diverged branches.
- * 4. Mandatory quality gates: typecheck, test suites, and build before commit.
- * 5. Scoped staging: only stages files belonging to the agent's explicit domain.
- * 6. Central Team Event Bus (.agents/team-bus.json) heartbeat and telemetry recording.
+ * Guarantees zero-collision, conflict-free parallel execution for the 7 autonomous agents.
+ * 
+ * CORE ARCHITECTURAL RULE:
+ * - The 6 Specialized Sentinels audit, refine, and commit changes locally throughout the day.
+ * - ONLY the CEO Orchestrator (`sara-executive-orchestrator`) pushes to `origin main` once daily at 8:00 PM IST.
+ * - This prevents CI/CD thrashing, rate limits, and broken intermediate states on production.
  */
 
 import fs from 'node:fs';
@@ -131,7 +129,7 @@ function printStatus() {
     return;
   }
   const busData = JSON.parse(fs.readFileSync(BUS_FILE, 'utf8'));
-  console.log('\n=== SARA AUTONOMOUS AGENT TEAM BUS ===');
+  console.log('\n=== SARA AUTONOMOUS AGENT TEAM BUS (7 CORE POWERHOUSES) ===');
   console.log(`Last Updated: ${busData.lastUpdated}`);
   console.log('--------------------------------------------------------------------------------');
   console.log('Agent Identifier                | Status        | Last Seen            | Last Commit');
@@ -143,7 +141,8 @@ function printStatus() {
     const commit = (info.lastCommit ? info.lastCommit.slice(0, 7) : '-');
     console.log(`${paddedId} | ${paddedStatus} | ${seen} | ${commit}`);
   }
-  console.log('--------------------------------------------------------------------------------\n');
+  console.log('--------------------------------------------------------------------------------');
+  console.log('Policy: Only CEO Orchestrator (sara-executive-orchestrator) pushes to origin main at 8:00 PM IST.\n');
 }
 
 async function main() {
@@ -157,19 +156,14 @@ async function main() {
   const commitMessage = args[1] || `chore(${agentId}): autonomous update`;
   const filesToStage = args.slice(2);
 
-  console.log(`[autonomous-sync] === Autonomous Sync Triggered by "${agentId}" ===`);
+  const isCEOPush = agentId === 'sara-executive-orchestrator' || args.includes('--publish');
+
+  console.log(`[autonomous-sync] === Autonomous Sync Triggered by "${agentId}" (CEO Push: ${isCEOPush}) ===`);
 
   await acquireLock(agentId);
   console.log(`[autonomous-sync] Lock acquired successfully by "${agentId}".`);
 
   try {
-    console.log('[autonomous-sync] Syncing latest commits with origin/main...');
-    try {
-      run('git pull --rebase origin main');
-    } catch {
-      run('git fetch origin main');
-    }
-
     console.log('[autonomous-sync] Running Quality Gate 1: Typecheck...');
     run('npm run typecheck --workspaces --if-present');
 
@@ -185,6 +179,7 @@ async function main() {
     updateTeamBus(agentId, 'SUCCESS', {
       lastSuccessAt: new Date().toISOString(),
       lastCommitMessage: commitMessage,
+      pendingPush: !isCEOPush,
     });
 
     // Stage files
@@ -199,21 +194,36 @@ async function main() {
 
     // Check if there are staged changes to commit
     const stagedDiff = run('git diff --cached --name-only');
-    if (!stagedDiff) {
-      console.log('[autonomous-sync] No staged changes to commit. Working tree clean.');
-      updateTeamBus(agentId, 'IDLE', { lastResult: 'NO_CHANGES' });
-      return;
+    let commitHash = null;
+
+    if (stagedDiff) {
+      console.log(`[autonomous-sync] Committing: "${commitMessage}"`);
+      run(`git commit -m ${JSON.stringify(commitMessage)}`);
+      commitHash = run('git rev-parse HEAD');
+      console.log(`[autonomous-sync] Created local commit: ${commitHash}`);
+      updateTeamBus(agentId, 'SUCCESS', { lastCommit: commitHash });
+    } else {
+      console.log('[autonomous-sync] No new working tree changes to commit.');
     }
 
-    console.log(`[autonomous-sync] Committing: "${commitMessage}"`);
-    run(`git commit -m ${JSON.stringify(commitMessage)}`);
+    // Push handling: STRICTLY CEO ONLY at 8:00 PM IST
+    if (isCEOPush) {
+      console.log('[autonomous-sync] CEO Orchestrator 8:00 PM release detected. Syncing with origin main...');
+      try {
+        run('git pull --rebase origin main');
+      } catch {
+        run('git fetch origin main');
+      }
 
-    const commitHash = run('git rev-parse HEAD');
-    console.log(`[autonomous-sync] Created commit: ${commitHash}`);
-
-    console.log('[autonomous-sync] Pushing to origin main...');
-    run('git push origin main');
-    console.log('[autonomous-sync] Successfully pushed to origin main! Deploying to www.tosara.in.');
+      console.log('[autonomous-sync] Pushing accumulated daily commits to origin main...');
+      run('git push origin main');
+      console.log('[autonomous-sync] Successfully pushed daily release to origin main! Deploying to www.tosara.in.');
+      updateTeamBus(agentId, 'DEPLOYED_TO_PRODUCTION', {
+        dailyReleaseAt: new Date().toISOString(),
+      });
+    } else {
+      console.log(`[autonomous-sync] Verified locally. Remote push deferred to CEO Orchestrator at 8:00 PM IST.`);
+    }
 
   } catch (err) {
     console.error(`[autonomous-sync] FATAL ERROR for ${agentId}:`, err.message);

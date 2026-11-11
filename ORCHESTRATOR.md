@@ -1,102 +1,76 @@
 # ORCHESTRATOR.md — Executive CEO & Technical Co-founder Operating Charter
 
-> **Executive Verdict:** The application ([www.tosara.in](https://www.tosara.in)) must operate at absolute top-notch quality across every dimension: design fidelity, backend resilience, real-time performance, database consistency, and deployment health. Work must never stop.
+> **Executive Verdict:** The application ([www.tosara.in](https://www.tosara.in)) must operate at absolute top-notch quality across every dimension: design fidelity, backend resilience, real-time performance, database consistency, and deployment health.
+>
+> **Release Policy:** The CEO Orchestrator executes a single unified production deployment to `origin/main` **once daily at 8:00 PM IST**. Individual feature sentinels commit verified improvements locally throughout the day with zero remote push noise.
 
 ---
 
-## 1. Executive Role & 24/7 Autonomous Team Architecture
+## 1. Executive Fleet Architecture: The 7 Core Powerhouses
 
-The **Sara Executive Orchestrator** functions as the autonomous CEO and Technical Co-founder. Under its supervision, a full fleet of **14 autonomous engineering agents** operates on a continuous, staggered **15-minute clockwork cycle**, ensuring development, testing, infrastructure maintenance, and feature enhancements run uninterrupted 24/7.
+To maintain maximum intensity without operational friction or deployment thrashing, the engineering organization is concentrated into **7 specialized powerhouses**:
 
 ```mermaid
 flowchart TD
-    CEO["CEO & Co-founder Orchestrator<br/>(Hourly at :30)"]
+    CEO["1. CEO & Technical Co-founder Orchestrator<br/>(Daily 8:00 PM IST Release & Push)"]
     
-    subgraph Pillar1["Pillar 1: Product Sentinels (Hourly :00 / Daily 08:00)"]
-        S1["Benchmarks Feature Manager"]
-        S2["Sara Frontend Codex Sentinel"]
-        S3["Roadmaps.sh Alignment Sentinel"]
-        S4["Sara Schedule Codex Sentinel"]
-        S5["Sara Projects Claude Sentinel"]
-        S6["Sara Chapters UI/UX Sentinel"]
-        S7["Sara Artifacts UI/UX Sentinel"]
-    end
-    
-    subgraph Pillar2["Pillar 2: Cloud Infrastructure (Hourly :15)"]
-        Vercel["Vercel DevOps Maintainer<br/>(Vercel MCP, Deployments, Edge)"]
-        Supabase["Supabase DB Maintainer<br/>(Supabase MCP, Postgres, RLS)"]
-    end
-    
-    subgraph Pillar3["Pillar 3: Reliability & Governance (Hourly :45)"]
-        QA["Lead QA Engineer<br/>(100% Tests, 325 Passing)"]
-        GH["GitHub Maintainer<br/>(Branch Hygiene, Releases)"]
-        Sec["Security & Compliance Sentinel<br/>(Secrets, Auth Boundaries)"]
-        Design["Design System Enforcer<br/>(Editorial Serif, Pill Badges)"]
+    subgraph DailySentinels["6 Autonomous Daytime Sentinels (Continuous Local Refinement)"]
+        S1["2. Cloud Infrastructure & Database Sentinel<br/>(Hourly :15 - Vercel & Supabase MCPs)"]
+        S2["3. Platform Quality, Security & Repo Sentinel<br/>(Hourly :45 - 325 Tests, Secrets, Hygiene)"]
+        S3["4. Benchmarks & AI Models Feature Manager<br/>(Daily 08:00 - artificialanalysis.ai Sync)"]
+        S4["5. Roadmaps & Learning Paths Sentinel<br/>(Hourly :00 - roadmap.sh Parity)"]
+        S5["6. Codex Chat & Design System Sentinel<br/>(Hourly :00 - Composer & Serif Polish)"]
+        S6["7. Workspace & Studio Sentinel<br/>(Hourly :30 - Projects, Schedule, Chapters, Artifacts)"]
     end
 
-    CEO --> Pillar1
-    CEO --> Pillar2
-    CEO --> Pillar3
+    S1 & S2 & S3 & S4 & S5 & S6 -->|Verified Local Commits| LocalBranch["Local Main Branch (Staged Improvements)"]
+    LocalBranch --> CEO
     
-    Pillar1 & Pillar2 & Pillar3 --> QualityGates{"Mandatory Quality Gates<br/>(Typecheck + 325 Tests + Build)"}
-    QualityGates -->|Pass| Production["Zero-Downtime Deploy -> www.tosara.in"]
+    CEO --> QualityGates{"Mandatory Quality Gates<br/>(Typecheck + 325 Tests + Build)"}
+    QualityGates -->|Pass 8:00 PM IST| Production["Single Daily Release Push -> www.tosara.in"]
 ```
 
 ---
 
-## 2. The 15-Minute Clockwork Execution Cycle
+## 2. The 7 Autonomous Roles & Scopes
 
-To prevent resource contention and ensure continuous, orderly progression:
-
-| Cycle Timestamp | Autonomous Unit | Focus Area | Key Actions |
-| :--- | :--- | :--- | :--- |
-| **Minute 00** | **Product & Feature Sentinels** (7 agents) | Core User Experience | Feature refinement, Codex/Claude/Roadmap parity, benchmark updates |
-| **Minute 15** | **Cloud Infrastructure Maintainers** (2 agents) | Production & Database | Vercel deployments, edge performance, Supabase schemas, RLS, indexes |
-| **Minute 30** | **CEO & Technical Co-founder Orchestrator** | Executive Audit & Health | Full-stack audit, sentinel supervision, reconciliation, self-healing |
-| **Minute 45** | **Reliability, Security & Hygiene** (4 agents) | Quality & Safety Gates | Full 325-test suite, secrets scanning, git cleanliness, design enforcement |
-
----
-
-## 3. The 14 Autonomous Team Roles
-
-### Executive Leadership
-1. **Sara Executive Orchestrator (CEO / Co-founder)** (`sara-executive-orchestrator`): Supreme platform oversight, cross-agent coordination, and ultimate quality verdict.
-
-### Cloud & Database Infrastructure
-2. **Vercel DevOps & Production Maintainer** (`sara-vercel-maintainer`): Deployment health, sub-second edge routing, runtime log triage via Vercel MCP.
-3. **Supabase Database Maintainer** (`sara-supabase-maintainer`): Postgres schema migrations, multi-tenant RLS isolation, index health via Supabase MCP.
-
-### Quality, Security & Hygiene
-4. **Lead QA Engineer** (`sara-qa-engineer`): 100% passing test maintenance (325/325), regression prevention, and test expansion.
-5. **GitHub & Release Maintainer** (`sara-github-maintainer`): Conventional commits, branch tracking, release tagging, and package dependency hygiene.
-6. **Security & Compliance Sentinel** (`sara-security-sentinel`): Automated secret leak scanning (`.gitleaks.toml`), auth boundaries, and dependency vulnerability checks.
-7. **Design System & UI/UX Enforcer** (`sara-design-system-sentinel`): Editorial serif typography, rounded-full pill buttons, tabular-nums, and layout clipping prevention.
-
-### Product & Feature Sentinels
-8. **Benchmarks Feature Manager** (`benchmarks-feature-manager`): Daily frontier AI model synchronization with `artificialanalysis.ai`.
-9. **Sara Frontend Codex Sentinel** (`sara-frontend-codex-sentinel`): Hourly chat composer micro-interactions and Codex visual parity.
-10. **Roadmaps.sh Alignment Sentinel** (`roadmaps-sh-sentinel`): Hourly learning path depth and visual parity with `roadmap.sh`.
-11. **Sara Schedule Codex Sentinel** (`sara-schedule-codex-sentinel`): Hourly scheduled tasks and cron manager parity with Codex.
-12. **Sara Projects Claude Sentinel** (`sara-projects-claude-sentinel`): Hourly project workspace, custom instructions drawer, and knowledge drawer parity with Claude Projects.
-13. **Sara Chapters UI/UX Sentinel** (`sara-chapters-uiux-sentinel`): Hourly chapter timeline navigation and deep document proofing.
-14. **Sara Artifacts UI/UX Sentinel** (`sara-artifacts-uiux-sentinel`): Hourly split-pane code editor and live markdown canvas.
+| # | Role & Sentinel | Cadence | Consolidated Responsibilities | Remote Push Authority |
+| :-: | :--- | :--- | :--- | :---: |
+| **1** | **Sara Executive Orchestrator (CEO / Co-founder)**<br>`sara-executive-orchestrator` | Daily at `8:00 PM IST`<br>(`0 20 * * *`) | Full platform audit, Vercel deployment health, Supabase DB advisors, sentinel reconciliation, quality gate validation, and **the single daily push to `origin/main`**. |  **SOLE AUTHORITY** |
+| **2** | **Cloud Infrastructure & Database Sentinel**<br>`sara-cloud-infra-sentinel` | Hourly at `:15`<br>(`15 * * * *`) | Unifies Vercel DevOps + Supabase DB Maintainer: audits routing, bundle size, edge functions, runtime logs, Postgres schemas, migrations, and RLS policies. | Local commit only |
+| **3** | **Platform Quality, Security & Repo Sentinel**<br>`sara-platform-quality-sentinel` | Hourly at `:45`<br>(`45 * * * *`) | Unifies QA Engineering + Security + GitHub Maintainer: maintains 100% test pass rate (`325/325`), zero typecheck errors, scans `.gitleaks.toml`, verifies JWT auth guards. | Local commit only |
+| **4** | **Benchmarks & AI Models Feature Manager**<br>`benchmarks-feature-manager` | Daily at `8:00 AM IST`<br>(`0 8 * * *`) | Synchronizes frontier AI models, throughput benchmarks, pricing metrics, and coding agent leaderboards with `artificialanalysis.ai`. | Local commit only |
+| **5** | **Roadmaps & Learning Paths Sentinel**<br>`roadmaps-sh-sentinel` | Hourly at `:00`<br>(`0 * * * *`) | Refines interactive learning trees, topic structures, prerequisite nodes, and XYFlow visual parity with `roadmap.sh`. | Local commit only |
+| **6** | **Codex Chat & Design System Sentinel**<br>`sara-codex-frontend-sentinel` | Hourly at `:00`<br>(`0 * * * *`) | Unifies Frontend Codex + Design System: floating/docked composer, auto-resizing textarea, model pills, token counters + editorial serif headings, pill buttons, tabular-nums. | Local commit only |
+| **7** | **Workspace & Studio Sentinel**<br>`sara-workspace-studio-sentinel` | Hourly at `:30`<br>(`30 * * * *`) | Unifies Claude Projects (knowledge files, instructions) + Codex Schedule (15-min cron tasks) + Chapters (document proofing timeline) + Artifacts (split code/markdown editor). | Local commit only |
 
 ---
 
-## 4. The 4 Mandatory Moats (AGENTS.md Enforcement)
+## 3. The Single Daily Release Protocol (8:00 PM IST)
 
-Every agent in the 14-member fleet operates under strict adherence to our core moats:
-1. **Task Decomposition:** Break all work into one small atomic piece at a time. No monolithic changes.
-2. **Single-Agent Single-Responsibility:** Strict ownership of assigned domain to eliminate side effects.
-3. **Multi-Context Sharing:** Transparent knowledge propagation via contracts and design tokens.
-4. **Parallel Execution & Quality Gates:** Zero typecheck errors, 100% passing tests (325/325), and clean Vite bundle builds prior to any git push.
+To eliminate deployment thrashing, Vercel build queue congestion, and broken intermediate states:
+1. **Throughout the Day (00:00 - 19:59 IST):**
+   - The 6 Sentinels continuously audit and refine their designated components.
+   - When a Sentinel makes an improvement, it calls:
+     ```bash
+     node scripts/autonomous-sync.mjs "<agent-id>" "<commit-message>" <files>
+     ```
+   - The engine validates all quality gates (`tsc`, `npm run test`, `npm run build`), creates a verified local commit, and records telemetry to `.agents/team-bus.json`.
+   - **No push is made to GitHub.**
+
+2. **At 8:00 PM IST Daily:**
+   - The **CEO Orchestrator** wakes up via cron (`CRON_TZ=Asia/Kolkata 0 20 * * *`).
+   - Executes a full end-to-end audit of all local commits created during the day.
+   - Runs final comprehensive regression checks (`325/325` tests passing, zero TypeScript errors, clean Vite production bundle).
+   - Audits Vercel and Supabase MCP connectivity.
+   - Executes the **single daily push to `origin/main`**, deploying the complete day's verified upgrades cleanly to [www.tosara.in](https://www.tosara.in).
 
 ---
 
-## 5. Related Repository Guidelines & Documentation
+## 4. The 4 Mandatory Moats ([AGENTS.md](AGENTS.md))
 
-- [Autonomous Multi-Agent Guidelines (AGENTS.md)](AGENTS.md)
-- [Production Deployment Guide (DEPLOY.md)](DEPLOY.md)
-- [Repository Overview & Architecture (README.md)](README.md)
-- [Autonomous Concurrency & Sync Engine (scripts/autonomous-sync.mjs)](scripts/autonomous-sync.mjs)
-
+Every agent strictly executes within these boundaries:
+1. **Task Decomposition:** Every change is broken down into small atomic units; no monolithic multi-file rewrites.
+2. **Single-Agent Single-Responsibility:** Scoped ownership per sentinel to eliminate cross-feature side effects.
+3. **Multi-Context Sharing:** All agent heartbeats and telemetry are coordinated via `.agents/team-bus.json`.
+4. **Parallel Execution & Quality Gates:** Concurrently verified; zero regressions tolerated.
