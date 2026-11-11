@@ -99,7 +99,7 @@ export function ChatClarificationPanel({
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-3 pt-3">
-        <h2 className="text-[15px] font-semibold leading-6 text-neutral-900 sm:text-base">
+        <h2 className="font-serif text-[17px] sm:text-[18px] font-normal tracking-tight text-neutral-950 leading-6">
           {question.prompt}
         </h2>
         <div className="mt-3 space-y-1">

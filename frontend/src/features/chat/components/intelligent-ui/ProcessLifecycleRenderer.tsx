@@ -99,7 +99,7 @@ export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> =
   return (
     <section className="@container my-5 w-full rounded-2xl border border-neutral-200/80 bg-white p-5 sm:p-6 shadow-2xs space-y-5" aria-label="Process lifecycle">
       <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h3 className="text-[16px] font-semibold tracking-[-0.02em] text-neutral-900">
+        <h3 className="font-serif text-[17px] font-normal tracking-tight text-neutral-900">
           {title || "Process lifecycle"}
         </h3>
         <span className="text-[13px] font-medium text-neutral-500">

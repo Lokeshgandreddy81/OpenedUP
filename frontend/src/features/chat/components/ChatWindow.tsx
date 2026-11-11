@@ -2123,7 +2123,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                           <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
                             Preview
                           </p>
-                          <h2 className="mt-0.5 truncate text-[14px] font-semibold tracking-[-0.01em] text-neutral-900">
+                          <h2 className="mt-0.5 truncate font-serif text-[16px] font-normal tracking-tight text-neutral-900">
                             {diagramPreview.title}
                           </h2>
                         </div>

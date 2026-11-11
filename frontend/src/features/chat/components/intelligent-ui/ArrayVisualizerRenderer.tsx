@@ -201,7 +201,7 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
       }}
     >
       <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h3 className="text-sm font-semibold tracking-tight text-neutral-900">
+        <h3 className="font-serif text-[16px] font-normal tracking-tight text-neutral-900">
           {typeof title === "string" && title.trim() ? title : "Array visualization"}
         </h3>
         {target !== undefined && (

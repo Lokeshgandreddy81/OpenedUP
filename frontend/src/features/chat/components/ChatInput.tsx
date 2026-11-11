@@ -295,7 +295,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   useEffect(() => {
     if (!textareaRef.current) return;
     textareaRef.current.style.height = "auto";
-    const nextHeight = Math.min(200, Math.max(22, textareaRef.current.scrollHeight));
+    const nextHeight = Math.min(200, Math.max(28, textareaRef.current.scrollHeight));
     textareaRef.current.style.height = `${nextHeight}px`;
   }, [visibleText]);
 
@@ -609,6 +609,23 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       ? customModelId
       : AVAILABLE_MODELS.find((m) => m.id === selectedModel)?.name || AVAILABLE_MODELS[0].name;
 
+  const selectedModelMeta = useMemo(() => getModelMeta(selectedModel), [selectedModel]);
+
+  const draftTokenCount = useMemo(() => {
+    if (!visibleText && visibleAttachments.length === 0) return 0;
+    const textTokens = visibleText ? Math.ceil(visibleText.length / 4) : 0;
+    const attachmentTokens = visibleAttachments.reduce((total, att) => {
+      if (
+        att.base64Data &&
+        (att.mimeType?.startsWith("image/") || att.type?.startsWith("image/"))
+      ) {
+        return total + 258;
+      }
+      return total + Math.ceil((att.size || 0) / 4);
+    }, 0);
+    return textTokens + attachmentTokens;
+  }, [visibleText, visibleAttachments]);
+
   const selectedModelSupportsImages = modelSupportsInput(selectedModel, "image");
   const hasImageAttachments = visibleAttachments.some((a) => Boolean(a.base64Data));
   const isImageCapabilityBlocked = hasImageAttachments && !selectedModelSupportsImages;
@@ -669,7 +686,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             setIsFileDragActive(false);
             void handleFilesSelected(event.dataTransfer.files);
           }}
-          className={`relative flex flex-col gap-0.5 rounded-[22px] border border-neutral-200/90 bg-white px-4 pt-2.5 pb-2 shadow-[0_4px_16px_-2px_rgba(0,0,0,0.05),0_1px_2px_rgba(0,0,0,0.02)] transition-all duration-200 hover:border-neutral-300 focus-within:border-neutral-400 focus-within:ring-2 focus-within:ring-neutral-900/[0.04] focus-within:shadow-[0_6px_24px_rgba(0,0,0,0.07)] ${
+          className={`relative flex flex-col gap-0.5 rounded-[22px] border border-neutral-200/80 bg-white px-4 pt-2.5 pb-2 shadow-[0_4px_16px_-2px_rgba(0,0,0,0.05),0_1px_2px_rgba(0,0,0,0.02)] transition-all duration-200 hover:border-neutral-300 focus-within:border-neutral-400 focus-within:ring-2 focus-within:ring-neutral-900/[0.04] focus-within:shadow-[0_6px_24px_rgba(0,0,0,0.07)] ${
             stableFrame ? "shadow-[0_2px_12px_rgba(15,23,42,0.045)]" : ""
           } ${isFileDragActive ? "bg-blue-50 ring-2 ring-blue-500/40 border-blue-400" : ""}`}
         >
@@ -985,8 +1002,33 @@ export const ChatInput: React.FC<ChatInputProps> = ({
               </div>
             )}
 
-            {/* Right: Model dropdown + Send/Stop button */}
+            {/* Right: Token counter pill + Model dropdown + Send/Stop button */}
             <div className="flex items-center gap-1 sm:gap-2">
+              {/* Token counter pill (Codex chat experience parity) */}
+              {draftTokenCount > 0 ? (
+                <div
+                  data-testid="token-counter-pill"
+                  aria-label={`Estimated draft tokens: ${draftTokenCount.toLocaleString()}`}
+                  title={`~${draftTokenCount.toLocaleString()} estimated tokens in current message`}
+                  className="inline-flex items-center gap-1 rounded-full border border-neutral-200/60 bg-neutral-50/90 px-2 py-0.5 text-[11px] font-mono tabular-nums text-neutral-600 shadow-2xs select-none transition-all duration-150"
+                >
+                  <span className="font-semibold text-neutral-800">~{formatCompactTokens(draftTokenCount)}</span>
+                  <span className="hidden xxs:inline text-[10px] text-neutral-400">tokens</span>
+                </div>
+              ) : (
+                selectedModelMeta.contextWindowTokens && (
+                  <div
+                    data-testid="token-counter-pill"
+                    aria-label={`Context window limit: ${formatTokenLimit(selectedModelMeta.contextWindowTokens)}`}
+                    title={`Model context window: ${selectedModelMeta.contextWindowTokens.toLocaleString()} tokens`}
+                    className="hidden sm:inline-flex items-center gap-1 rounded-full border border-neutral-200/60 bg-neutral-50/60 px-2 py-0.5 text-[11px] font-mono tabular-nums text-neutral-400 shadow-2xs select-none transition-all duration-150"
+                  >
+                    <span>{formatTokenLimit(selectedModelMeta.contextWindowTokens)}</span>
+                    <span className="text-[10px] text-neutral-400">ctx</span>
+                  </div>
+                )
+              )}
+
               {/* Model selector dropdown */}
               <div className="relative" ref={dropdownRef}>
                 <button
@@ -1014,7 +1056,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   aria-haspopup="menu"
                   aria-expanded={isModelDropdownOpen}
                   title={currentModelName}
-                  className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium text-neutral-600 transition-all duration-150 cursor-pointer hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 border-0 sm:gap-2 ${chapterContextLabel ? "max-w-[min(56vw,360px)]" : "max-w-[min(44vw,360px)]"} ${landingMode ? "hover:bg-neutral-100" : "hover:bg-neutral-200/60"}`}
+                  className={`flex items-center gap-1.5 rounded-full border border-neutral-200/60 px-2.5 py-1 text-[12px] font-medium text-neutral-700 transition-all duration-150 cursor-pointer hover:text-neutral-950 hover:border-neutral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 sm:gap-2 ${chapterContextLabel ? "max-w-[min(56vw,360px)]" : "max-w-[min(44vw,360px)]"} ${landingMode ? "bg-white hover:bg-neutral-50 shadow-2xs" : "bg-neutral-50/80 hover:bg-neutral-100 shadow-2xs"}`}
                 >
                   <span className="truncate text-[12px]">{currentModelName}</span>
                   {supportsEffort && (
@@ -1524,7 +1566,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
               onMouseDown={(event) => event.stopPropagation()}
             >
               <header className="flex items-center justify-between gap-4 border-b border-neutral-100 px-6 py-4 sm:px-7">
-                <h2 id="model-catalog-title" className="text-base font-semibold text-neutral-950">
+                <h2 id="model-catalog-title" className="font-serif text-lg font-normal tracking-tight text-neutral-950">
                   Models
                 </h2>
                 <button
@@ -1684,6 +1726,16 @@ function formatTokenLimit(tokens: number): string {
     return `${(tokens / 1_000_000).toFixed(1).replace(/\.?0+$/, "")}M`;
   }
   if (tokens >= 1_000) return `${Math.round(tokens / 1_000)}K`;
+  return tokens.toLocaleString();
+}
+
+function formatCompactTokens(tokens: number): string {
+  if (tokens >= 1_000_000) {
+    return `${(tokens / 1_000_000).toFixed(1).replace(/\.?0+$/, "")}M`;
+  }
+  if (tokens >= 1_000) {
+    return `${(tokens / 1_000).toFixed(1).replace(/\.?0+$/, "")}k`;
+  }
   return tokens.toLocaleString();
 }
 

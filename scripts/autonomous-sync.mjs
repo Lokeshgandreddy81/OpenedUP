@@ -198,8 +198,11 @@ async function main() {
     // Stage files
     if (filesToStage.length > 0) {
       const allFiles = Array.from(new Set([...filesToStage, '.agents/team-bus.json']));
-      console.log(`[autonomous-sync] Staging scoped files for ${agentId}:`, allFiles.join(' '));
-      run(`git add ${allFiles.join(' ')}`);
+      const existingFiles = allFiles.filter((f) => fs.existsSync(path.resolve(ROOT_DIR, f)));
+      console.log(`[autonomous-sync] Staging scoped files for ${agentId}:`, existingFiles.join(' '));
+      if (existingFiles.length > 0) {
+        run(`git add ${existingFiles.join(' ')}`);
+      }
     } else {
       console.log('[autonomous-sync] Staging modified and untracked files...');
       run('git add -A');

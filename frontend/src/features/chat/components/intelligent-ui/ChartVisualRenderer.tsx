@@ -984,7 +984,7 @@ export const ChartVisualRenderer: React.FC<ChartVisualRendererProps> = ({ data }
   return (
     <figure className="chat-visual-column @container my-4 rounded-2xl border border-neutral-200/80 bg-white p-5 sm:p-6 shadow-2xs">
       <figcaption className="mb-2 px-1">
-        <h3 className="text-[15px] font-semibold tracking-tight text-neutral-900">
+        <h3 className="font-serif text-[17px] font-normal tracking-tight text-neutral-900">
           {data.title || "Chart"}
         </h3>
       </figcaption>

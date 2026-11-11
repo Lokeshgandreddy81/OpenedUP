@@ -23,7 +23,7 @@ export const ExecutionPipelineRenderer: React.FC<ExecutionPipelineRendererProps>
   return (
     <section className="@container my-5 w-full rounded-2xl border border-neutral-200/80 bg-white p-5 sm:p-6 shadow-2xs space-y-5" aria-label="Execution pipeline">
       <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h3 className="text-sm font-semibold tracking-tight text-neutral-900">
+        <h3 className="font-serif text-[16px] font-normal tracking-tight text-neutral-900">
           {title || "Execution pipeline"}
         </h3>
         <span className="text-xs font-medium text-neutral-500">{technology}</span>

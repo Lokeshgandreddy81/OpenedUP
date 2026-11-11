@@ -686,7 +686,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
                           <span className="text-[13px] font-medium text-neutral-900">
                             {authorName}
                           </span>
-                          <span className="text-[12px] text-neutral-400">
+                          <span className="text-[12px] text-neutral-400 tabular-nums">
                             {formatRelativeTime(item.createdAt)}
                           </span>
                           {item.category && item.category !== "general" && (
@@ -951,7 +951,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
                             <span className="font-medium text-neutral-900">
                               {comment.authorName}
                             </span>
-                            <span className="text-[11px] text-neutral-400">
+                            <span className="text-[11px] text-neutral-400 tabular-nums">
                               {formatRelativeTime(comment.createdAt)}
                             </span>
                           </div>

@@ -94,7 +94,7 @@ export const ArchivedChatsScreen: React.FC<ArchivedChatsScreenProps> = ({
             <span className="mb-4 flex h-11 w-11 items-center justify-center rounded-full bg-neutral-100 text-neutral-500">
               <Archive size={19} strokeWidth={1.7} aria-hidden="true" />
             </span>
-            <h2 className="text-[14px] font-semibold text-neutral-900">No archived chats yet</h2>
+            <h2 className="font-serif text-[18px] font-normal tracking-tight text-neutral-900">No archived chats yet</h2>
             <p className="mt-1.5 max-w-sm text-[12px] leading-5 text-neutral-500">
               Chats you archive will appear here. You can restore them whenever you need them.
             </p>
@@ -133,7 +133,7 @@ export const ArchivedChatsScreen: React.FC<ArchivedChatsScreenProps> = ({
                   </button>
 
                   <div className="flex shrink-0 items-center justify-between gap-3 pl-12 sm:justify-end sm:pl-0">
-                    <time className="text-[11px] text-neutral-400">
+                    <time className="text-[11px] text-neutral-400 tabular-nums">
                       {formatArchivedDate(conversation.lastUpdated)}
                     </time>
                     <button
