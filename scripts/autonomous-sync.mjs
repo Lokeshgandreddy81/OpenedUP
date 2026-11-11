@@ -31,7 +31,19 @@ function sleep(ms) {
 
 function run(cmd, options = {}) {
   try {
-    return execSync(cmd, { cwd: ROOT_DIR, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024, ...options }).trim();
+    const defaultNodeOptions = '--max-old-space-size=4096';
+    const existingNodeOptions = process.env.NODE_OPTIONS || '';
+    const mergedNodeOptions = existingNodeOptions.includes('--max-old-space-size')
+      ? existingNodeOptions
+      : `${existingNodeOptions} ${defaultNodeOptions}`.trim();
+    return execSync(cmd, {
+      cwd: ROOT_DIR,
+      encoding: 'utf8',
+      stdio: ['pipe', 'pipe', 'pipe'],
+      maxBuffer: 64 * 1024 * 1024,
+      env: { ...process.env, NODE_OPTIONS: mergedNodeOptions },
+      ...options,
+    }).trim();
   } catch (err) {
     const stderr = err.stderr ? err.stderr.toString().trim() : err.message;
     throw new Error(`Command failed: ${cmd}\n${stderr}`);
@@ -154,7 +166,7 @@ async function main() {
 
   const agentId = args[0] || 'autonomous-agent';
   const commitMessage = args[1] || `chore(${agentId}): autonomous update`;
-  const filesToStage = args.slice(2);
+  const filesToStage = args.slice(2).filter((f) => !f.startsWith('--'));
 
   const isCEOPush = agentId === 'sara-executive-orchestrator' || args.includes('--publish');
 
