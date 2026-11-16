@@ -286,6 +286,30 @@ export const ChartVisualPayloadSchema = z
         message: "Scatter charts require xValues for every series.",
       });
     }
+    if (chart.chartType === "radar") {
+      const dimensions = chart.series[0]?.values.length ?? 0;
+      if (dimensions < 3) {
+        context.addIssue({
+          code: "custom",
+          path: ["series"],
+          message: "Radar charts require at least three dimensions.",
+        });
+      }
+      if (chart.series.some((series) => series.values.length !== dimensions)) {
+        context.addIssue({
+          code: "custom",
+          path: ["series"],
+          message: "Radar chart series must share the same dimensions.",
+        });
+      }
+      if (chart.xAxisLabels && chart.xAxisLabels.length !== dimensions) {
+        context.addIssue({
+          code: "custom",
+          path: ["xAxisLabels"],
+          message: "Radar chart labels must match the number of dimensions.",
+        });
+      }
+    }
     if (
       (chart.chartType === "pie" || chart.chartType === "doughnut") &&
       chart.series.some((series) => series.values.some((v) => v < 0))

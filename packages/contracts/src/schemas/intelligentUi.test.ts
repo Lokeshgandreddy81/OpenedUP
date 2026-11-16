@@ -279,6 +279,38 @@ test("ChartVisualPayloadSchema: rejects negative slices on polar charts and enfo
     series: [{ label: "Distribution", values: [40, 35, 25] }],
   });
   assert.equal(validPie.success, true);
+
+  const invalidRadarDimensions = ChartVisualPayloadSchema.safeParse({
+    type: "chart",
+    chartType: "radar",
+    series: [
+      { label: "Current", values: [4, 7] },
+      { label: "Target", values: [5, 8] },
+    ],
+  });
+  assert.equal(invalidRadarDimensions.success, false);
+
+  const mismatchedRadarAxes = ChartVisualPayloadSchema.safeParse({
+    type: "chart",
+    chartType: "radar",
+    xAxisLabels: ["Quality", "Speed", "Cost"],
+    series: [
+      { label: "Current", values: [4, 7, 5] },
+      { label: "Target", values: [5, 8, 6, 2] },
+    ],
+  });
+  assert.equal(mismatchedRadarAxes.success, false);
+
+  const validRadar = ChartVisualPayloadSchema.safeParse({
+    type: "chart",
+    chartType: "radar",
+    xAxisLabels: ["Quality", "Speed", "Cost"],
+    series: [
+      { label: "Current", values: [4, 7, 5] },
+      { label: "Target", values: [5, 8, 6] },
+    ],
+  });
+  assert.equal(validRadar.success, true);
 });
 
 test("MermaidPayloadSchema: validates chart bounds and nonempty requirement", () => {

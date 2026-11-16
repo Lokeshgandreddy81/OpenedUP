@@ -133,19 +133,23 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
       continue;
     }
 
-    if (/^\s*\$\$/.test(line)) {
+    const displayMathOpening = /^\s*(\$\$|\\\[)/.exec(line);
+    if (displayMathOpening) {
       const startIndex = index;
-      const firstLine = line.trim().slice(2);
+      const delimiter = displayMathOpening[1] ?? "$$";
+      const closingDelimiter = delimiter === "$$" ? "$$" : "\\]";
+      const closeLine = delimiter === "$$" ? /^\s*\$\$\s*$/ : /^\s*\\\]\s*$/;
+      const firstLine = line.trim().slice(delimiter.length);
       let formula = "";
       let isFormulaComplete = false;
-      if (firstLine.endsWith("$$") && firstLine.length > 2) {
-        formula = firstLine.slice(0, -2).trim();
+      if (firstLine.endsWith(closingDelimiter) && firstLine.length > closingDelimiter.length) {
+        formula = firstLine.slice(0, -closingDelimiter.length).trim();
         isFormulaComplete = true;
         index += 1;
       } else {
         const formulaLines = firstLine ? [firstLine] : [];
         index += 1;
-        while (index < lines.length && !/^\s*\$\$\s*$/.test(lines[index] ?? "")) {
+        while (index < lines.length && !closeLine.test(lines[index] ?? "")) {
           formulaLines.push(lines[index] ?? "");
           index += 1;
         }
@@ -329,7 +333,8 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
     const heading = /^(#{1,6})\s+(.+)$/.exec(line);
     if (heading) {
       precedingParagraph = "";
-      const Tag = heading[1]?.length === 1 ? "h2" : heading[1]?.length === 2 ? "h3" : "h4";
+      const headingLevel = Math.min((heading[1]?.length ?? 1) + 1, 6);
+      const Tag = `h${headingLevel}` as "h2" | "h3" | "h4" | "h5" | "h6";
       const sectionId = sectionIds.get(index);
       const headingNode = (
         <Tag
@@ -936,7 +941,7 @@ const AssistantCodeBlock = React.memo(function AssistantCodeBlock({
       </div>
       <pre
         tabIndex={0}
-        aria-label={`${requestedLanguage || "Code"} code with line numbers. Scroll horizontally to read long lines.`}
+        aria-label={`${requestedLanguage || "Code"} code with line numbers. ${wrapLines ? "Long lines wrap." : "Scroll horizontally to read long lines."}`}
       >
         <code>
           {renderedCodeLines.map((line, index) => {
@@ -1067,7 +1072,7 @@ function startsBlock(lines: string[], index: number): boolean {
   const line = lines[index] ?? "";
   return (
     line.startsWith("```") ||
-    /^\s*\$\$/.test(line) ||
+    /^\s*(\$\$|\\\[)/.test(line) ||
     /^#{1,6}\s/.test(line) ||
     /^\s*[-*+]\s+/.test(line) ||
     /^\s*\d+[.)]\s+/.test(line) ||
@@ -1127,12 +1132,16 @@ function parseTableAlignments(separator: string): Array<"left" | "center" | "rig
 
 function renderMarkdownSpan(span: string): React.ReactNode {
   const tokens = span.split(
-    /(`[^`]+`|\$\$[\s\S]+?\$\$|\$(?!\s)[^$\n]+?\$|\*\*(?!\s)[^*\n]+?(?<!\s)\*\*|\*(?!\s)[^*\n]+?(?<!\s)\*|~~[^~]+~~|\[[^\]]+\]\([^)]+\)|https?:\/\/[^\s<>()]+|www\.[^\s<>()]+)/g
+    /(`[^`]+`|\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\((?!\s)[\s\S]+?\\\)|\$(?!\s)[^$\n]+?\$|\*\*(?!\s)[^*\n]+?(?<!\s)\*\*|\*(?!\s)[^*\n]+?(?<!\s)\*|~~[^~]+~~|\[[^\]]+\]\([^)]+\)|https?:\/\/[^\s<>()]+|www\.[^\s<>()]+)/g
   );
   return tokens.map((token, index) => {
-    if (token.startsWith("$") && token.endsWith("$")) {
-      const display = token.startsWith("$$") && token.endsWith("$$");
-      const source = token.slice(display ? 2 : 1, display ? -2 : -1);
+    const isDollarMath = token.startsWith("$") && token.endsWith("$");
+    const isBracketMath = token.startsWith("\\[") && token.endsWith("\\]");
+    const isParenthesizedMath = token.startsWith("\\(") && token.endsWith("\\)");
+    if (isDollarMath || isBracketMath || isParenthesizedMath) {
+      const display = (token.startsWith("$$") && token.endsWith("$$")) || isBracketMath;
+      const delimiterLength = token.startsWith("$$") || isBracketMath || isParenthesizedMath ? 2 : 1;
+      const source = token.slice(delimiterLength, -delimiterLength);
       const markup = renderKatex(source, display);
       if (markup) {
         return (
@@ -1229,7 +1238,8 @@ function InlineMarkdown({
 
 function safeHref(value: string): string | null {
   try {
-    const url = new URL(value);
+    const base = typeof window === "undefined" ? "https://sara.invalid/" : window.location.href;
+    const url = new URL(value, base);
     return ["http:", "https:", "mailto:"].includes(url.protocol) ? url.href : null;
   } catch {
     return null;
