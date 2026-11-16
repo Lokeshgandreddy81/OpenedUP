@@ -1019,15 +1019,15 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   <span className="hidden xxs:inline text-[10px] text-neutral-400">tokens</span>
                 </div>
               ) : (
-                selectedModelMeta.contextWindowTokens && !chapterContextLabel && (
+                selectedModelMeta.contextWindowTokens && (
                   <div
                     data-testid="token-counter-pill"
                     aria-label={`Context window limit: ${formatTokenLimit(selectedModelMeta.contextWindowTokens)}`}
                     title={`Model context window: ${selectedModelMeta.contextWindowTokens.toLocaleString()} tokens`}
-                    className="hidden sm:inline-flex items-center gap-1 rounded-full border border-neutral-200/60 bg-neutral-50/60 px-2 py-0.5 text-[11px] font-mono tabular-nums text-neutral-400 shadow-2xs select-none transition-all duration-150"
+                    className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-neutral-200/60 bg-neutral-100/80 px-2.5 py-1 text-[11px] font-mono tabular-nums text-neutral-600 shadow-2xs select-none transition-all duration-150"
                   >
                     <span>{formatTokenLimit(selectedModelMeta.contextWindowTokens)}</span>
-                    <span className="text-[10px] text-neutral-400">ctx</span>
+                    <span className="text-[10px] text-neutral-500">ctx</span>
                   </div>
                 )
               )}

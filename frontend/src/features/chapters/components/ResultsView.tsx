@@ -2117,7 +2117,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
           }}
         >
           {/* Floating open sidebar button when sidebar is closed */}
-          {!isSidebarOpen && (
+          {!isSidebarOpen && photos.length > 0 && (
             <div className="absolute top-3.5 left-3.5 z-40 animate-fade-in flex items-center gap-1.5">
               <button
                 type="button"

@@ -239,6 +239,10 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
     activeStartPage === activeEndPage
       ? `page ${activeStartPage}`
       : `pages ${activeStartPage}–${activeEndPage}`;
+  const pageContextLabel =
+    activeStartPage === activeEndPage
+      ? `p. ${activeStartPage}`
+      : `pp. ${activeStartPage}–${activeEndPage}`;
 
   React.useEffect(() => {
     isMountedRef.current = true;
@@ -920,7 +924,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
           onChangeModel={(model) => {
             setSelectedModel(model);
           }}
-          chapterContextLabel={activeTitle}
+          chapterContextLabel={pageContextLabel}
         />
       </div>
     </section>
