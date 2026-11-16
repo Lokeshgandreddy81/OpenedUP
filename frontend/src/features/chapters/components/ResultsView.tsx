@@ -1447,7 +1447,6 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                   ? "clamp(220px, 16.72vw, 274px)"
                   : `${SIDEBAR_WIDTH_PERCENT}%`,
                 "--sidebar-min-w": isPdfDocument ? "213px" : "200px",
-                borderRight: isPdfDocument ? "1px solid rgba(226, 232, 240, 0.6)" : undefined,
                 visibility:
                   isChaptersDrawerOpen || sidebarAnimPhase !== "closed" ? "visible" : "hidden",
                 pointerEvents: isChaptersDrawerOpen ? "auto" : "none",
@@ -1462,7 +1461,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                 className={`absolute inset-0 ${
                   activeOpenTile.isForeign && groupingMode === "tile" ? "hatch-white" : ""
                 }`}
-                style={{ backgroundColor: isPdfDocument ? "#ffffff" : "var(--blue-900)" }}
+                style={{ backgroundColor: isPdfDocument ? "#fafafa" : "var(--blue-900)" }}
               />
 
               {/* FLIP counter-scaled content wrapper with inline-size container query */}
@@ -1494,7 +1493,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                         <div
                           role="tablist"
                           aria-label="View mode"
-                          className="flex items-center p-0.5 rounded-full border border-neutral-200/60 bg-neutral-100/80 shadow-2xs"
+                          className="flex items-center rounded-full bg-neutral-100/80 p-0.5"
                         >
                           <button
                             type="button"
@@ -1984,7 +1983,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                           return (
                             <div
                               key={`doc-group-${docSec.docIndex}`}
-                              className="flex flex-col mb-2"
+                              className="flex flex-col"
                             >
                               {/* Document Section Header - Flat, borderless */}
                               <button
@@ -2188,27 +2187,35 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
           ) : isPdfDocument ? (
             <div className="flex-1 w-full h-full flex flex-col items-center justify-center p-8 text-center bg-white select-none">
               {readingPhase !== "idle" ? (
-                <div className="flex flex-col items-center justify-center gap-3.5 max-w-sm animate-in fade-in duration-200">
-                  <div className="w-9 h-9 border-2 border-neutral-200 border-t-neutral-900 rounded-full animate-spin" />
-                  <div className="space-y-1">
-                    <h3 className="text-[16px] font-semibold text-neutral-900 tracking-tight">
+                <div
+                  role="status"
+                  className="flex max-w-sm flex-col items-center justify-center gap-4 text-center animate-in fade-in duration-200"
+                >
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-neutral-100">
+                    <div className="h-5 w-5 animate-spin rounded-full border-2 border-neutral-300 border-t-neutral-900" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <h3 className="m-0 font-serif text-[22px] sm:text-[24px] font-medium leading-tight text-neutral-900 tracking-tight">
                       Analyzing PDF &amp; extracting chapters...
                     </h3>
-                    <p className="text-[12px] text-neutral-500">
+                    <p className="m-0 text-[13px] leading-relaxed text-neutral-500">
                       Reading document structure and table of contents
                     </p>
                   </div>
                 </div>
               ) : failedPdf ? (
-                <div className="flex flex-col items-center justify-center gap-3.5 max-w-md animate-in fade-in duration-200">
+                <div
+                  role="alert"
+                  className="flex max-w-md flex-col items-center justify-center gap-4 text-center animate-in fade-in duration-200"
+                >
                   <div className="w-12 h-12 flex items-center justify-center text-neutral-700 rounded-full bg-neutral-100">
                     <BookOpen size={24} strokeWidth={1.75} />
                   </div>
                   <div className="space-y-1.5">
-                    <h3 className="font-serif text-[21px] sm:text-[23px] font-medium text-neutral-900 tracking-tight">
+                    <h3 className="m-0 font-serif text-[22px] sm:text-[24px] font-medium leading-tight text-neutral-900 tracking-tight">
                       Couldn&apos;t analyze this PDF
                     </h3>
-                    <p className="text-[12.5px] text-neutral-600 break-words">
+                    <p className="m-0 text-[13px] leading-relaxed text-neutral-600 break-words">
                       {failedPdf.errorText || "Chapter extraction failed. Please try again."}
                     </p>
                   </div>
@@ -2217,7 +2224,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                       <button
                         type="button"
                         onClick={onRetryFailedBatches}
-                        className="px-5 py-2 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white text-[12px] font-medium transition-colors cursor-pointer border-0 shadow-2xs active:scale-[0.98]"
+                        className="inline-flex min-h-10 items-center justify-center rounded-full bg-neutral-900 px-5 text-[13px] font-medium text-white transition-colors hover:bg-neutral-800 cursor-pointer border-0 active:scale-[0.98]"
                       >
                         Try again
                       </button>
@@ -2226,7 +2233,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => addFilesInputRef.current?.click()}
-                        className="px-5 py-2 rounded-full border border-neutral-200/60 bg-neutral-100 hover:bg-neutral-200 text-neutral-800 text-[12px] font-medium transition-colors cursor-pointer shadow-2xs active:scale-[0.98]"
+                        className="inline-flex min-h-10 items-center justify-center rounded-full bg-neutral-100 px-5 text-[13px] font-medium text-neutral-800 transition-colors hover:bg-neutral-200 cursor-pointer border-0 active:scale-[0.98]"
                       >
                         Add another PDF
                       </button>
@@ -2235,7 +2242,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                 </div>
               ) : (
                 <>
-                  <div className="w-12 h-12 flex items-center justify-center mb-4 text-neutral-800 rounded-full bg-neutral-100 border border-neutral-200/60 shadow-2xs">
+                  <div className="w-12 h-12 flex items-center justify-center mb-4 text-neutral-800 rounded-full bg-neutral-100">
                     <BookOpen size={24} strokeWidth={1.75} />
                   </div>
                   <h3 className="font-serif text-[22px] sm:text-[24px] font-medium text-neutral-900 m-0 mb-2 tracking-tight">
@@ -2247,7 +2254,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => addFilesInputRef.current?.click()}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white text-[13px] font-medium tracking-tight transition-all cursor-pointer select-none border-0 shadow-sm active:scale-[0.98]"
+                    className="inline-flex min-h-10 items-center gap-2 rounded-full bg-neutral-900 px-5 text-[13px] font-medium tracking-tight text-white transition-colors hover:bg-neutral-800 cursor-pointer select-none border-0 active:scale-[0.98]"
                   >
                     <Plus size={14} strokeWidth={2} />
                     <span>Add PDF</span>

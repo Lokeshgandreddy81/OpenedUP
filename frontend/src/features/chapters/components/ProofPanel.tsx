@@ -674,7 +674,7 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
             <div className="relative flex min-h-0 min-w-0 flex-1 basis-[46%] flex-col lg:basis-[60.5%]">
               <div
                 aria-label="Reading breadcrumb"
-                className="absolute inset-x-0 top-0 z-20 flex h-14 select-none items-center justify-center bg-white/95 backdrop-blur px-3 sm:px-6 border-b border-neutral-200/60"
+                className="absolute inset-x-0 top-0 z-20 flex h-14 select-none items-center justify-center bg-white/95 backdrop-blur px-3 sm:px-6"
               >
                 <div className="pointer-events-none flex w-full max-w-[90%] items-center justify-center gap-2 truncate pr-24 text-center text-[13px] tracking-normal sm:pr-0">
                   <span className="hidden max-w-[320px] truncate font-medium text-neutral-400 sm:inline sm:max-w-[460px]">
@@ -690,7 +690,7 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                 <div
                   role="group"
                   aria-label="PDF zoom controls"
-                  className="absolute right-2 top-2.5 inline-flex h-9 items-center gap-0.5 rounded-full border border-neutral-200/60 bg-neutral-100/80 px-1 shadow-2xs sm:right-3"
+                  className="absolute right-2 top-2.5 inline-flex h-9 items-center gap-0.5 rounded-full bg-neutral-100/90 px-1 sm:right-3"
                 >
                   <button
                     type="button"
