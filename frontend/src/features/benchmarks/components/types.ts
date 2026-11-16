@@ -169,6 +169,8 @@ export interface AIModelBenchmark {
   performance: PerformanceMetrics;
   /** Token and task execution pricing metrics */
   pricing: PricingMetrics;
+  /** False when no public per-token rates exist; zero prices must not imply free API access. */
+  pricingAvailable?: boolean;
   /** Concise executive summary of model strengths, architecture, and focus */
   summary: string;
   /** Semantic classification tags (e.g. ['coding', 'multimodal', 'fast', 'budget']) */

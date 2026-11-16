@@ -306,7 +306,11 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
         (a, b) => (b.quality.intelligenceIndex ?? -1) - (a.quality.intelligenceIndex ?? -1)
       );
     else if (pickerSort === "price")
-      list.sort((a, b) => a.pricing.blendedPricePer1M - b.pricing.blendedPricePer1M);
+      list.sort((a, b) => {
+        if (a.pricingAvailable === false) return b.pricingAvailable === false ? 0 : 1;
+        if (b.pricingAvailable === false) return -1;
+        return a.pricing.blendedPricePer1M - b.pricing.blendedPricePer1M;
+      });
     else if (pickerSort === "speed")
       list.sort(
         (a, b) =>
@@ -498,7 +502,11 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                         <span className="font-medium text-neutral-700">
                           Idx {model.quality.intelligenceIndex?.toFixed(1) ?? "—"}
                         </span>
-                        <span>${model.pricing.blendedPricePer1M.toFixed(2)}/1M</span>
+                        <span>
+                          {model.pricingAvailable === false
+                            ? "Pricing unavailable"
+                            : `$${model.pricing.blendedPricePer1M.toFixed(2)}/1M`}
+                        </span>
                         <span>
                           {Math.round(model.performance.outputSpeedTokensPerSec.median)} t/s
                         </span>
@@ -658,8 +666,9 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                             <span className="text-neutral-400 font-normal">Idx</span>
                           </div>
                           <div className="font-medium text-neutral-600">
-                            ${m.pricing.blendedPricePer1M.toFixed(2)}{" "}
-                            <span className="text-neutral-400 font-normal">/1M</span>
+                            {m.pricingAvailable === false
+                              ? "Unavailable"
+                              : `$${m.pricing.blendedPricePer1M.toFixed(2)} /1M`}
                           </div>
                           <div className="font-medium text-neutral-600">
                             {Math.round(m.performance.outputSpeedTokensPerSec.median)}{" "}
@@ -1323,7 +1332,10 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                 const res = calculateWinner(
                   activeModels.map(({ slot, model }) => ({
                     slot,
-                    val: model.pricing.blendedPricePer1M,
+                    val:
+                      model.pricingAvailable === false
+                        ? null
+                        : model.pricing.blendedPricePer1M,
                   })),
                   "lower"
                 );
@@ -1344,8 +1356,12 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                             isWinner ? "text-slate-900" : "text-slate-700"
                           }`}
                         >
-                          <span>${model.pricing.blendedPricePer1M.toFixed(2)}</span>
-                          {isWinner && (
+                          <span>
+                            {model.pricingAvailable === false
+                              ? "Unavailable"
+                              : `$${model.pricing.blendedPricePer1M.toFixed(2)}`}
+                          </span>
+                          {model.pricingAvailable !== false && isWinner && (
                             <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-800">
                               <span>{res.deltaLabel} cheaper</span>
                             </span>
@@ -1362,7 +1378,10 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                 const res = calculateWinner(
                   activeModels.map(({ slot, model }) => ({
                     slot,
-                    val: model.pricing.inputPricePer1M,
+                    val:
+                      model.pricingAvailable === false
+                        ? null
+                        : model.pricing.inputPricePer1M,
                   })),
                   "lower"
                 );
@@ -1383,8 +1402,12 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                             isWinner ? "text-slate-900" : "text-slate-700"
                           }`}
                         >
-                          <span>${model.pricing.inputPricePer1M.toFixed(2)}</span>
-                          {isWinner && (
+                          <span>
+                            {model.pricingAvailable === false
+                              ? "Unavailable"
+                              : `$${model.pricing.inputPricePer1M.toFixed(2)}`}
+                          </span>
+                          {model.pricingAvailable !== false && isWinner && (
                             <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-800">
                               {res.deltaLabel}
                             </span>
@@ -1401,7 +1424,10 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                 const res = calculateWinner(
                   activeModels.map(({ slot, model }) => ({
                     slot,
-                    val: model.pricing.outputPricePer1M,
+                    val:
+                      model.pricingAvailable === false
+                        ? null
+                        : model.pricing.outputPricePer1M,
                   })),
                   "lower"
                 );
@@ -1422,8 +1448,12 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                             isWinner ? "text-slate-900" : "text-slate-700"
                           }`}
                         >
-                          <span>${model.pricing.outputPricePer1M.toFixed(2)}</span>
-                          {isWinner && (
+                          <span>
+                            {model.pricingAvailable === false
+                              ? "Unavailable"
+                              : `$${model.pricing.outputPricePer1M.toFixed(2)}`}
+                          </span>
+                          {model.pricingAvailable !== false && isWinner && (
                             <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-800">
                               {res.deltaLabel}
                             </span>
@@ -1440,7 +1470,10 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                 const res = calculateWinner(
                   activeModels.map(({ slot, model }) => ({
                     slot,
-                    val: model.pricing.cacheHitPricePer1M,
+                    val:
+                      model.pricingAvailable === false
+                        ? null
+                        : model.pricing.cacheHitPricePer1M,
                   })),
                   "lower"
                 );
@@ -1461,8 +1494,12 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                             isWinner ? "text-slate-900" : "text-slate-700"
                           }`}
                         >
-                          <span>${model.pricing.cacheHitPricePer1M.toFixed(2)}</span>
-                          {isWinner && (
+                          <span>
+                            {model.pricingAvailable === false
+                              ? "Unavailable"
+                              : `$${model.pricing.cacheHitPricePer1M.toFixed(2)}`}
+                          </span>
+                          {model.pricingAvailable !== false && isWinner && (
                             <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-800">
                               {res.deltaLabel}
                             </span>
@@ -1479,7 +1516,10 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                 const res = calculateWinner(
                   activeModels.map(({ slot, model }) => ({
                     slot,
-                    val: model.pricing.costPerTaskUsd,
+                    val:
+                      model.pricingAvailable === false
+                        ? null
+                        : model.pricing.costPerTaskUsd,
                   })),
                   "lower"
                 );
@@ -1500,8 +1540,12 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                             isWinner ? "text-slate-900" : "text-slate-700"
                           }`}
                         >
-                          <span>${model.pricing.costPerTaskUsd.toFixed(2)}</span>
-                          {isWinner && (
+                          <span>
+                            {model.pricingAvailable === false
+                              ? "Unavailable"
+                              : `$${model.pricing.costPerTaskUsd.toFixed(2)}`}
+                          </span>
+                          {model.pricingAvailable !== false && isWinner && (
                             <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-800">
                               {res.deltaLabel}
                             </span>

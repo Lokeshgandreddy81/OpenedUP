@@ -5,6 +5,18 @@ interface WorkloadCostEstimatorProps {
   models: AIModelBenchmark[];
 }
 
+export function estimateWorkloadCost(
+  model: AIModelBenchmark,
+  inputTokens: number,
+  outputTokens: number
+) {
+  if (model.pricingAvailable === false) return null;
+
+  const inputCost = (inputTokens * model.pricing.inputPricePer1M) / 1_000_000;
+  const outputCost = (outputTokens * model.pricing.outputPricePer1M) / 1_000_000;
+  return { total: inputCost + outputCost, input: inputCost, output: outputCost };
+}
+
 function formatUsd(value: number): string {
   if (value === 0) return "$0.00";
   if (value < 0.01) return `<$0.01`;
@@ -57,21 +69,19 @@ export const WorkloadCostEstimator: React.FC<WorkloadCostEstimatorProps> = ({ mo
       </div>
       <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3 lg:grid-cols-5">
         {models.map((model) => {
-          const cost =
-            (inputTokens * model.pricing.inputPricePer1M +
-              outputTokens * model.pricing.outputPricePer1M) /
-            1_000_000;
+          const estimate = estimateWorkloadCost(model, inputTokens, outputTokens);
           return (
             <div key={model.id} className="min-w-0 rounded-xl bg-white px-3 py-2.5">
               <div className="truncate text-[10px] font-medium text-neutral-500" title={model.name}>
                 {model.name}
               </div>
               <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-neutral-950">
-                {formatUsd(cost)}
+                {estimate === null ? "Unavailable" : formatUsd(estimate.total)}
               </div>
               <div className="mt-0.5 text-[9px] tabular-nums text-neutral-400">
-                {formatUsd((inputTokens * model.pricing.inputPricePer1M) / 1_000_000)} input ·{" "}
-                {formatUsd((outputTokens * model.pricing.outputPricePer1M) / 1_000_000)} output
+                {estimate !== null
+                  ? `${formatUsd(estimate.input)} input · ${formatUsd(estimate.output)} output`
+                  : "Per-token rates not published"}
               </div>
             </div>
           );

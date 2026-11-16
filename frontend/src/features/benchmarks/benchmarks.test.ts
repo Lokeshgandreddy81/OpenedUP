@@ -13,6 +13,7 @@ import {
   BENCHMARK_MODELS,
   CREATOR_METADATA,
 } from "./components/data/benchmarkModels.js";
+import { estimateWorkloadCost } from "./components/comparator/WorkloadCostEstimator.js";
 
 test("CAPABILITY_INDEXES: structural integrity and descending metric ordering", () => {
   assert.ok(Array.isArray(CAPABILITY_INDEXES));
@@ -145,4 +146,12 @@ test("BENCHMARK_MODELS & CREATOR_METADATA: calibration, pricing, and metadata co
     assert.ok(meta.name.length > 0);
     assert.ok(meta.accentColor.startsWith("#"));
   }
+});
+
+test("Muse Wonder Full does not report unpublished token pricing as free", () => {
+  const model = BENCHMARK_MODELS.find((candidate) => candidate.id === "muse-wonder-full-max");
+
+  assert.ok(model, "Muse Wonder Full benchmark data must exist");
+  assert.equal(model.pricingAvailable, false);
+  assert.equal(estimateWorkloadCost(model, 100_000, 25_000), null);
 });

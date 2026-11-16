@@ -794,6 +794,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       cacheHitPricePer1M: 0,
       costPerTaskUsd: 0,
     },
+    pricingAvailable: false,
     summary:
       "Muse Wonder Full (max) evaluated on Artificial Analysis benchmarks by Meta. Intelligence score: 56/100, throughput: 120 tok/s.",
     tags: ["reasoning", "open-weights", "coding", "agentic"],
