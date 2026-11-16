@@ -414,8 +414,6 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
   const expandedCloseRef = useRef<HTMLButtonElement>(null);
   const previewController = useDiagramPreview();
   const uniqueId = useId().replace(/[:]/g, "_");
-  const hasStreamedRef = useRef(false);
-  const didAutoPreviewRef = useRef(false);
   const isPreviewActive = previewController?.activeDiagramId === uniqueId;
 
   useEffect(() => {
@@ -462,8 +460,6 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
     let isCancelled = false;
 
     if (isStreaming) {
-      hasStreamedRef.current = true;
-      didAutoPreviewRef.current = false;
       setSvgHtml("");
       setPreviewSvgHtml("");
       setRenderedChart("");
@@ -561,39 +557,6 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
       isCancelled = true;
     };
   }, [chart, isStreaming, uniqueId]);
-
-  useEffect(() => {
-    if (
-      isStreaming ||
-      !hasStreamedRef.current ||
-      didAutoPreviewRef.current ||
-      !previewController ||
-      !isLargeDiagram ||
-      !previewSvgHtml ||
-      renderedChart !== chart
-    ) {
-      return;
-    }
-
-    previewController.open({
-      id: uniqueId,
-      title: title || "Diagram preview",
-      svg: previewSvgHtml,
-      source: beautifyMermaidChart(chart),
-      renderSource: (source) => renderPreviewSvg(source, uniqueId),
-    });
-    didAutoPreviewRef.current = true;
-  }, [
-    chart,
-    isLargeDiagram,
-    isStreaming,
-    previewController,
-    previewSvgHtml,
-    renderedChart,
-    svgHtml,
-    title,
-    uniqueId,
-  ]);
 
   if (isStreaming || (chart.trim() && renderedChart !== chart)) {
     return (

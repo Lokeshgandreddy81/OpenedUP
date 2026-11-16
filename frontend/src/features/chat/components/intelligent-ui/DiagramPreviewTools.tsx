@@ -207,6 +207,12 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
         )
       );
       node.setAttribute("data-preview-selected", String(id === selectedNodeId));
+      node.setAttribute("aria-pressed", String(Boolean(id && (
+        id === selectedNodeId ||
+        id === traceStartId ||
+        (whatIfSelection?.kind === "node" && whatIfSelection.id === id) ||
+        (whatIfChange?.kind === "node" && whatIfChange.id === id)
+      ))));
       node.setAttribute("data-preview-related", String(related));
       node.setAttribute("data-preview-active-route", String(
         Boolean(mode === "trace" && traceEdges?.some((edge) => edge.from === id || edge.to === id))
@@ -228,6 +234,12 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
       const id = edge.getAttribute("data-diagram-edge-id");
       const model = graph?.edges.find((item) => item.id === id);
       edge.setAttribute("data-preview-selected-edge", String(id === selectedEdgeId));
+      edge.setAttribute("aria-pressed", String(Boolean(id && (
+        id === selectedEdgeId ||
+        traceEdges?.some((item) => item.id === id) ||
+        (whatIfSelection?.kind === "edge" && whatIfSelection.id === id) ||
+        (whatIfChange?.kind === "edge" && whatIfChange.id === id)
+      ))));
       edge.setAttribute("data-preview-active-route", String(Boolean(id && activeEdgeIds.has(id))));
       edge.setAttribute("data-preview-whatif-hidden", String(Boolean(
         whatIfChange?.kind === "node" && model &&
@@ -238,7 +250,7 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
       )));
       if (model) edge.setAttribute("aria-label", `${mode === "whatif" ? "Select connection to break" : "Inspect connection"}: ${getNodeLabel(model.from)} to ${getNodeLabel(model.to)}${model.label ? `, ${model.label}` : ""}`);
     });
-  }, [activeEdgeIds, contentRef, getNodeLabel, graph, mode, presentationIndex, selectedEdgeId, selectedNodeId, traceEdges, traceStartId, whatIfChange, whatIfImpact]);
+  }, [activeEdgeIds, contentRef, getNodeLabel, graph, mode, presentationIndex, selectedEdgeId, selectedNodeId, traceEdges, traceStartId, whatIfChange, whatIfImpact, whatIfSelection]);
 
   // Animate a small marker on the renderer-authored SVG path. The graph parser
   // only supplies edge identity; geometry always comes from Mermaid itself.

@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { chartTooltipPosition } from "./ChartVisualRenderer";
+import {
+  chartTooltipPosition,
+  resolvePolarSelectionIndex,
+  togglePolarCategorySelection,
+} from "./ChartVisualRenderer";
 
 test("chart hover tooltips stay within the chart and flip below points near the top", () => {
   const top = chartTooltipPosition(0, 320);
@@ -14,4 +18,13 @@ test("chart hover tooltips stay within the chart and flip below points near the 
   assert.match(middle.transform ?? "", /translateY\(-110%\)/);
   assert.equal(bottom.top, "86%");
   assert.match(bottom.transform ?? "", /translateY\(-110%\)/);
+});
+
+test("polar chart selection follows category identity across reordering and resets for a different chart", () => {
+  const selected = togglePolarCategorySelection(null, "distribution", "[\"Latency\",0]");
+
+  assert.deepEqual(selected, { chartKey: "distribution", categoryKey: "[\"Latency\",0]" });
+  assert.equal(resolvePolarSelectionIndex(selected, "distribution", ["[\"Cost\",0]", "[\"Latency\",0]"]), 1);
+  assert.equal(resolvePolarSelectionIndex(selected, "another-chart", ["[\"Latency\",0]"]), null);
+  assert.equal(togglePolarCategorySelection(selected, "distribution", "[\"Latency\",0]"), null);
 });

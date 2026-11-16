@@ -146,6 +146,31 @@ interface HoveredPoint {
   color: string;
 }
 
+interface PolarCategorySelection {
+  chartKey: string;
+  categoryKey: string;
+}
+
+export function resolvePolarSelectionIndex(
+  selection: PolarCategorySelection | null,
+  chartKey: string,
+  categoryKeys: string[]
+): number | null {
+  if (!selection || selection.chartKey !== chartKey) return null;
+  const index = categoryKeys.indexOf(selection.categoryKey);
+  return index >= 0 ? index : null;
+}
+
+export function togglePolarCategorySelection(
+  current: PolarCategorySelection | null,
+  chartKey: string,
+  categoryKey: string
+): PolarCategorySelection | null {
+  return current?.chartKey === chartKey && current.categoryKey === categoryKey
+    ? null
+    : { chartKey, categoryKey };
+}
+
 export function chartTooltipPosition(y: number, height: number): React.CSSProperties {
   const position = Math.min(1, Math.max(0, y / Math.max(height, 1)));
   const top = Math.min(86, Math.max(12, position * 100));
@@ -180,9 +205,17 @@ function extractPolarSlices(data: ChartVisualPayload) {
 
 function PolarChart({ data, doughnut = false }: { data: ChartVisualPayload; doughnut?: boolean }) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const [selectedSlice, setSelectedSlice] = useState<PolarCategorySelection | null>(null);
   const { values, labels, colors } = extractPolarSlices(data);
   const total = values.reduce((sum, value) => sum + value, 0);
   const chartTitle = data.title?.trim() || `${doughnut ? "Doughnut" : "Pie"} chart`;
+  const labelOccurrences = new Map<string, number>();
+  const categoryKeys = labels.map((label) => {
+    const occurrence = labelOccurrences.get(label) ?? 0;
+    labelOccurrences.set(label, occurrence + 1);
+    return JSON.stringify([label, occurrence]);
+  });
+  const chartKey = JSON.stringify([chartTitle, [...categoryKeys].sort()]);
   const cx = 150;
   const cy = 150;
   const radius = 118;
@@ -260,7 +293,15 @@ function PolarChart({ data, doughnut = false }: { data: ChartVisualPayload; doug
     return result;
   });
 
-  const activeSlice = hoveredIndex !== null ? slices[hoveredIndex] : null;
+  const selectedIndex = resolvePolarSelectionIndex(selectedSlice, chartKey, categoryKeys);
+  const activeIndex = hoveredIndex ?? selectedIndex;
+  const activeSlice = activeIndex !== null ? slices[activeIndex] : null;
+
+  const toggleSlice = (index: number) => {
+    const categoryKey = categoryKeys[index];
+    if (!categoryKey) return;
+    setSelectedSlice((current) => togglePolarCategorySelection(current, chartKey, categoryKey));
+  };
 
   return (
     <div className="flex flex-col items-center gap-6 md:flex-row md:justify-center md:items-start">
@@ -302,7 +343,7 @@ function PolarChart({ data, doughnut = false }: { data: ChartVisualPayload; doug
           {/* Slices */}
           {slices.map((slice) => {
             if (!slice.path) return null;
-            const isHovered = hoveredIndex === slice.index;
+            const isHovered = activeIndex === slice.index;
             return (
               <path
                 key={slice.index}
@@ -312,9 +353,16 @@ function PolarChart({ data, doughnut = false }: { data: ChartVisualPayload; doug
                 strokeWidth={slices.filter((s) => s.value > 0).length > 1 ? "2.5" : "0"}
                 strokeLinejoin="round"
                 tabIndex={0}
-                role="graphics-symbol"
+                role="button"
+                aria-pressed={selectedIndex === slice.index}
                 aria-label={`${slice.label}: ${slice.value.toLocaleString()} (${slice.formattedPercentage})`}
-                onClick={() => setHoveredIndex((prev) => (prev === slice.index ? null : slice.index))}
+                onClick={() => toggleSlice(slice.index)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    toggleSlice(slice.index);
+                  }
+                }}
                 onMouseEnter={() => setHoveredIndex(slice.index)}
                 onMouseLeave={() => setHoveredIndex(null)}
                 onFocus={() => setHoveredIndex(slice.index)}
@@ -326,7 +374,7 @@ function PolarChart({ data, doughnut = false }: { data: ChartVisualPayload; doug
                   transformBox: "view-box",
                   willChange: "transform, opacity, filter",
                   filter: isHovered ? "drop-shadow(0 4px 10px rgba(0, 0, 0, 0.2))" : "none",
-                  opacity: hoveredIndex !== null && !isHovered ? 0.65 : 1,
+                  opacity: activeIndex !== null && !isHovered ? 0.65 : 1,
                 }}
               />
             );
@@ -384,24 +432,18 @@ function PolarChart({ data, doughnut = false }: { data: ChartVisualPayload; doug
       {/* Interactive Legend */}
       <div className="grid w-full min-w-0 max-w-none grid-cols-1 gap-y-1.5">
         {slices.map((slice) => {
-          const isHovered = hoveredIndex === slice.index;
+          const isHovered = activeIndex === slice.index;
           return (
-            <div
+            <button
+              type="button"
               key={`${slice.label}-${slice.index}`}
-              tabIndex={0}
-              role="button"
-              aria-pressed={isHovered}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" || event.key === " ") {
-                  event.preventDefault();
-                  setHoveredIndex((prev) => (prev === slice.index ? null : slice.index));
-                }
-              }}
+              aria-pressed={selectedIndex === slice.index}
+              onClick={() => toggleSlice(slice.index)}
               onMouseEnter={() => setHoveredIndex(slice.index)}
               onMouseLeave={() => setHoveredIndex(null)}
               onFocus={() => setHoveredIndex(slice.index)}
               onBlur={() => setHoveredIndex(null)}
-              className={`flex min-w-0 items-center gap-2 rounded-md px-2 py-1 text-xs transition-colors cursor-pointer ${
+              className={`flex min-w-0 items-center gap-2 rounded-md border-0 px-2 py-1 text-left text-xs transition-colors cursor-pointer ${
                 isHovered
                   ? "bg-neutral-100 font-medium text-neutral-900 shadow-sm"
                   : "text-neutral-700 hover:bg-neutral-50"
@@ -423,7 +465,7 @@ function PolarChart({ data, doughnut = false }: { data: ChartVisualPayload; doug
               <span className="min-w-10 shrink-0 whitespace-nowrap text-right tabular-nums text-neutral-600">
                 {slice.formattedPercentage}
               </span>
-            </div>
+            </button>
           );
         })}
       </div>
