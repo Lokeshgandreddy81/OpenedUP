@@ -104,6 +104,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
   const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState<string>("");
+  const cancelRenameOnBlurRef = useRef(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -399,15 +400,28 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                           onChange={(e) => setEditingTitle(e.target.value)}
                           onKeyDown={(e) => {
                             if (e.key === "Enter") {
+                              cancelRenameOnBlurRef.current = true;
                               if (editingTitle.trim()) {
                                 onRenameConversation?.(conv.id, editingTitle.trim());
                               }
                               setEditingId(null);
+                              window.requestAnimationFrame(() => {
+                                cancelRenameOnBlurRef.current = false;
+                              });
                             } else if (e.key === "Escape") {
+                              cancelRenameOnBlurRef.current = true;
                               setEditingId(null);
+                              window.requestAnimationFrame(() => {
+                                cancelRenameOnBlurRef.current = false;
+                              });
                             }
                           }}
                           onBlur={() => {
+                            if (cancelRenameOnBlurRef.current) {
+                              cancelRenameOnBlurRef.current = false;
+                              setEditingId(null);
+                              return;
+                            }
                             if (editingTitle.trim()) {
                               onRenameConversation?.(conv.id, editingTitle.trim());
                             }

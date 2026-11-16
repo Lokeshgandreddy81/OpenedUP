@@ -1,5 +1,5 @@
 import { authenticatedChatFetch } from "../api/chatApi";
-import { requireSupabase } from "../integrations/supabaseClient";
+import { requireSupabase, supabaseUrl } from "../integrations/supabaseClient";
 
 export type UploadPurpose = "pdf" | "image" | "skill-package" | "project-snapshot";
 
@@ -31,8 +31,10 @@ export async function uploadBlobForProcessing(
   file: Blob,
   fileName: string,
   purpose: UploadPurpose,
-  expectedUserId?: string
+  expectedUserId?: string,
+  signal?: AbortSignal
 ): Promise<string> {
+  if (signal?.aborted) throw new DOMException("Upload cancelled", "AbortError");
   const contentType = contentTypeFor(file, fileName, purpose);
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (expectedUserId) headers["X-Expected-User-Id"] = expectedUserId;
@@ -42,6 +44,7 @@ export async function uploadBlobForProcessing(
       method: "POST",
       headers,
       body: JSON.stringify({ purpose, fileName, contentType, sizeBytes: file.size }),
+      ...(signal ? { signal } : {}),
     },
     expectedUserId
   );
@@ -53,6 +56,35 @@ export async function uploadBlobForProcessing(
   };
   if (!response.ok || !data.bucket || !data.path || !data.token) {
     throw new Error(data.error || `Could not prepare ${fileName} for upload.`);
+  }
+
+  if (signal?.aborted) throw new DOMException("Upload cancelled", "AbortError");
+  if (signal) {
+    const objectPath = `${data.bucket}/${data.path}`.split("/").map(encodeURIComponent).join("/");
+    const uploadUrl = new URL(
+      `/storage/v1/object/upload/sign/${objectPath}`,
+      `${supabaseUrl.replace(/\/$/, "")}/`
+    );
+    uploadUrl.searchParams.set("token", data.token);
+    const body = new FormData();
+    body.append("cacheControl", "3600");
+    body.append("", file);
+    const uploadResponse = await fetch(uploadUrl, {
+      method: "PUT",
+      headers: { "x-upsert": "false" },
+      body,
+      signal,
+    });
+    if (!uploadResponse.ok) {
+      const uploadError = (await uploadResponse.json().catch(() => ({}))) as {
+        message?: string;
+        error?: string;
+      };
+      throw new Error(
+        `Could not upload ${fileName}: ${uploadError.message || uploadError.error || uploadResponse.statusText}`
+      );
+    }
+    return data.path;
   }
 
   const { error } = await requireSupabase()

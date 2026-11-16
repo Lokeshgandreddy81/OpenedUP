@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { Archive, ArrowLeft, RotateCcw, MessageSquareText } from "lucide-react";
 import type { ChatConversation } from "./chatTypes";
 
@@ -23,6 +23,7 @@ export const ArchivedChatsScreen: React.FC<ArchivedChatsScreenProps> = ({
   onOpenConversation,
 }) => {
   const [busyId, setBusyId] = useState<string | null>(null);
+  const busyIdRef = useRef<string | null>(null);
   const [error, setError] = useState("");
   const archivedConversations = useMemo(
     () =>
@@ -35,6 +36,8 @@ export const ArchivedChatsScreen: React.FC<ArchivedChatsScreenProps> = ({
   );
 
   const runAction = async (id: string, action: (conversationId: string) => Promise<boolean>) => {
+    if (busyIdRef.current) return;
+    busyIdRef.current = id;
     setBusyId(id);
     setError("");
     try {
@@ -42,6 +45,7 @@ export const ArchivedChatsScreen: React.FC<ArchivedChatsScreenProps> = ({
     } catch {
       setError("This chat could not be updated. Please try again.");
     } finally {
+      busyIdRef.current = null;
       setBusyId(null);
     }
   };
@@ -94,7 +98,9 @@ export const ArchivedChatsScreen: React.FC<ArchivedChatsScreenProps> = ({
             <span className="mb-4 flex h-11 w-11 items-center justify-center rounded-full bg-neutral-100 text-neutral-500">
               <Archive size={19} strokeWidth={1.7} aria-hidden="true" />
             </span>
-            <h2 className="font-serif text-[18px] font-normal tracking-tight text-neutral-900">No archived chats yet</h2>
+            <h2 className="font-serif text-[18px] font-normal tracking-tight text-neutral-900">
+              No archived chats yet
+            </h2>
             <p className="mt-1.5 max-w-sm text-[12px] leading-5 text-neutral-500">
               Chats you archive will appear here. You can restore them whenever you need them.
             </p>
@@ -114,7 +120,7 @@ export const ArchivedChatsScreen: React.FC<ArchivedChatsScreenProps> = ({
                 >
                   <button
                     type="button"
-                    disabled={isBusy}
+                    disabled={busyId !== null}
                     onClick={() => void runAction(conversation.id, onOpenConversation)}
                     aria-label={`Open archived chat ${conversation.title}`}
                     className="flex min-w-0 flex-1 items-start gap-3 rounded-lg text-left border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:opacity-60 cursor-pointer sm:items-center"
@@ -138,7 +144,7 @@ export const ArchivedChatsScreen: React.FC<ArchivedChatsScreenProps> = ({
                     </time>
                     <button
                       type="button"
-                      disabled={isBusy}
+                      disabled={busyId !== null}
                       onClick={() => void runAction(conversation.id, onRestore)}
                       className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-950 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-wait disabled:opacity-50 cursor-pointer"
                     >

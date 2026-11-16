@@ -1157,6 +1157,25 @@ select:focus-visible,
   z-index: 1;
 }
 
+.assistant-streaming-caret {
+  display: inline-block;
+  width: 0.32rem;
+  height: 1em;
+  margin-left: 0.2rem;
+  border-radius: 9999px;
+  background: currentColor;
+  vertical-align: -0.12em;
+  animation: assistant-caret-blink 1s steps(2, start) infinite;
+}
+
+@keyframes assistant-caret-blink {
+  to { visibility: hidden; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assistant-streaming-caret { animation: none; }
+}
+
 .assistant-response-glow {
   position: absolute;
   z-index: 0;
@@ -1342,20 +1361,20 @@ select:focus-visible,
   letter-spacing: -0.02em;
 }
 .assistant-markdown h2 {
-  font-size: 19px;
+  font-size: 20px;
   line-height: 1.32;
   margin: 1.55rem 0 0.65rem;
   letter-spacing: -0.015em;
 }
 .assistant-markdown h3 {
-  font-size: 16px;
+  font-size: 18px;
   line-height: 1.38;
   margin: 1.25rem 0 0.55rem;
   letter-spacing: -0.01em;
 }
 .assistant-markdown h4 {
-  font-size: 14px;
-  line-height: 1.4;
+  font-size: 16px;
+  line-height: 1.38;
   margin: 1.1rem 0 0.45rem;
 }
 .assistant-markdown ul,
@@ -2022,15 +2041,19 @@ select:focus-visible,
   }
 
   .assistant-markdown h1 {
-    font-size: 19px;
+    font-size: 21px;
   }
 
   .assistant-markdown h2 {
-    font-size: 16px;
+    font-size: 19px;
   }
 
   .assistant-markdown h3 {
-    font-size: 14.5px;
+    font-size: 17px;
+  }
+
+  .assistant-markdown h4 {
+    font-size: 15.5px;
   }
 
   .assistant-answer-navigation nav {

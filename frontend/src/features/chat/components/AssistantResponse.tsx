@@ -73,14 +73,8 @@ export const AssistantResponse = React.memo(function AssistantResponse({
       {((isStreaming && isLatestResponse) || isSettling) && (
         <span className="assistant-response-glow" aria-hidden="true" />
       )}
-      <div className="assistant-response-content">
+      <div className="assistant-response-content" aria-busy={isStreaming}>
         <MarkdownBlocks content={content} isStreaming={isStreaming} />
-        {isStreaming && isLatestResponse && content.trim() && (
-          <span
-            className="inline-block w-1.5 h-3.5 ml-1 align-baseline rounded-full bg-neutral-900 animate-pulse pointer-events-none"
-            aria-hidden="true"
-          />
-        )}
       </div>
     </div>
   );
@@ -164,7 +158,10 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
         allBlocks.push(
           <div key={`math-streaming-${startIndex}`} className="assistant-math-streaming">
             <span className="sr-only">Equation in progress</span>
-            <pre className="assistant-math-fallback">{formula || " "}</pre>
+            <pre className="assistant-math-fallback">
+              {formula || " "}
+              <span className="assistant-streaming-caret" aria-hidden="true" />
+            </pre>
           </div>
         );
         continue;
@@ -196,6 +193,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
         index += 1;
       }
       const [header, ...body] = tableRows;
+      const hasOpenStreamingTableRow = isStreaming && index === lines.length;
       precedingParagraph = "";
       const tableNode = (
         <div key={`table-${startIndex}`} className="@container w-full min-w-0">
@@ -229,7 +227,14 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
                       scope="col"
                       style={{ textAlign: alignments[cellIndex] ?? "left" }}
                     >
-                      <InlineMarkdown text={cell} />
+                      <InlineMarkdown
+                        text={cell}
+                        streamingCaret={
+                          hasOpenStreamingTableRow &&
+                          body.length === 0 &&
+                          cellIndex === (header?.length ?? 0) - 1
+                        }
+                      />
                     </th>
                   ))}
                 </tr>
@@ -239,7 +244,14 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
                   <tr key={rowIndex}>
                     {header?.map((_, cellIndex) => (
                       <td key={cellIndex} style={{ textAlign: alignments[cellIndex] ?? "left" }}>
-                        <InlineMarkdown text={row[cellIndex] ?? ""} />
+                        <InlineMarkdown
+                          text={row[cellIndex] ?? ""}
+                          streamingCaret={
+                            hasOpenStreamingTableRow &&
+                            rowIndex === body.length - 1 &&
+                            cellIndex === (header?.length ?? 0) - 1
+                          }
+                        />
                       </td>
                     ))}
                   </tr>
@@ -251,14 +263,28 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
             {body.map((row, rowIndex) => (
               <section key={rowIndex} className="assistant-mobile-table-row">
                 <h3 className="assistant-mobile-table-criterion">
-                  <InlineMarkdown text={row[0] || `Row ${rowIndex + 1}`} />
+                  <InlineMarkdown
+                    text={row[0] || `Row ${rowIndex + 1}`}
+                    streamingCaret={
+                      hasOpenStreamingTableRow &&
+                      rowIndex === body.length - 1 &&
+                      header?.length === 1
+                    }
+                  />
                 </h3>
                 <dl className="assistant-mobile-table-values">
                   {(header ?? []).slice(1).map((cell, cellIndex) => (
                     <div key={`${cell}-${cellIndex}`} className="min-w-0">
                       <dt>{cell}</dt>
                       <dd>
-                        <InlineMarkdown text={row[cellIndex + 1] ?? "—"} />
+                        <InlineMarkdown
+                          text={row[cellIndex + 1] ?? "—"}
+                          streamingCaret={
+                            hasOpenStreamingTableRow &&
+                            rowIndex === body.length - 1 &&
+                            cellIndex === (header?.length ?? 0) - 2
+                          }
+                        />
                       </dd>
                     </div>
                   ))}
@@ -272,8 +298,36 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
       continue;
     }
 
+    if (isStreaming && isPartialTableSeparator(line)) {
+      precedingParagraph = "";
+      index += 1;
+      continue;
+    }
+
+    if (
+      isStreaming &&
+      isPotentialTableHeader(line) &&
+      (isOpenStreamingLine || isPartialTableSeparator(lines[index + 1] ?? ""))
+    ) {
+      precedingParagraph = "";
+      const cells = parseTableRow(line);
+      allBlocks.push(
+        <p key={`table-pending-${index}`} className="assistant-streaming-table-line">
+          {cells.map((cell, cellIndex) => (
+            <React.Fragment key={cellIndex}>
+              {cellIndex > 0 && <span className="text-neutral-400"> · </span>}
+              <InlineMarkdown text={cell} />
+            </React.Fragment>
+          ))}
+          <InlineMarkdown text="" streamingCaret />
+        </p>
+      );
+      index += 1;
+      continue;
+    }
+
     const heading = /^(#{1,6})\s+(.+)$/.exec(line);
-    if (heading && !isOpenStreamingLine) {
+    if (heading) {
       precedingParagraph = "";
       const Tag = heading[1]?.length === 1 ? "h2" : heading[1]?.length === 2 ? "h3" : "h4";
       const sectionId = sectionIds.get(index);
@@ -287,7 +341,10 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
               : "font-serif tracking-tight font-medium"
           }
         >
-          <InlineMarkdown text={heading[2] ?? ""} />
+          <InlineMarkdown
+            text={heading[2] ?? ""}
+            streamingCaret={isStreaming && isOpenStreamingLine}
+          />
         </Tag>
       );
       allBlocks.push(headingNode);
@@ -303,30 +360,111 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
       continue;
     }
 
-    if (!isOpenStreamingLine && /^\s*[-*+]\s+/.test(line)) {
+    if (/^\s*[-*+]\s+/.test(line)) {
       const startIndex = index;
       precedingParagraph = "";
-      const items: string[] = [];
-      while (index < lines.length && /^\s*[-*+]\s+/.test(lines[index] ?? "")) {
-        items.push((lines[index] ?? "").replace(/^\s*[-*+]\s+/, ""));
+      type UnorderedListItem = { text: string; indent: number; children: UnorderedListItem[] };
+      const items: UnorderedListItem[] = [];
+      const stack: UnorderedListItem[] = [];
+      while (index < lines.length) {
+        const match = /^(\s*)[-*+]\s+(.+)$/.exec(lines[index] ?? "");
+        if (!match) break;
+        const item: UnorderedListItem = {
+          text: match[2] ?? "",
+          indent: match[1]?.length ?? 0,
+          children: [],
+        };
+        while (stack.length && (stack.at(-1)?.indent ?? 0) >= item.indent) stack.pop();
+        const parent = stack.at(-1);
+        if (parent) parent.children.push(item);
+        else items.push(item);
+        stack.push(item);
         index += 1;
       }
-      const ulNode = (
-        <ul key={`list-${startIndex}`}>
-          {items.map((item, itemIndex) => (
-            <li key={itemIndex}>
-              <InlineMarkdown text={item} />
-            </li>
-          ))}
-        </ul>
-      );
+      const hasOpenStreamingListItem = isStreaming && index === lines.length;
+      const renderItems = (listItems: UnorderedListItem[]): React.ReactNode =>
+        listItems.map((item, itemIndex) => (
+          <li key={`${item.indent}-${itemIndex}`}>
+            <InlineMarkdown
+              text={item.text}
+              streamingCaret={
+                hasOpenStreamingListItem &&
+                itemIndex === listItems.length - 1 &&
+                item.children.length === 0
+              }
+            />
+            {item.children.length > 0 && <ul>{renderItems(item.children)}</ul>}
+          </li>
+        ));
+      const ulNode = <ul key={`list-${startIndex}`}>{renderItems(items)}</ul>;
       allBlocks.push(ulNode);
       continue;
     }
 
-    if (!isOpenStreamingLine && /^\s*\d+[.)]\s+/.test(line)) {
+    if (/^\s*\d+[.)]\s+/.test(line)) {
       const startIndex = index;
       precedingParagraph = "";
+      const firstOrderedIndent = line.match(/^\s*/)?.[0].length ?? 0;
+      const orderedLines: string[] = [];
+      for (
+        let cursor = index;
+        cursor < lines.length && /^\s*\d+[.)]\s+/.test(lines[cursor] ?? "");
+        cursor += 1
+      ) {
+        orderedLines.push(lines[cursor] ?? "");
+      }
+      const containsNestedOrderedItems = orderedLines.some(
+        (orderedLine) => (orderedLine.match(/^\s*/)?.[0].length ?? 0) > firstOrderedIndent
+      );
+      if (containsNestedOrderedItems) {
+        type OrderedListItem = {
+          text: string;
+          ordinal: number;
+          indent: number;
+          children: OrderedListItem[];
+        };
+        const roots: OrderedListItem[] = [];
+        const stack: OrderedListItem[] = [];
+        while (index < lines.length) {
+          const match = /^(\s*)(\d+)[.)]\s+(.+)$/.exec(lines[index] ?? "");
+          if (!match) break;
+          const item: OrderedListItem = {
+            text: match[3] ?? "",
+            ordinal: Number(match[2]) || 1,
+            indent: match[1]?.length ?? 0,
+            children: [],
+          };
+          while (stack.length && (stack.at(-1)?.indent ?? 0) >= item.indent) stack.pop();
+          const parent = stack.at(-1);
+          if (parent) parent.children.push(item);
+          else roots.push(item);
+          stack.push(item);
+          index += 1;
+        }
+        const hasOpenStreamingListItem = isStreaming && index === lines.length;
+        const renderItems = (listItems: OrderedListItem[]): React.ReactNode =>
+          listItems.map((item, itemIndex) => (
+            <li key={`${item.indent}-${itemIndex}`} value={item.ordinal}>
+              <InlineMarkdown
+                text={item.text}
+                streamingCaret={
+                  hasOpenStreamingListItem &&
+                  itemIndex === listItems.length - 1 &&
+                  item.children.length === 0
+                }
+              />
+              {item.children.length > 0 && (
+                <ol start={item.children[0]?.ordinal}>{renderItems(item.children)}</ol>
+              )}
+            </li>
+          ));
+        allBlocks.push(
+          <ol key={`ordered-${startIndex}`} start={roots[0]?.ordinal}>
+            {renderItems(roots)}
+          </ol>
+        );
+        continue;
+      }
       const items: { text: string; detail?: string; ordinal: number }[] = [];
       while (index < lines.length) {
         const itemMatch = /^\s*(\d+)[.)]\s+(.+)$/.exec(lines[index] ?? "");
@@ -350,6 +488,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
           while (index < lines.length && !lines[index]?.trim()) index += 1;
         }
       }
+      const hasOpenStreamingListItem = isStreaming && index === lines.length;
       const firstOrdinal = items[0]?.ordinal ?? 1;
       const ordinalsRepeat =
         items.length > 1 && items.every((item) => item.ordinal === firstOrdinal);
@@ -357,10 +496,18 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
         <ol key={`ordered-${startIndex}`} start={firstOrdinal}>
           {items.map((item, itemIndex) => (
             <li key={itemIndex} value={ordinalsRepeat ? firstOrdinal + itemIndex : item.ordinal}>
-              <InlineMarkdown text={item.text} />
+              <InlineMarkdown
+                text={item.text}
+                streamingCaret={
+                  hasOpenStreamingListItem && !item.detail && itemIndex === items.length - 1
+                }
+              />
               {item.detail && (
                 <div className="assistant-step-detail">
-                  <InlineMarkdown text={item.detail} />
+                  <InlineMarkdown
+                    text={item.detail}
+                    streamingCaret={hasOpenStreamingListItem && itemIndex === items.length - 1}
+                  />
                 </div>
               )}
             </li>
@@ -371,7 +518,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
       continue;
     }
 
-    if (!isOpenStreamingLine && line.startsWith("> ")) {
+    if (line.startsWith("> ")) {
       const startIndex = index;
       precedingParagraph = "";
       const quote: string[] = [];
@@ -381,7 +528,10 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
       }
       const quoteNode = (
         <blockquote key={`quote-${startIndex}`}>
-          <InlineMarkdown text={quote.join("\n")} />
+          <InlineMarkdown
+            text={quote.join("\n")}
+            streamingCaret={isStreaming && index === lines.length}
+          />
         </blockquote>
       );
       allBlocks.push(quoteNode);
@@ -398,7 +548,10 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
     precedingParagraph = paragraph.join("\n");
     const paragraphNode = (
       <p key={`paragraph-${startIndex}`}>
-        <InlineMarkdown text={paragraph.join("\n")} />
+        <InlineMarkdown
+          text={paragraph.join("\n")}
+          streamingCaret={isStreaming && index === lines.length}
+        />
       </p>
     );
     allBlocks.push(paragraphNode);
@@ -406,7 +559,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
 
   return (
     <>
-      {sectionHeadings.length >= 4 && (
+      {sectionHeadings.length >= 4 && !isStreaming && (
         <details className="assistant-answer-navigation">
           <summary>Jump to a section</summary>
           <nav aria-label="Sections in this answer">
@@ -416,13 +569,17 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
                 href={`#${sectionIds.get(heading.line)}`}
                 onClick={(event) => {
                   event.preventDefault();
-                  document.getElementById(sectionIds.get(heading.line) ?? "")?.scrollIntoView({
-                    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-                      ? "instant"
-                      : "smooth",
-                    block: "start",
-                  });
+                  const targetId = sectionIds.get(heading.line);
+                  if (!targetId) return;
                   event.currentTarget.closest("details")?.removeAttribute("open");
+                  window.requestAnimationFrame(() => {
+                    document.getElementById(targetId)?.scrollIntoView({
+                      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                        ? "instant"
+                        : "smooth",
+                      block: "start",
+                    });
+                  });
                 }}
               >
                 <InlineMarkdown text={heading.text} />
@@ -520,15 +677,7 @@ function renderVisualOrCodeBlock({
     } else if (normLang === "gantt") {
       fenceType = "gantt";
     } else if (
-      [
-        "chart",
-        "pie",
-        "doughnut",
-        "donut",
-        "barchart",
-        "linechart",
-        "areachart",
-      ].includes(normLang)
+      ["chart", "pie", "doughnut", "donut", "barchart", "linechart", "areachart"].includes(normLang)
     ) {
       fenceType = normLang;
     }
@@ -721,6 +870,7 @@ const AssistantCodeBlock = React.memo(function AssistantCodeBlock({
     ? (Prism.languages[prismLanguage] as Prism.Grammar | undefined)
     : undefined;
   const tokens = grammar ? Prism.tokenize(visibleCode, grammar) : [visibleCode];
+  const renderedCodeLines = renderCodeLines(tokens);
 
   const copyTimerRef = React.useRef<number | null>(null);
   useEffect(
@@ -787,7 +937,7 @@ const AssistantCodeBlock = React.memo(function AssistantCodeBlock({
         aria-label={`${requestedLanguage || "Code"} code with line numbers. Scroll horizontally to read long lines.`}
       >
         <code>
-          {renderCodeLines(tokens).map((line, index) => {
+          {renderedCodeLines.map((line, index) => {
             const lineNumber = index + 1;
             const isReferenced = Boolean(
               lineReference && lineNumber >= lineReference.start && lineNumber <= lineReference.end
@@ -802,6 +952,9 @@ const AssistantCodeBlock = React.memo(function AssistantCodeBlock({
                 </span>
                 <span className="assistant-code-line-content">
                   {line.length ? line : "\u00a0"}
+                  {isStreaming && index === renderedCodeLines.length - 1 && (
+                    <span className="assistant-streaming-caret" aria-hidden="true" />
+                  )}
                   {isReferenced && (
                     <span className="sr-only">
                       {lineReference?.kind === "issue"
@@ -929,6 +1082,19 @@ function isTableStart(lines: string[], index: number): boolean {
   );
 }
 
+function isPotentialTableHeader(line: string): boolean {
+  const trimmed = line.trim();
+  return (
+    (trimmed.startsWith("|") || (trimmed.match(/(?<!\\)\|/g)?.length ?? 0) >= 1) &&
+    parseTableRow(trimmed).length > 1
+  );
+}
+
+function isPartialTableSeparator(line: string): boolean {
+  const trimmed = line.trim();
+  return trimmed.includes("-") && /^[|:\-\s]+$/.test(trimmed);
+}
+
 function parseTableRow(line: string): string[] {
   return line
     .trim()
@@ -1002,7 +1168,9 @@ function renderMarkdownSpan(span: string): React.ReactNode {
           </a>
           {punctuation}
         </React.Fragment>
-      ) : token;
+      ) : (
+        token
+      );
     }
     return token;
   });
@@ -1023,7 +1191,13 @@ function renderKatex(source: string, displayMode: boolean): string | null {
   }
 }
 
-function InlineMarkdown({ text }: { text: string }) {
+function InlineMarkdown({
+  text,
+  streamingCaret = false,
+}: {
+  text: string;
+  streamingCaret?: boolean;
+}) {
   // Markdown single newlines are soft wraps. Preserve only explicit <br>,
   // trailing double-space, and backslash breaks as visible line breaks.
   const hardBreak = "\u0000";
@@ -1041,6 +1215,7 @@ function InlineMarkdown({ text }: { text: string }) {
           {renderMarkdownSpan(line)}
         </React.Fragment>
       ))}
+      {streamingCaret && <span className="assistant-streaming-caret" aria-hidden="true" />}
     </>
   );
 }

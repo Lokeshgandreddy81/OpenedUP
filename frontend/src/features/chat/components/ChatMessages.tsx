@@ -579,7 +579,6 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                     {/* Assistant prose and structured Markdown */}
                     <div
                       className={`w-full select-text ${isError ? "rounded-xl border-0 bg-neutral-100 px-4 py-3 text-xs font-medium text-neutral-900" : ""}`}
-                      aria-busy={Boolean(message.isStreaming)}
                     >
                       <AssistantResponse
                         content={message.content}

@@ -82,6 +82,7 @@ interface ChatInputProps {
   stableFrame?: boolean;
   landingMode?: boolean;
   isTemporaryChat?: boolean;
+  draftScopeId?: string;
   onOpenSkillsModal?: () => void;
 }
 
@@ -156,6 +157,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   starterPrompts = [],
   stableFrame = false,
   landingMode = false,
+  draftScopeId = "default",
   onOpenSkillsModal,
 }) => {
   const { user } = useChatAuth();
@@ -173,6 +175,9 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const [isFileDragActive, setIsFileDragActive] = useState(false);
   const [isModelDropdownOpen, setIsModelDropdownOpen] = useState(false);
   const [isModelCatalogOpen, setIsModelCatalogOpen] = useState(false);
+  const modelCatalogRef = useRef<HTMLElement | null>(null);
+  const modelCatalogTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const modelCatalogCloseRef = useRef<HTMLButtonElement | null>(null);
   const [googleModelAvailability, setGoogleModelAvailability] = useState<Record<
     string,
     boolean
@@ -246,36 +251,49 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     fileSize?: string;
   } | null>(null);
   const [draftUserId, setDraftUserId] = useState(userId);
-  const currentUserIdentityRef = useRef({ userId, generation: 0 });
+  const [draftScope, setDraftScope] = useState(draftScopeId);
+  const currentUserIdentityRef = useRef({ userId, scopeId: draftScopeId, generation: 0 });
   const currentUserIdRef = useRef(userId);
   const attachmentsRef = useRef(attachments);
   const draftUserIdRef = useRef(draftUserId);
   const userGeneration =
     currentUserIdentityRef.current.generation +
-    (currentUserIdentityRef.current.userId === userId ? 0 : 1);
+    (currentUserIdentityRef.current.userId === userId &&
+    currentUserIdentityRef.current.scopeId === draftScopeId
+      ? 0
+      : 1);
   useLayoutEffect(() => {
-    if (currentUserIdentityRef.current.userId !== userId) {
+    if (
+      currentUserIdentityRef.current.userId !== userId ||
+      currentUserIdentityRef.current.scopeId !== draftScopeId
+    ) {
       currentUserIdentityRef.current = {
         userId,
+        scopeId: draftScopeId,
         generation: currentUserIdentityRef.current.generation + 1,
       };
     }
     currentUserIdRef.current = userId;
-  }, [userId]);
-  const isCurrentDraftIdentity = (requestUserId: string | null, requestGeneration: number) =>
+  }, [draftScopeId, userId]);
+  const isCurrentDraftIdentity = (
+    requestUserId: string | null,
+    requestGeneration: number,
+    requestScopeId = draftScopeId
+  ) =>
     currentUserIdentityRef.current.userId === requestUserId &&
+    currentUserIdentityRef.current.scopeId === requestScopeId &&
     currentUserIdentityRef.current.generation === requestGeneration;
   useLayoutEffect(() => {
     attachmentsRef.current = attachments;
     draftUserIdRef.current = draftUserId;
   }, [attachments, draftUserId]);
   const transferredPreviewUrlsRef = useRef(new Set<string>());
-  const draftBelongsToCurrentUser = draftUserId === userId;
-  const visibleText = draftBelongsToCurrentUser ? text : "";
-  const visibleAttachments = draftBelongsToCurrentUser ? attachments : [];
-  const visibleIsReadingFiles = draftBelongsToCurrentUser && isReadingFiles;
-  const visibleFileError = draftBelongsToCurrentUser ? fileError : "";
-  const visibleLightboxImage = draftBelongsToCurrentUser ? activeLightboxImage : null;
+  const draftBelongsToCurrentIdentity = draftUserId === userId && draftScope === draftScopeId;
+  const visibleText = draftBelongsToCurrentIdentity ? text : "";
+  const visibleAttachments = draftBelongsToCurrentIdentity ? attachments : [];
+  const visibleIsReadingFiles = draftBelongsToCurrentIdentity && isReadingFiles;
+  const visibleFileError = draftBelongsToCurrentIdentity ? fileError : "";
+  const visibleLightboxImage = draftBelongsToCurrentIdentity ? activeLightboxImage : null;
 
   const {
     isListening: isDictating,
@@ -283,7 +301,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     toggle: toggleDictation,
   } = useSpeechInput((transcript) => {
     if (
-      !draftBelongsToCurrentUser ||
+      !draftBelongsToCurrentIdentity ||
       !isCurrentDraftIdentity(userId, userGeneration) ||
       currentUserIdRef.current !== userId
     )
@@ -303,6 +321,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     if (
       !initialText ||
       draftUserIdRef.current !== userId ||
+      draftScope !== draftScopeId ||
       !isCurrentDraftIdentity(userId, userGeneration)
     )
       return;
@@ -327,7 +346,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
   const setTextForCurrentDraft = (nextText: string) => {
     if (
-      !draftBelongsToCurrentUser ||
+      !draftBelongsToCurrentIdentity ||
       !isCurrentDraftIdentity(userId, userGeneration) ||
       currentUserIdRef.current !== userId
     )
@@ -336,8 +355,9 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   };
 
   useEffect(() => {
-    if (draftUserId === userId) return;
+    if (draftUserId === userId && draftScope === draftScopeId) return;
     setDraftUserId(userId);
+    setDraftScope(draftScopeId);
     setText("");
     setAttachments((previous) => {
       revokeChatAttachmentPreviewUrls(previous);
@@ -349,7 +369,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     setFileError("");
     setIsFileDragActive(false);
     setActiveLightboxImage(null);
-  }, [draftUserId, isDictating, toggleDictation, userId]);
+  }, [draftScope, draftScopeId, draftUserId, isDictating, toggleDictation, userId]);
 
   useEffect(
     () => () => {
@@ -415,6 +435,43 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     }
     if (!supportsEffort && activeSubmenu === "effort") setActiveSubmenu(null);
   }, [supportsEffort, effortOptions, selectedEffort, activeSubmenu]);
+
+  useEffect(() => {
+    if (!isModelCatalogOpen) return;
+    const previousFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const dialog = modelCatalogRef.current;
+    modelCatalogCloseRef.current?.focus();
+    const handleTab = (event: KeyboardEvent) => {
+      if (event.key !== "Tab" || !dialog) return;
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((element) => element.getAttribute("aria-hidden") !== "true");
+      if (focusable.length === 0) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+    };
+    dialog?.addEventListener("keydown", handleTab);
+    return () => {
+      dialog?.removeEventListener("keydown", handleTab);
+      // The opener is the meaningful return target; avoid restoring to a node inside the portal.
+      if (modelCatalogTriggerRef.current?.isConnected) modelCatalogTriggerRef.current.focus();
+      else previousFocus?.focus();
+    };
+  }, [isModelCatalogOpen]);
 
   useEffect(() => {
     if (!isModelCatalogOpen) return;
@@ -507,7 +564,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
   const handleSubmit = () => {
     if (
-      !draftBelongsToCurrentUser ||
+      !draftBelongsToCurrentIdentity ||
       !isCurrentDraftIdentity(userId, userGeneration) ||
       currentUserIdRef.current !== userId ||
       isThinking ||
@@ -551,7 +608,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
   const handleRemoveAttachment = (fileId: string) => {
     if (
-      !draftBelongsToCurrentUser ||
+      !draftBelongsToCurrentIdentity ||
       !isCurrentDraftIdentity(userId, userGeneration) ||
       currentUserIdRef.current !== userId
     )
@@ -567,7 +624,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
   const handleFilesSelected = async (files: FileList | null) => {
     if (
-      !draftBelongsToCurrentUser ||
+      !draftBelongsToCurrentIdentity ||
       !isCurrentDraftIdentity(userId, userGeneration) ||
       currentUserIdRef.current !== userId ||
       !files?.length ||
@@ -576,28 +633,33 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       return;
     const requestUserId = userId;
     const requestUserGeneration = userGeneration;
+    const requestScopeId = draftScopeId;
     setIsReadingFiles(true);
     setFileError("");
     try {
       const result = await readChatAttachments(
         Array.from(files),
         visibleAttachments,
-        setFileReadProgress
+        (progress) => {
+          if (isCurrentDraftIdentity(requestUserId, requestUserGeneration, requestScopeId)) {
+            setFileReadProgress(progress);
+          }
+        }
       );
-      if (!isCurrentDraftIdentity(requestUserId, requestUserGeneration)) {
+      if (!isCurrentDraftIdentity(requestUserId, requestUserGeneration, requestScopeId)) {
         revokeChatAttachmentPreviewUrls(result.files);
         return;
       }
       setAttachments((current) => [...current, ...result.files]);
       setFileError(result.errors.join(" "));
     } catch {
-      if (isCurrentDraftIdentity(requestUserId, requestUserGeneration)) {
+      if (isCurrentDraftIdentity(requestUserId, requestUserGeneration, requestScopeId)) {
         setFileError(
           "One or more files could not be read. Try again with an image, PDF, or text file."
         );
       }
     } finally {
-      if (isCurrentDraftIdentity(requestUserId, requestUserGeneration)) {
+      if (isCurrentDraftIdentity(requestUserId, requestUserGeneration, requestScopeId)) {
         setIsReadingFiles(false);
         setFileReadProgress(null);
       }
@@ -729,9 +791,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                       key={file.id}
                       className="group/thumb relative h-24 w-32 overflow-hidden rounded-lg bg-neutral-100 transition-colors duration-150 hover:bg-neutral-200"
                     >
-                      <img
-                        src={previewUrl}
-                        alt={file.name}
+                      <button
+                        type="button"
                         onClick={() =>
                           setActiveLightboxImage({
                             src: previewUrl,
@@ -740,9 +801,16 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                             fileSize: formatFileSize(file.size),
                           })
                         }
-                        className="h-full w-full object-cover transition-transform duration-200 group-hover/thumb:scale-105 cursor-zoom-in"
+                        aria-label={`Preview ${file.name}`}
+                        className="h-full w-full cursor-zoom-in border-0 bg-transparent p-0"
                         title={`Click to preview: ${file.name}`}
-                      />
+                      >
+                        <img
+                          src={previewUrl}
+                          alt=""
+                          className="h-full w-full object-cover transition-transform duration-200 group-hover/thumb:scale-105"
+                        />
+                      </button>
                       <button
                         type="button"
                         onClick={(e) => {
@@ -828,6 +896,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
           {/* Text input area */}
           <textarea
+            data-chat-initial-focus
             data-testid="chat-composer"
             ref={textareaRef}
             value={visibleText}
@@ -1046,7 +1115,6 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                       setActiveSubmenu(null);
                     }
                   }}
-                  aria-haspopup="menu"
                   aria-expanded={isModelDropdownOpen}
                   title={currentModelName}
                   className={`flex items-center gap-1.5 rounded-full border border-neutral-200/60 px-2.5 py-1 text-[12px] font-medium text-neutral-700 transition-all duration-150 cursor-pointer hover:text-neutral-950 hover:border-neutral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 sm:gap-2 ${chapterContextLabel ? "max-w-[min(56vw,360px)]" : "max-w-[min(44vw,360px)]"} ${landingMode ? "bg-white hover:bg-neutral-50 shadow-2xs" : "bg-neutral-50/80 hover:bg-neutral-100 shadow-2xs"}`}
@@ -1399,6 +1467,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                           <button
                             type="button"
                             onClick={() => {
+                              modelCatalogTriggerRef.current =
+                                dropdownRef.current?.querySelector("button") ?? null;
                               setIsModelDropdownOpen(false);
                               setActiveSubmenu(null);
                               setIsModelCatalogOpen(true);
@@ -1552,9 +1622,11 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             }}
           >
             <section
+              ref={modelCatalogRef}
               role="dialog"
               aria-modal="true"
               aria-labelledby="model-catalog-title"
+              tabIndex={-1}
               className="flex max-h-[min(78vh,720px)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border-0 bg-white shadow-2xl ring-1 ring-black/5 animate-in zoom-in-95 duration-150"
               onMouseDown={(event) => event.stopPropagation()}
             >
@@ -1566,6 +1638,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   Models
                 </h2>
                 <button
+                  ref={modelCatalogCloseRef}
                   type="button"
                   aria-label="Close model catalog"
                   onClick={() => setIsModelCatalogOpen(false)}

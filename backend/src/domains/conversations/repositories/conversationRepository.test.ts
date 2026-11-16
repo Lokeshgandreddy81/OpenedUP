@@ -138,3 +138,25 @@ test("ConversationRepository: edge cases and error handling", async () => {
   );
   assert.equal(deleteFromNonExistent, false);
 });
+
+test("ConversationRepository: appending a retried client message returns the original row", async () => {
+  const repo = new ConversationRepository();
+  const userId = "test-user-idempotent-append";
+  const conversation = await repo.create(userId, "Retry-safe chat", "gemini-3.8-flash");
+  const request = {
+    id: `client-message-${crypto.randomUUID()}`,
+    role: "user" as const,
+    content: "Keep this message exactly once.",
+    status: "complete" as const,
+    metadata: {},
+  };
+
+  const first = await repo.appendMessage(userId, conversation.id, request);
+  const retry = await repo.appendMessage(userId, conversation.id, request);
+  const persisted = await repo.get(userId, conversation.id);
+
+  assert.ok(first);
+  assert.deepEqual(retry, first);
+  assert.deepEqual(persisted?.messages, [first]);
+  assert.equal(persisted?.messages[0]?.content, "Keep this message exactly once.");
+});

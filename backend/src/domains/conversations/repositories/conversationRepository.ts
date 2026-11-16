@@ -171,6 +171,24 @@ export class ConversationRepository {
         [userId, conversationId]
       );
       if (!conversation) return null;
+      if (message.id) {
+        const existing = await tx.get(
+          `SELECT id, role, content, status, metadata_json, created_at
+           FROM chat_messages
+           WHERE id = ? AND user_id = ? AND conversation_id = ?`,
+          [message.id, userId, conversationId]
+        );
+        if (existing) {
+          return {
+            id: String(existing["id"]),
+            role: existing["role"] as StoredMessage["role"],
+            content: String(existing["content"]),
+            status: existing["status"] as StoredMessage["status"],
+            metadata: JSON.parse(String(existing["metadata_json"])) as Record<string, unknown>,
+            createdAt: Number(existing["created_at"]),
+          };
+        }
+      }
       const sequenceRow = await tx.get<{ next_sequence: number }>(
         `SELECT COALESCE(MAX(sequence), -1) + 1 AS next_sequence
          FROM chat_messages WHERE user_id = ? AND conversation_id = ?`,

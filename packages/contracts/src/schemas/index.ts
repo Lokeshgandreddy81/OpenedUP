@@ -281,6 +281,7 @@ export const ConversationMessageMetadataSchema = z.object({
 });
 
 export const AppendConversationMessageRequestSchema = z.object({
+  id: z.string().trim().min(1).max(100).optional(),
   role: z.enum(["user", "assistant"]),
   content: z.string().min(1).max(40_000),
   status: z.enum(["complete", "interrupted"]).default("complete"),

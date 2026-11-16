@@ -410,6 +410,8 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
   const [isLargeDiagram, setIsLargeDiagram] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [renderedChart, setRenderedChart] = useState("");
+  const expandedDialogRef = useRef<HTMLElement>(null);
+  const expandedCloseRef = useRef<HTMLButtonElement>(null);
   const previewController = useDiagramPreview();
   const uniqueId = useId().replace(/[:]/g, "_");
   const hasStreamedRef = useRef(false);
@@ -429,11 +431,31 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
 
   useEffect(() => {
     if (!isExpanded) return;
+    const previousFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    expandedCloseRef.current?.focus();
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") setIsExpanded(false);
+      if (event.key !== "Tab") return;
+      const focusable = expandedDialogRef.current?.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
+      );
+      if (!focusable?.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
     };
     window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
+    return () => {
+      window.removeEventListener("keydown", closeOnEscape);
+      if (previousFocus?.isConnected) previousFocus.focus();
+    };
   }, [isExpanded]);
 
   useEffect(() => {
@@ -652,12 +674,16 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
       )}
       {!isPreviewActive && (
         <div className="diagram-render-reveal w-full min-w-0">
-          <div className="w-full min-w-0 overflow-x-auto overflow-y-hidden" dangerouslySetInnerHTML={{ __html: svgHtml }} />
+          <div
+            className="w-full min-w-0 overflow-x-auto overflow-y-hidden"
+            dangerouslySetInnerHTML={{ __html: svgHtml }}
+          />
         </div>
       )}
       {isExpanded && (
         <div className="fixed inset-0 z-[100] grid place-items-center bg-neutral-950/35 p-3 sm:p-6">
           <section
+            ref={expandedDialogRef}
             role="dialog"
             aria-modal="true"
             aria-label={title || "Full diagram"}
@@ -668,6 +694,7 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
                 {title || "Diagram"}
               </h2>
               <button
+                ref={expandedCloseRef}
                 type="button"
                 onClick={() => setIsExpanded(false)}
                 aria-label="Close full diagram"

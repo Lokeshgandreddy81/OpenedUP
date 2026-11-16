@@ -6,7 +6,16 @@ import { ChatClarificationPanel } from "./ChatClarificationPanel";
 import { ThinkingProgressIndicator } from "./ThinkingProgressIndicator";
 import { DiagramPreviewContext, type DiagramPreview } from "./intelligent-ui/DiagramPreviewContext";
 import { DiagramPreviewTools } from "./intelligent-ui/DiagramPreviewTools";
-import { ChevronDown, Maximize2, Minimize2, PanelLeft, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
+import {
+  ChevronDown,
+  Maximize2,
+  Minimize2,
+  PanelLeft,
+  RotateCcw,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
 import type { CustomizeCategory } from "../../customize";
 import {
   ChatWorkspaceScreens,
@@ -204,6 +213,59 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   );
   const [composerDraftPrompt, setComposerDraftPrompt] = useState("");
   const [composerDraftNonce, setComposerDraftNonce] = useState(0);
+  const chatDialogRef = useRef<HTMLDivElement | null>(null);
+  const focusReturnRef = useRef<HTMLElement | null>(null);
+
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    const activeElement = document.activeElement;
+    focusReturnRef.current = activeElement instanceof HTMLElement ? activeElement : null;
+    const frame = window.requestAnimationFrame(() => {
+      const dialog = chatDialogRef.current;
+      const initialTarget =
+        dialog?.querySelector<HTMLElement>("[data-chat-initial-focus]") ??
+        dialog?.querySelector<HTMLElement>(
+          'textarea:not([disabled]), input:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+      (initialTarget ?? dialog)?.focus();
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      const returnTarget = focusReturnRef.current;
+      focusReturnRef.current = null;
+      if (returnTarget?.isConnected) returnTarget.focus();
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const containFocus = (event: KeyboardEvent) => {
+      if (event.key !== "Tab") return;
+      const dialog = chatDialogRef.current;
+      if (!dialog) return;
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((element) => element.getAttribute("aria-hidden") !== "true" && element.offsetParent !== null);
+      if (focusable.length === 0) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+      const first = focusable[0]!;
+      const last = focusable[focusable.length - 1]!;
+      if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", containFocus, true);
+    return () => document.removeEventListener("keydown", containFocus, true);
+  }, [isOpen]);
 
   const userGreetingName = useMemo(() => {
     const raw = user?.displayName?.trim() || user?.email?.split("@")[0] || "";
@@ -324,8 +386,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const [isThinking, setIsThinking] = useState(false);
   const [activeConversationId, setActiveConversationId] = useState<string>("");
   const [isTemporaryChat, setIsTemporaryChat] = useState(false);
+  const composerDraftScopeId = `${isTemporaryChat ? "temporary" : "saved"}:${activeConversationId || "new"}`;
   const [diagramPreview, setDiagramPreview] = useState<DiagramPreview | null>(null);
-  const [availableDiagramPreviews, setAvailableDiagramPreviews] = useState<ScopedDiagramPreview[]>([]);
+  const [availableDiagramPreviews, setAvailableDiagramPreviews] = useState<ScopedDiagramPreview[]>(
+    []
+  );
   const diagramConversationKey = `${isTemporaryChat ? "temporary" : "saved"}:${activeConversationId}`;
   const [diagramPreviewWidth, setDiagramPreviewWidth] = useState<number | null>(null);
   const [diagramPreviewZoom, setDiagramPreviewZoom] = useState(1);
@@ -387,27 +452,53 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const handlePreviewResizeEnd = useCallback(() => {
     previewResizeRef.current = null;
   }, []);
-  const registerDiagramPreview = useCallback((preview: DiagramPreview) => {
-    setAvailableDiagramPreviews((current) => {
-      const existingIndex = current.findIndex((item) => item.conversationKey === diagramConversationKey && item.preview.id === preview.id);
-      if (existingIndex === -1) return [...current, { conversationKey: diagramConversationKey, preview }];
-      const existing = current[existingIndex].preview;
-      if (existing.source === preview.source && existing.svg === preview.svg && existing.title === preview.title) return current;
-      return current.map((item, index) => index === existingIndex ? { conversationKey: diagramConversationKey, preview } : item);
-    });
-  }, [diagramConversationKey]);
-  const openDiagramPreview = useCallback((preview: DiagramPreview) => {
-    registerDiagramPreview(preview);
-    setDiagramPreview(preview);
-  }, [registerDiagramPreview]);
-  const updateDiagramPreviewSource = useCallback(async (source: string) => {
-    const current = diagramPreview;
-    if (!current) return;
-    const svg = await current.renderSource(source);
-    const updated = { ...current, source, svg };
-    setDiagramPreview((active) => active?.id === current.id ? updated : active);
-    setAvailableDiagramPreviews((items) => items.map((item) => item.conversationKey === diagramConversationKey && item.preview.id === current.id ? { ...item, preview: updated } : item));
-  }, [diagramConversationKey, diagramPreview]);
+  const registerDiagramPreview = useCallback(
+    (preview: DiagramPreview) => {
+      setAvailableDiagramPreviews((current) => {
+        const existingIndex = current.findIndex(
+          (item) =>
+            item.conversationKey === diagramConversationKey && item.preview.id === preview.id
+        );
+        if (existingIndex === -1)
+          return [...current, { conversationKey: diagramConversationKey, preview }];
+        const existing = current[existingIndex].preview;
+        if (
+          existing.source === preview.source &&
+          existing.svg === preview.svg &&
+          existing.title === preview.title
+        )
+          return current;
+        return current.map((item, index) =>
+          index === existingIndex ? { conversationKey: diagramConversationKey, preview } : item
+        );
+      });
+    },
+    [diagramConversationKey]
+  );
+  const openDiagramPreview = useCallback(
+    (preview: DiagramPreview) => {
+      registerDiagramPreview(preview);
+      setDiagramPreview(preview);
+    },
+    [registerDiagramPreview]
+  );
+  const updateDiagramPreviewSource = useCallback(
+    async (source: string) => {
+      const current = diagramPreview;
+      if (!current) return;
+      const svg = await current.renderSource(source);
+      const updated = { ...current, source, svg };
+      setDiagramPreview((active) => (active?.id === current.id ? updated : active));
+      setAvailableDiagramPreviews((items) =>
+        items.map((item) =>
+          item.conversationKey === diagramConversationKey && item.preview.id === current.id
+            ? { ...item, preview: updated }
+            : item
+        )
+      );
+    },
+    [diagramConversationKey, diagramPreview]
+  );
   const closeDiagramPreview = useCallback(() => {
     setDiagramPreview(null);
     setDiagramPreviewFullscreen(false);
@@ -425,9 +516,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     const availableHeight = Math.max(1, viewport.clientHeight - 40);
     const diagramHeightAtFullWidth = (availableWidth * values[3]) / values[2];
     const heightFitScale = availableHeight / diagramHeightAtFullWidth;
-    const readableScale = diagramHeightAtFullWidth < 260
-      ? Math.min(1.6, Math.max(1, 260 / diagramHeightAtFullWidth))
-      : 1;
+    const readableScale =
+      diagramHeightAtFullWidth < 260
+        ? Math.min(1.6, Math.max(1, 260 / diagramHeightAtFullWidth))
+        : 1;
     const fitScale = Math.max(0.4, Math.min(readableScale, heightFitScale));
     setDiagramPreviewZoom(Number(fitScale.toFixed(2)));
     setDiagramPreviewIsFit(true);
@@ -443,7 +535,14 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       open: openDiagramPreview,
       close: closeDiagramPreview,
     }),
-    [availableDiagramPreviews, closeDiagramPreview, diagramConversationKey, diagramPreview?.id, openDiagramPreview, registerDiagramPreview]
+    [
+      availableDiagramPreviews,
+      closeDiagramPreview,
+      diagramConversationKey,
+      diagramPreview?.id,
+      openDiagramPreview,
+      registerDiagramPreview,
+    ]
   );
   const [isResponding, setIsResponding] = useState(false);
   const [thinkingElapsedSeconds, setThinkingElapsedSeconds] = useState(0);
@@ -482,7 +581,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const [isSkillsModalOpen, setIsSkillsModalOpen] = useState(false);
 
   useLayoutEffect(() => {
-    setAvailableDiagramPreviews((current) => current.filter((item) => item.conversationKey === diagramConversationKey));
+    setAvailableDiagramPreviews((current) =>
+      current.filter((item) => item.conversationKey === diagramConversationKey)
+    );
   }, [diagramConversationKey]);
 
   useEffect(() => {
@@ -518,7 +619,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       observer.disconnect();
     };
   }, [diagramPreview, diagramPreviewFullscreen, diagramPreviewIsFit, fitPreviewToView]);
-
 
   useEffect(() => {
     if (!diagramPreview) return;
@@ -688,61 +788,61 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     setActiveConversationId(newId);
   }, [isTemporaryChat, selectedModel]);
 
+  // Server-backed conversation actions only update local state after the server confirms them.
+  const updateConversation = useCallback(
+    async (
+      id: string,
+      changes: Partial<Pick<ChatConversation, "isPinned" | "title" | "isArchived">>
+    ) => {
+      try {
+        if (user && !id.startsWith("chat-")) {
+          const response = await authenticatedChatFetch(
+            `/api/conversations/${encodeURIComponent(id)}`,
+            {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(changes),
+            },
+            user.uid
+          );
+          if (!response.ok) throw new Error("Conversation update was rejected");
+        }
+        setConversations((previous) =>
+          previous.map((conversation) =>
+            conversation.id === id ? { ...conversation, ...changes } : conversation
+          )
+        );
+        setRetryActionError("");
+      } catch {
+        setRetryActionError("This chat could not be updated. Check your connection and try again.");
+      }
+    },
+    [user]
+  );
+
   // Handle Pin conversation
   const handlePinConversation = useCallback(
     (id: string) => {
       const current = conversations.find((conversation) => conversation.id === id);
-      if (user && current && !id.startsWith("chat-"))
-        void authenticatedChatFetch(
-          `/api/conversations/${encodeURIComponent(id)}`,
-          {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ isPinned: !current.isPinned }),
-          },
-          user.uid
-        );
-      setConversations((prev) =>
-        prev.map((c) => (c.id === id ? { ...c, isPinned: !c.isPinned } : c))
-      );
+      if (current) void updateConversation(id, { isPinned: !current.isPinned });
     },
-    [conversations, user]
+    [conversations, updateConversation]
   );
 
   // Handle Rename conversation
   const handleRenameConversation = useCallback(
     (id: string, newTitle: string) => {
-      if (user && !id.startsWith("chat-"))
-        void authenticatedChatFetch(
-          `/api/conversations/${encodeURIComponent(id)}`,
-          {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ title: newTitle }),
-          },
-          user.uid
-        );
-      setConversations((prev) => prev.map((c) => (c.id === id ? { ...c, title: newTitle } : c)));
+      void updateConversation(id, { title: newTitle });
     },
-    [user]
+    [updateConversation]
   );
 
   // Handle Archive conversation
   const handleArchiveConversation = useCallback(
     (id: string) => {
-      if (user && !id.startsWith("chat-"))
-        void authenticatedChatFetch(
-          `/api/conversations/${encodeURIComponent(id)}`,
-          {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ isArchived: true }),
-          },
-          user.uid
-        );
-      setConversations((prev) => prev.map((c) => (c.id === id ? { ...c, isArchived: true } : c)));
+      void updateConversation(id, { isArchived: true });
     },
-    [user]
+    [updateConversation]
   );
 
   const handleRestoreConversation = useCallback(
@@ -846,7 +946,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         setSaveMessageWarning("");
         setRetryActionError("");
         const userMessage: ChatMessage = {
-          id: `msg-u-${Date.now()}`,
+          id: `msg-u-${crypto.randomUUID()}`,
           role: "user",
           content: text,
           timestamp: new Date().toISOString(),
@@ -992,6 +1092,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           const currentTargetId = targetId;
           const currentClientId = userMessage.id;
           const savePayload = {
+            id: currentClientId,
             role: "user" as const,
             content: text,
             ...(userMessage.attachments?.length
@@ -1016,16 +1117,27 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               (!activeConversation || activeConversation.messages.length === 0)
             ) {
               try {
-                await authenticatedChatFetch(
+                const titleResponse = await authenticatedChatFetch(
                   `/api/conversations/${encodeURIComponent(currentTargetId)}`,
                   {
                     method: "PATCH",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ title: text.slice(0, 200) || "New chat" }),
+                    signal: controller.signal,
                   },
                   user.uid
                 );
+                if (!titleResponse.ok) {
+                  setSaveMessageWarning(
+                    "This chat's title could not be updated, but your message is still being sent."
+                  );
+                }
               } catch (e) {
+                if (!controller.signal.aborted) {
+                  setSaveMessageWarning(
+                    "This chat's title could not be updated, but your message is still being sent."
+                  );
+                }
                 console.warn("Failed to update conversation title:", e);
               }
             }
@@ -1127,7 +1239,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               blob,
               image.name || "chat-image",
               "image",
-              user?.uid
+              user?.uid,
+              controller.signal
             );
             uploadedImageCount += 1;
             setImageUploadProgress((progress) =>
@@ -1140,6 +1253,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             };
           })
         );
+        if (controller.signal.aborted) throw new DOMException("Upload cancelled", "AbortError");
         if (currentUserIdRef.current !== ownerUserId) return;
         const body = JSON.stringify({
           ...(targetId ? { conversationId: targetId } : {}),
@@ -1282,12 +1396,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 );
                 setThinkingElapsedSeconds(elapsedThinking);
                 setIsResponding(true);
-                queuedText += delta;
-                updateAssistant({
-                  thinkingTime: `${elapsedThinking}s`,
-                  content: assistantMessage.content + queuedText,
-                });
-                queuedText = "";
+                updateAssistant({ thinkingTime: `${elapsedThinking}s` });
+                queueStreamText(delta);
                 return;
               }
               queueStreamText(delta);
@@ -1348,24 +1458,34 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             !targetId.startsWith("chat-") &&
             assistantMessage.content
           ) {
-            await authenticatedChatFetch(
-              `/api/conversations/${encodeURIComponent(targetId)}/messages`,
-              {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  role: "assistant",
-                  content: assistantMessage.content,
-                  metadata: {
-                    thinkingTime: assistantMessage.thinkingTime,
-                    actionChips: assistantMessage.actionChips,
-                  },
-                }),
-              },
-              user.uid
-            ).catch((error: unknown) => {
+            try {
+              const saveResponse = await authenticatedChatFetch(
+                `/api/conversations/${encodeURIComponent(targetId)}/messages`,
+                {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    role: "assistant",
+                    content: assistantMessage.content,
+                    metadata: {
+                      thinkingTime: assistantMessage.thinkingTime,
+                      actionChips: assistantMessage.actionChips,
+                    },
+                  }),
+                },
+                user.uid
+              );
+              if (!saveResponse.ok) {
+                setSaveMessageWarning(
+                  "Your reply is visible here, but could not be saved to chat history."
+                );
+              }
+            } catch (error: unknown) {
+              setSaveMessageWarning(
+                "Your reply is visible here, but could not be saved to chat history."
+              );
               console.warn("Assistant response could not be saved to conversation history:", error);
-            });
+            }
           }
         } else {
           const errData = await response.json().catch(() => ({}));
@@ -1429,6 +1549,27 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         const elapsedSeconds = Math.max(1, Math.ceil((Date.now() - generationStartMs) / 1000));
         if (userStoppedRequestRef.current) {
           if (streamedAssistantMessage) {
+            if (!streamedAssistantMessage.content.trim()) {
+              if (isTemporaryChat) {
+                setTemporaryMessages((previous) =>
+                  previous.filter((message) => message.id !== streamedAssistantMessage?.id)
+                );
+              } else {
+                setConversations((previous) =>
+                  previous.map((conversation) =>
+                    conversation.id === targetId
+                      ? {
+                          ...conversation,
+                          messages: conversation.messages.filter(
+                            (message) => message.id !== streamedAssistantMessage?.id
+                          ),
+                        }
+                      : conversation
+                  )
+                );
+              }
+              return;
+            }
             const stoppedMessage: ChatMessage = {
               ...streamedAssistantMessage,
               isStreaming: false,
@@ -1662,9 +1803,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   if (!isOpen) return null;
   return (
     <div
+      ref={chatDialogRef}
       role="dialog"
       aria-modal="true"
       aria-label="Chat"
+      tabIndex={-1}
       className="fixed inset-0 z-50 bg-white flex font-sans select-none overflow-hidden text-neutral-900 animate-in fade-in duration-150"
     >
       {/* Left history and navigation drawer */}
@@ -1866,6 +2009,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 <div className="w-full animate-landing-composer">
                   <ChatInput
                     landingMode
+                    draftScopeId={composerDraftScopeId}
                     initialText={composerDraftPrompt}
                     initialTextNonce={composerDraftNonce}
                     isTemporaryChat={isTemporaryChat}
@@ -1962,10 +2106,12 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                           previousUserIndex >= 0 ? currentMessages[previousUserIndex] : undefined;
                         let persistedUserMessageId = previousUserMessage?.id;
                         if (persistedUserMessageId?.startsWith("msg-u-")) {
-                          const pendingSave = pendingUserMessageSavesRef.current.get(
-                            persistedUserMessageId
-                          );
-                          if (pendingSave && pendingSave.conversationId === activeConversation?.id) {
+                          const pendingSave =
+                            pendingUserMessageSavesRef.current.get(persistedUserMessageId);
+                          if (
+                            pendingSave &&
+                            pendingSave.conversationId === activeConversation?.id
+                          ) {
                             persistedUserMessageId = (await pendingSave.persistedId) ?? undefined;
                           } else {
                             // An optimistic client ID is never a database message ID.
@@ -1994,7 +2140,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                             }
                           }
                         } catch {
-                          // Continue retry using local memory messages if network or route failed
+                          setRetryActionError(
+                            "Could not prepare this retry because the saved conversation could not be updated. Please try again."
+                          );
+                          return;
                         }
                         if (isTemporaryChat) setTemporaryMessages(priorMessages);
                         else if (activeConversation) {
@@ -2060,6 +2209,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                   )}
                   <div className="relative z-10 w-full shrink-0 animate-in fade-in duration-150 pt-1 pb-2 sm:pb-2.5 bg-gradient-to-t from-white via-white/95 to-transparent">
                     <ChatInput
+                      draftScopeId={composerDraftScopeId}
                       initialText={composerDraftPrompt}
                       initialTextNonce={composerDraftNonce}
                       isTemporaryChat={isTemporaryChat}
@@ -2203,7 +2353,12 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                         contentRef={previewGraphicRef}
                         onCanvasPointerDown={(event) => {
                           if (diagramPreviewZoom <= 1 || event.button !== 0) return;
-                          previewPanRef.current = { x: event.clientX, y: event.clientY, left: event.currentTarget.scrollLeft, top: event.currentTarget.scrollTop };
+                          previewPanRef.current = {
+                            x: event.clientX,
+                            y: event.clientY,
+                            left: event.currentTarget.scrollLeft,
+                            top: event.currentTarget.scrollTop,
+                          };
                           event.currentTarget.setPointerCapture(event.pointerId);
                         }}
                         onCanvasPointerMove={(event) => {
@@ -2212,7 +2367,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                           event.currentTarget.scrollLeft = start.left - (event.clientX - start.x);
                           event.currentTarget.scrollTop = start.top - (event.clientY - start.y);
                         }}
-                        onCanvasPointerEnd={() => { previewPanRef.current = null; }}
+                        onCanvasPointerEnd={() => {
+                          previewPanRef.current = null;
+                        }}
                         onSourceChange={updateDiagramPreviewSource}
                       />
                     </aside>
