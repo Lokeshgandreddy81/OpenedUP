@@ -3,6 +3,7 @@ import { Minus, Plus } from "lucide-react";
 import { CreatorLogo } from "../ui/CreatorLogo";
 import { getCreatorColor } from "../ui/creatorBranding";
 import { BENCHMARK_MODELS, CREATOR_METADATA } from "../data/benchmarkModels";
+import { AA_INTELLIGENCE_SNAPSHOT_NOTICE } from "../data/benchmarkProvenance";
 import { FrontierIntelligenceOverTimeChart } from "./FrontierIntelligenceOverTimeChart";
 import { CodingAgentIndexesFullChart } from "./CodingAgentIndexesFullChart";
 import { CapabilityIndexesSection } from "./CapabilityIndexesSection";
@@ -37,7 +38,7 @@ export interface MetricCardConfig {
   items: BenchmarkChartItem[];
 }
 
-// ─── Real Datasets from Artificial Analysis (Matching Official Leaderboards) ──
+// ─── Curated snapshot based on Artificial Analysis public leaderboards ────────
 
 const LANGUAGE_MODELS_DATA: {
   intelligence: MetricCardConfig;
@@ -660,14 +661,12 @@ export const IntelligenceIndexFullChart: React.FC = () => {
       case "weights":
         return {
           title: "Sara Analysis Intelligence Index by Open Weights / Proprietary",
-          subtitle:
-            "Sara Analysis Intelligence Index v4.3.2 incorporates 10 evaluations: AA-Briefcase v1.1, GDPval-AA v2.1, AutomationBench-AA, Terminal-Bench 4.0, SciCode, Humanity's Last Exam, GDP.pdf, CritPt, AA-Omniscience, AA-LCR v1.1",
+          subtitle: AA_INTELLIGENCE_SNAPSHOT_NOTICE,
         };
       case "inputs":
         return {
           title: "Sara Analysis Intelligence Index by Input Modality",
-          subtitle:
-            "Sara Analysis Intelligence Index v4.3.2 incorporates 10 evaluations: AA-Briefcase v1.1, GDPval-AA v2.1, AutomationBench-AA, Terminal-Bench 4.0, SciCode, Humanity's Last Exam, GDP.pdf, CritPt, AA-Omniscience, AA-LCR v1.1",
+          subtitle: AA_INTELLIGENCE_SNAPSHOT_NOTICE,
         };
       case "country":
         return {
@@ -678,8 +677,7 @@ export const IntelligenceIndexFullChart: React.FC = () => {
       default:
         return {
           title: "Sara Analysis Intelligence Index",
-          subtitle:
-            "Sara Analysis Intelligence Index v4.3.2 incorporates 10 evaluations: AA-Briefcase v1.1, GDPval-AA v2.1, AutomationBench-AA, Terminal-Bench 4.0, SciCode, Humanity's Last Exam, GDP.pdf, CritPt, AA-Omniscience, AA-LCR v1.1",
+          subtitle: AA_INTELLIGENCE_SNAPSHOT_NOTICE,
         };
     }
   };

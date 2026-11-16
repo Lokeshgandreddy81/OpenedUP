@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import { ChevronsUpDown, SlidersHorizontal, Check, Search } from "lucide-react";
+import { AA_INTELLIGENCE_SNAPSHOT_NOTICE } from "../data/benchmarkProvenance";
 
 const SVG_WIDTH = 1100;
 const SVG_HEIGHT = 430;
@@ -1598,9 +1599,7 @@ export const FrontierIntelligenceOverTimeChart: React.FC = () => {
           </div>
 
           <p className="text-[11px] sm:text-[11.5px] text-neutral-500 mt-1 max-w-2xl leading-relaxed">
-            Sara Analysis Intelligence Index v4.3.2 incorporates 10 evaluations: AA-Briefcase v1.1,
-            GDPval-AA v2.1, AutomationBench-AA, Terminal-Bench 4.0, SciCode, Humanity's Last Exam,
-            GDP.pdf, CritPt, AA-Omniscience, AA-LCR v1.1
+            {AA_INTELLIGENCE_SNAPSHOT_NOTICE}
           </p>
         </div>
 
