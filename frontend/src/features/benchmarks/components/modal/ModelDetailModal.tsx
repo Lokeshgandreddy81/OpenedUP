@@ -601,8 +601,17 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
         {/* Footer */}
         <div className="px-4 sm:px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-3 text-xs text-slate-500 shrink-0">
           <span className="leading-relaxed">
-            Reference data: Artificial Analysis <span className="text-slate-300">·</span> Sara
-            Intelligence Index is independently composed
+            Sara Intelligence Index is a composite. Reference performance and pricing:{" "}
+            <a
+              href="https://artificialanalysis.ai/models"
+              target="_blank"
+              rel="noreferrer"
+              className="font-medium text-slate-700 underline decoration-slate-300 underline-offset-2 hover:text-[#0047FF]"
+            >
+              Artificial Analysis
+            </a>
+            <span className="text-slate-300"> · </span>
+            Scores are identified by evaluation
           </span>
           <button
             type="button"

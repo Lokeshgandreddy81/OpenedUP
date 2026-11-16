@@ -3371,6 +3371,179 @@ function getInitialModality(): OverviewTabId {
   return "language";
 }
 
+const MODEL_TRADEOFF_CHART_WIDTH = 900;
+const MODEL_TRADEOFF_CHART_HEIGHT = 360;
+const MODEL_TRADEOFF_MARGIN = { top: 18, right: 28, bottom: 54, left: 62 };
+
+function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
+  const points = useMemo(() => {
+    return BENCHMARK_MODELS.filter(
+      (model) => model.quality.intelligenceIndex != null && model.pricing.costPerTaskUsd > 0
+    )
+      .filter((model) => creatorFilter === "all" || model.creator.toLowerCase() === creatorFilter)
+      .sort((a, b) => (b.quality.intelligenceIndex ?? 0) - (a.quality.intelligenceIndex ?? 0))
+      .slice(0, 30);
+  }, [creatorFilter]);
+
+  if (points.length === 0) return null;
+
+  const plotWidth =
+    MODEL_TRADEOFF_CHART_WIDTH - MODEL_TRADEOFF_MARGIN.left - MODEL_TRADEOFF_MARGIN.right;
+  const plotHeight =
+    MODEL_TRADEOFF_CHART_HEIGHT - MODEL_TRADEOFF_MARGIN.top - MODEL_TRADEOFF_MARGIN.bottom;
+  const minCost = Math.min(...points.map((model) => model.pricing.costPerTaskUsd));
+  const maxCost = Math.max(...points.map((model) => model.pricing.costPerTaskUsd));
+  const minLogCost = Math.log10(Math.max(minCost, 0.001));
+  const maxLogCost = Math.log10(Math.max(maxCost, 0.002));
+  const scores = points.map((model) => model.quality.intelligenceIndex ?? 0);
+  const minScore = Math.floor(Math.min(...scores) / 10) * 10;
+  const maxScore = Math.ceil(Math.max(...scores) / 10) * 10;
+  const xForCost = (cost: number) =>
+    MODEL_TRADEOFF_MARGIN.left +
+    ((Math.log10(Math.max(cost, 0.001)) - minLogCost) / Math.max(maxLogCost - minLogCost, 0.01)) *
+      plotWidth;
+  const yForScore = (score: number) =>
+    MODEL_TRADEOFF_MARGIN.top +
+    ((maxScore - score) / Math.max(maxScore - minScore, 1)) * plotHeight;
+  const costTicks = [minCost, Math.sqrt(minCost * maxCost), maxCost];
+
+  return (
+    <section className="mx-auto w-full max-w-5xl" aria-labelledby="model-tradeoff-title">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h3
+            id="model-tradeoff-title"
+            className="font-serif text-[20px] sm:text-[22px] font-normal tracking-tight text-neutral-900"
+          >
+            Quality, at a glance
+          </h3>
+          <p className="mt-1 text-[12px] text-neutral-500">
+            Compare intelligence scores with estimated task cost. Hover a point for model details.
+          </p>
+        </div>
+        <span className="rounded-full bg-neutral-100 px-3 py-1.5 text-[10px] font-medium text-neutral-600">
+          30 leading models
+        </span>
+      </div>
+      <div className="overflow-hidden rounded-2xl bg-neutral-50/80 px-2 py-3 sm:px-4">
+        <div className="w-full overflow-x-auto">
+          <svg
+            viewBox={`0 0 ${MODEL_TRADEOFF_CHART_WIDTH} ${MODEL_TRADEOFF_CHART_HEIGHT}`}
+            role="img"
+            aria-label="Scatter plot of model intelligence score compared with estimated cost per benchmark task"
+            className="block min-w-[640px] w-full"
+          >
+            {[0, 0.5, 1].map((step) => {
+              const y = MODEL_TRADEOFF_MARGIN.top + step * plotHeight;
+              const score = Math.round(maxScore - step * (maxScore - minScore));
+              return (
+                <g key={step}>
+                  <line
+                    x1={MODEL_TRADEOFF_MARGIN.left}
+                    x2={MODEL_TRADEOFF_CHART_WIDTH - MODEL_TRADEOFF_MARGIN.right}
+                    y1={y}
+                    y2={y}
+                    stroke="#E5E5E5"
+                    strokeDasharray="3 5"
+                  />
+                  <text
+                    x={MODEL_TRADEOFF_MARGIN.left - 12}
+                    y={y + 4}
+                    textAnchor="end"
+                    className="fill-neutral-500"
+                    fontSize="11"
+                  >
+                    {score}
+                  </text>
+                </g>
+              );
+            })}
+            {costTicks.map((cost, index) => {
+              const x = xForCost(cost);
+              return (
+                <g key={`${cost}-${index}`}>
+                  <line
+                    x1={x}
+                    x2={x}
+                    y1={MODEL_TRADEOFF_MARGIN.top}
+                    y2={MODEL_TRADEOFF_MARGIN.top + plotHeight}
+                    stroke="#E5E5E5"
+                    strokeDasharray="3 5"
+                  />
+                  <text
+                    x={x}
+                    y={MODEL_TRADEOFF_CHART_HEIGHT - 26}
+                    textAnchor="middle"
+                    className="fill-neutral-500"
+                    fontSize="11"
+                  >
+                    ${cost < 0.1 ? cost.toFixed(2) : cost.toFixed(1)}
+                  </text>
+                </g>
+              );
+            })}
+            <line
+              x1={MODEL_TRADEOFF_MARGIN.left}
+              x2={MODEL_TRADEOFF_CHART_WIDTH - MODEL_TRADEOFF_MARGIN.right}
+              y1={MODEL_TRADEOFF_MARGIN.top + plotHeight}
+              y2={MODEL_TRADEOFF_MARGIN.top + plotHeight}
+              stroke="#A3A3A3"
+            />
+            <line
+              x1={MODEL_TRADEOFF_MARGIN.left}
+              x2={MODEL_TRADEOFF_MARGIN.left}
+              y1={MODEL_TRADEOFF_MARGIN.top}
+              y2={MODEL_TRADEOFF_MARGIN.top + plotHeight}
+              stroke="#A3A3A3"
+            />
+            <text
+              x={MODEL_TRADEOFF_MARGIN.left + plotWidth / 2}
+              y={MODEL_TRADEOFF_CHART_HEIGHT - 5}
+              textAnchor="middle"
+              className="fill-neutral-600"
+              fontSize="11"
+            >
+              Estimated cost per task · USD · log scale · lower is better
+            </text>
+            <text
+              transform={`translate(17 ${MODEL_TRADEOFF_MARGIN.top + plotHeight / 2}) rotate(-90)`}
+              textAnchor="middle"
+              className="fill-neutral-600"
+              fontSize="11"
+            >
+              Intelligence score · higher is better
+            </text>
+            {points.map((model) => {
+              const score = model.quality.intelligenceIndex ?? 0;
+              const color =
+                CREATOR_METADATA[model.creator]?.accentColor ?? getCreatorColor(model.creator);
+              return (
+                <circle
+                  key={model.id}
+                  cx={xForCost(model.pricing.costPerTaskUsd)}
+                  cy={yForScore(score)}
+                  r="5.5"
+                  fill={color}
+                  fillOpacity="0.82"
+                  stroke="white"
+                  strokeWidth="1.5"
+                  className="transition-opacity hover:opacity-100"
+                >
+                  <title>{`${model.name} · ${model.creatorDisplayName} · Intelligence ${score} · $${model.pricing.costPerTaskUsd.toFixed(2)} per task`}</title>
+                </circle>
+              );
+            })}
+          </svg>
+        </div>
+        <p className="mt-2 px-2 text-[10px] leading-relaxed text-neutral-400">
+          Task cost estimates depend on the benchmark workload and model pricing. Scores and costs
+          are directional comparisons, not guarantees for your prompts.
+        </p>
+      </div>
+    </section>
+  );
+}
+
 export const ModelsOverviewView: React.FC = () => {
   const [activeModality, setActiveModality] = useState<OverviewTabId>(getInitialModality);
   const [creatorFilter, setCreatorFilter] = useState<string>("all");
@@ -3521,6 +3694,10 @@ export const ModelsOverviewView: React.FC = () => {
             <div className="mx-auto w-full max-w-5xl">
               <BenchmarkBarCard config={filteredIntelligence} />
             </div>
+
+            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
+
+            <ModelTradeoffChart creatorFilter={creatorFilter} />
 
             <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
 

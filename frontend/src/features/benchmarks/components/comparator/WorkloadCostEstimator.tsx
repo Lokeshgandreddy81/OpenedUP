@@ -1,0 +1,82 @@
+import React, { useState } from "react";
+import type { AIModelBenchmark } from "../types";
+
+interface WorkloadCostEstimatorProps {
+  models: AIModelBenchmark[];
+}
+
+function formatUsd(value: number): string {
+  if (value === 0) return "$0.00";
+  if (value < 0.01) return `<$0.01`;
+  return `$${value.toFixed(2)}`;
+}
+
+export const WorkloadCostEstimator: React.FC<WorkloadCostEstimatorProps> = ({ models }) => {
+  const [inputTokens, setInputTokens] = useState(100_000);
+  const [outputTokens, setOutputTokens] = useState(25_000);
+
+  return (
+    <section
+      className="rounded-2xl bg-neutral-50/80 px-4 py-4 sm:px-5"
+      aria-label="Workload cost estimate"
+    >
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0">
+          <h3 className="font-serif text-lg font-normal tracking-tight text-neutral-950">
+            Estimate your workload
+          </h3>
+          <p className="mt-1 max-w-xl text-[11px] leading-relaxed text-neutral-500">
+            Estimated from listed input and output rates; excludes cache pricing, provider
+            discounts, and reasoning-specific rates.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-2 text-[11px] text-neutral-500">
+            Input tokens
+            <input
+              type="number"
+              min={0}
+              step={10_000}
+              value={inputTokens}
+              onChange={(event) => setInputTokens(Math.max(0, Number(event.target.value) || 0))}
+              className="h-8 w-28 rounded-full bg-white px-3 text-right font-mono tabular-nums text-neutral-800 outline-none focus-visible:ring-2 focus-visible:ring-[#0047FF]/25"
+            />
+          </label>
+          <label className="flex items-center gap-2 text-[11px] text-neutral-500">
+            Output tokens
+            <input
+              type="number"
+              min={0}
+              step={5_000}
+              value={outputTokens}
+              onChange={(event) => setOutputTokens(Math.max(0, Number(event.target.value) || 0))}
+              className="h-8 w-28 rounded-full bg-white px-3 text-right font-mono tabular-nums text-neutral-800 outline-none focus-visible:ring-2 focus-visible:ring-[#0047FF]/25"
+            />
+          </label>
+        </div>
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3 lg:grid-cols-5">
+        {models.map((model) => {
+          const cost =
+            (inputTokens * model.pricing.inputPricePer1M +
+              outputTokens * model.pricing.outputPricePer1M) /
+            1_000_000;
+          return (
+            <div key={model.id} className="min-w-0 rounded-xl bg-white px-3 py-2.5">
+              <div className="truncate text-[10px] font-medium text-neutral-500" title={model.name}>
+                {model.name}
+              </div>
+              <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-neutral-950">
+                {formatUsd(cost)}
+              </div>
+              <div className="mt-0.5 text-[9px] tabular-nums text-neutral-400">
+                {formatUsd((inputTokens * model.pricing.inputPricePer1M) / 1_000_000)} input ·{" "}
+                {formatUsd((outputTokens * model.pricing.outputPricePer1M) / 1_000_000)} output
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+};

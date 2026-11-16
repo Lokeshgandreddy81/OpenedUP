@@ -16,6 +16,7 @@ import {
 import { AIModelBenchmark } from "../types";
 import { CreatorLogo } from "../ui/CreatorLogo";
 import { getCreatorColor } from "../ui/creatorBranding";
+import { WorkloadCostEstimator } from "./WorkloadCostEstimator";
 
 export interface ModelComparatorProps {
   models: AIModelBenchmark[];
@@ -690,6 +691,7 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
           3. SIDE-BY-SIDE SPEC & PERFORMANCE COMPARISON MATRIX
           ======================================================== */}
       <div className="mx-auto w-full max-w-[1800px] space-y-8 p-4 sm:space-y-10 sm:p-6">
+        <WorkloadCostEstimator models={selectedModels} />
         <div className="text-center">
           <h3 className="font-serif text-[22px] font-normal tracking-tight text-neutral-950 sm:text-2xl">
             Detailed Benchmark & Specification Matrix

@@ -9,8 +9,9 @@ import {
   Plus,
   Minus,
   Check,
+  Copy,
 } from "lucide-react";
-import { AIModelBenchmark, WeightsType, ReasoningType } from "../types";
+import { AIModelBenchmark, ReasoningType } from "../types";
 import { CreatorLogo } from "../ui/CreatorLogo";
 
 export interface LLMLeaderboardViewProps {
@@ -33,6 +34,78 @@ export type LLMSortField =
   | "totalResponse500";
 
 export type SortDirection = "asc" | "desc";
+type LeaderboardWeightsFilter = "all" | "proprietary" | "open-weights";
+
+const LEADERBOARD_PARAMS = {
+  query: "lb_q",
+  weights: "lb_w",
+  size: "lb_s",
+  price: "lb_p",
+  reasoning: "lb_r",
+  status: "lb_st",
+  sort: "lb_sort",
+  direction: "lb_dir",
+  mode: "lb_mode",
+} as const;
+
+function readLeaderboardParams() {
+  const params = new URLSearchParams(window.location.search);
+  const oneOf = <T extends string>(key: string, allowed: readonly T[], fallback: T): T => {
+    const value = params.get(key);
+    return value && allowed.includes(value as T) ? (value as T) : fallback;
+  };
+  const validSortFields: readonly LLMSortField[] = [
+    "name",
+    "contextWindow",
+    "creator",
+    "intelligenceIndex",
+    "blendedPrice",
+    "outputSpeed",
+    "ttftLatency",
+    "totalResponse500",
+  ];
+  return {
+    query: params.get(LEADERBOARD_PARAMS.query) ?? "",
+    weights: oneOf(
+      LEADERBOARD_PARAMS.weights,
+      ["all", "open-weights", "proprietary"] as const,
+      "all"
+    ),
+    size: oneOf(
+      LEADERBOARD_PARAMS.size,
+      ["all", "frontier", "large", "medium", "small"] as const,
+      "all"
+    ),
+    price: oneOf(LEADERBOARD_PARAMS.price, ["all", "low", "medium", "high"] as const, "all"),
+    reasoning: oneOf(
+      LEADERBOARD_PARAMS.reasoning,
+      ["all", "extended-thinking", "standard"] as const,
+      "all"
+    ),
+    status: oneOf(LEADERBOARD_PARAMS.status, ["current", "all"] as const, "current"),
+    sort: oneOf(LEADERBOARD_PARAMS.sort, validSortFields, "intelligenceIndex"),
+    direction: oneOf(LEADERBOARD_PARAMS.direction, ["asc", "desc"] as const, "desc"),
+    mode: oneOf(LEADERBOARD_PARAMS.mode, ["all", "top10"] as const, "all"),
+  };
+}
+
+function applyLeaderboardParams(url: URL, state: ReturnType<typeof readLeaderboardParams>) {
+  const values: Array<[string, string, string]> = [
+    [LEADERBOARD_PARAMS.query, state.query.trim(), ""],
+    [LEADERBOARD_PARAMS.weights, state.weights, "all"],
+    [LEADERBOARD_PARAMS.size, state.size, "all"],
+    [LEADERBOARD_PARAMS.price, state.price, "all"],
+    [LEADERBOARD_PARAMS.reasoning, state.reasoning, "all"],
+    [LEADERBOARD_PARAMS.status, state.status, "current"],
+    [LEADERBOARD_PARAMS.sort, state.sort, "intelligenceIndex"],
+    [LEADERBOARD_PARAMS.direction, state.direction, "desc"],
+    [LEADERBOARD_PARAMS.mode, state.mode, "all"],
+  ];
+  for (const [key, value, defaultValue] of values) {
+    if (value === defaultValue) url.searchParams.delete(key);
+    else url.searchParams.set(key, value);
+  }
+}
 
 /**
  * Format context window token count into compact human string: 1M, 10M, 128K, 200K
@@ -208,22 +281,30 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
   onCompareSingle,
   searchInputRef,
 }) => {
+  const initialUrlState = useMemo(readLeaderboardParams, []);
   // Navigation / View state: "all" (Frontier & LLM 71) or "top10" (Top 10 List)
-  const [activeLeaderboardMode, setActiveLeaderboardMode] = useState<"all" | "top10">("all");
+  const [activeLeaderboardMode, setActiveLeaderboardMode] = useState<"all" | "top10">(
+    initialUrlState.mode
+  );
 
   // Filter states
-  const [searchQuery, setSearchQuery] = useState("");
-  const [weightsFilter, setWeightsFilter] = useState<"all" | WeightsType>("all");
+  const [searchQuery, setSearchQuery] = useState(initialUrlState.query);
+  const [weightsFilter, setWeightsFilter] = useState<LeaderboardWeightsFilter>(initialUrlState.weights);
   const [sizeFilter, setSizeFilter] = useState<"all" | "frontier" | "large" | "medium" | "small">(
-    "all"
+    initialUrlState.size
   );
-  const [priceFilter, setPriceFilter] = useState<"all" | "low" | "medium" | "high">("all");
-  const [reasoningFilter, setReasoningFilter] = useState<"all" | ReasoningType>("all");
-  const [statusFilter, setStatusFilter] = useState<"current" | "all">("current");
+  const [priceFilter, setPriceFilter] = useState<"all" | "low" | "medium" | "high">(
+    initialUrlState.price
+  );
+  const [reasoningFilter, setReasoningFilter] = useState<"all" | ReasoningType>(
+    initialUrlState.reasoning
+  );
+  const [statusFilter, setStatusFilter] = useState<"current" | "all">(initialUrlState.status);
 
   // Sorting state (default: Intelligence Index descending)
-  const [sortField, setSortField] = useState<LLMSortField>("intelligenceIndex");
-  const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
+  const [sortField, setSortField] = useState<LLMSortField>(initialUrlState.sort);
+  const [sortDirection, setSortDirection] = useState<SortDirection>(initialUrlState.direction);
+  const [shareCopied, setShareCopied] = useState(false);
 
   // Interactive FAQ & Definitions Accordion states
   const [openDefinitions, setOpenDefinitions] = useState<Record<string, boolean>>({
@@ -251,6 +332,58 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
       const defaultDesc = ["intelligenceIndex", "contextWindow", "outputSpeed"].includes(field);
       setSortField(field);
       setSortDirection(defaultDesc ? "desc" : "asc");
+    }
+  };
+
+  useEffect(() => {
+    try {
+      const url = new URL(window.location.href);
+      applyLeaderboardParams(url, {
+        query: searchQuery,
+        weights: weightsFilter,
+        size: sizeFilter,
+        price: priceFilter,
+        reasoning: reasoningFilter,
+        status: statusFilter,
+        sort: sortField,
+        direction: sortDirection,
+        mode: activeLeaderboardMode,
+      });
+      window.history.replaceState(window.history.state, "", url.toString());
+    } catch {
+      // Ignore environments without browser history.
+    }
+  }, [
+    searchQuery,
+    weightsFilter,
+    sizeFilter,
+    priceFilter,
+    reasoningFilter,
+    statusFilter,
+    sortField,
+    sortDirection,
+    activeLeaderboardMode,
+  ]);
+
+  const handleCopyShareLink = async () => {
+    try {
+      const url = new URL(window.location.href);
+      applyLeaderboardParams(url, {
+        query: searchQuery,
+        weights: weightsFilter,
+        size: sizeFilter,
+        price: priceFilter,
+        reasoning: reasoningFilter,
+        status: statusFilter,
+        sort: sortField,
+        direction: sortDirection,
+        mode: activeLeaderboardMode,
+      });
+      await navigator.clipboard.writeText(url.toString());
+      setShareCopied(true);
+      window.setTimeout(() => setShareCopied(false), 1800);
+    } catch {
+      setShareCopied(false);
     }
   };
 
@@ -423,7 +556,7 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
 
             {/* 2. Filter Dropdowns */}
             {/* Weights Filter */}
-            <FilterSelect<"all" | WeightsType>
+            <FilterSelect<LeaderboardWeightsFilter>
               value={weightsFilter}
               ariaLabel="Filter by weights"
               onChange={setWeightsFilter}
@@ -513,49 +646,60 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
             </div>
           </div>
 
-          {/* 3. Mode Toggle Pills: All Models vs Top 10 (Right Corner) */}
-          <div className="inline-flex items-center gap-1 bg-neutral-100 p-1 rounded-full select-none shrink-0 border border-neutral-200/70">
+          {/* 3. Share and mode controls */}
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => setActiveLeaderboardMode("all")}
-              className={`px-3 py-1 rounded-full text-[11px] font-medium flex items-center gap-1.5 cursor-pointer transition-colors duration-150 border-0 ${
-                activeLeaderboardMode === "all"
-                  ? "bg-neutral-900 text-white"
-                  : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60"
-              }`}
+              onClick={handleCopyShareLink}
+              aria-label={shareCopied ? "Leaderboard link copied" : "Copy leaderboard link"}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-3 text-[11px] font-medium text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 transition-colors cursor-pointer"
             >
-              <span>All Models</span>
-              <span
-                className={`px-1.5 py-0.5 rounded-full text-[10px] font-medium leading-none ${
+              {shareCopied ? <Check size={13} /> : <Copy size={13} />}
+              <span>{shareCopied ? "Copied" : "Share view"}</span>
+            </button>
+            <div className="inline-flex items-center gap-1 bg-neutral-100 p-1 rounded-full select-none border border-neutral-200/70">
+              <button
+                type="button"
+                onClick={() => setActiveLeaderboardMode("all")}
+                className={`px-3 py-1 rounded-full text-[11px] font-medium flex items-center gap-1.5 cursor-pointer transition-colors duration-150 border-0 ${
                   activeLeaderboardMode === "all"
-                    ? "bg-white/20 text-white"
-                    : "bg-neutral-200 text-neutral-700"
+                    ? "bg-neutral-900 text-white"
+                    : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60"
                 }`}
               >
-                {models.length}
-              </span>
-            </button>
+                <span>All Models</span>
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-medium leading-none ${
+                    activeLeaderboardMode === "all"
+                      ? "bg-white/20 text-white"
+                      : "bg-neutral-200 text-neutral-700"
+                  }`}
+                >
+                  {models.length}
+                </span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setActiveLeaderboardMode("top10")}
-              className={`px-3 py-1 rounded-full text-[11px] font-medium flex items-center gap-1.5 cursor-pointer transition-colors duration-150 border-0 ${
-                activeLeaderboardMode === "top10"
-                  ? "bg-neutral-900 text-white"
-                  : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60"
-              }`}
-            >
-              <span>Top 10</span>
-              <span
-                className={`px-1.5 py-0.5 rounded-full text-[10px] font-medium leading-none ${
+              <button
+                type="button"
+                onClick={() => setActiveLeaderboardMode("top10")}
+                className={`px-3 py-1 rounded-full text-[11px] font-medium flex items-center gap-1.5 cursor-pointer transition-colors duration-150 border-0 ${
                   activeLeaderboardMode === "top10"
-                    ? "bg-white/20 text-white"
-                    : "bg-neutral-200 text-neutral-700"
+                    ? "bg-neutral-900 text-white"
+                    : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60"
                 }`}
               >
-                10
-              </span>
-            </button>
+                <span>Top 10</span>
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-medium leading-none ${
+                    activeLeaderboardMode === "top10"
+                      ? "bg-white/20 text-white"
+                      : "bg-neutral-200 text-neutral-700"
+                  }`}
+                >
+                  10
+                </span>
+              </button>
+            </div>
           </div>
         </div>
       </section>
