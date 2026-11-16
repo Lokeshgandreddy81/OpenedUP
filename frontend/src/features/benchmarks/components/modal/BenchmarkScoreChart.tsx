@@ -9,6 +9,7 @@ export interface BenchmarkScoreChartItem {
 
 export interface BenchmarkScoreChartProps {
   items: BenchmarkScoreChartItem[];
+  intelligenceIndex: number | null;
 }
 
 function getColor(index: number): string {
@@ -39,7 +40,10 @@ function formatNumber(value: number): string {
     : value.toLocaleString(undefined, { maximumFractionDigits: 2 });
 }
 
-export const BenchmarkScoreChart: React.FC<BenchmarkScoreChartProps> = ({ items }) => {
+export const BenchmarkScoreChart: React.FC<BenchmarkScoreChartProps> = ({
+  items,
+  intelligenceIndex,
+}) => {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const selectedIndex =
     activeIndex !== null && activeIndex < items.length ? activeIndex : items.length ? 0 : null;
@@ -51,6 +55,17 @@ export const BenchmarkScoreChart: React.FC<BenchmarkScoreChartProps> = ({ items 
       className="w-full rounded-2xl border border-neutral-200 bg-white p-3 sm:p-4"
       aria-label="Benchmark scores"
     >
+      <div className="mb-3 flex items-center justify-between gap-3 px-1">
+        <h3 className="font-serif text-lg font-normal tracking-tight text-neutral-950">
+          Benchmark scores
+        </h3>
+        <div className="flex items-baseline gap-2 text-neutral-500">
+          <span className="text-[11px]">Index</span>
+          <span className="text-sm font-semibold text-neutral-900 tabular-nums">
+            {intelligenceIndex ?? "—"} / 100
+          </span>
+        </div>
+      </div>
       <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-center sm:gap-5">
         <div
           className="relative w-full max-w-[240px] shrink-0"
@@ -80,7 +95,8 @@ export const BenchmarkScoreChart: React.FC<BenchmarkScoreChartProps> = ({ items 
               const end = START_ANGLE + (index + 1) * angleStep - GAP_ANGLE / 2;
               const scoreRatio = Math.max(0, Math.min(1, item.value / item.max));
               const isActive = index === selectedIndex;
-              const label = `${item.label}: ${formatNumber(item.value)} ${item.unit} out of ${formatNumber(item.max)} ${item.unit}`;
+              const displayName = item.label.replace(/\s*\([^)]*\)\s*$/, "");
+              const label = `${displayName}: ${formatNumber(item.value)} ${item.unit} out of ${formatNumber(item.max)} ${item.unit}`;
               return (
                 <g
                   key={`${item.label}-${index}`}
@@ -155,7 +171,7 @@ export const BenchmarkScoreChart: React.FC<BenchmarkScoreChartProps> = ({ items 
             {activeItem ? (
               <>
                 <div className="text-xs font-semibold leading-snug text-neutral-900">
-                  {activeItem.label}
+                  {activeItem.label.replace(/\s*\([^)]*\)\s*$/, "")}
                 </div>
                 <div className="mt-0.5 text-xs text-neutral-500 tabular-nums">
                   {formatNumber(activeItem.value)} {activeItem.unit}{" "}
@@ -179,7 +195,7 @@ export const BenchmarkScoreChart: React.FC<BenchmarkScoreChartProps> = ({ items 
                 onMouseEnter={() => setActiveIndex(index)}
                 onFocus={() => setActiveIndex(index)}
                 onClick={() => setActiveIndex(index)}
-                aria-label={`${item.label}: ${formatNumber(item.value)} ${item.unit} out of ${formatNumber(item.max)} ${item.unit}`}
+                aria-label={`${item.label.replace(/\s*\([^)]*\)\s*$/, "")}: ${formatNumber(item.value)} ${item.unit} out of ${formatNumber(item.max)} ${item.unit}`}
                 className={`flex min-w-0 items-center gap-1.5 rounded-md px-1 py-1 text-left text-[10px] leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/30 ${selectedIndex === index ? "bg-neutral-100 text-neutral-900" : "text-neutral-600 hover:bg-neutral-50"}`}
               >
                 <span
@@ -187,8 +203,11 @@ export const BenchmarkScoreChart: React.FC<BenchmarkScoreChartProps> = ({ items 
                   style={{ backgroundColor: getColor(index) }}
                   aria-hidden="true"
                 />
-                <span className="min-w-0 truncate" title={item.label}>
-                  {item.label}
+                <span
+                  className="min-w-0 truncate"
+                  title={item.label.replace(/\s*\([^)]*\)\s*$/, "")}
+                >
+                  {item.label.replace(/\s*\([^)]*\)\s*$/, "")}
                 </span>
               </button>
             ))}
