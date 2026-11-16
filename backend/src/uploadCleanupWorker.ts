@@ -1,4 +1,5 @@
 import { cleanupAbandonedUploads } from "./platform/storage/supabaseStorage.js";
+import { ConversationRepository } from "./domains/conversations/repositories/conversationRepository.js";
 
 let shuttingDown = false;
 function registerShutdownSignal(signal: NodeJS.Signals): void {
@@ -15,6 +16,7 @@ async function main(): Promise<void> {
   const deleted = await cleanupAbandonedUploads({
     olderThanMs: 24 * 60 * 60 * 1000,
     maxDeletes: 1000,
+    preservedPaths: await new ConversationRepository().getReferencedUploadPaths(),
   });
   console.info(
     JSON.stringify({ event: "abandoned-upload-cleanup-finished", deleted, shuttingDown })
@@ -30,4 +32,3 @@ main().catch((error: unknown) => {
   );
   process.exitCode = 1;
 });
-

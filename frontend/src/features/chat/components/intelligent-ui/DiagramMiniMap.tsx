@@ -4,6 +4,7 @@ interface DiagramMiniMapProps {
   viewportRef: React.RefObject<HTMLDivElement | null>;
   contentRef: React.RefObject<HTMLDivElement | null>;
   zoom: number;
+  diagramRevision: string;
 }
 
 interface MiniMapGeometry {
@@ -12,31 +13,14 @@ interface MiniMapGeometry {
   edges: Array<{ path: string; transform: string }>;
 }
 
-interface ViewportPosition {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-  clientWidth: number;
-  clientHeight: number;
-}
-
-const EMPTY_POSITION: ViewportPosition = {
-  left: 0,
-  top: 0,
-  width: 0,
-  height: 0,
-  clientWidth: 0,
-  clientHeight: 0,
-};
-
 export const DiagramMiniMap: React.FC<DiagramMiniMapProps> = ({
   viewportRef,
   contentRef,
   zoom,
+  diagramRevision,
 }) => {
   const [geometry, setGeometry] = useState<MiniMapGeometry | null>(null);
-  const [position, setPosition] = useState(EMPTY_POSITION);
+  const [viewportMarker, setViewportMarker] = useState<MiniMapGeometry["viewBox"] | null>(null);
   const mapRef = useRef<SVGSVGElement | null>(null);
   const draggingRef = useRef(false);
 
@@ -100,39 +84,75 @@ export const DiagramMiniMap: React.FC<DiagramMiniMapProps> = ({
     );
 
     setGeometry({ viewBox: values as [number, number, number, number], nodes, edges });
-  }, [contentRef, zoom]);
+  }, [contentRef, diagramRevision, zoom]);
 
   useEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) return;
-    const update = () =>
-      setPosition({
-        left: viewport.scrollLeft,
-        top: viewport.scrollTop,
-        width: viewport.scrollWidth,
-        height: viewport.scrollHeight,
-        clientWidth: viewport.clientWidth,
-        clientHeight: viewport.clientHeight,
+    let frame = 0;
+    const update = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const svg = contentRef.current?.querySelector("svg");
+        const matrix = svg?.getScreenCTM();
+        const viewBox = svg
+          ?.getAttribute("viewBox")
+          ?.trim()
+          .split(/[\s,]+/)
+          .map(Number);
+        if (
+          !svg ||
+          !matrix ||
+          !viewBox ||
+          viewBox.length !== 4 ||
+          viewBox.some((v) => !Number.isFinite(v))
+        ) {
+          setViewportMarker(null);
+          return;
+        }
+        try {
+          const viewportRect = viewport.getBoundingClientRect();
+          const left = viewportRect.left + viewport.clientLeft;
+          const top = viewportRect.top + viewport.clientTop;
+          const right = left + viewport.clientWidth;
+          const bottom = top + viewport.clientHeight;
+          const inverse = matrix.inverse();
+          const corners = [
+            new DOMPoint(left, top),
+            new DOMPoint(right, top),
+            new DOMPoint(left, bottom),
+            new DOMPoint(right, bottom),
+          ].map((point) => point.matrixTransform(inverse));
+          const [viewX, viewY, viewWidth, viewHeight] = viewBox;
+          const minX = Math.max(viewX, Math.min(...corners.map((point) => point.x)));
+          const minY = Math.max(viewY, Math.min(...corners.map((point) => point.y)));
+          const maxX = Math.min(viewX + viewWidth, Math.max(...corners.map((point) => point.x)));
+          const maxY = Math.min(viewY + viewHeight, Math.max(...corners.map((point) => point.y)));
+          setViewportMarker([minX, minY, Math.max(0, maxX - minX), Math.max(0, maxY - minY)]);
+        } catch {
+          setViewportMarker(null);
+        }
       });
+    };
     update();
     viewport.addEventListener("scroll", update, { passive: true });
     const observer = new ResizeObserver(update);
     observer.observe(viewport);
+    const contentObserver = new MutationObserver(update);
+    if (contentRef.current)
+      contentObserver.observe(contentRef.current, { childList: true, subtree: true });
     return () => {
+      cancelAnimationFrame(frame);
       viewport.removeEventListener("scroll", update);
       observer.disconnect();
+      contentObserver.disconnect();
     };
-  }, [viewportRef, zoom]);
+  }, [contentRef, viewportRef, zoom, diagramRevision]);
 
-  if (!geometry || geometry.nodes.length === 0 || zoom <= 1 || !position.width) return null;
+  if (!geometry || geometry.nodes.length === 0 || zoom <= 1 || !viewportMarker) return null;
 
   const [x, y, width, height] = geometry.viewBox;
-  const marker = {
-    x: x + (position.left / position.width) * width,
-    y: y + (position.top / position.height) * height,
-    width: Math.min(width, (position.clientWidth / position.width) * width),
-    height: Math.min(height, (position.clientHeight / position.height) * height),
-  };
+  const [markerX, markerY, markerWidth, markerHeight] = viewportMarker;
 
   const moveToPointer = (clientX: number, clientY: number) => {
     const viewport = viewportRef.current;
@@ -149,8 +169,8 @@ export const DiagramMiniMap: React.FC<DiagramMiniMapProps> = ({
     const xRatio = Math.max(0, Math.min(1, (clientX - contentLeft) / contentWidth));
     const yRatio = Math.max(0, Math.min(1, (clientY - contentTop) / contentHeight));
     viewport.scrollTo({
-      left: xRatio * viewport.scrollWidth - viewport.clientWidth / 2,
-      top: yRatio * viewport.scrollHeight - viewport.clientHeight / 2,
+      left: Math.max(0, xRatio * viewport.scrollWidth - viewport.clientWidth / 2),
+      top: Math.max(0, yRatio * viewport.scrollHeight - viewport.clientHeight / 2),
       behavior: "instant",
     });
   };
@@ -161,6 +181,7 @@ export const DiagramMiniMap: React.FC<DiagramMiniMapProps> = ({
       viewBox={geometry.viewBox.join(" ")}
       preserveAspectRatio="xMidYMid meet"
       role="group"
+      aria-roledescription="diagram overview"
       aria-label="Diagram overview. Use arrow keys or drag to pan the preview."
       tabIndex={0}
       className="chat-diagram-minimap absolute bottom-4 right-4 z-10 h-[82px] w-[150px] touch-none overflow-hidden rounded-xl bg-white/95 border border-neutral-200/80 shadow-lg outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
@@ -191,7 +212,12 @@ export const DiagramMiniMap: React.FC<DiagramMiniMapProps> = ({
         const offset = offsets[event.key];
         if (!offset) return;
         event.preventDefault();
-        viewport.scrollBy({ left: offset[0], top: offset[1], behavior: "smooth" });
+        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        viewport.scrollBy({
+          left: offset[0],
+          top: offset[1],
+          behavior: reduceMotion ? "instant" : "smooth",
+        });
       }}
     >
       <g
@@ -216,10 +242,10 @@ export const DiagramMiniMap: React.FC<DiagramMiniMapProps> = ({
         ))}
       </g>
       <rect
-        x={marker.x}
-        y={marker.y}
-        width={marker.width}
-        height={marker.height}
+        x={markerX}
+        y={markerY}
+        width={markerWidth}
+        height={markerHeight}
         fill="#0f172a"
         fillOpacity="0.08"
         stroke="#1e293b"

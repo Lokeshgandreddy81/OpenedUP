@@ -856,7 +856,9 @@ const AssistantCodeBlock = React.memo(function AssistantCodeBlock({
 }) {
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
-  const [isExpanded, setIsExpanded] = useState(false);
+  // Keep streamed code expanded when generation ends; collapsing it at that
+  // moment can move the reader away from the lines they were following.
+  const [isExpanded, setIsExpanded] = useState(isStreaming);
   const [wrapLines, setWrapLines] = useState(false);
   const requestedLanguage = language.trim().split(/\s+/, 1)[0]?.toLowerCase() ?? "";
   const prismLanguage = codeLanguageAliases[requestedLanguage] ?? requestedLanguage;
@@ -1149,7 +1151,7 @@ function renderMarkdownSpan(span: string): React.ReactNode {
     if (link) {
       const href = safeHref(link[2] ?? "");
       return href ? (
-        <a key={index} href={href} target="_blank" rel="noreferrer">
+        <a key={index} href={href} target="_blank" rel="noopener noreferrer">
           {link[1]}
         </a>
       ) : (
@@ -1163,7 +1165,7 @@ function renderMarkdownSpan(span: string): React.ReactNode {
       const href = safeHref(label.startsWith("www.") ? `https://${label}` : label);
       return href ? (
         <React.Fragment key={index}>
-          <a href={href} target="_blank" rel="noreferrer" aria-label={`Open ${label}`}>
+          <a href={href} target="_blank" rel="noopener noreferrer" aria-label={`Open ${label}`}>
             {label}
           </a>
           {punctuation}
@@ -1222,7 +1224,7 @@ function InlineMarkdown({
 
 function safeHref(value: string): string | null {
   try {
-    const url = new URL(value, "https://openedup.invalid");
+    const url = new URL(value);
     return ["http:", "https:", "mailto:"].includes(url.protocol) ? url.href : null;
   } catch {
     return null;

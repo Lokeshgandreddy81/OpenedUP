@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
   AppendConversationMessageRequestSchema,
   CreateConversationRequestSchema,
+  UpdateConversationMessageAttachmentsRequestSchema,
   UpdateConversationRequestSchema,
 } from "@charan-interiors/contracts";
 import { validateBody } from "../../../platform/http/middleware/validate.js";
@@ -11,9 +12,11 @@ import {
   createConversation,
   deleteConversation,
   deleteMessagesFrom,
+  getConversationMessageAttachment,
   getConversation,
   listConversations,
   updateConversation,
+  updateConversationMessageAttachments,
 } from "./conversation.controller.js";
 
 export const conversationRouter = Router();
@@ -31,6 +34,15 @@ conversationRouter.patch(
 );
 conversationRouter.delete("/:id", asyncHandler(deleteConversation));
 conversationRouter.delete("/:id/messages/:messageId", asyncHandler(deleteMessagesFrom));
+conversationRouter.get(
+  "/:id/messages/:messageId/attachments/:attachmentIndex",
+  asyncHandler(getConversationMessageAttachment)
+);
+conversationRouter.patch(
+  "/:id/messages/:messageId/attachments",
+  validateBody(UpdateConversationMessageAttachmentsRequestSchema),
+  asyncHandler(updateConversationMessageAttachments)
+);
 conversationRouter.post(
   "/:id/messages",
   validateBody(AppendConversationMessageRequestSchema),

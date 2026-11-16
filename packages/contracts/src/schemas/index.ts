@@ -269,9 +269,12 @@ export const ConversationMessageMetadataSchema = z.object({
   attachments: z
     .array(
       z.object({
+        id: z.string().max(100).optional(),
         name: z.string().min(1).max(500),
         size: z.number().int().nonnegative(),
         type: z.string().max(200).optional(),
+        mimeType: z.string().max(100).optional(),
+        storagePath: z.string().min(1).max(500).optional(),
       })
     )
     .max(20)
@@ -286,6 +289,10 @@ export const AppendConversationMessageRequestSchema = z.object({
   content: z.string().min(1).max(40_000),
   status: z.enum(["complete", "interrupted"]).default("complete"),
   metadata: ConversationMessageMetadataSchema.optional(),
+});
+
+export const UpdateConversationMessageAttachmentsRequestSchema = z.object({
+  attachments: ConversationMessageMetadataSchema.shape.attachments.unwrap(),
 });
 
 export const ArtifactRequestSchema = z.object({
@@ -643,6 +650,9 @@ export type CreateConversationRequest = z.infer<typeof CreateConversationRequest
 export type UpdateConversationRequest = z.infer<typeof UpdateConversationRequestSchema>;
 export type AppendConversationMessageRequest = z.infer<
   typeof AppendConversationMessageRequestSchema
+>;
+export type UpdateConversationMessageAttachmentsRequest = z.infer<
+  typeof UpdateConversationMessageAttachmentsRequestSchema
 >;
 export type ArtifactRequest = z.infer<typeof ArtifactRequestSchema>;
 export type ArtifactOrganizationRequest = z.infer<typeof ArtifactOrganizationRequestSchema>;

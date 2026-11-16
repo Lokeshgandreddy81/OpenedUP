@@ -146,6 +146,18 @@ interface HoveredPoint {
   color: string;
 }
 
+export function chartTooltipPosition(y: number, height: number): React.CSSProperties {
+  const position = Math.min(1, Math.max(0, y / Math.max(height, 1)));
+  const top = Math.min(86, Math.max(12, position * 100));
+  const verticalTransform = position < 0.3 ? "translateY(0.65rem)" : "translateY(-110%)";
+
+  return {
+    left: "50%",
+    top: `${top}%`,
+    transform: `translateX(-50%) ${verticalTransform}`,
+  };
+}
+
 function extractPolarSlices(data: ChartVisualPayload) {
   // If multi-series where series each have 1 value (or multi-series pie chart)
   if (data.series.length > 1 && data.series.every((s) => s.values.length === 1)) {
@@ -347,11 +359,8 @@ function PolarChart({ data, doughnut = false }: { data: ChartVisualPayload; doug
         {/* Floating Tooltip over Slice */}
         {activeSlice && (
           <div
-            className="pointer-events-none absolute z-20 w-max max-w-[min(18rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-[120%] rounded-lg bg-neutral-950 px-3 py-2 text-xs text-white shadow-xl transition-all"
-            style={{
-              left: "50%",
-              top: `${Math.max(10, (activeSlice.midY / 300) * 100)}%`,
-            }}
+            className="pointer-events-none absolute z-20 box-border w-max max-w-[calc(100%-1rem)] rounded-lg bg-neutral-950 px-3 py-2 text-xs text-white shadow-xl"
+            style={chartTooltipPosition(activeSlice.midY, 300)}
           >
             <div className="flex items-center gap-1.5 font-semibold">
               <span
@@ -373,7 +382,7 @@ function PolarChart({ data, doughnut = false }: { data: ChartVisualPayload; doug
       </div>
 
       {/* Interactive Legend */}
-      <div className="grid w-full max-w-sm gap-x-5 gap-y-1.5 sm:grid-cols-2 md:max-w-none">
+      <div className="grid w-full min-w-0 max-w-none grid-cols-1 gap-y-1.5">
         {slices.map((slice) => {
           const isHovered = hoveredIndex === slice.index;
           return (
@@ -392,7 +401,7 @@ function PolarChart({ data, doughnut = false }: { data: ChartVisualPayload; doug
               onMouseLeave={() => setHoveredIndex(null)}
               onFocus={() => setHoveredIndex(slice.index)}
               onBlur={() => setHoveredIndex(null)}
-              className={`flex min-w-32 items-center gap-2 rounded-md px-2 py-1 text-xs transition-colors cursor-pointer ${
+              className={`flex min-w-0 items-center gap-2 rounded-md px-2 py-1 text-xs transition-colors cursor-pointer ${
                 isHovered
                   ? "bg-neutral-100 font-medium text-neutral-900 shadow-sm"
                   : "text-neutral-700 hover:bg-neutral-50"
@@ -790,22 +799,21 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
       {/* Floating Tooltip */}
       {hoveredPoint && (
         <div
-          className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-[120%] rounded-lg bg-neutral-900/90 px-3 py-1.5 text-xs text-white shadow-xl backdrop-blur-sm transition-all"
-          style={{
-            left: `${Math.min(88, Math.max(12, (hoveredPoint.x / WIDTH) * 100))}%`,
-            top: `${Math.max(12, (hoveredPoint.y / HEIGHT) * 100)}%`,
-          }}
+          className="pointer-events-none absolute z-20 box-border w-max max-w-[calc(100%-1rem)] rounded-lg bg-neutral-900 px-3 py-1.5 text-xs text-white shadow-xl"
+          style={chartTooltipPosition(hoveredPoint.y, HEIGHT)}
         >
           <div className="flex items-center gap-1.5 font-semibold">
             <span
               className="h-2 w-2 rounded-full"
               style={{ backgroundColor: hoveredPoint.color }}
             />
-            <span>{hoveredPoint.series}</span>
+            <span className="min-w-0 break-words leading-4">{hoveredPoint.series}</span>
           </div>
           <div className="mt-0.5 text-[11px] text-neutral-300">
-            <span>{hoveredPoint.label}: </span>
-            <span className="font-semibold text-white tabular-nums">{formatAxisValue(hoveredPoint.value)}</span>
+            <span className="break-words">{hoveredPoint.label}: </span>
+            <span className="font-semibold text-white tabular-nums">
+              {formatAxisValue(hoveredPoint.value)}
+            </span>
           </div>
         </div>
       )}
@@ -944,22 +952,21 @@ function RadarChart({ data }: { data: ChartVisualPayload }) {
       </svg>
       {hoveredPoint && (
         <div
-          className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-[120%] rounded-lg bg-neutral-900/90 px-3 py-1.5 text-xs text-white shadow-xl backdrop-blur-sm transition-all"
-          style={{
-            left: `${Math.min(88, Math.max(12, (hoveredPoint.x / 380) * 100))}%`,
-            top: `${Math.max(12, (hoveredPoint.y / 330) * 100)}%`,
-          }}
+          className="pointer-events-none absolute z-20 box-border w-max max-w-[calc(100%-1rem)] rounded-lg bg-neutral-900 px-3 py-1.5 text-xs text-white shadow-xl"
+          style={chartTooltipPosition(hoveredPoint.y, 330)}
         >
           <div className="flex items-center gap-1.5 font-semibold">
             <span
               className="h-2 w-2 rounded-full"
               style={{ backgroundColor: hoveredPoint.color }}
             />
-            <span>{hoveredPoint.series}</span>
+            <span className="min-w-0 break-words leading-4">{hoveredPoint.series}</span>
           </div>
           <div className="mt-0.5 text-[11px] text-neutral-300">
-            <span>{hoveredPoint.label}: </span>
-            <span className="font-semibold text-white tabular-nums">{formatAxisValue(hoveredPoint.value)}</span>
+            <span className="break-words">{hoveredPoint.label}: </span>
+            <span className="font-semibold text-white tabular-nums">
+              {formatAxisValue(hoveredPoint.value)}
+            </span>
           </div>
         </div>
       )}

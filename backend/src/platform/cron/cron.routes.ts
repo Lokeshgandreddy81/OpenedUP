@@ -4,6 +4,7 @@ import { asyncHandler } from "../http/middleware/asyncHandler.js";
 import { ScheduledTaskService } from "../../domains/scheduled/application/scheduledTaskService.js";
 import { cleanupAbandonedUploads } from "../storage/supabaseStorage.js";
 import { logEvent } from "../observability/logger.js";
+import { ConversationRepository } from "../../domains/conversations/repositories/conversationRepository.js";
 
 export function requireCronSecret(req: Request, res: Response, next: NextFunction): void {
   const expectedSecret = process.env["CRON_SECRET"]?.trim();
@@ -79,6 +80,7 @@ export async function handleUploadCleanupCron(_req: Request, res: Response): Pro
     deleted = await cleanupAbandonedUploads({
       olderThanMs: 24 * 60 * 60 * 1000,
       maxDeletes: 1000,
+      preservedPaths: await new ConversationRepository().getReferencedUploadPaths(),
     });
   } catch (error) {
     logEvent("Cron upload cleanup warning", {

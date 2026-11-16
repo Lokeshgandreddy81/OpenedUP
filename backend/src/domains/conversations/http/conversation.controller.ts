@@ -2,12 +2,56 @@ import type { Request, Response } from "express";
 import type {
   AppendConversationMessageRequest,
   CreateConversationRequest,
+  UpdateConversationMessageAttachmentsRequest,
   UpdateConversationRequest,
 } from "@charan-interiors/contracts";
 import { ConversationRepository } from "../repositories/conversationRepository.js";
 import { getRequestIdentity } from "../../../platform/auth/identity.js";
+import {
+  deleteUserUploads,
+  downloadUserImage,
+  isOwnedUploadPath,
+} from "../../../platform/storage/supabaseStorage.js";
+
+function attachmentStoragePaths(messages: Array<{ metadata: Record<string, unknown> }>): string[] {
+  return messages.flatMap((message) => {
+    const attachments = message.metadata["attachments"];
+    if (!Array.isArray(attachments)) return [];
+    return attachments.flatMap((attachment) =>
+      attachment &&
+      typeof attachment === "object" &&
+      "storagePath" in attachment &&
+      typeof attachment.storagePath === "string"
+        ? [attachment.storagePath]
+        : []
+    );
+  });
+}
 
 const conversations = new ConversationRepository();
+
+async function deleteUnreferencedUserUploads(userId: string, objectPaths: string[]): Promise<void> {
+  const referencedPaths = await conversations.getReferencedUploadPaths();
+  const unreferencedPaths = [...new Set(objectPaths)].filter((path) => !referencedPaths.has(path));
+  await deleteUserUploads(userId, unreferencedPaths);
+}
+
+function hasInvalidAttachmentReference(
+  userId: string,
+  attachments: Array<{
+    storagePath?: string | undefined;
+    mimeType?: string | undefined;
+  }>
+): boolean {
+  const allowedMimeTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+  return attachments.some(
+    (attachment) =>
+      attachment.storagePath !== undefined &&
+      (!isOwnedUploadPath(userId, attachment.storagePath, "image") ||
+        !attachment.mimeType ||
+        !allowedMimeTypes.has(attachment.mimeType))
+  );
+}
 
 export async function listConversations(req: Request, res: Response): Promise<void> {
   res.json({ conversations: await conversations.list(req.principal!.uid) });
@@ -52,26 +96,44 @@ export async function updateConversation(req: Request, res: Response): Promise<v
 }
 
 export async function deleteConversation(req: Request, res: Response): Promise<void> {
-  await conversations.delete(req.principal!.uid, req.params["id"]!);
+  const userId = req.principal!.uid;
+  const conversation = await conversations.get(userId, req.params["id"]!);
+  await conversations.delete(userId, req.params["id"]!);
+  if (conversation) {
+    await deleteUnreferencedUserUploads(userId, attachmentStoragePaths(conversation.messages));
+  }
   res.status(204).end();
 }
 
 export async function deleteMessagesFrom(req: Request, res: Response): Promise<void> {
-  if (
-    !(await conversations.deleteMessagesFrom(
-      req.principal!.uid,
-      req.params["id"]!,
-      req.params["messageId"]!
-    ))
-  ) {
+  const userId = req.principal!.uid;
+  const conversationId = req.params["id"]!;
+  const conversation = await conversations.get(userId, conversationId);
+  const messageIndex = conversation?.messages.findIndex(
+    (message) => message.id === req.params["messageId"]
+  );
+  if (!(await conversations.deleteMessagesFrom(userId, conversationId, req.params["messageId"]!))) {
     res.status(404).json({ error: "Conversation message not found.", requestId: req.id });
     return;
+  }
+  if (conversation && messageIndex !== undefined && messageIndex >= 0) {
+    await deleteUnreferencedUserUploads(
+      userId,
+      attachmentStoragePaths(conversation.messages.slice(messageIndex))
+    );
   }
   res.status(204).end();
 }
 
 export async function appendConversationMessage(req: Request, res: Response): Promise<void> {
   const body = req.body as AppendConversationMessageRequest;
+  if (
+    body.metadata?.attachments &&
+    hasInvalidAttachmentReference(req.principal!.uid, body.metadata.attachments)
+  ) {
+    res.status(400).json({ error: "Attachment reference is invalid.", requestId: req.id });
+    return;
+  }
   const message = await conversations.appendMessage(req.principal!.uid, req.params["id"]!, {
     ...body,
     metadata: body.metadata ?? {},
@@ -81,4 +143,61 @@ export async function appendConversationMessage(req: Request, res: Response): Pr
     return;
   }
   res.status(201).json({ message });
+}
+
+export async function updateConversationMessageAttachments(
+  req: Request,
+  res: Response
+): Promise<void> {
+  const body = req.body as UpdateConversationMessageAttachmentsRequest;
+  if (hasInvalidAttachmentReference(req.principal!.uid, body.attachments)) {
+    res.status(400).json({ error: "Attachment reference is invalid.", requestId: req.id });
+    return;
+  }
+  if (
+    !(await conversations.updateMessageAttachments(
+      req.principal!.uid,
+      req.params["id"]!,
+      req.params["messageId"]!,
+      body.attachments
+    ))
+  ) {
+    res.status(404).json({ error: "User message not found.", requestId: req.id });
+    return;
+  }
+  res.status(204).end();
+}
+
+export async function getConversationMessageAttachment(req: Request, res: Response): Promise<void> {
+  const conversation = await conversations.get(req.principal!.uid, req.params["id"]!);
+  const message = conversation?.messages.find((item) => item.id === req.params["messageId"]);
+  const index = Number(req.params["attachmentIndex"]);
+  const attachments = message?.metadata["attachments"];
+  const attachment = Array.isArray(attachments) ? attachments[index] : undefined;
+  if (
+    !message ||
+    message.role !== "user" ||
+    !Number.isInteger(index) ||
+    index < 0 ||
+    !attachment ||
+    typeof attachment !== "object" ||
+    !("storagePath" in attachment) ||
+    typeof attachment.storagePath !== "string" ||
+    !("mimeType" in attachment) ||
+    typeof attachment.mimeType !== "string"
+  ) {
+    res.status(404).json({ error: "Attachment not found.", requestId: req.id });
+    return;
+  }
+  const bytes = await downloadUserImage(
+    req.principal!.uid,
+    attachment.storagePath,
+    attachment.mimeType
+  );
+  res
+    .set("Content-Type", attachment.mimeType)
+    .set("Content-Disposition", "inline")
+    .set("Cache-Control", "private, no-store")
+    .set("X-Content-Type-Options", "nosniff")
+    .send(bytes);
 }

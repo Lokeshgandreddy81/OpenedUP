@@ -464,6 +464,11 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
     if (isStreaming) {
       hasStreamedRef.current = true;
       didAutoPreviewRef.current = false;
+      setSvgHtml("");
+      setPreviewSvgHtml("");
+      setRenderedChart("");
+      setRenderError(null);
+      setIsLargeDiagram(false);
       return;
     }
 
@@ -476,6 +481,10 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
     }
 
     const renderDiagram = async () => {
+      setSvgHtml("");
+      setPreviewSvgHtml("");
+      setRenderedChart("");
+      setIsLargeDiagram(false);
       setRenderError(null);
       try {
         const renderId = `mermaid_${uniqueId}_${Date.now()}`;
@@ -534,6 +543,7 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
           setRenderError(errMsg);
           setSvgHtml("");
           setPreviewSvgHtml("");
+          setRenderedChart(chart);
         }
       } finally {
         // Clean up any stray container divs Mermaid may have injected directly into document.body on error
@@ -585,7 +595,7 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
     uniqueId,
   ]);
 
-  if (isStreaming && !svgHtml) {
+  if (isStreaming || (chart.trim() && renderedChart !== chart)) {
     return (
       <div className="w-full my-3.5 p-2 text-center">
         <span className="text-[11.5px] font-medium text-neutral-500 animate-pulse">

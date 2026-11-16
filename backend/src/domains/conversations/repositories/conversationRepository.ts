@@ -152,18 +152,73 @@ export class ConversationRepository {
       [userId, conversationId, userId, conversationId, messageId]
     );
     if (result.changes > 0) {
-      await this.db.run(
-        `UPDATE conversations SET updated_at = ? WHERE user_id = ? AND id = ?`,
-        [Date.now(), userId, conversationId]
-      );
+      await this.db.run(`UPDATE conversations SET updated_at = ? WHERE user_id = ? AND id = ?`, [
+        Date.now(),
+        userId,
+        conversationId,
+      ]);
     }
     return result.changes > 0;
+  }
+
+  async updateMessageAttachments(
+    userId: string,
+    conversationId: string,
+    messageId: string,
+    attachments: Array<{
+      id?: string | undefined;
+      name: string;
+      size: number;
+      type?: string | undefined;
+      mimeType?: string | undefined;
+      storagePath?: string | undefined;
+    }>
+  ): Promise<boolean> {
+    return this.db.transaction(async (tx) => {
+      const row = await tx.get<{ metadata_json: string }>(
+        `SELECT metadata_json FROM chat_messages
+         WHERE user_id = ? AND conversation_id = ? AND id = ? AND role = 'user'`,
+        [userId, conversationId, messageId]
+      );
+      if (!row) return false;
+      const metadata = JSON.parse(row.metadata_json) as Record<string, unknown>;
+      metadata["attachments"] = attachments;
+      await tx.run(
+        `UPDATE chat_messages SET metadata_json = ?
+         WHERE user_id = ? AND conversation_id = ? AND id = ? AND role = 'user'`,
+        [JSON.stringify(metadata), userId, conversationId, messageId]
+      );
+      return true;
+    })();
+  }
+
+  async getReferencedUploadPaths(): Promise<Set<string>> {
+    const rows = await this.db.all<{ metadata_json: string }>(
+      `SELECT metadata_json FROM chat_messages WHERE role = 'user'`
+    );
+    const paths = new Set<string>();
+    for (const row of rows) {
+      const metadata = JSON.parse(row.metadata_json) as Record<string, unknown>;
+      const attachments = metadata["attachments"];
+      if (!Array.isArray(attachments)) continue;
+      for (const attachment of attachments) {
+        if (
+          attachment &&
+          typeof attachment === "object" &&
+          "storagePath" in attachment &&
+          typeof attachment.storagePath === "string"
+        ) {
+          paths.add(attachment.storagePath);
+        }
+      }
+    }
+    return paths;
   }
 
   async appendMessage(
     userId: string,
     conversationId: string,
-    message: Omit<StoredMessage, "id" | "createdAt"> & { id?: string }
+    message: Omit<StoredMessage, "id" | "createdAt"> & { id?: string | undefined }
   ): Promise<StoredMessage | null> {
     return this.db.transaction(async (tx) => {
       const conversation = await tx.get<{ id: string; title: string }>(

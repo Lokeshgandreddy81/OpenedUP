@@ -160,3 +160,47 @@ test("ConversationRepository: appending a retried client message returns the ori
   assert.deepEqual(persisted?.messages, [first]);
   assert.equal(persisted?.messages[0]?.content, "Keep this message exactly once.");
 });
+
+test("ConversationRepository: message attachment references survive reload and are retained by cleanup", async () => {
+  const repo = new ConversationRepository();
+  const userId = `attachment-user-${crypto.randomUUID()}`;
+  const conversation = await repo.create(userId, "Image history", "gemini-3.8-flash");
+  const message = await repo.appendMessage(userId, conversation.id, {
+    role: "user",
+    content: "What is in this picture?",
+    status: "complete",
+    metadata: { attachments: [{ name: "photo.png", size: 120, type: "image/png" }] },
+  });
+  assert.ok(message);
+
+  const updated = await repo.updateMessageAttachments(userId, conversation.id, message.id, [
+    {
+      id: "image-1",
+      name: "photo.png",
+      size: 120,
+      type: "image/png",
+      mimeType: "image/png",
+      storagePath: `${userId}/image/00000000-0000-4000-8000-000000000001.png`,
+    },
+  ]);
+  const reloaded = await repo.get(userId, conversation.id);
+  const storedAttachments = reloaded?.messages[0]?.metadata["attachments"];
+
+  assert.equal(updated, true);
+  assert.deepEqual(storedAttachments, [
+    {
+      id: "image-1",
+      name: "photo.png",
+      size: 120,
+      type: "image/png",
+      mimeType: "image/png",
+      storagePath: `${userId}/image/00000000-0000-4000-8000-000000000001.png`,
+    },
+  ]);
+  assert.equal(
+    (await repo.getReferencedUploadPaths()).has(
+      `${userId}/image/00000000-0000-4000-8000-000000000001.png`
+    ),
+    true
+  );
+});

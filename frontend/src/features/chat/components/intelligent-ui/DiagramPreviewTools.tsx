@@ -102,6 +102,9 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
   const [layoutError, setLayoutError] = useState("");
   const [whatIfSelection, setWhatIfSelection] = useState<WhatIfChange | null>(null);
   const [whatIfChange, setWhatIfChange] = useState<WhatIfChange | null>(null);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
   const currentMotionEdge = graph?.edges[motionIndex];
   const comparisonCandidates = useMemo(
     () => previewController?.availableDiagrams.flatMap((item) => {
@@ -134,7 +137,18 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
   );
 
   useEffect(() => {
-    if (!motionPlaying || mode !== "motion" || !graph?.edges.length) return;
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const updatePreference = () => {
+      setPrefersReducedMotion(preference.matches);
+      if (preference.matches) setMotionPlaying(false);
+    };
+    updatePreference();
+    preference.addEventListener("change", updatePreference);
+    return () => preference.removeEventListener("change", updatePreference);
+  }, []);
+
+  useEffect(() => {
+    if (!motionPlaying || mode !== "motion" || !graph?.edges.length || prefersReducedMotion) return;
     const timer = window.setTimeout(() => {
       if (motionIndex >= graph.edges.length - 1) {
         setMotionPlaying(false);
@@ -143,7 +157,7 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
       }
     }, 1250);
     return () => window.clearTimeout(timer);
-  }, [graph, mode, motionIndex, motionPlaying]);
+  }, [graph, mode, motionIndex, motionPlaying, prefersReducedMotion]);
 
   useEffect(() => {
     const root = contentRef.current;
@@ -412,7 +426,7 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
           style={{ width: `${zoom * 100}%` }}
           dangerouslySetInnerHTML={{ __html: preview.svg }}
         />
-        {graph && <DiagramMiniMap viewportRef={viewportRef} contentRef={contentRef} zoom={zoom} />}
+        {graph && <DiagramMiniMap viewportRef={viewportRef} contentRef={contentRef} zoom={zoom} diagramRevision={preview.svg} />}
       </div>
 
       {graph ? (
@@ -499,13 +513,14 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
                 <div className="flex items-center gap-2">
                   <button type="button" aria-label="Previous flow" disabled={motionIndex === 0} onClick={() => { setMotionPlaying(false); setMotionIndex((index) => Math.max(0, index - 1)); }} className="grid size-7 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-neutral-100 disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"><StepBack size={15} /></button>
                   <p className="min-w-0 flex-1"><span className="font-semibold text-neutral-900">Flow {motionIndex + 1} of {graph.edges.length}.</span> {getNodeLabel(currentMotionEdge.from)} <span className="text-neutral-400">{currentMotionEdge.label ? `— ${currentMotionEdge.label} →` : "→"}</span> {getNodeLabel(currentMotionEdge.to)}{!currentMotionEdge.label && <span className="ml-1 text-neutral-400">(no flow label)</span>}</p>
-                  <button type="button" aria-label={motionPlaying ? "Pause flow animation" : motionIndex >= graph.edges.length - 1 ? "Replay flow animation" : "Play flow animation"} onClick={() => {
+                  <button type="button" disabled={prefersReducedMotion} aria-describedby={prefersReducedMotion ? "diagram-motion-reduced-note" : undefined} title={prefersReducedMotion ? "Animation is disabled by your reduced-motion preference" : undefined} aria-label={motionPlaying ? "Pause flow animation" : motionIndex >= graph.edges.length - 1 ? "Replay flow animation" : "Play flow animation"} onClick={() => {
                     if (motionPlaying) setMotionPlaying(false);
                     else {
                       if (motionIndex >= graph.edges.length - 1) setMotionIndex(0);
                       setMotionPlaying(true);
                     }
-                  }} className="grid size-7 shrink-0 place-items-center rounded-full text-neutral-900 transition hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400">{motionPlaying ? <Pause size={15} /> : motionIndex >= graph.edges.length - 1 ? <RotateCcw size={15} /> : <Play size={15} />}</button>
+                  }} className="grid size-7 shrink-0 place-items-center rounded-full text-neutral-900 transition hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400">{motionPlaying ? <Pause size={15} /> : motionIndex >= graph.edges.length - 1 ? <RotateCcw size={15} /> : <Play size={15} />}</button>
+                  {prefersReducedMotion && <span id="diagram-motion-reduced-note" className="sr-only">Flow animation is disabled by your reduced-motion preference. Use the step controls.</span>}
                   <button type="button" aria-label="Next flow" disabled={motionIndex >= graph.edges.length - 1} onClick={() => { setMotionPlaying(false); setMotionIndex((index) => Math.min(graph.edges.length - 1, index + 1)); }} className="grid size-7 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-neutral-100 disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"><StepForward size={15} /></button>
                 </div>
               ) : <p>This flowchart has no connections to animate.</p>
@@ -527,7 +542,7 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
                       </select>
                     </label>
                   </div>
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <ComparisonColumn
                       title={preview.title}
                       nodes={comparison.shared.nodes}

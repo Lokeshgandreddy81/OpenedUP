@@ -10,6 +10,7 @@ export type ChatMessageAttachment = {
   base64Data?: string;
   mimeType?: string;
   previewUrl?: string;
+  storagePath?: string;
 };
 
 export interface ChatMessage {

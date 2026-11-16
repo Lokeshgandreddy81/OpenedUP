@@ -29,6 +29,7 @@ import {
 import { SKILLS } from "../application/skillRegistry.js";
 import { actionableProviderError, classifyProviderFailure } from "../providers/providerErrors.js";
 import { deleteUserUploads, downloadUserImage } from "../../../platform/storage/supabaseStorage.js";
+import { ConversationRepository } from "../../conversations/repositories/conversationRepository.js";
 import { AppError } from "../../../platform/errors/errors.js";
 import { getRequestIdentity } from "../../../platform/auth/identity.js";
 import { checkAdminAccess } from "../../../platform/auth/adminAuth.js";
@@ -64,14 +65,35 @@ async function resolveStoredChatImages(
   if (!storagePaths.length) return payload;
   if (!req.principal?.uid) throw new AppError("Sign in to process these image uploads.", 401);
   const userId = req.principal.uid;
+  const conversationId = payload.conversationId;
+  const conversation = conversationId
+    ? await new ConversationRepository().get(userId, conversationId)
+    : null;
+  const referencedPaths = new Set(
+    (conversation?.messages ?? []).flatMap((message) => {
+      const attachments = message.metadata["attachments"];
+      if (!Array.isArray(attachments)) return [];
+      return attachments.flatMap((attachment) =>
+        attachment &&
+        typeof attachment === "object" &&
+        "storagePath" in attachment &&
+        typeof attachment.storagePath === "string"
+          ? [attachment.storagePath]
+          : []
+      );
+    })
+  );
+  const isPersisted = storagePaths.every((path) => referencedPaths.has(path));
   let cleaned = false;
   const cleanup = () => {
     if (cleaned) return;
     cleaned = true;
     void deleteUserUploads(userId, storagePaths);
   };
-  res.once("finish", cleanup);
-  res.once("close", cleanup);
+  if (!isPersisted) {
+    res.once("finish", cleanup);
+    res.once("close", cleanup);
+  }
   return {
     ...payload,
     images: await Promise.all(

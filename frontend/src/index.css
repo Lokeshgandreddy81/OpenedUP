@@ -2125,6 +2125,13 @@ select:focus-visible,
   padding: clamp(1rem, 3vw, 3rem);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .chat-diagram-preview {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 @keyframes diagram-edge-reveal {
   from { opacity: 0; }
   to { opacity: 1; }

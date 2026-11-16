@@ -236,6 +236,7 @@ export async function storeProjectSnapshotResponse(userId: string, bytes: Buffer
 export async function cleanupAbandonedUploads(options?: {
   olderThanMs?: number;
   maxDeletes?: number;
+  preservedPaths?: ReadonlySet<string>;
 }): Promise<number> {
   const cutoff = Date.now() - (options?.olderThanMs ?? 24 * 60 * 60 * 1000);
   const maxDeletes = options?.maxDeletes ?? 1000;
@@ -263,7 +264,11 @@ export async function cleanupAbandonedUploads(options?: {
         for (const entry of entries) {
           const objectPath = prefix ? `${prefix}/${entry.name}` : entry.name;
           if (entry.id === null) directories.push(objectPath);
-          else if (entry.created_at && Date.parse(entry.created_at) < cutoff)
+          else if (
+            entry.created_at &&
+            Date.parse(entry.created_at) < cutoff &&
+            !options?.preservedPaths?.has(objectPath)
+          )
             stalePaths.push(objectPath);
         }
         if (entries.length < 100 || stalePaths.length >= remainingBudget) break;

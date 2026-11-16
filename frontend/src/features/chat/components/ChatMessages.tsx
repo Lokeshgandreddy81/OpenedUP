@@ -55,6 +55,12 @@ interface ChatMessagesProps {
   onContinueFromSelection?: (text: string, messageId: string) => void;
   onEditMessage?: (messageId: string, currentContent: string) => void;
   onRetryMessage?: (messageId: string, payload: NonNullable<ChatMessage["retryPayload"]>) => void;
+  onLoadAttachmentPreview?: (
+    messageId: string,
+    attachmentIndex: number,
+    storagePath: string,
+    mimeType: string
+  ) => Promise<string | undefined>;
   onSaveArtifact?: (message: ChatMessage) => Promise<void>;
   renderMessageSupplement?: (message: ChatMessage) => React.ReactNode;
 }
@@ -71,6 +77,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
   onContinueFromSelection,
   onEditMessage,
   onRetryMessage,
+  onLoadAttachmentPreview,
   onSaveArtifact,
   renderMessageSupplement,
 }) => {
@@ -271,7 +278,10 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
         aria-label="Chat messages"
         className="absolute inset-0 overflow-y-auto px-5 sm:px-8 lg:px-10 pt-10 pb-8 md:pt-14 select-text flex flex-col justify-start no-native-scrollbar no-scrollbar"
       >
-        <div ref={contentColumnRef} className="chat-content-column flex flex-1 flex-col gap-6 pb-10">
+        <div
+          ref={contentColumnRef}
+          className="chat-content-column flex flex-1 flex-col gap-6 pb-10"
+        >
           {messages.map((message) => {
             if (message.role === "user") {
               // Keep user prompts visually distinct while preserving a compact conversation rhythm.
@@ -356,47 +366,24 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                                     file.type?.startsWith("image/") ||
                                     /\.(png|jpe?g|webp|gif)$/i.test(file.name);
 
-                                  if (isImg && previewUrl) {
+                                  if (isImg && (previewUrl || file.storagePath)) {
                                     return (
-                                      <div
+                                      <ChatImageAttachmentPreview
                                         key={file.id ?? `${file.name}-${index}`}
-                                        role="button"
-                                        tabIndex={0}
-                                        onClick={() =>
+                                        file={file}
+                                        messageId={message.id}
+                                        attachmentIndex={index}
+                                        previewUrl={previewUrl}
+                                        onLoad={onLoadAttachmentPreview}
+                                        onOpen={(src) =>
                                           setActiveLightboxImage({
-                                            src: previewUrl,
+                                            src,
                                             alt: file.name,
                                             fileName: file.name,
                                             fileSize: formatFileSize(file.size),
                                           })
                                         }
-                                        onKeyDown={(e) => {
-                                          if (e.key === "Enter" || e.key === " ") {
-                                            e.preventDefault();
-                                            setActiveLightboxImage({
-                                              src: previewUrl,
-                                              alt: file.name,
-                                              fileName: file.name,
-                                              fileSize: formatFileSize(file.size),
-                                            });
-                                          }
-                                        }}
-                                        className="group/img relative rounded-xl overflow-hidden border-0 bg-neutral-200/60 shadow-xs cursor-zoom-in transition-all duration-150 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-                                        title={`Click to preview: ${file.name}`}
-                                        aria-label={`Preview attachment: ${file.name}`}
-                                      >
-                                        <img
-                                          src={previewUrl}
-                                          alt={file.name}
-                                          className="max-h-60 max-w-xs rounded-xl object-contain block transition-transform duration-200 group-hover/img:scale-[1.02]"
-                                        />
-                                        <div className="absolute inset-0 bg-black/20 opacity-0 group-hover/img:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
-                                          <span className="flex items-center gap-1.5 rounded-lg bg-neutral-900/80 px-2.5 py-1 text-xs font-medium text-white shadow-sm backdrop-blur-xs">
-                                            <ZoomIn size={13} />
-                                            Preview
-                                          </span>
-                                        </div>
-                                      </div>
+                                      />
                                     );
                                   }
                                   return (
@@ -797,4 +784,140 @@ function formatFileSize(bytes?: number) {
   if (bytes < 1_000) return `${bytes} B`;
   if (bytes < 1_000_000) return `${(bytes / 1_000).toFixed(1)} KB`;
   return `${(bytes / 1_000_000).toFixed(1)} MB`;
+}
+
+function ChatImageAttachmentPreview({
+  file,
+  messageId,
+  attachmentIndex,
+  previewUrl,
+  onLoad,
+  onOpen,
+}: {
+  file: NonNullable<ChatMessage["attachments"]>[number];
+  messageId: string;
+  attachmentIndex: number;
+  previewUrl?: string;
+  onLoad?: (
+    messageId: string,
+    attachmentIndex: number,
+    storagePath: string,
+    mimeType: string
+  ) => Promise<string | undefined>;
+  onOpen: (url: string) => void;
+}) {
+  const containerRef = React.useRef<HTMLDivElement>(null);
+  const [loadedUrl, setLoadedUrl] = useState(previewUrl);
+  const [isLoading, setIsLoading] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+
+  const requestPreview = React.useCallback(
+    async (isCurrent: () => boolean = () => true) => {
+      if (!file.storagePath || !file.mimeType || !onLoad) return;
+      setLoadFailed(false);
+      setIsLoading(true);
+      const url = await onLoad(messageId, attachmentIndex, file.storagePath, file.mimeType);
+      if (!isCurrent()) return;
+      if (url) setLoadedUrl(url);
+      else setLoadFailed(true);
+      setIsLoading(false);
+    },
+    [attachmentIndex, file.mimeType, file.storagePath, messageId, onLoad]
+  );
+
+  React.useEffect(() => {
+    setLoadedUrl(previewUrl);
+  }, [previewUrl]);
+
+  React.useEffect(() => {
+    if (loadedUrl || !file.storagePath || !file.mimeType || !onLoad) {
+      return;
+    }
+
+    const target = containerRef.current;
+    if (!target) return;
+    let cancelled = false;
+    const loadPreview = () => {
+      void requestPreview(() => !cancelled);
+    };
+    if (typeof IntersectionObserver === "undefined") {
+      loadPreview();
+      return () => {
+        cancelled = true;
+      };
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        observer.disconnect();
+        loadPreview();
+      },
+      { rootMargin: "240px" }
+    );
+    observer.observe(target);
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+    };
+  }, [file.storagePath, file.mimeType, loadedUrl, requestPreview]);
+
+  return (
+    <div
+      ref={containerRef}
+      role={loadedUrl ? "button" : undefined}
+      tabIndex={loadedUrl ? 0 : undefined}
+      onClick={loadedUrl ? () => onOpen(loadedUrl) : undefined}
+      onKeyDown={
+        loadedUrl
+          ? (event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onOpen(loadedUrl);
+              }
+            }
+          : undefined
+      }
+      aria-busy={!loadedUrl && isLoading}
+      aria-label={loadedUrl ? `Preview attachment: ${file.name}` : undefined}
+      title={loadedUrl ? `Click to preview: ${file.name}` : file.name}
+      className={`group/img relative min-h-20 min-w-28 overflow-hidden rounded-xl bg-neutral-100 ${loadedUrl ? "cursor-zoom-in shadow-xs transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400" : ""}`}
+    >
+      {loadedUrl ? (
+        <>
+          <img
+            src={loadedUrl}
+            alt={file.name}
+            loading="lazy"
+            className="block max-h-60 max-w-xs rounded-xl object-contain"
+          />
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/20 opacity-0 transition-opacity group-hover/img:opacity-100">
+            <span className="flex items-center gap-1.5 rounded-lg bg-neutral-900/80 px-2.5 py-1 text-xs font-medium text-white shadow-sm">
+              <ZoomIn size={13} />
+              Preview
+            </span>
+          </div>
+        </>
+      ) : (
+        <span className="flex min-h-20 items-center gap-2 px-3 text-[11px] text-neutral-500">
+          <ImageIcon size={14} aria-hidden="true" />
+          {isLoading ? (
+            <span className="max-w-28 truncate">Loading image…</span>
+          ) : loadFailed ? (
+            <>
+              <span className="max-w-28 truncate">Image unavailable</span>
+              <button
+                type="button"
+                onClick={() => void requestPreview()}
+                className="shrink-0 text-neutral-700 underline underline-offset-2 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+              >
+                Retry
+              </button>
+            </>
+          ) : (
+            <span className="max-w-28 truncate">{file.name}</span>
+          )}
+        </span>
+      )}
+    </div>
+  );
 }

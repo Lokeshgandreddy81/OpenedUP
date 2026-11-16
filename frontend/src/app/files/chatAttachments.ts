@@ -8,6 +8,7 @@ export interface ChatAttachmentFile {
   base64Data?: string;
   mimeType?: string;
   previewUrl?: string;
+  storagePath?: string;
 }
 
 export function revokeChatAttachmentPreviewUrls(
@@ -91,7 +92,12 @@ export async function readChatAttachments(
   const errors: string[] = [];
 
   for (const [index, file] of files.entries()) {
-    onProgress?.({ current: index + 1, total: files.length, fileName: file.name, phase: "reading" });
+    onProgress?.({
+      current: index + 1,
+      total: files.length,
+      fileName: file.name,
+      phase: "reading",
+    });
     if (existing.length + attachments.length >= 20) {
       errors.push(`${file.name}: you can attach up to 20 files per message.`);
       continue;
@@ -235,8 +241,10 @@ export function chatImageAttachments(files: ChatAttachmentFile[] = []) {
   return files
     .filter((file) => Boolean(file.base64Data))
     .slice(0, 10)
-    .map(({ name, mimeType, type, base64Data }) => ({
+    .map(({ id, name, size, mimeType, type, base64Data }) => ({
+      id,
       name,
+      size,
       mimeType: normalizeMimeType(mimeType || type || "image/jpeg"),
       base64Data: (base64Data || "").replace(/^data:[^;]+;base64,/, ""),
     }));

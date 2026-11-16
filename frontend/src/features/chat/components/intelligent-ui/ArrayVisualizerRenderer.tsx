@@ -137,12 +137,27 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
 
   const [currentStepIndex, setCurrentStepIndex] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(
+    () =>
+      typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+
+  useEffect(() => {
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const updatePreference = () => {
+      setPrefersReducedMotion(preference.matches);
+      if (preference.matches) setIsPlaying(false);
+    };
+    updatePreference();
+    preference.addEventListener("change", updatePreference);
+    return () => preference.removeEventListener("change", updatePreference);
+  }, []);
 
   const safeStepIndex = Math.min(currentStepIndex, Math.max(0, effectiveSteps.length - 1));
 
   useEffect(() => {
     let timer: number | undefined;
-    if (isPlaying) {
+    if (isPlaying && !prefersReducedMotion) {
       timer = window.setInterval(() => {
         setCurrentStepIndex((prev) => {
           if (prev >= effectiveSteps.length - 1) {
@@ -156,7 +171,7 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
     return () => {
       if (timer) clearInterval(timer);
     };
-  }, [isPlaying, effectiveSteps.length]);
+  }, [isPlaying, prefersReducedMotion, effectiveSteps.length]);
 
   const currentStep: ArraySearchStep | undefined = effectiveSteps[safeStepIndex];
 
@@ -206,7 +221,10 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
         </h3>
         {target !== undefined && (
           <span className="text-xs font-medium text-neutral-600">
-            Target: <span className="font-mono font-semibold text-neutral-900 tabular-nums">{String(target)}</span>
+            Target:{" "}
+            <span className="font-mono font-semibold text-neutral-900 tabular-nums">
+              {String(target)}
+            </span>
           </span>
         )}
       </header>
@@ -224,9 +242,16 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
           </button>
           <button
             type="button"
+            disabled={prefersReducedMotion}
+            aria-describedby={prefersReducedMotion ? "array-motion-reduced-note" : undefined}
+            title={
+              prefersReducedMotion
+                ? "Auto-play is disabled by your reduced-motion preference"
+                : undefined
+            }
             onClick={() => setIsPlaying(!isPlaying)}
             aria-label={isPlaying ? "Pause" : "Play"}
-            className="flex items-center gap-1.5 rounded-full bg-neutral-900 hover:bg-black text-white px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer border-0 shadow-2xs active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+            className="flex items-center gap-1.5 rounded-full bg-neutral-900 hover:bg-black text-white px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer border-0 shadow-2xs active:scale-95 disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
           >
             {isPlaying ? <Pause size={12} /> : <Play size={12} />}
             <span>{isPlaying ? "pause" : "auto-play"}</span>
@@ -250,6 +275,12 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
             <RotateCcw size={13} />
           </button>
         </div>
+        {prefersReducedMotion && (
+          <span id="array-motion-reduced-note" className="sr-only">
+            Auto-play is disabled by your reduced-motion preference. Use the step controls to move
+            through the search.
+          </span>
+        )}
 
         <div className="flex items-center gap-2.5">
           <span className="text-xs font-medium text-neutral-500">
@@ -279,7 +310,9 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
             const isMid = idx === mid;
             const isTargetMatch =
               (idx === mid && String(val) === String(target) && isMatchFound) ||
-              (Boolean(effectiveResult?.found) && effectiveResult?.index === idx && isSearchComplete);
+              (Boolean(effectiveResult?.found) &&
+                effectiveResult?.index === idx &&
+                isSearchComplete);
             const isInActiveRange = idx >= low && idx <= high;
 
             const pointerLabel = isTargetMatch
@@ -304,7 +337,10 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
                 {/* Pointer Badges matching clean Codex design */}
                 <div className="h-5 flex items-center justify-center gap-1 select-none mb-1">
                   {isLow && (
-                    <span className="text-[10px] font-mono font-bold text-neutral-900" title="Low pointer">
+                    <span
+                      className="text-[10px] font-mono font-bold text-neutral-900"
+                      title="Low pointer"
+                    >
                       L
                     </span>
                   )}
@@ -317,7 +353,10 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
                     </span>
                   )}
                   {isHigh && (
-                    <span className="text-[10px] font-mono font-bold text-neutral-900" title="High pointer">
+                    <span
+                      className="text-[10px] font-mono font-bold text-neutral-900"
+                      title="High pointer"
+                    >
                       H
                     </span>
                   )}

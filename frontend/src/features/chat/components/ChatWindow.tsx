@@ -215,6 +215,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const [composerDraftNonce, setComposerDraftNonce] = useState(0);
   const chatDialogRef = useRef<HTMLDivElement | null>(null);
   const focusReturnRef = useRef<HTMLElement | null>(null);
+  const attachmentPreviewUrlsRef = useRef(new Set<string>());
+  const attachmentPreviewRequestsRef = useRef(new Map<string, Promise<string | undefined>>());
+  const attachmentPreviewCacheRef = useRef(new Map<string, string>());
 
   useLayoutEffect(() => {
     if (!isOpen) return;
@@ -247,7 +250,15 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         dialog.querySelectorAll<HTMLElement>(
           'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
         )
-      ).filter((element) => element.getAttribute("aria-hidden") !== "true" && element.offsetParent !== null);
+      ).filter((element) => {
+        const style = window.getComputedStyle(element);
+        return (
+          element.getAttribute("aria-hidden") !== "true" &&
+          element.getClientRects().length > 0 &&
+          style.visibility !== "hidden" &&
+          style.display !== "none"
+        );
+      });
       if (focusable.length === 0) {
         event.preventDefault();
         dialog.focus();
@@ -255,10 +266,16 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       }
       const first = focusable[0]!;
       const last = focusable[focusable.length - 1]!;
-      if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+      if (
+        event.shiftKey &&
+        (document.activeElement === first || !dialog.contains(document.activeElement))
+      ) {
         event.preventDefault();
         last.focus();
-      } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+      } else if (
+        !event.shiftKey &&
+        (document.activeElement === last || !dialog.contains(document.activeElement))
+      ) {
         event.preventDefault();
         first.focus();
       }
@@ -266,6 +283,14 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     document.addEventListener("keydown", containFocus, true);
     return () => document.removeEventListener("keydown", containFocus, true);
   }, [isOpen]);
+
+  useEffect(
+    () => () => {
+      for (const url of attachmentPreviewUrlsRef.current) URL.revokeObjectURL(url);
+      attachmentPreviewUrlsRef.current.clear();
+    },
+    []
+  );
 
   const userGreetingName = useMemo(() => {
     const raw = user?.displayName?.trim() || user?.email?.split("@")[0] || "";
@@ -385,6 +410,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
   const [isThinking, setIsThinking] = useState(false);
   const [activeConversationId, setActiveConversationId] = useState<string>("");
+  const activeConversationIdRef = useRef(activeConversationId);
+  activeConversationIdRef.current = activeConversationId;
   const [isTemporaryChat, setIsTemporaryChat] = useState(false);
   const composerDraftScopeId = `${isTemporaryChat ? "temporary" : "saved"}:${activeConversationId || "new"}`;
   const [diagramPreview, setDiagramPreview] = useState<DiagramPreview | null>(null);
@@ -646,6 +673,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       });
     return () => {
       cancelled = true;
+      for (const url of attachmentPreviewUrlsRef.current) URL.revokeObjectURL(url);
+      attachmentPreviewUrlsRef.current.clear();
+      attachmentPreviewRequestsRef.current.clear();
+      attachmentPreviewCacheRef.current.clear();
     };
   }, [activeConversationId, user?.uid]);
 
@@ -707,19 +738,21 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 }>;
               };
             };
+            const messages = detail.conversation.messages.map((message) => {
+              const attachments = message.metadata["attachments"];
+              return {
+                ...message.metadata,
+                id: message.id,
+                role: message.role,
+                content: message.content,
+                timestamp: new Date(message.createdAt).toISOString(),
+                ...(attachments ? { attachments } : {}),
+              } as ChatMessage;
+            });
             return {
               ...summary,
               lastUpdated: new Date(summary.updatedAt).toISOString(),
-              messages: detail.conversation.messages.map(
-                (message) =>
-                  ({
-                    ...message.metadata,
-                    id: message.id,
-                    role: message.role,
-                    content: message.content,
-                    timestamp: new Date(message.createdAt).toISOString(),
-                  }) as ChatMessage
-              ),
+              messages,
             };
           })
         );
@@ -740,6 +773,59 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const activeConversation = useMemo(() => {
     return visibleConversations.find((c) => c.id === activeConversationId) || null;
   }, [visibleConversations, activeConversationId]);
+
+  const loadAttachmentPreview = useCallback(
+    (messageId: string, attachmentIndex: number, storagePath: string, mimeType: string) => {
+      const conversationId = activeConversationId;
+      const userId = user?.uid;
+      if (!userId || !conversationId || isTemporaryChat || conversationId.startsWith("chat-")) {
+        return Promise.resolve(undefined);
+      }
+      const requestKey = `${conversationId}:${messageId}:${attachmentIndex}:${storagePath}`;
+      const cached = attachmentPreviewCacheRef.current.get(requestKey);
+      if (cached) return Promise.resolve(cached);
+      const existing = attachmentPreviewRequestsRef.current.get(requestKey);
+      if (existing) return existing;
+
+      let request!: Promise<string | undefined>;
+      request = (async () => {
+        try {
+          const response = await authenticatedChatFetch(
+            `/api/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/attachments/${attachmentIndex}`,
+            {},
+            userId
+          );
+          if (
+            !response.ok ||
+            activeConversationIdRef.current !== conversationId ||
+            currentUserIdRef.current !== userId
+          ) {
+            return undefined;
+          }
+          const blob = await response.blob();
+          if (
+            activeConversationIdRef.current !== conversationId ||
+            currentUserIdRef.current !== userId
+          ) {
+            return undefined;
+          }
+          const previewUrl = URL.createObjectURL(blob);
+          attachmentPreviewUrlsRef.current.add(previewUrl);
+          attachmentPreviewCacheRef.current.set(requestKey, previewUrl);
+          return previewUrl;
+        } catch {
+          return undefined;
+        } finally {
+          if (attachmentPreviewRequestsRef.current.get(requestKey) === request) {
+            attachmentPreviewRequestsRef.current.delete(requestKey);
+          }
+        }
+      })();
+      attachmentPreviewRequestsRef.current.set(requestKey, request);
+      return request;
+    },
+    [activeConversationId, isTemporaryChat, user?.uid]
+  );
 
   // Keyboard navigation: Escape key closes layered elements cleanly
   useEffect(() => {
@@ -931,6 +1017,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       let streamedAssistantMessage: ChatMessage | null = null;
       let targetId = activeConversationId;
       let userMessageSavePromise: Promise<void> | null = null;
+      let userMessageWasSaved = false;
       let flushPendingStreamText = () => {};
       let cancelPendingStreamText = () => {};
 
@@ -1098,11 +1185,15 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             ...(userMessage.attachments?.length
               ? {
                   metadata: {
-                    attachments: userMessage.attachments.map(({ name, size, type }) => ({
-                      name,
-                      size,
-                      type,
-                    })),
+                    attachments: userMessage.attachments.map(
+                      ({ id, name, size, type, mimeType }) => ({
+                        id,
+                        name,
+                        size,
+                        type,
+                        mimeType,
+                      })
+                    ),
                   },
                 }
               : {}),
@@ -1177,6 +1268,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             }
 
             if (res && res.ok && !stoppedForIdentityChange()) {
+              userMessageWasSaved = true;
               try {
                 const savedData = (await res.json()) as {
                   message?: { id?: string };
@@ -1211,7 +1303,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           const pendingUserMessageSave = {
             conversationId: currentTargetId,
             persistedId: userMessageSavePromise.then(() =>
-              userMessage.id === currentClientId ? null : userMessage.id
+              userMessageWasSaved ? userMessage.id : null
             ),
           };
           pendingUserMessageSavesRef.current.set(currentClientId, pendingUserMessageSave);
@@ -1247,7 +1339,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               progress ? { ...progress, completed: uploadedImageCount } : progress
             );
             return {
+              id: image.id,
               name: image.name,
+              size: image.size,
               mimeType: image.mimeType,
               storagePath,
             };
@@ -1255,6 +1349,73 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         );
         if (controller.signal.aborted) throw new DOMException("Upload cancelled", "AbortError");
         if (currentUserIdRef.current !== ownerUserId) return;
+        if (
+          imageAttachments.length > 0 &&
+          user &&
+          !isTemporaryChat &&
+          targetId &&
+          !targetId.startsWith("chat-") &&
+          userMessageSavePromise
+        ) {
+          await userMessageSavePromise;
+          if (userMessageWasSaved) {
+            const durableAttachments = attachments.map((attachment) => {
+              const uploadedImage = imageAttachments.find((image) => image.id === attachment.id);
+              return {
+                id: attachment.id,
+                name: attachment.name,
+                size: attachment.size,
+                ...(attachment.type ? { type: attachment.type } : {}),
+                ...(uploadedImage
+                  ? {
+                      mimeType: uploadedImage.mimeType,
+                      storagePath: uploadedImage.storagePath,
+                    }
+                  : attachment.mimeType
+                    ? { mimeType: attachment.mimeType }
+                    : {}),
+              };
+            });
+            const attachmentResponse = await authenticatedChatFetch(
+              `/api/conversations/${encodeURIComponent(targetId)}/messages/${encodeURIComponent(userMessage.id)}/attachments`,
+              {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ attachments: durableAttachments }),
+                signal: controller.signal,
+              },
+              user.uid
+            );
+            if (!attachmentResponse.ok) {
+              setSaveMessageWarning(
+                "Your images were sent, but couldn’t be saved to this message’s history."
+              );
+            } else {
+              setConversations((previous) =>
+                previous.map((conversation) =>
+                  conversation.id === targetId
+                    ? {
+                        ...conversation,
+                        messages: conversation.messages.map((message) =>
+                          message.id === userMessage.id
+                            ? {
+                                ...message,
+                                attachments: durableAttachments.map((attachment) => ({
+                                  ...attachment,
+                                  previewUrl: userMessage.attachments?.find(
+                                    (existing) => existing.id === attachment.id
+                                  )?.previewUrl,
+                                })),
+                              }
+                            : message
+                        ),
+                      }
+                    : conversation
+                )
+              );
+            }
+          }
+        }
         const body = JSON.stringify({
           ...(targetId ? { conversationId: targetId } : {}),
           messages: [...priorMessages, userMessage].map((message) => ({
@@ -2058,6 +2219,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       thinkingElapsedSeconds={thinkingElapsedSeconds}
                       thinkingProgress={thinkingProgress}
                       imageUploadProgress={imageUploadProgress}
+                      onLoadAttachmentPreview={loadAttachmentPreview}
                       onContinueFromSelection={(selection) => {
                         setComposerDraftPrompt(
                           "Continue from this passage:\n\n“" + selection + "”\n\n"
@@ -2114,8 +2276,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                           ) {
                             persistedUserMessageId = (await pendingSave.persistedId) ?? undefined;
                           } else {
-                            // An optimistic client ID is never a database message ID.
-                            // If its save did not complete, retry by appending a fresh turn.
+                            // Without a completed save request, this optimistic ID has no server row.
                             persistedUserMessageId = undefined;
                           }
                         }
