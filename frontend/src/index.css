@@ -1304,6 +1304,12 @@ select:focus-visible,
   max-width: 100%;
   vertical-align: middle;
 }
+.assistant-math-streaming-inline {
+  display: inline;
+  color: #312e81;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  overflow-wrap: anywhere;
+}
 .assistant-math-display {
   display: block;
   max-width: 100%;
@@ -1339,6 +1345,8 @@ select:focus-visible,
 .assistant-markdown h2,
 .assistant-markdown h3,
 .assistant-markdown h4,
+.assistant-markdown h5,
+.assistant-markdown h6,
 .assistant-markdown ul,
 .assistant-markdown ol,
 .assistant-markdown blockquote {
@@ -1347,7 +1355,9 @@ select:focus-visible,
 .assistant-markdown h1,
 .assistant-markdown h2,
 .assistant-markdown h3,
-.assistant-markdown h4 {
+.assistant-markdown h4,
+.assistant-markdown h5,
+.assistant-markdown h6 {
   font-family: var(--font-serif);
   color: #171717;
   font-weight: 500;
@@ -1376,6 +1386,12 @@ select:focus-visible,
   font-size: 16px;
   line-height: 1.38;
   margin: 1.1rem 0 0.45rem;
+}
+.assistant-markdown h5,
+.assistant-markdown h6 {
+  font-size: 15px;
+  line-height: 1.42;
+  margin: 0.95rem 0 0.4rem;
 }
 .assistant-markdown ul,
 .assistant-markdown ol {
@@ -2056,6 +2072,11 @@ select:focus-visible,
     font-size: 15.5px;
   }
 
+  .assistant-markdown h5,
+  .assistant-markdown h6 {
+    font-size: 14.5px;
+  }
+
   .assistant-answer-navigation nav {
     grid-template-columns: 1fr;
   }
@@ -2140,6 +2161,20 @@ select:focus-visible,
 @keyframes diagram-node-reveal {
   from { opacity: 0; }
   to { opacity: 1; }
+}
+
+.chat-diagram-rendering {
+  animation: chat-diagram-rendering-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes chat-diagram-rendering-pulse {
+  50% { opacity: 0.55; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-diagram-rendering {
+    animation: none;
+  }
 }
 
 .diagram-render-reveal g.edgePath {

@@ -1041,13 +1041,23 @@ export const ChartVisualRenderer: React.FC<ChartVisualRendererProps> = ({ data }
         {chartType === "pie" || chartType === "doughnut" ? (
           <PolarChart data={data} doughnut={chartType === "doughnut"} />
         ) : chartType === "radar" ? (
-          <div className="overflow-x-auto">
+          <div
+            className="overflow-x-auto"
+            role="region"
+            aria-label={`Scrollable radar chart: ${data.title || "Chart"}`}
+            tabIndex={0}
+          >
             <div className="@max-sm:min-w-[420px]">
               <RadarChart data={data} />
             </div>
           </div>
         ) : (
-          <div className={needsCategoryScroll ? "overflow-x-auto" : "w-full min-w-0"}>
+          <div
+            className={needsCategoryScroll ? "overflow-x-auto" : "w-full min-w-0"}
+            role={needsCategoryScroll ? "region" : undefined}
+            aria-label={needsCategoryScroll ? `Scrollable chart: ${data.title || "Chart"}` : undefined}
+            tabIndex={needsCategoryScroll ? 0 : undefined}
+          >
             <div
               className={needsCategoryScroll ? "min-w-[560px]" : "w-full min-w-0"}
               style={needsCategoryScroll ? { minWidth: `${chartMinWidth}px` } : undefined}
@@ -1065,14 +1075,14 @@ export const ChartVisualRenderer: React.FC<ChartVisualRendererProps> = ({ data }
           <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 px-1">
             {data.series.map((entry, index) => (
               <span
-                key={entry.label}
-                className="inline-flex items-center gap-2 text-xs font-medium text-neutral-600"
+                key={`${entry.label}-${index}`}
+                className="inline-flex min-w-0 max-w-full items-start gap-2 text-xs font-medium text-neutral-600"
               >
                 <span
                   className={`h-2.5 w-2.5 ${chartType === "bar" ? "rounded-xs" : "rounded-full"}`}
                   style={{ backgroundColor: colorFor(entry.color, index) }}
                 />
-                {entry.label}
+                <span className="min-w-0 break-words">{entry.label}</span>
               </span>
             ))}
           </div>

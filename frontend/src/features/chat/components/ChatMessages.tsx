@@ -356,15 +356,16 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                             {message.attachments && message.attachments.length > 0 && (
                               <div className="mb-2.5 flex flex-wrap gap-2.5">
                                 {message.attachments.map((file, index) => {
+                                  const mimeType =
+                                    file.mimeType || file.type || "application/octet-stream";
                                   const previewUrl =
                                     file.previewUrl ||
                                     (file.base64Data
-                                      ? `data:${file.mimeType || file.type || "image/jpeg"};base64,${file.base64Data}`
+                                      ? `data:${mimeType};base64,${file.base64Data}`
                                       : undefined);
                                   const isImg =
-                                    Boolean(previewUrl) ||
-                                    file.type?.startsWith("image/") ||
-                                    /\.(png|jpe?g|webp|gif)$/i.test(file.name);
+                                    mimeType.startsWith("image/") ||
+                                    /\.(png|jpe?g|webp|gif|avif|heic)$/i.test(file.name);
 
                                   if (isImg && (previewUrl || file.storagePath)) {
                                     return (
@@ -387,29 +388,16 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                                     );
                                   }
                                   return (
-                                    <span
+                                    <ChatFileAttachment
                                       key={file.id ?? `${file.name}-${index}`}
-                                      className="inline-flex max-w-full items-center gap-2 rounded-xl border-0 bg-neutral-200/70 px-3 py-1.5 text-[12px] font-medium leading-4 text-neutral-800 shadow-xs"
-                                      title={`${file.name} · ${formatFileSize(file.size)}`}
-                                    >
-                                      {isImg ? (
-                                        <ImageIcon
-                                          size={14}
-                                          className="shrink-0 text-neutral-500"
-                                          aria-hidden="true"
-                                        />
-                                      ) : (
-                                        <FileText
-                                          size={14}
-                                          className="shrink-0 text-neutral-500"
-                                          aria-hidden="true"
-                                        />
-                                      )}
-                                      <span className="max-w-56 truncate">{file.name}</span>
-                                      <span className="shrink-0 text-[11px] font-normal text-neutral-400">
-                                        {formatFileSize(file.size)}
-                                      </span>
-                                    </span>
+                                      file={file}
+                                      mimeType={mimeType}
+                                      previewUrl={previewUrl}
+                                      messageId={message.id}
+                                      attachmentIndex={index}
+                                      onLoad={onLoadAttachmentPreview}
+                                      isImage={isImg}
+                                    />
                                   );
                                 })}
                               </div>
@@ -784,6 +772,92 @@ function formatFileSize(bytes?: number) {
   if (bytes < 1_000) return `${bytes} B`;
   if (bytes < 1_000_000) return `${(bytes / 1_000).toFixed(1)} KB`;
   return `${(bytes / 1_000_000).toFixed(1)} MB`;
+}
+
+function ChatFileAttachment({
+  file,
+  mimeType,
+  previewUrl,
+  messageId,
+  attachmentIndex,
+  onLoad,
+  isImage,
+}: {
+  file: NonNullable<ChatMessage["attachments"]>[number];
+  mimeType: string;
+  previewUrl?: string;
+  messageId: string;
+  attachmentIndex: number;
+  onLoad?: ChatMessagesProps["onLoadAttachmentPreview"];
+  isImage: boolean;
+}) {
+  const [loadedUrl, setLoadedUrl] = useState<string | undefined>(previewUrl);
+  const [isLoading, setIsLoading] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const isPdf = mimeType === "application/pdf" || /\.pdf$/i.test(file.name);
+  const fileKind = isPdf
+    ? "PDF"
+    : isImage
+      ? "Image"
+      : mimeType.includes("spreadsheet") || /\.(csv|xlsx?)$/i.test(file.name)
+        ? "Spreadsheet"
+        : mimeType.includes("presentation") || /\.(pptx?)$/i.test(file.name)
+          ? "Presentation"
+          : mimeType.includes("word") || /\.(docx?)$/i.test(file.name)
+            ? "Document"
+            : "File";
+
+  const prepareFile = async () => {
+    if (!file.storagePath || !onLoad || isLoading) return;
+    setIsLoading(true);
+    setLoadFailed(false);
+    try {
+      const url = await onLoad(messageId, attachmentIndex, file.storagePath, mimeType);
+      if (url) setLoadedUrl(url);
+      else setLoadFailed(true);
+    } catch {
+      setLoadFailed(true);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const action = loadedUrl ? (
+    <a
+      href={loadedUrl}
+      target={isPdf ? "_blank" : undefined}
+      rel={isPdf ? "noopener noreferrer" : undefined}
+      download={isPdf ? undefined : file.name}
+      aria-label={`${isPdf ? "Open" : "Download"} ${file.name}`}
+      className="shrink-0 text-neutral-700 underline underline-offset-2 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+    >
+      {isPdf ? "Open PDF" : "Download"}
+    </a>
+  ) : file.storagePath && onLoad ? (
+    <button
+      type="button"
+      onClick={() => void prepareFile()}
+      disabled={isLoading}
+      className="shrink-0 text-neutral-700 underline underline-offset-2 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:opacity-60"
+    >
+      {isLoading ? "Preparing…" : loadFailed ? "Retry" : isPdf ? "Load PDF" : "Prepare"}
+    </button>
+  ) : null;
+
+  return (
+    <span
+      className="inline-flex max-w-full items-center gap-2 rounded-xl border-0 bg-neutral-200/70 px-3 py-1.5 text-[12px] font-medium leading-4 text-neutral-800 shadow-xs"
+      title={`${file.name} · ${fileKind} · ${formatFileSize(file.size)}`}
+    >
+      <FileText size={14} className="shrink-0 text-neutral-500" aria-hidden="true" />
+      <span className="max-w-56 truncate">{file.name}</span>
+      <span className="shrink-0 text-[10px] font-medium text-neutral-500">{fileKind}</span>
+      <span className="shrink-0 text-[11px] font-normal text-neutral-400">
+        {formatFileSize(file.size)}
+      </span>
+      {action}
+    </span>
+  );
 }
 
 function ChatImageAttachmentPreview({

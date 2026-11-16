@@ -6,6 +6,7 @@ import Prism from "prismjs";
 import "../../../app/rendering/registerPrismLanguages";
 import { MermaidRenderer, IntelligentUiDispatcher } from "./intelligent-ui";
 import { parseMixedMarkdownList, type MarkdownListItem } from "./markdownList";
+import { splitUnclosedInlineMath } from "./inlineMath";
 
 interface AssistantResponseProps {
   content: string;
@@ -1193,7 +1194,22 @@ function parseTableAlignments(separator: string): Array<"left" | "center" | "rig
     });
 }
 
-function renderMarkdownSpan(span: string): React.ReactNode {
+function renderMarkdownSpan(span: string, isStreaming = false): React.ReactNode {
+  if (isStreaming) {
+    const partialMath = splitUnclosedInlineMath(span);
+    if (partialMath) {
+      return (
+        <>
+          {renderMarkdownSpan(partialMath.prefix)}
+          <span className="assistant-math-streaming-inline">
+            {partialMath.expression || " "}
+            <span className="assistant-streaming-caret" aria-hidden="true" />
+          </span>
+        </>
+      );
+    }
+  }
+
   const tokens = span.split(
     /(`[^`]+`|\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\((?!\s)[\s\S]+?\\\)|\$(?!\s)[^$\n]+?\$|\*\*(?!\s)[^*\n]+?(?<!\s)\*\*|\*(?!\s)[^*\n]+?(?<!\s)\*|~~[^~]+~~|\[[^\]]+\]\([^)]+\)|https?:\/\/[^\s<>()]+|www\.[^\s<>()]+)/g
   );
@@ -1291,7 +1307,7 @@ function InlineMarkdown({
       {lines.map((line, index) => (
         <React.Fragment key={index}>
           {index > 0 && <br />}
-          {renderMarkdownSpan(line)}
+          {renderMarkdownSpan(line, streamingCaret)}
         </React.Fragment>
       ))}
       {streamingCaret && <span className="assistant-streaming-caret" aria-hidden="true" />}

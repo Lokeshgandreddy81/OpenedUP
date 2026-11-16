@@ -561,7 +561,7 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
   if (isStreaming || (chart.trim() && renderedChart !== chart)) {
     return (
       <div className="w-full my-3.5 p-2 text-center">
-        <span className="text-[11.5px] font-medium text-neutral-500 animate-pulse">
+        <span className="chat-diagram-rendering text-[11.5px] font-medium text-neutral-500">
           Rendering diagram...
         </span>
       </div>
