@@ -1274,10 +1274,11 @@ select:focus-visible,
   margin-left: auto;
 }
 .assistant-markdown p {
-  max-width: 100%;
-  margin: 0 0 1rem;
+  max-width: 72ch;
+  margin: 0 0 1.1rem;
   white-space: normal;
   color: #202124;
+  line-height: 1.72;
 }
 .assistant-math-inline {
   display: inline-block;
@@ -1371,8 +1372,8 @@ select:focus-visible,
 .assistant-markdown li {
   max-width: 100%;
   padding-left: 0.25rem;
-  margin: 0.35rem 0;
-  line-height: 1.65;
+  margin: 0.4rem 0;
+  line-height: 1.7;
 }
 .assistant-step-detail {
   margin-top: 0.28rem;

@@ -1834,10 +1834,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 <div className="new-chat-ambient absolute left-[44%] sm:left-[42%] top-[46%] h-[32rem] w-[min(94vw,76rem)] -translate-x-1/2 -translate-y-1/2 rounded-full" />
                 <div className="new-chat-ambient-accent absolute left-[38%] sm:left-[36%] top-[50%] h-[22rem] w-[min(68vw,52rem)] -translate-x-1/2 -translate-y-1/2 rounded-full" />
               </div>
-              <div className="relative z-10 flex w-full max-w-[1120px] flex-col items-center">
+              <div className="relative z-10 flex w-full max-w-[960px] -translate-y-6 flex-col items-center px-4 sm:px-6">
                 {/* Hero Heading */}
                 {isTemporaryChat ? (
-                  <div className="mb-8 text-center animate-landing-hero">
+                  <div className="mb-6 text-center animate-landing-hero">
                     <div className="w-12 h-12 rounded-full bg-neutral-900 text-white flex items-center justify-center mx-auto mb-4 shadow-xs">
                       <GhostIcon size={22} className="text-white" />
                     </div>
@@ -1850,8 +1850,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     </p>
                   </div>
                 ) : (
-                  <div className="mb-8 text-center animate-landing-hero">
-                    <h2 className="font-serif text-[34px] md:text-[42px] font-normal tracking-[-0.035em] text-neutral-950 leading-[1.12]">
+                  <div className="mb-6 text-center animate-landing-hero">
+                    <h2 className="font-serif text-[32px] sm:text-[36px] lg:text-[40px] font-normal tracking-[-0.035em] text-neutral-950 leading-[1.12]">
                       {userGreetingName
                         ? `${greetingTimeText}, ${userGreetingName}.`
                         : "What can I help with?"}

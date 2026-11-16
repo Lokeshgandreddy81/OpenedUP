@@ -78,6 +78,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
   let index = 0;
   while (index < lines.length) {
     const line = lines[index] ?? "";
+    const isOpenStreamingLine = isStreaming && index === lines.length - 1;
     if (!line.trim()) {
       index += 1;
       continue;
@@ -146,7 +147,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
       continue;
     }
 
-    if (isTableStart(lines, index)) {
+    if (!isOpenStreamingLine && isTableStart(lines, index)) {
       const tableRows = [parseTableRow(line)];
       const alignments = parseTableAlignments(lines[index + 1] ?? "");
       index += 2;
@@ -232,7 +233,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
     }
 
     const heading = /^(#{1,6})\s+(.+)$/.exec(line);
-    if (heading) {
+    if (heading && !isOpenStreamingLine) {
       precedingParagraph = "";
       const Tag = heading[1]?.length === 1 ? "h2" : heading[1]?.length === 2 ? "h3" : "h4";
       const sectionId = sectionIds.get(index);
@@ -254,7 +255,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
       continue;
     }
 
-    if (/^\s*([-*_])(?:\s*\1){2,}\s*$/.test(line)) {
+    if (!isOpenStreamingLine && /^\s*([-*_])(?:\s*\1){2,}\s*$/.test(line)) {
       precedingParagraph = "";
       const hrNode = <hr key={`rule-${index}`} />;
       allBlocks.push(hrNode);
@@ -262,7 +263,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
       continue;
     }
 
-    if (/^\s*[-*+]\s+/.test(line)) {
+    if (!isOpenStreamingLine && /^\s*[-*+]\s+/.test(line)) {
       precedingParagraph = "";
       const items: string[] = [];
       while (index < lines.length && /^\s*[-*+]\s+/.test(lines[index] ?? "")) {
@@ -282,7 +283,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
       continue;
     }
 
-    if (/^\s*\d+[.)]\s+/.test(line)) {
+    if (!isOpenStreamingLine && /^\s*\d+[.)]\s+/.test(line)) {
       precedingParagraph = "";
       const items: { text: string; detail?: string; ordinal: number }[] = [];
       while (index < lines.length) {
@@ -328,7 +329,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
       continue;
     }
 
-    if (line.startsWith("> ")) {
+    if (!isOpenStreamingLine && line.startsWith("> ")) {
       precedingParagraph = "";
       const quote: string[] = [];
       while (index < lines.length && lines[index]?.startsWith("> ")) {

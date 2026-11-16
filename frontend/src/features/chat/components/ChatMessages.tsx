@@ -89,6 +89,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
   const [editingText, setEditingText] = useState<string>("");
   const editTextareaRef = React.useRef<HTMLTextAreaElement>(null);
   const scrollContainerRef = React.useRef<HTMLDivElement>(null);
+  const contentColumnRef = React.useRef<HTMLDivElement>(null);
   const shouldFollowLatestRef = React.useRef(true);
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
   const [savingArtifactId, setSavingArtifactId] = useState<string | null>(null);
@@ -134,6 +135,20 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
     isThinking,
     lastUserMessageId,
   ]);
+
+  React.useEffect(() => {
+    const contentColumn = contentColumnRef.current;
+    const scrollContainer = scrollContainerRef.current;
+    if (!contentColumn || !scrollContainer || typeof ResizeObserver === "undefined") return;
+
+    const resizeObserver = new ResizeObserver(() => {
+      if (!shouldFollowLatestRef.current) return;
+      scrollContainer.scrollTop = scrollContainer.scrollHeight;
+      setShowJumpToLatest(false);
+    });
+    resizeObserver.observe(contentColumn);
+    return () => resizeObserver.disconnect();
+  }, []);
 
   const handleMessagesScroll = () => {
     const scrollContainer = scrollContainerRef.current;
@@ -256,7 +271,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
         aria-label="Chat messages"
         className="absolute inset-0 overflow-y-auto px-5 sm:px-8 lg:px-10 pt-10 pb-8 md:pt-14 select-text flex flex-col justify-start no-native-scrollbar no-scrollbar"
       >
-        <div className="chat-content-column flex flex-1 flex-col gap-6 pb-10">
+        <div ref={contentColumnRef} className="chat-content-column flex flex-1 flex-col gap-6 pb-10">
           {messages.map((message) => {
             if (message.role === "user") {
               // Keep user prompts visually distinct while preserving a compact conversation rhythm.
@@ -706,7 +721,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
       </div>
       {selectedResponse && (
         <div
-          className="fixed z-40 inline-flex items-center gap-1 rounded-xl border-0 bg-white/95 p-1 shadow-lg backdrop-blur-sm animate-in fade-in zoom-in-95 duration-100"
+          className="fixed z-40 inline-flex items-center gap-1.5 rounded-full border border-neutral-200/80 bg-white/95 p-1 shadow-md backdrop-blur-sm animate-in fade-in zoom-in-95 duration-100"
           style={{ left: selectedResponse.left, top: selectedResponse.top }}
           role="toolbar"
           aria-label="Selected response actions"
@@ -715,7 +730,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
             type="button"
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => void handleCopySelection()}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border-0 px-2.5 text-[12px] font-medium text-neutral-700 transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-950 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
           >
             {selectionCopied ? <Check size={13} /> : <Copy size={13} />}
             {selectionCopied ? "Copied" : selectionCopyFailed ? "Copy failed" : "Copy selection"}
@@ -724,7 +739,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
             type="button"
             onMouseDown={(event) => event.preventDefault()}
             onClick={handleContinueFromSelection}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border-0 bg-neutral-100 px-2.5 text-[12px] font-medium text-neutral-800 transition-colors hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-neutral-200/60 bg-neutral-50 px-3 text-[12px] font-medium text-neutral-800 transition-colors hover:bg-neutral-100 hover:border-neutral-300 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
           >
             Continue from this
           </button>
@@ -734,11 +749,12 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
         <button
           type="button"
           onClick={jumpToLatest}
-          className="absolute bottom-5 left-1/2 z-20 inline-flex h-10 w-10 -translate-x-1/2 items-center justify-center rounded-full border-0 bg-transparent text-neutral-900 transition-colors hover:bg-neutral-100 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 animate-in fade-in slide-in-from-bottom-2 duration-200"
+          className="absolute bottom-5 left-1/2 z-20 inline-flex h-9 -translate-x-1/2 items-center justify-center gap-2 rounded-full bg-neutral-900 px-4 text-[12px] font-medium text-white shadow-sm transition-all hover:bg-neutral-800 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 animate-in fade-in slide-in-from-bottom-2 duration-200"
           aria-label="Jump to latest message"
           title="Jump to latest message"
         >
-          <ArrowDown size={19} strokeWidth={2.75} aria-hidden="true" />
+          <ArrowDown size={17} strokeWidth={2.2} aria-hidden="true" />
+          <span>Latest</span>
         </button>
       )}
 
