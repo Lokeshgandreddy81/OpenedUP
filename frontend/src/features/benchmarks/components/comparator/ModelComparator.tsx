@@ -384,7 +384,7 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
       {/* ========================================================
           1. MODEL SELECTION DOCK (senior UIUX redesign)
           ======================================================== */}
-      <div className="w-full border-b border-neutral-200/70 px-4 pb-6 pt-5 sm:px-6 sm:pb-7 sm:pt-7">
+      <div className="w-full px-4 pb-6 pt-5 sm:px-6 sm:pb-7 sm:pt-7">
         <div className="mx-auto max-w-6xl space-y-6">
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -462,7 +462,7 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                 return (
                   <div
                     key={`${slot}-${model.id}`}
-                    className="group relative flex min-h-[208px] flex-col items-center justify-center gap-3 rounded-2xl border border-neutral-200/80 bg-white p-5 text-center shadow-2xs transition-colors hover:border-neutral-300 hover:bg-neutral-50/70 select-none"
+                    className="group relative flex min-h-[208px] flex-col items-center justify-center gap-3 rounded-2xl bg-neutral-50/70 p-5 text-center transition-colors hover:bg-neutral-100/80 select-none"
                   >
                     <CreatorLogo creator={model.creator} size={48} />
                     <span className="absolute left-3 top-3 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-neutral-100 px-2 text-[10px] font-semibold text-neutral-600 tabular-nums">
@@ -705,7 +705,7 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
               GROUP 1: INTELLIGENCE & QUALITY BENCHMARKS
               ==================================================== */}
           <div
-            className="rounded-2xl border border-neutral-200/80 bg-white overflow-hidden shadow-xs"
+            className="rounded-2xl bg-white overflow-hidden"
             style={
               {
                 "--cols": activeModels.length + 1,
@@ -1080,7 +1080,7 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
               GROUP 2: SPEED & LATENCY BENCHMARKS
               ==================================================== */}
           <div
-            className="rounded-2xl border border-neutral-200/80 bg-white overflow-hidden shadow-xs"
+            className="rounded-2xl bg-white overflow-hidden"
             style={
               {
                 "--cols": activeModels.length + 1,
@@ -1288,7 +1288,7 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
               GROUP 3: PRICING & TOKEN ECONOMICS
               ==================================================== */}
           <div
-            className="rounded-2xl border border-neutral-200/80 bg-white overflow-hidden shadow-xs"
+            className="rounded-2xl bg-white overflow-hidden"
             style={
               {
                 "--cols": activeModels.length + 1,
@@ -1517,7 +1517,7 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
               GROUP 4: ARCHITECTURE & TECHNICAL SPECIFICATIONS
               ==================================================== */}
           <div
-            className="rounded-2xl border border-neutral-200/80 bg-white overflow-hidden shadow-xs"
+            className="rounded-2xl bg-white overflow-hidden"
             style={
               {
                 "--cols": activeModels.length + 1,

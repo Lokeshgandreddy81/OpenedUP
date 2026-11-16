@@ -82,7 +82,7 @@ export const BenchmarkCatalogView: React.FC<BenchmarkCatalogViewProps> = ({
           ======================================================== */}
       <section
         aria-label="Benchmark evaluations"
-        className="rounded-2xl border border-neutral-200/80 bg-white p-4 sm:p-6 lg:p-8"
+        className="rounded-2xl bg-white p-4 sm:p-6 lg:p-8"
       >
         <div className="grid grid-cols-12 gap-6 lg:gap-12">
           {/* Left: title, description, category chips */}

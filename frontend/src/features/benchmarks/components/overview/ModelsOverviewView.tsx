@@ -1670,7 +1670,7 @@ export const TokenUseFullSection: React.FC = () => {
       </div>
 
       {/* Index Card */}
-      <div className="overflow-hidden rounded-2xl border border-neutral-200/70 bg-white shadow-2xs">
+      <div className="w-full overflow-hidden bg-white">
         {/* View Tabs */}
         <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-neutral-200/70 bg-neutral-50 p-1 no-scrollbar mx-5 mt-3">
           {viewTabs.map((tab) => (
@@ -1907,7 +1907,7 @@ export const CostFullSection: React.FC = () => {
       </div>
 
       {/* Index Card */}
-      <div className="overflow-hidden rounded-2xl border border-neutral-200/70 bg-white shadow-2xs">
+      <div className="w-full overflow-hidden bg-white">
         {/* View Tabs */}
         <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-neutral-200/70 bg-neutral-50 p-1 no-scrollbar mx-5 mt-3">
           {viewTabs.map((tab) => (
@@ -2233,7 +2233,7 @@ export const ContextWindowFullSection: React.FC = () => {
       </div>
 
       {/* Index Card */}
-      <div className="overflow-hidden rounded-2xl border border-neutral-200/70 bg-white shadow-2xs">
+      <div className="w-full overflow-hidden bg-white">
         {/* View Tabs */}
         <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-neutral-200/70 bg-neutral-50 p-1 no-scrollbar mx-5 mt-3">
           {viewTabs.map((tab) => (
@@ -2751,7 +2751,7 @@ export const ResponseTimeFullSection: React.FC = () => {
       </div>
 
       {/* Index Card */}
-      <div className="overflow-hidden rounded-2xl border border-neutral-200/70 bg-white shadow-2xs">
+      <div className="w-full overflow-hidden bg-white">
         {/* View Tabs */}
         <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-neutral-200/70 bg-neutral-50 p-1 no-scrollbar mx-5 mt-3">
           {viewTabs.map((tab) => (
@@ -3142,7 +3142,7 @@ export const BenchmarkBarCard: React.FC<{
   };
 
   return (
-    <section className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-neutral-200/70 bg-white p-5 shadow-2xs sm:p-6">
+    <section className="flex min-w-0 flex-col overflow-hidden bg-white p-5 sm:p-6">
       <div className="text-left">
         <div className="mb-1 flex items-center gap-2.5">
           <SaraLogoMark size={18} color={accentColor} className="shrink-0" />

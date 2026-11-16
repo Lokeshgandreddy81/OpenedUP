@@ -564,7 +564,7 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
           4. LEADERBOARD DATA TABLE
           ======================================================== */}
       <section className="w-full px-4 sm:px-6 lg:px-8 pb-12">
-        <div className="w-full overflow-x-auto rounded-2xl border border-neutral-200 bg-white shadow-[0_8px_28px_-24px_rgba(15,23,42,0.45)]">
+        <div className="w-full overflow-x-auto rounded-2xl bg-white">
           <table className="w-full border-collapse text-left text-sm tabular-nums">
             {/* Table Header */}
             <thead>
