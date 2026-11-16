@@ -42,6 +42,7 @@ mermaid.initialize({
   themeCSS: `
     .background { fill: transparent !important; }
     .node rect, .node circle, .node ellipse, .node polygon, .node path {
+      fill: #1e293b;
       rx: 6px !important;
       ry: 6px !important;
       stroke: transparent !important;
