@@ -674,7 +674,7 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
             <div className="relative flex min-h-0 min-w-0 flex-1 basis-[46%] flex-col lg:basis-[60.5%]">
               <div
                 aria-label="Reading breadcrumb"
-                className="absolute inset-x-0 top-0 z-20 flex h-14 select-none items-center justify-center bg-white/95 backdrop-blur px-3 sm:px-6"
+                className="absolute inset-x-0 top-0 z-20 flex h-[52px] select-none items-center justify-center bg-white/95 backdrop-blur px-4"
               >
                 <div className="pointer-events-none flex w-full max-w-[90%] items-center justify-center gap-2 truncate pr-24 text-center text-[13px] tracking-normal sm:pr-0">
                   <span className="hidden max-w-[320px] truncate font-medium text-neutral-400 sm:inline sm:max-w-[460px]">
@@ -690,7 +690,7 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                 <div
                   role="group"
                   aria-label="PDF zoom controls"
-                  className="absolute right-2 top-2.5 inline-flex h-9 items-center gap-0.5 rounded-full bg-neutral-100/90 px-1 sm:right-3"
+                  className="absolute right-4 top-2 inline-flex h-9 items-center gap-0.5 rounded-full bg-neutral-100/90 px-1"
                 >
                   <button
                     type="button"
@@ -734,7 +734,7 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
               </div>
               <div
                 ref={canvasAreaRef}
-                className="study-stage relative min-h-0 min-w-0 flex-1 basis-full scroll-pt-16 overflow-y-auto overflow-x-hidden flex flex-col items-center pt-14 pb-12 px-2 sm:px-4"
+                className="study-stage relative min-h-0 min-w-0 flex-1 basis-full scroll-pt-[52px] overflow-y-auto overflow-x-hidden flex flex-col items-center pt-[52px] pb-12 px-2"
               >
                 {effectivePdfUrl ? (
                   <div
