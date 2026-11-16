@@ -28,7 +28,7 @@ export const EvaluationChartCard: React.FC<EvaluationChartCardProps> = ({
   }, [models, evaluation, modelLimit]);
 
   const maxValue = ranked.length > 0 ? (evaluation.metric(ranked[0]) ?? 1) : 1;
-  const scaleMax = maxValue * 1.12;
+  const scaleMax = evaluation.unit === "percent" ? 100 : maxValue * 1.12;
 
   const gridStyle: React.CSSProperties = {
     gridTemplateColumns: `repeat(${Math.max(ranked.length, 1)}, minmax(24px, 1fr))`,
@@ -68,13 +68,19 @@ export const EvaluationChartCard: React.FC<EvaluationChartCardProps> = ({
               {evaluation.unit === "elo" ? Math.round(scaleMax) : `${Math.round(scaleMax)}%`}
             </span>
             <span className="absolute top-[25%] right-0 -translate-y-1/2 text-[10px] font-mono text-neutral-400">
-              {evaluation.unit === "elo" ? Math.round(scaleMax * 0.75) : `${Math.round(scaleMax * 0.75)}%`}
+              {evaluation.unit === "elo"
+                ? Math.round(scaleMax * 0.75)
+                : `${Math.round(scaleMax * 0.75)}%`}
             </span>
             <span className="absolute top-[50%] right-0 -translate-y-1/2 text-[10px] font-mono text-neutral-400">
-              {evaluation.unit === "elo" ? Math.round(scaleMax * 0.5) : `${Math.round(scaleMax * 0.5)}%`}
+              {evaluation.unit === "elo"
+                ? Math.round(scaleMax * 0.5)
+                : `${Math.round(scaleMax * 0.5)}%`}
             </span>
             <span className="absolute top-[75%] right-0 -translate-y-1/2 text-[10px] font-mono text-neutral-400">
-              {evaluation.unit === "elo" ? Math.round(scaleMax * 0.25) : `${Math.round(scaleMax * 0.25)}%`}
+              {evaluation.unit === "elo"
+                ? Math.round(scaleMax * 0.25)
+                : `${Math.round(scaleMax * 0.25)}%`}
             </span>
             <span className="absolute bottom-0 right-0 translate-y-1/2 text-[10px] font-mono text-neutral-400">
               0{evaluation.unit === "percent" ? "%" : ""}

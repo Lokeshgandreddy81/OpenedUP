@@ -42,17 +42,6 @@ export const BenchmarkCatalogView: React.FC<BenchmarkCatalogViewProps> = ({
     return sortAlphabetical ? [...filtered].sort((a, b) => a.name.localeCompare(b.name)) : filtered;
   }, [visibleEvalIds, sortAlphabetical]);
 
-  const chartRows = useMemo(() => {
-    const rows: BenchmarkEvaluation[][] = [];
-    for (let i = 0; i < evaluations.length && i < 6; i += 2) {
-      rows.push(evaluations.slice(i, i + 2));
-    }
-    for (let i = 6; i < evaluations.length; i++) {
-      rows.push(evaluations.slice(i, i + 1));
-    }
-    return rows;
-  }, [evaluations]);
-
   const toggleEvaluation = (id: string) => {
     setVisibleEvalIds((current) => ({ ...current, [id]: !current[id] }));
   };
@@ -68,15 +57,24 @@ export const BenchmarkCatalogView: React.FC<BenchmarkCatalogViewProps> = ({
     modelLimit > 0 ? `Top ${modelLimit} of ${models.length} models` : `All ${models.length} models`;
 
   return (
-    <div className="mx-auto flex w-full max-w-[1480px] select-text flex-col gap-8 animate-in fade-in duration-150">
+    <div className="mx-auto flex w-full max-w-[1480px] select-text flex-col gap-6 animate-in fade-in duration-150 sm:gap-8">
       {/* ========================================================
           SECTION HEADER
           ======================================================== */}
-      <header>
-        <h2 className="flex items-center gap-3 font-serif text-3xl font-normal tracking-tight text-neutral-900">
-          <SaraLogoMark size={20} color="#000000" className="shrink-0" aria-hidden="true" />
+      <header className="flex flex-col gap-2 px-1">
+        <div className="flex items-center gap-2.5">
+          <SaraLogoMark size={18} color="#000000" className="shrink-0" aria-hidden="true" />
+          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
+            Sara Analysis
+          </span>
+        </div>
+        <h2 className="font-serif text-[30px] font-normal leading-tight tracking-tight text-neutral-950 sm:text-[34px]">
           Benchmarks
         </h2>
+        <p className="max-w-[62ch] text-[13px] leading-relaxed text-neutral-500">
+          Explore model performance across independent evaluations. Open any result to inspect the
+          model and compare it with your shortlist.
+        </p>
       </header>
 
       {/* ========================================================
@@ -84,26 +82,33 @@ export const BenchmarkCatalogView: React.FC<BenchmarkCatalogViewProps> = ({
           ======================================================== */}
       <section
         aria-label="Benchmark evaluations"
-        className="rounded-lg border border-transparent bg-white p-6 md:p-8"
+        className="rounded-2xl border border-neutral-200/80 bg-white p-4 sm:p-6 lg:p-8"
       >
         <div className="grid grid-cols-12 gap-6 lg:gap-12">
           {/* Left: title, description, category chips */}
-          <div className="col-span-12 flex min-w-0 flex-col lg:col-span-8">
-            <h3 className="font-serif text-xl leading-none text-neutral-950">Evaluations</h3>
-            <p className="mt-2 max-w-[60ch] text-xs leading-relaxed text-neutral-500">
-              Benchmark scores measured independently · Higher is better
+          <div className="col-span-12 flex min-w-0 flex-col justify-center lg:col-span-7">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h3 className="font-serif text-[21px] leading-tight tracking-tight text-neutral-950">
+                Evaluations
+              </h3>
+              <span className="rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-[10px] font-medium text-neutral-600">
+                {evaluations.length} shown
+              </span>
+            </div>
+            <p className="mt-1.5 max-w-[60ch] text-xs leading-relaxed text-neutral-500">
+              Scores from independent evaluations · Higher is better
             </p>
           </div>
 
           {/* Right: evaluations + models selectors */}
-          <div className="col-span-12 flex flex-col gap-2 lg:col-span-4">
+          <div className="col-span-12 flex flex-col gap-2 lg:col-span-5">
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setOpenMenu(openMenu === "evaluations" ? null : "evaluations")}
                 aria-expanded={openMenu === "evaluations"}
                 aria-haspopup="true"
-                className="flex h-9 w-full items-center justify-between gap-3 rounded-md border border-neutral-300 bg-white px-3 text-xs font-medium text-neutral-800 transition-colors hover:border-neutral-400 cursor-pointer"
+                className="flex h-9 w-full items-center justify-between gap-3 rounded-full border border-neutral-200 bg-white px-3.5 text-xs font-medium text-neutral-800 transition-colors hover:border-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-300 cursor-pointer"
               >
                 <span>
                   {evaluations.length} of {BENCHMARK_EVALUATIONS.length} evaluations
@@ -172,7 +177,7 @@ export const BenchmarkCatalogView: React.FC<BenchmarkCatalogViewProps> = ({
                   onClick={() => setOpenMenu(openMenu === "models" ? null : "models")}
                   aria-expanded={openMenu === "models"}
                   aria-haspopup="true"
-                  className="flex h-9 w-full items-center justify-between gap-3 rounded-md border border-neutral-300 bg-white px-3 text-xs font-medium text-neutral-800 transition-colors hover:border-neutral-400 cursor-pointer"
+                  className="flex h-9 w-full items-center justify-between gap-3 rounded-full border border-neutral-200 bg-white px-3.5 text-xs font-medium text-neutral-800 transition-colors hover:border-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-300 cursor-pointer"
                 >
                   <span>{modelLimitLabel}</span>
                   <ChevronsUpDown size={13} className="shrink-0 text-neutral-500" />
@@ -226,7 +231,7 @@ export const BenchmarkCatalogView: React.FC<BenchmarkCatalogViewProps> = ({
                 aria-pressed={sortAlphabetical}
                 title="Sort evaluations A–Z"
                 aria-label="Sort evaluations alphabetically"
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition-colors cursor-pointer ${
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-300 cursor-pointer ${
                   sortAlphabetical
                     ? "border-neutral-900 bg-neutral-900 text-white"
                     : "border-neutral-300 bg-white text-neutral-600 hover:border-neutral-400 hover:text-neutral-900"
@@ -240,24 +245,15 @@ export const BenchmarkCatalogView: React.FC<BenchmarkCatalogViewProps> = ({
 
         {/* Chart grid */}
         {evaluations.length > 0 ? (
-          <div className="mt-10 flex flex-col gap-10">
-            {chartRows.map((row, rowIndex) => (
-              <div
-                key={row.map((evaluation) => evaluation.id).join("-")}
-                className={`grid grid-cols-1 ${
-                  row.length === 1 ? "w-full" : "gap-x-12 gap-y-12 lg:grid-cols-2"
-                } ${rowIndex > 0 ? "border-t border-transparent pt-10" : ""}`}
-              >
-                {row.map((evaluation) => (
-                  <EvaluationChartCard
-                    key={evaluation.id}
-                    evaluation={evaluation}
-                    models={models}
-                    modelLimit={modelLimit}
-                    onSelectModel={onSelectModel}
-                  />
-                ))}
-              </div>
+          <div className="mt-8 grid grid-cols-1 gap-x-10 gap-y-10 border-t border-neutral-200/70 pt-7 lg:grid-cols-2 lg:gap-y-12">
+            {evaluations.map((evaluation) => (
+              <EvaluationChartCard
+                key={evaluation.id}
+                evaluation={evaluation}
+                models={models}
+                modelLimit={modelLimit}
+                onSelectModel={onSelectModel}
+              />
             ))}
           </div>
         ) : (

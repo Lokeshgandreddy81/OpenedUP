@@ -193,7 +193,7 @@ export const BenchmarksView: React.FC<BenchmarksViewProps> = ({
       {/* ========================================================
           TOP NAVIGATION HEADER (Sara Analysis Official Bar)
           ======================================================== */}
-      <header className="w-full h-14 bg-white border-b border-transparent px-4 md:px-6 relative flex items-center justify-between shrink-0 z-20">
+      <header className="relative z-20 flex h-14 w-full shrink-0 items-center justify-between border-b border-neutral-200/70 bg-white px-4 md:px-6">
         {/* Left: Back to document (hidden when embedded or hideBackButton) */}
         {!isEmbedded && !hideBackButton && onClose ? (
           <div className="flex items-center z-10">
@@ -214,16 +214,17 @@ export const BenchmarksView: React.FC<BenchmarksViewProps> = ({
         {/* Center: Main Navigation Tabs (Desktop) */}
         <nav
           aria-label="Benchmark Views"
-          className="hidden lg:flex items-center gap-0.5 text-[12.5px] font-medium text-neutral-700 absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2"
+          className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-1 rounded-full border border-neutral-200/70 bg-neutral-50/80 p-1 text-[12px] font-medium text-neutral-600 shadow-2xs lg:flex"
         >
           {/* Models */}
           <button
             type="button"
             onClick={() => setActiveTab("overview")}
-            className={`px-3 py-1 rounded-full transition-colors cursor-pointer ${
+            aria-current={activeTab === "overview" ? "page" : undefined}
+            className={`px-3.5 py-1.5 rounded-full transition-colors cursor-pointer ${
               activeTab === "overview"
-                ? "font-semibold text-neutral-900 bg-neutral-100"
-                : "hover:text-neutral-900 hover:bg-neutral-50"
+                ? "font-semibold text-white bg-neutral-900 shadow-xs"
+                : "hover:text-neutral-900 hover:bg-white"
             }`}
           >
             Models
@@ -233,10 +234,11 @@ export const BenchmarksView: React.FC<BenchmarksViewProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab("benchmarks")}
-            className={`px-3 py-1 rounded-full transition-colors cursor-pointer ${
+            aria-current={activeTab === "benchmarks" ? "page" : undefined}
+            className={`px-3.5 py-1.5 rounded-full transition-colors cursor-pointer ${
               activeTab === "benchmarks"
-                ? "font-semibold text-neutral-900 bg-neutral-100"
-                : "hover:text-neutral-900 hover:bg-neutral-50"
+                ? "font-semibold text-white bg-neutral-900 shadow-xs"
+                : "hover:text-neutral-900 hover:bg-white"
             }`}
           >
             Benchmarks
@@ -246,10 +248,11 @@ export const BenchmarksView: React.FC<BenchmarksViewProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab("coding-agents")}
-            className={`px-3 py-1 rounded-full transition-colors cursor-pointer ${
+            aria-current={activeTab === "coding-agents" ? "page" : undefined}
+            className={`px-3.5 py-1.5 rounded-full transition-colors cursor-pointer ${
               activeTab === "coding-agents"
-                ? "font-semibold text-neutral-900 bg-neutral-100"
-                : "hover:text-neutral-900 hover:bg-neutral-50"
+                ? "font-semibold text-white bg-neutral-900 shadow-xs"
+                : "hover:text-neutral-900 hover:bg-white"
             }`}
           >
             Coding Agents
@@ -259,10 +262,11 @@ export const BenchmarksView: React.FC<BenchmarksViewProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab("leaderboard")}
-            className={`px-3 py-1 rounded-full transition-colors cursor-pointer ${
+            aria-current={activeTab === "leaderboard" ? "page" : undefined}
+            className={`px-3.5 py-1.5 rounded-full transition-colors cursor-pointer ${
               activeTab === "leaderboard"
-                ? "font-semibold text-neutral-900 bg-neutral-100"
-                : "hover:text-neutral-900 hover:bg-neutral-50"
+                ? "font-semibold text-white bg-neutral-900 shadow-xs"
+                : "hover:text-neutral-900 hover:bg-white"
             }`}
           >
             Leaderboard
@@ -272,10 +276,11 @@ export const BenchmarksView: React.FC<BenchmarksViewProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab("compare")}
-            className={`px-3 py-1 rounded-full transition-colors cursor-pointer ${
+            aria-current={activeTab === "compare" ? "page" : undefined}
+            className={`px-3.5 py-1.5 rounded-full transition-colors cursor-pointer ${
               activeTab === "compare"
-                ? "font-semibold text-neutral-900 bg-neutral-100"
-                : "hover:text-neutral-900 hover:bg-neutral-50"
+                ? "font-semibold text-white bg-neutral-900 shadow-xs"
+                : "hover:text-neutral-900 hover:bg-white"
             }`}
           >
             Compare
@@ -284,7 +289,10 @@ export const BenchmarksView: React.FC<BenchmarksViewProps> = ({
       </header>
 
       {/* Mobile Responsive Pill Bar */}
-      <div className="flex h-12 md:hidden items-center px-3 bg-white border-b border-neutral-100 gap-2 overflow-x-auto no-scrollbar shrink-0">
+      <nav
+        aria-label="Benchmark views"
+        className="flex h-12 items-center gap-2 overflow-x-auto border-b border-neutral-200/70 bg-white px-3 no-scrollbar shrink-0 lg:hidden"
+      >
         {categories.map((cat) => {
           const Icon = cat.icon;
           const isActive = activeTab === cat.id;
@@ -293,6 +301,7 @@ export const BenchmarksView: React.FC<BenchmarksViewProps> = ({
               key={cat.id}
               type="button"
               onClick={() => setActiveTab(cat.id)}
+              aria-current={isActive ? "page" : undefined}
               className={`px-3.5 py-1.5 min-h-[36px] rounded-full text-xs font-medium whitespace-nowrap flex items-center gap-1.5 transition-all shrink-0 cursor-pointer ${
                 isActive
                   ? "bg-black text-white font-semibold shadow-2xs"
@@ -304,10 +313,10 @@ export const BenchmarksView: React.FC<BenchmarksViewProps> = ({
             </button>
           );
         })}
-      </div>
+      </nav>
 
       {/* Main Viewport Content Area */}
-      <main className="flex-1 min-w-0 h-full overflow-y-auto no-scrollbar relative p-3 sm:p-4 md:p-8 flex flex-col gap-6 sm:gap-10 bg-white">
+      <main className="relative flex h-full min-w-0 flex-1 flex-col gap-6 overflow-y-auto bg-white p-4 no-scrollbar sm:gap-8 sm:p-6 lg:p-8">
         {/* VIEW: BENCHMARKS (evaluation catalog with score charts) */}
         {activeTab === "benchmarks" && <BenchmarkCatalogView onSelectModel={handleSelectModel} />}
 
