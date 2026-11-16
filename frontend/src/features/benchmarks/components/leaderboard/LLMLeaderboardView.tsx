@@ -225,7 +225,7 @@ function FilterSelect<T extends string>({
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         onClick={() => setIsOpen((v) => !v)}
-        className="relative h-10 min-h-[40px] pl-3.5 pr-8 text-xs font-semibold rounded-full border border-neutral-200 bg-white text-neutral-700 hover:border-neutral-300 hover:bg-neutral-50 outline-none cursor-pointer whitespace-nowrap transition-colors flex items-center focus-visible:ring-2 focus-visible:ring-[#0047FF]/25"
+        className="relative h-10 min-h-[40px] pl-3.5 pr-8 text-xs font-semibold rounded-full bg-neutral-100 text-neutral-700 hover:bg-neutral-200/70 outline-none cursor-pointer whitespace-nowrap transition-colors flex items-center focus-visible:ring-2 focus-visible:ring-[#0047FF]/25"
       >
         {selected.label}
         <ChevronDown
@@ -507,7 +507,7 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
       <section className="w-full px-4 sm:px-6 lg:px-8 pt-10 sm:pt-12 pb-5 sm:pb-6">
         {/* Centered Title & Subtitle */}
         <div className="flex flex-col items-center text-center">
-          <span className="mb-3 rounded-full border border-neutral-200 bg-neutral-50 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-500">
+          <span className="mb-3 rounded-full bg-neutral-100 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-500">
             Sara model index
           </span>
           <h1 className="font-serif text-4xl sm:text-5xl font-normal text-neutral-950 tracking-tight leading-tight">
@@ -524,7 +524,7 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
           3. TABLE CONTROLS & FILTER BAR (All in the Same Level)
           ======================================================== */}
       <section className="w-full px-4 sm:px-6 lg:px-8 pt-3 pb-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
           {/* Left / Middle Group: Search input + Filter Dropdowns */}
           <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
             {/* 1. Search Bar */}
@@ -540,7 +540,7 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Filter e.g. GPT, Meta"
-                className="w-full h-10 min-h-[40px] pl-10 pr-9 text-xs rounded-full border border-neutral-200 bg-white focus:bg-white focus:border-neutral-300 focus:ring-2 focus:ring-[#0047FF]/15 text-neutral-900 placeholder:text-neutral-400 outline-none font-sans transition-all"
+                className="w-full h-10 min-h-[40px] pl-10 pr-9 text-xs rounded-full bg-neutral-100 focus:bg-white focus:ring-2 focus:ring-[#0047FF]/15 text-neutral-900 placeholder:text-neutral-400 outline-none font-sans transition-all"
               />
               {searchQuery && (
                 <button
@@ -647,17 +647,17 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
           </div>
 
           {/* 3. Share and mode controls */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex w-full shrink-0 items-center justify-end gap-2 xl:w-auto">
             <button
               type="button"
               onClick={handleCopyShareLink}
               aria-label={shareCopied ? "Leaderboard link copied" : "Copy leaderboard link"}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-3 text-[11px] font-medium text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 transition-colors cursor-pointer"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-neutral-100 px-3 text-[11px] font-medium text-neutral-600 hover:bg-neutral-200/70 hover:text-neutral-900 transition-colors cursor-pointer"
             >
               {shareCopied ? <Check size={13} /> : <Copy size={13} />}
               <span>{shareCopied ? "Copied" : "Share view"}</span>
             </button>
-            <div className="inline-flex items-center gap-1 bg-neutral-100 p-1 rounded-full select-none border border-neutral-200/70">
+            <div className="inline-flex items-center gap-1 bg-neutral-100 p-1 rounded-full select-none">
               <button
                 type="button"
                 onClick={() => setActiveLeaderboardMode("all")}
