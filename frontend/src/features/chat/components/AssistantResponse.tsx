@@ -1077,10 +1077,15 @@ function startsBlock(lines: string[], index: number): boolean {
 }
 
 function isTableStart(lines: string[], index: number): boolean {
-  return Boolean(
-    lines[index]?.includes("|") &&
-    lines[index + 1] &&
-    /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(lines[index + 1] ?? "")
+  const header = lines[index] ?? "";
+  const separator = lines[index + 1] ?? "";
+  if (!header.includes("|") || !separator) return false;
+
+  const headerCells = parseTableRow(header);
+  const separatorCells = parseTableRow(separator);
+  return (
+    headerCells.length === separatorCells.length &&
+    separatorCells.every((cell) => /^:?-{3,}:?$/.test(cell.replace(/\s/g, "")))
   );
 }
 

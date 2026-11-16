@@ -816,11 +816,16 @@ function ChatImageAttachmentPreview({
       if (!file.storagePath || !file.mimeType || !onLoad) return;
       setLoadFailed(false);
       setIsLoading(true);
-      const url = await onLoad(messageId, attachmentIndex, file.storagePath, file.mimeType);
-      if (!isCurrent()) return;
-      if (url) setLoadedUrl(url);
-      else setLoadFailed(true);
-      setIsLoading(false);
+      try {
+        const url = await onLoad(messageId, attachmentIndex, file.storagePath, file.mimeType);
+        if (!isCurrent()) return;
+        if (url) setLoadedUrl(url);
+        else setLoadFailed(true);
+      } catch {
+        if (isCurrent()) setLoadFailed(true);
+      } finally {
+        if (isCurrent()) setIsLoading(false);
+      }
     },
     [attachmentIndex, file.mimeType, file.storagePath, messageId, onLoad]
   );
