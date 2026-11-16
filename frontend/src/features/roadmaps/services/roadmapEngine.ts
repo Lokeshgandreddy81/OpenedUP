@@ -306,9 +306,10 @@ export function layoutRoadmapWithDagre(
 
   // Register edges with weights to prioritize straight vertical spine alignment
   edges.forEach((edge) => {
+    const category = (edge.data as { category?: string } | undefined)?.category;
     const isSpineOrMilestone =
-      edge.id.includes("spine-spine") ||
-      edge.id.includes("milestone") ||
+      category === "spine-spine" ||
+      category === "milestone-spine" ||
       edge.source.startsWith("milestone") ||
       edge.target.startsWith("milestone");
     const weight = isSpineOrMilestone ? 5 : 1;
@@ -319,11 +320,6 @@ export function layoutRoadmapWithDagre(
   // Calculate layout
   dagre.layout(g);
 
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-
   // Convert dagre center coordinates to React Flow top-left coordinates
   const positionedNodes = nodes.map((node) => {
     const dagreNode = g.node(node.id);
@@ -333,15 +329,41 @@ export function layoutRoadmapWithDagre(
     const x = dagreNode ? Math.round(dagreNode.x - width / 2) : 0;
     const y = dagreNode ? Math.round(dagreNode.y - height / 2) : 0;
 
-    minX = Math.min(minX, x);
-    minY = Math.min(minY, y);
-    maxX = Math.max(maxX, x + width);
-    maxY = Math.max(maxY, y + height);
-
     return {
       ...node,
       position: { x, y },
     };
+  });
+
+  // Keep spine and milestone center anchors on one axis; Dagre may shift them
+  // sideways to balance fork/join branches, which makes backbone edges drift.
+  const spineNodes = positionedNodes.filter((node) => node.type === "spineNode");
+  const axisNodes = spineNodes.length
+    ? spineNodes
+    : positionedNodes.filter((node) => node.type === "milestoneNode");
+  const spineCenters = axisNodes
+    .map((node) => node.position.x + (node.width || node.measured?.width || 220) / 2)
+    .sort((a, b) => a - b);
+  const spineAxis = spineCenters[Math.floor(spineCenters.length / 2)];
+  if (spineAxis !== undefined) {
+    positionedNodes.forEach((node) => {
+      if (node.type !== "spineNode" && node.type !== "milestoneNode") return;
+      const width = node.width || node.measured?.width || 220;
+      node.position.x = Math.round(spineAxis - width / 2);
+    });
+  }
+
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  positionedNodes.forEach((node) => {
+    const width = node.width || node.measured?.width || 220;
+    const height = node.height || node.measured?.height || 70;
+    minX = Math.min(minX, node.position.x);
+    minY = Math.min(minY, node.position.y);
+    maxX = Math.max(maxX, node.position.x + width);
+    maxY = Math.max(maxY, node.position.y + height);
   });
 
   // Normalize coordinates so all nodes have non-negative positions with padding
@@ -543,8 +565,8 @@ export function generate2DTopology(
         });
       }
 
-      // Limit branches per chapter to 4 to maintain roadmap.sh visual balance
-      const branchesToCreate = topicList.slice(0, 4);
+      // Preserve every catalog topic as a node while keeping the source order.
+      const branchesToCreate = topicList;
       const branchNodes: RoadmapFlowNode[] = [];
 
       branchesToCreate.forEach((topicText, tIdx) => {
@@ -708,10 +730,10 @@ export function generate2DTopology(
             )
           );
         } else {
-          // 3 or 4 branches: Form multi-track branching & sub-branches
+          // Three or more branches: keep two primary tracks, then chain the
+          // remaining ordered topics along the secondary track.
           const b0 = branchNodes[0]; // Essential
           const b1 = branchNodes[1]; // Recommended
-          const b2 = branchNodes[2]; // Alternative / Sub-branch
 
           // Fork to primary branches
           addEdgeSafe(
@@ -737,37 +759,24 @@ export function generate2DTopology(
             )
           );
 
-          // Sub-branch connection: b1 -> b2
-          addEdgeSafe(
-            createRoadmapEdge(
-              b1.id,
-              b2.id,
-              "branch-branch",
-              b2.data.badge,
-              b1.data.status === "completed",
-              b2.data.status === "completed",
-              b2.data.status === "in_progress"
-            )
-          );
-
-          let terminalSubBranch = b2;
-          if (branchNodes.length >= 4) {
-            const b3 = branchNodes[3];
+          for (let branchIndex = 2; branchIndex < branchNodes.length; branchIndex++) {
+            const parentBranch = branchNodes[branchIndex - 1]!;
+            const childBranch = branchNodes[branchIndex]!;
             addEdgeSafe(
               createRoadmapEdge(
-                b2.id,
-                b3.id,
+                parentBranch.id,
+                childBranch.id,
                 "branch-branch",
-                b3.data.badge,
-                b2.data.status === "completed",
-                b3.data.status === "completed",
-                b3.data.status === "in_progress"
+                childBranch.data.badge,
+                parentBranch.data.status === "completed",
+                childBranch.data.status === "completed",
+                childBranch.data.status === "in_progress"
               )
             );
-            terminalSubBranch = b3;
           }
 
-          // Convergence join edges back to target exit
+          // Converge the primary and secondary tracks back to the target exit.
+          const terminalSubBranch = branchNodes[branchNodes.length - 1]!;
           addEdgeSafe(
             createRoadmapEdge(
               b0.id,
