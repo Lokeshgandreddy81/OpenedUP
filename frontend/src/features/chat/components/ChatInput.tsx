@@ -686,9 +686,12 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             setIsFileDragActive(false);
             void handleFilesSelected(event.dataTransfer.files);
           }}
-          className={`relative flex flex-col gap-0.5 rounded-[22px] border border-neutral-200/80 bg-white px-4 pt-2.5 pb-2 shadow-[0_4px_16px_-2px_rgba(0,0,0,0.05),0_1px_2px_rgba(0,0,0,0.02)] transition-all duration-200 hover:border-neutral-300 focus-within:border-neutral-400 focus-within:ring-2 focus-within:ring-neutral-900/[0.04] focus-within:shadow-[0_6px_24px_rgba(0,0,0,0.07)] ${
-            stableFrame ? "shadow-[0_2px_12px_rgba(15,23,42,0.045)]" : ""
-          } ${isFileDragActive ? "bg-blue-50 ring-2 ring-blue-500/40 border-blue-400" : ""}`}
+          className={`relative flex flex-col gap-0.5 rounded-[22px] px-4 pt-2.5 pb-2 transition-all duration-200 ${
+            chapterContextLabel
+              ? "border-0 bg-neutral-50/70 shadow-none hover:bg-neutral-50 focus-within:bg-white focus-within:ring-2 focus-within:ring-neutral-900/[0.04] focus-within:shadow-[0_4px_18px_rgba(15,23,42,0.06)]"
+              : "border border-neutral-200/80 bg-white shadow-[0_4px_16px_-2px_rgba(0,0,0,0.05),0_1px_2px_rgba(0,0,0,0.02)] hover:border-neutral-300 focus-within:border-neutral-400 focus-within:ring-2 focus-within:ring-neutral-900/[0.04] focus-within:shadow-[0_6px_24px_rgba(0,0,0,0.07)]"
+          } ${stableFrame ? "shadow-[0_2px_12px_rgba(15,23,42,0.045)]" : ""}
+          ${isFileDragActive ? "bg-blue-50 ring-2 ring-blue-500/40 border-blue-400" : ""}`}
         >
           {/* Hidden file input for plus/attachment */}
           <input
