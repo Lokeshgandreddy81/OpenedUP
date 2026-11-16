@@ -81,7 +81,20 @@ mermaid.initialize({
       font-family: ui-sans-serif, system-ui, -apple-system, sans-serif !important;
       font-weight: 700 !important;
       font-size: 11px !important;
-      fill: #1e293b !important;
+      fill: #334155 !important;
+      text-transform: uppercase !important;
+      letter-spacing: 0.06em !important;
+    }
+    .cluster .nodeLabel,
+    .cluster foreignObject,
+    .cluster foreignObject div,
+    .cluster foreignObject span {
+      color: #334155 !important;
+      fill: #334155 !important;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif !important;
+      font-size: 11px !important;
+      font-weight: 700 !important;
+      opacity: 1 !important;
       text-transform: uppercase !important;
       letter-spacing: 0.06em !important;
     }
@@ -253,8 +266,9 @@ function beautifyMermaidChart(rawChart: string): string {
 
     for (const line of lines) {
       const trimmed = line.trim();
-      // Drop any raw/harsh style lines emitted by the model
-      if (/^style\s+([a-zA-Z][a-zA-Z0-9_]*)\s+/i.test(trimmed)) {
+      // Keep generated styling deterministic; model classes can erase node fills
+      // or make labels unreadable against the chat canvas.
+      if (/^(?:style|classDef|class|linkStyle)\s+/i.test(trimmed)) {
         continue;
       }
       filteredLines.push(line);
@@ -464,7 +478,7 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
           setIsLargeDiagram(shouldOfferExpandedView);
           setIsExpanded(false);
           // Keep Mermaid's measured viewBox, while letting the chat column own the width.
-          const responsiveSvg = makeResponsiveSvg(svg, shouldOfferExpandedView ? 420 : 560);
+          let responsiveSvg = makeResponsiveSvg(svg, shouldOfferExpandedView ? 420 : 560);
           let responsivePreviewSvg = makeResponsiveSvg(svg, null);
           const horizontalSource = horizontalPreviewSource(cleanChart);
           if (horizontalSource) {
@@ -473,7 +487,16 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
                 `${renderId}_horizontal_preview`,
                 horizontalSource
               );
+              const horizontalResponsiveSvg = makeResponsiveSvg(
+                horizontalSvg,
+                shouldOfferExpandedView ? 420 : 560
+              );
               responsivePreviewSvg = makeResponsiveSvg(horizontalSvg, null);
+              // Tall top-to-bottom diagrams become unreadably small in the chat column.
+              // Prefer the wide layout inline when it makes better use of that space.
+              if (viewHeight > viewWidth * 0.82) {
+                responsiveSvg = horizontalResponsiveSvg;
+              }
             } catch {
               // Keep the original orientation if Mermaid cannot lay out this generated diagram horizontally.
             }
@@ -628,7 +651,7 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
         </div>
       )}
       {!isPreviewActive && (
-        <div className="w-full min-w-0 transition-opacity duration-300 ease-out animate-in fade-in duration-200">
+        <div className="diagram-render-reveal w-full min-w-0">
           <div className="w-full min-w-0 overflow-x-auto overflow-y-hidden" dangerouslySetInnerHTML={{ __html: svgHtml }} />
         </div>
       )}

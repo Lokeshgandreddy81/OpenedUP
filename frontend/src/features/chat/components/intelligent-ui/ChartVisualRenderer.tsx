@@ -347,9 +347,9 @@ function PolarChart({ data, doughnut = false }: { data: ChartVisualPayload; doug
         {/* Floating Tooltip over Slice */}
         {activeSlice && (
           <div
-            className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-[120%] rounded-lg bg-neutral-900/90 px-3 py-1.5 text-xs text-white shadow-xl backdrop-blur-sm transition-all"
+            className="pointer-events-none absolute z-20 w-max max-w-[min(18rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-[120%] rounded-lg bg-neutral-950 px-3 py-2 text-xs text-white shadow-xl transition-all"
             style={{
-              left: `${Math.min(84, Math.max(16, (activeSlice.midX / 300) * 100))}%`,
+              left: "50%",
               top: `${Math.max(10, (activeSlice.midY / 300) * 100)}%`,
             }}
           >
@@ -358,13 +358,13 @@ function PolarChart({ data, doughnut = false }: { data: ChartVisualPayload; doug
                 className="h-2 w-2 rounded-full"
                 style={{ backgroundColor: activeSlice.color }}
               />
-              <span>{activeSlice.label}</span>
+              <span className="min-w-0 break-words leading-4">{activeSlice.label}</span>
             </div>
-            <div className="mt-0.5 text-[11px] text-neutral-300">
-              <span className="font-semibold text-white tabular-nums">
+            <div className="mt-1 text-[11px] text-neutral-300">
+              <span className="whitespace-nowrap font-semibold text-white tabular-nums">
                 {activeSlice.value.toLocaleString()}
               </span>
-              <span className="ml-1.5 text-neutral-400 tabular-nums">
+              <span className="ml-1.5 whitespace-nowrap text-neutral-300 tabular-nums">
                 ({activeSlice.formattedPercentage})
               </span>
             </div>
@@ -405,13 +405,13 @@ function PolarChart({ data, doughnut = false }: { data: ChartVisualPayload; doug
                   transform: isHovered ? "scale(1.25)" : "scale(1)",
                 }}
               />
-              <span className="max-w-36 truncate" title={slice.label}>
+              <span className="min-w-0 max-w-36 flex-1 truncate" title={slice.label}>
                 {slice.label}
               </span>
-              <strong className="ml-auto tabular-nums text-neutral-900">
+              <strong className="ml-auto shrink-0 whitespace-nowrap tabular-nums text-neutral-900">
                 {slice.value.toLocaleString()}
               </strong>
-              <span className="min-w-10 text-right tabular-nums text-neutral-500">
+              <span className="min-w-10 shrink-0 whitespace-nowrap text-right tabular-nums text-neutral-600">
                 {slice.formattedPercentage}
               </span>
             </div>

@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronUp, Copy } from "lucide-react";
 import { renderToString as renderKatexToString } from "katex";
 import "katex/dist/katex.min.css";
@@ -18,6 +18,9 @@ export const AssistantResponse = React.memo(function AssistantResponse({
   isLatestResponse = false,
 }: AssistantResponseProps) {
   const [isSettling, setIsSettling] = useState(false);
+  const [streamAnnouncement, setStreamAnnouncement] = useState("");
+  const previousStreamState = useRef({ isLatestResponse: false, isStreaming: false });
+  const hasContent = Boolean(content.trim());
 
   useEffect(() => {
     if (!isLatestResponse || isStreaming || !content.trim()) {
@@ -29,6 +32,27 @@ export const AssistantResponse = React.memo(function AssistantResponse({
     const timeout = window.setTimeout(() => setIsSettling(false), 650);
     return () => window.clearTimeout(timeout);
   }, [content, isLatestResponse, isStreaming]);
+
+  useEffect(() => {
+    const previous = previousStreamState.current;
+    const becameLatestAndStreaming =
+      isLatestResponse && isStreaming && (!previous.isLatestResponse || !previous.isStreaming);
+    const finishedStreaming =
+      isLatestResponse &&
+      hasContent &&
+      previous.isLatestResponse &&
+      previous.isStreaming &&
+      !isStreaming;
+
+    if (becameLatestAndStreaming) {
+      setStreamAnnouncement("Sara is responding.");
+    } else if (finishedStreaming) {
+      setStreamAnnouncement("Sara's response is complete.");
+    } else if (!isLatestResponse) {
+      setStreamAnnouncement("");
+    }
+    previousStreamState.current = { isLatestResponse, isStreaming };
+  }, [hasContent, isLatestResponse, isStreaming]);
 
   const responseState = isLatestResponse
     ? isStreaming
@@ -43,6 +67,9 @@ export const AssistantResponse = React.memo(function AssistantResponse({
       className={`assistant-markdown min-w-0 w-full ${responseState}`}
       aria-live={isStreaming ? "off" : undefined}
     >
+      <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {streamAnnouncement}
+      </span>
       {((isStreaming && isLatestResponse) || isSettling) && (
         <span className="assistant-response-glow" aria-hidden="true" />
       )}
@@ -116,8 +143,10 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
       const startIndex = index;
       const firstLine = line.trim().slice(2);
       let formula = "";
+      let isFormulaComplete = false;
       if (firstLine.endsWith("$$") && firstLine.length > 2) {
         formula = firstLine.slice(0, -2).trim();
+        isFormulaComplete = true;
         index += 1;
       } else {
         const formulaLines = firstLine ? [firstLine] : [];
@@ -126,10 +155,20 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
           formulaLines.push(lines[index] ?? "");
           index += 1;
         }
+        isFormulaComplete = index < lines.length || !isStreaming;
         if (index < lines.length) index += 1;
         formula = formulaLines.join("\n").trim();
       }
       precedingParagraph = "";
+      if (isStreaming && !isFormulaComplete) {
+        allBlocks.push(
+          <div key={`math-streaming-${startIndex}`} className="assistant-math-streaming">
+            <span className="sr-only">Equation in progress</span>
+            <pre className="assistant-math-fallback">{formula || " "}</pre>
+          </div>
+        );
+        continue;
+      }
       const markup = renderKatex(formula, true);
       allBlocks.push(
         markup ? (
@@ -148,6 +187,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
     }
 
     if (!isOpenStreamingLine && isTableStart(lines, index)) {
+      const startIndex = index;
       const tableRows = [parseTableRow(line)];
       const alignments = parseTableAlignments(lines[index + 1] ?? "");
       index += 2;
@@ -158,7 +198,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
       const [header, ...body] = tableRows;
       precedingParagraph = "";
       const tableNode = (
-        <div key={`table-${index}`} className="@container w-full min-w-0">
+        <div key={`table-${startIndex}`} className="@container w-full min-w-0">
           <div
             className="assistant-table-scroll assistant-markdown-table hidden @sm:block"
             role="region"
@@ -264,6 +304,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
     }
 
     if (!isOpenStreamingLine && /^\s*[-*+]\s+/.test(line)) {
+      const startIndex = index;
       precedingParagraph = "";
       const items: string[] = [];
       while (index < lines.length && /^\s*[-*+]\s+/.test(lines[index] ?? "")) {
@@ -271,7 +312,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
         index += 1;
       }
       const ulNode = (
-        <ul key={`list-${index}`}>
+        <ul key={`list-${startIndex}`}>
           {items.map((item, itemIndex) => (
             <li key={itemIndex}>
               <InlineMarkdown text={item} />
@@ -284,6 +325,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
     }
 
     if (!isOpenStreamingLine && /^\s*\d+[.)]\s+/.test(line)) {
+      const startIndex = index;
       precedingParagraph = "";
       const items: { text: string; detail?: string; ordinal: number }[] = [];
       while (index < lines.length) {
@@ -312,7 +354,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
       const ordinalsRepeat =
         items.length > 1 && items.every((item) => item.ordinal === firstOrdinal);
       const olNode = (
-        <ol key={`ordered-${index}`} start={firstOrdinal}>
+        <ol key={`ordered-${startIndex}`} start={firstOrdinal}>
           {items.map((item, itemIndex) => (
             <li key={itemIndex} value={ordinalsRepeat ? firstOrdinal + itemIndex : item.ordinal}>
               <InlineMarkdown text={item.text} />
@@ -330,6 +372,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
     }
 
     if (!isOpenStreamingLine && line.startsWith("> ")) {
+      const startIndex = index;
       precedingParagraph = "";
       const quote: string[] = [];
       while (index < lines.length && lines[index]?.startsWith("> ")) {
@@ -337,7 +380,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
         index += 1;
       }
       const quoteNode = (
-        <blockquote key={`quote-${index}`}>
+        <blockquote key={`quote-${startIndex}`}>
           <InlineMarkdown text={quote.join("\n")} />
         </blockquote>
       );
@@ -345,6 +388,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
       continue;
     }
 
+    const startIndex = index;
     const paragraph = [line];
     index += 1;
     while (index < lines.length && lines[index]?.trim() && !startsBlock(lines, index)) {
@@ -353,7 +397,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
     }
     precedingParagraph = paragraph.join("\n");
     const paragraphNode = (
-      <p key={`paragraph-${index}`}>
+      <p key={`paragraph-${startIndex}`}>
         <InlineMarkdown text={paragraph.join("\n")} />
       </p>
     );
@@ -910,7 +954,7 @@ function parseTableAlignments(separator: string): Array<"left" | "center" | "rig
 
 function renderMarkdownSpan(span: string): React.ReactNode {
   const tokens = span.split(
-    /(`[^`]+`|\$\$[\s\S]+?\$\$|\$(?!\s)[^$\n]+?\$|\*\*(?!\s)[^*\n]+?(?<!\s)\*\*|\*(?!\s)[^*\n]+?(?<!\s)\*|~~[^~]+~~|\[[^\]]+\]\([^)]+\))/g
+    /(`[^`]+`|\$\$[\s\S]+?\$\$|\$(?!\s)[^$\n]+?\$|\*\*(?!\s)[^*\n]+?(?<!\s)\*\*|\*(?!\s)[^*\n]+?(?<!\s)\*|~~[^~]+~~|\[[^\]]+\]\([^)]+\)|https?:\/\/[^\s<>()]+|www\.[^\s<>()]+)/g
   );
   return tokens.map((token, index) => {
     if (token.startsWith("$") && token.endsWith("$")) {
@@ -946,6 +990,20 @@ function renderMarkdownSpan(span: string): React.ReactNode {
         <React.Fragment key={index}>{link[1]}</React.Fragment>
       );
     }
+    const bareLink = /^(https?:\/\/|www\.)/i.test(token) ? token : null;
+    if (bareLink) {
+      const punctuation = /[.,!?;:]+$/.exec(token)?.[0] ?? "";
+      const label = punctuation ? token.slice(0, -punctuation.length) : token;
+      const href = safeHref(label.startsWith("www.") ? `https://${label}` : label);
+      return href ? (
+        <React.Fragment key={index}>
+          <a href={href} target="_blank" rel="noreferrer" aria-label={`Open ${label}`}>
+            {label}
+          </a>
+          {punctuation}
+        </React.Fragment>
+      ) : token;
+    }
     return token;
   });
 }
@@ -966,11 +1024,14 @@ function renderKatex(source: string, displayMode: boolean): string | null {
 }
 
 function InlineMarkdown({ text }: { text: string }) {
-  // Normalize explicit HTML breaks and markdown double-space breaks into newlines
-  const lines = text
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/ {2,}\n|\\\n/g, "\n")
-    .split("\n");
+  // Markdown single newlines are soft wraps. Preserve only explicit <br>,
+  // trailing double-space, and backslash breaks as visible line breaks.
+  const hardBreak = "\u0000";
+  const normalized = text
+    .replace(/<br\s*\/?>/gi, hardBreak)
+    .replace(/ {2,}\n|\\\n/g, hardBreak)
+    .replace(/\n/g, " ");
+  const lines = normalized.split(hardBreak);
 
   return (
     <>
