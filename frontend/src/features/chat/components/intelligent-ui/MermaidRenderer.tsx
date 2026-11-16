@@ -597,13 +597,13 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
   }
 
   return (
-    <figure className="chat-visual-column @container my-3.5 rounded-2xl border border-neutral-200/80 bg-white p-4 sm:p-5 shadow-2xs">
+    <figure className="chat-visual-column @container my-3.5 border-0 bg-transparent p-0 shadow-none">
       {title && (
         <figcaption className="mb-2 text-[15px] font-semibold tracking-tight text-neutral-900">
           {title}
         </figcaption>
       )}
-      {isLargeDiagram && !isExpanded && (
+      {!isExpanded && (
         <div className="mb-1 flex items-center justify-between gap-3">
           {isPreviewActive ? (
             <p className="text-[12px] leading-5 text-neutral-500">

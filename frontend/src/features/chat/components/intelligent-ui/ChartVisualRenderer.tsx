@@ -1041,7 +1041,7 @@ export const ChartVisualRenderer: React.FC<ChartVisualRendererProps> = ({ data }
   const chartMinWidth = Math.min(920, Math.max(560, categoryCount * 72));
 
   return (
-    <figure className="chat-visual-column @container my-4 rounded-2xl border border-neutral-200/80 bg-white p-5 sm:p-6 shadow-2xs">
+    <figure className="chat-visual-column @container my-4 border-0 bg-transparent p-0 shadow-none">
       <figcaption className="mb-2 px-1">
         <h3 className="font-serif text-[17px] font-normal tracking-tight text-neutral-900">
           {data.title || "Chart"}

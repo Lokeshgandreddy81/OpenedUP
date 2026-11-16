@@ -798,6 +798,7 @@ function ChatFileAttachment({
   const [loadedUrl, setLoadedUrl] = useState<string | undefined>(previewUrl);
   const [isLoading, setIsLoading] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [isPdfPreviewOpen, setIsPdfPreviewOpen] = useState(false);
   const isPdf = mimeType === "application/pdf" || /\.pdf$/i.test(file.name);
   const fileKind = isPdf
     ? "PDF"
@@ -827,16 +828,29 @@ function ChatFileAttachment({
   };
 
   const action = loadedUrl ? (
-    <a
-      href={loadedUrl}
-      target={isPdf ? "_blank" : undefined}
-      rel={isPdf ? "noopener noreferrer" : undefined}
-      download={isPdf ? undefined : file.name}
-      aria-label={`${isPdf ? "Open" : "Download"} ${file.name}`}
-      className="shrink-0 text-neutral-700 underline underline-offset-2 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-    >
-      {isPdf ? "Open PDF" : "Download"}
-    </a>
+    <>
+      {isPdf && (
+        <button
+          type="button"
+          onClick={() => setIsPdfPreviewOpen((open) => !open)}
+          aria-expanded={isPdfPreviewOpen}
+          aria-label={`${isPdfPreviewOpen ? "Hide" : "Preview"} ${file.name}`}
+          className="shrink-0 text-neutral-700 underline underline-offset-2 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+        >
+          {isPdfPreviewOpen ? "Hide preview" : "Preview"}
+        </button>
+      )}
+      <a
+        href={loadedUrl}
+        target={isPdf ? "_blank" : undefined}
+        rel={isPdf ? "noopener noreferrer" : undefined}
+        download={isPdf ? undefined : file.name}
+        aria-label={`${isPdf ? "Open" : "Download"} ${file.name}`}
+        className="shrink-0 text-neutral-700 underline underline-offset-2 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+      >
+        {isPdf ? "Open" : "Download"}
+      </a>
+    </>
   ) : file.storagePath && onLoad ? (
     <button
       type="button"
@@ -849,18 +863,34 @@ function ChatFileAttachment({
   ) : null;
 
   return (
-    <span
-      className="inline-flex max-w-full items-center gap-2 rounded-xl border-0 bg-neutral-200/70 px-3 py-1.5 text-[12px] font-medium leading-4 text-neutral-800 shadow-xs"
-      title={`${file.name} · ${fileKind} · ${formatFileSize(file.size)}`}
+    <div
+      className={`min-w-0 max-w-full ${isPdf && loadedUrl && isPdfPreviewOpen ? "w-full" : ""}`}
     >
-      <FileText size={14} className="shrink-0 text-neutral-500" aria-hidden="true" />
-      <span className="max-w-56 truncate">{file.name}</span>
-      <span className="shrink-0 text-[10px] font-medium text-neutral-500">{fileKind}</span>
-      <span className="shrink-0 text-[11px] font-normal text-neutral-400">
-        {formatFileSize(file.size)}
-      </span>
-      {action}
-    </span>
+      <div
+        className="inline-flex max-w-full items-center gap-2 rounded-xl border-0 bg-neutral-200/70 px-3 py-1.5 text-[12px] font-medium leading-4 text-neutral-800 shadow-xs"
+        title={`${file.name} · ${fileKind} · ${formatFileSize(file.size)}`}
+      >
+        <FileText size={14} className="shrink-0 text-neutral-500" aria-hidden="true" />
+        <span className="max-w-56 truncate">{file.name}</span>
+        <span className="shrink-0 text-[10px] font-medium text-neutral-500">{fileKind}</span>
+        <span className="shrink-0 text-[11px] font-normal text-neutral-400">
+          {formatFileSize(file.size)}
+        </span>
+        {action}
+      </div>
+      {isPdf && loadedUrl && isPdfPreviewOpen && (
+        <div
+          id={`pdf-preview-${messageId}-${attachmentIndex}`}
+          className="mt-2 w-full max-w-3xl overflow-hidden rounded-xl bg-neutral-100"
+        >
+          <iframe
+            src={loadedUrl}
+            title={`PDF preview: ${file.name}`}
+            className="block h-[min(70vh,48rem)] min-h-80 w-full border-0 bg-white"
+          />
+        </div>
+      )}
+    </div>
   );
 }
 
