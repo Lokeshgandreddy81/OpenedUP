@@ -802,7 +802,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
                           key={label}
                           type="button"
                           onClick={() => void sendQuestion(prompt, selectedModel)}
-                          className="group flex min-h-[60px] w-full items-center justify-between gap-4 p-3.5 rounded-2xl bg-neutral-50/80 hover:bg-neutral-100/90 text-left text-[13px] font-medium text-neutral-900 transition-colors border border-neutral-200/60 hover:border-neutral-300 cursor-pointer"
+                          className="group flex min-h-[60px] w-full items-center justify-between gap-4 rounded-2xl bg-neutral-50/80 p-3.5 text-left text-[13px] font-medium text-neutral-900 transition-colors hover:bg-neutral-100/90 cursor-pointer"
                         >
                           <span className="flex min-w-0 flex-col gap-0.5">
                             <span className="font-semibold text-neutral-900">{label}</span>
