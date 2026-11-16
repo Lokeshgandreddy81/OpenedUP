@@ -1015,22 +1015,12 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   title={`~${draftTokenCount.toLocaleString()} estimated tokens in current message`}
                   className="inline-flex items-center gap-1 rounded-full border border-neutral-200/60 bg-neutral-50/90 px-2 py-0.5 text-[11px] font-mono tabular-nums text-neutral-600 shadow-2xs select-none transition-all duration-150"
                 >
-                  <span className="font-semibold text-neutral-800">~{formatCompactTokens(draftTokenCount)}</span>
+                  <span className="font-semibold text-neutral-800">
+                    ~{formatCompactTokens(draftTokenCount)}
+                  </span>
                   <span className="hidden xxs:inline text-[10px] text-neutral-400">tokens</span>
                 </div>
-              ) : (
-                selectedModelMeta.contextWindowTokens && (
-                  <div
-                    data-testid="token-counter-pill"
-                    aria-label={`Context window limit: ${formatTokenLimit(selectedModelMeta.contextWindowTokens)}`}
-                    title={`Model context window: ${selectedModelMeta.contextWindowTokens.toLocaleString()} tokens`}
-                    className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-neutral-200/60 bg-neutral-100/80 px-2.5 py-1 text-[11px] font-mono tabular-nums text-neutral-600 shadow-2xs select-none transition-all duration-150"
-                  >
-                    <span>{formatTokenLimit(selectedModelMeta.contextWindowTokens)}</span>
-                    <span className="text-[10px] text-neutral-500">ctx</span>
-                  </div>
-                )
-              )}
+              ) : null}
 
               {/* Model selector dropdown */}
               <div className="relative" ref={dropdownRef}>
@@ -1569,7 +1559,10 @@ export const ChatInput: React.FC<ChatInputProps> = ({
               onMouseDown={(event) => event.stopPropagation()}
             >
               <header className="flex items-center justify-between gap-4 border-b border-neutral-100 px-6 py-4 sm:px-7">
-                <h2 id="model-catalog-title" className="font-serif text-lg font-normal tracking-tight text-neutral-950">
+                <h2
+                  id="model-catalog-title"
+                  className="font-serif text-lg font-normal tracking-tight text-neutral-950"
+                >
                   Models
                 </h2>
                 <button
