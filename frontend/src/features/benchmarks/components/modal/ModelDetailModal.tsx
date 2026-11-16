@@ -1,18 +1,9 @@
 import React, { useEffect, useState } from "react";
-import {
-  X,
-  Sparkles,
-  Zap,
-  Gauge,
-  Coins,
-  Server,
-  Layers,
-  Clock,
-  ArrowUpRight,
-  Cpu,
-} from "lucide-react";
+import { X, Sparkles, Zap, Gauge, Coins, Server, Layers, Clock, ArrowUpRight } from "lucide-react";
 import type { AIModelBenchmark } from "../types";
 import { getProvidersForModel } from "../data/benchmarkProviders";
+import { SaraLogoMark } from "../ui/SaraLogoMark";
+import { BenchmarkScoreChart } from "./BenchmarkScoreChart";
 
 export interface ModelDetailModalProps {
   model: AIModelBenchmark | null;
@@ -53,6 +44,96 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
   if (!isOpen || !model) return null;
 
   const providers = getProvidersForModel(model.id);
+  const benchmarkItems = [
+    {
+      label: "SWE-bench Verified (Software Engineering)",
+      value: model.quality.sweBenchVerified,
+      max: 100,
+      unit: "%",
+    },
+    {
+      label: "GPQA Diamond (PhD-level Science & Math)",
+      value: model.quality.gpqaDiamond,
+      max: 100,
+      unit: "%",
+    },
+    {
+      label: "MMLU-Pro (Multi-discipline Reasoning)",
+      value: model.quality.mmluPro,
+      max: 100,
+      unit: "%",
+    },
+    {
+      label: "Terminal-Bench 4.0 (Terminal & Agentic Coding)",
+      value: model.quality.terminalBench40,
+      max: 100,
+      unit: "%",
+    },
+    {
+      label: "FrontierCode 1.1 (Repository Engineering)",
+      value: model.quality.frontierCode11,
+      max: 100,
+      unit: "%",
+    },
+    {
+      label: "AA-Briefcase v1.1 (Agentic Knowledge Work)",
+      value: model.quality.briefcaseV11,
+      max: 100,
+      unit: "%",
+    },
+    {
+      label: "GDPval-AA v2.1 (Real-world Work Tasks)",
+      value: model.quality.gdpvalAa,
+      max: 100,
+      unit: "%",
+    },
+    {
+      label: "AutomationBench-AA (SaaS Workflow Automation)",
+      value: model.quality.automationBenchAa,
+      max: 100,
+      unit: "%",
+    },
+    {
+      label: "AA-AnalystAgent (Quantitative & Document Analysis)",
+      value: model.quality.analystAgentAa,
+      max: 100,
+      unit: "%",
+    },
+    {
+      label: "ITBench-AA (Kubernetes Incident Root Cause)",
+      value: model.quality.itBenchAa,
+      max: 100,
+      unit: "%",
+    },
+    {
+      label: "Humanity's Last Exam (Complex Knowledge)",
+      value: model.quality.humanitiesLastExam,
+      max: 100,
+      unit: "%",
+    },
+    { label: "MATH 500 (Competition Math)", value: model.quality.math500, max: 100, unit: "%" },
+    {
+      label: "Omniscience (Factuality & Accuracy)",
+      value: model.quality.omniscienceAccuracy,
+      max: 100,
+      unit: "%",
+    },
+    {
+      label: "Non-Hallucination Rate",
+      value: model.quality.omniscienceNonHallucination,
+      max: 100,
+      unit: "%",
+    },
+    {
+      label: "LMSYS Chatbot Arena Elo",
+      value: model.quality.chatbotArenaElo,
+      max: 1600,
+      unit: "Elo",
+    },
+  ].filter(
+    (item): item is typeof item & { value: number } =>
+      typeof item.value === "number" && Number.isFinite(item.value) && item.value >= 0
+  );
 
   const tabs: {
     id: ModalTab;
@@ -71,48 +152,42 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={`${model.name} details`}
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 md:p-6 bg-neutral-950/55 backdrop-blur-sm select-none animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 md:p-6 bg-neutral-950/55 backdrop-blur-sm animate-in fade-in duration-150"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-4xl max-h-[92vh] bg-white rounded-2xl shadow-2xl border border-neutral-200 flex flex-col overflow-hidden text-neutral-900"
+        className="flex h-[min(860px,calc(100dvh-1rem))] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-neutral-300 bg-white text-neutral-900 shadow-2xl sm:h-[min(860px,calc(100dvh-2rem))] md:h-[min(860px,calc(100dvh-3rem))]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header */}
-        <div className="p-4 sm:p-6 border-b border-neutral-200 flex items-start justify-between gap-4 bg-neutral-50/70 shrink-0">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-neutral-200 bg-white px-4 py-4 sm:px-6 sm:py-5">
           <div className="flex min-w-0 flex-1 items-start gap-3 sm:gap-4">
             <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-neutral-100 border border-neutral-200 flex items-center justify-center shrink-0 text-neutral-800">
-              <Cpu size={25} strokeWidth={1.6} aria-hidden="true" />
+              <SaraLogoMark size={26} color="#171717" aria-hidden="true" />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="break-words font-serif text-xl sm:text-2xl font-normal tracking-tight text-neutral-950">
-                  {model.name}
-                </h2>
-                <span className="px-2.5 py-1 rounded-full text-[10px] font-medium bg-neutral-100 text-neutral-700 border border-neutral-200">
+              <h2 className="break-words font-serif text-xl font-normal leading-tight tracking-tight text-neutral-950 sm:text-2xl">
+                {model.name}
+              </h2>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <span className="rounded-full border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-[11px] font-medium text-neutral-700">
                   {model.creatorDisplayName}
                 </span>
                 {model.weightsType === "open-weights" ? (
-                  <span className="px-2.5 py-1 rounded-full text-[10px] font-medium bg-neutral-100 text-neutral-700 border border-neutral-200">
+                  <span className="rounded-full border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-[11px] font-medium text-neutral-700">
                     Open Weights
                   </span>
                 ) : model.weightsType === "commercial-restricted" ? (
-                  <span className="px-2.5 py-1 rounded-full text-[10px] font-medium bg-neutral-100 text-neutral-700 border border-neutral-200">
+                  <span className="rounded-full border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-[11px] font-medium text-neutral-700">
                     Restricted License
                   </span>
                 ) : (
-                  <span className="px-2.5 py-1 rounded-full text-[10px] font-medium bg-neutral-100 text-neutral-700 border border-neutral-200">
+                  <span className="rounded-full border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-[11px] font-medium text-neutral-700">
                     Proprietary
                   </span>
                 )}
-                {model.isReasoningModel && (
-                  <span className="px-2.5 py-1 rounded-full text-[10px] font-medium bg-neutral-100 text-neutral-700 border border-neutral-200 flex items-center gap-1">
-                    <Sparkles size={11} />
-                    Extended Thinking
-                  </span>
-                )}
               </div>
-              <p className="text-xs text-neutral-500 mt-1.5 max-w-2xl leading-relaxed line-clamp-2">
+              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-neutral-600 line-clamp-2">
                 {model.summary}
               </p>
             </div>
@@ -126,7 +201,7 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
                   onCompare(model);
                   onClose();
                 }}
-                className="px-3.5 py-2 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/25"
+                className="h-10 rounded-full border border-neutral-900 bg-neutral-900 px-5 text-sm font-medium text-white transition-colors hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/25"
               >
                 Compare
               </button>
@@ -135,7 +210,7 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close modal"
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-neutral-200 text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
             >
               <X size={17} strokeWidth={1.75} />
             </button>
@@ -146,7 +221,7 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
         <div
           role="tablist"
           aria-label="Model detail tabs"
-          className="flex items-center px-4 sm:px-6 border-b border-neutral-200 gap-1.5 bg-white shrink-0 overflow-x-auto no-scrollbar"
+          className="flex min-h-[60px] shrink-0 items-center gap-2 overflow-x-auto border-b border-neutral-200 bg-neutral-50/70 px-4 sm:px-6"
         >
           {tabs.map((tab) => {
             const Icon = tab.icon;
@@ -158,13 +233,13 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
                 aria-selected={isActive}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`my-2 px-3 py-2 text-xs font-medium border flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/25 ${
+                className={`h-10 shrink-0 rounded-full border px-4 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/25 inline-flex items-center gap-2 whitespace-nowrap ${
                   isActive
-                    ? "border-neutral-900 bg-neutral-900 text-white font-semibold"
-                    : "border-transparent text-neutral-500 hover:border-neutral-200 hover:bg-neutral-50 hover:text-neutral-900"
+                    ? "border-neutral-900 bg-neutral-900 text-white"
+                    : "border-neutral-200 bg-white text-neutral-600 hover:border-neutral-400 hover:text-neutral-900"
                 }`}
               >
-                <Icon size={14} />
+                <Icon size={16} />
                 <span>{tab.label}</span>
               </button>
             );
@@ -172,7 +247,7 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
         </div>
 
         {/* Tab Body */}
-        <div className="p-4 sm:p-6 flex-1 overflow-y-auto no-scrollbar text-xs tabular-nums">
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 text-sm tabular-nums sm:px-6 sm:py-6">
           {activeTab === "overview" && (
             <div className="space-y-6">
               {/* Top Quick Stats Grid */}
@@ -281,7 +356,7 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
                   {model.tags.map((tag) => (
                     <span
                       key={tag}
-                      className="px-2.5 py-1 rounded-full border border-neutral-200 bg-neutral-100 text-neutral-700 text-[10px] font-medium"
+                      className="rounded-full border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs font-medium text-neutral-700"
                     >
                       #{tag}
                     </span>
@@ -305,128 +380,14 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
                 </span>
               </div>
 
-              {/* Detailed Evaluation Progress Bars */}
-              <div className="space-y-3 pt-2">
-                {[
-                  {
-                    label: "SWE-bench Verified (Software Engineering)",
-                    val: model.quality.sweBenchVerified,
-                    max: 100,
-                    unit: "%",
-                  },
-                  {
-                    label: "GPQA Diamond (PhD-level Science & Math)",
-                    val: model.quality.gpqaDiamond,
-                    max: 100,
-                    unit: "%",
-                  },
-                  {
-                    label: "MMLU-Pro (Multi-discipline Reasoning)",
-                    val: model.quality.mmluPro,
-                    max: 100,
-                    unit: "%",
-                  },
-                  {
-                    label: "Terminal-Bench 4.0 (Terminal & Agentic Coding)",
-                    val: model.quality.terminalBench40,
-                    max: 100,
-                    unit: "%",
-                  },
-                  {
-                    label: "FrontierCode 1.1 (Repository Engineering)",
-                    val: model.quality.frontierCode11,
-                    max: 100,
-                    unit: "%",
-                  },
-                  {
-                    label: "AA-Briefcase v1.1 (Agentic Knowledge Work)",
-                    val: model.quality.briefcaseV11,
-                    max: 100,
-                    unit: "%",
-                  },
-                  {
-                    label: "GDPval-AA v2.1 (Real-world Work Tasks)",
-                    val: model.quality.gdpvalAa,
-                    max: 100,
-                    unit: "%",
-                  },
-                  {
-                    label: "AutomationBench-AA (SaaS Workflow Automation)",
-                    val: model.quality.automationBenchAa,
-                    max: 100,
-                    unit: "%",
-                  },
-                  {
-                    label: "AA-AnalystAgent (Quantitative & Document Analysis)",
-                    val: model.quality.analystAgentAa,
-                    max: 100,
-                    unit: "%",
-                  },
-                  {
-                    label: "ITBench-AA (Kubernetes Incident Root Cause)",
-                    val: model.quality.itBenchAa,
-                    max: 100,
-                    unit: "%",
-                  },
-                  {
-                    label: "Humanity's Last Exam (Complex Knowledge)",
-                    val: model.quality.humanitiesLastExam,
-                    max: 100,
-                    unit: "%",
-                  },
-                  {
-                    label: "MATH 500 (Competition Math)",
-                    val: model.quality.math500,
-                    max: 100,
-                    unit: "%",
-                  },
-                  {
-                    label: "Omniscience (Factuality & Accuracy)",
-                    val: model.quality.omniscienceAccuracy,
-                    max: 100,
-                    unit: "%",
-                  },
-                  {
-                    label: "Non-Hallucination Rate",
-                    val: model.quality.omniscienceNonHallucination,
-                    max: 100,
-                    unit: "%",
-                  },
-                  {
-                    label: "LMSYS Chatbot Arena Elo",
-                    val: model.quality.chatbotArenaElo,
-                    max: 1600,
-                    unit: "Elo",
-                  },
-                ]
-                  .filter((item) => item.val !== null && item.val > 0)
-                  .map((item) => (
-                    <div
-                      key={item.label}
-                      className="p-3 rounded-lg border border-neutral-100 bg-white"
-                    >
-                      <div className="flex justify-between items-center mb-1.5">
-                        <span className="font-medium text-neutral-700">{item.label}</span>
-                        <span className="font-semibold text-neutral-900 tabular-nums">
-                          {item.val} {item.unit}
-                        </span>
-                      </div>
-                      <div className="w-full h-2 rounded-full bg-neutral-100 overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-neutral-900 transition-[width] duration-300 ease-out"
-                          style={{ width: `${Math.min(100, ((item.val ?? 0) / item.max) * 100)}%` }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-              </div>
+              <BenchmarkScoreChart items={benchmarkItems} />
             </div>
           )}
 
           {activeTab === "performance" && (
             <div className="space-y-6">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-100">
+                <div className="rounded-2xl border border-neutral-200 bg-neutral-50 p-4">
                   <div className="flex items-center gap-1.5 text-neutral-500 mb-1">
                     <Zap size={14} />
                     <span className="text-[11px] font-semibold uppercase">Median Speed</span>
@@ -442,7 +403,7 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
                   )}
                 </div>
 
-                <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-100">
+                <div className="rounded-2xl border border-neutral-200 bg-neutral-50 p-4">
                   <div className="flex items-center gap-1.5 text-neutral-500 mb-1">
                     <Gauge size={14} />
                     <span className="text-[11px] font-semibold uppercase">Latency (TTFT)</span>
@@ -458,7 +419,7 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
                   )}
                 </div>
 
-                <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-100">
+                <div className="rounded-2xl border border-neutral-200 bg-neutral-50 p-4">
                   <div className="flex items-center gap-1.5 text-neutral-500 mb-1">
                     <Clock size={14} />
                     <span className="text-[11px] font-semibold uppercase">500-Token Time</span>
@@ -494,7 +455,7 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
           {activeTab === "pricing" && (
             <div className="space-y-4">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-100">
+                <div className="rounded-2xl border border-neutral-200 bg-neutral-50 p-3.5">
                   <span className="text-[10px] uppercase font-semibold text-neutral-400">
                     Input (Standard)
                   </span>
@@ -504,7 +465,7 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
                   <span className="text-[10px] text-neutral-500">per 1M tokens</span>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-100">
+                <div className="rounded-2xl border border-neutral-200 bg-neutral-50 p-3.5">
                   <span className="text-[10px] uppercase font-semibold text-neutral-400">
                     Output (Generation)
                   </span>
@@ -514,7 +475,7 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
                   <span className="text-[10px] text-neutral-500">per 1M tokens</span>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-100">
+                <div className="rounded-2xl border border-neutral-200 bg-neutral-50 p-3.5">
                   <span className="text-[10px] uppercase font-semibold text-neutral-400">
                     Cache Hit Read
                   </span>
@@ -524,7 +485,7 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
                   <span className="text-[10px] text-neutral-500">per 1M tokens</span>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-100">
+                <div className="rounded-2xl border border-neutral-200 bg-neutral-50 p-3.5">
                   <span className="text-[10px] uppercase font-semibold text-neutral-400">
                     Blended 3:1 Price
                   </span>
@@ -609,7 +570,7 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-4 sm:px-6 py-3.5 bg-neutral-50 border-t border-neutral-100 flex items-center justify-between gap-3 text-xs text-neutral-500 shrink-0">
+        <div className="flex shrink-0 flex-col items-start justify-between gap-3 border-t border-neutral-200 bg-neutral-50 px-4 py-4 text-xs text-neutral-600 sm:flex-row sm:items-center sm:px-6">
           <span className="leading-relaxed">
             Sara Intelligence Index is a composite. Reference performance and pricing:{" "}
             <a
@@ -626,7 +587,7 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white font-semibold transition-colors cursor-pointer"
+            className="h-10 shrink-0 rounded-full border border-neutral-900 bg-neutral-900 px-5 font-medium text-white transition-colors hover:bg-neutral-800"
           >
             Done
           </button>
