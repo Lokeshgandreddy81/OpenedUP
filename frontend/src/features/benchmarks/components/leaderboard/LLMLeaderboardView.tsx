@@ -152,7 +152,7 @@ function FilterSelect<T extends string>({
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         onClick={() => setIsOpen((v) => !v)}
-        className="relative h-10 min-h-[40px] pl-3.5 pr-8 text-xs font-semibold rounded-xl border border-neutral-200 bg-white text-neutral-700 hover:border-neutral-300 hover:bg-neutral-50/50 outline-none cursor-pointer whitespace-nowrap transition-colors flex items-center"
+        className="relative h-10 min-h-[40px] pl-3.5 pr-8 text-xs font-semibold rounded-full border border-neutral-200 bg-white text-neutral-700 hover:border-neutral-300 hover:bg-neutral-50 outline-none cursor-pointer whitespace-nowrap transition-colors flex items-center focus-visible:ring-2 focus-visible:ring-[#0047FF]/25"
       >
         {selected.label}
         <ChevronDown
@@ -169,7 +169,7 @@ function FilterSelect<T extends string>({
           <div
             role="listbox"
             aria-label={ariaLabel}
-            className="absolute left-0 top-full mt-1.5 z-50 min-w-full bg-white border border-neutral-200 rounded-xl shadow-[0_12px_32px_-8px_rgba(0,0,0,0.12)] py-1 overflow-hidden"
+            className="absolute left-0 top-full mt-1.5 z-50 min-w-full bg-white border border-neutral-200 rounded-2xl shadow-[0_12px_32px_-8px_rgba(0,0,0,0.12)] py-1 overflow-hidden"
           >
             {options.map((o) => (
               <button
@@ -371,14 +371,18 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
       {/* ========================================================
           1. HEADER SECTION (Newsreader Serif)
           ======================================================== */}
-      <section className="w-full px-4 sm:px-6 lg:px-8 pt-10 sm:pt-12 pb-6 sm:pb-8">
+      <section className="w-full px-4 sm:px-6 lg:px-8 pt-10 sm:pt-12 pb-5 sm:pb-6">
         {/* Centered Title & Subtitle */}
         <div className="flex flex-col items-center text-center">
+          <span className="mb-3 rounded-full border border-neutral-200 bg-neutral-50 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-500">
+            Sara model index
+          </span>
           <h1 className="font-serif text-4xl sm:text-5xl font-normal text-neutral-950 tracking-tight leading-tight">
             LLM Leaderboard
           </h1>
           <p className="mt-3 text-sm text-neutral-600 max-w-2xl leading-relaxed">
-            Comparison of AI models from OpenAI, Anthropic, Google, DeepSeek &amp; others
+            Compare model capability, speed, and cost in one view. The Sara Intelligence Index is
+            our composite score; reference measurements are attributed in each model profile.
           </p>
         </div>
       </section>
@@ -386,7 +390,7 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
       {/* ========================================================
           3. TABLE CONTROLS & FILTER BAR (All in the Same Level)
           ======================================================== */}
-      <section className="w-full px-4 sm:px-6 lg:px-8 pt-4 pb-3">
+      <section className="w-full px-4 sm:px-6 lg:px-8 pt-3 pb-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           {/* Left / Middle Group: Search input + Filter Dropdowns */}
           <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
@@ -403,7 +407,7 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Filter e.g. GPT, Meta"
-                className="w-full h-10 min-h-[40px] pl-10 pr-9 text-xs rounded-xl border border-neutral-200 bg-white focus:bg-white focus:border-neutral-300 focus:ring-1 focus:ring-neutral-200/50 text-neutral-900 placeholder:text-neutral-400 outline-none font-sans transition-all"
+                className="w-full h-10 min-h-[40px] pl-10 pr-9 text-xs rounded-full border border-neutral-200 bg-white focus:bg-white focus:border-neutral-300 focus:ring-2 focus:ring-[#0047FF]/15 text-neutral-900 placeholder:text-neutral-400 outline-none font-sans transition-all"
               />
               {searchQuery && (
                 <button
@@ -482,8 +486,8 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
 
             {/* Live Count & Reset Filter Button */}
             <div className="flex items-center gap-2 pl-1">
-              <span className="text-[11px] text-neutral-500 whitespace-nowrap">
-                Showing {sortedModels.length} of {models.length}
+              <span className="text-[11px] tabular-nums text-neutral-500 whitespace-nowrap">
+                {sortedModels.length} of {models.length} models
               </span>
               {(searchQuery ||
                 weightsFilter !== "all" ||
@@ -510,7 +514,7 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
           </div>
 
           {/* 3. Mode Toggle Pills: All Models vs Top 10 (Right Corner) */}
-          <div className="inline-flex items-center gap-1 bg-neutral-100 p-0.5 rounded-full select-none shrink-0 border-0">
+          <div className="inline-flex items-center gap-1 bg-neutral-100 p-1 rounded-full select-none shrink-0 border border-neutral-200/70">
             <button
               type="button"
               onClick={() => setActiveLeaderboardMode("all")}
@@ -560,11 +564,11 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
           4. LEADERBOARD DATA TABLE
           ======================================================== */}
       <section className="w-full px-4 sm:px-6 lg:px-8 pb-12">
-        <div className="w-full overflow-x-auto rounded-2xl bg-white">
-          <table className="w-full border-collapse text-left text-sm">
+        <div className="w-full overflow-x-auto rounded-2xl border border-neutral-200 bg-white shadow-[0_8px_28px_-24px_rgba(15,23,42,0.45)]">
+          <table className="w-full border-collapse text-left text-sm tabular-nums">
             {/* Table Header */}
             <thead>
-              <tr className="bg-neutral-50/80 text-neutral-700 font-semibold select-none">
+              <tr className="border-b border-neutral-200 bg-neutral-50/80 text-neutral-700 font-semibold select-none">
                 {/* 1. Model Name */}
                 <th
                   scope="col"
@@ -653,7 +657,7 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
                         <ArrowUpDown size={11} className="text-neutral-400" />
                       )}
                     </div>
-                    <span className="text-[11px] font-normal text-neutral-400">Sara Analysis</span>
+                    <span className="text-[10px] font-medium text-[#0047FF]">Sara composite</span>
                   </button>
                 </th>
 
@@ -791,7 +795,7 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
                         onSelectModel?.(m);
                       }
                     }}
-                    className={`group  cursor-pointer ${isSelected ? "bg-[#0047FF]/5" : "/70"}`}
+                    className={`group cursor-pointer border-b border-neutral-100 last:border-b-0 transition-colors ${isSelected ? "bg-[#0047FF]/5" : "hover:bg-neutral-50/80"}`}
                   >
                     {/* 1. Model Name with Left Colored Indicator Bar */}
                     <td className="py-4 pl-5 pr-3 font-medium text-neutral-900">
@@ -801,14 +805,14 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
                           className="w-1 h-6 rounded-full shrink-0"
                           style={{ backgroundColor: accentColor }}
                         />
-                        <span className="font-medium text-sm text-neutral-900 group-">
+                        <span className="font-medium text-sm text-neutral-900 group-hover:text-[#0047FF] transition-colors">
                           {m.name}
                         </span>
                       </div>
                     </td>
 
                     {/* 2. Context Window */}
-                    <td className="py-4 px-4 text-center text-sm font-mono text-neutral-600">
+                    <td className="py-4 px-4 text-center text-sm font-mono tabular-nums text-neutral-600">
                       {formatContextWindow(m.contextWindowTokens)}
                     </td>
 
@@ -822,7 +826,7 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
 
                     {/* 4. Intelligence Index */}
                     <td className="py-4 px-4 text-center">
-                      <span className="font-bold text-sm text-neutral-950 font-mono">
+                      <span className="font-bold text-sm text-neutral-950 font-mono tabular-nums">
                         {m.quality.intelligenceIndex == null
                           ? "—"
                           : Math.round(m.quality.intelligenceIndex)}
@@ -830,24 +834,24 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
                     </td>
 
                     {/* 5. Blended Price */}
-                    <td className="py-4 px-4 text-right font-mono text-sm text-neutral-800">
+                    <td className="py-4 px-4 text-right font-mono tabular-nums text-sm text-neutral-800">
                       {formatPrice(m.pricing.blendedPricePer1M)}
                     </td>
 
                     {/* 6. Output Speed */}
-                    <td className="py-4 px-4 text-right font-mono text-sm text-neutral-800">
+                    <td className="py-4 px-4 text-right font-mono tabular-nums text-sm text-neutral-800">
                       {m.performance.outputSpeedTokensPerSec.median > 0
                         ? Math.round(m.performance.outputSpeedTokensPerSec.median)
                         : "—"}
                     </td>
 
                     {/* 7. Latency TTFT */}
-                    <td className="py-4 px-4 text-right font-mono text-sm text-neutral-700">
+                    <td className="py-4 px-4 text-right font-mono tabular-nums text-sm text-neutral-700">
                       {formatLatency(m.performance.ttftSeconds.median)}
                     </td>
 
                     {/* 8. Time to First Response (500-Token Time) */}
-                    <td className="py-4 px-4 text-right font-mono text-sm text-neutral-700">
+                    <td className="py-4 px-4 text-right font-mono tabular-nums text-sm text-neutral-700">
                       {format500TokenTime(m)}
                     </td>
 
@@ -864,7 +868,7 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
                               onSelectModel?.(m);
                             }
                           }}
-                          className="px-2.5 py-1 rounded-md text-xs font-medium text-neutral-600 bg-neutral-100/80   cursor-pointer flex items-center gap-0.5"
+                          className="px-2.5 py-1 rounded-full text-[11px] font-medium text-neutral-600 bg-neutral-100 hover:bg-neutral-200 cursor-pointer flex items-center gap-0.5 transition-colors"
                         >
                           <span>Model</span>
                           <span className="text-[10px]">↗</span>
