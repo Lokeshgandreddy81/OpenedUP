@@ -5,6 +5,7 @@ import "katex/dist/katex.min.css";
 import Prism from "prismjs";
 import "../../../app/rendering/registerPrismLanguages";
 import { MermaidRenderer, IntelligentUiDispatcher } from "./intelligent-ui";
+import { parseMixedMarkdownList, type MarkdownListItem } from "./markdownList";
 
 interface AssistantResponseProps {
   content: string;
@@ -362,6 +363,19 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
       const hrNode = <hr key={`rule-${index}`} />;
       allBlocks.push(hrNode);
       index += 1;
+      continue;
+    }
+
+    const mixedList = parseMixedMarkdownList(lines, index);
+    if (mixedList) {
+      const startIndex = index;
+      index = mixedList.endIndex;
+      precedingParagraph = "";
+      allBlocks.push(
+        <React.Fragment key={`mixed-list-${startIndex}`}>
+          {renderMixedMarkdownLists(mixedList.items, isStreaming && index === lines.length)}
+        </React.Fragment>
+      );
       continue;
     }
 
@@ -1066,6 +1080,55 @@ async function writeTextToClipboard(text: string) {
     fallback.remove();
   }
   if (!copied) throw new Error("Clipboard copy was unavailable");
+}
+
+function renderMixedMarkdownLists(
+  items: MarkdownListItem[],
+  hasOpenStreamingListItem: boolean
+): React.ReactNode[] {
+  let lastLeaf = items.at(-1);
+  while (lastLeaf?.children.length) lastLeaf = lastLeaf.children.at(-1);
+
+  const renderGroups = (siblings: MarkdownListItem[], path: string): React.ReactNode[] => {
+    const groups: MarkdownListItem[][] = [];
+    siblings.forEach((item) => {
+      const lastGroup = groups.at(-1);
+      if (!lastGroup || lastGroup[0]?.ordered !== item.ordered) groups.push([item]);
+      else lastGroup.push(item);
+    });
+
+    return groups.map((group, groupIndex) => {
+      const ordered = group[0]?.ordered ?? false;
+      const firstOrdinal = group[0]?.ordinal ?? 1;
+      const repeatsInitialOrdinal =
+        group.length > 1 && group.every((item) => item.ordinal === firstOrdinal);
+      const children = group.map((item, itemIndex) => (
+        <li
+          key={`${path}-${groupIndex}-${itemIndex}`}
+          value={
+            ordered ? (repeatsInitialOrdinal ? firstOrdinal + itemIndex : item.ordinal) : undefined
+          }
+        >
+          <InlineMarkdown
+            text={item.text}
+            streamingCaret={hasOpenStreamingListItem && item === lastLeaf}
+          />
+          {item.children.length > 0 &&
+            renderGroups(item.children, `${path}-${groupIndex}-${itemIndex}`)}
+        </li>
+      ));
+
+      return ordered ? (
+        <ol key={`${path}-ordered-${groupIndex}`} start={firstOrdinal}>
+          {children}
+        </ol>
+      ) : (
+        <ul key={`${path}-unordered-${groupIndex}`}>{children}</ul>
+      );
+    });
+  };
+
+  return renderGroups(items, "list");
 }
 
 function startsBlock(lines: string[], index: number): boolean {
