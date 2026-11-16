@@ -13,6 +13,10 @@ test("chart hover tooltips stay within the chart and flip below points near the 
 
   assert.equal(top.left, "50%");
   assert.equal(top.top, "12%");
+  assert.equal(top.boxSizing, "border-box");
+  assert.equal(top.width, "max-content");
+  assert.equal(top.minWidth, "min(12rem, calc(100vw - 2rem))");
+  assert.equal(top.maxWidth, "min(18rem, calc(100vw - 2rem))");
   assert.match(top.transform ?? "", /translateY\(0\.65rem\)/);
   assert.equal(middle.top, "50%");
   assert.match(middle.transform ?? "", /translateY\(-110%\)/);

@@ -180,6 +180,10 @@ export function chartTooltipPosition(y: number, height: number): React.CSSProper
     left: "50%",
     top: `${top}%`,
     transform: `translateX(-50%) ${verticalTransform}`,
+    boxSizing: "border-box",
+    width: "max-content",
+    minWidth: "min(12rem, calc(100vw - 2rem))",
+    maxWidth: "min(18rem, calc(100vw - 2rem))",
   };
 }
 
@@ -407,15 +411,17 @@ function PolarChart({ data, doughnut = false }: { data: ChartVisualPayload; doug
         {/* Floating Tooltip over Slice */}
         {activeSlice && (
           <div
-            className="pointer-events-none absolute z-20 box-border w-max max-w-[calc(100%-1rem)] rounded-lg bg-neutral-950 px-3 py-2 text-xs text-white shadow-xl"
+            className="pointer-events-none absolute z-20 rounded-lg bg-neutral-950 px-3 py-2 text-xs text-white shadow-xl"
             style={chartTooltipPosition(activeSlice.midY, 300)}
           >
-            <div className="flex items-center gap-1.5 font-semibold">
+            <div className="flex min-w-0 items-start gap-1.5 font-semibold">
               <span
                 className="h-2 w-2 rounded-full"
                 style={{ backgroundColor: activeSlice.color }}
               />
-              <span className="min-w-0 break-words leading-4">{activeSlice.label}</span>
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere] leading-4">
+                {activeSlice.label}
+              </span>
             </div>
             <div className="mt-1 text-[11px] text-neutral-300">
               <span className="whitespace-nowrap font-semibold text-white tabular-nums">
@@ -841,18 +847,20 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
       {/* Floating Tooltip */}
       {hoveredPoint && (
         <div
-          className="pointer-events-none absolute z-20 box-border w-max max-w-[calc(100%-1rem)] rounded-lg bg-neutral-900 px-3 py-1.5 text-xs text-white shadow-xl"
+          className="pointer-events-none absolute z-20 rounded-lg bg-neutral-900 px-3 py-1.5 text-xs text-white shadow-xl"
           style={chartTooltipPosition(hoveredPoint.y, HEIGHT)}
         >
-          <div className="flex items-center gap-1.5 font-semibold">
+          <div className="flex min-w-0 items-start gap-1.5 font-semibold">
             <span
               className="h-2 w-2 rounded-full"
               style={{ backgroundColor: hoveredPoint.color }}
             />
-            <span className="min-w-0 break-words leading-4">{hoveredPoint.series}</span>
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere] leading-4">
+              {hoveredPoint.series}
+            </span>
           </div>
-          <div className="mt-0.5 text-[11px] text-neutral-300">
-            <span className="break-words">{hoveredPoint.label}: </span>
+          <div className="mt-0.5 [overflow-wrap:anywhere] text-[11px] text-neutral-300">
+            <span>{hoveredPoint.label}: </span>
             <span className="font-semibold text-white tabular-nums">
               {formatAxisValue(hoveredPoint.value)}
             </span>
@@ -994,15 +1002,17 @@ function RadarChart({ data }: { data: ChartVisualPayload }) {
       </svg>
       {hoveredPoint && (
         <div
-          className="pointer-events-none absolute z-20 box-border w-max max-w-[calc(100%-1rem)] rounded-lg bg-neutral-900 px-3 py-1.5 text-xs text-white shadow-xl"
+          className="pointer-events-none absolute z-20 rounded-lg bg-neutral-900 px-3 py-1.5 text-xs text-white shadow-xl"
           style={chartTooltipPosition(hoveredPoint.y, 330)}
         >
-          <div className="flex items-center gap-1.5 font-semibold">
+          <div className="flex min-w-0 items-start gap-1.5 font-semibold">
             <span
               className="h-2 w-2 rounded-full"
               style={{ backgroundColor: hoveredPoint.color }}
             />
-            <span className="min-w-0 break-words leading-4">{hoveredPoint.series}</span>
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere] leading-4">
+              {hoveredPoint.series}
+            </span>
           </div>
           <div className="mt-0.5 text-[11px] text-neutral-300">
             <span className="break-words">{hoveredPoint.label}: </span>
