@@ -270,6 +270,34 @@ export const ChartVisualPayloadSchema = z
       .max(24),
   })
   .superRefine((chart, context) => {
+    const pointCount = chart.series[0]?.values.length ?? 0;
+    chart.series.forEach((series, index) => {
+      if (series.values.length !== pointCount) {
+        context.addIssue({
+          code: "custom",
+          path: ["series", index, "values"],
+          message: "Every series must provide one value for each chart category.",
+        });
+      }
+    });
+    if (chart.chartType !== "scatter" && !chart.xAxisLabels) {
+      context.addIssue({
+        code: "custom",
+        path: ["xAxisLabels"],
+        message: "Category labels are required; the renderer will not invent labels.",
+      });
+    }
+    if (
+      chart.chartType !== "scatter" &&
+      chart.xAxisLabels &&
+      chart.xAxisLabels.length !== pointCount
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["xAxisLabels"],
+        message: "Provide exactly one category label for every plotted value.",
+      });
+    }
     chart.series.forEach((series, index) => {
       if (series.xValues && series.xValues.length !== series.values.length) {
         context.addIssue({
@@ -279,11 +307,15 @@ export const ChartVisualPayloadSchema = z
         });
       }
     });
-    if (chart.chartType === "scatter" && chart.series.some((series) => !series.xValues)) {
-      context.addIssue({
-        code: "custom",
-        path: ["series"],
-        message: "Scatter charts require xValues for every series.",
+    if (chart.chartType === "scatter") {
+      chart.series.forEach((series, index) => {
+        if (!series.xValues) {
+          context.addIssue({
+            code: "custom",
+            path: ["series", index, "xValues"],
+            message: "Scatter charts require explicit xValues for every series.",
+          });
+        }
       });
     }
     if (chart.chartType === "radar") {

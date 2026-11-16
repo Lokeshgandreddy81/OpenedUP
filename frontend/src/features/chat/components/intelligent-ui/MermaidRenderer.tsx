@@ -27,7 +27,7 @@ mermaid.initialize({
     lineColor: "#475569",
     secondaryColor: "#0f172a",
     tertiaryColor: "#18181b",
-    mainBkg: "transparent",
+    mainBkg: "#1e293b",
     nodeBorder: "transparent",
     nodeTextColor: "#ffffff",
     clusterBkg: "transparent",
@@ -42,7 +42,6 @@ mermaid.initialize({
   themeCSS: `
     .background { fill: transparent !important; }
     .node rect, .node circle, .node ellipse, .node polygon, .node path {
-      fill: #1e293b;
       rx: 6px !important;
       ry: 6px !important;
       stroke: transparent !important;
@@ -333,19 +332,6 @@ function beautifyMermaidChart(rawChart: string): string {
   return chart;
 }
 
-function recoverGeneratedFlowchart(chart: string): string {
-  return chart
-    .replace(/\\n/g, "<br/>")
-    .replace(/\|([^|\n]+)\|/g, (_match, label: string) => {
-      const trimmedLabel = label.trim();
-      const quotedLabel = /^(["']).*\1$/.test(trimmedLabel)
-        ? trimmedLabel
-        : `"${trimmedLabel.replace(/"/g, "'")}"`;
-      return `|${quotedLabel}|`;
-    })
-    .replace(/^\s*style\s+[^\n]+\n?/gim, "");
-}
-
 function formatMermaidSource(source: string): string {
   return source
     .trim()
@@ -353,24 +339,6 @@ function formatMermaidSource(source: string): string {
     .split("\n")
     .map((line) => line.replace(/\t/g, "  ").trimEnd())
     .join("\n");
-}
-
-function horizontalPreviewSource(source: string): string | null {
-  const directive = /^(\s*(?:flowchart|graph)\b)([^\n]*)/im;
-  const match = directive.exec(source);
-  if (match) {
-    const tail = match[2] ?? "";
-    const direction = /\b(TB|TD|BT|LR|RL)\b/i.exec(tail)?.[1]?.toUpperCase();
-    if (direction === "LR") return null;
-    const nextTail = direction ? tail.replace(/\b(TB|TD|BT|LR|RL)\b/i, "LR") : ` LR${tail}`;
-    return source.replace(directive, `${match[1]}${nextTail}`);
-  }
-
-  if (!/^\s*stateDiagram(?:-v2)?\b/im.test(source)) return null;
-  if (/^[ \t]*direction[ \t]+LR\b/im.test(source)) return null;
-  const direction = /^([ \t]*direction[ \t]+)(TB|TD|BT|RL)\b/im;
-  if (direction.test(source)) return source.replace(direction, "$1LR");
-  return source.replace(/^(\s*stateDiagram(?:-v2)?)[ \t]*(?=\r?$)/im, "$1\n    direction LR");
 }
 
 function makeResponsiveSvg(svg: string, maxHeight: number | null): string {
@@ -388,15 +356,7 @@ async function renderPreviewSvg(source: string, renderPrefix: string): Promise<s
   const cleanSource = beautifyMermaidChart(source);
   const renderId = `${renderPrefix}_preview_edit_${Date.now()}`;
   const { svg } = await mermaid.render(renderId, cleanSource);
-
-  const horizontalSource = horizontalPreviewSource(cleanSource);
-  if (!horizontalSource) return makeResponsiveSvg(svg, null);
-  try {
-    const { svg: horizontalSvg } = await mermaid.render(`${renderId}_horizontal`, horizontalSource);
-    return makeResponsiveSvg(horizontalSvg, null);
-  } catch {
-    return makeResponsiveSvg(svg, null);
-  }
+  return makeResponsiveSvg(svg, null);
 }
 
 export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
@@ -485,16 +445,7 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
       setRenderError(null);
       try {
         const renderId = `mermaid_${uniqueId}_${Date.now()}`;
-        let svg: string;
-        try {
-          ({ svg } = await mermaid.render(renderId, cleanChart));
-        } catch (firstError) {
-          if (!/^\s*(?:graph|flowchart)\b/im.test(cleanChart)) throw firstError;
-          const recoveredChart = recoverGeneratedFlowchart(cleanChart);
-          if (recoveredChart === cleanChart) throw firstError;
-          const recovered = await mermaid.render(`${renderId}_recovered`, recoveredChart);
-          svg = recovered.svg;
-        }
+        const { svg } = await mermaid.render(renderId, cleanChart);
         if (!isCancelled) {
           const viewBox = /\bviewBox="[-\d.]+\s+[-\d.]+\s+([\d.]+)\s+([\d.]+)"/i.exec(svg);
           const viewWidth = Number(viewBox?.[1]);
@@ -506,29 +457,8 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
           setIsLargeDiagram(shouldOfferExpandedView);
           setIsExpanded(false);
           // Keep Mermaid's measured viewBox, while letting the chat column own the width.
-          let responsiveSvg = makeResponsiveSvg(svg, shouldOfferExpandedView ? 420 : 560);
-          let responsivePreviewSvg = makeResponsiveSvg(svg, null);
-          const horizontalSource = horizontalPreviewSource(cleanChart);
-          if (horizontalSource) {
-            try {
-              const { svg: horizontalSvg } = await mermaid.render(
-                `${renderId}_horizontal_preview`,
-                horizontalSource
-              );
-              const horizontalResponsiveSvg = makeResponsiveSvg(
-                horizontalSvg,
-                shouldOfferExpandedView ? 420 : 560
-              );
-              responsivePreviewSvg = makeResponsiveSvg(horizontalSvg, null);
-              // Tall top-to-bottom diagrams become unreadably small in the chat column.
-              // Prefer the wide layout inline when it makes better use of that space.
-              if (viewHeight > viewWidth * 0.82) {
-                responsiveSvg = horizontalResponsiveSvg;
-              }
-            } catch {
-              // Keep the original orientation if Mermaid cannot lay out this generated diagram horizontally.
-            }
-          }
+          const responsiveSvg = makeResponsiveSvg(svg, shouldOfferExpandedView ? 420 : 560);
+          const responsivePreviewSvg = makeResponsiveSvg(svg, null);
           setSvgHtml(responsiveSvg);
           setPreviewSvgHtml(responsivePreviewSvg);
           setRenderedChart(chart);

@@ -2183,7 +2183,7 @@ select:focus-visible,
 }
 
 @keyframes diagram-node-reveal {
-  from { opacity: 1; }
+  from { opacity: 0; }
   to { opacity: 1; }
 }
 

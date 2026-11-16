@@ -191,10 +191,7 @@ function extractPolarSlices(data: ChartVisualPayload) {
   // If multi-series where series each have 1 value (or multi-series pie chart)
   if (data.series.length > 1 && data.series.every((s) => s.values.length === 1)) {
     const values = data.series.map((s) => Math.max(0, finiteValues(s.values)[0] ?? 0));
-    const labels =
-      data.xAxisLabels && data.xAxisLabels.length === data.series.length
-        ? data.xAxisLabels
-        : data.series.map((s, i) => s.label || `Item ${i + 1}`);
+    const labels = data.xAxisLabels ?? [];
     const colors = data.series.map((s, i) => colorFor(s.color, i));
     return { values, labels, colors };
   }
@@ -202,7 +199,7 @@ function extractPolarSlices(data: ChartVisualPayload) {
   // Single series or default series
   const series = data.series[0];
   const values = finiteValues(series?.values ?? []).map((value) => Math.max(0, value));
-  const labels = data.xAxisLabels ?? values.map((_, index) => `Item ${index + 1}`);
+  const labels = data.xAxisLabels ?? [];
   const colors = values.map((_, index) => colorFor(undefined, index));
   return { values, labels, colors };
 }
@@ -287,7 +284,7 @@ function PolarChart({ data, doughnut = false }: { data: ChartVisualPayload; doug
       path,
       value,
       index,
-      label: labels[index] ?? `Item ${index + 1}`,
+      label: labels[index] ?? "",
       color: colors[index] ?? colorFor(undefined, index),
       formattedPercentage: formatPercentage(value, total),
       midX,
@@ -484,7 +481,7 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
   const [hoveredPoint, setHoveredPoint] = useState<HoveredPoint | null>(null);
   const series = data.series.map((entry) => ({ ...entry, values: finiteValues(entry.values) }));
   const count = Math.max(0, ...series.map((entry) => entry.values.length));
-  const labels = data.xAxisLabels ?? Array.from({ length: count }, (_, index) => `${index + 1}`);
+  const labels = data.xAxisLabels ?? [];
   const xLabelInterval = Math.max(1, Math.ceil(labels.length / 10));
   const labelCharacterLimit = Math.max(
     8,
@@ -528,7 +525,7 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
       : colorFor(entry.color, seriesIndex);
   const showBarValues = count <= 8 && series.length <= 3;
   const scatterXValues = series.flatMap(
-    (entry) => entry.xValues ?? entry.values.map((_, index) => index)
+    (entry) => entry.xValues ?? []
   );
   const xScale = makeAxisScale(scatterXValues, false);
   const xForScatterValue = (value: number) =>
@@ -626,13 +623,13 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
                     className="cursor-crosshair transition-[filter] duration-150 hover:brightness-110 focus-visible:outline-none"
                     tabIndex={0}
                     role="img"
-                    aria-label={`${entry.label}, ${labels[index] ?? `item ${index + 1}`}: ${formatAxisValue(value)}`}
+                    aria-label={`${entry.label}, ${labels[index] ?? ""}: ${formatAxisValue(value)}`}
                     onFocus={() =>
                       setHoveredPoint({
                         x: x + width / 2,
                         y: value >= 0 ? y : baseline + height,
                         series: entry.label,
-                        label: labels[index] ?? `Item ${index + 1}`,
+                        label: labels[index] ?? "",
                         value,
                         color: barColorFor(entry, seriesIndex, index),
                       })
@@ -643,7 +640,7 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
                         x: x + width / 2,
                         y: value >= 0 ? y : baseline + height,
                         series: entry.label,
-                        label: labels[index] ?? `Item ${index + 1}`,
+                        label: labels[index] ?? "",
                         value,
                         color: barColorFor(entry, seriesIndex, index),
                       })
@@ -714,13 +711,13 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
                       tabIndex={0}
                       role="img"
                       className="cursor-pointer transition-all duration-150"
-                      aria-label={`${entry.label}, ${labels[index] ?? `item ${index + 1}`}: ${formatAxisValue(value)}`}
+                      aria-label={`${entry.label}, ${labels[index] ?? ""}: ${formatAxisValue(value)}`}
                       onFocus={() =>
                         setHoveredPoint({
                           x: xForIndex(index),
                           y: yForValue(value),
                           series: entry.label,
-                          label: labels[index] ?? `Item ${index + 1}`,
+                          label: labels[index] ?? "",
                           value,
                           color,
                         })
@@ -731,7 +728,7 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
                           x: xForIndex(index),
                           y: yForValue(value),
                           series: entry.label,
-                          label: labels[index] ?? `Item ${index + 1}`,
+                          label: labels[index] ?? "",
                           value,
                           color,
                         })
@@ -874,8 +871,7 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
 function RadarChart({ data }: { data: ChartVisualPayload }) {
   const [hoveredPoint, setHoveredPoint] = useState<HoveredPoint | null>(null);
   const dimensions = Math.max(0, ...data.series.map((entry) => entry.values.length));
-  const labels =
-    data.xAxisLabels ?? Array.from({ length: dimensions }, (_, index) => `Metric ${index + 1}`);
+  const labels = data.xAxisLabels ?? [];
   const series = data.series;
   const maximum = Math.max(1, ...series.flatMap((entry) => finiteValues(entry.values)));
   const cx = 190;
@@ -968,14 +964,14 @@ function RadarChart({ data }: { data: ChartVisualPayload }) {
                   strokeWidth="2"
                   tabIndex={0}
                   role="img"
-                  aria-label={`${entry.label}, ${labels[index] ?? `Metric ${index + 1}`}: ${formatAxisValue(entry.values[index] ?? 0)}`}
+                  aria-label={`${entry.label}, ${labels[index] ?? ""}: ${formatAxisValue(entry.values[index] ?? 0)}`}
                   className="cursor-pointer transition-all duration-150 focus-visible:outline-none"
                   onFocus={() =>
                     setHoveredPoint({
                       x,
                       y,
                       series: entry.label,
-                      label: labels[index] ?? `Metric ${index + 1}`,
+                      label: labels[index] ?? "",
                       value: entry.values[index] ?? 0,
                       color,
                     })
@@ -986,7 +982,7 @@ function RadarChart({ data }: { data: ChartVisualPayload }) {
                       x,
                       y,
                       series: entry.label,
-                      label: labels[index] ?? `Metric ${index + 1}`,
+                      label: labels[index] ?? "",
                       value: entry.values[index] ?? 0,
                       color,
                     })

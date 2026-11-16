@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { ChartVisualPayload } from "@charan-interiors/contracts";
 import { resolveIntelligentUi } from "./components/intelligent-ui/intelligentUiResolution";
 
-test("AUDIT TEST 1: Scatter chart string xValues normalization and coordinate auto-alignment", () => {
+test("AUDIT TEST 1: Scatter chart preserves explicit numeric string coordinates", () => {
   // LLM emits scatter chart with string numbers in xValues
   const rawPayload = {
     type: "chart",
@@ -27,7 +27,7 @@ test("AUDIT TEST 1: Scatter chart string xValues normalization and coordinate au
     assert.deepEqual(payload.series[0].xValues, [160.5, 172.0, 185.3]);
   }
 
-  // LLM emits scatter chart where xValues is omitted
+  // Missing scatter coordinates must be rejected instead of synthesized from indexes.
   const rawPayloadOmittedX = {
     type: "chart",
     chartType: "scatter",
@@ -41,10 +41,34 @@ test("AUDIT TEST 1: Scatter chart string xValues normalization and coordinate au
   };
 
   const resolutionOmitted = resolveIntelligentUi(rawPayloadOmittedX);
-  assert.equal(resolutionOmitted.status, "ready");
-  if (resolutionOmitted.status === "ready") {
-    const payload = resolutionOmitted.payload as ChartVisualPayload;
-    assert.deepEqual(payload.series[0].xValues, [0, 1, 2, 3]);
+  assert.equal(resolutionOmitted.status, "invalid");
+  if (resolutionOmitted.status === "invalid") {
+    assert.ok(resolutionOmitted.issues.some((issue) => issue.path === "series.0.xValues"));
+  }
+});
+
+test("chart payload rejects missing category labels, series labels, and nonnumeric points", () => {
+  const cases = [
+    {
+      payload: { type: "chart", chartType: "bar", series: [{ label: "Scores", values: [12, 8] }] },
+      path: "xAxisLabels",
+    },
+    {
+      payload: { type: "chart", chartType: "bar", xAxisLabels: ["A"], series: [{ values: [12] }] },
+      path: "series.0.label",
+    },
+    {
+      payload: { type: "chart", chartType: "bar", xAxisLabels: ["A"], series: [{ label: "Scores", values: ["missing"] }] },
+      path: "series.0.values.0",
+    },
+  ];
+
+  for (const { payload, path } of cases) {
+    const result = resolveIntelligentUi(payload);
+    assert.equal(result.status, "invalid");
+    if (result.status === "invalid") {
+      assert.ok(result.issues.some((issue) => issue.path === path), `${path} should be reported`);
+    }
   }
 });
 

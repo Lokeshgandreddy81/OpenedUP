@@ -161,7 +161,7 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
       >
         {/* Top Header */}
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-neutral-200 bg-white px-4 py-4 sm:px-6 sm:py-5">
-          <div className="flex min-w-0 flex-1 items-start gap-3 sm:gap-4">
+          <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
             <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-neutral-100 border border-neutral-200 flex items-center justify-center shrink-0 text-neutral-800">
               <CreatorLogo creator={model.creator} size={30} />
             </div>
@@ -228,7 +228,7 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
                 aria-selected={isActive}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/25 ${
+                className={`inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/25 sm:flex-1 sm:justify-center ${
                   isActive
                     ? "border-neutral-700 bg-neutral-700 text-white"
                     : "border-neutral-200 bg-white text-neutral-600 hover:border-neutral-400 hover:text-neutral-900"
@@ -286,25 +286,25 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
               </div>
 
               {/* Technical Specifications */}
-              <div>
-                <h3 className="font-serif text-lg font-normal text-neutral-950 tracking-tight mb-3">
+              <div className="pt-3">
+                <h3 className="mb-4 text-center font-serif text-lg font-normal tracking-tight text-neutral-950">
                   Technical Specifications
                 </h3>
-                <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <div className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-neutral-50/50 px-4 py-3">
+                <dl className="grid grid-cols-1 gap-2.5">
+                  <div className="flex min-h-14 items-center justify-between gap-3 rounded-xl bg-neutral-50/50 px-4 py-3">
                     <dt className="text-xs font-medium text-neutral-500">Context Window</dt>
                     <dd className="text-right font-semibold text-neutral-900 tabular-nums">
                       {model.contextWindowTokens.toLocaleString()} tokens
                     </dd>
                   </div>
-                  <div className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-neutral-50/50 px-4 py-3">
+                  <div className="flex min-h-14 items-center justify-between gap-3 rounded-xl bg-neutral-50/50 px-4 py-3">
                     <dt className="text-xs font-medium text-neutral-500">Max Output Length</dt>
                     <dd className="text-right font-semibold text-neutral-900 tabular-nums">
                       {model.maxOutputTokens.toLocaleString()} tokens
                     </dd>
                   </div>
                   {model.totalParametersB && (
-                    <div className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-neutral-50/50 px-4 py-3">
+                    <div className="flex min-h-14 items-center justify-between gap-3 rounded-xl bg-neutral-50/50 px-4 py-3">
                       <dt className="text-xs font-medium text-neutral-500">Total Parameters</dt>
                       <dd className="text-right font-semibold text-neutral-900 tabular-nums">
                         {model.totalParametersB}B parameters
@@ -312,7 +312,7 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
                     </div>
                   )}
                   {model.activeParametersB && (
-                    <div className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-neutral-50/50 px-4 py-3">
+                    <div className="flex min-h-14 items-center justify-between gap-3 rounded-xl bg-neutral-50/50 px-4 py-3">
                       <dt className="max-w-[52%] text-xs font-medium text-neutral-500">
                         Active Parameters (Inference)
                       </dt>
@@ -321,13 +321,13 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
                       </dd>
                     </div>
                   )}
-                  <div className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-neutral-50/50 px-4 py-3">
+                  <div className="flex min-h-14 items-center justify-between gap-3 rounded-xl bg-neutral-50/50 px-4 py-3">
                     <dt className="text-xs font-medium text-neutral-500">Supported Modalities</dt>
                     <dd className="text-right font-medium capitalize text-neutral-900">
                       {model.modalities.join(", ")}
                     </dd>
                   </div>
-                  <div className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-neutral-50/50 px-4 py-3">
+                  <div className="flex min-h-14 items-center justify-between gap-3 rounded-xl bg-neutral-50/50 px-4 py-3">
                     <dt className="text-xs font-medium text-neutral-500">Release Date</dt>
                     <dd className="text-right font-medium text-neutral-900">{model.releaseDate}</dd>
                   </div>

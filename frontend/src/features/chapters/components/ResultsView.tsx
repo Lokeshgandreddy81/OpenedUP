@@ -2130,7 +2130,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                     : "bg-transparent hover:bg-white/20 text-white"
                 }`}
               >
-                <PanelLeftOpen size={18} strokeWidth={1.8} aria-hidden={true} />
+                <PanelLeft size={18} strokeWidth={1.8} aria-hidden={true} />
               </button>
             </div>
           )}

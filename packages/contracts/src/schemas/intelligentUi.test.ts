@@ -266,6 +266,7 @@ test("ChartVisualPayloadSchema: rejects negative slices on polar charts and enfo
   const barNegative = ChartVisualPayloadSchema.safeParse({
     type: "chart",
     chartType: "bar",
+    xAxisLabels: ["Q1", "Q2", "Q3", "Q4"],
     series: [{ label: "Quarterly Growth %", values: [5.2, -1.8, 3.4, -0.5] }],
   });
   assert.equal(barNegative.success, true);
