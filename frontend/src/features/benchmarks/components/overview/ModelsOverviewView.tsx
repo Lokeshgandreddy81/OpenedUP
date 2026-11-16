@@ -1672,7 +1672,7 @@ export const TokenUseFullSection: React.FC = () => {
       {/* Index Card */}
       <div className="w-full overflow-hidden bg-white">
         {/* View Tabs */}
-        <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-neutral-200/70 bg-neutral-50 p-1 no-scrollbar mx-5 mt-3">
+        <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-neutral-100 p-1 no-scrollbar mx-5 mt-3">
           {viewTabs.map((tab) => (
             <button
               key={tab.label}
@@ -1909,7 +1909,7 @@ export const CostFullSection: React.FC = () => {
       {/* Index Card */}
       <div className="w-full overflow-hidden bg-white">
         {/* View Tabs */}
-        <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-neutral-200/70 bg-neutral-50 p-1 no-scrollbar mx-5 mt-3">
+        <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-neutral-100 p-1 no-scrollbar mx-5 mt-3">
           {viewTabs.map((tab) => (
             <button
               key={tab.label}
@@ -2235,7 +2235,7 @@ export const ContextWindowFullSection: React.FC = () => {
       {/* Index Card */}
       <div className="w-full overflow-hidden bg-white">
         {/* View Tabs */}
-        <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-neutral-200/70 bg-neutral-50 p-1 no-scrollbar mx-5 mt-3">
+        <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-neutral-100 p-1 no-scrollbar mx-5 mt-3">
           {viewTabs.map((tab) => (
             <button
               key={tab.label}
@@ -2753,7 +2753,7 @@ export const ResponseTimeFullSection: React.FC = () => {
       {/* Index Card */}
       <div className="w-full overflow-hidden bg-white">
         {/* View Tabs */}
-        <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-neutral-200/70 bg-neutral-50 p-1 no-scrollbar mx-5 mt-3">
+        <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-neutral-100 p-1 no-scrollbar mx-5 mt-3">
           {viewTabs.map((tab) => (
             <button
               key={tab.id}
@@ -3627,7 +3627,7 @@ export const ModelsOverviewView: React.FC = () => {
     <div className="mx-auto flex w-full max-w-[1560px] flex-col items-center gap-8 px-2 pb-16 animate-in fade-in duration-150 sm:gap-10 sm:px-6">
       {/* Top Segmented Modality Selector (Language, Image, Video, Transcribe & Speech) */}
       <div className="flex w-full justify-center">
-        <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-neutral-200/70 bg-neutral-50 p-1 select-none">
+        <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-neutral-100 p-1 select-none">
           {OVERVIEW_MODALITY_TABS.map((tab) => {
             const isActive = activeModality === tab.id;
             return (
@@ -3650,12 +3650,12 @@ export const ModelsOverviewView: React.FC = () => {
       </div>
 
       {/* Creator Filter Strip */}
-      <div className="flex w-full flex-wrap items-center justify-between gap-3 border-b border-neutral-200/70 pb-4">
+      <div className="flex w-full flex-wrap items-center justify-between gap-3 pb-4">
         <div className="flex min-w-0 items-center gap-3">
           <span className="shrink-0 text-[11px] font-medium text-neutral-500">
             Filter by creator
           </span>
-          <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-neutral-200/70 bg-neutral-50 p-1 select-none">
+          <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-neutral-100 p-1 select-none">
             {CREATOR_FILTER_OPTIONS.map((opt) => {
               const isActive = creatorFilter === opt.id;
               return (
