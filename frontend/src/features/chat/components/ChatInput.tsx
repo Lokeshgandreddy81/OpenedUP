@@ -1019,7 +1019,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   <span className="hidden xxs:inline text-[10px] text-neutral-400">tokens</span>
                 </div>
               ) : (
-                selectedModelMeta.contextWindowTokens && (
+                selectedModelMeta.contextWindowTokens && !chapterContextLabel && (
                   <div
                     data-testid="token-counter-pill"
                     aria-label={`Context window limit: ${formatTokenLimit(selectedModelMeta.contextWindowTokens)}`}
