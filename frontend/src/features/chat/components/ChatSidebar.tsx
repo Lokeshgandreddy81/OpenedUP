@@ -219,12 +219,12 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
         </button>
       </div>
 
-      {/* ─── DEDICATED SARA SIDEBAR (260px) — Opens across all views ─── */}
+      {/* ─── DEDICATED SARA SIDEBAR (272px) — Opens across all views ─── */}
       {isOpen && (
         <aside
           ref={sidebarRef}
           aria-label="Chat history"
-          className="absolute inset-y-0 left-0 z-40 flex h-full w-[260px] min-w-[260px] max-w-[260px] shrink-0 flex-col border-r border-neutral-200/80 bg-white py-3 select-none shadow-[12px_0_36px_-28px_rgba(0,0,0,0.12)] transition-all duration-150 sm:static sm:w-[260px] sm:shadow-none"
+          className="absolute inset-y-0 left-0 z-40 flex h-full w-[272px] min-w-[272px] max-w-[272px] shrink-0 flex-col border-r border-neutral-200/80 bg-white py-3 select-none shadow-[12px_0_36px_-28px_rgba(0,0,0,0.12)] transition-all duration-150 sm:static sm:w-[272px] sm:shadow-none"
         >
           {/* Top action row: Sara brand + Search + Collapse sidebar matching screenshot */}
           <div className="flex items-center justify-between px-3.5 pb-2.5 mb-1">
@@ -261,7 +261,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
 
           {/* Search input when open */}
           {isSearchOpen && (
-            <div className="px-2.5 mb-2">
+            <div className="px-3.5 mb-2">
               <div className="flex items-center gap-2 bg-neutral-100/90 rounded-lg px-2.5 py-1.5 ring-1 ring-neutral-200/60">
                 <Search size={14} className="text-neutral-400 shrink-0" />
                 <input
@@ -286,14 +286,14 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
           )}
 
           {/* Navigation action list matching ChatGPT sidebar */}
-          <div className="px-2 mb-2 flex flex-col gap-0.5">
+          <div className="px-1.5 mb-2 flex flex-col gap-0.5">
             <button
               type="button"
               onClick={() => {
                 onSelectView?.("chat");
                 onNewChat();
               }}
-              className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[14px] leading-5 font-normal text-neutral-800 hover:text-neutral-950 hover:bg-neutral-100/70 transition-colors cursor-pointer border-0 text-left"
+              className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-[14px] leading-5 font-normal text-neutral-800 hover:text-neutral-950 hover:bg-neutral-100/70 transition-colors cursor-pointer border-0 text-left"
             >
               <SquarePen size={16} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
               <span>New chat</span>
@@ -302,7 +302,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
             <button
               type="button"
               onClick={() => onSelectView?.("projects")}
-              className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
+              className={`w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
                 activeView === "projects"
                   ? "bg-neutral-100 text-neutral-950 font-medium"
                   : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100/70 font-normal"
@@ -315,7 +315,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
             <button
               type="button"
               onClick={() => onSelectView?.("artifacts")}
-              className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
+              className={`w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
                 activeView === "artifacts"
                   ? "bg-neutral-100 text-neutral-950 font-medium"
                   : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100/70 font-normal"
@@ -328,7 +328,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
             <button
               type="button"
               onClick={() => onSelectView?.("chapters")}
-              className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
+              className={`w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
                 activeView === "chapters"
                   ? "bg-neutral-100 text-neutral-950 font-medium"
                   : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100/70 font-normal"
@@ -341,7 +341,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
             <button
               type="button"
               onClick={() => onSelectView?.("customize")}
-              className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
+              className={`w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
                 activeView === "customize"
                   ? "bg-neutral-100 text-neutral-950 font-medium"
                   : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100/70 font-normal"
@@ -353,14 +353,14 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
           </div>
 
           {/* Recents section */}
-          <div className="mt-1 flex-1 min-h-0 flex flex-col overflow-y-auto px-2 pt-2 pb-3 no-native-scrollbar no-scrollbar">
-            <div className="px-2.5 pt-2 pb-1 text-[11px] font-medium text-neutral-400 uppercase tracking-wider select-none">
+          <div className="mt-1 flex-1 min-h-0 flex flex-col overflow-y-auto px-1.5 pt-1 pb-3 no-native-scrollbar no-scrollbar">
+            <div className="px-2 pt-1 pb-1 text-[11px] font-medium text-neutral-400 uppercase tracking-wider select-none">
               Recents
             </div>
 
             <div className="flex flex-col gap-0.5 mt-0.5">
               {conversations.filter((c) => !c.isArchived).length === 0 ? (
-                <div className="px-2.5 py-4 text-[12px] text-neutral-400 font-normal select-none">
+                <div className="px-2 py-4 text-[12px] text-neutral-400 font-normal select-none">
                   No recent chats
                 </div>
               ) : (
@@ -384,7 +384,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                     key={conv.id}
                     role="group"
                     aria-label={`Conversation: ${conv.title}`}
-                    className={`group relative flex items-center justify-between rounded-lg px-2.5 py-2 text-[14px] leading-5 transition-colors select-none ${
+                    className={`group relative flex items-center justify-between rounded-lg px-2 py-1.5 text-[14px] leading-5 transition-colors select-none ${
                       isActive
                         ? "bg-neutral-100 text-neutral-950 font-medium"
                         : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-50/90 font-normal"
@@ -519,7 +519,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
       {/* Account identity matching screenshot */}
       <div
         ref={accountMenuRef}
-        className="relative mt-auto min-w-0 border-t border-neutral-200/80 px-3 py-2.5 select-none"
+        className="relative mt-auto min-w-0 border-t border-neutral-200/80 px-3.5 py-2 select-none"
       >
         <div className="flex min-w-0 items-center justify-between">
           <button
