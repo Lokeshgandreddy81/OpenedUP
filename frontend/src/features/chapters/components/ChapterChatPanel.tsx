@@ -708,26 +708,26 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
         <div className="chat-canvas-ambient-wash" />
         <div className="chat-canvas-composer-wash" />
       </div>
-      <div className="relative z-10 flex shrink-0 items-center justify-between border-b border-neutral-200/60 bg-white px-4 py-2.5">
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="relative z-10 flex shrink-0 items-center justify-between gap-3 border-b border-neutral-200/70 bg-white/95 px-4 py-3 backdrop-blur-sm sm:px-5">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
           {isDocumentScope ? (
             <Layers size={14} className="shrink-0 text-neutral-900" />
           ) : (
             <BookOpen size={14} className="shrink-0 text-neutral-500" />
           )}
-          <span className="truncate text-[12px] font-semibold text-neutral-900">
+          <span className="truncate text-[12.5px] font-semibold tracking-[-0.01em] text-neutral-900">
             {isDocumentScope
               ? documentTitle
                 ? `${documentTitle} · All`
                 : "Entire Document"
               : title}
           </span>
-          <span className="shrink-0 rounded-full bg-neutral-100 px-2 py-0.5 font-mono text-[10px] text-neutral-600 tabular-nums border border-neutral-200/60">
+          <span className="shrink-0 rounded-full border border-neutral-200/70 bg-neutral-50 px-2.5 py-1 font-mono text-[10px] text-neutral-600 tabular-nums">
             {pageRange}
           </span>
         </div>
         <div
-          className="flex items-center rounded-full bg-neutral-100 p-0.5 text-[11px] font-medium text-neutral-600 shrink-0 border border-neutral-200/60"
+          className="flex shrink-0 items-center rounded-full border border-neutral-200/70 bg-neutral-100/80 p-0.5 text-[11px] font-medium text-neutral-600"
           role="tablist"
           aria-label="Chat scope"
         >
@@ -736,7 +736,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
             role="tab"
             aria-selected={!isDocumentScope}
             onClick={() => setScope("chapter")}
-            className={`rounded-full px-3 py-1 text-[11px] transition-all cursor-pointer border-0 ${
+            className={`min-h-7 rounded-full px-3.5 text-[11px] transition-colors cursor-pointer border-0 ${
               !isDocumentScope
                 ? "bg-neutral-900 text-white font-medium shadow-none"
                 : "text-neutral-500 hover:text-neutral-900"
@@ -749,7 +749,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
             role="tab"
             aria-selected={isDocumentScope}
             onClick={() => setScope("document")}
-            className={`rounded-full px-3 py-1 text-[11px] transition-all cursor-pointer border-0 ${
+            className={`min-h-7 rounded-full px-3.5 text-[11px] transition-colors cursor-pointer border-0 ${
               isDocumentScope
                 ? "bg-neutral-900 text-white font-medium shadow-none"
                 : "text-neutral-500 hover:text-neutral-900"
@@ -773,13 +773,13 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
           </p>
         )}
         {visibleHistory.length === 0 ? (
-          <div className="flex min-h-0 flex-1 overflow-y-auto px-5 py-6">
-            <div className="m-auto w-full max-w-[440px] animate-in fade-in duration-200">
+          <div className="flex min-h-0 flex-1 overflow-y-auto px-5 py-8 sm:px-7">
+            <div className="m-auto w-full max-w-[460px] animate-in fade-in duration-200">
               <div className="mb-5 px-1">
                 <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-400">
                   {isDocumentScope ? "Document chat" : "Chapter chat"}
                 </p>
-                <h2 className="font-serif text-[20px] font-medium tracking-tight text-neutral-900">
+                <h2 className="font-serif text-[22px] font-medium leading-tight tracking-tight text-neutral-900">
                   {isDocumentScope ? "Ask about the entire document" : "Ask about this chapter"}
                 </h2>
                 <p className="mt-1 text-[12px] leading-relaxed text-neutral-500">
@@ -894,7 +894,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
         )}
       </main>
 
-      <div className="relative z-10 shrink-0 pt-4 pb-4">
+      <div className="relative z-10 shrink-0 border-t border-neutral-100 bg-white/90 px-3 pt-3 pb-4 sm:px-5">
         <ChatInput
           onSendMessage={(message, model, effort) =>
             void sendQuestion(message, model, effort ?? "Medium")
