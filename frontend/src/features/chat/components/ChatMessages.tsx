@@ -109,20 +109,15 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
     fileSize?: string;
   } | null>(null);
 
-  const lastUserMessageId = [...messages].reverse().find((message) => message.role === "user")?.id;
   const lastAssistantMessageId = [...messages]
     .reverse()
     .find((message) => message.role === "assistant")?.id;
-  const lastUserMessageIdRef = React.useRef(lastUserMessageId);
   const latestMessage = messages[messages.length - 1];
+  const isGeneratingLatest = isThinking || Boolean(latestMessage?.isStreaming);
 
   React.useEffect(() => {
     const scrollContainer = scrollContainerRef.current;
     if (!scrollContainer) return;
-    if (lastUserMessageId && lastUserMessageId !== lastUserMessageIdRef.current) {
-      shouldFollowLatestRef.current = true;
-      lastUserMessageIdRef.current = lastUserMessageId;
-    }
     if (shouldFollowLatestRef.current) {
       if (isThinking || latestMessage?.isStreaming) {
         scrollContainer.scrollTop = scrollContainer.scrollHeight;
@@ -140,7 +135,6 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
     latestMessage?.content,
     latestMessage?.isStreaming,
     isThinking,
-    lastUserMessageId,
   ]);
 
   React.useEffect(() => {
@@ -724,12 +718,22 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
         <button
           type="button"
           onClick={jumpToLatest}
-          className="absolute bottom-5 left-1/2 z-20 inline-flex h-9 -translate-x-1/2 items-center justify-center gap-2 rounded-full bg-neutral-900 px-4 text-[12px] font-medium text-white shadow-sm transition-all hover:bg-neutral-800 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 animate-in fade-in slide-in-from-bottom-2 duration-200"
-          aria-label="Jump to latest message"
-          title="Jump to latest message"
+          className={`absolute bottom-5 left-1/2 z-20 inline-flex h-10 -translate-x-1/2 items-center justify-center rounded-full bg-neutral-900 text-white shadow-sm transition-all hover:bg-neutral-800 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 animate-in fade-in slide-in-from-bottom-2 duration-200 ${isGeneratingLatest ? "w-20" : "gap-2 px-4 text-[12px] font-medium"}`}
+          aria-label={isGeneratingLatest ? "Generating response. Jump to latest message" : "Jump to latest message"}
+          title={isGeneratingLatest ? "Generating response · Jump to latest" : "Jump to latest message"}
         >
-          <ArrowDown size={17} strokeWidth={2.2} aria-hidden="true" />
-          <span>Latest</span>
+          {isGeneratingLatest ? (
+            <span className="chat-latest-dots" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+          ) : (
+            <>
+              <ArrowDown size={17} strokeWidth={2.2} aria-hidden="true" />
+              <span>Latest</span>
+            </>
+          )}
         </button>
       )}
 
