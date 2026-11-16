@@ -105,11 +105,11 @@ const CodingAgentSectionHeading: React.FC<CodingAgentSectionHeadingProps> = ({
   <div>
     <div className="flex items-center gap-2.5">
       <SaraLogoMark size={16} color="#171717" className="shrink-0" />
-      <h2 className="font-serif text-[28px] font-normal text-neutral-900 tracking-tight leading-none">
+      <h2 className="font-serif text-[26px] sm:text-[28px] font-normal text-neutral-900 tracking-tight leading-tight">
         {title}
       </h2>
     </div>
-    <p className="text-[13px] text-neutral-500 mt-2.5 max-w-3xl leading-relaxed">{subtitle}</p>
+    <p className="text-[13px] text-neutral-500 mt-2 max-w-3xl leading-relaxed">{subtitle}</p>
   </div>
 );
 
@@ -171,7 +171,7 @@ const CodingAgentsFaq: React.FC = () => {
   };
 
   return (
-    <section className="w-full flex flex-col gap-6 mt-20 py-2 px-1">
+    <section className="w-full flex flex-col gap-6 mt-16 py-2 px-1">
       <h2 className="font-serif text-[22px] sm:text-[24px] font-normal text-neutral-900 tracking-tight leading-tight">
         Frequently Asked Questions
       </h2>
@@ -217,27 +217,15 @@ export const CodingAgentsView: React.FC<CodingAgentsViewProps> = () => {
   };
 
   return (
-    <div className="w-full max-w-[1560px] mx-auto pb-16 animate-in fade-in duration-150 px-2 sm:px-6">
-      <div className="w-full flex flex-col gap-16">
-        <div className="w-full lg:w-[55%] self-center">
-          <BenchmarkBarCard config={CODING_AGENT_METRIC_CARDS.index} align="left" />
-        </div>
-
-        <div className="w-full border-b border-transparent" />
-
-        <div className="w-full lg:w-[55%] self-center">
-          <BenchmarkBarCard config={CODING_AGENT_METRIC_CARDS.time} align="right" />
-        </div>
-
-        <div className="w-full border-b border-transparent" />
-
-        <div className="w-full lg:w-[55%] self-center">
-          <BenchmarkBarCard config={CODING_AGENT_METRIC_CARDS.cost} align="left" />
-        </div>
+    <div className="w-full max-w-[1560px] mx-auto pb-16 animate-in fade-in duration-150 px-3 sm:px-6">
+      <div className="w-full max-w-[1080px] mx-auto flex flex-col gap-12 sm:gap-14">
+        <BenchmarkBarCard config={CODING_AGENT_METRIC_CARDS.index} />
+        <BenchmarkBarCard config={CODING_AGENT_METRIC_CARDS.time} />
+        <BenchmarkBarCard config={CODING_AGENT_METRIC_CARDS.cost} />
       </div>
 
       {/* Mobile section jump pills */}
-      <div className="flex lg:hidden overflow-x-auto no-scrollbar gap-2 py-2 mt-8 mb-2 sticky top-0 bg-white/95 backdrop-blur-xs z-10 -mx-2 px-2 border-b border-neutral-100">
+      <div className="flex lg:hidden overflow-x-auto no-scrollbar gap-2 py-2 mt-8 mb-2 sticky top-0 bg-white/95 backdrop-blur-xs z-10 -mx-3 px-3 sm:-mx-6 sm:px-6 border-b border-neutral-100">
         {CODING_AGENT_SECTIONS.map((section) => {
           const isActive = section.id === activeSection;
           return (
@@ -266,7 +254,7 @@ export const CodingAgentsView: React.FC<CodingAgentsViewProps> = () => {
 
       <div className="flex flex-col lg:flex-row gap-8 lg:gap-12 mt-6 lg:mt-20">
         {/* Section navigation */}
-        <aside className="hidden lg:flex flex-col gap-0.5 w-[188px] shrink-0 sticky top-6 self-start">
+        <aside className="hidden lg:flex flex-col gap-1 w-[208px] shrink-0 sticky top-6 self-start">
           {CODING_AGENT_SECTIONS.map((section) => {
             const isActive = section.id === activeSection;
             return (
@@ -274,14 +262,14 @@ export const CodingAgentsView: React.FC<CodingAgentsViewProps> = () => {
                 key={section.id}
                 type="button"
                 onClick={() => handleSectionClick(section.id)}
-                className={`flex items-center gap-2.5 px-1 py-1.5 text-left text-[13px] transition-colors cursor-pointer ${
+                className={`flex items-center gap-2.5 rounded-full px-3 py-2 text-left text-[13px] transition-colors cursor-pointer ${
                   isActive
-                    ? "text-neutral-900 font-semibold"
-                    : "text-neutral-500 font-medium hover:text-neutral-800"
+                    ? "bg-neutral-100 text-neutral-900 font-semibold"
+                    : "text-neutral-500 font-medium hover:bg-neutral-50 hover:text-neutral-800"
                 }`}
               >
                 <span
-                  className={`w-2.5 h-2.5 rounded-[2px] shrink-0 transition-colors ${
+                  className={`w-2 h-2 rounded-full shrink-0 transition-colors ${
                     isActive ? "bg-neutral-900" : "bg-neutral-300"
                   }`}
                 />
@@ -299,9 +287,9 @@ export const CodingAgentsView: React.FC<CodingAgentsViewProps> = () => {
         </aside>
 
         {/* Sections column */}
-        <div className="flex-1 min-w-0 flex flex-col gap-20">
+        <div className="flex-1 min-w-0 flex flex-col gap-16 lg:gap-20">
           {/* Performance section */}
-          <section id="coding-agent-performance" className="flex flex-col gap-6">
+          <section id="coding-agent-performance" className="scroll-mt-24 flex flex-col gap-6">
             <CodingAgentSectionHeading
               title="Performance"
               subtitle="Performance across the Sara Analysis Coding Agent Index."
@@ -311,7 +299,7 @@ export const CodingAgentsView: React.FC<CodingAgentsViewProps> = () => {
           </section>
 
           {/* Token Usage section */}
-          <section id="coding-agent-token-usage" className="flex flex-col gap-6">
+          <section id="coding-agent-token-usage" className="scroll-mt-24 flex flex-col gap-6">
             <CodingAgentSectionHeading
               title="Token Usage"
               subtitle="Token consumption across the Sara Analysis Coding Agent Index, including total usage, token mix, efficiency, and per-benchmark breakdowns."
@@ -321,7 +309,7 @@ export const CodingAgentsView: React.FC<CodingAgentsViewProps> = () => {
           </section>
 
           {/* Cost section */}
-          <section id="coding-agent-cost" className="flex flex-col gap-6">
+          <section id="coding-agent-cost" className="scroll-mt-24 flex flex-col gap-6">
             <CodingAgentSectionHeading
               title="Cost"
               subtitle="Cost across the Sara Analysis Coding Agent Index based on current per-token API pricing, including cache write pricing and cache discounts where available. Many users will access coding agent harnesses through subscription plan offerings rather than pay-per-token."
@@ -331,7 +319,7 @@ export const CodingAgentsView: React.FC<CodingAgentsViewProps> = () => {
           </section>
 
           {/* Execution Time section */}
-          <section id="coding-agent-execution-time" className="flex flex-col gap-6">
+          <section id="coding-agent-execution-time" className="scroll-mt-24 flex flex-col gap-6">
             <CodingAgentSectionHeading
               title="Execution Time"
               subtitle="Active agent runtime across the Sara Analysis Coding Agent Index."
@@ -341,7 +329,7 @@ export const CodingAgentsView: React.FC<CodingAgentsViewProps> = () => {
           </section>
 
           {/* Safety Refusals section */}
-          <section id="coding-agent-safety-refusals" className="flex flex-col gap-6">
+          <section id="coding-agent-safety-refusals" className="scroll-mt-24 flex flex-col gap-6">
             <CodingAgentSectionHeading
               title="Safety Refusals"
               subtitle="Safety refusal rates across the Sara Analysis Coding Agent Index, broken down by benchmark."
