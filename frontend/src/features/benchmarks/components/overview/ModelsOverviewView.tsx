@@ -46,7 +46,7 @@ const LANGUAGE_MODELS_DATA: {
 } = {
   intelligence: {
     title: "Intelligence",
-    subtitle: "Sara Analysis Intelligence Index",
+    subtitle: "Artificial Analysis Intelligence Index",
     accentColor: "#736CD3",
     metricLabel: "Higher is better",
     items: [
@@ -201,7 +201,7 @@ const LANGUAGE_MODELS_DATA: {
   },
   cost: {
     title: "Cost per Task",
-    subtitle: "Weighted average cost (USD) per Intelligence Index task",
+    subtitle: "Weighted average cost (USD) per Artificial Analysis Intelligence Index task",
     accentColor: "#F97316",
     metricLabel: "Lower is better",
     items: [
@@ -1670,18 +1670,19 @@ export const TokenUseFullSection: React.FC = () => {
       </div>
 
       {/* Index Card */}
-      <div className="rounded-lg border border-transparent bg-white overflow-hidden">
+      <div className="overflow-hidden rounded-2xl border border-neutral-200/70 bg-white shadow-2xs">
         {/* View Tabs */}
-        <div className="flex items-center gap-1 px-5 pt-3 pb-3 overflow-x-auto no-scrollbar">
+        <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-neutral-200/70 bg-neutral-50 p-1 no-scrollbar mx-5 mt-3">
           {viewTabs.map((tab) => (
             <button
               key={tab.label}
               type="button"
               disabled={!tab.available}
-              className={`px-3 py-1.5 rounded-md text-[13px] whitespace-nowrap ${
+              aria-pressed={tab.available}
+              className={`whitespace-nowrap rounded-full px-3 py-1.5 text-[12px] transition-colors ${
                 tab.available
-                  ? "bg-neutral-100 text-neutral-900 font-semibold cursor-default"
-                  : "text-neutral-400 cursor-default"
+                  ? "bg-white font-semibold text-neutral-900 shadow-2xs cursor-default"
+                  : "text-neutral-400 cursor-not-allowed"
               }`}
             >
               {tab.label}
@@ -1906,18 +1907,19 @@ export const CostFullSection: React.FC = () => {
       </div>
 
       {/* Index Card */}
-      <div className="rounded-lg border border-transparent bg-white overflow-hidden">
+      <div className="overflow-hidden rounded-2xl border border-neutral-200/70 bg-white shadow-2xs">
         {/* View Tabs */}
-        <div className="flex items-center gap-1 px-5 pt-3 pb-3 overflow-x-auto no-scrollbar">
+        <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-neutral-200/70 bg-neutral-50 p-1 no-scrollbar mx-5 mt-3">
           {viewTabs.map((tab) => (
             <button
               key={tab.label}
               type="button"
               disabled={!tab.available}
-              className={`px-3 py-1.5 rounded-md text-[13px] whitespace-nowrap ${
+              aria-pressed={tab.available}
+              className={`whitespace-nowrap rounded-full px-3 py-1.5 text-[12px] transition-colors ${
                 tab.available
-                  ? "bg-neutral-100 text-neutral-900 font-semibold cursor-default"
-                  : "text-neutral-400 cursor-default"
+                  ? "bg-white font-semibold text-neutral-900 shadow-2xs cursor-default"
+                  : "text-neutral-400 cursor-not-allowed"
               }`}
             >
               {tab.label}
@@ -2231,18 +2233,19 @@ export const ContextWindowFullSection: React.FC = () => {
       </div>
 
       {/* Index Card */}
-      <div className="rounded-lg border border-transparent bg-white overflow-hidden">
+      <div className="overflow-hidden rounded-2xl border border-neutral-200/70 bg-white shadow-2xs">
         {/* View Tabs */}
-        <div className="flex items-center gap-1 px-5 pt-3 pb-3 overflow-x-auto no-scrollbar">
+        <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-neutral-200/70 bg-neutral-50 p-1 no-scrollbar mx-5 mt-3">
           {viewTabs.map((tab) => (
             <button
               key={tab.label}
               type="button"
               disabled={!tab.available}
-              className={`px-3 py-1.5 rounded-md text-[13px] whitespace-nowrap ${
+              aria-pressed={tab.available}
+              className={`whitespace-nowrap rounded-full px-3 py-1.5 text-[12px] transition-colors ${
                 tab.available
-                  ? "bg-neutral-100 text-neutral-900 font-semibold cursor-default"
-                  : "text-neutral-400 cursor-default"
+                  ? "bg-white font-semibold text-neutral-900 shadow-2xs cursor-default"
+                  : "text-neutral-400 cursor-not-allowed"
               }`}
             >
               {tab.label}
@@ -2748,18 +2751,19 @@ export const ResponseTimeFullSection: React.FC = () => {
       </div>
 
       {/* Index Card */}
-      <div className="rounded-lg border border-transparent bg-white overflow-hidden">
+      <div className="overflow-hidden rounded-2xl border border-neutral-200/70 bg-white shadow-2xs">
         {/* View Tabs */}
-        <div className="flex items-center gap-1 px-5 pt-3 pb-3 overflow-x-auto no-scrollbar">
+        <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-neutral-200/70 bg-neutral-50 p-1 no-scrollbar mx-5 mt-3">
           {viewTabs.map((tab) => (
             <button
               key={tab.id}
               type="button"
               onClick={() => setView(tab.id)}
-              className={`px-3 py-1.5 rounded-md text-[13px] whitespace-nowrap ${
+              aria-pressed={view === tab.id}
+              className={`whitespace-nowrap rounded-full px-3 py-1.5 text-[12px] font-medium transition-colors ${
                 view === tab.id
-                  ? "bg-neutral-100 text-neutral-900 font-semibold cursor-default"
-                  : "text-neutral-500 hover:text-neutral-900 cursor-pointer transition-colors"
+                  ? "bg-neutral-900 text-white shadow-xs cursor-default"
+                  : "text-neutral-600 hover:bg-white hover:text-neutral-900 cursor-pointer"
               }`}
             >
               {tab.label}
@@ -3122,8 +3126,7 @@ export const ResponseTimeFullSection: React.FC = () => {
 
 export const BenchmarkBarCard: React.FC<{
   config: MetricCardConfig;
-  align?: "left" | "right";
-}> = ({ config, align = "left" }) => {
+}> = ({ config }) => {
   const { title, subtitle, accentColor, metricLabel, items } = config;
 
   // Chart dimensions & scaling (+10% size increase for maximum clarity)
@@ -3139,28 +3142,27 @@ export const BenchmarkBarCard: React.FC<{
   };
 
   return (
-    <div className="flex-1 min-w-0 flex flex-col justify-between overflow-hidden py-2 px-1">
-      {/* Card Header (alternating left / right alignment) */}
-      <div className={align === "right" ? "text-right" : "text-left"}>
-        <div
-          className={`flex items-center gap-2.5 mb-1 ${align === "right" ? "justify-end flex-row-reverse" : "justify-start"}`}
-        >
-          <h2 className="font-serif text-[26px] sm:text-[28px] font-normal text-neutral-900 tracking-tight leading-tight">
+    <section className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-neutral-200/70 bg-white p-5 shadow-2xs sm:p-6">
+      <div className="text-left">
+        <div className="mb-1 flex items-center gap-2.5">
+          <SaraLogoMark size={18} color={accentColor} className="shrink-0" />
+          <h2 className="font-serif text-[24px] sm:text-[26px] font-normal text-neutral-900 tracking-tight leading-tight">
             {title}
           </h2>
-          <SaraLogoMark size={18} color={accentColor} className="shrink-0" />
         </div>
-        <div
-          className={`flex items-center text-[12.5px] text-neutral-400 mt-0.5 ${align === "right" ? "justify-end" : "justify-between"}`}
-        >
-          <p className="truncate">
-            {subtitle} · {metricLabel}
-          </p>
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-neutral-500">
+          <p>{subtitle}</p>
+          <span aria-hidden="true" className="text-neutral-300">
+            ·
+          </span>
+          <span className="rounded-full bg-neutral-100 px-2.5 py-1 text-[10px] font-medium text-neutral-600">
+            {metricLabel}
+          </span>
         </div>
       </div>
 
       {/* Chart Canvas Area */}
-      <div className="mt-8 relative w-full">
+      <div className="mt-6 relative w-full">
         {/* Vertical Bars */}
         <div
           className="gap-2 sm:gap-2.5 pt-4 pb-1 relative w-full"
@@ -3245,7 +3247,7 @@ export const BenchmarkBarCard: React.FC<{
           ))}
         </div>
       </div>
-    </div>
+    </section>
   );
 };
 
@@ -3449,10 +3451,10 @@ export const ModelsOverviewView: React.FC = () => {
   );
 
   return (
-    <div className="flex flex-col items-center gap-10 w-full max-w-[1560px] mx-auto pb-16 animate-in fade-in duration-150 px-2 sm:px-6">
+    <div className="mx-auto flex w-full max-w-[1560px] flex-col items-center gap-8 px-2 pb-16 animate-in fade-in duration-150 sm:gap-10 sm:px-6">
       {/* Top Segmented Modality Selector (Language, Image, Video, Transcribe & Speech) */}
-      <div className="flex justify-center w-full pt-1 pb-1">
-        <div className="inline-flex items-center gap-1 bg-neutral-100 p-0.5 rounded-full select-none border-0 overflow-x-auto max-w-full">
+      <div className="flex w-full justify-center">
+        <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-neutral-200/70 bg-neutral-50 p-1 select-none">
           {OVERVIEW_MODALITY_TABS.map((tab) => {
             const isActive = activeModality === tab.id;
             return (
@@ -3460,7 +3462,8 @@ export const ModelsOverviewView: React.FC = () => {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveModality(tab.id)}
-                className={`px-3.5 py-1 rounded-full text-[11px] font-medium transition-colors duration-150 cursor-pointer border-0 select-none ${
+                aria-pressed={isActive}
+                className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-[11px] font-medium transition-colors duration-150 cursor-pointer border-0 select-none ${
                   isActive
                     ? "bg-neutral-900 text-white shadow-xs"
                     : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60"
@@ -3474,25 +3477,31 @@ export const ModelsOverviewView: React.FC = () => {
       </div>
 
       {/* Creator Filter Strip */}
-      <div className="w-full flex items-center justify-between flex-wrap gap-2">
-        <div className="inline-flex items-center gap-1 bg-neutral-100 p-0.5 rounded-full select-none border-0 overflow-x-auto max-w-full">
-          {CREATOR_FILTER_OPTIONS.map((opt) => {
-            const isActive = creatorFilter === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setCreatorFilter(opt.id)}
-                className={`px-3 py-1 rounded-full text-[11px] font-medium transition-colors duration-150 cursor-pointer border-0 ${
-                  isActive
-                    ? "bg-neutral-900 text-white"
-                    : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60"
-                }`}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
+      <div className="flex w-full flex-wrap items-center justify-between gap-3 border-b border-neutral-200/70 pb-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="shrink-0 text-[11px] font-medium text-neutral-500">
+            Filter by creator
+          </span>
+          <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-neutral-200/70 bg-neutral-50 p-1 select-none">
+            {CREATOR_FILTER_OPTIONS.map((opt) => {
+              const isActive = creatorFilter === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setCreatorFilter(opt.id)}
+                  aria-pressed={isActive}
+                  className={`whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-medium transition-colors duration-150 cursor-pointer border-0 ${
+                    isActive
+                      ? "bg-neutral-900 text-white"
+                      : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
         {creatorFilter !== "all" && (
           <button
@@ -3505,86 +3514,85 @@ export const ModelsOverviewView: React.FC = () => {
         )}
       </div>
 
-      {/* Alternating Staggered Layout (+10% width): Left 55% -> Right 55% -> Left 55% */}
-      <div className="w-full flex flex-col gap-16">
+      <div className="flex w-full flex-col gap-8 sm:gap-10">
         {activeModality === "language" && (
           <>
-            {/* 1. Intelligence: 55% width on the left */}
-            <div className="w-full lg:w-[55%] self-start pr-0 lg:pr-6">
-              <BenchmarkBarCard config={filteredIntelligence} align="left" />
+            {/* Intelligence */}
+            <div className="mx-auto w-full max-w-5xl">
+              <BenchmarkBarCard config={filteredIntelligence} />
             </div>
 
-            <div className="w-full border-b border-transparent" />
+            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
 
-            {/* 2. Speed: 55% width on the right */}
-            <div className="w-full lg:w-[55%] self-end pl-0 lg:pl-6">
-              <BenchmarkBarCard config={filteredSpeed} align="right" />
+            {/* Speed */}
+            <div className="mx-auto w-full max-w-5xl">
+              <BenchmarkBarCard config={filteredSpeed} />
             </div>
 
-            <div className="w-full border-b border-transparent" />
+            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
 
-            {/* 3. Cost per Task: 55% width concurrent back on the left */}
-            <div className="w-full lg:w-[55%] self-start pr-0 lg:pr-6">
-              <BenchmarkBarCard config={filteredCost} align="left" />
+            {/* Cost per task */}
+            <div className="mx-auto w-full max-w-5xl">
+              <BenchmarkBarCard config={filteredCost} />
             </div>
 
-            <div className="w-full border-b border-transparent" />
+            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
 
             {/* 4. Sara Analysis Intelligence Index */}
             <div className="w-full max-w-[1560px] mx-auto flex justify-center">
               <IntelligenceIndexFullChart />
             </div>
 
-            <div className="w-full border-b border-transparent" />
+            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
 
             {/* 5. Task Metrics for the Intelligence Index: Down after intelligence */}
             <div className="w-full max-w-[1560px] mx-auto flex justify-center">
               <IntelligenceTaskMetricsFullChart />
             </div>
 
-            <div className="w-full border-b border-transparent my-6" />
+            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
 
             {/* 6. Frontier Language Model Intelligence, Over Time */}
             <div className="w-full max-w-[1560px] mx-auto flex justify-center">
               <FrontierIntelligenceOverTimeChart />
             </div>
 
-            <div className="w-full border-b border-transparent my-6" />
+            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
 
             {/* 7. Sara Analysis Coding Agent Indexes */}
             <div className="w-full max-w-[1560px] mx-auto flex justify-center">
               <CodingAgentIndexesFullChart />
             </div>
 
-            <div className="w-full border-b border-transparent my-6" />
+            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
 
             {/* 8. Capability Indexes (Finance & Accounting, Strategy & Ops, Legal, Healthcare & Medical, Engineering, Economics) */}
             <div className="w-full">
               <CapabilityIndexesSection />
             </div>
 
-            <div className="w-full border-b border-transparent my-6" />
+            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
 
             {/* 9. Token Use */}
             <div className="w-full">
               <TokenUseFullSection />
             </div>
 
-            <div className="w-full border-b border-transparent my-6" />
+            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
 
             {/* 10. Cost */}
             <div className="w-full">
               <CostFullSection />
             </div>
 
-            <div className="w-full border-b border-transparent my-6" />
+            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
 
             {/* 11. Context Window */}
             <div className="w-full">
               <ContextWindowFullSection />
             </div>
 
-            <div className="w-full border-b border-transparent my-6" />
+            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
 
             {/* 12. End-to-End Response Time */}
             <div className="w-full">
@@ -3595,69 +3603,69 @@ export const ModelsOverviewView: React.FC = () => {
 
         {activeModality === "image" && (
           <>
-            {/* 1. Text to Image: 55% width on the left */}
-            <div className="w-full lg:w-[55%] self-start pr-0 lg:pr-6">
-              <BenchmarkBarCard config={filteredTextToImage} align="left" />
+            {/* Text to image */}
+            <div className="mx-auto w-full max-w-5xl">
+              <BenchmarkBarCard config={filteredTextToImage} />
             </div>
 
-            <div className="w-full border-b border-transparent" />
+            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
 
-            {/* 2. Text to Image Cost: 55% width on the right */}
-            <div className="w-full lg:w-[55%] self-end pl-0 lg:pl-6">
-              <BenchmarkBarCard config={filteredTextToImageCost} align="right" />
+            {/* Text to image cost */}
+            <div className="mx-auto w-full max-w-5xl">
+              <BenchmarkBarCard config={filteredTextToImageCost} />
             </div>
 
-            <div className="w-full border-b border-transparent" />
+            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
 
-            {/* 3. Image Editing: 55% width back on the left */}
-            <div className="w-full lg:w-[55%] self-start pr-0 lg:pr-6">
-              <BenchmarkBarCard config={filteredImageEditing} align="left" />
+            {/* Image editing */}
+            <div className="mx-auto w-full max-w-5xl">
+              <BenchmarkBarCard config={filteredImageEditing} />
             </div>
           </>
         )}
 
         {activeModality === "video" && (
           <>
-            {/* 1. Text to Video: 55% width on the left */}
-            <div className="w-full lg:w-[55%] self-start pr-0 lg:pr-6">
-              <BenchmarkBarCard config={filteredTextToVideo} align="left" />
+            {/* Text to video */}
+            <div className="mx-auto w-full max-w-5xl">
+              <BenchmarkBarCard config={filteredTextToVideo} />
             </div>
 
-            <div className="w-full border-b border-transparent" />
+            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
 
-            {/* 2. Image to Video: 55% width on the right */}
-            <div className="w-full lg:w-[55%] self-end pl-0 lg:pl-6">
-              <BenchmarkBarCard config={filteredImageToVideo} align="right" />
+            {/* Image to video */}
+            <div className="mx-auto w-full max-w-5xl">
+              <BenchmarkBarCard config={filteredImageToVideo} />
             </div>
 
-            <div className="w-full border-b border-transparent" />
+            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
 
-            {/* 3. Video Editing: 55% width back on the left */}
-            <div className="w-full lg:w-[55%] self-start pr-0 lg:pr-6">
-              <BenchmarkBarCard config={filteredVideoEditing} align="left" />
+            {/* Video editing */}
+            <div className="mx-auto w-full max-w-5xl">
+              <BenchmarkBarCard config={filteredVideoEditing} />
             </div>
           </>
         )}
 
         {activeModality === "transcribe" && (
           <>
-            {/* 1. Speech to Text (Transcribe): 55% width on the left */}
-            <div className="w-full lg:w-[55%] self-start pr-0 lg:pr-6">
-              <BenchmarkBarCard config={filteredSpeechToText} align="left" />
+            {/* Speech to text */}
+            <div className="mx-auto w-full max-w-5xl">
+              <BenchmarkBarCard config={filteredSpeechToText} />
             </div>
 
-            <div className="w-full border-b border-transparent" />
+            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
 
-            {/* 2. Text to Speech: 55% width on the right */}
-            <div className="w-full lg:w-[55%] self-end pl-0 lg:pl-6">
-              <BenchmarkBarCard config={filteredTextToSpeech} align="right" />
+            {/* Text to speech */}
+            <div className="mx-auto w-full max-w-5xl">
+              <BenchmarkBarCard config={filteredTextToSpeech} />
             </div>
 
-            <div className="w-full border-b border-transparent" />
+            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
 
-            {/* 3. Speech to Speech: 55% width back on the left */}
-            <div className="w-full lg:w-[55%] self-start pr-0 lg:pr-6">
-              <BenchmarkBarCard config={filteredSpeechToSpeech} align="left" />
+            {/* Speech to speech */}
+            <div className="mx-auto w-full max-w-5xl">
+              <BenchmarkBarCard config={filteredSpeechToSpeech} />
             </div>
           </>
         )}
