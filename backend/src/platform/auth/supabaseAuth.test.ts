@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import test, { beforeEach } from "node:test";
+import type { Request, Response } from "express";
 import {
   clearTokenVerificationCache,
   getTokenVerificationCacheSize,
   InvalidSupabaseAccessTokenError,
+  requireSupabaseUser,
   verifySupabaseAccessToken,
 } from "./supabaseAuth.js";
 
@@ -207,4 +209,118 @@ test("5 parallel calls on a cold cache cause exactly 1 remote fetch", async () =
     assert.equal(principal.email, "parallel@example.com");
   }
   assert.equal(getTokenVerificationCacheSize(), 1);
+});
+
+test("user with unconfirmed email is rejected with InvalidSupabaseAccessTokenError", async () => {
+  const mockFetcher: FetcherType = async () => {
+    return new Response(
+      JSON.stringify({
+        id: "usr-unconfirmed",
+        email: "unconfirmed@example.com",
+        email_confirmed_at: null,
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    );
+  };
+  const token = makeJwt({ sub: "usr-unconfirmed", exp: Math.floor(Date.now() / 1000) + 3600 });
+  await assert.rejects(
+    () =>
+      verifySupabaseAccessToken(token, {
+        url: fakeUrl,
+        publishableKey: fakeKey,
+        fetcher: mockFetcher,
+      }),
+    InvalidSupabaseAccessTokenError
+  );
+  assert.equal(getTokenVerificationCacheSize(), 0);
+});
+
+test("user with oversized or empty id is rejected with InvalidSupabaseAccessTokenError", async () => {
+  const mockFetcherOversized: FetcherType = async () => {
+    return new Response(
+      JSON.stringify({
+        id: "u".repeat(129),
+        email: "oversized@example.com",
+        email_confirmed_at: "2026-01-01T00:00:00Z",
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    );
+  };
+  const tokenOversized = makeJwt({ sub: "usr-oversized", exp: Math.floor(Date.now() / 1000) + 3600 });
+  await assert.rejects(
+    () =>
+      verifySupabaseAccessToken(tokenOversized, {
+        url: fakeUrl,
+        publishableKey: fakeKey,
+        fetcher: mockFetcherOversized,
+      }),
+    InvalidSupabaseAccessTokenError
+  );
+
+  const mockFetcherEmpty: FetcherType = async () => {
+    return new Response(
+      JSON.stringify({
+        id: "",
+        email: "empty@example.com",
+        email_confirmed_at: "2026-01-01T00:00:00Z",
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    );
+  };
+  const tokenEmpty = makeJwt({ sub: "usr-empty", exp: Math.floor(Date.now() / 1000) + 3600 });
+  await assert.rejects(
+    () =>
+      verifySupabaseAccessToken(tokenEmpty, {
+        url: fakeUrl,
+        publishableKey: fakeKey,
+        fetcher: mockFetcherEmpty,
+      }),
+    InvalidSupabaseAccessTokenError
+  );
+  assert.equal(getTokenVerificationCacheSize(), 0);
+});
+
+test("requireSupabaseUser middleware enforces authentication headers and passes authenticated requests", async () => {
+  // 1. Missing authorization header -> 401 with WWW-Authenticate: Bearer
+  {
+    let statusCode = 0;
+    let responseBody: Record<string, unknown> = {};
+    const headers = new Map<string, string>();
+    const req = { headers: {}, id: "req-unauth-1" } as unknown as Request;
+    const res = {
+      status(code: number) {
+        statusCode = code;
+        return this;
+      },
+      json(body: unknown) {
+        responseBody = body as Record<string, unknown>;
+        return this;
+      },
+      setHeader(name: string, val: string) {
+        headers.set(name.toLowerCase(), val);
+        return this;
+      },
+    } as unknown as Response;
+
+    let nextCalled = false;
+    await requireSupabaseUser(req, res, () => {
+      nextCalled = true;
+    });
+
+    assert.equal(nextCalled, false);
+    assert.equal(statusCode, 401);
+    assert.equal(headers.get("www-authenticate"), "Bearer");
+    assert.equal(responseBody.error, "Sign in to access this resource.");
+    assert.equal(responseBody.requestId, "req-unauth-1");
+  }
+
+  // 2. Already authenticated principal on request -> calls next() immediately
+  {
+    const req = { principal: { uid: "pre-authenticated-user" } } as unknown as Request;
+    let nextCalled = false;
+    await requireSupabaseUser(req, {} as unknown as Response, () => {
+      nextCalled = true;
+    });
+    assert.equal(nextCalled, true);
+  }
 });
