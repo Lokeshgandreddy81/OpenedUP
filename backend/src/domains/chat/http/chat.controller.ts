@@ -113,9 +113,11 @@ async function resolveStoredChapterImages(
   request: ChapterChatRequest
 ): Promise<ChapterChatRequest> {
   const imagePages = request.imagePages || [];
-  const storagePaths = imagePages.flatMap((image) =>
-    image.storagePath ? [image.storagePath] : []
-  );
+  const images = request.images || [];
+  const storagePaths = [
+    ...imagePages.flatMap((image) => (image.storagePath ? [image.storagePath] : [])),
+    ...images.flatMap((image) => (image.storagePath ? [image.storagePath] : [])),
+  ];
   if (!storagePaths.length) return request;
   if (!req.principal?.uid) throw new AppError("Sign in to process these chapter images.", 401);
   const userId = req.principal.uid;
@@ -131,6 +133,14 @@ async function resolveStoredChapterImages(
     ...request,
     imagePages: await Promise.all(
       imagePages.map(async (image) => {
+        if (!image.storagePath) return image;
+        const bytes = await downloadUserImage(userId, image.storagePath, image.mimeType);
+        const { storagePath: _storagePath, ...inlineImage } = image;
+        return { ...inlineImage, base64Data: bytes.toString("base64") };
+      })
+    ),
+    images: await Promise.all(
+      images.map(async (image) => {
         if (!image.storagePath) return image;
         const bytes = await downloadUserImage(userId, image.storagePath, image.mimeType);
         const { storagePath: _storagePath, ...inlineImage } = image;
@@ -374,7 +384,7 @@ export async function handleChapterChat(
   _next: NextFunction
 ): Promise<void> {
   let request = req.body as ChapterChatRequest;
-  if (request.imagePages?.length && !modelSupportsInput(request.model, "image")) {
+  if ((request.imagePages?.length || request.images?.length) && !modelSupportsInput(request.model, "image")) {
     res.status(400).json({
       error: getUnsupportedInputMessage(request.model, "image"),
       requestId: req.id,
@@ -433,7 +443,7 @@ export async function handleChapterChatStream(
   _next: NextFunction
 ): Promise<void> {
   let request = req.body as ChapterChatRequest;
-  if (request.imagePages?.length && !modelSupportsInput(request.model, "image")) {
+  if ((request.imagePages?.length || request.images?.length) && !modelSupportsInput(request.model, "image")) {
     res.status(400).json({
       error: getUnsupportedInputMessage(request.model, "image"),
       requestId: req.id,

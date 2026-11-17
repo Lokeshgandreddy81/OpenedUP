@@ -63,7 +63,7 @@ interface ChatInputProps {
     model: AiModelId,
     effort?: EffortLevel,
     attachments?: ChatAttachmentFile[]
-  ) => void;
+  ) => void | boolean;
   isThinking: boolean;
   isSendDisabled?: boolean;
   onStopThinking?: () => void;
@@ -592,12 +592,13 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         transferredPreviewUrlsRef.current.add(attachment.previewUrl);
       }
     }
-    onSendMessage(
+    const didSend = onSendMessage(
       trimmed || fallbackText,
       selectedModel,
       supportsEffort ? selectedEffort : undefined,
       attachments
     );
+    if (didSend === false) return;
     setText("");
     setAttachments([]);
     setFileError("");

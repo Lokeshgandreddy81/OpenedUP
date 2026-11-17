@@ -167,6 +167,20 @@ export const ChapterChatRequestSchema = z
     customProvider: z.enum(PROVIDER_IDS).optional(),
     effort: z.enum(["Low", "Medium", "High", "Extra", "Max"]).optional(),
     history: z.array(ChatMessageSchema).max(12),
+    attachments: z
+      .array(
+        z.object({
+          name: z.string().trim().min(1).max(200),
+          content: z.string().min(1).max(120_000),
+        })
+      )
+      .max(20)
+      .refine(
+        (items) =>
+          items.reduce((total, attachment) => total + attachment.content.length, 0) <= 120_000,
+        "Attached file text exceeds the 120 KB context limit."
+      )
+      .optional(),
     evidence: z
       .array(
         z.object({
@@ -175,7 +189,6 @@ export const ChapterChatRequestSchema = z
           text: z.string().trim().min(1).max(8_000),
         })
       )
-      .min(1)
       .max(8)
       .refine((items) => new Set(items.map((item) => item.id)).size === items.length)
       .refine((items) => items.reduce((size, item) => size + item.text.length, 0) <= 32_000),
@@ -193,6 +206,25 @@ export const ChapterChatRequestSchema = z
           })
       )
       .max(8)
+      .optional(),
+    images: z
+      .array(
+        z
+          .object({
+            name: z.string().trim().min(1).max(200).optional(),
+            mimeType: z.string().trim().max(100).regex(/^image\/[a-zA-Z0-9.+-]+$/i),
+            base64Data: z.string().max(20_000_000).default(""),
+            storagePath: z.string().trim().min(1).max(500).optional(),
+          })
+          .refine((image) => Boolean(image.base64Data) !== Boolean(image.storagePath), {
+            message: "Provide either base64Data or storagePath.",
+          })
+      )
+      .max(10)
+      .refine(
+        (images) => images.reduce((size, image) => size + image.base64Data.length, 0) <= 8_000_000,
+        "Attached images exceed the 8 MB context limit."
+      )
       .optional(),
   })
   .strict()
@@ -223,12 +255,28 @@ export const ChapterChatRequestSchema = z
       }
     });
     if (
-      (request.imagePages || []).reduce((size, item) => size + item.base64Data.length, 0) >
-      8_000_000
+      !(
+        request.evidence.length ||
+        request.attachments?.length ||
+        request.imagePages?.length ||
+        request.images?.length
+      )
     ) {
       context.addIssue({
         code: "custom",
-        message: "Chapter page images exceed the 8 MB context limit.",
+        message: "Provide chapter evidence or at least one attachment.",
+        path: ["evidence"],
+      });
+    }
+    if (
+      [...(request.imagePages || []), ...(request.images || [])].reduce(
+        (size, item) => size + item.base64Data.length,
+        0
+      ) > 8_000_000
+    ) {
+      context.addIssue({
+        code: "custom",
+        message: "Chapter and attached images exceed the 8 MB context limit.",
         path: ["imagePages"],
       });
     }

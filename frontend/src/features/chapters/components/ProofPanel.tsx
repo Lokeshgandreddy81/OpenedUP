@@ -52,6 +52,25 @@ interface ProofPanelProps {
 
 const CATEGORIES: ReceiptCategory[] = ["Meals", "Travel", "Lodging", "Office", "Other"];
 
+async function createDocumentChatStorageId(photo: UploadedPhoto | undefined): Promise<string> {
+  const file = photo?.file;
+  if (!file) return photo?.id ?? "document";
+  const sampleSize = 64 * 1024;
+  const [head, tail] = await Promise.all([
+    file.slice(0, sampleSize).arrayBuffer(),
+    file.slice(Math.max(0, file.size - sampleSize)).arrayBuffer(),
+  ]);
+  const metadata = new TextEncoder().encode(
+    `${file.name}\n${file.size}\n${file.lastModified}\n`
+  );
+  const data = new Uint8Array(metadata.length + head.byteLength + tail.byteLength);
+  data.set(metadata);
+  data.set(new Uint8Array(head), metadata.length);
+  data.set(new Uint8Array(tail), metadata.length + head.byteLength);
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 // Document-level parsed PDFDocument cache to avoid re-parsing multi-MB PDFs on every chapter click
 
 export const ProofPanel: React.FC<ProofPanelProps> = ({
@@ -102,9 +121,23 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
   const [chapterChatHistory, setChapterChatHistory] = useState<
     Record<string, ChapterChatMessage[]>
   >({});
+  const [documentChatStorageId, setDocumentChatStorageId] = useState("");
   const [citationPage, setCitationPage] = useState<number | undefined>();
   const [citationRequestId, setCitationRequestId] = useState(0);
   const chapterChatKey = `${photo?.id ?? "document"}:${row.row}`;
+
+  useEffect(() => {
+    let cancelled = false;
+    setDocumentChatStorageId("");
+    void createDocumentChatStorageId(photo).then((id) => {
+      if (!cancelled) setDocumentChatStorageId(id);
+    }).catch(() => {
+      if (!cancelled) setDocumentChatStorageId(photo?.id ?? "document");
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [photo?.id, photo?.file]);
 
   useEffect(() => {
     const compactViewport = window.matchMedia("(max-width: 1023px)");
@@ -791,6 +824,7 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
             <div className="flex min-h-0 min-w-0 flex-1 basis-[54%] lg:basis-[39.5%]">
               <ChapterChatPanel
                 key={chapterChatKey}
+                documentStorageId={documentChatStorageId}
                 pdfUrl={photo?.objectUrl}
                 documentId={photo?.id ?? "missing-document"}
                 chapterId={chapterChatKey}

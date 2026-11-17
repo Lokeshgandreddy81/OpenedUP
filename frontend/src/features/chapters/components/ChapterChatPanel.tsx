@@ -2,6 +2,11 @@ import React, { useEffect, useRef, useState } from "react";
 import { ArrowRight, BookOpen, Layers, LoaderCircle } from "lucide-react";
 import { getModelMeta, PROVIDER_CATALOG } from "@charan-interiors/contracts";
 import { authenticatedChatFetch } from "../../../app/api/chatApi";
+import {
+  chatAttachmentsForContext,
+  chatImageAttachments,
+  type ChatAttachmentFile,
+} from "../../../app/files/chatAttachments";
 import { base64ToBlob, uploadBlobForProcessing } from "../../../app/files/storageUploads";
 import { useChatAuth } from "../../../app/auth/useChatAuth";
 import {
@@ -31,7 +36,9 @@ export interface ChapterChatMessage {
   timestamp?: string;
   model?: AiModelId;
   effort?: EffortLevel;
-  citations?: Array<{ id: string; pageNumber: number }>;
+  attachments?: ChatAttachmentFile[];
+  attachmentsUnavailable?: boolean;
+  citations?: Array<{ id: string; pageNumber?: number; sourceName?: string }>;
   action?: "connect-provider";
   abstained?: boolean;
   isStreaming?: boolean;
@@ -43,6 +50,7 @@ export type ChapterChatScope = "chapter" | "document";
 interface ChapterChatPanelProps {
   pdfUrl: string | undefined;
   documentId: string;
+  documentStorageId: string;
   chapterId: string;
   title: string;
   startPage: number;
@@ -99,7 +107,7 @@ const DOCUMENT_STARTER_PROMPTS = [
 interface ChapterChatStreamResult {
   answer: string;
   abstained: boolean;
-  citations?: Array<{ id: string; pageNumber: number }>;
+  citations?: Array<{ id: string; pageNumber?: number; sourceName?: string }>;
   status?: "generation-error";
   error?: string;
 }
@@ -165,6 +173,7 @@ async function consumeChapterChatStream(
 export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
   pdfUrl,
   documentId,
+  documentStorageId,
   chapterId,
   title,
   startPage,
@@ -186,6 +195,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
   const supportsVision = getModelMeta(selectedModel).inputModalities?.includes("image") === true;
   const [source, setSource] = useState<ChapterSource | null>(null);
   const [sourceError, setSourceError] = useState("");
+  const [attachmentError, setAttachmentError] = useState("");
   const [isExtracting, setIsExtracting] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [chatPhase, setChatPhase] = useState<ChapterChatPhase>("searching");
@@ -198,6 +208,9 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
   currentUserIdRef.current = userId;
   const previousUserIdRef = useRef(userId);
   const [historyUserId, setHistoryUserId] = useState(userId);
+  const [historyStorageReady, setHistoryStorageReady] = useState(false);
+  const historyCallbacksRef = useRef({ onHistoryChange, onDocumentHistoryChange });
+  historyCallbacksRef.current = { onHistoryChange, onDocumentHistoryChange };
 
   const isDocumentScope = scope === "document";
   const activeStartPage = isDocumentScope ? 1 : startPage;
@@ -235,6 +248,10 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
   };
 
   const sourceKey = `${activeChapterId}:${activeStartPage}:${activeEndPage}`;
+  const chapterHistorySlot = `chapter:${startPage}-${endPage}`;
+  const historyStorageKey = documentStorageId
+    ? `sara:chapter-chat:v1:${encodeURIComponent(userId ?? "guest")}:${documentStorageId}`
+    : "";
   const pageRange =
     activeStartPage === activeEndPage
       ? `page ${activeStartPage}`
@@ -243,6 +260,86 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
     activeStartPage === activeEndPage
       ? `p. ${activeStartPage}`
       : `pp. ${activeStartPage}–${activeEndPage}`;
+
+  useEffect(() => {
+    let cancelled = false;
+    setHistoryStorageReady(false);
+    if (!historyStorageKey) return;
+    try {
+      const raw = window.localStorage.getItem(historyStorageKey);
+      const saved = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+      const chapter = saved[chapterHistorySlot];
+      const document = saved["all-chapters"];
+      const restore = (value: unknown): ChapterChatMessage[] =>
+        Array.isArray(value)
+          ? value.filter(
+              (message): message is ChapterChatMessage =>
+                Boolean(message) &&
+                typeof message === "object" &&
+                "id" in message &&
+                typeof message.id === "string" &&
+                "role" in message &&
+                (message.role === "user" || message.role === "assistant") &&
+                "content" in message &&
+                typeof message.content === "string"
+            )
+          : [];
+      const chapterMessages = restore(chapter);
+      const documentMessages = restore(document);
+      if (history.length === 0 && chapterMessages.length > 0) {
+        historyCallbacksRef.current.onHistoryChange(chapterMessages);
+      }
+      if (
+        (documentHistory?.length ?? 0) === 0 &&
+        documentMessages.length > 0 &&
+        historyCallbacksRef.current.onDocumentHistoryChange
+      ) {
+        historyCallbacksRef.current.onDocumentHistoryChange(documentMessages);
+      }
+    } catch {
+      // Ignore unavailable storage or a malformed saved history.
+    }
+    if (!cancelled) setHistoryStorageReady(true);
+    return () => {
+      cancelled = true;
+    };
+  }, [historyStorageKey, chapterHistorySlot]);
+
+  useEffect(() => {
+    if (!historyStorageReady || !historyStorageKey) return;
+    const slot = isDocumentScope ? "all-chapters" : chapterHistorySlot;
+    const messages = visibleHistory.slice(-80);
+    if (messages.length === 0) return;
+    const safeMessages = messages.map((message) => {
+      if (!message.attachments?.length) return message;
+      return {
+        ...message,
+        attachments: message.attachments.map(({ id, name, size, type, uploadedAt }) => ({
+          id,
+          name,
+          size,
+          ...(type ? { type } : {}),
+          ...(uploadedAt ? { uploadedAt } : {}),
+        })),
+        attachmentsUnavailable: true,
+      };
+    });
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(historyStorageKey) || "{}") as Record<
+        string,
+        unknown
+      >;
+      window.localStorage.setItem(historyStorageKey, JSON.stringify({ ...saved, [slot]: safeMessages }));
+    } catch {
+      // A full or disabled storage quota must not interrupt chapter chat.
+    }
+  }, [
+    historyStorageReady,
+    historyStorageKey,
+    chapterHistorySlot,
+    isDocumentScope,
+    visibleHistory,
+  ]);
 
   React.useEffect(() => {
     isMountedRef.current = true;
@@ -327,13 +424,21 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
     question: string,
     model: AiModelId,
     effort: EffortLevel = "Medium",
-    baseHistory: ChapterChatMessage[] = visibleHistory
+    baseHistory: ChapterChatMessage[] = visibleHistory,
+    attachedFiles: ChatAttachmentFile[] = []
   ) {
     const content = question.trim();
     if (!content || isSending || !source) return;
     const requestUserId = userId;
     const isCurrentIdentity = () => currentUserIdRef.current === requestUserId;
     const requestSupportsVision = getModelMeta(model).inputModalities?.includes("image") === true;
+    const textAttachments = chatAttachmentsForContext(attachedFiles);
+    const imageAttachments = chatImageAttachments(attachedFiles);
+    if (imageAttachments.length && !requestSupportsVision) {
+      setAttachmentError("Choose a vision-capable model to include image attachments.");
+      return;
+    }
+    setAttachmentError("");
 
     const userMessage: ChapterChatMessage = {
       id: crypto.randomUUID(),
@@ -342,6 +447,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
       timestamp: new Date().toISOString(),
       model,
       effort,
+      ...(attachedFiles.length ? { attachments: attachedFiles } : {}),
     };
     const updatedHistory = [...baseHistory, userMessage];
     if (!publishHistory(requestUserId, updatedHistory)) return;
@@ -383,7 +489,12 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
       let imagePages: Awaited<ReturnType<typeof renderChapterPageImages>> = [];
       if (requestSupportsVision && pdfUrl) {
         const chapterPageCount = endPage - startPage + 1;
-        if (!hasSearchableText && chapterPageCount > 8) {
+        if (
+          !hasSearchableText &&
+          chapterPageCount > 8 &&
+          textAttachments.length === 0 &&
+          imageAttachments.length === 0
+        ) {
           throw new Error(
             "This scanned chapter is longer than the 8-page vision limit. Select a shorter chapter or use a text-searchable PDF."
           );
@@ -401,19 +512,27 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
               ].slice(0, 8);
         imagePages = await renderChapterPageImages(pdfUrl, pageNumbers, controller.signal);
       }
+      if (!hasSearchableText && !supportsVision && textAttachments.length === 0 && imageAttachments.length === 0) {
+        throw new Error(
+          "This scanned chapter needs a vision-capable model or an attached text/PDF source before it can be searched."
+        );
+      }
       if (!isCurrentIdentity()) return;
       const preparedEvidence = prepareChapterEvidence(retrieved, imagePages);
       imagePages = preparedEvidence.images;
       if (
         !requestUserId &&
-        imagePages.reduce((total, image) => total + image.base64Data.length, 0) > 3_000_000
+        [...imagePages, ...imageAttachments].reduce(
+          (total, image) => total + image.base64Data.length,
+          0
+        ) > 3_000_000
       ) {
         throw new Error(
-          "Sign in to analyze this many scanned pages. Signed-in sessions upload page images directly to secure storage."
+          "Sign in to analyze this many images. Signed-in sessions upload images directly to secure storage."
         );
       }
       const evidence = preparedEvidence.evidence;
-      if (evidence.length === 0) {
+      if (evidence.length === 0 && textAttachments.length === 0 && imageAttachments.length === 0) {
         publishHistory(requestUserId, [
           ...updatedHistory,
           {
@@ -452,6 +571,24 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
           ...provider.customModelFields,
           history: recentHistory,
           evidence,
+          ...(textAttachments.length ? { attachments: textAttachments } : {}),
+          ...(imageAttachments.length
+            ? {
+                images: await Promise.all(
+                  imageAttachments.map(async ({ name, mimeType, base64Data }) => {
+                    if (!requestUserId) return { name, mimeType, base64Data };
+                    const storagePath = await uploadBlobForProcessing(
+                      base64ToBlob(base64Data, mimeType),
+                      name,
+                      "image",
+                      requestUserId,
+                      controller.signal
+                    );
+                    return { name, mimeType, storagePath };
+                  })
+                ),
+              }
+            : {}),
           ...(imagePages.length
             ? {
                 imagePages: await Promise.all(
@@ -601,18 +738,23 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
           ? "Your provider key is connected. Retry the previous question to continue."
           : message.content,
       timestamp: message.timestamp,
+      attachments: message.attachments,
       isStreaming: message.isStreaming,
       generationStatus: message.generationStatus,
       actionChips: requiresProviderKey
         ? [providerKeyConnected ? "Retry question" : "Connect API Key"]
         : undefined,
       retryPayload:
-        message.role === "assistant" && precedingUser && !message.action && !legacyMissingKey
+        message.role === "assistant" &&
+        precedingUser &&
+        !precedingUser.attachmentsUnavailable &&
+        !message.action &&
+        !legacyMissingKey
           ? {
               prompt: precedingUser.content,
               model: messageModel,
               effort: message.effort ?? "Medium",
-              attachments: [],
+              attachments: precedingUser?.attachments ?? [],
             }
           : undefined,
     };
@@ -623,24 +765,41 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
     return (
       <>
         {chapterMessage?.citations && chapterMessage.citations.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Jump to cited page">
+          <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Answer sources">
             {[
               ...new Map(
-                chapterMessage.citations.map((citation) => [citation.pageNumber, citation])
+                chapterMessage.citations.map((citation) => [
+                  citation.pageNumber ? `page-${citation.pageNumber}` : `source-${citation.id}`,
+                  citation,
+                ])
               ).values(),
-            ].map((citation) => (
-              <button
-                key={citation.id}
-                type="button"
-                onClick={() => onOpenCitation(citation.pageNumber)}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-neutral-100 hover:bg-neutral-200 text-neutral-700 hover:text-neutral-900 text-[11px] font-medium transition-colors cursor-pointer border border-neutral-200/60"
-                aria-label={`Go to page ${citation.pageNumber}`}
-              >
-                <span className="tabular-nums">Page {citation.pageNumber}</span>
-                <ArrowRight size={11} aria-hidden="true" />
-              </button>
-            ))}
+            ].map((citation) =>
+              citation.pageNumber ? (
+                <button
+                  key={citation.id}
+                  type="button"
+                  onClick={() => onOpenCitation(citation.pageNumber!)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-neutral-100 hover:bg-neutral-200 text-neutral-700 hover:text-neutral-900 text-[11px] font-medium transition-colors cursor-pointer border border-neutral-200/60"
+                  aria-label={`Go to page ${citation.pageNumber}`}
+                >
+                  <span className="tabular-nums">Page {citation.pageNumber}</span>
+                  <ArrowRight size={11} aria-hidden="true" />
+                </button>
+              ) : (
+                <span
+                  key={citation.id}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-neutral-100 text-neutral-700 text-[11px] font-medium border border-neutral-200/60"
+                >
+                  {citation.sourceName || "Attached file"}
+                </span>
+              )
+            )}
           </div>
+        )}
+        {chapterMessage?.attachmentsUnavailable && (
+          <p className="mt-2 text-[11px] text-neutral-500">
+            Reattach these files if you retry this question; file contents are not saved with chat history.
+          </p>
         )}
         {chapterMessage?.abstained && (
           <div className="mt-3.5 flex flex-wrap gap-1.5" aria-label="Try asking another way">
@@ -672,9 +831,20 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
   const handleEditMessage = (messageId: string, content: string) => {
     const index = visibleHistory.findIndex((message) => message.id === messageId);
     if (index < 0 || visibleHistory[index]?.role !== "user") return;
+    const editedMessage = visibleHistory[index]!;
+    if (editedMessage.attachmentsUnavailable) {
+      setAttachmentError("Reattach the files from this message before asking it again.");
+      return;
+    }
     const previousMessages = visibleHistory.slice(0, index);
     if (!publishHistory(userId, previousMessages)) return;
-    void sendQuestion(content, selectedModel, "Medium", previousMessages);
+    void sendQuestion(
+      content,
+      editedMessage.model ?? selectedModel,
+      editedMessage.effort ?? "Medium",
+      previousMessages,
+      editedMessage.attachments ?? []
+    );
   };
 
   const handleRetryMessage = (
@@ -692,7 +862,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
     const previousMessages = visibleHistory.slice(0, userIndex);
     if (!publishHistory(userId, previousMessages)) return;
     setSelectedModel(retry.model);
-    void sendQuestion(retry.prompt, retry.model, retry.effort, previousMessages);
+    void sendQuestion(retry.prompt, retry.model, retry.effort, previousMessages, retry.attachments);
   };
 
   const starterPrompts = isDocumentScope ? DOCUMENT_STARTER_PROMPTS : CHAPTER_STARTER_PROMPTS;
@@ -892,19 +1062,25 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
             {sourceError}
           </p>
         )}
+        {attachmentError && (
+          <p role="alert" className="mx-6 mb-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            {attachmentError}
+          </p>
+        )}
       </main>
 
       <div className="relative z-10 shrink-0 border-t border-neutral-100 bg-white/90 px-3 pt-3 pb-4 sm:px-5">
         <ChatInput
-          onSendMessage={(message, model, effort) =>
-            void sendQuestion(message, model, effort ?? "Medium")
-          }
+          onSendMessage={(message, model, effort, files) => {
+            const hasImage = Boolean(files?.some((file) => file.base64Data));
+            if (hasImage && !getModelMeta(model).inputModalities?.includes("image")) {
+              setAttachmentError("Choose a vision-capable model to include image attachments.");
+              return false;
+            }
+            void sendQuestion(message, model, effort ?? "Medium", visibleHistory, files);
+          }}
           isThinking={isSending}
-          isSendDisabled={
-            !source ||
-            isSending ||
-            (!source.pages.some((page) => page.text.trim()) && !supportsVision)
-          }
+          isSendDisabled={!source || isSending}
           onStopThinking={() => {
             if (activeRequestControllerRef.current) {
               userStoppedRequestRef.current = true;
