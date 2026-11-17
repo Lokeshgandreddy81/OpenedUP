@@ -37,9 +37,9 @@ export const POWER_BI_MARKERS: Array<{
   status: PowerBiRoadmapStatus;
   label: string;
 }> = [
-  { status: "personal", label: "Personal Recommendation" },
-  { status: "alternative", label: "Alternative Option" },
-  { status: "optional", label: "Order not strict on roadmap" },
+  { status: "personal", label: "Recommended" },
+  { status: "alternative", label: "Alternative" },
+  { status: "optional", label: "Flexible Order" },
 ];
 
 export const POWER_BI_RELATED_ROADMAPS: PowerBiRoadmapLink[] = [
