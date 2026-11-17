@@ -749,7 +749,7 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                       onClick={onOpenSidebar}
                       title="Open chapters sidebar"
                       aria-label="Open chapters sidebar"
-                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-700 transition-colors hover:bg-neutral-200 hover:text-neutral-900"
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-transparent text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100/70 transition-colors cursor-pointer border-0"
                     >
                       <svg
                         aria-hidden="true"
@@ -759,7 +759,7 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                         viewBox="0 0 18 18"
                         fill="none"
                         stroke="currentColor"
-                        strokeWidth="1.5"
+                        strokeWidth="1.2"
                       >
                         <rect x="1.5" y="3" width="5.5" height="12" rx="1" />
                         <rect x="11" y="3" width="5.5" height="12" rx="1" />
