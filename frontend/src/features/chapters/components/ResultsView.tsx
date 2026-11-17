@@ -2120,7 +2120,14 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
           }}
         >
           {/* Floating open sidebar button when sidebar is closed */}
-          {!isSidebarOpen && sidebarAnimPhase === "closed" && photos.length > 0 && (
+          {!isSidebarOpen &&
+            sidebarAnimPhase === "closed" &&
+            photos.length > 0 &&
+            !(
+              isPdfDocument &&
+              activeProofRowObj &&
+              (proofPhase === "entering" || proofPhase === "active" || proofPhase === "exiting")
+            ) && (
             <div className="absolute top-3.5 left-3.5 z-40 animate-fade-in flex items-center gap-1.5">
               <button
                 type="button"

@@ -740,23 +740,36 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
             <div className="relative flex min-h-0 min-w-0 flex-1 basis-[46%] flex-col lg:basis-[60.5%]">
               <div
                 aria-label="Reading breadcrumb"
-                className="absolute inset-x-0 top-0 z-20 flex h-[52px] select-none items-center justify-center bg-white/95 backdrop-blur px-4"
+                className="absolute inset-x-0 top-0 z-20 grid h-[52px] grid-cols-[36px_minmax(0,1fr)_108px] items-center gap-3 select-none bg-white/95 backdrop-blur px-4"
               >
-                <div className="pointer-events-none flex w-full max-w-[90%] items-center justify-center gap-2 truncate pr-24 text-center text-[13px] tracking-normal sm:pr-0">
-                  <span className="hidden max-w-[320px] truncate font-medium text-neutral-400 sm:inline sm:max-w-[460px]">
+                <div className="flex h-8 w-8 items-center justify-center">
+                  {!isSidebarOpen && onOpenSidebar && (
+                    <button
+                      type="button"
+                      onClick={onOpenSidebar}
+                      title="Open chapters sidebar"
+                      aria-label="Open chapters sidebar"
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-700 transition-colors hover:bg-neutral-200 hover:text-neutral-900"
+                    >
+                      <PanelLeftOpen size={18} strokeWidth={1.8} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+                <div className="pointer-events-none flex min-w-0 items-center justify-center gap-2 text-center text-[13px] tracking-normal">
+                  <span className="hidden min-w-0 max-w-[min(34vw,460px)] truncate font-medium text-neutral-400 sm:inline">
                     {breadcrumbDoc}
                   </span>
                   <span className="hidden select-none px-0.5 font-normal text-neutral-300 sm:inline">
                     ›
                   </span>
-                  <span className="max-w-[360px] truncate font-serif text-[15px] sm:text-[16px] font-medium tracking-tight tabular-nums text-neutral-900 sm:max-w-[540px]">
+                  <span className="min-w-0 max-w-full truncate font-serif text-[15px] font-medium tracking-tight tabular-nums text-neutral-900 sm:text-[16px]">
                     {breadcrumbChapter}
                   </span>
                 </div>
                 <div
                   role="group"
                   aria-label="PDF zoom controls"
-                  className="absolute right-4 top-2 inline-flex h-9 items-center gap-0.5 rounded-full bg-neutral-100/90 px-1"
+                  className="inline-flex h-9 items-center justify-self-end gap-0.5 rounded-full bg-neutral-100/90 px-1"
                 >
                   <button
                     type="button"
