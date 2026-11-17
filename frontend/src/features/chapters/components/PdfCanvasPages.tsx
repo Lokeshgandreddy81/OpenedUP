@@ -139,7 +139,7 @@ export const PdfCanvasPages: React.FC<PdfCanvasPagesProps> = ({
         ))
       ) : (
         <div
-          className="shrink-0 rounded-xl border border-neutral-200/60 bg-white"
+          className="shrink-0 rounded-none border-b border-neutral-200/60 bg-white"
           style={{ width: `${zoom * 100}%`, aspectRatio: String(placeholderAspect) }}
         />
       )}
@@ -270,10 +270,10 @@ const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
     <div
       ref={wrapRef}
       data-original-page={originalPageNumber}
-      className={`group relative shrink-0 rounded-xl overflow-hidden bg-white transition-[box-shadow,border-color] duration-300 ${highlighted ? "border-sky-300 ring-1 ring-sky-300/60 shadow-[0_2px_12px_rgba(14,116,144,0.08)]" : "border-neutral-200/60 shadow-[0_2px_12px_rgba(0,0,0,0.03)]"}${separated ? " mt-6" : ""}`}
+      className={`group relative shrink-0 rounded-none overflow-hidden bg-white transition-[box-shadow,border-color] duration-300 ${highlighted ? "ring-2 ring-inset ring-sky-400 shadow-[0_2px_12px_rgba(14,116,144,0.08)]" : "border-b border-neutral-200/60"}${separated ? " mt-6" : ""}`}
       style={{ width: `${zoom * 100}%`, aspectRatio: String(aspect) }}
     >
-      <canvas ref={canvasRef} className="block w-full h-full rounded-xl" />
+      <canvas ref={canvasRef} className="block w-full h-full" />
       <div ref={textLayerRef} className="pdf-text-layer absolute inset-0 select-text" />
       <div
         aria-hidden="true"

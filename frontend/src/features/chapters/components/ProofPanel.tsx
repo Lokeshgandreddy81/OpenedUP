@@ -825,12 +825,12 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
               </div>
               <div
                 ref={canvasAreaRef}
-                className="study-stage relative min-h-0 min-w-0 flex-1 basis-full scroll-pt-3 overflow-y-auto overflow-x-hidden flex flex-col items-center pt-3 pb-12 px-0"
+                className="study-stage relative min-h-0 min-w-0 flex-1 basis-full scroll-pt-0 overflow-y-auto overflow-x-hidden flex flex-col items-center pt-0 pb-12 px-0 bg-white"
               >
                 {effectivePdfUrl ? (
                   <div
                     key={`page-${row.row}`}
-                    className="study-page-enter w-full max-w-[1430px] flex flex-col items-center mx-auto"
+                    className="study-page-enter w-full flex flex-col items-center mx-auto"
                   >
                     <div className="study-page w-full overflow-visible">
                       <PdfCanvasPages
@@ -853,7 +853,7 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                 ) : canSliceChapterPdf && !sliceFailed ? (
                   <div
                     key={`skeleton-${row.row}`}
-                    className="study-page-enter w-full max-w-[1430px] flex flex-col items-center mx-auto"
+                    className="study-page-enter w-full flex flex-col items-center mx-auto"
                   >
                     <div
                       className="study-page relative w-full overflow-hidden"

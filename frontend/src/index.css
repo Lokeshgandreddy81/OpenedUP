@@ -705,7 +705,7 @@ select:focus-visible,
 }
 
 .study-stage {
-  background-color: #f8fafc;
+  background-color: #ffffff;
   scrollbar-width: none !important;
   -ms-overflow-style: none !important;
 }
@@ -726,10 +726,8 @@ select:focus-visible,
 .study-page {
   background: #fff;
   border: 0;
-  border-radius: 0.5rem;
-  box-shadow:
-    0 20px 42px -30px rgba(15, 23, 42, 0.36),
-    0 2px 5px rgba(15, 23, 42, 0.06);
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .chapter-page-zoom {
