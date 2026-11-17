@@ -1039,7 +1039,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
         <div className="chat-canvas-ambient-wash" />
         <div className="chat-canvas-composer-wash" />
       </div>
-      <div className="relative z-10 flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-neutral-200/70 bg-white/95 px-4 py-3 backdrop-blur-sm sm:px-5">
+      <div className="relative z-10 flex h-[52px] min-h-[52px] shrink-0 items-center justify-between gap-3 border-b border-neutral-200/70 bg-white/95 px-4 backdrop-blur-sm sm:px-5">
         <div className="flex min-w-0 flex-1 basis-48 items-center gap-2.5">
           {isDocumentScope ? (
             <Layers size={14} className="shrink-0 text-neutral-900" />
@@ -1055,49 +1055,18 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
           </span>
         </div>
         <ChapterChatThreadMenu
-          key={activeThreadSlot}
           threads={activeThreadCollection?.threads ?? []}
           activeThreadId={activeThread?.id}
+          scope={scope}
           scopeName={isDocumentScope ? "Document" : "Chapter"}
           scopeTitle={isDocumentScope ? documentTitle || "Entire document" : title}
           disabled={!historyStorageReady || isSending}
+          onSelectScope={handleSelectScope}
           onNewThread={handleNewThread}
           onSelectThread={handleSelectThread}
           onRenameThread={handleRenameThread}
           onClearThread={handleClearThread}
         />
-        <div
-          className="flex shrink-0 items-center rounded-full border border-neutral-200/70 bg-neutral-100/80 p-0.5 text-[11px] font-medium text-neutral-600"
-          role="tablist"
-          aria-label="Chat scope"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!isDocumentScope}
-            onClick={() => handleSelectScope("chapter")}
-            className={`min-h-7 rounded-full px-3.5 text-[11px] transition-colors cursor-pointer border-0 ${
-              !isDocumentScope
-                ? "bg-neutral-900 text-white font-medium shadow-none"
-                : "text-neutral-500 hover:text-neutral-900"
-            }`}
-          >
-            Chapter
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={isDocumentScope}
-            onClick={() => handleSelectScope("document")}
-            className={`min-h-7 rounded-full px-3.5 text-[11px] transition-colors cursor-pointer border-0 ${
-              isDocumentScope
-                ? "bg-neutral-900 text-white font-medium shadow-none"
-                : "text-neutral-500 hover:text-neutral-900"
-            }`}
-          >
-            All Chapters
-          </button>
-        </div>
       </div>
 
       <main className="relative z-10 flex min-h-0 flex-1 flex-col">

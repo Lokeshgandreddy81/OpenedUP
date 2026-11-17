@@ -795,15 +795,6 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                 ref={canvasAreaRef}
                 className="study-stage relative min-h-0 min-w-0 flex-1 basis-full scroll-pt-[52px] overflow-y-auto overflow-x-hidden flex flex-col items-center pt-[52px] pb-12 px-2"
               >
-                {citationPage !== undefined && (
-                  <div
-                    role="status"
-                    aria-live="polite"
-                    className="sticky top-[60px] z-10 -mb-7 ml-3 inline-flex self-start rounded-full border border-blue-200 bg-white/95 px-3 py-1.5 text-[11px] font-medium text-blue-800 shadow-sm backdrop-blur"
-                  >
-                    Jumped to source · PDF page <span className="ml-1 tabular-nums">{citationPage}</span>
-                  </div>
-                )}
                 {effectivePdfUrl ? (
                   <div
                     key={`page-${row.row}`}

@@ -20,9 +20,8 @@ import {
   EyeOff,
   ImagePlus,
   LayoutGrid,
-  PanelLeft,
+  Menu,
   PanelLeftClose,
-  PanelLeftOpen,
   Plus,
   Search,
   Tag,
@@ -1569,7 +1568,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                           aria-label="Close sidebar"
                           className="w-7 h-7 rounded-lg flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0"
                         >
-                          <PanelLeft size={16} strokeWidth={1.8} aria-hidden={true} />
+                          <PanelLeftClose size={16} strokeWidth={1.8} aria-hidden={true} />
                         </button>
                       </div>
                     </div>
@@ -2130,7 +2129,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                     : "bg-transparent hover:bg-white/20 text-white"
                 }`}
               >
-                <PanelLeft size={18} strokeWidth={1.8} aria-hidden={true} />
+                <Menu size={18} strokeWidth={1.8} aria-hidden={true} />
               </button>
             </div>
           )}
