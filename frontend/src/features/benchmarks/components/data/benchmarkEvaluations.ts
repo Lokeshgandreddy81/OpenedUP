@@ -8,6 +8,7 @@ export type EvaluationCategory =
   | "Coding"
   | "Factuality"
   | "Agentic"
+  | "Legal"
   | "Preference";
 
 export interface BenchmarkEvaluation {
@@ -21,6 +22,12 @@ export interface BenchmarkEvaluation {
   subtitle: string;
   /** Score unit rendered with each value */
   unit: "percent" | "elo";
+  /** Number of decimal places shown for percentage scores. Defaults to whole numbers. */
+  decimalPlaces?: number;
+  /** Include explicit zero scores when the source reports them. */
+  includeZeroValues?: boolean;
+  /** Optional Artificial Analysis evaluation page for this benchmark. */
+  sourceUrl?: string;
   /** Optional pill rendered next to the chart title (e.g. "Updated") */
   badge?: string;
   /** Extracts the evaluation score from a model */
@@ -154,6 +161,17 @@ export const BENCHMARK_EVALUATIONS: BenchmarkEvaluation[] = [
     unit: "percent",
     metric: (model) => model.quality.itBenchAa,
   },
+  {
+    id: "harvey-lab-aa-v1-1",
+    name: "Harvey LAB-AA v1.1",
+    category: "Legal",
+    subtitle: "Hallucination-gated legal work all-pass rate",
+    unit: "percent",
+    decimalPlaces: 1,
+    includeZeroValues: true,
+    sourceUrl: "https://artificialanalysis.ai/evaluations/harvey-lab-aa",
+    metric: (model) => model.quality.harveyLabAa,
+  },
 ];
 
 export const EVALUATION_CATEGORIES: EvaluationCategory[] = [
@@ -163,9 +181,12 @@ export const EVALUATION_CATEGORIES: EvaluationCategory[] = [
   "Mathematics",
   "Factuality",
   "Agentic",
+  "Legal",
   "Preference",
 ];
 
 export function formatEvaluationValue(evaluation: BenchmarkEvaluation, value: number): string {
-  return evaluation.unit === "elo" ? `${Math.round(value)}` : `${Math.round(value)}%`;
+  if (evaluation.unit === "elo") return `${Math.round(value)}`;
+  const decimalPlaces = evaluation.decimalPlaces ?? 0;
+  return `${value.toFixed(decimalPlaces)}%`;
 }

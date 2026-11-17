@@ -106,6 +106,12 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
       unit: "%",
     },
     {
+      label: "Harvey LAB-AA v1.1 (Hallucination-Gated Legal Work)",
+      value: model.quality.harveyLabAa,
+      max: 100,
+      unit: "%",
+    },
+    {
       label: "Humanity's Last Exam (Complex Knowledge)",
       value: model.quality.humanitiesLastExam,
       max: 100,

@@ -93,6 +93,8 @@ export interface QualityMetrics {
   itBenchAa: number | null;
   /** AutomationBench-AA agentic SaaS workflow success rate (0 to 100) */
   automationBenchAa: number | null;
+  /** Harvey LAB-AA v1.1 hallucination-gated legal work all-pass rate (0 to 100). */
+  harveyLabAa: number | null;
 }
 
 // --- Benchmark Performance Metrics ---

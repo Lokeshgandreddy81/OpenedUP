@@ -21,7 +21,10 @@ export const EvaluationChartCard: React.FC<EvaluationChartCardProps> = ({
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
   const ranked = useMemo(() => {
-    const scored = models.filter((model) => (evaluation.metric(model) ?? 0) > 0);
+    const scored = models.filter((model) => {
+      const value = evaluation.metric(model);
+      return value !== null && (value > 0 || evaluation.includeZeroValues === true);
+    });
     return [...scored]
       .sort((a, b) => (evaluation.metric(b) ?? 0) - (evaluation.metric(a) ?? 0))
       .slice(0, modelLimit > 0 ? modelLimit : scored.length);
@@ -40,7 +43,7 @@ export const EvaluationChartCard: React.FC<EvaluationChartCardProps> = ({
     <figure className="flex min-w-0 flex-col">
       <figcaption className="flex items-center gap-1.5">
         <a
-          href="https://artificialanalysis.ai/evaluations"
+          href={evaluation.sourceUrl ?? "https://artificialanalysis.ai/evaluations"}
           target="_blank"
           rel="noreferrer"
           className="group/eval inline-flex items-center gap-1"
