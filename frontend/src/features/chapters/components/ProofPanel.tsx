@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Columns2, Minus, PanelLeftOpen, Plus } from "lucide-react";
+import { Minus, PanelLeftOpen, Plus } from "lucide-react";
 import { PDFDocument } from "pdf-lib";
 import type {
   ComputedRow,
@@ -751,7 +751,19 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                       aria-label="Open chapters sidebar"
                       className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-700 transition-colors hover:bg-neutral-200 hover:text-neutral-900"
                     >
-                      <Columns2 size={18} strokeWidth={1.8} aria-hidden="true" />
+                      <svg
+                        aria-hidden="true"
+                        focusable="false"
+                        width="18"
+                        height="18"
+                        viewBox="0 0 18 18"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                      >
+                        <rect x="1.5" y="3" width="5.5" height="12" rx="1" />
+                        <rect x="11" y="3" width="5.5" height="12" rx="1" />
+                      </svg>
                     </button>
                   )}
                 </div>
