@@ -9,6 +9,7 @@ export type EvaluationCategory =
   | "Factuality"
   | "Agentic"
   | "Legal"
+  | "Long Context"
   | "Preference";
 
 export interface BenchmarkEvaluation {
@@ -172,6 +173,17 @@ export const BENCHMARK_EVALUATIONS: BenchmarkEvaluation[] = [
     sourceUrl: "https://artificialanalysis.ai/evaluations/harvey-lab-aa",
     metric: (model) => model.quality.harveyLabAa,
   },
+  {
+    id: "gdp-pdf",
+    name: "GDP.pdf",
+    category: "Long Context",
+    subtitle: "Professional document reasoning, all-pass rate",
+    unit: "percent",
+    decimalPlaces: 1,
+    includeZeroValues: true,
+    sourceUrl: "https://artificialanalysis.ai/evaluations/gdp-pdf",
+    metric: (model) => model.quality.gdpPdfAllPass,
+  },
 ];
 
 export const EVALUATION_CATEGORIES: EvaluationCategory[] = [
@@ -182,6 +194,7 @@ export const EVALUATION_CATEGORIES: EvaluationCategory[] = [
   "Factuality",
   "Agentic",
   "Legal",
+  "Long Context",
   "Preference",
 ];
 

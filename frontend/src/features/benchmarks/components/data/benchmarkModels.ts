@@ -396,6 +396,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 58.0,
       automationBenchAa: 83.3,
       harveyLabAa: 7.2,
+      gdpPdfAllPass: 24.2,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -451,6 +452,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 62.0,
       automationBenchAa: 83.5,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -506,6 +508,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 55.0,
       automationBenchAa: 80.5,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -561,6 +564,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 42.0,
       automationBenchAa: 79.5,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -616,6 +620,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 38,
       automationBenchAa: 69.5,
       harveyLabAa: 4.2,
+      gdpPdfAllPass: 26.2,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -671,6 +676,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 71.8,
       harveyLabAa: 2.8,
+      gdpPdfAllPass: 25.8,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -726,6 +732,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: 26.6,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -782,6 +789,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 71.3,
       harveyLabAa: 13.1,
+      gdpPdfAllPass: 32.6,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -840,6 +848,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 42,
       automationBenchAa: 73.3,
       harveyLabAa: null,
+      gdpPdfAllPass: 31.4,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -895,6 +904,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: 28.8,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -950,6 +960,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 50,
       automationBenchAa: 59.4,
       harveyLabAa: 6.4,
+      gdpPdfAllPass: 26.2,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -1005,6 +1016,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: 26.2,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -1060,6 +1072,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 84.5,
       automationBenchAa: 81.0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -1115,6 +1128,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 49,
       automationBenchAa: 68.5,
       harveyLabAa: 8.6,
+      gdpPdfAllPass: 31.0,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -1170,6 +1184,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 77.5,
       harveyLabAa: 3.9,
+      gdpPdfAllPass: 21.8,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -1225,6 +1240,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 68.1,
       harveyLabAa: 10.0,
+      gdpPdfAllPass: 30.6,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -1280,6 +1296,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 67.2,
       harveyLabAa: null,
+      gdpPdfAllPass: 32.2,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -1335,6 +1352,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: 24.6,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -1390,6 +1408,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 64.9,
       harveyLabAa: 6.9,
+      gdpPdfAllPass: 31.0,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -1445,6 +1464,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: 25.6,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -1500,6 +1520,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: 26.8,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -1555,6 +1576,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: 31.8,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -1610,6 +1632,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 66.6,
       harveyLabAa: null,
+      gdpPdfAllPass: 31.0,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -1665,6 +1688,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: 32.0,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -1720,6 +1744,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: 30.4,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -1775,6 +1800,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -1830,6 +1856,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: 8.9,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -1885,6 +1912,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: 30.0,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -1940,6 +1968,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: 28.0,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -1994,6 +2023,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: 25.2,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -2049,6 +2079,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 65.6,
       harveyLabAa: 9.4,
+      gdpPdfAllPass: 20.0,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -2104,6 +2135,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 42,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: 23.2,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -2159,6 +2191,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 58.6,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -2213,6 +2246,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: 30.4,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -2267,6 +2301,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 40,
       automationBenchAa: 56.2,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -2322,6 +2357,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -2377,6 +2413,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 46,
       automationBenchAa: 62.2,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -2432,6 +2469,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 56,
       automationBenchAa: 51,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -2486,6 +2524,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 48,
       automationBenchAa: 58.3,
       harveyLabAa: 5.3,
+      gdpPdfAllPass: 22.0,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -2541,6 +2580,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 66.7,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -2596,6 +2636,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 67,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -2651,6 +2692,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 35.4,
       harveyLabAa: 0.6,
+      gdpPdfAllPass: 20.8,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -2706,6 +2748,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: 25.6,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -2760,6 +2803,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -2814,6 +2858,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: 27.0,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -2868,6 +2913,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: null,
       automationBenchAa: null,
       harveyLabAa: null,
+      gdpPdfAllPass: 28.6,
     },
     performance: {
       outputSpeedTokensPerSec: { median: 90.9 },
@@ -2918,6 +2964,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 51,
       automationBenchAa: 60.4,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -2972,6 +3019,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: 2.8,
+      gdpPdfAllPass: 18.2,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -3027,6 +3075,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -3081,6 +3130,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 53,
       automationBenchAa: 59.9,
       harveyLabAa: 0.0,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -3136,6 +3186,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: 20.2,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -3191,6 +3242,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -3245,6 +3297,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -3299,6 +3352,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -3354,6 +3408,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 68.9,
       harveyLabAa: 1.7,
+      gdpPdfAllPass: 12.8,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -3409,6 +3464,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 49.7,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -3464,6 +3520,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 59.9,
       harveyLabAa: 3.1,
+      gdpPdfAllPass: 18.6,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -3518,6 +3575,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 53.2,
       harveyLabAa: null,
+      gdpPdfAllPass: 22.8,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -3573,6 +3631,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: null,
       automationBenchAa: null,
       harveyLabAa: null,
+      gdpPdfAllPass: 26.6,
     },
     performance: {
       outputSpeedTokensPerSec: { median: 90.9 },
@@ -3623,6 +3682,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -3677,6 +3737,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: 1.1,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -3732,6 +3793,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -3787,6 +3849,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: 16.0,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -3841,6 +3904,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -3895,6 +3959,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -3950,6 +4015,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: 18.6,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -4005,6 +4071,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: 0.6,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -4060,6 +4127,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -4114,6 +4182,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: null,
       automationBenchAa: null,
       harveyLabAa: null,
+      gdpPdfAllPass: 28.0,
     },
     performance: {
       outputSpeedTokensPerSec: { median: 91.0 },
@@ -4164,6 +4233,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -4218,6 +4288,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 48.2,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -4273,6 +4344,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -4327,6 +4399,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -4381,6 +4454,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: 18.2,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -4436,6 +4510,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -4491,6 +4566,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 37.2,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -4545,6 +4621,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 48.5,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -4599,6 +4676,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: null,
       automationBenchAa: null,
       harveyLabAa: null,
+      gdpPdfAllPass: 28.4,
     },
     performance: {
       outputSpeedTokensPerSec: { median: 90.9 },
@@ -4649,6 +4727,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -4703,6 +4782,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: 13.8,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -4758,6 +4838,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: 0.0,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -4812,6 +4893,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: 1.7,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -4866,6 +4948,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 21.3,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -4921,6 +5004,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -4975,6 +5059,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -5030,6 +5115,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: null,
       automationBenchAa: null,
       harveyLabAa: null,
+      gdpPdfAllPass: 25.6,
     },
     performance: {
       outputSpeedTokensPerSec: { median: 91.0 },
@@ -5080,6 +5166,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -5135,6 +5222,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -5190,6 +5278,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -5244,6 +5333,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 14.8,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -5298,6 +5388,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -5352,6 +5443,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -5406,6 +5498,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -5460,6 +5553,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -5514,6 +5608,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: 0.0,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -5568,6 +5663,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -5622,6 +5718,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -5676,6 +5773,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -5730,6 +5828,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 5,
       harveyLabAa: 0.0,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -5785,6 +5884,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -5839,6 +5939,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -5894,6 +5995,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -5948,6 +6050,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -6002,6 +6105,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -6056,6 +6160,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -6110,6 +6215,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: 0.0,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -6164,6 +6270,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -6218,6 +6325,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -6272,6 +6380,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: 9.0,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -6326,6 +6435,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -6380,6 +6490,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -6435,6 +6546,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -6489,6 +6601,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: null,
       automationBenchAa: null,
       harveyLabAa: null,
+      gdpPdfAllPass: 23.2,
     },
     performance: {
       outputSpeedTokensPerSec: { median: 91.1 },
@@ -6539,6 +6652,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -6593,6 +6707,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -6647,6 +6762,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -6702,6 +6818,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -6757,6 +6874,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -6812,6 +6930,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -6866,6 +6985,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -6920,6 +7040,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -6974,6 +7095,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: 5.8,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -7029,6 +7151,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -7083,6 +7206,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -7137,6 +7261,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -7192,6 +7317,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -7247,6 +7373,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -7301,6 +7428,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -7355,6 +7483,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -7409,6 +7538,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -7463,6 +7593,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -7517,6 +7648,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -7572,6 +7704,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -7626,6 +7759,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -7681,6 +7815,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -7736,6 +7871,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -7790,6 +7926,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -7845,6 +7982,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -7900,6 +8038,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -7955,6 +8094,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -8010,6 +8150,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -8065,6 +8206,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -8120,6 +8262,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -8174,6 +8317,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -8228,6 +8372,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -8283,6 +8428,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -8337,6 +8483,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -8391,6 +8538,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -8445,6 +8593,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -8499,6 +8648,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -8554,6 +8704,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -8608,6 +8759,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -8662,6 +8814,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -8716,6 +8869,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -8770,6 +8924,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -8825,6 +8980,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -8879,6 +9035,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -8934,6 +9091,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -8988,6 +9146,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -9043,6 +9202,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -9098,6 +9258,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -9152,6 +9313,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -9207,6 +9369,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -9261,6 +9424,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -9315,6 +9479,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -9369,6 +9534,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -9423,6 +9589,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -9477,6 +9644,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -9531,6 +9699,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -9585,6 +9754,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -9639,6 +9809,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -9694,6 +9865,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -9749,6 +9921,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -9803,6 +9976,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -9857,6 +10031,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -9911,6 +10086,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -9965,6 +10141,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -10020,6 +10197,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -10074,6 +10252,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -10128,6 +10307,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -10183,6 +10363,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -10237,6 +10418,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -10292,6 +10474,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -10346,6 +10529,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -10400,6 +10584,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -10454,6 +10639,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -10508,6 +10694,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -10562,6 +10749,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -10617,6 +10805,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -10672,6 +10861,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -10727,6 +10917,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -10782,6 +10973,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -10836,6 +11028,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -10890,6 +11083,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -10944,6 +11138,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -10999,6 +11194,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -11054,6 +11250,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -11109,6 +11306,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -11163,6 +11361,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -11217,6 +11416,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -11271,6 +11471,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -11325,6 +11526,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -11380,6 +11582,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -11434,6 +11637,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -11488,6 +11692,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -11542,6 +11747,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -11596,6 +11802,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -11650,6 +11857,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -11704,6 +11912,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -11758,6 +11967,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -11812,6 +12022,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -11866,6 +12077,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -11920,6 +12132,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -11975,6 +12188,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -12029,6 +12243,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -12084,6 +12299,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -12138,6 +12354,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -12192,6 +12409,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -12246,6 +12464,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -12300,6 +12519,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -12354,6 +12574,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -12409,6 +12630,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -12463,6 +12685,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -12517,6 +12740,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -12572,6 +12796,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -12627,6 +12852,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -12682,6 +12908,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -12737,6 +12964,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -12791,6 +13019,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -12846,6 +13075,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -12900,6 +13130,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -12955,6 +13186,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -13009,6 +13241,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -13063,6 +13296,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -13117,6 +13351,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -13172,6 +13407,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -13227,6 +13463,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -13281,6 +13518,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -13336,6 +13574,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -13390,6 +13629,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -13444,6 +13684,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -13498,6 +13739,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -13552,6 +13794,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -13606,6 +13849,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -13660,6 +13904,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -13715,6 +13960,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -13769,6 +14015,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -13823,6 +14070,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -13878,6 +14126,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -13932,6 +14181,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -13987,6 +14237,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -14041,6 +14292,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -14095,6 +14347,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -14149,6 +14402,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -14204,6 +14458,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -14258,6 +14513,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -14312,6 +14568,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -14367,6 +14624,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -14422,6 +14680,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -14476,6 +14735,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -14530,6 +14790,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -14584,6 +14845,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -14638,6 +14900,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -14692,6 +14955,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -14746,6 +15010,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -14801,6 +15066,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -14855,6 +15121,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -14909,6 +15176,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -14963,6 +15231,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -15017,6 +15286,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -15071,6 +15341,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -15125,6 +15396,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -15179,6 +15451,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -15233,6 +15506,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -15287,6 +15561,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -15342,6 +15617,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -15397,6 +15673,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -15452,6 +15729,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {
@@ -15507,6 +15785,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: 0,
       automationBenchAa: 0,
       harveyLabAa: null,
+      gdpPdfAllPass: null,
     },
     performance: {
       outputSpeedTokensPerSec: {

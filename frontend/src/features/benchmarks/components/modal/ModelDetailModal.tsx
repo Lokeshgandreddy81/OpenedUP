@@ -112,6 +112,12 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
       unit: "%",
     },
     {
+      label: "GDP.pdf (Professional Document Reasoning, All-pass)",
+      value: model.quality.gdpPdfAllPass,
+      max: 100,
+      unit: "%",
+    },
+    {
       label: "Humanity's Last Exam (Complex Knowledge)",
       value: model.quality.humanitiesLastExam,
       max: 100,
