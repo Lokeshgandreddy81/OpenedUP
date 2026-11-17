@@ -1482,11 +1482,11 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                   <>
                     <div
                       className={`shrink-0 mb-3 flex items-center justify-between px-1 pt-1 pb-1 select-none ${
-                        isEmbedded ? "flex-wrap gap-y-1 pl-10" : ""
+                        isEmbedded ? "flex-wrap gap-y-1" : ""
                       }`}
                     >
                       <div className="flex min-w-0 shrink-0 items-center gap-1">
-                        {!isEmbedded && (
+                        {(onBack || !isEmbedded) && (
                           <button
                             type="button"
                             onClick={handleBackToChat}

@@ -2047,7 +2047,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         />
       )}
 
-      {!isSidebarOpen && activeView !== "chat" && (
+      {!isSidebarOpen && activeView !== "chat" && activeView !== "chapters" && (
         <button
           type="button"
           onClick={() => setIsSidebarOpen(true)}
