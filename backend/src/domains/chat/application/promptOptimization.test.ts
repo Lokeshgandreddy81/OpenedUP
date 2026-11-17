@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { ChatRequest } from "@charan-interiors/contracts";
 import { runAgenticWorkspaceTools } from "./tools.service.js";
-import { RESPONSE_TASK_PLAN_INSTRUCTION } from "./chat.service.js";
+import { RESPONSE_TASK_PLAN_INSTRUCTION, buildCompositeSystemInstruction } from "./chat.service.js";
 import { executeSkills } from "./skillRegistry.js";
 
 function makeRequest(overrides: Partial<ChatRequest> = {}): ChatRequest {
@@ -220,6 +220,83 @@ test("Sara System Prompt Overhaul: Unified untrusted data and honesty rules", ()
   );
   assert.ok(
     skillsOutput.instructions.includes("governed by the unified instruction hierarchy in section 02")
+  );
+});
+
+test("Sara System Prompt Audit v6.1: Prefix prompt caching architecture", () => {
+  const result = runAgenticWorkspaceTools(makeRequest());
+  const prompt = result.enrichedSystemInstruction;
+
+  // The dynamic variables should be placed in Section 16 at the suffix, not in Section 03
+  const today = new Date().toISOString().split("T")[0];
+  const dynamicVarIndex = prompt.indexOf(`Current System Date: ${today}`);
+  assert.ok(dynamicVarIndex > -1, "System prompt must contain system date");
+
+  // The static prefix before dynamic content must be >= 2,500 words to ensure deterministic caching
+  const staticPrefix = prompt.slice(0, dynamicVarIndex);
+  const staticPrefixWords = staticPrefix.trim().split(/\s+/).length;
+  assert.ok(
+    staticPrefixWords >= 2500,
+    `Static invariant prefix should be >= 2500 words for optimal prompt caching, got ${staticPrefixWords}`
+  );
+
+  // Invariant core sections must all appear BEFORE the dynamic variables
+  const coreSections = [
+    "<identity_and_purpose>",
+    "<instruction_hierarchy>",
+    "<intent_intelligence>",
+    "<adaptive_pedagogy>",
+    "<engineering_intelligence>",
+    "<visual_learning_protocol>",
+    "<product_confidentiality>",
+    "<final_mandate>",
+  ];
+
+  for (const tag of coreSections) {
+    const tagIndex = prompt.indexOf(tag);
+    assert.ok(
+      tagIndex > -1 && tagIndex < dynamicVarIndex,
+      `Core invariant tag ${tag} must appear before dynamic context envelope`
+    );
+  }
+});
+
+test("Sara System Prompt Audit v6.1: Streaming and non-streaming endpoint parity", () => {
+  const compositeInstruction = buildCompositeSystemInstruction({
+    enrichedSystemInstruction: "<sara_system_architecture>Base</sara_system_architecture>",
+    skillsInstructions: "Skill instructions",
+    progressiveSkillsPrompt: "Progressive skills",
+  });
+
+  // Must include the task plan instruction across all calling modes
+  assert.ok(
+    compositeInstruction.includes("<sara_response_task_plan>"),
+    "Composite system instruction must include task plan instructions"
+  );
+  assert.ok(
+    compositeInstruction.includes("<sara_clarify>"),
+    "Composite system instruction must include sara_clarify metadata"
+  );
+  assert.ok(
+    compositeInstruction.includes("<sara_plan>"),
+    "Composite system instruction must include sara_plan metadata"
+  );
+});
+
+test("Sara System Prompt Audit v6.1: Zero proprietary package leakage across chapterChat", async () => {
+  // Read chapterChat.service.ts source to verify prompt text hygiene
+  const fs = await import("node:fs");
+  const fileUrl = new URL("./chapterChat.service.ts", import.meta.url);
+  const chapterChatSource = fs.readFileSync(fileUrl, "utf8");
+
+  // Ensure prompt text does not leak internal package names or legacy identities
+  assert.ok(
+    !chapterChatSource.includes("@charan-interiors/* contracts"),
+    "chapterChat prompt must not leak @charan-interiors contracts"
+  );
+  assert.ok(
+    !chapterChatSource.includes("Never refer to yourself as OpenedUp AI"),
+    "chapterChat prompt must not leak OpenedUp AI legacy identity"
   );
 });
 

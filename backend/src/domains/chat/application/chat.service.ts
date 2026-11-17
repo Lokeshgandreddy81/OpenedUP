@@ -44,6 +44,21 @@ Only emit a compact task plan before the answer when the response requires three
 Create 2–6 specific tasks for this exact request. Titles describe answer work, not private reasoning. Then emit <sara_task>{"id":"short-slug","status":"in_progress"}</sara_task> immediately before drafting that task’s answer section. Emit status "completed" only after that section and its required checks have actually been produced. Complete the current task before starting another. Use only ids from the plan. Do not claim tool execution or verification unless it happened. Do not expose hidden reasoning, deliberation, or chain of thought. The application removes these metadata lines from the answer.
 </sara_response_task_plan>`;
 
+export function buildCompositeSystemInstruction(params: {
+  enrichedSystemInstruction: string;
+  skillsInstructions?: string;
+  progressiveSkillsPrompt?: string;
+}): string {
+  return [
+    params.enrichedSystemInstruction,
+    params.skillsInstructions,
+    params.progressiveSkillsPrompt,
+    RESPONSE_TASK_PLAN_INSTRUCTION,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
 export async function resolveChatSkillsContext(
   payload: ChatRequest,
   options?: ProcessChatOptions
@@ -118,13 +133,11 @@ export async function processChat(
     payload,
     options
   );
-  const systemInstruction = [
-    toolTraces.enrichedSystemInstruction,
-    skills.instructions,
+  const systemInstruction = buildCompositeSystemInstruction({
+    enrichedSystemInstruction: toolTraces.enrichedSystemInstruction,
+    skillsInstructions: skills.instructions,
     progressiveSkillsPrompt,
-  ]
-    .filter(Boolean)
-    .join("\n\n");
+  });
 
   const meta = getModelMeta(model);
   const effectiveProvider = model === "custom-model" ? customProvider || "custom" : meta.provider;
@@ -249,14 +262,11 @@ export async function processChatStream(
     payload,
     options
   );
-  const systemInstruction = [
-    toolTraces.enrichedSystemInstruction,
-    skills.instructions,
+  const systemInstruction = buildCompositeSystemInstruction({
+    enrichedSystemInstruction: toolTraces.enrichedSystemInstruction,
+    skillsInstructions: skills.instructions,
     progressiveSkillsPrompt,
-    RESPONSE_TASK_PLAN_INSTRUCTION,
-  ]
-    .filter(Boolean)
-    .join("\n\n");
+  });
 
   const meta = getModelMeta(model);
   const effectiveProvider = model === "custom-model" ? customProvider || "custom" : meta.provider;
