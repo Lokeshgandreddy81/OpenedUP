@@ -18,6 +18,9 @@ const pickScore = (fallback: number, ...scores: (number | null | undefined)[]): 
   return fallback;
 };
 
+const eloToPercent = (elo: number | null): number | null =>
+  elo == null ? null : Math.max(0, Math.min(100, (elo - 500) / 20));
+
 export const CapabilityIndexesSection: React.FC = () => {
   const [activeId, setActiveId] = useState(CAPABILITY_INDEXES[0].id);
   const [selectedModelMap, setSelectedModelMap] = useState<Record<string, string[]>>({});
@@ -45,15 +48,15 @@ export const CapabilityIndexesSection: React.FC = () => {
               score = pickScore(
                 fallbackScore,
                 q.analystAgentAa,
-                q.gdpvalAa,
-                q.briefcaseV11
+                eloToPercent(q.gdpvalAa),
+                eloToPercent(q.briefcaseV11)
               );
               break;
             case "strategyAndOps":
-              score = pickScore(fallbackScore, q.automationBenchAa, q.gdpvalAa);
+              score = pickScore(fallbackScore, q.automationBenchAa, eloToPercent(q.gdpvalAa));
               break;
             case "legal":
-              score = pickScore(fallbackScore, q.briefcaseV11, q.omniscienceAccuracy);
+              score = pickScore(fallbackScore, eloToPercent(q.briefcaseV11), q.omniscienceAccuracy);
               break;
             case "healthcareAndMedical":
               score = pickScore(fallbackScore, q.gpqaDiamond);
@@ -62,12 +65,12 @@ export const CapabilityIndexesSection: React.FC = () => {
               score = pickScore(
                 fallbackScore,
                 q.sweBenchVerified,
-                q.frontierCode11,
+                q.frontierCode20,
                 q.terminalBench40
               );
               break;
             case "economics":
-              score = pickScore(fallbackScore, q.gdpvalAa, q.analystAgentAa);
+              score = pickScore(fallbackScore, eloToPercent(q.gdpvalAa), q.analystAgentAa);
               break;
             default:
               score = fallbackScore;

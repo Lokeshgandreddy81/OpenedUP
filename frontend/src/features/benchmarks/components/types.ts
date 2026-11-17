@@ -75,16 +75,15 @@ export interface QualityMetrics {
   omniscienceNonHallucination: number | null;
   /** MATH-500 competition-level mathematics accuracy (0 to 100) */
   math500: number | null;
-  /** AA-Briefcase v1.1 agentic knowledge work score (0 to 100); null when unreported. */
+  /** AA-Briefcase v1.1 agentic knowledge work Elo; null when unreported. */
   briefcaseV11: number | null;
-  /** GDPval-AA v2.1 agentic real-world work tasks score (0 to 100); null when unreported. */
+  /** GDPval-AA v2.1 agentic real-world work task Elo; null when unreported. */
   gdpvalAa: number | null;
   /** Terminal-Bench 4.0 agentic coding & terminal use pass rate (0 to 100).
    *  Only evaluated frontier models carry a score. */
   terminalBench40: number | null;
-  /** FrontierCode 1.1 agentic software engineering in open-source repositories
-   *  score (0 to 100). Only evaluated frontier models carry a score. */
-  frontierCode11: number | null;
+  /** FrontierCode-AA 2.0 agentic software engineering score (0 to 100). */
+  frontierCode20: number | null;
   /** AA-AnalystAgent quantitative analysis on spreadsheets & documents score
    *  (0 to 100). Only evaluated frontier models carry a score. */
   analystAgentAa: number | null;
