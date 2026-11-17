@@ -136,7 +136,6 @@ const SECTION_1: OpenClawRoadmapSection = {
       right: [
         g([
           n("Why and Why not?"),
-          n("Why and Why not?"),
           n("Security Best Practices"),
           n("Raspberry Pi"),
           n("Mac Mini"),

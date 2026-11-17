@@ -46,7 +46,7 @@ const BranchGroup: React.FC<{
           <li
             key={item.id}
             className={[
-              "flex items-center gap-2",
+              "relative z-10 flex items-center justify-center gap-2 md:justify-start",
               side === "left" ? "md:flex-row-reverse" : "",
             ].join(" ")}
           >
@@ -85,7 +85,8 @@ const BranchColumn: React.FC<{
 };
 
 const StageRow: React.FC<{ stage: UxDesignRoadmapStage }> = ({ stage }) => (
-  <div className="relative grid gap-5 md:grid-cols-[minmax(0,1fr)_250px_minmax(0,1fr)] md:items-center">
+  <div className="roadmap-stage-row relative grid gap-5 md:grid-cols-[minmax(0,1fr)_250px_minmax(0,1fr)] md:items-center">
+    <span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-0 bottom-0 z-0 w-px -translate-x-1/2 bg-slate-300 md:hidden" />
     <div className="order-2 md:order-1">
       <BranchColumn branches={stage.left} title={stage.leftTitle} side="left" />
     </div>
@@ -173,11 +174,11 @@ export const UxDesignPage: React.FC<UxDesignPageProps> = ({ onBack, onSelectRoad
       </div>
 
       <div className="mx-auto w-full max-w-[1180px] px-6 pb-24 pt-12 sm:pt-[4rem] flex-1">
-        <div className="relative flex items-center justify-center">
+        <div className="flex flex-col items-center justify-center gap-5">
           <h1 className="font-serif text-4xl sm:text-5xl font-normal text-[#0F172A] tracking-tight leading-tight text-center">
             UX Design Roadmap
           </h1>
-          <div className="absolute right-0 top-1/2 hidden -translate-y-1/2 flex-col items-end gap-1.5 md:flex">
+          <div aria-hidden="true" className="flex items-center gap-1.5">
             <span className="h-1 w-10 bg-slate-900" />
             <span className="h-1 w-7 bg-slate-400" />
             <span className="h-1 w-4 bg-slate-300" />

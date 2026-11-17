@@ -89,7 +89,7 @@ const BranchGroup: React.FC<{
     {group.parent ? (
       <div
         className={[
-          "mb-2 flex items-center gap-2",
+          "relative z-10 mb-2 flex items-center justify-center gap-2 md:justify-start",
           side === "left" ? "md:flex-row-reverse" : "",
         ].join(" ")}
       >
@@ -107,7 +107,7 @@ const BranchGroup: React.FC<{
           <li
             key={item.id}
             className={[
-              "flex items-center gap-2",
+              "relative z-10 flex items-center justify-center gap-2 md:justify-start",
               side === "left" ? "md:flex-row-reverse" : "",
             ].join(" ")}
           >
@@ -130,7 +130,7 @@ const BranchColumn: React.FC<{
   return (
     <div
       className={[
-        "relative flex flex-col gap-5",
+        "relative flex flex-col items-center gap-5",
         side === "left" ? "md:items-end" : "md:items-start",
       ].join(" ")}
     >
@@ -152,7 +152,8 @@ const StageRow: React.FC<{
   stage: ForwardDeployedEngineerRoadmapStage;
   onSelectRoadmap: (roadmapId: string) => void;
 }> = ({ stage, onSelectRoadmap }) => (
-  <div className="relative grid gap-5 md:grid-cols-[minmax(0,1fr)_230px_minmax(0,1fr)] md:items-center">
+  <div className="roadmap-stage-row relative grid gap-5 md:grid-cols-[minmax(0,1fr)_230px_minmax(0,1fr)] md:items-center">
+    <span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-0 bottom-0 z-0 w-px -translate-x-1/2 bg-slate-300 md:hidden" />
     <div className="order-2 md:order-1">
       <BranchColumn groups={stage.left} side="left" onSelectRoadmap={onSelectRoadmap} />
     </div>
@@ -223,7 +224,7 @@ const MarkerStack: React.FC<{
     {FDE_MARKERS.map((marker) => (
       <div key={marker.status} className="flex items-center gap-2">
         <StatusDot status={marker.status} variant="light" />
-        <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-slate-500">
+        <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500">
           {marker.label}
         </span>
       </div>
@@ -287,14 +288,13 @@ export const ForwardDeployedEngineerRoadmapPage: React.FC<
       </div>
 
       <div className="mx-auto flex w-full max-w-[1180px] flex-1 flex-col px-6 pb-24 pt-12 sm:pt-[4rem]">
-        <div className="relative flex items-center justify-center">
-          <h1 className="text-center font-serif text-4xl font-normal leading-tight tracking-tight text-[#0F172A] sm:text-5xl">
+        <div className="flex flex-col items-center justify-center gap-5">
+          <h1 className="w-full text-center font-serif text-4xl font-normal leading-tight tracking-tight text-[#0F172A] sm:text-5xl">
             FDE
           </h1>
-          <MarkerStack className="absolute right-0 top-1/2 hidden -translate-y-1/2 md:flex" />
+          <MarkerStack horizontal className="w-full" />
         </div>
 
-        <MarkerStack horizontal className="mt-6 md:hidden" />
 
         <section className="mt-10 border-t border-slate-200 pt-6">
           <h2 className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">

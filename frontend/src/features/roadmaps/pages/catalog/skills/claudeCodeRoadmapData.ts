@@ -159,9 +159,9 @@ const ARCHITECTURE_AND_MODELS: ClaudeCodeRoadmapSection = {
             n("Esc + Esc"),
             n("Shift+Tab"),
             n("Slash Commands (/)"),
-            n("!"),
-            n("\\"),
-            n("@"),
+            n("!", undefined, undefined, "exclamation-prefix"),
+            n("\\", undefined, undefined, "backslash-prefix"),
+            n("@", undefined, undefined, "at-prefix"),
           ],
           n("Shortcuts & Prefixes")
         ),

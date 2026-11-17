@@ -228,7 +228,6 @@ const SECTION_3: PhpRoadmapSection = {
           n("Writing Files"),
           n("File Permissions"),
           n("File Operations"),
-          n("File Operations"),
           n("Cookies"),
           n("Sessions"),
           n("Input Validation"),

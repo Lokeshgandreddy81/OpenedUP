@@ -87,7 +87,7 @@ const BranchGroup: React.FC<{
     {group.parent ? (
       <div
         className={[
-          "mb-2 flex items-center gap-2",
+          "relative z-10 mb-2 flex items-center justify-center gap-2 md:justify-start",
           side === "left" ? "md:flex-row-reverse" : "",
         ].join(" ")}
       >
@@ -117,7 +117,7 @@ const BranchGroup: React.FC<{
           <li
             key={item.id}
             className={[
-              "flex items-center gap-2",
+              "relative z-10 flex items-center justify-center gap-2 md:justify-start",
               side === "left" ? "md:flex-row-reverse" : "",
             ].join(" ")}
           >
@@ -140,7 +140,7 @@ const BranchColumn: React.FC<{
   return (
     <div
       className={[
-        "relative flex flex-col gap-5",
+        "relative flex flex-col items-center gap-5",
         side === "left" ? "md:items-end" : "md:items-start",
       ].join(" ")}
     >
@@ -171,7 +171,8 @@ const StageRow: React.FC<{
   );
 
   return (
-    <div className="relative grid gap-5 md:grid-cols-[minmax(0,1fr)_240px_minmax(0,1fr)] md:items-center">
+    <div className="roadmap-stage-row relative grid gap-5 md:grid-cols-[minmax(0,1fr)_240px_minmax(0,1fr)] md:items-center">
+    <span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-0 bottom-0 z-0 w-px -translate-x-1/2 bg-slate-300 md:hidden" />
       <div className="order-2 md:order-1">
         <BranchColumn groups={stage.left} side="left" onSelectRoadmap={onSelectRoadmap} />
       </div>
@@ -311,9 +312,9 @@ export const DataAnalystRoadmapPage: React.FC<DataAnalystRoadmapPageProps> = ({
       </div>
 
       <div className="mx-auto w-full max-w-5xl px-6 pb-24 pt-10 sm:pt-14">
-        <div className="relative mb-12 sm:mb-16">
+        <div className="mb-12 flex flex-col items-center gap-5 sm:mb-16">
           <div className="text-center">
-            <h1 className="font-serif text-4xl sm:text-5xl font-normal text-slate-900 tracking-tight leading-tight">
+            <h1 className="w-full font-serif text-4xl sm:text-5xl font-normal text-slate-900 tracking-tight leading-tight">
               Data Analyst
             </h1>
             <p className="mx-auto mt-3 max-w-xl text-[14px] leading-relaxed text-slate-600">
@@ -321,8 +322,8 @@ export const DataAnalystRoadmapPage: React.FC<DataAnalystRoadmapPageProps> = ({
             </p>
           </div>
 
-          <div className="mt-6 flex justify-center sm:absolute sm:right-0 sm:top-0 sm:mt-0">
-            <MarkerStack />
+          <div className="w-full">
+            <MarkerStack horizontal className="w-full" />
           </div>
         </div>
 

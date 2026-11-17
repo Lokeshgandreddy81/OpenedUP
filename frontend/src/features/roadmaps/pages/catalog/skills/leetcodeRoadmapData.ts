@@ -109,7 +109,7 @@ const SECTION_1: LeetCodeRoadmapSection = {
           n("Java"),
           n("Ruby"),
           n("C"),
-          n("C++"),
+          n("C++", undefined, undefined, "c-plus-plus"),
           n("Go"),
           n("Rust"),
           n("Two Sum"),

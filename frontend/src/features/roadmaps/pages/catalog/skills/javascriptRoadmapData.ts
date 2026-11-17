@@ -176,8 +176,8 @@ const SECTION_1: JavaScriptRoadmapSection = {
         g([
           n("Implicit Type Casting"),
           n("Explicit Type Casting"),
-          n("=="),
-          n("==="),
+          n("==", undefined, undefined, "loose-equality"),
+          n("===", undefined, undefined, "strict-equality"),
           n("Object.is"),
           n("Value Comparison Operators"),
         ]),

@@ -1,4 +1,5 @@
 import React from "react";
+import { BestPracticeGraphEdges } from "./BestPracticeGraphEdges";
 import { ArrowLeft, ArrowRight, ShieldCheck, CheckCircle2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -115,20 +116,30 @@ const NodeTile: React.FC<{
 const NodeGroup: React.FC<{
   group: BestPracticeGroup;
   align: "left" | "right";
+  graphId: string;
+  registerGraphNode: (id: string, node: HTMLElement | null) => void;
   onSelectRoadmap: (roadmapId: string) => void;
-}> = ({ group, align, onSelectRoadmap }) => {
-  const alignmentClass = align === "right" ? "items-start text-left" : "items-end text-right";
+}> = ({ group, align, graphId, registerGraphNode, onSelectRoadmap }) => {
+  const alignmentClass =
+    align === "right"
+      ? "items-center text-center md:items-start md:text-left"
+      : "items-center text-center md:items-end md:text-right";
 
   return (
-    <div className={`flex flex-col gap-2 ${alignmentClass}`}>
+    <div className={`relative flex flex-col gap-2 ${alignmentClass}`}>
       {group.parent ? (
-        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+        <span
+          ref={(node) => registerGraphNode(`${graphId}-parent`, node)}
+          className="border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500"
+        >
           {group.parent.title}
         </span>
       ) : null}
-      <div className={`flex flex-col gap-1.5 ${alignmentClass}`}>
-        {group.items.map((item) => (
-          <NodeTile key={item.id} node={item} onSelectRoadmap={onSelectRoadmap} />
+      <div className={`relative flex flex-col gap-1.5 ${alignmentClass}`}>
+        {group.items.map((item, index) => (
+          <div key={item.id} ref={(node) => registerGraphNode(`${graphId}-item-${index}`, node)}>
+            <NodeTile node={item} onSelectRoadmap={onSelectRoadmap} />
+          </div>
         ))}
       </div>
     </div>
@@ -141,25 +152,73 @@ const StageRow: React.FC<{
 }> = ({ stage, onSelectRoadmap }) => {
   const leftGroups = stage.left ?? [];
   const rightGroups = stage.right ?? [];
+  const rootRef = React.useRef<HTMLDivElement>(null);
+  const nodeRefs = React.useRef(new Map<string, HTMLElement>());
+  const registerGraphNode = React.useCallback((id: string, node: HTMLElement | null) => {
+    if (node) nodeRefs.current.set(id, node);
+    else nodeRefs.current.delete(id);
+  }, []);
+  const connections = React.useMemo(() => {
+    const graph: Array<readonly [string, string]> = [];
+    const addSide = (side: "left" | "right", groups: BestPracticeGroup[]) => {
+      groups.forEach((group, groupIndex) => {
+        const graphId = `${side}-${groupIndex}`;
+        if (group.parent) {
+          graph.push(["stage", `${graphId}-parent`]);
+          group.items.forEach((_, itemIndex) => {
+            graph.push([`${graphId}-parent`, `${graphId}-item-${itemIndex}`]);
+          });
+        } else {
+          group.items.forEach((_, itemIndex) => {
+            graph.push(["stage", `${graphId}-item-${itemIndex}`]);
+          });
+        }
+      });
+    };
+    addSide("left", leftGroups);
+    addSide("right", rightGroups);
+    return graph;
+  }, [stage.left, stage.right]);
 
   return (
-    <div className="relative grid grid-cols-1 items-center gap-4 md:grid-cols-[1fr_auto_1fr] md:gap-8">
-      <div className="order-2 flex flex-col items-end gap-3 md:order-1">
-        {leftGroups.map((group) => (
-          <NodeGroup key={group.id} group={group} align="left" onSelectRoadmap={onSelectRoadmap} />
+    <div
+      ref={rootRef}
+      className="relative isolate grid grid-cols-1 items-center gap-4 md:grid-cols-[1fr_auto_1fr] md:gap-8"
+    >
+      <BestPracticeGraphEdges rootRef={rootRef} nodeRefs={nodeRefs} connections={connections} />
+      <div className="relative z-10 order-2 flex flex-col items-center gap-3 md:order-1 md:items-end">
+        {leftGroups.map((group, index) => (
+          <NodeGroup
+            key={group.id}
+            group={group}
+            align="left"
+            graphId={`left-${index}`}
+            registerGraphNode={registerGraphNode}
+            onSelectRoadmap={onSelectRoadmap}
+          />
         ))}
       </div>
 
-      <div className="order-1 flex justify-center md:order-2">
-        <div className="inline-flex min-w-[200px] max-w-[320px] items-center justify-center gap-2 border border-[#0F172A] bg-[#0F172A] px-4 py-2.5 text-center text-[13px] font-medium leading-snug text-white shadow-sm">
+      <div className="relative z-10 order-1 flex justify-center md:order-2">
+        <div
+          ref={(node) => registerGraphNode("stage", node)}
+          className="inline-flex min-w-[200px] max-w-[320px] items-center justify-center gap-2 border border-[#0F172A] bg-[#0F172A] px-4 py-2.5 text-center text-[13px] font-medium leading-snug text-white shadow-sm"
+        >
           <StatusDot status={stage.node.status} variant="dark" />
           <span>{stage.node.title}</span>
         </div>
       </div>
 
-      <div className="order-3 flex flex-col items-start gap-3">
-        {rightGroups.map((group) => (
-          <NodeGroup key={group.id} group={group} align="right" onSelectRoadmap={onSelectRoadmap} />
+      <div className="relative z-10 order-3 flex flex-col items-center gap-3 md:items-start">
+        {rightGroups.map((group, index) => (
+          <NodeGroup
+            key={group.id}
+            group={group}
+            align="right"
+            graphId={`right-${index}`}
+            registerGraphNode={registerGraphNode}
+            onSelectRoadmap={onSelectRoadmap}
+          />
         ))}
       </div>
     </div>
@@ -246,16 +305,16 @@ export const AwsBestPracticeRoadmapPage: React.FC<AwsBestPracticeRoadmapPageProp
       </div>
 
       <div className="mx-auto w-full max-w-[1180px] px-6 pb-24 pt-12 sm:pt-[4rem] flex-1 flex flex-col">
-        <div className="relative flex items-center justify-center">
-          <h1 className="font-serif text-4xl sm:text-5xl font-normal text-[#0F172A] tracking-tight leading-tight text-center">
+        <div className="flex flex-col items-center gap-4">
+          <h1 className="w-full font-serif text-4xl sm:text-5xl font-normal text-[#0F172A] tracking-tight leading-tight text-center">
             AWS Best Practices
           </h1>
 
-          <div className="absolute right-0 top-1/2 -translate-y-1/2 hidden md:flex flex-col items-end gap-1.5">
+          <div className="flex max-w-full flex-wrap items-center justify-center gap-x-4 gap-y-2">
             {AWS_BEST_PRACTICE_MARKERS.map((marker) => (
               <div key={marker.status} className="flex items-center gap-2">
                 <StatusDot status={marker.status} variant="light" />
-                <span className="text-[10px] uppercase font-medium text-slate-500 tracking-[0.12em]">
+                <span className="text-[11px] uppercase font-medium text-slate-500 tracking-[0.12em]">
                   {marker.label}
                 </span>
               </div>

@@ -54,7 +54,7 @@ const BranchGroup: React.FC<{
     {group.parent ? (
       <div
         className={[
-          "mb-2 flex items-center gap-2",
+          "relative z-10 mb-2 flex items-center justify-center gap-2 md:justify-start",
           side === "left" ? "md:flex-row-reverse" : "",
         ].join(" ")}
       >
@@ -71,7 +71,7 @@ const BranchGroup: React.FC<{
           <li
             key={item.id}
             className={[
-              "flex items-center gap-2",
+              "relative z-10 flex items-center justify-center gap-2 md:justify-start",
               side === "left" ? "md:flex-row-reverse" : "",
             ].join(" ")}
           >
@@ -94,7 +94,7 @@ const BranchColumn: React.FC<{
   return (
     <div
       className={[
-        "relative flex flex-col gap-5",
+        "relative flex flex-col items-center gap-5",
         side === "left" ? "md:items-end" : "md:items-start",
       ].join(" ")}
     >
@@ -116,7 +116,8 @@ const StageRow: React.FC<{
   stage: DevSecOpsRoadmapStage;
   onSelectRoadmap: (roadmapId: string) => void;
 }> = ({ stage, onSelectRoadmap }) => (
-  <div className="relative grid gap-5 md:grid-cols-[minmax(0,1fr)_230px_minmax(0,1fr)] md:items-center">
+  <div className="roadmap-stage-row relative grid gap-5 md:grid-cols-[minmax(0,1fr)_230px_minmax(0,1fr)] md:items-center">
+    <span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-0 bottom-0 z-0 w-px -translate-x-1/2 bg-slate-300 md:hidden" />
     <div className="order-2 md:order-1">
       <BranchColumn groups={stage.left} side="left" onSelectRoadmap={onSelectRoadmap} />
     </div>

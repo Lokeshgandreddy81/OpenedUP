@@ -291,7 +291,7 @@ const MarkerStack: React.FC<{
     {FRONTEND_MARKERS.map((marker) => (
       <div key={marker.status} className="flex items-center gap-2">
         <StatusDot status={marker.status} variant="light" />
-        <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-slate-500">
+        <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500">
           {marker.label}
         </span>
       </div>
@@ -340,18 +340,17 @@ export const FrontendRoadmapPage: React.FC<FrontendRoadmapPageProps> = ({
       </div>
 
       <div className="mx-auto flex w-full max-w-[1180px] flex-1 flex-col px-6 pb-24 pt-8 sm:pt-10">
-        <div className="relative flex items-center justify-center">
-          <h1 className="text-center font-serif text-4xl font-normal leading-tight tracking-tight text-[#0F172A] sm:text-[3.5rem]">
+        <div className="flex flex-col items-center justify-center gap-5">
+          <h1 className="w-full text-center font-serif text-4xl font-normal leading-tight tracking-tight text-[#0F172A] sm:text-[3.5rem]">
             Frontend Roadmap
           </h1>
-          <MarkerStack className="absolute right-0 top-1/2 hidden -translate-y-1/2 lg:flex" />
+          <MarkerStack horizontal className="w-full" />
         </div>
 
         <p className="mx-auto mt-3 max-w-xl text-center text-[13px] leading-relaxed text-slate-600">
           Follow the numbered path; side branches show related topics and choices.
         </p>
 
-        <MarkerStack horizontal className="mt-6 lg:hidden" />
 
         <nav aria-label="Roadmap phases" className="mt-7 grid grid-cols-1 gap-2 sm:grid-cols-3">
           {FRONTEND_SECTIONS.map((section, index) => (
