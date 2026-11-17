@@ -735,7 +735,7 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
 
       {isChapter ? (
         <div className="relative flex-1 min-h-0 w-full overflow-hidden flex flex-col">
-          <div className="flex min-h-0 flex-1 max-lg:flex-col">
+          <div className="flex min-h-0 flex-1 max-md:flex-col">
             {/* PDF canvas and its document/chapter context stay together. */}
             <div className="relative flex min-h-0 min-w-0 flex-1 basis-[46%] flex-col lg:basis-[60.5%]">
               <div
