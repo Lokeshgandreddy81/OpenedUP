@@ -43,11 +43,11 @@ export const LEETCODE_MARKERS: Array<{
 ];
 
 export const LEETCODE_RELATED_ROADMAPS: LeetCodeRoadmapLink[] = [
-  { label: "Datastructures And Algorithms Roadmap", roadmapId: "datastructures-and-algorithms" },
+  { label: "Data Structures & Algorithms Roadmap", roadmapId: "skill-dsa" },
 ];
 
 export const LEETCODE_CONTINUE_LEARNING: LeetCodeRoadmapLink[] = [
-  { label: "Datastructures And Algorithms Roadmap", roadmapId: "datastructures-and-algorithms" },
+  { label: "Data Structures & Algorithms Roadmap", roadmapId: "skill-dsa" },
 ];
 
 const slug = (value: string): string =>

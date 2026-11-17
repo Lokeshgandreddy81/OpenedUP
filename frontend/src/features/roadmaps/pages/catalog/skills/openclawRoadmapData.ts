@@ -43,14 +43,14 @@ export const OPENCLAW_MARKERS: Array<{
 ];
 
 export const OPENCLAW_RELATED_ROADMAPS: OpenClawRoadmapLink[] = [
-  { label: "Vibe Coding Roadmap", roadmapId: "vibe-coding" },
+  { label: "Vibe Coding Roadmap", roadmapId: "skill-vibe-coding" },
   { label: "Claude Code Roadmap", roadmapId: "skill-claude-code" },
   { label: "Ai Engineer Roadmap", roadmapId: "ai-engineer" },
   { label: "Ai Agents Roadmap", roadmapId: "skill-ai-agents" },
 ];
 
 export const OPENCLAW_CONTINUE_LEARNING: OpenClawRoadmapLink[] = [
-  { label: "Vibe Coding Roadmap", roadmapId: "vibe-coding" },
+  { label: "Vibe Coding Roadmap", roadmapId: "skill-vibe-coding" },
   { label: "Claude Code Roadmap", roadmapId: "skill-claude-code" },
   { label: "Ai Engineer Roadmap", roadmapId: "ai-engineer" },
   { label: "Ai Agents Roadmap", roadmapId: "skill-ai-agents" },

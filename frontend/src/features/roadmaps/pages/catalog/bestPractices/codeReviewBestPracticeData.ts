@@ -67,7 +67,7 @@ export const CODE_REVIEW_MARKERS: Array<{
 
 export const CODE_REVIEW_RELATED_ROADMAPS: BestPracticeLink[] = [
   { label: "Code Review Skill", roadmapId: "skill-code-review" },
-  { label: "Git & GitHub", roadmapId: "skill-git" },
+  { label: "Git & GitHub", roadmapId: "skill-git-github" },
   { label: "DevOps Roadmap", roadmapId: "devops" },
   { label: "Engineering Management", roadmapId: "engineering-manager" },
   { label: "QA & Testing", roadmapId: "qa" },

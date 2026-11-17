@@ -44,17 +44,17 @@ export const JAVASCRIPT_MARKERS: Array<{
 
 export const JAVASCRIPT_RELATED_ROADMAPS: JavaScriptRoadmapLink[] = [
   { label: "Nodejs Roadmap", roadmapId: "skill-nodejs" },
-  { label: "Typescript Roadmap", roadmapId: "typescript" },
+  { label: "Typescript Roadmap", roadmapId: "skill-typescript" },
   { label: "Frontend Roadmap", roadmapId: "frontend" },
   { label: "Backend Roadmap", roadmapId: "backend" },
   { label: "React Roadmap", roadmapId: "skill-react" },
   { label: "Angular Roadmap", roadmapId: "skill-angular" },
-  { label: "Vue Roadmap", roadmapId: "vue" },
+  { label: "Vue Roadmap", roadmapId: "skill-vue" },
 ];
 
 export const JAVASCRIPT_CONTINUE_LEARNING: JavaScriptRoadmapLink[] = [
   { label: "Nodejs Roadmap", roadmapId: "skill-nodejs" },
-  { label: "Typescript Roadmap", roadmapId: "typescript" },
+  { label: "Typescript Roadmap", roadmapId: "skill-typescript" },
   { label: "Frontend Roadmap", roadmapId: "frontend" },
   { label: "Backend Roadmap", roadmapId: "backend" },
   { label: "React Roadmap", roadmapId: "skill-react" },

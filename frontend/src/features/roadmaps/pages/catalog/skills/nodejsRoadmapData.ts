@@ -46,8 +46,8 @@ export const NODEJS_RELATED_ROADMAPS: NodeJsRoadmapLink[] = [
   { label: "Javascript Roadmap", roadmapId: "skill-javascript" },
   { label: "Backend Roadmap", roadmapId: "backend" },
   { label: "Docker Roadmap", roadmapId: "skill-docker" },
-  { label: "Typescript Roadmap", roadmapId: "typescript" },
-  { label: "System Design Roadmap", roadmapId: "system-design" },
+  { label: "Typescript Roadmap", roadmapId: "skill-typescript" },
+  { label: "System Design Roadmap", roadmapId: "skill-system-design" },
   { label: "Frontend Roadmap", roadmapId: "frontend" },
 ];
 
@@ -55,8 +55,8 @@ export const NODEJS_CONTINUE_LEARNING: NodeJsRoadmapLink[] = [
   { label: "Javascript Roadmap", roadmapId: "skill-javascript" },
   { label: "Backend Roadmap", roadmapId: "backend" },
   { label: "Docker Roadmap", roadmapId: "skill-docker" },
-  { label: "Typescript Roadmap", roadmapId: "typescript" },
-  { label: "System Design Roadmap", roadmapId: "system-design" },
+  { label: "Typescript Roadmap", roadmapId: "skill-typescript" },
+  { label: "System Design Roadmap", roadmapId: "skill-system-design" },
 ];
 
 const slug = (value: string): string =>

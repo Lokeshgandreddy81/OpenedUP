@@ -59,9 +59,9 @@ export const FRONTEND_PERFORMANCE_MARKERS: Array<{
 
 export const FRONTEND_PERFORMANCE_RELATED_ROADMAPS: BestPracticeLink[] = [
   { label: "Frontend Developer", roadmapId: "frontend" },
-  { label: "React Roadmap", roadmapId: "react" },
-  { label: "JavaScript Roadmap", roadmapId: "javascript" },
-  { label: "TypeScript Roadmap", roadmapId: "typescript" },
+  { label: "React Roadmap", roadmapId: "skill-react" },
+  { label: "JavaScript Roadmap", roadmapId: "skill-javascript" },
+  { label: "TypeScript Roadmap", roadmapId: "skill-typescript" },
   { label: "Backend Performance", roadmapId: "best-practice-backend-performance" },
 ];
 

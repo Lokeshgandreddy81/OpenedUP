@@ -45,17 +45,17 @@ export const PROMPT_ENGINEERING_MARKERS: Array<{
 export const PROMPT_ENGINEERING_RELATED_ROADMAPS: PromptEngineeringRoadmapLink[] = [
   { label: "Ai Engineer Roadmap", roadmapId: "ai-engineer" },
   { label: "Ai Agents Roadmap", roadmapId: "skill-ai-agents" },
-  { label: "Ai Data Scientist Roadmap", roadmapId: "ai-data-scientist" },
+  { label: "Ai Data Scientist Roadmap", roadmapId: "ai-and-data-scientist" },
   { label: "Data Analyst Roadmap", roadmapId: "data-analyst" },
   { label: "Mlops Roadmap", roadmapId: "mlops" },
   { label: "Claude Code Roadmap", roadmapId: "skill-claude-code" },
-  { label: "Vibe Coding Roadmap", roadmapId: "vibe-coding" },
+  { label: "Vibe Coding Roadmap", roadmapId: "skill-vibe-coding" },
 ];
 
 export const PROMPT_ENGINEERING_CONTINUE_LEARNING: PromptEngineeringRoadmapLink[] = [
   { label: "Ai Engineer Roadmap", roadmapId: "ai-engineer" },
   { label: "Ai Agents Roadmap", roadmapId: "skill-ai-agents" },
-  { label: "Ai Data Scientist Roadmap", roadmapId: "ai-data-scientist" },
+  { label: "Ai Data Scientist Roadmap", roadmapId: "ai-and-data-scientist" },
   { label: "Data Analyst Roadmap", roadmapId: "data-analyst" },
   { label: "Mlops Roadmap", roadmapId: "mlops" },
 ];

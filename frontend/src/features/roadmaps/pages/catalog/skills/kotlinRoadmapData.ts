@@ -44,11 +44,11 @@ export const KOTLIN_MARKERS: Array<{
 
 export const KOTLIN_RELATED_ROADMAPS: KotlinRoadmapLink[] = [
   { label: "Python Roadmap", roadmapId: "skill-python" },
-  { label: "Golang Roadmap", roadmapId: "golang" },
+  { label: "Golang Roadmap", roadmapId: "skill-go" },
   { label: "Rust Roadmap", roadmapId: "skill-rust" },
   { label: "Java Roadmap", roadmapId: "skill-java" },
   { label: "Javascript Roadmap", roadmapId: "skill-javascript" },
-  { label: "Typescript Roadmap", roadmapId: "typescript" },
+  { label: "Typescript Roadmap", roadmapId: "skill-typescript" },
   { label: "Php Roadmap", roadmapId: "skill-php" },
   { label: "Nodejs Roadmap", roadmapId: "skill-nodejs" },
   { label: "Android Roadmap", roadmapId: "android" },
@@ -56,7 +56,7 @@ export const KOTLIN_RELATED_ROADMAPS: KotlinRoadmapLink[] = [
 
 export const KOTLIN_CONTINUE_LEARNING: KotlinRoadmapLink[] = [
   { label: "Python Roadmap", roadmapId: "skill-python" },
-  { label: "Golang Roadmap", roadmapId: "golang" },
+  { label: "Golang Roadmap", roadmapId: "skill-go" },
   { label: "Rust Roadmap", roadmapId: "skill-rust" },
   { label: "Java Roadmap", roadmapId: "skill-java" },
   { label: "Javascript Roadmap", roadmapId: "skill-javascript" },

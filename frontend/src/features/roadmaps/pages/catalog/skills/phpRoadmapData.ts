@@ -45,17 +45,17 @@ export const PHP_MARKERS: Array<{
 export const PHP_RELATED_ROADMAPS: PhpRoadmapLink[] = [
   { label: "Devops Roadmap", roadmapId: "devops" },
   { label: "Backend Roadmap", roadmapId: "backend" },
-  { label: "System Design Roadmap", roadmapId: "system-design" },
+  { label: "System Design Roadmap", roadmapId: "skill-system-design" },
   { label: "Linux Roadmap", roadmapId: "skill-linux" },
-  { label: "Software Design Architecture Roadmap", roadmapId: "software-design-architecture" },
+  { label: "Software Design Architecture Roadmap", roadmapId: "skill-design-architecture" },
 ];
 
 export const PHP_CONTINUE_LEARNING: PhpRoadmapLink[] = [
   { label: "Devops Roadmap", roadmapId: "devops" },
   { label: "Backend Roadmap", roadmapId: "backend" },
-  { label: "System Design Roadmap", roadmapId: "system-design" },
+  { label: "System Design Roadmap", roadmapId: "skill-system-design" },
   { label: "Linux Roadmap", roadmapId: "skill-linux" },
-  { label: "Software Design Architecture Roadmap", roadmapId: "software-design-architecture" },
+  { label: "Software Design Architecture Roadmap", roadmapId: "skill-design-architecture" },
 ];
 
 const slug = (value: string): string =>

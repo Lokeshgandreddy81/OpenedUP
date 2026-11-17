@@ -45,7 +45,7 @@ export const NEXTJS_MARKERS: Array<{
 export const NEXTJS_RELATED_ROADMAPS: NextJsRoadmapLink[] = [
   { label: "React Roadmap", roadmapId: "skill-react" },
   { label: "Frontend Roadmap", roadmapId: "frontend" },
-  { label: "Typescript Roadmap", roadmapId: "typescript" },
+  { label: "Typescript Roadmap", roadmapId: "skill-typescript" },
   { label: "Javascript Roadmap", roadmapId: "skill-javascript" },
   { label: "Nodejs Roadmap", roadmapId: "skill-nodejs" },
   { label: "Full Stack Roadmap", roadmapId: "full-stack" },
@@ -54,7 +54,7 @@ export const NEXTJS_RELATED_ROADMAPS: NextJsRoadmapLink[] = [
 export const NEXTJS_CONTINUE_LEARNING: NextJsRoadmapLink[] = [
   { label: "React Roadmap", roadmapId: "skill-react" },
   { label: "Frontend Roadmap", roadmapId: "frontend" },
-  { label: "Typescript Roadmap", roadmapId: "typescript" },
+  { label: "Typescript Roadmap", roadmapId: "skill-typescript" },
   { label: "Javascript Roadmap", roadmapId: "skill-javascript" },
   { label: "Nodejs Roadmap", roadmapId: "skill-nodejs" },
 ];

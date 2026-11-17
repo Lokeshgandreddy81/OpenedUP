@@ -43,14 +43,14 @@ export const MONGODB_MARKERS: Array<{
 ];
 
 export const MONGODB_RELATED_ROADMAPS: MongoDbRoadmapLink[] = [
-  { label: "Postgresql Dba Roadmap", roadmapId: "postgresql-dba" },
+  { label: "PostgreSQL Roadmap", roadmapId: "postgresql" },
   { label: "Backend Roadmap", roadmapId: "backend" },
   { label: "Nodejs Roadmap", roadmapId: "skill-nodejs" },
   { label: "Redis Roadmap", roadmapId: "skill-redis" },
 ];
 
 export const MONGODB_CONTINUE_LEARNING: MongoDbRoadmapLink[] = [
-  { label: "Postgresql Dba Roadmap", roadmapId: "postgresql-dba" },
+  { label: "PostgreSQL Roadmap", roadmapId: "postgresql" },
   { label: "Backend Roadmap", roadmapId: "backend" },
   { label: "Nodejs Roadmap", roadmapId: "skill-nodejs" },
   { label: "Redis Roadmap", roadmapId: "skill-redis" },

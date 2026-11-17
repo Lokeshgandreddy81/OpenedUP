@@ -46,7 +46,7 @@ export const JAVA_RELATED_ROADMAPS: JavaRoadmapLink[] = [
   { label: "Backend Roadmap", roadmapId: "backend" },
   { label: "Spring Boot Roadmap", roadmapId: "skill-spring-boot" },
   { label: "Devops Roadmap", roadmapId: "devops" },
-  { label: "Golang Roadmap", roadmapId: "golang" },
+  { label: "Golang Roadmap", roadmapId: "skill-go" },
   { label: "Javascript Roadmap", roadmapId: "skill-javascript" },
 ];
 
@@ -54,7 +54,7 @@ export const JAVA_CONTINUE_LEARNING: JavaRoadmapLink[] = [
   { label: "Backend Roadmap", roadmapId: "backend" },
   { label: "Spring Boot Roadmap", roadmapId: "skill-spring-boot" },
   { label: "Devops Roadmap", roadmapId: "devops" },
-  { label: "Golang Roadmap", roadmapId: "golang" },
+  { label: "Golang Roadmap", roadmapId: "skill-go" },
   { label: "Javascript Roadmap", roadmapId: "skill-javascript" },
 ];
 

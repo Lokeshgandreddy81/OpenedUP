@@ -46,7 +46,7 @@ export const LARAVEL_RELATED_ROADMAPS: LaravelRoadmapLink[] = [
   { label: "Php Roadmap", roadmapId: "skill-php" },
   { label: "Backend Roadmap", roadmapId: "backend" },
   { label: "Full Stack Roadmap", roadmapId: "full-stack" },
-  { label: "System Design Roadmap", roadmapId: "system-design" },
+  { label: "System Design Roadmap", roadmapId: "skill-system-design" },
   { label: "Software Architect Roadmap", roadmapId: "software-architect" },
 ];
 
@@ -54,7 +54,7 @@ export const LARAVEL_CONTINUE_LEARNING: LaravelRoadmapLink[] = [
   { label: "Php Roadmap", roadmapId: "skill-php" },
   { label: "Backend Roadmap", roadmapId: "backend" },
   { label: "Full Stack Roadmap", roadmapId: "full-stack" },
-  { label: "System Design Roadmap", roadmapId: "system-design" },
+  { label: "System Design Roadmap", roadmapId: "skill-system-design" },
   { label: "Software Architect Roadmap", roadmapId: "software-architect" },
 ];
 

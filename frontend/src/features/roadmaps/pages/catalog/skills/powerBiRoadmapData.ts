@@ -45,15 +45,15 @@ export const POWER_BI_MARKERS: Array<{
 export const POWER_BI_RELATED_ROADMAPS: PowerBiRoadmapLink[] = [
   { label: "Bi Analyst Roadmap", roadmapId: "bi-analyst" },
   { label: "Data Analyst Roadmap", roadmapId: "data-analyst" },
-  { label: "Python Data Analysis Roadmap", roadmapId: "python-data-analysis" },
-  { label: "Ai Data Scientist Roadmap", roadmapId: "ai-data-scientist" },
+  { label: "Python Data Analysis Roadmap", roadmapId: "skill-python-data-analysis" },
+  { label: "Ai Data Scientist Roadmap", roadmapId: "ai-and-data-scientist" },
 ];
 
 export const POWER_BI_CONTINUE_LEARNING: PowerBiRoadmapLink[] = [
   { label: "Bi Analyst Roadmap", roadmapId: "bi-analyst" },
   { label: "Data Analyst Roadmap", roadmapId: "data-analyst" },
-  { label: "Python Data Analysis Roadmap", roadmapId: "python-data-analysis" },
-  { label: "Ai Data Scientist Roadmap", roadmapId: "ai-data-scientist" },
+  { label: "Python Data Analysis Roadmap", roadmapId: "skill-python-data-analysis" },
+  { label: "Ai Data Scientist Roadmap", roadmapId: "ai-and-data-scientist" },
 ];
 
 const slug = (value: string): string =>

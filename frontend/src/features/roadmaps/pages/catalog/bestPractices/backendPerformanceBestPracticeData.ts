@@ -35,8 +35,8 @@ export const BACKEND_PERFORMANCE_MARKERS: Array<{
 
 export const BACKEND_PERFORMANCE_RELATED_ROADMAPS: BestPracticeLink[] = [
   { label: "Backend Developer Roadmap", roadmapId: "backend" },
-  { label: "PostgreSQL DBA Roadmap", roadmapId: "postgresql-dba" },
-  { label: "System Design Roadmap", roadmapId: "system-design" },
+  { label: "PostgreSQL Roadmap", roadmapId: "postgresql" },
+  { label: "System Design Roadmap", roadmapId: "skill-system-design" },
   { label: "API Security Best Practices", roadmapId: "best-practice-api-security" },
   { label: "AWS Best Practices", roadmapId: "best-practice-aws" },
 ];
@@ -44,8 +44,8 @@ export const BACKEND_PERFORMANCE_RELATED_ROADMAPS: BestPracticeLink[] = [
 export const BACKEND_PERFORMANCE_CONTINUE_LEARNING: BestPracticeLink[] = [
   { label: "API Security Best Practices", roadmapId: "best-practice-api-security" },
   { label: "AWS Best Practices", roadmapId: "best-practice-aws" },
-  { label: "System Design", roadmapId: "system-design" },
-  { label: "PostgreSQL DBA", roadmapId: "postgresql-dba" },
+  { label: "System Design", roadmapId: "skill-system-design" },
+  { label: "PostgreSQL", roadmapId: "postgresql" },
 ];
 
 const slug = (value: string): string =>
