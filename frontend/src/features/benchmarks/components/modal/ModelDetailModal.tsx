@@ -126,6 +126,13 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
       decimalPlaces: 1,
     },
     {
+      label: "Terminal-Bench-Science 0.1 (Scientific Research Workflows)",
+      value: model.quality.terminalBenchScience01,
+      max: 100,
+      unit: "%",
+      decimalPlaces: 1,
+    },
+    {
       label: "Humanity's Last Exam (Complex Knowledge)",
       value: model.quality.humanitiesLastExam,
       max: 100,

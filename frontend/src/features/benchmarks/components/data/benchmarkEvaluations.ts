@@ -195,6 +195,17 @@ export const BENCHMARK_EVALUATIONS: BenchmarkEvaluation[] = [
     sourceUrl: "https://artificialanalysis.ai/evaluations/hle-diamond",
     metric: (model) => model.quality.hleDiamond,
   },
+  {
+    id: "terminal-bench-science-01",
+    name: "Terminal-Bench-Science 0.1",
+    category: "Science",
+    subtitle: "Agentic scientific research workflows, pass@1 averaged over three repeats",
+    unit: "percent",
+    decimalPlaces: 1,
+    includeZeroValues: true,
+    sourceUrl: "https://artificialanalysis.ai/evaluations/terminal-bench-science",
+    metric: (model) => model.quality.terminalBenchScience01,
+  },
 ];
 
 export const EVALUATION_CATEGORIES: EvaluationCategory[] = [

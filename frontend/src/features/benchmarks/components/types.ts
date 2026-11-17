@@ -99,6 +99,8 @@ export interface QualityMetrics {
   gdpPdfAllPass: number | null;
   /** HLE-Diamond accuracy across its refined 1,000-question set (0 to 100). */
   hleDiamond: number | null;
+  /** Terminal-Bench-Science 0.1 pass@1 across three repeats (0 to 100). */
+  terminalBenchScience01: number | null;
 }
 
 // --- Benchmark Performance Metrics ---
