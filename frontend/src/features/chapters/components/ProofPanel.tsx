@@ -740,7 +740,7 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
             <div className="relative flex min-h-0 min-w-0 flex-1 basis-[46%] flex-col lg:basis-[60.5%]">
               <div
                 aria-label="Reading breadcrumb"
-                className="absolute inset-x-0 top-0 z-20 grid h-[52px] grid-cols-[36px_minmax(0,1fr)_108px] items-center gap-3 select-none bg-white/95 backdrop-blur px-4"
+                className="relative z-20 grid h-[52px] min-h-[52px] shrink-0 grid-cols-[36px_minmax(0,1fr)_108px] items-center gap-3 select-none bg-white border-b border-neutral-200/70 px-4"
               >
                 <div className="flex h-8 w-8 items-center justify-center">
                   {!isSidebarOpen && onOpenSidebar && (
@@ -825,7 +825,7 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
               </div>
               <div
                 ref={canvasAreaRef}
-                className="study-stage relative min-h-0 min-w-0 flex-1 basis-full scroll-pt-[52px] overflow-y-auto overflow-x-hidden flex flex-col items-center pt-[52px] pb-12 px-2"
+                className="study-stage relative min-h-0 min-w-0 flex-1 basis-full scroll-pt-3 overflow-y-auto overflow-x-hidden flex flex-col items-center pt-3 pb-12 px-0"
               >
                 {effectivePdfUrl ? (
                   <div
