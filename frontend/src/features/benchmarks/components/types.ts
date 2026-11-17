@@ -97,6 +97,8 @@ export interface QualityMetrics {
   harveyLabAa: number | null;
   /** GDP.pdf professional document reasoning all-pass rate (0 to 100). */
   gdpPdfAllPass: number | null;
+  /** HLE-Diamond accuracy across its refined 1,000-question set (0 to 100). */
+  hleDiamond: number | null;
 }
 
 // --- Benchmark Performance Metrics ---

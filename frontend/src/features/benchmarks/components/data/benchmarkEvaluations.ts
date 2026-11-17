@@ -184,6 +184,17 @@ export const BENCHMARK_EVALUATIONS: BenchmarkEvaluation[] = [
     sourceUrl: "https://artificialanalysis.ai/evaluations/gdp-pdf",
     metric: (model) => model.quality.gdpPdfAllPass,
   },
+  {
+    id: "hle-diamond",
+    name: "HLE-Diamond",
+    category: "Reasoning",
+    subtitle: "Refined 1,000-question expert reasoning and knowledge accuracy",
+    unit: "percent",
+    decimalPlaces: 1,
+    includeZeroValues: true,
+    sourceUrl: "https://artificialanalysis.ai/evaluations/hle-diamond",
+    metric: (model) => model.quality.hleDiamond,
+  },
 ];
 
 export const EVALUATION_CATEGORIES: EvaluationCategory[] = [

@@ -116,6 +116,14 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
       value: model.quality.gdpPdfAllPass,
       max: 100,
       unit: "%",
+      decimalPlaces: 1,
+    },
+    {
+      label: "HLE-Diamond (Refined Expert Reasoning & Knowledge)",
+      value: model.quality.hleDiamond,
+      max: 100,
+      unit: "%",
+      decimalPlaces: 1,
     },
     {
       label: "Humanity's Last Exam (Complex Knowledge)",

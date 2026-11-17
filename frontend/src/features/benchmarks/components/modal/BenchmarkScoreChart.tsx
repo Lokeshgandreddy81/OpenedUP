@@ -5,6 +5,7 @@ export interface BenchmarkScoreChartItem {
   value: number;
   max: number;
   unit: string;
+  decimalPlaces?: number;
 }
 
 export interface BenchmarkScoreChartProps {
@@ -34,7 +35,8 @@ function sectorPath(radius: number, start: number, end: number): string {
   return `M ${CENTER} ${CENTER} L ${startX} ${startY} A ${radius} ${radius} 0 ${largeArc} 1 ${endX} ${endY} Z`;
 }
 
-function formatNumber(value: number): string {
+function formatNumber(value: number, decimalPlaces?: number): string {
+  if (decimalPlaces !== undefined) return value.toFixed(decimalPlaces);
   return Number.isInteger(value)
     ? String(value)
     : value.toLocaleString(undefined, { maximumFractionDigits: 2 });
@@ -96,7 +98,7 @@ export const BenchmarkScoreChart: React.FC<BenchmarkScoreChartProps> = ({
               const scoreRatio = Math.max(0, Math.min(1, item.value / item.max));
               const isActive = index === selectedIndex;
               const displayName = item.label.replace(/\s*\([^)]*\)\s*$/, "");
-              const label = `${displayName}: ${formatNumber(item.value)} ${item.unit} out of ${formatNumber(item.max)} ${item.unit}`;
+              const label = `${displayName}: ${formatNumber(item.value, item.decimalPlaces)} ${item.unit} out of ${formatNumber(item.max, item.decimalPlaces)} ${item.unit}`;
               return (
                 <g
                   key={`${item.label}-${index}`}
@@ -174,8 +176,8 @@ export const BenchmarkScoreChart: React.FC<BenchmarkScoreChartProps> = ({
                   {activeItem.label.replace(/\s*\([^)]*\)\s*$/, "")}
                 </div>
                 <div className="mt-0.5 text-xs text-neutral-500 tabular-nums">
-                  {formatNumber(activeItem.value)} {activeItem.unit}{" "}
-                  <span className="text-neutral-300">/</span> {formatNumber(activeItem.max)}{" "}
+                  {formatNumber(activeItem.value, activeItem.decimalPlaces)} {activeItem.unit}{" "}
+                  <span className="text-neutral-300">/</span> {formatNumber(activeItem.max, activeItem.decimalPlaces)}{" "}
                   {activeItem.unit}
                 </div>
               </>
@@ -195,7 +197,7 @@ export const BenchmarkScoreChart: React.FC<BenchmarkScoreChartProps> = ({
                 onMouseEnter={() => setActiveIndex(index)}
                 onFocus={() => setActiveIndex(index)}
                 onClick={() => setActiveIndex(index)}
-                aria-label={`${item.label.replace(/\s*\([^)]*\)\s*$/, "")}: ${formatNumber(item.value)} ${item.unit} out of ${formatNumber(item.max)} ${item.unit}`}
+                aria-label={`${item.label.replace(/\s*\([^)]*\)\s*$/, "")}: ${formatNumber(item.value, item.decimalPlaces)} ${item.unit} out of ${formatNumber(item.max, item.decimalPlaces)} ${item.unit}`}
                 className={`flex min-w-0 items-center gap-1.5 rounded-md px-1 py-1 text-left text-[10px] leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/30 ${selectedIndex === index ? "bg-neutral-100 text-neutral-900" : "text-neutral-600 hover:bg-neutral-50"}`}
               >
                 <span
