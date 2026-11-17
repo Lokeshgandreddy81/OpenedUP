@@ -23,6 +23,7 @@ export interface ChatMessage {
   isThinking?: boolean;
   isStreaming?: boolean;
   attachments?: ChatMessageAttachment[];
+  canSaveArtifact?: boolean;
   generationStatus?: "stopped" | "error";
   retryPayload?: {
     prompt: string;

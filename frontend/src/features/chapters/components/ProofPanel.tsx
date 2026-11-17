@@ -373,6 +373,32 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
     return `Chapter ${chNum}: ${cleanTitle}`;
   }, [row.chapter_title, row.merchant, row.chapter_number, row.row, currentNavIndex]);
 
+  const sourceChapters = useMemo(
+    () =>
+      allRowsInPhoto.flatMap((chapter) => {
+        if (typeof chapter.start_page !== "number") return [];
+        const chapterNumber = chapter.chapter_number ?? chapter.row;
+        const rawTitle =
+          chapter.chapter_title ?? chapter.merchant ?? `Chapter ${chapterNumber}`;
+        const cleanTitle = formatDisplayTitle(
+          stripChapterNumberPrefix(rawTitle, chapterNumber)
+        );
+        return [
+          {
+            title:
+              !cleanTitle || cleanTitle.toLowerCase() === `chapter ${chapterNumber}`.toLowerCase()
+                ? `Chapter ${chapterNumber}`
+                : cleanTitle.toLowerCase().startsWith("chapter")
+                  ? cleanTitle
+                  : `Chapter ${chapterNumber}: ${cleanTitle}`,
+            startPage: chapter.start_page,
+            endPage: chapter.end_page ?? chapter.start_page,
+          },
+        ];
+      }),
+    [allRowsInPhoto]
+  );
+
   const nextFlaggedRow = useMemo(() => {
     const pool = allRows.length > 0 ? allRows : orderedNavRows;
     if (pool.length === 0) return null;
@@ -825,6 +851,7 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
               <ChapterChatPanel
                 key={chapterChatKey}
                 documentStorageId={documentChatStorageId}
+                sourceChapters={sourceChapters}
                 pdfUrl={photo?.objectUrl}
                 documentId={photo?.id ?? "missing-document"}
                 chapterId={chapterChatKey}

@@ -561,7 +561,10 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                       className={`mt-2 -ml-2 flex h-8 items-center gap-1 text-[13px] text-neutral-500 ${hasCompletedResponse ? "" : "invisible"}`}
                       aria-hidden={!hasCompletedResponse}
                     >
-                      {hasCompletedResponse && !isError && onSaveArtifact && (
+                      {hasCompletedResponse &&
+                        !isError &&
+                        message.canSaveArtifact !== false &&
+                        onSaveArtifact && (
                         <button
                           type="button"
                           disabled={

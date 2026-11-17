@@ -51,6 +51,7 @@ interface ChapterChatPanelProps {
   pdfUrl: string | undefined;
   documentId: string;
   documentStorageId: string;
+  sourceChapters: Array<{ title: string; startPage: number; endPage: number }>;
   chapterId: string;
   title: string;
   startPage: number;
@@ -174,6 +175,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
   pdfUrl,
   documentId,
   documentStorageId,
+  sourceChapters,
   chapterId,
   title,
   startPage,
@@ -739,6 +741,11 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
           : message.content,
       timestamp: message.timestamp,
       attachments: message.attachments,
+      canSaveArtifact:
+        message.role === "assistant" &&
+        !message.abstained &&
+        !message.generationStatus &&
+        !message.action,
       isStreaming: message.isStreaming,
       generationStatus: message.generationStatus,
       actionChips: requiresProviderKey
@@ -863,6 +870,73 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
     if (!publishHistory(userId, previousMessages)) return;
     setSelectedModel(retry.model);
     void sendQuestion(retry.prompt, retry.model, retry.effort, previousMessages, retry.attachments);
+  };
+
+  const handleSaveArtifact = async (message: ChatMessage) => {
+    const chapterMessage = visibleHistory.find(
+      (entry) => entry.id === message.id && entry.role === "assistant"
+    );
+    if (!chapterMessage || chapterMessage.abstained || chapterMessage.generationStatus) {
+      throw new Error("Only completed answers can be saved.");
+    }
+    const messageIndex = visibleHistory.findIndex((entry) => entry.id === message.id);
+    const question = visibleHistory
+      .slice(0, messageIndex)
+      .reverse()
+      .find((entry) => entry.role === "user")?.content;
+    const sourceName = documentTitle || title;
+    const pages = [...new Set(
+      (chapterMessage.citations ?? [])
+        .map((citation) => citation.pageNumber)
+        .filter((pageNumber): pageNumber is number => pageNumber !== undefined)
+    )].sort((left, right) => left - right);
+    const citedChapterNames = [...new Set(
+      pages.map((pageNumber) => {
+        const chapter = sourceChapters.find(
+          (item) => pageNumber >= item.startPage && pageNumber <= item.endPage
+        );
+        return chapter?.title || (isDocumentScope ? "Chapter unavailable" : title);
+      })
+    )];
+    const attachmentNames = [...new Set(
+      (chapterMessage.citations ?? [])
+        .map((citation) => citation.sourceName)
+        .filter((name): name is string => Boolean(name))
+    )];
+    const titleFromAnswer = chapterMessage.content.match(/^#{1,2}\s+(.+)$/m)?.[1]?.trim();
+    const artifactTitle = (
+      titleFromAnswer || question?.replace(/\s+/g, " ").trim() || `${title} answer`
+    ).slice(0, 100);
+    const citationLines = pages.map((pageNumber) => {
+      const chapter = sourceChapters.find(
+        (item) => pageNumber >= item.startPage && pageNumber <= item.endPage
+      );
+      const chapterName = chapter?.title || (isDocumentScope ? "Chapter unavailable" : title);
+      return `- ${chapterName}, PDF page ${pageNumber}`;
+    });
+    const sourceLines = [
+      `- Document: ${sourceName}`,
+      ...(citedChapterNames.length
+        ? citedChapterNames.map((chapterName) => `- Chapter: ${chapterName}`)
+        : [`- Chapter: ${isDocumentScope ? "Entire document" : title}`]),
+      ...(citationLines.length
+        ? citationLines
+        : [`- Pages: ${pageRange} (no individual page citation was returned)`]),
+      ...attachmentNames.map((name) => `- Attached source: ${name}`),
+    ];
+    const { persistArtifactItem } = await import("../../artifacts");
+    const { modelName } = getKeyForModel(chapterMessage.model ?? selectedModel, userId);
+    await persistArtifactItem(
+      {
+        title: artifactTitle,
+        category: "Documents",
+        content: `${chapterMessage.content.trim()}\n\n## Sources\n${sourceLines.join("\n")}`,
+        language: "markdown",
+        modelUsed: modelName,
+        isShared: false,
+      },
+      userId
+    );
   };
 
   const starterPrompts = isDocumentScope ? DOCUMENT_STARTER_PROMPTS : CHAPTER_STARTER_PROMPTS;
@@ -1051,6 +1125,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
             }}
             onEditMessage={handleEditMessage}
             onRetryMessage={handleRetryMessage}
+            onSaveArtifact={handleSaveArtifact}
             renderMessageSupplement={renderChapterMessageSupplement}
           />
         )}
