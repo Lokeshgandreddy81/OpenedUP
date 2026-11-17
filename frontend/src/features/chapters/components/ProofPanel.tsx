@@ -880,7 +880,7 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                 )}
               </div>
             </div>
-            <div className="flex min-h-0 min-w-0 flex-1 basis-[54%] lg:basis-[39.5%]">
+            <div className="flex min-h-0 min-w-0 flex-1 basis-[54%] lg:basis-[39.5%] border-l border-neutral-200">
               <ChapterChatPanel
                 key={chapterChatKey}
                 documentStorageId={documentChatStorageId}

@@ -1443,7 +1443,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
             aria-hidden={!isChaptersDrawerOpen}
             className={`results-sidebar ${
               !isChaptersDrawerOpen ? "is-closed" : ""
-            } min-h-[440px] md:min-h-0 md:h-full relative flex flex-col select-none shrink-0 overflow-hidden z-10`}
+            } min-h-[440px] md:min-h-0 md:h-full relative flex flex-col select-none shrink-0 overflow-hidden z-10 ${isPdfDocument ? "border-r border-neutral-200" : ""}`}
             style={
               {
                 "--sidebar-w": isPdfDocument
