@@ -14,6 +14,7 @@ import {
   getCurrencySymbol,
   isChapterItem,
   isCrossDocumentPair,
+  normalizeChapterNumber,
   sortChapterItems,
   splitDocumentName,
   stripChapterNumberPrefix,
@@ -72,6 +73,23 @@ async function createDocumentChatStorageId(photo: UploadedPhoto | undefined): Pr
 }
 
 // Document-level parsed PDFDocument cache to avoid re-parsing multi-MB PDFs on every chapter click
+
+function formatChapterLabel(chapter: ComputedRow, fallbackNumber: number): string {
+  const rawTitle =
+    chapter.chapter_title ?? chapter.merchant ?? `Chapter ${chapter.chapter_number ?? fallbackNumber}`;
+  const titleNumber = /^(?:chapter|chap\.?|ch\.?|section|sec\.?)\s/i.test(rawTitle)
+    ? normalizeChapterNumber(rawTitle)
+    : null;
+  const chapterNumber = chapter.chapter_number ?? titleNumber ?? fallbackNumber;
+  const stripped = stripChapterNumberPrefix(rawTitle, titleNumber ?? chapterNumber);
+  const cleanTitle = formatDisplayTitle(stripped);
+
+  if (!cleanTitle || cleanTitle.toLowerCase() === `chapter ${chapterNumber}`.toLowerCase()) {
+    return `Chapter ${chapterNumber}`;
+  }
+  if (cleanTitle.toLowerCase().startsWith("chapter")) return cleanTitle;
+  return `Chapter ${chapterNumber}: ${cleanTitle}`;
+}
 
 export const ProofPanel: React.FC<ProofPanelProps> = ({
   row,
@@ -320,6 +338,17 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
     [orderedNavRows, row.row]
   );
 
+  const chapterNumberByRow = useMemo(
+    () =>
+      new Map(
+        sortChapterItems(allRowsInPhoto.filter(isChapterItem)).map((chapter, index) => [
+          chapter.row,
+          chapter.chapter_number ?? index + 1,
+        ])
+      ),
+    [allRowsInPhoto]
+  );
+
   const prevNavRow = useMemo(() => {
     if (currentNavIndex > 0) return orderedNavRows[currentNavIndex - 1];
     if (currentNavIndex === -1 && orderedNavRows.length > 0) {
@@ -358,45 +387,23 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
   }, [row, allRowsInPhoto]);
 
   const breadcrumbChapter = useMemo(() => {
-    const rawChapterTitle =
-      row.chapter_title ?? row.merchant ?? `Chapter ${row.chapter_number ?? row.row}`;
-    const stripped = stripChapterNumberPrefix(rawChapterTitle, row.chapter_number ?? row.row);
-    const cleanTitle = formatDisplayTitle(stripped);
-    const chNum = row.chapter_number ?? (currentNavIndex >= 0 ? currentNavIndex + 1 : 1);
-
-    if (!cleanTitle || cleanTitle.toLowerCase() === `chapter ${chNum}`.toLowerCase()) {
-      return `Chapter ${chNum}`;
-    }
-    if (cleanTitle.toLowerCase().startsWith("chapter")) {
-      return cleanTitle;
-    }
-    return `Chapter ${chNum}: ${cleanTitle}`;
-  }, [row.chapter_title, row.merchant, row.chapter_number, row.row, currentNavIndex]);
+    return formatChapterLabel(row, chapterNumberByRow.get(row.row) ?? 1);
+  }, [row, chapterNumberByRow]);
 
   const sourceChapters = useMemo(
     () =>
       allRowsInPhoto.flatMap((chapter) => {
         if (typeof chapter.start_page !== "number") return [];
-        const chapterNumber = chapter.chapter_number ?? chapter.row;
-        const rawTitle =
-          chapter.chapter_title ?? chapter.merchant ?? `Chapter ${chapterNumber}`;
-        const cleanTitle = formatDisplayTitle(
-          stripChapterNumberPrefix(rawTitle, chapterNumber)
-        );
+        const chapterNumber = chapterNumberByRow.get(chapter.row) ?? chapter.row;
         return [
           {
-            title:
-              !cleanTitle || cleanTitle.toLowerCase() === `chapter ${chapterNumber}`.toLowerCase()
-                ? `Chapter ${chapterNumber}`
-                : cleanTitle.toLowerCase().startsWith("chapter")
-                  ? cleanTitle
-                  : `Chapter ${chapterNumber}: ${cleanTitle}`,
+            title: formatChapterLabel(chapter, chapterNumber),
             startPage: chapter.start_page,
             endPage: chapter.end_page ?? chapter.start_page,
           },
         ];
       }),
-    [allRowsInPhoto]
+    [allRowsInPhoto, chapterNumberByRow]
   );
 
   const nextFlaggedRow = useMemo(() => {
@@ -742,7 +749,7 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                   <span className="hidden select-none px-0.5 font-normal text-neutral-300 sm:inline">
                     ›
                   </span>
-                  <span className="max-w-[360px] truncate font-serif text-[15px] sm:text-[16px] font-medium tracking-tight text-neutral-900 sm:max-w-[540px]">
+                  <span className="max-w-[360px] truncate font-serif text-[15px] sm:text-[16px] font-medium tracking-tight tabular-nums text-neutral-900 sm:max-w-[540px]">
                     {breadcrumbChapter}
                   </span>
                 </div>

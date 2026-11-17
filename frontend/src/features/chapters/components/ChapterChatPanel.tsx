@@ -1052,7 +1052,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
           ) : (
             <BookOpen size={14} className="shrink-0 text-neutral-500" />
           )}
-          <span className="truncate text-[12.5px] font-semibold tracking-[-0.01em] text-neutral-900">
+          <span className="truncate font-serif text-[15px] font-medium tracking-tight tabular-nums text-neutral-900 sm:text-[16px]">
             {isDocumentScope
               ? documentTitle
                 ? `${documentTitle} · All`
