@@ -34,12 +34,12 @@ export interface ProcessChatOptions {
   onProgress?: (event: ChatProgressEvent) => void;
 }
 
-const RESPONSE_TASK_PLAN_INSTRUCTION = `<sara_response_task_plan>
+export const RESPONSE_TASK_PLAN_INSTRUCTION = `<sara_response_task_plan>
 If important missing details would materially change a plan or recommendation, ask for clarification before doing the work. Bundle up to three independent questions into one compact choice flow. Emit only this exact metadata block on separate lines, then stop without drafting the answer:
 <sara_clarify>{"title":"A few details will help","questions":[{"id":"topic","prompt":"What should the workshop focus on?","options":[{"id":"coding","label":"Intro to coding","description":"Beginner programming"},{"id":"design","label":"Design thinking"},{"id":"custom","label":"Something else"}]}]}</sara_clarify>
 Use 1–3 concise questions, each with 2–5 concrete options. Include a useful custom-answer option when the choices may not cover the user's intent. Never ask for information already supplied; do not ask questions for straightforward requests where a reasonable answer is possible. When clarification is needed, do not emit a task plan until the user replies.
 
-For requests with two or more distinct, meaningful stages, emit a compact task plan before the answer using this exact metadata format on separate lines. Do not emit a plan for quick single-step questions, greetings, acknowledgements, exact-format/code-only responses, or a turn that requests clarification.
+Only emit a compact task plan before the answer when the response requires three or more substantial sections or requires active tool work. Do not emit a plan for quick single-step questions, greetings, acknowledgements, exact-format/code-only responses, or a turn that requests clarification.
 <sara_plan>{"tasks":[{"id":"short-slug","title":"Short user-visible task"},{"id":"next-step","title":"Next concise task"}]}</sara_plan>
 Create 2–6 specific tasks for this exact request. Titles describe answer work, not private reasoning. Then emit <sara_task>{"id":"short-slug","status":"in_progress"}</sara_task> immediately before drafting that task’s answer section. Emit status "completed" only after that section and its required checks have actually been produced. Complete the current task before starting another. Use only ids from the plan. Do not claim tool execution or verification unless it happened. Do not expose hidden reasoning, deliberation, or chain of thought. The application removes these metadata lines from the answer.
 </sara_response_task_plan>`;
