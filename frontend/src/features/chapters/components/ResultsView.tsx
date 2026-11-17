@@ -137,7 +137,7 @@ function RailIconButton({
       aria-pressed={pressed}
       className={
         variant === "chip"
-          ? `w-6 h-6 grid place-items-center transition-colors cursor-pointer rounded ${
+          ? `w-6 h-6 shrink-0 grid place-items-center transition-colors cursor-pointer rounded ${
               active
                 ? "bg-[#0047FF] text-white"
                 : isLight
@@ -498,7 +498,10 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
     if (!isPdfDocument) return;
     const mobileViewport = window.matchMedia("(max-width: 767px)");
     const closeDrawerOnMobile = (event: MediaQueryListEvent | MediaQueryList) => {
-      if (event.matches) setIsSidebarOpen(false);
+      if (event.matches) {
+        setIsSidebarOpen(false);
+        setSidebarAnimPhase("closed");
+      }
     };
     closeDrawerOnMobile(mobileViewport);
     mobileViewport.addEventListener("change", closeDrawerOnMobile);
@@ -1534,7 +1537,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                           onClick={() => addFilesInputRef.current?.click()}
                           title="Add PDF"
                           aria-label="Add PDF"
-                          className="w-7 h-7 rounded-lg flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0"
+                          className="w-7 h-7 shrink-0 rounded-lg flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0"
                         >
                           <Plus size={16} strokeWidth={2} aria-hidden={true} />
                         </button>
@@ -1553,7 +1556,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                           }}
                           title={isOutlineSearchOpen ? "Close search" : "Search outline"}
                           aria-label="Search outline"
-                          className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer border-0 ${
+                          className={`w-7 h-7 shrink-0 rounded-lg flex items-center justify-center transition-colors cursor-pointer border-0 ${
                             isOutlineSearchOpen || outlineSearchQuery.trim()
                               ? "bg-neutral-200 text-neutral-900"
                               : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
@@ -1566,9 +1569,14 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                           onClick={handleCloseSidebar}
                           title="Close sidebar"
                           aria-label="Close sidebar"
-                          className="w-7 h-7 rounded-lg flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0"
+                          className="w-7 h-7 shrink-0 rounded-lg flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0"
                         >
-                          <PanelLeftClose size={16} strokeWidth={1.8} aria-hidden={true} />
+                          <PanelLeftClose
+                            size={16}
+                            strokeWidth={1.8}
+                            className="block h-4 w-4 shrink-0"
+                            aria-hidden={true}
+                          />
                         </button>
                       </div>
                     </div>
@@ -2116,14 +2124,14 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
           }}
         >
           {/* Floating open sidebar button when sidebar is closed */}
-          {!isSidebarOpen && photos.length > 0 && (
+          {!isSidebarOpen && sidebarAnimPhase === "closed" && photos.length > 0 && (
             <div className="absolute top-3.5 left-3.5 z-40 animate-fade-in flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setIsSidebarOpen(true)}
                 title="Open sidebar"
                 aria-label="Open sidebar"
-                className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer border-0 shadow-none ${
+                className={`w-8 h-8 shrink-0 rounded-lg flex items-center justify-center transition-colors cursor-pointer border-0 shadow-none ${
                   isPdfDocument
                     ? "bg-neutral-100 hover:bg-neutral-200 text-neutral-700 hover:text-neutral-900"
                     : "bg-transparent hover:bg-white/20 text-white"

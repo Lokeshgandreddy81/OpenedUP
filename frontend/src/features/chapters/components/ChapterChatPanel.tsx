@@ -1036,8 +1036,9 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
       data-chat-ambient-state={chatAmbientState}
       data-chat-ambient-theme="chapters"
       style={{
-        "--chat-content-max-width": "63.8rem",
-        "--chat-composer-max-width": "47.5rem",
+        "--chat-content-max-width": "100%",
+        "--chat-composer-max-width": "100%",
+        "--chat-layout-gutter": "0.75rem",
       } as React.CSSProperties}
     >
       <div className="chat-canvas-ambient" aria-hidden="true">
