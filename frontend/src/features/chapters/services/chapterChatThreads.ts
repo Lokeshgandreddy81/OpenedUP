@@ -196,6 +196,25 @@ export function clearChapterChatThread(
   };
 }
 
+export function deleteChapterChatThread(
+  collection: ChapterChatThreadCollection,
+  threadId: string,
+  now = Date.now()
+): ChapterChatThreadCollection {
+  const remainingThreads = collection.threads.filter((thread) => thread.id !== threadId);
+  if (remainingThreads.length === collection.threads.length) return collection;
+  if (remainingThreads.length === 0) {
+    return createChapterChatThreadCollection([], { now });
+  }
+  return {
+    activeThreadId:
+      collection.activeThreadId === threadId
+        ? remainingThreads[0]!.id
+        : collection.activeThreadId,
+    threads: remainingThreads,
+  };
+}
+
 export function chapterChatThreadsForStorage(collection: ChapterChatThreadCollection) {
   return {
     ...collection,

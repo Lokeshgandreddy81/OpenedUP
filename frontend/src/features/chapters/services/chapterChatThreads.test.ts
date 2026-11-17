@@ -6,6 +6,7 @@ import {
   chapterChatThreadsForStorage,
   clearChapterChatThread,
   createChapterChatThreadCollection,
+  deleteChapterChatThread,
   renameChapterChatThread,
   restoreChapterChatThreadCollection,
   selectChapterChatThread,
@@ -63,6 +64,20 @@ test("thread actions preserve separate histories and keep one thread active", ()
   const cleared = clearChapterChatThread(selectedFirst, "first", 5);
   assert.deepEqual(cleared.threads.find((thread) => thread.id === "first")?.messages, []);
   assert.equal(cleared.activeThreadId, "first");
+});
+
+test("deleting a thread selects another and recreates an empty thread when deleting the last one", () => {
+  const first = createChapterChatThreadCollection([question], { id: "first", now: 1 });
+  const second = addChapterChatThread(first, 2);
+  const deletedActive = deleteChapterChatThread(second, second.activeThreadId, 3);
+
+  assert.equal(deletedActive.threads.length, 1);
+  assert.equal(deletedActive.activeThreadId, "first");
+
+  const deletedLast = deleteChapterChatThread(deletedActive, "first", 4);
+  assert.equal(deletedLast.threads.length, 1);
+  assert.notEqual(deletedLast.activeThreadId, "first");
+  assert.deepEqual(deletedLast.threads[0]?.messages, []);
 });
 
 test("thread persistence removes attachment contents while retaining attachment labels", () => {

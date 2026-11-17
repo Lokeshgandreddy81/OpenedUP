@@ -751,7 +751,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           }}
           className={`relative flex flex-col gap-0.5 rounded-[22px] px-4 pt-2.5 pb-2 transition-all duration-200 ${
             chapterContextLabel
-              ? "border-0 bg-neutral-50/70 shadow-none hover:bg-neutral-50 focus-within:bg-white focus-within:ring-2 focus-within:ring-neutral-900/[0.04] focus-within:shadow-[0_4px_18px_rgba(15,23,42,0.06)]"
+              ? "border-0 bg-neutral-50/70 shadow-none focus-within:bg-white focus-within:ring-2 focus-within:ring-neutral-900/[0.04] focus-within:shadow-[0_4px_18px_rgba(15,23,42,0.06)]"
               : "border border-neutral-200/80 bg-white shadow-[0_4px_16px_-2px_rgba(0,0,0,0.05),0_1px_2px_rgba(0,0,0,0.02)] hover:border-neutral-300 focus-within:border-neutral-400 focus-within:ring-2 focus-within:ring-neutral-900/[0.04] focus-within:shadow-[0_6px_24px_rgba(0,0,0,0.07)]"
           } ${stableFrame ? "shadow-[0_2px_12px_rgba(15,23,42,0.045)]" : ""}
           ${isFileDragActive ? "bg-blue-50 ring-2 ring-blue-500/40 border-blue-400" : ""}`}
@@ -1549,7 +1549,9 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   className={`group h-8 w-8 rounded-full flex items-center justify-center transition-all duration-150 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
                     (Boolean(visibleText.trim()) || visibleAttachments.length > 0) &&
                     !isImageCapabilityBlocked
-                      ? "bg-neutral-900 text-white shadow-2xs hover:bg-black hover:scale-105 active:scale-95 cursor-pointer"
+                      ? chapterContextLabel
+                        ? "bg-neutral-900 text-white shadow-2xs active:scale-95 cursor-pointer"
+                        : "bg-neutral-900 text-white shadow-2xs hover:bg-black hover:scale-105 active:scale-95 cursor-pointer"
                       : "bg-neutral-100 text-neutral-400 border border-neutral-200/60 cursor-not-allowed scale-100 shadow-none"
                   }`}
                 >
@@ -1560,7 +1562,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                       size={14}
                       strokeWidth={2.5}
                       className={`transition-transform duration-150 ${
-                        Boolean(visibleText.trim()) || visibleAttachments.length > 0
+                        !chapterContextLabel &&
+                        (Boolean(visibleText.trim()) || visibleAttachments.length > 0)
                           ? "group-hover:-translate-y-0.5"
                           : ""
                       }`}

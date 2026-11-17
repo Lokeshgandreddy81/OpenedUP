@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Check, ChevronDown, MessageSquarePlus, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Check, ChevronDown, Pencil, Plus, Trash2, X } from "lucide-react";
 import type { ChapterChatThread } from "../services/chapterChatThreads";
 
 type ChatScope = "chapter" | "document";
@@ -15,7 +15,7 @@ interface ChapterChatThreadMenuProps {
   onNewThread: () => void;
   onSelectThread: (threadId: string) => void;
   onRenameThread: (threadId: string, title: string) => void;
-  onClearThread: (threadId: string) => void;
+  onDeleteThread: (threadId: string) => void;
 }
 
 export const ChapterChatThreadMenu: React.FC<ChapterChatThreadMenuProps> = ({
@@ -29,7 +29,7 @@ export const ChapterChatThreadMenu: React.FC<ChapterChatThreadMenuProps> = ({
   onNewThread,
   onSelectThread,
   onRenameThread,
-  onClearThread,
+  onDeleteThread,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [renamingThreadId, setRenamingThreadId] = useState<string | null>(null);
@@ -48,19 +48,11 @@ export const ChapterChatThreadMenu: React.FC<ChapterChatThreadMenuProps> = ({
         disabled={disabled}
         onClick={() => setIsOpen((open) => !open)}
         aria-expanded={isOpen}
-        aria-label={`Chat options and threads${activeThread ? `, current chat ${activeThread.title}` : ""}`}
-        className="inline-flex h-10 max-w-[min(19rem,62vw)] items-center gap-2 rounded-full border border-neutral-200/80 bg-white px-3.5 text-[12px] font-medium text-neutral-700 shadow-sm transition-colors hover:border-neutral-300 hover:bg-neutral-50 disabled:opacity-50"
+        aria-label={`${isOpen ? "Close" : "Open"} chapter chat menu${activeThread ? `, current chat ${activeThread.title}` : ""}`}
+        className="inline-flex h-8 w-8 items-center justify-center rounded-full text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 disabled:opacity-50"
       >
-        <MessageSquarePlus size={15} aria-hidden="true" />
-        <span>Threads</span>
-        <span className="font-mono tabular-nums text-neutral-500">{threads.length}</span>
-        {activeThread && (
-          <span className="hidden min-w-0 max-w-36 truncate border-l border-neutral-200 pl-2 text-neutral-500 md:inline">
-            {activeThread.title}
-          </span>
-        )}
         <ChevronDown
-          size={14}
+          size={17}
           aria-hidden="true"
           className={`shrink-0 text-neutral-400 transition-transform ${isOpen ? "rotate-180" : ""}`}
         />
@@ -69,16 +61,16 @@ export const ChapterChatThreadMenu: React.FC<ChapterChatThreadMenuProps> = ({
         <div
           role="dialog"
           aria-label="Manage chat threads"
-          className="absolute right-0 top-12 z-30 w-[min(21rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-xl"
+          className="absolute right-0 top-10 z-40 w-[min(18rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-lg"
         >
-          <div className="border-b border-neutral-100 px-3.5 py-3">
+          <div className="border-b border-neutral-100 px-3 py-2.5">
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-neutral-900">{scopeName} chat</p>
+              <p className="text-[11px] font-semibold text-neutral-900">{scopeName} chat</p>
               <p className="mt-0.5 truncate text-[10px] text-neutral-500">{scopeTitle}</p>
             </div>
           </div>
           <div
-            className="flex items-center gap-1 border-b border-neutral-100 px-3.5 py-2"
+            className="flex items-center gap-1 border-b border-neutral-100 px-3 py-1.5"
             role="tablist"
             aria-label="Chat scope"
           >
@@ -96,7 +88,7 @@ export const ChapterChatThreadMenu: React.FC<ChapterChatThreadMenuProps> = ({
                   setRenamingThreadId(null);
                   setTitleDraft("");
                 }}
-                className={`h-8 rounded-full px-3 text-[11px] font-medium transition-colors ${
+                className={`h-7 flex-1 rounded-lg px-2 text-[10px] font-medium transition-colors ${
                   scope === value
                     ? "bg-neutral-900 text-white"
                     : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
@@ -106,7 +98,7 @@ export const ChapterChatThreadMenu: React.FC<ChapterChatThreadMenuProps> = ({
               </button>
             ))}
           </div>
-          <div className="border-b border-neutral-100 px-3.5 py-2">
+          <div className="border-b border-neutral-100 px-3 py-1.5">
             <button
               type="button"
               onClick={() => {
@@ -114,13 +106,13 @@ export const ChapterChatThreadMenu: React.FC<ChapterChatThreadMenuProps> = ({
                 setRenamingThreadId(null);
                 setTitleDraft("");
               }}
-              className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-full bg-neutral-900 px-3 text-[12px] font-medium text-white transition-colors hover:bg-neutral-700"
+              className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg bg-neutral-900 px-3 text-[11px] font-medium text-white transition-colors hover:bg-neutral-700"
             >
-              <Plus size={14} aria-hidden="true" />
+              <Plus size={13} aria-hidden="true" />
               New chat
             </button>
           </div>
-          <div className="max-h-72 overflow-y-auto p-1.5">
+          <div className="max-h-56 overflow-y-auto p-1">
             {recentThreads.map((thread) => (
               <div
                 key={thread.id}
@@ -172,7 +164,7 @@ export const ChapterChatThreadMenu: React.FC<ChapterChatThreadMenuProps> = ({
                       onSelectThread(thread.id);
                       setIsOpen(false);
                     }}
-                    className="min-w-0 flex-1 truncate rounded-lg px-2 py-2 text-left text-xs font-medium text-neutral-800"
+                    className="min-w-0 flex-1 truncate rounded-lg px-2 py-1.5 text-left text-[11px] font-medium text-neutral-800"
                   >
                     {thread.title}
                     {thread.messages.length === 0 && (
@@ -189,17 +181,15 @@ export const ChapterChatThreadMenu: React.FC<ChapterChatThreadMenuProps> = ({
                         setTitleDraft(thread.title);
                       }}
                       aria-label={`Rename ${thread.title}`}
-                      title="Rename thread"
-                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-white hover:text-neutral-900"
+                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-white hover:text-neutral-900"
                     >
                       <Pencil size={13} />
                     </button>
                     <button
                       type="button"
-                      onClick={() => onClearThread(thread.id)}
-                      aria-label={`Clear ${thread.title}`}
-                      title="Clear thread messages"
-                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-white hover:text-rose-700"
+                      onClick={() => onDeleteThread(thread.id)}
+                      aria-label={`Delete ${thread.title}`}
+                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-white hover:text-rose-700"
                     >
                       <Trash2 size={13} />
                     </button>
@@ -207,9 +197,6 @@ export const ChapterChatThreadMenu: React.FC<ChapterChatThreadMenuProps> = ({
                 )}
               </div>
             ))}
-          </div>
-          <div className="border-t border-neutral-100 px-3.5 py-2 text-[10px] text-neutral-400">
-            Threads stay with this {scopeName.toLowerCase()}.
           </div>
         </div>
       )}

@@ -33,8 +33,8 @@ import {
   activeChapterChatThread,
   addChapterChatThread,
   chapterChatThreadsForStorage,
-  clearChapterChatThread,
   createChapterChatThreadCollection,
+  deleteChapterChatThread,
   renameChapterChatThread,
   restoreChapterChatThreadCollection,
   selectChapterChatThread,
@@ -345,13 +345,14 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
     setThreadCollection(activeThreadSlot, () => nextCollection);
   };
 
-  const handleClearThread = (threadId: string) => {
-    const nextCollection = clearChapterChatThread(
-      collectionForSlot(activeThreadSlot),
+  const handleDeleteThread = (threadId: string) => {
+    const currentCollection = collectionForSlot(activeThreadSlot);
+    const nextCollection = deleteChapterChatThread(
+      currentCollection,
       threadId
     );
     setThreadCollection(activeThreadSlot, () => nextCollection);
-    if (nextCollection.activeThreadId === threadId) {
+    if (currentCollection.activeThreadId === threadId) {
       publishSelectedThread(scope, nextCollection);
     }
   };
@@ -1034,12 +1035,16 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
       aria-label="Chapter chat"
       data-chat-ambient-state={chatAmbientState}
       data-chat-ambient-theme="chapters"
+      style={{
+        "--chat-content-max-width": "63.8rem",
+        "--chat-composer-max-width": "47.5rem",
+      } as React.CSSProperties}
     >
       <div className="chat-canvas-ambient" aria-hidden="true">
         <div className="chat-canvas-ambient-wash" />
         <div className="chat-canvas-composer-wash" />
       </div>
-      <div className="relative z-10 flex h-[52px] min-h-[52px] shrink-0 items-center justify-between gap-3 border-b border-neutral-200/70 bg-white/95 px-4 backdrop-blur-sm sm:px-5">
+      <div className="relative z-30 flex h-[52px] min-h-[52px] shrink-0 items-center justify-between gap-3 border-b border-neutral-200/70 bg-white/95 px-4 backdrop-blur-sm sm:px-5">
         <div className="flex min-w-0 flex-1 basis-48 items-center gap-2.5">
           {isDocumentScope ? (
             <Layers size={14} className="shrink-0 text-neutral-900" />
@@ -1065,7 +1070,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
           onNewThread={handleNewThread}
           onSelectThread={handleSelectThread}
           onRenameThread={handleRenameThread}
-          onClearThread={handleClearThread}
+          onDeleteThread={handleDeleteThread}
         />
       </div>
 
