@@ -33,8 +33,9 @@ export const EvaluationChartCard: React.FC<EvaluationChartCardProps> = ({
   const maxValue = ranked.length > 0 ? (evaluation.metric(ranked[0]) ?? 1) : 1;
   const scaleMax = evaluation.unit === "percent" ? 100 : maxValue * 1.12;
 
+  const chartColumnMinWidth = evaluation.decimalPlaces !== undefined ? 48 : 40;
   const gridStyle: React.CSSProperties = {
-    gridTemplateColumns: `repeat(${Math.max(ranked.length, 1)}, minmax(24px, 1fr))`,
+    gridTemplateColumns: `repeat(${Math.max(ranked.length, 1)}, minmax(${chartColumnMinWidth}px, 1fr))`,
   };
 
   const barHeightPercent = (value: number) => Math.max(0.5, (value / scaleMax) * 100);
@@ -63,7 +64,7 @@ export const EvaluationChartCard: React.FC<EvaluationChartCardProps> = ({
       <div className="mt-4 overflow-x-auto no-scrollbar pb-1">
         <div
           className="relative flex flex-col pt-14 pl-14"
-          style={{ minWidth: `${56 + ranked.length * 24}px` }}
+          style={{ minWidth: `${56 + ranked.length * chartColumnMinWidth}px` }}
         >
           {/* Y-Axis scale tick labels */}
           <div className="pointer-events-none absolute left-1 top-14 h-[170px] w-11 select-none">
@@ -113,7 +114,7 @@ export const EvaluationChartCard: React.FC<EvaluationChartCardProps> = ({
                   onFocus={() => setHoveredId(model.id)}
                   onBlur={() => setHoveredId(null)}
                   aria-label={`${model.name}: ${formatted}. Open model details.`}
-                  className="group relative z-10 flex h-full cursor-pointer flex-col items-start justify-end focus-visible:outline-none"
+                  className="group relative z-10 flex h-full cursor-pointer flex-col items-center justify-end focus-visible:outline-none"
                 >
                   {isHovered && (
                     <span
@@ -135,7 +136,7 @@ export const EvaluationChartCard: React.FC<EvaluationChartCardProps> = ({
                   )}
 
                   <span
-                    className={`mb-0.5 text-[10px] font-semibold leading-none tabular-nums ${
+                    className={`mb-0.5 whitespace-nowrap text-[10px] font-semibold leading-none tabular-nums ${
                       isHovered ? "text-neutral-900" : "text-neutral-600"
                     }`}
                   >
@@ -157,7 +158,7 @@ export const EvaluationChartCard: React.FC<EvaluationChartCardProps> = ({
           </div>
 
           {/* Creator logos */}
-          <div className="grid justify-items-start pt-2" style={gridStyle}>
+          <div className="grid justify-items-center pt-2" style={gridStyle}>
             {ranked.map((model) => (
               <button
                 key={`logo-${model.id}`}
