@@ -155,7 +155,6 @@ export const UX_DESIGN_STAGES: UxDesignRoadmapStage[] = [
   {
     id: "understanding-product",
     node: n("understanding-product", "Understanding the Product"),
-    left: [b("define-target-users", [], { label: "Define Target Users" })],
     right: [
       b(
         "clarify-product",
@@ -166,7 +165,6 @@ export const UX_DESIGN_STAGES: UxDesignRoadmapStage[] = [
         ],
         { label: "Clarify Product" }
       ),
-      b("business-model-label", [], { label: "Business Model" }),
       b(
         "existing-business-model",
         [n("business-model-canvas", "Business Model Canvas"), n("lean-canvas", "Lean Canvas")],

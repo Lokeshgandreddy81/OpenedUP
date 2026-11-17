@@ -168,7 +168,7 @@ const DEFINE: ProductDesignRoadmapSection = {
           n("Product Sense"),
           n("Business & User Needs"),
           n("Opportunity Solution Trees"),
-          n("Priorization Frameworks"),
+          n("Prioritization Frameworks"),
         ]),
       ],
     }),
