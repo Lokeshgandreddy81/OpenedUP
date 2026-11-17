@@ -365,6 +365,15 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
     activeStartPage === activeEndPage
       ? `p. ${activeStartPage}`
       : `pp. ${activeStartPage}–${activeEndPage}`;
+  const thinkingStageLabel =
+    chatPhase === "searching"
+      ? "Finding passages"
+      : chatPhase === "responding"
+        ? "Writing answer"
+        : "Thinking";
+  const thinkingTimeLabel = `${Math.floor(thinkingElapsedSeconds / 60)}:${String(
+    thinkingElapsedSeconds % 60
+  ).padStart(2, "0")}`;
 
   useEffect(() => {
     setLoadedHistoryStorageKey("");
@@ -867,7 +876,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-neutral-100 hover:bg-neutral-200 text-neutral-700 hover:text-neutral-900 text-[11px] font-medium transition-colors cursor-pointer border border-neutral-200/60"
                   aria-label={`Go to page ${citation.pageNumber}`}
                 >
-                  <span className="tabular-nums">Page {citation.pageNumber}</span>
+                  <span className="tabular-nums">Source · p. {citation.pageNumber}</span>
                   <ArrowRight size={11} aria-hidden="true" />
                 </button>
               ) : (
@@ -1030,8 +1039,8 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
         <div className="chat-canvas-ambient-wash" />
         <div className="chat-canvas-composer-wash" />
       </div>
-      <div className="relative z-10 flex shrink-0 items-center justify-between gap-3 border-b border-neutral-200/70 bg-white/95 px-4 py-3 backdrop-blur-sm sm:px-5">
-        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+      <div className="relative z-10 flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-neutral-200/70 bg-white/95 px-4 py-3 backdrop-blur-sm sm:px-5">
+        <div className="flex min-w-0 flex-1 basis-48 items-center gap-2.5">
           {isDocumentScope ? (
             <Layers size={14} className="shrink-0 text-neutral-900" />
           ) : (
@@ -1043,9 +1052,6 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
                 ? `${documentTitle} · All`
                 : "Entire Document"
               : title}
-          </span>
-          <span className="shrink-0 rounded-full border border-neutral-200/70 bg-neutral-50 px-2.5 py-1 font-mono text-[10px] text-neutral-600 tabular-nums">
-            {pageRange}
           </span>
         </div>
         <ChapterChatThreadMenu
@@ -1185,9 +1191,9 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
           <ChatMessages
             messages={chatMessages}
             isThinking={isSending}
-            isResponding={isSending}
+            isResponding={false}
             thinkingElapsedSeconds={thinkingElapsedSeconds}
-            thinkingLabel="Thinking"
+            thinkingLabel={`${thinkingStageLabel} · ${thinkingTimeLabel}`}
             onSelectActionChip={(chip, messageId) => {
               if (chip === "Connect API Key") {
                 onOpenProviders();

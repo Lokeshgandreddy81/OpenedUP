@@ -48,6 +48,11 @@ export const ChapterChatThreadMenu: React.FC<ChapterChatThreadMenuProps> = ({
         <MessageSquarePlus size={13} aria-hidden="true" />
         <span className="hidden sm:inline">Threads</span>
         <span className="font-mono tabular-nums text-neutral-500">{threads.length}</span>
+        {activeThread && (
+          <span className="hidden max-w-32 truncate border-l border-neutral-200 pl-2 text-neutral-500 md:inline">
+            {activeThread.title}
+          </span>
+        )}
       </button>
       {isOpen && (
         <div
@@ -64,8 +69,8 @@ export const ChapterChatThreadMenu: React.FC<ChapterChatThreadMenuProps> = ({
               type="button"
               onClick={() => {
                 onNewThread();
-                setIsOpen(false);
                 setRenamingThreadId(null);
+                setTitleDraft("");
               }}
               className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-neutral-900 px-3 text-[11px] font-medium text-white transition-colors hover:bg-neutral-700"
             >
@@ -125,7 +130,6 @@ export const ChapterChatThreadMenu: React.FC<ChapterChatThreadMenuProps> = ({
                       onSelectThread(thread.id);
                       setIsOpen(false);
                     }}
-                    title={thread.title}
                     className="min-w-0 flex-1 truncate rounded-lg px-2 py-2 text-left text-xs font-medium text-neutral-800"
                   >
                     {thread.title}
