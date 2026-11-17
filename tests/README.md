@@ -6,7 +6,7 @@ Unified QA Engineering, Security Hardening, and Repository Hygiene for Sara ([ww
 
 1. **Test Coverage & Quality Gate Enforcement**:
    - Monorepo Test Command: `npm run test --workspaces --if-present`
-   - Threshold: 100% test pass rate (480+ tests passing, 0 failures, 0 regressions).
+   - Threshold: 100% test pass rate (485+ tests passing, 0 failures, 0 regressions).
    - Monorepo Typecheck Command: `npm run typecheck --workspaces --if-present`
    - Zero tolerance for TypeScript errors across all workspaces (`packages/contracts`, `backend`, `frontend`).
 
