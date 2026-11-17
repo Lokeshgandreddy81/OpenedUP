@@ -16,6 +16,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  Columns2,
   Eye,
   EyeOff,
   ImagePlus,
@@ -1571,12 +1572,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                           aria-label="Close sidebar"
                           className="w-7 h-7 shrink-0 rounded-lg flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0"
                         >
-                          <PanelLeftClose
-                            size={16}
-                            strokeWidth={1.8}
-                            className="block h-4 w-4 shrink-0"
-                            aria-hidden={true}
-                          />
+                          <Columns2 size={16} strokeWidth={1.8} aria-hidden={true} />
                         </button>
                       </div>
                     </div>
