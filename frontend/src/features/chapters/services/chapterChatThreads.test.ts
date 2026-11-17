@@ -1,0 +1,103 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  activeChapterChatThread,
+  addChapterChatThread,
+  chapterChatThreadsForStorage,
+  clearChapterChatThread,
+  createChapterChatThreadCollection,
+  renameChapterChatThread,
+  restoreChapterChatThreadCollection,
+  selectChapterChatThread,
+  updateChapterChatThreadMessages,
+  type ChapterChatMessage,
+} from "./chapterChatThreads";
+
+const question: ChapterChatMessage = {
+  id: "question-1",
+  role: "user",
+  content: "Explain gradient descent",
+};
+
+test("restores legacy chapter history as a named thread without losing messages", () => {
+  const restored = restoreChapterChatThreadCollection(
+    [question],
+    [],
+    { now: 10 }
+  );
+
+  assert.equal(restored.threads.length, 1);
+  assert.equal(restored.activeThreadId, restored.threads[0]?.id);
+  assert.equal(restored.threads[0]?.title, "Explain gradient descent");
+  assert.deepEqual(restored.threads[0]?.messages, [question]);
+});
+
+test("uses the mounted panel history when a stored legacy slot is empty", () => {
+  const restored = restoreChapterChatThreadCollection([], [question], { now: 10 });
+
+  assert.deepEqual(restored.threads[0]?.messages, [question]);
+  assert.equal(restored.threads[0]?.title, "Explain gradient descent");
+});
+
+test("thread actions preserve separate histories and keep one thread active", () => {
+  const first = createChapterChatThreadCollection([question], { id: "first", now: 1 });
+  const withSecond = addChapterChatThread(first, 2);
+  const second = activeChapterChatThread(withSecond)!;
+  const secondWithQuestion = updateChapterChatThreadMessages(
+    withSecond,
+    second.id,
+    [{ ...question, id: "question-2", content: "Give an example" }],
+    3
+  );
+  const renamed = renameChapterChatThread(secondWithQuestion, second.id, "Example discussion", 4);
+  const selectedFirst = selectChapterChatThread(renamed, "first");
+
+  assert.equal(activeChapterChatThread(selectedFirst)?.id, "first");
+  assert.equal(selectedFirst.threads.find((thread) => thread.id === "first")?.messages[0]?.content,
+    "Explain gradient descent");
+  assert.equal(selectedFirst.threads.find((thread) => thread.id === second.id)?.title,
+    "Example discussion");
+  assert.equal(selectedFirst.threads.find((thread) => thread.id === second.id)?.messages[0]?.content,
+    "Give an example");
+
+  const cleared = clearChapterChatThread(selectedFirst, "first", 5);
+  assert.deepEqual(cleared.threads.find((thread) => thread.id === "first")?.messages, []);
+  assert.equal(cleared.activeThreadId, "first");
+});
+
+test("thread persistence removes attachment contents while retaining attachment labels", () => {
+  const message: ChapterChatMessage = {
+    ...question,
+    attachments: [
+      {
+        id: "file-1",
+        name: "notes.txt",
+        size: 12,
+        content: "private attachment contents",
+      },
+    ],
+  };
+  const collection = createChapterChatThreadCollection([message], { id: "thread-1" });
+  const saved = chapterChatThreadsForStorage(collection);
+  const savedMessage = saved.threads[0]?.messages[0];
+
+  assert.equal(savedMessage?.attachments?.[0]?.name, "notes.txt");
+  assert.equal("content" in (savedMessage?.attachments?.[0] ?? {}), false);
+  assert.equal(savedMessage?.attachmentsUnavailable, true);
+});
+
+test("thread persistence settles an in-flight response for the next panel mount", () => {
+  const streaming: ChapterChatMessage = {
+    id: "answer-1",
+    role: "assistant",
+    content: "",
+    isStreaming: true,
+  };
+  const collection = createChapterChatThreadCollection([question, streaming], { id: "thread-1" });
+  const saved = chapterChatThreadsForStorage(collection);
+  const savedMessage = saved.threads[0]?.messages[1];
+
+  assert.equal(savedMessage?.content, "Response stopped. You can try again.");
+  assert.equal(savedMessage?.isStreaming, false);
+  assert.equal(savedMessage?.generationStatus, "stopped");
+});

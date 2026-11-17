@@ -28,22 +28,22 @@ import {
   type ChapterSource,
 } from "../services/chapterSource";
 import { commitForCurrentUser } from "../services/chapterChatIdentity";
+import { ChapterChatThreadMenu } from "./ChapterChatThreadMenu";
+import {
+  activeChapterChatThread,
+  addChapterChatThread,
+  chapterChatThreadsForStorage,
+  clearChapterChatThread,
+  createChapterChatThreadCollection,
+  renameChapterChatThread,
+  restoreChapterChatThreadCollection,
+  selectChapterChatThread,
+  updateChapterChatThreadMessages,
+  type ChapterChatMessage,
+  type ChapterChatThreadCollection,
+} from "../services/chapterChatThreads";
 
-export interface ChapterChatMessage {
-  id: string;
-  role: "user" | "assistant";
-  content: string;
-  timestamp?: string;
-  model?: AiModelId;
-  effort?: EffortLevel;
-  attachments?: ChatAttachmentFile[];
-  attachmentsUnavailable?: boolean;
-  citations?: Array<{ id: string; pageNumber?: number; sourceName?: string }>;
-  action?: "connect-provider";
-  abstained?: boolean;
-  isStreaming?: boolean;
-  generationStatus?: "stopped" | "error";
-}
+export type { ChapterChatMessage } from "../services/chapterChatThreads";
 
 export type ChapterChatScope = "chapter" | "document";
 
@@ -210,9 +210,14 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
   currentUserIdRef.current = userId;
   const previousUserIdRef = useRef(userId);
   const [historyUserId, setHistoryUserId] = useState(userId);
-  const [historyStorageReady, setHistoryStorageReady] = useState(false);
+  const [loadedHistoryStorageKey, setLoadedHistoryStorageKey] = useState("");
+  const [threadCollections, setThreadCollections] = useState<
+    Record<string, ChapterChatThreadCollection>
+  >({});
   const historyCallbacksRef = useRef({ onHistoryChange, onDocumentHistoryChange });
   historyCallbacksRef.current = { onHistoryChange, onDocumentHistoryChange };
+  const historiesRef = useRef({ history, documentHistory });
+  historiesRef.current = { history, documentHistory };
 
   const isDocumentScope = scope === "document";
   const activeStartPage = isDocumentScope ? 1 : startPage;
@@ -229,7 +234,23 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
     ? (onDocumentHistoryChange ?? onHistoryChange)
     : onHistoryChange;
 
-  const visibleHistory = historyUserId === userId ? currentHistory : [];
+  const chapterHistorySlot = `chapter:${startPage}-${endPage}`;
+  const historyStorageKey = documentStorageId
+    ? `sara:chapter-chat:v1:${encodeURIComponent(userId ?? "guest")}:${documentStorageId}`
+    : "";
+  const historyStorageReady =
+    Boolean(historyStorageKey) && loadedHistoryStorageKey === historyStorageKey;
+  const activeThreadSlot = isDocumentScope ? "all-chapters" : chapterHistorySlot;
+  const activeThreadCollection = threadCollections[activeThreadSlot];
+  const activeThread = activeThreadCollection
+    ? activeChapterChatThread(activeThreadCollection)
+    : undefined;
+  const visibleHistory =
+    historyUserId === userId
+      ? historyStorageReady && activeThread
+        ? activeThread.messages
+        : currentHistory
+      : [];
   const userTurnCount = visibleHistory.filter((message) => message.role === "user").length;
   const chatAmbientState =
     isSending && userTurnCount <= 1
@@ -244,16 +265,98 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
 
   const publishHistory = (requestUserId: string | null, nextHistory: ChapterChatMessage[]) => {
     if (historyUserId !== requestUserId) return false;
-    return commitForCurrentUser(requestUserId, currentUserIdRef.current, () =>
-      currentOnHistoryChange(nextHistory)
+    return commitForCurrentUser(requestUserId, currentUserIdRef.current, () => {
+      const collection =
+        threadCollections[activeThreadSlot] ?? createChapterChatThreadCollection(currentHistory);
+      const thread = activeChapterChatThread(collection);
+      if (thread) {
+        setThreadCollections((current) => {
+          const currentCollection = current[activeThreadSlot] ?? collection;
+          return {
+            ...current,
+            [activeThreadSlot]: updateChapterChatThreadMessages(
+              currentCollection,
+              currentCollection.activeThreadId,
+              nextHistory
+            ),
+          };
+        });
+      }
+      currentOnHistoryChange(nextHistory);
+    });
+  };
+
+  const collectionForSlot = (slot: string) =>
+    threadCollections[slot] ??
+    createChapterChatThreadCollection(
+      slot === "all-chapters" ? documentHistory ?? [] : history
     );
+
+  const setThreadCollection = (
+    slot: string,
+    update: (collection: ChapterChatThreadCollection) => ChapterChatThreadCollection
+  ) => {
+    setThreadCollections((current) => ({
+      ...current,
+      [slot]: update(current[slot] ?? collectionForSlot(slot)),
+    }));
+  };
+
+  const publishSelectedThread = (
+    nextScope: ChapterChatScope,
+    collection: ChapterChatThreadCollection
+  ) => {
+    const thread = activeChapterChatThread(collection);
+    if (!thread) return;
+    if (nextScope === "document") {
+      historyCallbacksRef.current.onDocumentHistoryChange?.(thread.messages);
+    } else {
+      historyCallbacksRef.current.onHistoryChange(thread.messages);
+    }
+  };
+
+  const handleSelectScope = (nextScope: ChapterChatScope) => {
+    setScope(nextScope);
+    const slot = nextScope === "document" ? "all-chapters" : chapterHistorySlot;
+    publishSelectedThread(nextScope, collectionForSlot(slot));
+  };
+
+  const handleNewThread = () => {
+    const nextCollection = addChapterChatThread(collectionForSlot(activeThreadSlot));
+    setThreadCollection(activeThreadSlot, () => nextCollection);
+    publishSelectedThread(scope, nextCollection);
+  };
+
+  const handleSelectThread = (threadId: string) => {
+    const nextCollection = selectChapterChatThread(
+      collectionForSlot(activeThreadSlot),
+      threadId
+    );
+    setThreadCollection(activeThreadSlot, () => nextCollection);
+    publishSelectedThread(scope, nextCollection);
+  };
+
+  const handleRenameThread = (threadId: string, threadTitle: string) => {
+    const nextCollection = renameChapterChatThread(
+      collectionForSlot(activeThreadSlot),
+      threadId,
+      threadTitle
+    );
+    setThreadCollection(activeThreadSlot, () => nextCollection);
+  };
+
+  const handleClearThread = (threadId: string) => {
+    const nextCollection = clearChapterChatThread(
+      collectionForSlot(activeThreadSlot),
+      threadId
+    );
+    setThreadCollection(activeThreadSlot, () => nextCollection);
+    if (nextCollection.activeThreadId === threadId) {
+      publishSelectedThread(scope, nextCollection);
+    }
   };
 
   const sourceKey = `${activeChapterId}:${activeStartPage}:${activeEndPage}`;
-  const chapterHistorySlot = `chapter:${startPage}-${endPage}`;
-  const historyStorageKey = documentStorageId
-    ? `sara:chapter-chat:v1:${encodeURIComponent(userId ?? "guest")}:${documentStorageId}`
-    : "";
   const pageRange =
     activeStartPage === activeEndPage
       ? `page ${activeStartPage}`
@@ -264,84 +367,56 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
       : `pp. ${activeStartPage}–${activeEndPage}`;
 
   useEffect(() => {
-    let cancelled = false;
-    setHistoryStorageReady(false);
+    setLoadedHistoryStorageKey("");
     if (!historyStorageKey) return;
     try {
       const raw = window.localStorage.getItem(historyStorageKey);
       const saved = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
-      const chapter = saved[chapterHistorySlot];
-      const document = saved["all-chapters"];
-      const restore = (value: unknown): ChapterChatMessage[] =>
-        Array.isArray(value)
-          ? value.filter(
-              (message): message is ChapterChatMessage =>
-                Boolean(message) &&
-                typeof message === "object" &&
-                "id" in message &&
-                typeof message.id === "string" &&
-                "role" in message &&
-                (message.role === "user" || message.role === "assistant") &&
-                "content" in message &&
-                typeof message.content === "string"
-            )
-          : [];
-      const chapterMessages = restore(chapter);
-      const documentMessages = restore(document);
-      if (history.length === 0 && chapterMessages.length > 0) {
-        historyCallbacksRef.current.onHistoryChange(chapterMessages);
-      }
-      if (
-        (documentHistory?.length ?? 0) === 0 &&
-        documentMessages.length > 0 &&
-        historyCallbacksRef.current.onDocumentHistoryChange
-      ) {
-        historyCallbacksRef.current.onDocumentHistoryChange(documentMessages);
-      }
+      const chapterCollection = restoreChapterChatThreadCollection(
+        saved[chapterHistorySlot],
+        historyUserId === userId ? historiesRef.current.history : []
+      );
+      const documentCollection = restoreChapterChatThreadCollection(
+        saved["all-chapters"],
+        historyUserId === userId ? historiesRef.current.documentHistory ?? [] : []
+      );
+      setThreadCollections({
+        [chapterHistorySlot]: chapterCollection,
+        "all-chapters": documentCollection,
+      });
+      historyCallbacksRef.current.onHistoryChange(
+        activeChapterChatThread(chapterCollection)?.messages ?? []
+      );
+      historyCallbacksRef.current.onDocumentHistoryChange?.(
+        activeChapterChatThread(documentCollection)?.messages ?? []
+      );
     } catch {
       // Ignore unavailable storage or a malformed saved history.
     }
-    if (!cancelled) setHistoryStorageReady(true);
-    return () => {
-      cancelled = true;
-    };
-  }, [historyStorageKey, chapterHistorySlot]);
+    setLoadedHistoryStorageKey(historyStorageKey);
+  }, [historyStorageKey, chapterHistorySlot, historyUserId, userId]);
 
   useEffect(() => {
     if (!historyStorageReady || !historyStorageKey) return;
-    const slot = isDocumentScope ? "all-chapters" : chapterHistorySlot;
-    const messages = visibleHistory.slice(-80);
-    if (messages.length === 0) return;
-    const safeMessages = messages.map((message) => {
-      if (!message.attachments?.length) return message;
-      return {
-        ...message,
-        attachments: message.attachments.map(({ id, name, size, type, uploadedAt }) => ({
-          id,
-          name,
-          size,
-          ...(type ? { type } : {}),
-          ...(uploadedAt ? { uploadedAt } : {}),
-        })),
-        attachmentsUnavailable: true,
-      };
-    });
     try {
       const saved = JSON.parse(window.localStorage.getItem(historyStorageKey) || "{}") as Record<
         string,
         unknown
       >;
-      window.localStorage.setItem(historyStorageKey, JSON.stringify({ ...saved, [slot]: safeMessages }));
+      const serialized = Object.fromEntries(
+        Object.entries(threadCollections).map(([slot, collection]) => [
+          slot,
+          chapterChatThreadsForStorage(collection),
+        ])
+      );
+      window.localStorage.setItem(
+        historyStorageKey,
+        JSON.stringify({ ...saved, ...serialized })
+      );
     } catch {
       // A full or disabled storage quota must not interrupt chapter chat.
     }
-  }, [
-    historyStorageReady,
-    historyStorageKey,
-    chapterHistorySlot,
-    isDocumentScope,
-    visibleHistory,
-  ]);
+  }, [historyStorageReady, historyStorageKey, threadCollections]);
 
   React.useEffect(() => {
     isMountedRef.current = true;
@@ -363,6 +438,8 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
     if (previousUserIdRef.current === userId) return;
     previousUserIdRef.current = userId;
     setHistoryUserId(userId);
+    setThreadCollections({});
+    setLoadedHistoryStorageKey("");
     activeRequestControllerRef.current?.abort();
     activeRequestControllerRef.current = null;
     userStoppedRequestRef.current = false;
@@ -371,7 +448,8 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
     setChatPhase("searching");
     setThinkingElapsedSeconds(0);
     onHistoryChange([]);
-  }, [userId, onHistoryChange]);
+    onDocumentHistoryChange?.([]);
+  }, [userId, onHistoryChange, onDocumentHistoryChange]);
 
   React.useEffect(() => {
     if (!isSending || generationStartedAtRef.current === null) return;
@@ -970,6 +1048,18 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
             {pageRange}
           </span>
         </div>
+        <ChapterChatThreadMenu
+          key={activeThreadSlot}
+          threads={activeThreadCollection?.threads ?? []}
+          activeThreadId={activeThread?.id}
+          scopeName={isDocumentScope ? "Document" : "Chapter"}
+          scopeTitle={isDocumentScope ? documentTitle || "Entire document" : title}
+          disabled={!historyStorageReady || isSending}
+          onNewThread={handleNewThread}
+          onSelectThread={handleSelectThread}
+          onRenameThread={handleRenameThread}
+          onClearThread={handleClearThread}
+        />
         <div
           className="flex shrink-0 items-center rounded-full border border-neutral-200/70 bg-neutral-100/80 p-0.5 text-[11px] font-medium text-neutral-600"
           role="tablist"
@@ -979,7 +1069,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
             type="button"
             role="tab"
             aria-selected={!isDocumentScope}
-            onClick={() => setScope("chapter")}
+            onClick={() => handleSelectScope("chapter")}
             className={`min-h-7 rounded-full px-3.5 text-[11px] transition-colors cursor-pointer border-0 ${
               !isDocumentScope
                 ? "bg-neutral-900 text-white font-medium shadow-none"
@@ -992,7 +1082,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
             type="button"
             role="tab"
             aria-selected={isDocumentScope}
-            onClick={() => setScope("document")}
+            onClick={() => handleSelectScope("document")}
             className={`min-h-7 rounded-full px-3.5 text-[11px] transition-colors cursor-pointer border-0 ${
               isDocumentScope
                 ? "bg-neutral-900 text-white font-medium shadow-none"
