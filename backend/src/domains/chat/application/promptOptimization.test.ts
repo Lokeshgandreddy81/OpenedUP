@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { ChatRequest } from "@charan-interiors/contracts";
+import { ChatRequestSchema, type ChatRequest } from "@charan-interiors/contracts";
 import { runAgenticWorkspaceTools } from "./tools.service.js";
 import { RESPONSE_TASK_PLAN_INSTRUCTION, buildCompositeSystemInstruction } from "./chat.service.js";
 import { executeSkills } from "./skillRegistry.js";
@@ -298,6 +298,82 @@ test("Sara System Prompt Audit v6.1: Zero proprietary package leakage across cha
     !chapterChatSource.includes("Never refer to yourself as OpenedUp AI"),
     "chapterChat prompt must not leak OpenedUp AI legacy identity"
   );
+});
+
+test("Sara Voice Latency Tier: Lightweight spoken-prose architecture (<400 words)", () => {
+  const voiceResult = runAgenticWorkspaceTools(
+    makeRequest({
+      promptTier: "voice",
+    })
+  );
+  const voicePrompt = voiceResult.enrichedSystemInstruction;
+  const wordCount = voicePrompt.trim().split(/\s+/).length;
+
+  // Ultra-low latency constraint: must be <= 400 words for <300ms TTFT
+  assert.ok(
+    wordCount <= 400,
+    `Voice prompt word count must be <= 400 words for low latency speech, got ${wordCount}`
+  );
+  assert.ok(
+    wordCount >= 200,
+    `Voice prompt must retain core identity and safeguards (>= 200 words), got ${wordCount}`
+  );
+
+  // Structural checks
+  assert.ok(voicePrompt.includes('tier="voice"'), "Must declare tier=voice");
+  assert.ok(voicePrompt.includes("<voice_communication_style>"), "Must include voice communication style");
+  assert.ok(voicePrompt.includes("SPOKEN PROSE ONLY"), "Must mandate spoken prose");
+  assert.ok(voicePrompt.includes("NO VISUAL DELIMITERS"), "Must forbid visual delimiters");
+  assert.ok(voicePrompt.includes("CRISIS PROTOCOL:"), "Must retain crisis protocol");
+
+  // Must NOT include complex visual code block schemas
+  assert.ok(!voicePrompt.includes("```sara-ui:gantt"), "Must not include gantt schema in voice");
+  assert.ok(!voicePrompt.includes("```sara-ui:array"), "Must not include array schema in voice");
+  assert.ok(!voicePrompt.includes("```sara-ui:lifecycle"), "Must not include lifecycle schema in voice");
+  assert.ok(!voicePrompt.includes("```mermaid"), "Must not include mermaid schema in voice");
+});
+
+test("Sara Voice Latency Tier: Strips task plan metadata in composite instruction", () => {
+  const voiceResult = runAgenticWorkspaceTools(
+    makeRequest({
+      promptTier: "voice",
+    })
+  );
+
+  const composite = buildCompositeSystemInstruction({
+    enrichedSystemInstruction: voiceResult.enrichedSystemInstruction,
+    skillsInstructions: "",
+    progressiveSkillsPrompt: "",
+    promptTier: "voice",
+  });
+
+  // Must NOT include task planning or clarify blocks in voice mode
+  assert.ok(!composite.includes("<sara_response_task_plan>"), "Must omit task plan block in voice");
+  assert.ok(!composite.includes("<sara_plan>"), "Must omit sara_plan tag in voice");
+  assert.ok(!composite.includes("<sara_clarify>"), "Must omit sara_clarify tag in voice");
+});
+
+test("Sara Voice Latency Tier: ChatRequestSchema validates promptTier enum", () => {
+  const validVoice = ChatRequestSchema.safeParse(
+    makeRequest({
+      promptTier: "voice",
+    })
+  );
+  assert.ok(validVoice.success, "ChatRequestSchema must accept promptTier: voice");
+
+  const validFull = ChatRequestSchema.safeParse(
+    makeRequest({
+      promptTier: "full",
+    })
+  );
+  assert.ok(validFull.success, "ChatRequestSchema must accept promptTier: full");
+
+  const invalidTier = ChatRequestSchema.safeParse(
+    makeRequest({
+      promptTier: "invalid-tier" as any,
+    })
+  );
+  assert.ok(!invalidTier.success, "ChatRequestSchema must reject unknown prompt tiers");
 });
 
 // =========================================================================

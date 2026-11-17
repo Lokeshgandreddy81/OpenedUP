@@ -32,6 +32,7 @@ export interface ProcessChatOptions {
   userId?: string | null;
   orgId?: string | null;
   onProgress?: (event: ChatProgressEvent) => void;
+  promptTier?: "full" | "voice";
 }
 
 export const RESPONSE_TASK_PLAN_INSTRUCTION = `<sara_response_task_plan>
@@ -48,12 +49,14 @@ export function buildCompositeSystemInstruction(params: {
   enrichedSystemInstruction: string;
   skillsInstructions?: string;
   progressiveSkillsPrompt?: string;
+  promptTier?: "full" | "voice";
 }): string {
+  const isVoice = params.promptTier === "voice";
   return [
     params.enrichedSystemInstruction,
     params.skillsInstructions,
     params.progressiveSkillsPrompt,
-    RESPONSE_TASK_PLAN_INSTRUCTION,
+    isVoice ? null : RESPONSE_TASK_PLAN_INSTRUCTION,
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -127,7 +130,11 @@ export async function processChat(
   }
 
   // Run agentic workspace inspection tools (rules, chapters, attached files)
-  const toolTraces = options?.toolTraces ?? runAgenticWorkspaceTools(payload);
+  const promptTier =
+    options?.promptTier ||
+    payload.promptTier ||
+    ((payload.context as any)?.promptTier === "voice" ? "voice" : "full");
+  const toolTraces = options?.toolTraces ?? runAgenticWorkspaceTools(payload, { promptTier });
   const skills = executeSkills(payload);
   const { progressiveSkillsPrompt, conversationSkills } = await resolveChatSkillsContext(
     payload,
@@ -137,6 +144,7 @@ export async function processChat(
     enrichedSystemInstruction: toolTraces.enrichedSystemInstruction,
     skillsInstructions: skills.instructions,
     progressiveSkillsPrompt,
+    promptTier,
   });
 
   const meta = getModelMeta(model);
@@ -256,7 +264,11 @@ export async function processChatStream(
     throw new Error(getUnsupportedInputMessage(model, "image"));
   }
 
-  const toolTraces = options?.toolTraces ?? runAgenticWorkspaceTools(payload);
+  const promptTier =
+    options?.promptTier ||
+    payload.promptTier ||
+    ((payload.context as any)?.promptTier === "voice" ? "voice" : "full");
+  const toolTraces = options?.toolTraces ?? runAgenticWorkspaceTools(payload, { promptTier });
   const skills = executeSkills(payload);
   const { progressiveSkillsPrompt, conversationSkills } = await resolveChatSkillsContext(
     payload,
@@ -266,6 +278,7 @@ export async function processChatStream(
     enrichedSystemInstruction: toolTraces.enrichedSystemInstruction,
     skillsInstructions: skills.instructions,
     progressiveSkillsPrompt,
+    promptTier,
   });
 
   const meta = getModelMeta(model);

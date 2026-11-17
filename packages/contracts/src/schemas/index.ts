@@ -120,6 +120,7 @@ export const ChatRequestSchema = z.object({
   customModel: z.string().trim().min(1).max(200).optional(),
   customProvider: z.enum(PROVIDER_IDS).optional(),
   effort: z.enum(["Low", "Medium", "High", "Extra", "Max"]).optional(),
+  promptTier: z.enum(["full", "voice"]).optional(),
   skillIds: z
     .array(z.enum(["document-grounding", "workspace-context", "executive-directness"]))
     .max(3)
