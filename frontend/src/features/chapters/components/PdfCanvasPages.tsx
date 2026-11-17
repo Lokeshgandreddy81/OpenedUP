@@ -14,6 +14,8 @@ interface PdfCanvasPagesProps {
   pageNumberOffset?: number;
   /** Original 1-based PDF page to scroll into view. */
   scrollToPage?: number;
+  /** Keep the latest citation destination visibly marked in the document. */
+  highlightPage?: number;
   scrollRequestId?: number;
   aspectHint?: number | null;
   zoom?: number;
@@ -32,6 +34,7 @@ export const PdfCanvasPages: React.FC<PdfCanvasPagesProps> = ({
   toPage,
   pageNumberOffset = 0,
   scrollToPage,
+  highlightPage,
   scrollRequestId,
   aspectHint,
   zoom = 1,
@@ -128,6 +131,7 @@ export const PdfCanvasPages: React.FC<PdfCanvasPagesProps> = ({
             doc={doc}
             pageNumber={pageNumber}
             originalPageNumber={pageNumber + pageNumberOffset}
+            highlighted={pageNumber + pageNumberOffset === highlightPage}
             aspectHint={placeholderAspect}
             separated={index > 0}
             zoom={zoom}
@@ -147,6 +151,7 @@ interface PdfPageCanvasProps {
   doc: PDFDocumentProxy;
   pageNumber: number;
   originalPageNumber: number;
+  highlighted: boolean;
   aspectHint: number;
   separated: boolean;
   zoom: number;
@@ -156,6 +161,7 @@ const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
   doc,
   pageNumber,
   originalPageNumber,
+  highlighted,
   aspectHint,
   separated,
   zoom,
@@ -264,16 +270,16 @@ const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
     <div
       ref={wrapRef}
       data-original-page={originalPageNumber}
-      className={`group relative shrink-0 rounded-xl overflow-hidden bg-white border border-neutral-200/60 shadow-[0_2px_12px_rgba(0,0,0,0.03)]${separated ? " mt-6" : ""}`}
+      className={`group relative shrink-0 rounded-xl overflow-hidden bg-white transition-[box-shadow,border-color] duration-300 ${highlighted ? "border-blue-600 ring-4 ring-blue-500/70 shadow-[0_0_0_8px_rgba(59,130,246,0.16),0_8px_28px_rgba(37,99,235,0.18)]" : "border-neutral-200/60 shadow-[0_2px_12px_rgba(0,0,0,0.03)]"}${separated ? " mt-6" : ""}`}
       style={{ width: `${zoom * 100}%`, aspectRatio: String(aspect) }}
     >
       <canvas ref={canvasRef} className="block w-full h-full rounded-xl" />
       <div ref={textLayerRef} className="pdf-text-layer absolute inset-0 select-text" />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-full bg-neutral-900/65 backdrop-blur-xs text-white text-[10px] font-mono tabular-nums opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+        className={`pointer-events-none absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-full backdrop-blur-xs text-white text-[10px] font-mono tabular-nums transition-opacity duration-200 ${highlighted ? "bg-blue-700 opacity-100 shadow-sm" : "bg-neutral-900/65 opacity-0 group-hover:opacity-100"}`}
       >
-        p. {originalPageNumber}
+        {highlighted ? `Source · p. ${originalPageNumber}` : `p. ${originalPageNumber}`}
       </div>
     </div>
   );

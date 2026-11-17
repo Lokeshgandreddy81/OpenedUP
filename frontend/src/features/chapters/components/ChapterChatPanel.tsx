@@ -874,9 +874,9 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
                   type="button"
                   onClick={() => onOpenCitation(citation.pageNumber!)}
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-neutral-100 hover:bg-neutral-200 text-neutral-700 hover:text-neutral-900 text-[11px] font-medium transition-colors cursor-pointer border border-neutral-200/60"
-                  aria-label={`Go to page ${citation.pageNumber}`}
+                  aria-label={`Open the PDF to source page ${citation.pageNumber}`}
                 >
-                  <span className="tabular-nums">Source · p. {citation.pageNumber}</span>
+                  <span className="tabular-nums">Open PDF · p. {citation.pageNumber}</span>
                   <ArrowRight size={11} aria-hidden="true" />
                 </button>
               ) : (
