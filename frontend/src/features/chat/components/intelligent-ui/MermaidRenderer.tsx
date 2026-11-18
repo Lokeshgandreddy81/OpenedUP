@@ -577,7 +577,7 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
         </div>
       )}
       {!isPreviewActive && (
-        <div className="diagram-render-reveal w-full min-w-0">
+        <div className="diagram-render-reveal w-full min-w-0 flex justify-center">
           <div
             className="w-full min-w-0 overflow-x-auto overflow-y-hidden"
             dangerouslySetInnerHTML={{ __html: svgHtml }}

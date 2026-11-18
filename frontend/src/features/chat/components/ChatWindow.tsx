@@ -2334,14 +2334,12 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     isThinking &&
                     thinkingProgress?.mode === "tasks" &&
                     !clarificationRequest && (
-                      <div className="z-20 w-full shrink-0 px-5 pb-2 sm:px-8 lg:px-10">
-                        <div className="mx-auto w-full max-w-[48rem]">
-                          <ThinkingProgressIndicator
-                            progress={thinkingProgress}
-                            elapsedSeconds={thinkingElapsedSeconds}
-                            label="Sara is working"
-                          />
-                        </div>
+                      <div className="chat-composer-column z-20 pb-2">
+                        <ThinkingProgressIndicator
+                          progress={thinkingProgress}
+                          elapsedSeconds={thinkingElapsedSeconds}
+                          label="Working on tasks"
+                        />
                       </div>
                     )}
                   {artifactActionError && (
@@ -2390,9 +2388,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       onOpenProviders={handleOpenProvidersTab}
                       onOpenSkillsModal={() => setIsSkillsModalOpen(true)}
                     />
-                    <p className="text-center text-[11px] text-neutral-400 select-none pt-1.5 pb-0">
-                      Sara can make mistakes. Check important info.
-                    </p>
                   </div>
                 </div>
                 {diagramPreview && (

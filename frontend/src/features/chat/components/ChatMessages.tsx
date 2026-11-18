@@ -8,6 +8,7 @@ import {
   FileText,
   ImageIcon,
   KeyRound,
+  Loader2,
   Pencil,
   RotateCcw,
   Square,
@@ -513,10 +514,10 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                               label={responsePhaseLabel}
                             />
                           ) : (
-                            <div className="chat-thinking-status inline-flex items-center gap-2.5 py-1 text-[13px] font-medium leading-5 text-neutral-600">
+                            <div className="chat-thinking-status inline-flex items-center gap-2 py-1 text-[13px] font-medium leading-5 text-neutral-600">
                               <TosaraThinkingAnimation
-                                size={24}
-                                color="#171717"
+                                size={18}
+                                color="#475569"
                                 label={responsePhaseLabel}
                               />
                               <span>{responsePhaseLabel}</span>
@@ -539,7 +540,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                           <div
                             className={`${message.id === lastAssistantMessageId ? "chat-thinking-status" : ""} chat-thinking-complete inline-flex items-center gap-1.5 py-0.5 text-[12px] font-medium text-neutral-600 select-none leading-none`}
                           >
-                            <TosaraThinkingAnimation size="inline" fixedStage={8} color="#171717" />
+                            <TosaraThinkingAnimation size="inline" fixedStage={8} color="#64748b" />
                             <span className="leading-none">Thought for {thinkingDuration}</span>
                           </div>
                         )}
@@ -721,21 +722,23 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
         <button
           type="button"
           onClick={jumpToLatest}
-          className={`absolute bottom-5 left-1/2 z-20 inline-flex h-10 -translate-x-1/2 items-center justify-center rounded-full bg-neutral-900 text-white shadow-sm transition-all hover:bg-neutral-800 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 animate-in fade-in slide-in-from-bottom-2 duration-200 ${isGeneratingLatest ? "w-20" : "gap-2 px-4 text-[12px] font-medium"}`}
+          className={`chat-jump-to-latest group absolute bottom-4 left-1/2 z-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 ${isGeneratingLatest ? "is-generating" : ""}`}
           aria-label={isGeneratingLatest ? "Generating response. Jump to latest message" : "Jump to latest message"}
           title={isGeneratingLatest ? "Generating response · Jump to latest" : "Jump to latest message"}
         >
-          {isGeneratingLatest ? (
-            <span className="chat-latest-dots" aria-hidden="true">
-              <i />
-              <i />
-              <i />
+          <ArrowDown
+            size={16}
+            strokeWidth={2.2}
+            className={`transition-transform duration-200 ease-out group-hover:translate-y-0.5 ${
+              isGeneratingLatest ? "animate-bounce text-neutral-800" : "text-neutral-600 group-hover:text-neutral-950"
+            }`}
+            aria-hidden="true"
+          />
+          {isGeneratingLatest && (
+            <span className="absolute -top-0.5 -right-0.5 flex size-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-blue-400 opacity-75" />
+              <span className="relative inline-flex size-2 rounded-full bg-blue-500" />
             </span>
-          ) : (
-            <>
-              <ArrowDown size={17} strokeWidth={2.2} aria-hidden="true" />
-              <span>Latest</span>
-            </>
           )}
         </button>
       )}

@@ -1118,7 +1118,15 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   }}
                   aria-expanded={isModelDropdownOpen}
                   title={currentModelName}
-                  className={`flex items-center gap-1.5 rounded-full border border-neutral-200/60 px-2.5 py-1 text-[12px] font-medium text-neutral-700 transition-all duration-150 cursor-pointer hover:text-neutral-950 hover:border-neutral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 sm:gap-2 ${chapterContextLabel ? "max-w-[min(56vw,360px)]" : "max-w-[min(44vw,360px)]"} ${landingMode ? "bg-white hover:bg-neutral-50 shadow-2xs" : "bg-neutral-50/80 hover:bg-neutral-100 shadow-2xs"}`}
+                  className={`flex items-center gap-1.5 rounded-full border border-transparent px-2.5 py-1 text-[12px] font-medium text-neutral-700 transition-all duration-150 cursor-pointer hover:text-neutral-950 hover:bg-neutral-100/80 hover:border-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 sm:gap-2 ${
+                    chapterContextLabel
+                      ? "max-w-[min(56vw,360px)]"
+                      : "max-w-[min(44vw,360px)]"
+                  } ${
+                    isModelDropdownOpen
+                      ? "bg-neutral-100 text-neutral-950 shadow-none"
+                      : "bg-transparent shadow-none"
+                  }`}
                 >
                   <span className="truncate text-[12px]">{currentModelName}</span>
                   {supportsEffort && (
