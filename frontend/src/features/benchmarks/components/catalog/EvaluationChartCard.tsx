@@ -21,16 +21,35 @@ export const EvaluationChartCard: React.FC<EvaluationChartCardProps> = ({
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
   const ranked = useMemo(() => {
+    if (evaluation.results) {
+      const scored = evaluation.results
+        .map((result) => ({
+          ...result,
+          model: result.modelId
+            ? (models.find((candidate) => candidate.id === result.modelId) ?? null)
+            : null,
+        }))
+        .sort((a, b) => b.value - a.value);
+      return scored.slice(0, modelLimit > 0 ? modelLimit : scored.length);
+    }
+
     const scored = models.filter((model) => {
       const value = evaluation.metric(model);
       return value !== null && (value > 0 || evaluation.includeZeroValues === true);
     });
     return [...scored]
       .sort((a, b) => (evaluation.metric(b) ?? 0) - (evaluation.metric(a) ?? 0))
-      .slice(0, modelLimit > 0 ? modelLimit : scored.length);
+      .slice(0, modelLimit > 0 ? modelLimit : scored.length)
+      .map((model) => ({
+        id: model.id,
+        name: model.name,
+        creator: model.creator,
+        value: evaluation.metric(model) ?? 0,
+        model,
+      }));
   }, [models, evaluation, modelLimit]);
 
-  const maxValue = ranked.length > 0 ? (evaluation.metric(ranked[0]) ?? 1) : 1;
+  const maxValue = ranked.length > 0 ? ranked[0].value : 1;
   const scaleMax = evaluation.unit === "percent" ? 100 : maxValue * 1.12;
 
   const chartColumnMinWidth = evaluation.decimalPlaces !== undefined ? 48 : 40;
@@ -98,24 +117,14 @@ export const EvaluationChartCard: React.FC<EvaluationChartCardProps> = ({
             <div className="pointer-events-none absolute inset-x-0 top-[75%] border-b border-dashed border-neutral-200" />
             <div className="pointer-events-none absolute inset-x-0 bottom-0 border-b border-neutral-200" />
 
-            {ranked.map((model) => {
-              const value = evaluation.metric(model) ?? 0;
+            {ranked.map((item) => {
+              const { id, name, creator, model } = item;
+              const value = item.value;
               const formatted = formatEvaluationValue(evaluation, value);
               const heightPercent = barHeightPercent(value);
-              const isHovered = hoveredId === model.id;
-
-              return (
-                <button
-                  key={model.id}
-                  type="button"
-                  onClick={() => onSelectModel(model)}
-                  onMouseEnter={() => setHoveredId(model.id)}
-                  onMouseLeave={() => setHoveredId(null)}
-                  onFocus={() => setHoveredId(model.id)}
-                  onBlur={() => setHoveredId(null)}
-                  aria-label={`${model.name}: ${formatted}. Open model details.`}
-                  className="group relative z-10 flex h-full cursor-pointer flex-col items-center justify-end focus-visible:outline-none"
-                >
+              const isHovered = hoveredId === id;
+              const barContent = (
+                <>
                   {isHovered && (
                     <span
                       className="pointer-events-none absolute left-[29%] z-30 -translate-x-1/2"
@@ -126,9 +135,9 @@ export const EvaluationChartCard: React.FC<EvaluationChartCardProps> = ({
                           {formatted}
                         </span>
                         <span className="mt-1.5 flex items-center gap-1.5">
-                          <CreatorLogo creator={model.creator} size={12} />
+                          <CreatorLogo creator={creator} size={12} />
                           <span className="whitespace-nowrap text-[11px] font-medium leading-none text-white/90">
-                            {model.name}
+                            {name}
                           </span>
                         </span>
                       </span>
@@ -144,48 +153,82 @@ export const EvaluationChartCard: React.FC<EvaluationChartCardProps> = ({
                   </span>
 
                   <span
+                    aria-hidden="true"
                     className={`w-[58%] rounded-t-[2px] transition-all duration-150 ${
                       isHovered ? "brightness-110" : ""
                     }`}
                     style={{
                       height: `${heightPercent}%`,
-                      backgroundColor: getCreatorColor(model.creator),
+                      backgroundColor: getCreatorColor(creator),
                     }}
                   />
+                </>
+              );
+
+              return model ? (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => onSelectModel(model)}
+                  onMouseEnter={() => setHoveredId(id)}
+                  onMouseLeave={() => setHoveredId(null)}
+                  onFocus={() => setHoveredId(id)}
+                  onBlur={() => setHoveredId(null)}
+                  aria-label={`${name}: ${formatted}. Open model details.`}
+                  className="group relative z-10 flex h-full cursor-pointer flex-col items-center justify-end focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500 focus-visible:ring-offset-2"
+                >
+                  {barContent}
                 </button>
+              ) : (
+                <div
+                  key={id}
+                  role="img"
+                  tabIndex={0}
+                  onMouseEnter={() => setHoveredId(id)}
+                  onMouseLeave={() => setHoveredId(null)}
+                  onFocus={() => setHoveredId(id)}
+                  onBlur={() => setHoveredId(null)}
+                  aria-label={`${name}, ${creator}, ${formatted}`}
+                  className="relative z-10 flex h-full flex-col items-center justify-end focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500 focus-visible:ring-offset-2"
+                >
+                  {barContent}
+                </div>
               );
             })}
           </div>
 
           {/* Creator logos */}
           <div className="grid justify-items-center pt-2" style={gridStyle}>
-            {ranked.map((model) => (
-              <button
-                key={`logo-${model.id}`}
-                type="button"
-                onClick={() => onSelectModel(model)}
-                title={model.creatorDisplayName}
-                aria-label={`Open ${model.name}`}
-                className="flex cursor-pointer items-center justify-center transition-transform hover:scale-110 focus-visible:outline-none"
-              >
-                <CreatorLogo creator={model.creator} size={14} />
-              </button>
-            ))}
+            {ranked.map((item) => {
+              const model = item.model;
+              return model ? (
+                <button
+                  key={`logo-${item.id}`}
+                  type="button"
+                  onClick={() => onSelectModel(model)}
+                  title={model.creatorDisplayName}
+                  aria-label={`Open ${item.name}`}
+                  className="flex cursor-pointer items-center justify-center transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500"
+                >
+                  <CreatorLogo creator={item.creator} size={14} />
+                </button>
+              ) : (
+                <span key={`logo-${item.id}`} aria-hidden="true" className="flex justify-center">
+                  <CreatorLogo creator={item.creator} size={14} />
+                </span>
+              );
+            })}
           </div>
 
           {/* Angled model labels */}
           <div className="relative z-20 grid pt-2" style={gridStyle}>
-            {ranked.map((model) => (
-              <div
-                key={`label-${model.id}`}
-                className="relative h-[108px] cursor-pointer"
-                onClick={() => onSelectModel(model)}
-              >
+            {ranked.map((item) => (
+              <div key={`label-${item.id}`} className="relative h-[108px]">
                 <span
-                  title={model.name}
+                  title={item.name}
                   className="absolute right-full top-0 block w-[106px] origin-top-right -rotate-[58deg] text-right text-[10px] font-medium leading-tight text-neutral-600 transition-colors [text-wrap:balance] hover:text-neutral-900"
                 >
-                  {model.name}
+                  {item.name}
                 </span>
               </div>
             ))}

@@ -10,6 +10,11 @@
  */
 
 import { AIModelBenchmark, CreatorId } from "../types";
+import {
+  AA_3D_V1_RESULTS,
+  AA_ROBOTICS_V0_1_RESULTS,
+  CRITPT_V2_HARD_RESULTS,
+} from "./benchmarkEvaluations";
 
 export const CREATOR_METADATA: Record<
   string,
@@ -438,8 +443,8 @@ function createGpt62Model(family: Gpt62Family, effort: Gpt62Effort): AIModelBenc
     quality: {
       intelligenceIndex,
       critPtV2HardSubset: null,
-      aa3dElo: effort === "max" ? (family === "astra" ? 1318 : 1259) : null,
-      aaRobotics01: effort === "max" ? (family === "astra" ? 79 : 78) : null,
+      aa3dElo: null,
+      aaRobotics01: null,
       mmluPro: null,
       gpqaDiamond: null,
       sweBenchVerified: null,
@@ -482,7 +487,7 @@ function createGpt62Model(family: Gpt62Family, effort: Gpt62Effort): AIModelBenc
   };
 }
 
-export const BENCHMARK_MODELS: AIModelBenchmark[] = [
+const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
   {
     id: "claude-fable-5-2-max-with-fallback",
     name: "Claude Fable 5.2 (max with fallback)",
@@ -3030,7 +3035,8 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       cacheHitPricePer1M: 0.4,
       costPerTaskUsd: null,
     },
-    summary: "Astra for Law 6.2 is a legal-focused OpenAI release. Artificial Analysis reports a 20.8 Harvey LAB-AA score, but has not published an Intelligence Index, latency, throughput, or task cost.",
+    summary:
+      "Astra for Law 6.2 is a legal-focused OpenAI release. Artificial Analysis reports a 20.8 Harvey LAB-AA score, but has not published an Intelligence Index, latency, throughput, or task cost.",
     tags: ["legal", "reasoning", "frontier"],
     officialUrl: "https://artificialanalysis.ai/models/astra-for-law-6-2",
   },
@@ -3085,7 +3091,8 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       cacheHitPricePer1M: 0,
       costPerTaskUsd: null,
     },
-    summary: "JoyAI-VL-Preview scores 28 on the Artificial Analysis Intelligence Index. Its benchmark page does not report performance or task cost.",
+    summary:
+      "JoyAI-VL-Preview scores 28 on the Artificial Analysis Intelligence Index. Its benchmark page does not report performance or task cost.",
     tags: ["multimodal", "vision", "video"],
     officialUrl: "https://artificialanalysis.ai/models/joyvl2_v27",
   },
@@ -16657,6 +16664,43 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
     officialUrl: "https://artificialanalysis.ai",
   },
 ];
+
+const evaluationValuesByModelId = new Map<string, Partial<AIModelBenchmark["quality"]>>();
+
+for (const result of CRITPT_V2_HARD_RESULTS) {
+  if (result.modelId) {
+    evaluationValuesByModelId.set(result.modelId, {
+      ...evaluationValuesByModelId.get(result.modelId),
+      critPtV2HardSubset: result.value,
+    });
+  }
+}
+
+for (const result of AA_3D_V1_RESULTS) {
+  if (result.modelId) {
+    evaluationValuesByModelId.set(result.modelId, {
+      ...evaluationValuesByModelId.get(result.modelId),
+      aa3dElo: result.value,
+    });
+  }
+}
+
+for (const result of AA_ROBOTICS_V0_1_RESULTS) {
+  if (result.modelId) {
+    evaluationValuesByModelId.set(result.modelId, {
+      ...evaluationValuesByModelId.get(result.modelId),
+      aaRobotics01: result.value,
+    });
+  }
+}
+
+export const BENCHMARK_MODELS: AIModelBenchmark[] = CATALOG_BENCHMARK_MODELS.map((model) => ({
+  ...model,
+  quality: {
+    ...model.quality,
+    ...evaluationValuesByModelId.get(model.id),
+  },
+}));
 
 /**
  * Utility helper functions for accessing model benchmark data
