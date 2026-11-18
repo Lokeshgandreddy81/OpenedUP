@@ -221,6 +221,16 @@ export const RoadmapExplorer: React.FC<RoadmapExplorerProps> = ({ onBack, isEmbe
                   onSelectRoadmap={handleSelectRelatedRoadmap}
                 />
               </Suspense>
+              {(selectedRoadmap.id === "blockchain" || selectedRoadmap.id === "data-engineer") && (
+                <button
+                  type="button"
+                  aria-label={returnToPlan ? "Back to learning plan" : "Back to roadmaps"}
+                  onClick={handleRoadmapBack}
+                  className="fixed left-5 top-5 z-[80] inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition-colors hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                >
+                  <ArrowLeft size={16} strokeWidth={1.75} />
+                </button>
+              )}
             </div>
           );
         }

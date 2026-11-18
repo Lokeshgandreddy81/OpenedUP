@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import {
   BLOCKCHAIN_CONTINUE_LEARNING,
@@ -14,7 +14,6 @@ import {
 } from "./blockchainRoadmapData";
 
 export interface BlockchainRoadmapPageProps {
-  onBack?: () => void;
   onSelectRoadmap?: (roadmapId: string) => void;
 }
 
@@ -151,7 +150,10 @@ const StageRow: React.FC<{
   onSelectRoadmap: (roadmapId: string) => void;
 }> = ({ stage, onSelectRoadmap }) => (
   <div className="roadmap-stage-row relative grid gap-5 md:grid-cols-[minmax(0,1fr)_230px_minmax(0,1fr)] md:items-center">
-    <span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-0 bottom-0 z-0 w-px -translate-x-1/2 bg-slate-300 md:hidden" />
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute left-1/2 top-0 bottom-0 z-0 w-px -translate-x-1/2 bg-slate-300 md:hidden"
+    />
     <div className="order-2 md:order-1">
       <BranchColumn groups={stage.left} side="left" onSelectRoadmap={onSelectRoadmap} />
     </div>
@@ -239,20 +241,9 @@ const MarkerStack: React.FC<{
 );
 
 export const BlockchainRoadmapPage: React.FC<BlockchainRoadmapPageProps> = ({
-  onBack,
   onSelectRoadmap,
 }) => {
   const navigate = useNavigate();
-
-  const handleBack = () => {
-    if (onBack) {
-      onBack();
-    } else if (window.history.length > 1) {
-      navigate(-1);
-    } else {
-      navigate("/roadmap");
-    }
-  };
 
   const handleSelectRoadmap = (roadmapId: string) => {
     if (onSelectRoadmap) {
@@ -264,15 +255,7 @@ export const BlockchainRoadmapPage: React.FC<BlockchainRoadmapPageProps> = ({
 
   return (
     <div className="fixed inset-0 z-[60] flex flex-col overflow-y-auto overscroll-contain bg-[#FFFFFF] font-sans text-[#0F172A] animate-in fade-in duration-150">
-      <div className="sticky top-0 z-50 flex items-center justify-between  bg-white/95 px-6 py-3 backdrop-blur-xs">
-        <button
-          type="button"
-          aria-label="Back to roadmaps"
-          onClick={handleBack}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:text-slate-950 transition-colors cursor-pointer"
-        >
-          <ArrowLeft size={16} strokeWidth={2} />
-        </button>
+      <div className="sticky top-0 z-50 flex items-center justify-end bg-white/95 px-6 py-3 backdrop-blur-xs">
         <span className="font-mono text-[12px] font-medium uppercase tracking-wider text-slate-400">
           Role
         </span>
@@ -285,7 +268,6 @@ export const BlockchainRoadmapPage: React.FC<BlockchainRoadmapPageProps> = ({
           </h1>
           <MarkerStack horizontal className="w-full" />
         </div>
-
 
         <section className="mt-10 border-t border-slate-200 pt-6">
           <h2 className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
