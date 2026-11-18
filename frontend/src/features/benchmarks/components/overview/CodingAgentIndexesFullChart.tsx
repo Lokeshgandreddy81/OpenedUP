@@ -3,9 +3,14 @@ import { Info, Plus } from "lucide-react";
 import {
   ALL_CODING_AGENT_MODELS,
   DEFAULT_CODING_AGENT_MODEL_IDS,
+  resolveCodingAgentToModelIds,
   type CodingAgentModelItem,
 } from "../data/codingAgentBenchmarks";
-import { ColorByControl, ModelsFilterControl } from "../ui/ChartCardControls";
+import {
+  BENCHMARK_CATALOG_FILTER_ITEMS,
+  ColorByControl,
+  ModelsFilterControl,
+} from "../ui/ChartCardControls";
 import { SaraLogoMark } from "../ui/SaraLogoMark";
 
 export interface CodingAgentIndexesFullChartProps {
@@ -73,6 +78,9 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
   const [selectedModelIds, setSelectedModelIds] = useState<string[]>(() => [
     ...DEFAULT_CODING_AGENT_MODEL_IDS,
   ]);
+  const [selectedCatalogIds, setSelectedCatalogIds] = useState<string[]>(() =>
+    BENCHMARK_CATALOG_FILTER_ITEMS.map((model) => model.id)
+  );
   const [hoveredModel, setHoveredModel] = useState<CodingAgentModelItem | null>(null);
   const [tooltipPos, setTooltipPos] = useState<{ x: number; y: number } | null>(null);
   const [isMetricInfoOpen, setIsMetricInfoOpen] = useState(false);
@@ -148,7 +156,12 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
 
   // Active models (15 default, or user filtered)
   const activeModels = useMemo(() => {
-    const selected = ALL_CODING_AGENT_MODELS.filter((m) => selectedModelIds.includes(m.id));
+    const selected = ALL_CODING_AGENT_MODELS.filter(
+      (model) =>
+        selectedModelIds.includes(model.id) &&
+        (selectedCatalogIds.length === BENCHMARK_CATALOG_FILTER_ITEMS.length ||
+          resolveCodingAgentToModelIds(model.id).some((id) => selectedCatalogIds.includes(id)))
+    );
 
     switch (metricTab) {
       case "index":
@@ -176,7 +189,29 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
           .filter((m) => m.sweAtlasRate !== undefined)
           .sort((a, b) => (b.sweAtlasRate ?? 0) - (a.sweAtlasRate ?? 0));
     }
-  }, [metricTab, selectedModelIds]);
+  }, [metricTab, selectedModelIds, selectedCatalogIds]);
+
+  const catalogOptions = useMemo(() => {
+    const availableModelIds = new Set(
+      ALL_CODING_AGENT_MODELS.flatMap((model) => {
+        const hasMetric =
+          metricTab === "cost"
+            ? model.costUsd !== null
+            : metricTab === "scoreByBenchmark" || metricTab === "deepSwe"
+              ? model.deepSweRate !== undefined
+              : metricTab === "terminalBench"
+                ? model.terminalBenchRate !== undefined
+                : metricTab === "sweAtlas"
+                  ? model.sweAtlasRate !== undefined
+                  : true;
+        return hasMetric ? resolveCodingAgentToModelIds(model.id) : [];
+      })
+    );
+    return BENCHMARK_CATALOG_FILTER_ITEMS.map((item) => ({
+      ...item,
+      badge: availableModelIds.has(item.id) ? "Has data" : "No data",
+    }));
+  }, [metricTab]);
 
   const maxMetricValue = useMemo(() => {
     switch (metricTab) {
@@ -213,6 +248,12 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
       defaultIds={DEFAULT_CODING_AGENT_MODEL_IDS}
       swatchColorFor={(model) => (colorBy === "model" ? model.modelColor : model.agentColor)}
       shownCount={activeModels.length}
+      selectedCatalogIds={selectedCatalogIds}
+      onChangeCatalogSelection={setSelectedCatalogIds}
+      catalogOptions={catalogOptions}
+      catalogShownCount={
+        new Set(activeModels.flatMap((model) => resolveCodingAgentToModelIds(model.id))).size
+      }
     />
   );
 
