@@ -2,7 +2,13 @@ import React, { useMemo, useState } from "react";
 import type { AIModelBenchmark } from "../types";
 import { CreatorLogo } from "../ui/CreatorLogo";
 import { getCreatorColor } from "../ui/creatorBranding";
-import { formatEvaluationValue, type BenchmarkEvaluation } from "../data/benchmarkEvaluations";
+import {
+  formatEvaluationValue,
+  type BenchmarkEvaluation,
+  type EvaluationResult,
+} from "../data/benchmarkEvaluations";
+import { BENCHMARK_MODELS } from "../data/benchmarkModels";
+import { BenchmarkModelsFilterDropdown } from "../ui/BenchmarkModelsFilterDropdown";
 
 export interface EvaluationChartCardProps {
   evaluation: BenchmarkEvaluation;
@@ -19,18 +25,20 @@ export const EvaluationChartCard: React.FC<EvaluationChartCardProps> = ({
   onSelectModel,
 }) => {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [selectedModelIds, setSelectedModelIds] = useState<string[] | null>(null);
 
-  const ranked = useMemo(() => {
+  const scoredRows = useMemo<
+    (EvaluationResult & { modelId: string; model: AIModelBenchmark | null })[]
+  >(() => {
     if (evaluation.results) {
-      const scored = evaluation.results
-        .map((result) => ({
-          ...result,
-          model: result.modelId
+      return evaluation.results
+        .map((result) => {
+          const model = result.modelId
             ? (models.find((candidate) => candidate.id === result.modelId) ?? null)
-            : null,
-        }))
+            : (models.find((candidate) => candidate.name === result.name) ?? null);
+          return { ...result, modelId: result.modelId ?? model?.id ?? result.id, model };
+        })
         .sort((a, b) => b.value - a.value);
-      return scored.slice(0, modelLimit > 0 ? modelLimit : scored.length);
     }
 
     const scored = models.filter((model) => {
@@ -39,17 +47,50 @@ export const EvaluationChartCard: React.FC<EvaluationChartCardProps> = ({
     });
     return [...scored]
       .sort((a, b) => (evaluation.metric(b) ?? 0) - (evaluation.metric(a) ?? 0))
-      .slice(0, modelLimit > 0 ? modelLimit : scored.length)
       .map((model) => ({
         id: model.id,
+        modelId: model.id,
         name: model.name,
         creator: model.creator,
         value: evaluation.metric(model) ?? 0,
         model,
       }));
-  }, [models, evaluation, modelLimit]);
+  }, [models, evaluation]);
 
-  const maxValue = ranked.length > 0 ? ranked[0].value : 1;
+  const defaultIds = useMemo(
+    () =>
+      scoredRows
+        .slice(0, modelLimit > 0 ? modelLimit : scoredRows.length)
+        .map((row) => row.modelId),
+    [modelLimit, scoredRows]
+  );
+  const activeIds = selectedModelIds ?? defaultIds;
+  const ranked = useMemo(
+    () => scoredRows.filter((row) => activeIds.includes(row.modelId)),
+    [activeIds, scoredRows]
+  );
+  const filterItems = useMemo(() => {
+    const rowsByModelId = new Set(scoredRows.map((row) => row.modelId));
+    const catalogItems = BENCHMARK_MODELS.map((model) => ({
+      id: model.id,
+      name: model.name,
+      creator: model.creatorDisplayName,
+      color: getCreatorColor(model.creator),
+      badge: rowsByModelId.has(model.id) ? "Data" : "No data",
+    }));
+    const sourceOnlyItems = scoredRows
+      .filter((row) => !BENCHMARK_MODELS.some((model) => model.id === row.modelId))
+      .map((row) => ({
+        id: row.modelId,
+        name: row.name,
+        creator: row.creator,
+        color: getCreatorColor(row.creator),
+        badge: "Data",
+      }));
+    return [...catalogItems, ...sourceOnlyItems];
+  }, [scoredRows]);
+
+  const maxValue = ranked.length > 0 ? Math.max(...ranked.map((row) => row.value)) : 1;
   const scaleMax = evaluation.unit === "percent" ? 100 : maxValue * 1.12;
 
   const chartColumnMinWidth = evaluation.decimalPlaces !== undefined ? 48 : 40;
@@ -61,26 +102,53 @@ export const EvaluationChartCard: React.FC<EvaluationChartCardProps> = ({
 
   return (
     <figure className="flex min-w-0 flex-col">
-      <figcaption className="flex items-center gap-1.5">
-        <a
-          href={evaluation.sourceUrl ?? "https://artificialanalysis.ai/evaluations"}
-          target="_blank"
-          rel="noreferrer"
-          className="group/eval inline-flex items-center gap-1"
-        >
-          <h4 className="text-[15px] font-semibold tracking-tight text-neutral-900 transition-colors group-hover/eval:text-neutral-600">
-            {evaluation.name}
-          </h4>
-        </a>
-        {evaluation.badge && (
-          <span className="ml-1 rounded-full bg-[#7C5CFF] px-2 py-[3px] text-[10px] font-semibold leading-none text-white">
-            {evaluation.badge}
-          </span>
-        )}
-      </figcaption>
-      <p className="mt-0.5 text-xs text-neutral-500">{evaluation.subtitle}</p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <figcaption className="flex flex-wrap items-center gap-1.5">
+            <a
+              href={evaluation.sourceUrl ?? "https://artificialanalysis.ai/evaluations"}
+              target="_blank"
+              rel="noreferrer"
+              className="group/eval inline-flex items-center gap-1"
+            >
+              <h4 className="text-[15px] font-semibold tracking-tight text-neutral-900 transition-colors group-hover/eval:text-neutral-600">
+                {evaluation.name}
+              </h4>
+            </a>
+            {evaluation.badge && (
+              <span className="ml-1 rounded-full bg-[#7C5CFF] px-2 py-[3px] text-[10px] font-semibold leading-none text-white">
+                {evaluation.badge}
+              </span>
+            )}
+          </figcaption>
+          <p className="mt-0.5 text-xs text-neutral-500">{evaluation.subtitle}</p>
+        </div>
+        <BenchmarkModelsFilterDropdown
+          items={filterItems}
+          selectedIds={activeIds}
+          onChangeSelection={setSelectedModelIds}
+          totalCount={filterItems.length}
+          shownCount={ranked.length}
+          unitLabel="models"
+          defaultIds={defaultIds}
+        />
+      </div>
 
-      <div className="mt-4 overflow-x-auto no-scrollbar pb-1">
+      {ranked.length === 0 && (
+        <p
+          role="status"
+          aria-live="polite"
+          className="mt-5 rounded-xl bg-neutral-50 px-4 py-6 text-center text-xs text-neutral-500"
+        >
+          {activeIds.length === 0
+            ? "No models selected. Choose models to show published results."
+            : "No published results for the selected models in this evaluation."}
+        </p>
+      )}
+
+      <div
+        className={`mt-4 overflow-x-auto no-scrollbar pb-1 ${ranked.length === 0 ? "hidden" : ""}`}
+      >
         <div
           className="relative flex flex-col pt-14 pl-14"
           style={{ minWidth: `${56 + ranked.length * chartColumnMinWidth}px` }}

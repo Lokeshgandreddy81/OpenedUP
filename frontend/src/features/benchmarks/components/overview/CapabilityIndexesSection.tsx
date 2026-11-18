@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { CreatorLogo } from "../ui/CreatorLogo";
-import { CAPABILITY_INDEXES, CapabilityIndexModel } from "../data/capabilityIndexes";
+import { CAPABILITY_INDEXES } from "../data/capabilityIndexes";
 import { BENCHMARK_MODELS, CREATOR_METADATA } from "../data/benchmarkModels";
 import {
   BenchmarkModelsFilterDropdown,
@@ -11,82 +11,42 @@ import { SaraLogoMark } from "../ui/SaraLogoMark";
 
 const CHART_HEIGHT = 330;
 
-const pickScore = (fallback: number, ...scores: (number | null | undefined)[]): number => {
-  for (const s of scores) {
-    if (typeof s === "number") return s;
-  }
-  return fallback;
-};
+interface CatalogCapabilityModel {
+  id: string;
+  name: string;
+  creator: string;
+  color: string;
+  value: number | null;
+}
 
-const eloToPercent = (elo: number | null): number | null =>
-  elo == null ? null : Math.max(0, Math.min(100, (elo - 500) / 20));
+type MeasuredCatalogCapabilityModel = Omit<CatalogCapabilityModel, "value"> & { value: number };
 
 export const CapabilityIndexesSection: React.FC = () => {
   const [activeId, setActiveId] = useState(CAPABILITY_INDEXES[0].id);
   const [selectedModelMap, setSelectedModelMap] = useState<Record<string, string[]>>({});
 
   const index = CAPABILITY_INDEXES.find((i) => i.id === activeId) ?? CAPABILITY_INDEXES[0];
-  const defaultIds = useMemo(() => index.models.map((m) => m.name), [index]);
+  const fullDomainModels = useMemo<CatalogCapabilityModel[]>(() => {
+    const measuredByName = new Map(
+      index.models.map((model) => [
+        model.name.replace(/\s+/g, " ").trim().toLowerCase(),
+        model.value,
+      ])
+    );
 
-  const fullDomainModels = useMemo<CapabilityIndexModel[]>(() => {
-    const curatedMap = new Map<string, CapabilityIndexModel>();
-    index.models.forEach((m) => {
-      curatedMap.set(m.name.toLowerCase().trim(), m);
-    });
+    return BENCHMARK_MODELS.map((model) => ({
+      id: model.id,
+      name: model.name,
+      creator: model.creator,
+      color: CREATOR_METADATA[model.creator]?.accentColor || "#64748B",
+      value: measuredByName.get(model.name.replace(/\s+/g, " ").trim().toLowerCase()) ?? null,
+    }));
+  }, [index]);
 
-    const list: CapabilityIndexModel[] = [...index.models];
-
-    for (const bm of BENCHMARK_MODELS) {
-      const norm = bm.name.toLowerCase().trim();
-      if (!curatedMap.has(norm)) {
-        const q = bm.quality;
-        const fallbackScore = q?.intelligenceIndex ?? 50;
-        let score = fallbackScore;
-        if (q) {
-          switch (activeId) {
-            case "financeAndAccounting":
-              score = pickScore(
-                fallbackScore,
-                q.analystAgentAa,
-                eloToPercent(q.gdpvalAa),
-                eloToPercent(q.briefcaseV11)
-              );
-              break;
-            case "strategyAndOps":
-              score = pickScore(fallbackScore, q.automationBenchAa, eloToPercent(q.gdpvalAa));
-              break;
-            case "legal":
-              score = pickScore(fallbackScore, eloToPercent(q.briefcaseV11), q.omniscienceAccuracy);
-              break;
-            case "healthcareAndMedical":
-              score = pickScore(fallbackScore, q.gpqaDiamond);
-              break;
-            case "engineering":
-              score = pickScore(
-                fallbackScore,
-                q.sweBenchVerified,
-                q.frontierCode20,
-                q.terminalBench40
-              );
-              break;
-            case "economics":
-              score = pickScore(fallbackScore, eloToPercent(q.gdpvalAa), q.analystAgentAa);
-              break;
-            default:
-              score = fallbackScore;
-              break;
-          }
-        }
-        list.push({
-          name: bm.name,
-          creator: bm.creator,
-          color: CREATOR_METADATA[bm.creator]?.accentColor || "#64748B",
-          value: Math.round(score),
-        });
-      }
-    }
-    return list;
-  }, [index, activeId]);
+  const defaultIds = useMemo(
+    () => fullDomainModels.filter((model) => model.value !== null).map((model) => model.id),
+    [fullDomainModels]
+  );
 
   const selectedIds = selectedModelMap[activeId] ?? defaultIds;
 
@@ -95,18 +55,22 @@ export const CapabilityIndexesSection: React.FC = () => {
   };
 
   const activeModels = useMemo(
-    () => fullDomainModels.filter((m) => selectedIds.includes(m.name)),
+    () =>
+      fullDomainModels.flatMap((model): MeasuredCatalogCapabilityModel[] => {
+        if (!selectedIds.includes(model.id) || model.value === null) return [];
+        return [{ ...model, value: model.value }];
+      }),
     [fullDomainModels, selectedIds]
   );
 
   const filterItems: BenchmarkFilterModelItem[] = useMemo(
     () =>
       fullDomainModels.map((m) => ({
-        id: m.name,
+        id: m.id,
         name: m.name,
         creator: m.creator,
         color: m.color,
-        badge: `${m.value}`,
+        badge: m.value === null ? "No data" : "Has data",
       })),
     [fullDomainModels]
   );
@@ -174,6 +138,7 @@ export const CapabilityIndexesSection: React.FC = () => {
               selectedIds={selectedIds}
               onChangeSelection={handleSelectIds}
               totalCount={filterItems.length}
+              shownCount={activeModels.length}
               defaultIds={defaultIds}
               showProviderAction={true}
             />
@@ -182,8 +147,14 @@ export const CapabilityIndexesSection: React.FC = () => {
           {/* Bar Chart */}
           <div className="relative mt-8 overflow-x-auto no-scrollbar">
             {activeModels.length === 0 ? (
-              <div className="py-20 text-center text-sm text-neutral-400">
-                No models selected. Use the filter dropdown above to select models.
+              <div
+                role="status"
+                aria-live="polite"
+                className="py-20 text-center text-sm text-neutral-500"
+              >
+                {selectedIds.length === 0
+                  ? "No models selected. Use the filter dropdown above to select models."
+                  : `No published ${index.tabLabel.toLowerCase()} measurements are available for the selected models.`}
               </div>
             ) : (
               <div

@@ -228,7 +228,12 @@ test("Muse Wonder Full does not report unpublished token pricing as free", () =>
 test("Artificial Analysis evaluation snapshots preserve full published leaderboard coverage", () => {
   assert.equal(CRITPT_V2_HARD_RESULTS.length, 29);
   assert.equal(AA_3D_V1_RESULTS.length, 27);
-  assert.equal(AA_ROBOTICS_V0_1_RESULTS.length, 5);
+  assert.equal(AA_ROBOTICS_V0_1_RESULTS.length, 8);
+
+  const critPtScores = new Map(CRITPT_V2_HARD_RESULTS.map(({ id, value }) => [id, value]));
+  assert.equal(critPtScores.get("claude-fable-5-2"), 86.3);
+  assert.equal(critPtScores.get("gpt-6-astra-medium"), 84.0);
+  assert.equal(critPtScores.get("gpt-6-2-astra"), 83.7);
 
   const catalogById = new Map(BENCHMARK_MODELS.map((model) => [model.id, model]));
   const catalogMetricKeys = [
@@ -249,8 +254,13 @@ test("Artificial Analysis evaluation snapshots preserve full published leaderboa
     }
   }
 
-  assert.ok(
-    AA_ROBOTICS_V0_1_RESULTS.every((result) => !result.name.startsWith("GPT-6.2")),
-    "AA-Robotics v0.1 must contain only models listed by the source"
+  assert.deepEqual(
+    AA_ROBOTICS_V0_1_RESULTS.slice(0, 3).map(({ name, value }) => [name, value]),
+    [
+      ["GPT-6.2 Astra", 79],
+      ["GPT-6.2 Sol", 78],
+      ["Claude Fable 5.2", 75],
+    ],
+    "AA-Robotics v0.1 must include the current source-published model results"
   );
 });
