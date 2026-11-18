@@ -1,5 +1,11 @@
 @import "tailwindcss";
 
+[data-roadmap-detail-open="true"] button[aria-label^="Back"] {
+  position: relative;
+  left: 4.5rem;
+  z-index: 80;
+}
+
 @keyframes feature-rise {
   from {
     opacity: 0;
