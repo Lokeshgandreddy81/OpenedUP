@@ -7,7 +7,7 @@ import {
 } from "../ui/BenchmarkModelsFilterDropdown";
 import { SaraLogoMark } from "../ui/SaraLogoMark";
 
-// ─── Catalog-backed task metrics ─────────────────────────────────────────────
+// ─── Catalog-backed metrics ──────────────────────────────────────────────────
 
 type CatalogMetricKey = "tokens" | "cost" | "context" | "taskTime" | "responseTime";
 
@@ -26,7 +26,9 @@ const metricValue = (
           ? model.performance.timePerTaskMinutes
           : key === "responseTime"
             ? model.performance.endToEnd500TokensSec
-            : null;
+            : key === "tokens"
+              ? model.intelligenceIndexTokenTotals?.outputTokens
+              : null;
   return typeof value === "number" &&
     Number.isFinite(value) &&
     (key === "cost" ? value >= 0 : value > 0)
@@ -40,6 +42,11 @@ const formatMetricValue = (key: CatalogMetricKey, value: number): string => {
     return `${new Intl.NumberFormat("en", { maximumFractionDigits: 1 }).format(value / 1_000_000)}M tokens`;
   if (key === "taskTime") return `${value.toFixed(1)} min`;
   if (key === "responseTime") return `${value.toFixed(1)} sec`;
+  if (key === "tokens")
+    return `${new Intl.NumberFormat("en", {
+      notation: "compact",
+      maximumFractionDigits: 2,
+    }).format(value)} tokens`;
   return "No data";
 };
 
@@ -75,6 +82,7 @@ const CatalogMetricSection: React.FC<CatalogMetricSectionProps> = ({
               color: CREATOR_METADATA[model.creator]?.accentColor || "#171717",
               value,
               label: formatMetricValue(metricKey, value),
+              inputTokens: model.intelligenceIndexTokenTotals?.inputTokens,
             },
           ];
     });
@@ -134,6 +142,20 @@ const CatalogMetricSection: React.FC<CatalogMetricSectionProps> = ({
         {modelsWithData.length} of {BENCHMARK_MODELS.length} catalog models have data ·{" "}
         {selectedData.length} selected results
       </p>
+      {metricKey === "tokens" && (
+        <p className="-mt-3 text-xs text-neutral-500">
+          Cumulative Intelligence Index totals from published{" "}
+          <a
+            href="https://artificialanalysis.ai/models"
+            target="_blank"
+            rel="noreferrer"
+            className="underline underline-offset-2 hover:text-neutral-800"
+          >
+            Artificial Analysis model profiles
+          </a>
+          . Cached-input totals are not published here.
+        </p>
+      )}
 
       {selectedData.length === 0 ? (
         <div
@@ -171,6 +193,11 @@ const CatalogMetricSection: React.FC<CatalogMetricSectionProps> = ({
                 <p className="mt-2 text-center font-mono text-sm tabular-nums text-neutral-900">
                   {item.label}
                 </p>
+                {metricKey === "tokens" && item.inputTokens != null && (
+                  <p className="mt-1 text-center text-[11px] tabular-nums text-neutral-500">
+                    Input {formatMetricValue("tokens", item.inputTokens)}
+                  </p>
+                )}
                 <p className="mt-1 min-h-10 break-words text-center text-xs font-medium text-neutral-700">
                   {item.name}
                 </p>
@@ -227,8 +254,13 @@ const CatalogMetricSection: React.FC<CatalogMetricSectionProps> = ({
                       Provider
                     </th>
                     <th scope="col" className="py-2 text-right">
-                      {title}
+                      {metricKey === "tokens" ? "Output tokens" : title}
                     </th>
+                    {metricKey === "tokens" && (
+                      <th scope="col" className="py-2 pl-3 text-right">
+                        Input tokens
+                      </th>
+                    )}
                   </tr>
                 </thead>
                 <tbody>
@@ -241,6 +273,13 @@ const CatalogMetricSection: React.FC<CatalogMetricSectionProps> = ({
                         {CREATOR_METADATA[item.creator]?.name ?? item.creator}
                       </td>
                       <td className="py-2 text-right font-mono text-neutral-900">{item.label}</td>
+                      {metricKey === "tokens" && (
+                        <td className="py-2 pl-3 text-right font-mono text-neutral-900">
+                          {item.inputTokens == null
+                            ? "—"
+                            : formatMetricValue("tokens", item.inputTokens)}
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

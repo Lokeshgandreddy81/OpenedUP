@@ -264,14 +264,14 @@ export const EvaluationComparisonSection: React.FC<{ slots: ComparisonSlot[] }> 
                 gridTemplateColumns: `minmax(180px,1.5fr) repeat(${slots.length}, minmax(100px,1fr))`,
               }}
             >
-              <div>Evaluation</div>
+              <div>Intelligence &amp; Quality</div>
               {slots.map(({ slot, model }) => (
                 <div key={slot} className="min-w-0 text-center" title={model.name}>
                   <span
                     className="block truncate rounded-full px-2 py-1 text-[10px] normal-case tracking-normal text-white"
                     style={{ backgroundColor: getCreatorColor(model.creator) }}
                   >
-                    {slot} · {model.name}
+                    {model.name}
                   </span>
                 </div>
               ))}

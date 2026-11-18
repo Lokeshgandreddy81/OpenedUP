@@ -152,6 +152,12 @@ export interface PricingMetrics {
   costPerTaskUsd: number | null;
 }
 
+/** Public cumulative token totals reported on Artificial Analysis model profiles. */
+export interface IntelligenceIndexTokenTotals {
+  inputTokens: number;
+  outputTokens: number;
+}
+
 // --- Core Benchmark Model Interface ---
 
 export interface AIModelBenchmark {
@@ -188,6 +194,8 @@ export interface AIModelBenchmark {
   performance: PerformanceMetrics;
   /** Token and task execution pricing metrics */
   pricing: PricingMetrics;
+  /** Cumulative token totals from the model's Artificial Analysis Intelligence Index run. */
+  intelligenceIndexTokenTotals?: IntelligenceIndexTokenTotals;
   /** False when no public per-token rates exist; zero prices must not imply free API access. */
   pricingAvailable?: boolean;
   /** Concise executive summary of model strengths, architecture, and focus */

@@ -466,9 +466,9 @@ export const IntelligenceIndexFullChart: React.FC = () => {
 export const TokenUseFullSection: React.FC = () => (
   <CatalogMetricSection
     title="Token Use"
-    subtitle="Per-task input, cached-input, and output token usage"
+    subtitle="Cumulative input and output tokens across the Intelligence Index evaluation"
     metricKey="tokens"
-    emptyMessage="No token-use measurements are published in the model catalog yet. All 292 catalog models remain selectable."
+    emptyMessage="No selected models have published Intelligence Index token totals. All catalog models remain selectable."
   />
 );
 

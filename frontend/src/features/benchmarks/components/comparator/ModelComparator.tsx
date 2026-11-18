@@ -825,7 +825,7 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                 );
               })()}
 
-              {/* Row: Humanity'''s Last Exam (HLE) */}
+              {/* Row: Humanity's Last Exam (HLE) */}
               {(() => {
                 const res = calculateWinner(
                   activeModels.map(({ slot, model }) => ({
@@ -837,7 +837,7 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                 return (
                   <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3.5 text-[12px] hover:bg-slate-50/60 transition-colors items-center">
                     <div className="font-bold text-slate-700 text-[13px]">
-                      Humanity'''s Last Exam (HLE)
+                      Humanity's Last Exam (HLE)
                       <div className="text-[10px] text-slate-400 font-normal">
                         Multidisciplinary expert reasoning (%)
                       </div>

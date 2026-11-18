@@ -6,11 +6,8 @@ import {
   resolveCodingAgentToModelIds,
   type CodingAgentModelItem,
 } from "../data/codingAgentBenchmarks";
-import {
-  BENCHMARK_CATALOG_FILTER_ITEMS,
-  ColorByControl,
-  ModelsFilterControl,
-} from "../ui/ChartCardControls";
+import { BENCHMARK_CATALOG_FILTER_ITEMS, ColorByControl } from "../ui/ChartCardControls";
+import { BenchmarkModelsFilterDropdown } from "../ui/BenchmarkModelsFilterDropdown";
 import { SaraLogoMark } from "../ui/SaraLogoMark";
 
 export interface CodingAgentIndexesFullChartProps {
@@ -32,6 +29,9 @@ const BENCHMARK_SERIES: {
 
 const BENCHMARK_MAX = 100;
 const GROUPED_BAR_GAP = 3;
+const DEFAULT_CATALOG_MODEL_IDS = Array.from(
+  new Set(DEFAULT_CODING_AGENT_MODEL_IDS.flatMap(resolveCodingAgentToModelIds))
+);
 
 const metricValueFor = (item: CodingAgentModelItem, tab: MetricTab): number => {
   switch (tab) {
@@ -75,9 +75,6 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
   const isPerformance = variant === "performance";
   const [metricTab, setMetricTab] = useState<MetricTab>("index");
   const [colorBy, setColorBy] = useState<"model" | "agent">("model");
-  const [selectedModelIds, setSelectedModelIds] = useState<string[]>(() => [
-    ...DEFAULT_CODING_AGENT_MODEL_IDS,
-  ]);
   const [selectedCatalogIds, setSelectedCatalogIds] = useState<string[]>(() =>
     BENCHMARK_CATALOG_FILTER_ITEMS.map((model) => model.id)
   );
@@ -154,13 +151,10 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
   const header = getHeaderInfo();
   const isGrouped = metricTab === "scoreByBenchmark";
 
-  // Active models (15 default, or user filtered)
+  // Show every measured coding-agent configuration tied to a selected catalog model.
   const activeModels = useMemo(() => {
-    const selected = ALL_CODING_AGENT_MODELS.filter(
-      (model) =>
-        selectedModelIds.includes(model.id) &&
-        (selectedCatalogIds.length === BENCHMARK_CATALOG_FILTER_ITEMS.length ||
-          resolveCodingAgentToModelIds(model.id).some((id) => selectedCatalogIds.includes(id)))
+    const selected = ALL_CODING_AGENT_MODELS.filter((model) =>
+      resolveCodingAgentToModelIds(model.id).some((id) => selectedCatalogIds.includes(id))
     );
 
     switch (metricTab) {
@@ -189,7 +183,7 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
           .filter((m) => m.sweAtlasRate !== undefined)
           .sort((a, b) => (b.sweAtlasRate ?? 0) - (a.sweAtlasRate ?? 0));
     }
-  }, [metricTab, selectedModelIds, selectedCatalogIds]);
+  }, [metricTab, selectedCatalogIds]);
 
   const catalogOptions = useMemo(() => {
     const availableModelIds = new Set(
@@ -241,42 +235,31 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
   const colorByControl = <ColorByControl value={colorBy} onChange={setColorBy} />;
 
   const modelsFilter = (
-    <ModelsFilterControl
-      models={ALL_CODING_AGENT_MODELS}
-      selectedIds={selectedModelIds}
-      onChangeSelection={setSelectedModelIds}
-      defaultIds={DEFAULT_CODING_AGENT_MODEL_IDS}
-      swatchColorFor={(model) => (colorBy === "model" ? model.modelColor : model.agentColor)}
+    <BenchmarkModelsFilterDropdown
+      items={catalogOptions}
+      selectedIds={selectedCatalogIds}
+      onChangeSelection={setSelectedCatalogIds}
+      totalCount={BENCHMARK_CATALOG_FILTER_ITEMS.length}
       shownCount={activeModels.length}
-      selectedCatalogIds={selectedCatalogIds}
-      onChangeCatalogSelection={setSelectedCatalogIds}
-      catalogOptions={catalogOptions}
-      catalogShownCount={
-        new Set(activeModels.flatMap((model) => resolveCodingAgentToModelIds(model.id))).size
-      }
+      shownLabel={`${activeModels.length} measured coding-agent configurations shown`}
+      unitLabel="models"
+      defaultIds={DEFAULT_CATALOG_MODEL_IDS}
+      className="flex flex-col items-end gap-0 shrink-0 relative"
+      sidePanel
     />
   );
 
   return (
     <div className="w-full max-w-[1560px] mx-auto flex flex-col gap-3.5 font-sans px-1">
-      {/* ── Outer Header: ■ Indexes and All indexes ↗ (overview variant only) ── */}
+      {/* ── Section heading (overview variant only) ── */}
       {!isPerformance && (
-        <div className="flex items-center justify-between w-full">
+        <div className="flex items-center w-full">
           <div className="flex items-center gap-2.5">
             <SaraLogoMark size={16} color="#171717" className="shrink-0" />
             <h2 className="text-2xl font-bold font-sans text-neutral-900 tracking-tight">
               Indexes
             </h2>
           </div>
-          <a
-            href="#all-indexes"
-            className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-900 hover:text-neutral-700 transition-colors"
-          >
-            <span>All indexes</span>
-            <span className="w-5 h-5 bg-neutral-900 text-white rounded-[2px] flex items-center justify-center text-[10px] font-bold">
-              ↗
-            </span>
-          </a>
         </div>
       )}
 

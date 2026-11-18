@@ -403,7 +403,7 @@ const GPT62_MODEL_DATA: Record<
     costPerTask: { max: 4, xhigh: 2.52, high: 2.07, medium: 1.62, low: 0.66 },
     sharedBlend: 16,
     sourceBlend: 5.88,
-    timePerTask: { max: 10.4, xhigh: 5.9, high: 4.8, medium: 3.7, low: 1.4 },
+    timePerTask: { max: 11.5, xhigh: 5.9, high: 4.8, medium: 3.7, low: 1.4 },
     outputSpeed: { max: 66, xhigh: 63, high: 62, medium: 60, low: 60 },
     timeToFirstAnswer: { max: 134.86, xhigh: 35.96, high: 15.01, medium: 2.68, low: 2.38 },
     intelligence: { max: 62, xhigh: 62, high: 60, medium: 57, low: 46 },
@@ -481,6 +481,14 @@ function createGpt62Model(family: Gpt62Family, effort: Gpt62Effort): AIModelBenc
       cacheHitPricePer1M: data.cachePrice,
       costPerTaskUsd: data.costPerTask[effort],
     },
+    ...(family === "astra" && effort === "max"
+      ? {
+          intelligenceIndexTokenTotals: {
+            inputTokens: 2_160_000_000,
+            outputTokens: 65_800_000,
+          },
+        }
+      : {}),
     summary: `${name} scores ${intelligenceIndex} on the Sara Analysis Intelligence Index v5.0.1.`,
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: `https://artificialanalysis.ai/models/gpt-6-2-${family}`,
@@ -532,7 +540,12 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
         p90: 155.2,
       },
       endToEnd500TokensSec: 125.8,
+      timePerTaskMinutes: 41.1,
       reasoningDurationMedianSec: 121,
+    },
+    intelligenceIndexTokenTotals: {
+      inputTokens: 28_300_000_000,
+      outputTokens: 275_000_000,
     },
     pricing: {
       blendedPricePer1M: 16.0,
@@ -705,7 +718,12 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
         p90: 0.95,
       },
       endToEnd500TokensSec: 5.72,
+      timePerTaskMinutes: 34.5,
       reasoningDurationMedianSec: 2.4,
+    },
+    intelligenceIndexTokenTotals: {
+      inputTokens: 7_620_000_000,
+      outputTokens: 205_000_000,
     },
     pricing: {
       blendedPricePer1M: 4.0,

@@ -26,12 +26,15 @@ export interface BenchmarkModelsFilterDropdownProps {
   onChangeSelection: (ids: string[]) => void;
   totalCount?: number;
   shownCount?: number;
+  shownLabel?: string;
   unitLabel?: string;
   defaultIds?: string[];
   sortOrder?: "asc" | "desc" | "default";
   onToggleSort?: () => void;
   onAddFromProvider?: () => void;
   showProviderAction?: boolean;
+  className?: string;
+  sidePanel?: boolean;
 }
 
 const PROVIDERS: { id: string; name: string; tag: string; creators: string[] }[] = [
@@ -91,12 +94,15 @@ export const BenchmarkModelsFilterDropdown: React.FC<BenchmarkModelsFilterDropdo
   onChangeSelection,
   totalCount,
   shownCount,
+  shownLabel,
   unitLabel = "models",
   defaultIds,
   sortOrder,
   onToggleSort,
   onAddFromProvider,
   showProviderAction = false,
+  className,
+  sidePanel = false,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [isOptionsOpen, setIsOptionsOpen] = useState(false);
@@ -167,7 +173,10 @@ export const BenchmarkModelsFilterDropdown: React.FC<BenchmarkModelsFilterDropdo
   };
 
   return (
-    <div ref={containerRef} className="mb-3 flex flex-col items-end gap-2.5 shrink-0 relative">
+    <div
+      ref={containerRef}
+      className={className ?? "mb-3 flex flex-col items-end gap-2.5 shrink-0 relative"}
+    >
       <div className="flex items-center gap-2">
         {/* Main Dropdown Button */}
         <div className="relative">
@@ -192,131 +201,161 @@ export const BenchmarkModelsFilterDropdown: React.FC<BenchmarkModelsFilterDropdo
 
           {/* Filter Popover Dropdown */}
           {isOpen && (
-            <div className="absolute right-0 top-full mt-1.5 w-84 bg-white border border-neutral-200/90 rounded-xl shadow-xl z-50 p-3 flex flex-col gap-2 max-h-[380px] animate-in fade-in zoom-in-95 duration-100 select-none">
-              {/* Header */}
-              <div className="flex items-center justify-between text-xs px-1 text-neutral-500 pb-2 border-b border-neutral-100">
-                <div className="flex flex-col">
-                  <span className="font-semibold text-neutral-800 text-[12px]">
-                    Filter {unitLabel} ({selectedIds.length} selected)
-                  </span>
-                  {shownCount !== undefined && (
-                    <span className="text-[10px] text-neutral-400">
-                      {shownCount} have data for this chart
+            <>
+              {sidePanel && (
+                <button
+                  type="button"
+                  aria-label="Close model selector"
+                  className="fixed inset-0 z-40 cursor-default bg-neutral-950/10"
+                  onClick={() => setIsOpen(false)}
+                />
+              )}
+              <div
+                className={
+                  sidePanel
+                    ? "fixed inset-y-0 right-0 z-50 flex w-[min(92vw,420px)] flex-col gap-3 overflow-hidden rounded-l-2xl border border-neutral-200 bg-white p-4 pt-[max(1rem,env(safe-area-inset-top))] shadow-2xl animate-in slide-in-from-right duration-150 select-none"
+                    : "absolute right-0 top-full mt-1.5 w-84 bg-white border border-neutral-200/90 rounded-xl shadow-xl z-50 p-3 flex flex-col gap-2 max-h-[380px] animate-in fade-in zoom-in-95 duration-100 select-none"
+                }
+              >
+                {/* Header */}
+                <div className="flex items-center justify-between gap-2 border-b border-neutral-100 px-1 pb-2 text-xs text-neutral-500">
+                  <div className="flex flex-col">
+                    <span className="text-[12px] font-semibold text-neutral-800">
+                      {sidePanel
+                        ? `Select ${unitLabel}`
+                        : `Choose ${unitLabel} (${selectedIds.length} of ${count})`}
                     </span>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
-                  {defaultIds && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={handleResetDefault}
-                        className="text-[11.5px] text-blue-600 hover:underline cursor-pointer font-medium"
-                      >
-                        Default ({defaultIds.length})
-                      </button>
-                      <span className="text-neutral-300">·</span>
-                    </>
-                  )}
-                  <button
-                    type="button"
-                    onClick={handleSelectAll}
-                    className="text-[11.5px] text-blue-600 hover:underline cursor-pointer font-medium"
-                  >
-                    All ({items.length})
-                  </button>
-                  <span className="text-neutral-300">·</span>
-                  <button
-                    type="button"
-                    onClick={handleClearAll}
-                    className="text-[11.5px] text-neutral-500 hover:text-neutral-800 hover:underline cursor-pointer"
-                  >
-                    Clear
-                  </button>
-                </div>
-              </div>
-
-              {/* Search Bar */}
-              <div className="relative">
-                <Search
-                  size={13}
-                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-neutral-400"
-                />
-                <input
-                  type="text"
-                  placeholder={`Search ${unitLabel}...`}
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  className="w-full pl-8 pr-7 py-1 text-xs border border-neutral-200 rounded-md focus:outline-none focus:ring-1 focus:ring-neutral-400 text-neutral-800 placeholder-neutral-400"
-                />
-                {query && (
-                  <button
-                    type="button"
-                    onClick={() => setQuery("")}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600 cursor-pointer"
-                  >
-                    <X size={12} />
-                  </button>
-                )}
-              </div>
-
-              {/* Scrollable Model Items */}
-              <div className="overflow-y-auto max-h-[240px] flex flex-col gap-0.5 divide-y divide-neutral-50 no-scrollbar pr-0.5">
-                {filteredItems.length === 0 ? (
-                  <div className="text-center py-6 text-xs text-neutral-400">
-                    No {unitLabel} match your search
+                    {shownCount !== undefined && (
+                      <span className="text-[10px] text-neutral-400">
+                        {shownLabel ?? `${shownCount} have data for this chart`}
+                      </span>
+                    )}
                   </div>
-                ) : (
-                  filteredItems.map((m) => {
-                    const isSelected = selectedIds.includes(m.id);
-                    const cleanName = m.name.replace(/\n/g, " ");
-
-                    return (
+                  <div className="flex items-center gap-2">
+                    {defaultIds && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={handleResetDefault}
+                          className="text-[11.5px] text-blue-600 hover:underline cursor-pointer font-medium"
+                        >
+                          Default ({defaultIds.length})
+                        </button>
+                        <span className="text-neutral-300">·</span>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleSelectAll}
+                      className="text-[11.5px] text-blue-600 hover:underline cursor-pointer font-medium"
+                    >
+                      All ({items.length})
+                    </button>
+                    <span className="text-neutral-300">·</span>
+                    <button
+                      type="button"
+                      onClick={handleClearAll}
+                      className="text-[11.5px] text-neutral-500 hover:text-neutral-800 hover:underline cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                    {sidePanel && (
                       <button
-                        key={m.id}
                         type="button"
-                        onClick={() => toggleModel(m.id)}
-                        className="flex items-center justify-between px-2 py-1.5 hover:bg-neutral-50 rounded text-xs text-left cursor-pointer transition-colors"
+                        onClick={() => setIsOpen(false)}
+                        aria-label="Close model selector"
+                        className="ml-1 inline-flex h-7 w-7 items-center justify-center rounded-full text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900"
                       >
-                        <div className="flex items-center gap-2 truncate min-w-0 pr-2">
-                          {m.creator ? (
-                            <div className="w-4 h-4 flex items-center justify-center shrink-0">
-                              <CreatorLogo creator={m.creator as CreatorId} size={15} />
-                            </div>
-                          ) : m.color ? (
-                            <span
-                              className="w-2.5 h-2.5 rounded-full shrink-0"
-                              style={{ backgroundColor: m.color }}
-                            />
-                          ) : null}
-
-                          <span className="font-medium text-neutral-900 truncate text-[11.5px]">
-                            {cleanName}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center gap-2 shrink-0">
-                          {m.badge && (
-                            <span className="text-[10px] font-mono text-neutral-500 font-semibold bg-neutral-100 px-1.5 py-0.5 rounded">
-                              {m.badge}
-                            </span>
-                          )}
-                          <div
-                            className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
-                              isSelected
-                                ? "bg-neutral-900 border-neutral-900 text-white"
-                                : "border-neutral-300 bg-white"
-                            }`}
-                          >
-                            {isSelected && <Check size={11} strokeWidth={2.5} />}
-                          </div>
-                        </div>
+                        <X size={14} />
                       </button>
-                    );
-                  })
-                )}
+                    )}
+                  </div>
+                </div>
+
+                {/* Search Bar */}
+                <div className="relative">
+                  <Search
+                    size={13}
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 text-neutral-400"
+                  />
+                  <input
+                    type="text"
+                    placeholder={`Search ${unitLabel}...`}
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    className="w-full pl-8 pr-7 py-1 text-xs border border-neutral-200 rounded-md focus:outline-none focus:ring-1 focus:ring-neutral-400 text-neutral-800 placeholder-neutral-400"
+                  />
+                  {query && (
+                    <button
+                      type="button"
+                      onClick={() => setQuery("")}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600 cursor-pointer"
+                    >
+                      <X size={12} />
+                    </button>
+                  )}
+                </div>
+
+                {/* Scrollable Model Items */}
+                <div
+                  className={`flex flex-col gap-0.5 divide-y divide-neutral-50 overflow-y-auto no-scrollbar pr-0.5 ${sidePanel ? "min-h-0 flex-1" : "max-h-[240px]"}`}
+                >
+                  {filteredItems.length === 0 ? (
+                    <div className="text-center py-6 text-xs text-neutral-400">
+                      No {unitLabel} match your search
+                    </div>
+                  ) : (
+                    filteredItems.map((m) => {
+                      const isSelected = selectedIds.includes(m.id);
+                      const cleanName = m.name.replace(/\n/g, " ");
+
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => toggleModel(m.id)}
+                          className="flex items-center justify-between px-2 py-1.5 hover:bg-neutral-50 rounded text-xs text-left cursor-pointer transition-colors"
+                        >
+                          <div className="flex items-center gap-2 truncate min-w-0 pr-2">
+                            {m.creator ? (
+                              <div className="w-4 h-4 flex items-center justify-center shrink-0">
+                                <CreatorLogo creator={m.creator as CreatorId} size={15} />
+                              </div>
+                            ) : m.color ? (
+                              <span
+                                className="w-2.5 h-2.5 rounded-full shrink-0"
+                                style={{ backgroundColor: m.color }}
+                              />
+                            ) : null}
+
+                            <span className="font-medium text-neutral-900 truncate text-[11.5px]">
+                              {cleanName}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            {m.badge && (
+                              <span className="text-[10px] font-mono text-neutral-500 font-semibold bg-neutral-100 px-1.5 py-0.5 rounded">
+                                {m.badge}
+                              </span>
+                            )}
+                            <div
+                              className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
+                                isSelected
+                                  ? "bg-neutral-900 border-neutral-900 text-white"
+                                  : "border-neutral-300 bg-white"
+                              }`}
+                            >
+                              {isSelected && <Check size={11} strokeWidth={2.5} />}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
               </div>
-            </div>
+            </>
           )}
         </div>
 
