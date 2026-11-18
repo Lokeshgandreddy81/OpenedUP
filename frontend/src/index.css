@@ -189,8 +189,10 @@
 
 :root {
   --chat-content-max-width: 48rem;
-  --chat-composer-max-width: 40rem;
   --chat-layout-gutter: 1.25rem;
+  --chat-composer-max-width: calc(
+    var(--chat-content-max-width) - var(--chat-layout-gutter) - var(--chat-layout-gutter)
+  );
   --brand-purple: #0047ff;
   --brand-purple-dark: #0038cc;
   --brand-yellow: #0284c7;
