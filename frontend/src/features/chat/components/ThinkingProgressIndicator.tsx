@@ -29,10 +29,7 @@ export function ThinkingProgressIndicator({
   );
   const rotatingLabel = useMemo(
     () =>
-      getSimpleThinkingLabel(
-        labelCycleIndex * SIMPLE_THINKING_LABEL_INTERVAL_SECONDS,
-        labelSeed
-      ),
+      getSimpleThinkingLabel(labelCycleIndex * SIMPLE_THINKING_LABEL_INTERVAL_SECONDS, labelSeed),
     [labelCycleIndex, labelSeed]
   );
   const statusLabel =
@@ -84,7 +81,7 @@ export function ThinkingProgressIndicator({
       {/* Header */}
       <header className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
-        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-900">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-900">
             <ListTodo size={13} strokeWidth={2} />
           </div>
           <div className="flex items-center gap-1.5 min-w-0">
@@ -108,13 +105,15 @@ export function ThinkingProgressIndicator({
             <span className="text-neutral-400">of</span>
             <span>{totalCount} steps</span>
           </span>
-          {!isArchived && <span
-            role="timer"
-            aria-label={`Elapsed time ${Math.floor(displaySeconds / 60)} minutes ${displaySeconds % 60} seconds`}
-            className="font-mono text-[11px] tabular-nums text-neutral-400"
-          >
-            {elapsed}
-          </span>}
+          {!isArchived && (
+            <span
+              role="timer"
+              aria-label={`Elapsed time ${Math.floor(displaySeconds / 60)} minutes ${displaySeconds % 60} seconds`}
+              className="font-mono text-[11px] tabular-nums text-neutral-400"
+            >
+              {elapsed}
+            </span>
+          )}
           <button
             type="button"
             onClick={() => setIsExpanded((prev) => !prev)}
