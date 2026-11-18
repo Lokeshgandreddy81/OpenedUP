@@ -40,6 +40,7 @@ export const RoadmapExplorer: React.FC<RoadmapExplorerProps> = ({ onBack, isEmbe
   const [query, setQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<CatalogCategory>("all");
   const [planOpen, setPlanOpen] = useState(false);
+  const [returnToPlan, setReturnToPlan] = useState(false);
   const [planState, setPlanState] = useState(() => ({
     userId,
     selection: loadLearningPlanSelection(userId),
@@ -110,11 +111,22 @@ export const RoadmapExplorer: React.FC<RoadmapExplorerProps> = ({ onBack, isEmbe
     return roadmaps.filter((roadmap) => roadmap.title.toLowerCase().includes(needle));
   };
 
-  const handleSelectRoadmap = (roadmapId: string) => {
+  const handleOpenRoadmapFromPlan = (roadmapId: string) => {
     const roadmap = ALL_ROADMAPS.find((entry) => entry.id === roadmapId);
     if (roadmap) {
+      setReturnToPlan(true);
       selectRoadmapAndSyncUrl(roadmap);
     }
+  };
+
+  const handleSelectRelatedRoadmap = (roadmapId: string) => {
+    const roadmap = ALL_ROADMAPS.find((entry) => entry.id === roadmapId);
+    if (roadmap) selectRoadmapAndSyncUrl(roadmap);
+  };
+
+  const handleRoadmapBack = () => {
+    selectRoadmapAndSyncUrl(null);
+    if (returnToPlan) setPlanOpen(true);
   };
 
   const filteredRoles = filterRoadmaps(ROLE_ROADMAPS);
@@ -205,8 +217,8 @@ export const RoadmapExplorer: React.FC<RoadmapExplorerProps> = ({ onBack, isEmbe
             >
               <Suspense fallback={<RoadmapPageSkeleton />}>
                 <CustomRoadmapPage
-                  onBack={() => selectRoadmapAndSyncUrl(null)}
-                  onSelectRoadmap={handleSelectRoadmap}
+                  onBack={handleRoadmapBack}
+                  onSelectRoadmap={handleSelectRelatedRoadmap}
                 />
               </Suspense>
             </div>
@@ -222,7 +234,11 @@ export const RoadmapExplorer: React.FC<RoadmapExplorerProps> = ({ onBack, isEmbe
                 : "fixed inset-0 z-[60] overflow-y-auto overscroll-contain bg-white font-sans text-neutral-900 animate-in fade-in duration-150"
             }
           >
-            <RoadmapPage roadmap={selectedRoadmap} onBack={() => selectRoadmapAndSyncUrl(null)} />
+            <RoadmapPage
+              roadmap={selectedRoadmap}
+              onBack={handleRoadmapBack}
+              backLabel={returnToPlan ? "Back to learning plan" : "Back to roadmaps"}
+            />
           </div>
         );
       })()
@@ -236,8 +252,11 @@ export const RoadmapExplorer: React.FC<RoadmapExplorerProps> = ({ onBack, isEmbe
             catalog={ROADMAP_CATALOG}
             selection={planSelection}
             onChange={updatePlanSelection}
-            onOpenRoadmap={handleSelectRoadmap}
-            onBack={() => setPlanOpen(false)}
+            onOpenRoadmap={handleOpenRoadmapFromPlan}
+            onBack={() => {
+              setReturnToPlan(false);
+              setPlanOpen(false);
+            }}
           />
         </div>
         {selectedRoadmap ? (
@@ -306,10 +325,11 @@ export const RoadmapExplorer: React.FC<RoadmapExplorerProps> = ({ onBack, isEmbe
             <button
               type="button"
               onClick={() => setPlanOpen(true)}
-              aria-label={`Build learning plan, ${planSelectionCount} ${planSelectionCount === 1 ? "track" : "tracks"} selected`}
+              aria-label={`${planSelectionCount ? "Open your learning plan" : "Build a learning plan"}, ${planSelectionCount} ${planSelectionCount === 1 ? "track" : "tracks"} selected`}
               className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-neutral-900 px-3.5 text-[13px] font-medium text-white transition-colors hover:bg-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500 focus-visible:ring-offset-2"
             >
-              Build <ArrowUpRight size={14} aria-hidden="true" />
+              {planSelectionCount > 0 ? "My plan" : "Build"}{" "}
+              <ArrowUpRight size={14} aria-hidden="true" />
             </button>
           </div>
         </header>

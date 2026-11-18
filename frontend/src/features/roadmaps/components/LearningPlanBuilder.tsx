@@ -311,9 +311,11 @@ export const LearningPlanBuilder: React.FC<LearningPlanBuilderProps> = ({
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex min-h-10 items-center gap-2 rounded-full px-3 text-sm font-medium text-neutral-600 transition-colors hover:bg-neutral-50 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500 focus-visible:ring-offset-2"
+            aria-label="Back to roadmaps"
+            title="Back to roadmaps"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full text-neutral-600 transition-colors hover:bg-neutral-50 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500 focus-visible:ring-offset-2"
           >
-            <ArrowLeft size={15} aria-hidden="true" /> Back to roadmaps
+            <ArrowLeft size={16} aria-hidden="true" />
           </button>
           {view === "review" && hasSelection(selection) && (
             <button

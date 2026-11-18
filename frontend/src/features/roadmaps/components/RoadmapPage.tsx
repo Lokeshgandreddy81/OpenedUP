@@ -11,9 +11,14 @@ export interface RoadmapPageRoadmap {
 interface RoadmapPageProps {
   roadmap: RoadmapPageRoadmap;
   onBack: () => void;
+  backLabel?: string;
 }
 
-export const RoadmapPage: React.FC<RoadmapPageProps> = ({ roadmap, onBack }) => {
+export const RoadmapPage: React.FC<RoadmapPageProps> = ({
+  roadmap,
+  onBack,
+  backLabel = "Back to roadmaps",
+}) => {
   const chapters = useMemo(
     () => getCatalogRoadmapChapters(roadmap.id, roadmap.title),
     [roadmap.id, roadmap.title]
@@ -27,22 +32,12 @@ export const RoadmapPage: React.FC<RoadmapPageProps> = ({ roadmap, onBack }) => 
           <button
             type="button"
             onClick={onBack}
-            aria-label="Back to roadmaps"
+            aria-label={backLabel}
+            title={backLabel}
             className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0"
           >
             <ArrowLeft size={15} strokeWidth={1.8} />
           </button>
-          <div className="flex items-center gap-1.5 text-[12px] min-w-0">
-            <button
-              type="button"
-              onClick={onBack}
-              className="text-neutral-500 hover:text-neutral-900 transition-colors cursor-pointer truncate font-normal border-0 bg-transparent"
-            >
-              Roadmaps
-            </button>
-            <span className="text-neutral-300 font-normal">›</span>
-            <span className="font-semibold text-neutral-900 truncate">{roadmap.title}</span>
-          </div>
         </div>
         <span className="text-[11px] font-mono text-neutral-400 tabular-nums shrink-0">
           Interactive Map
