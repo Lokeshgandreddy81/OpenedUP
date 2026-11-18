@@ -16,6 +16,9 @@ import {
 import { AIModelBenchmark } from "../types";
 import { CreatorLogo } from "../ui/CreatorLogo";
 import { getCreatorColor } from "../ui/creatorBranding";
+import { CAPABILITY_INDEXES } from "../data/capabilityIndexes";
+import { ComparisonTradeoffChart } from "./ComparisonTradeoffChart";
+import { EvaluationComparisonSection } from "./EvaluationComparisonSection";
 import { WorkloadCostEstimator } from "./WorkloadCostEstimator";
 
 export interface ModelComparatorProps {
@@ -27,6 +30,20 @@ export interface ModelComparatorProps {
 // Colors for up to 5 comparison slots
 const SLOT_LABELS = ["A", "B", "C", "D", "E"] as const;
 type SlotKey = (typeof SLOT_LABELS)[number];
+
+const normalizeModelName = (name: string) => name.replace(/\s+/g, " ").trim().toLowerCase();
+
+const capabilityScoreByModel = new Map(
+  CAPABILITY_INDEXES.map((index) => [
+    index.id,
+    new Map(
+      index.models.map((model) => [
+        `${model.creator}:${normalizeModelName(model.name)}`,
+        model.value,
+      ])
+    ),
+  ])
+);
 
 /**
  * Format context window or output capacity into human readable tokens (200K, 1M, etc.)
@@ -404,6 +421,18 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
               <h2 className="font-serif text-[26px] font-normal leading-tight tracking-tight text-neutral-950 sm:text-[32px]">
                 Model Comparator
               </h2>
+              <p className="mt-1 text-[11px] leading-relaxed text-neutral-500">
+                Sara Analysis catalog snapshot · not live-synced · unreported values stay blank
+                <span className="mx-1.5 text-neutral-300">·</span>
+                <a
+                  href="https://artificialanalysis.ai/methodology"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-neutral-700 underline decoration-neutral-300 underline-offset-2 hover:text-neutral-950"
+                >
+                  Methodology
+                </a>
+              </p>
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -680,9 +709,9 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                               : `$${m.pricing.blendedPricePer1M.toFixed(2)} /1M`}
                           </div>
                           <div className="font-medium text-neutral-600">
-                          {m.performance.outputSpeedTokensPerSec
-                            ? Math.round(m.performance.outputSpeedTokensPerSec.median)
-                            : "—"}{" "}
+                            {m.performance.outputSpeedTokensPerSec
+                              ? Math.round(m.performance.outputSpeedTokensPerSec.median)
+                              : "—"}{" "}
                             <span className="text-neutral-400 font-normal">t/s</span>
                           </div>
                         </div>
@@ -711,6 +740,7 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
           3. SIDE-BY-SIDE SPEC & PERFORMANCE COMPARISON MATRIX
           ======================================================== */}
       <div className="mx-auto w-full max-w-[1800px] space-y-8 p-4 sm:space-y-10 sm:p-6">
+        <ComparisonTradeoffChart models={activeModels} />
         <WorkloadCostEstimator models={selectedModels} />
         <div className="text-center">
           <h3 className="font-serif text-[22px] font-normal tracking-tight text-neutral-950 sm:text-2xl">
@@ -1099,7 +1129,83 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
           </div>
 
           {/* ====================================================
-              GROUP 2: SPEED & LATENCY BENCHMARKS
+              GROUP 2: CAPABILITY INDEXES
+              ==================================================== */}
+          <div
+            className="rounded-2xl bg-white overflow-hidden"
+            style={
+              {
+                "--cols": activeModels.length + 1,
+                minWidth: `${Math.max(640, (activeModels.length + 1) * 150)}px`,
+              } as React.CSSProperties
+            }
+          >
+            <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] bg-neutral-50/80 border-b border-neutral-200/80 text-[12px] font-bold text-slate-800 p-3.5 items-center">
+              <div className="text-slate-500 uppercase tracking-wider text-[11px] font-bold flex items-center gap-1.5">
+                <Layers size={14} className="text-slate-600" />
+                <span>Capability Indexes</span>
+              </div>
+              {activeModels.map(({ slot, model }) => (
+                <div key={slot} className="flex items-center justify-center gap-2">
+                  <span
+                    className="truncate rounded-full px-2.5 py-1 text-[11px] font-semibold text-white shadow-2xs"
+                    style={{ backgroundColor: getCreatorColor(model.creator) }}
+                  >
+                    {model.name}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <div className="divide-y divide-neutral-100">
+              {CAPABILITY_INDEXES.map((index) => {
+                const scores = capabilityScoreByModel.get(index.id);
+                const values = activeModels.map(({ slot, model }) => ({
+                  slot,
+                  val: scores?.get(`${model.creator}:${normalizeModelName(model.name)}`) ?? null,
+                }));
+                const comparableValues = values.filter((entry) => entry.val != null);
+                const result = calculateWinner(values, "higher");
+                const canCompare = comparableValues.length > 1;
+
+                return (
+                  <div
+                    key={index.id}
+                    className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3.5 text-[12px] hover:bg-slate-50/60 transition-colors items-center"
+                  >
+                    <div className="font-bold text-slate-900 text-[13px]">
+                      {index.tabLabel}
+                      <div className="mt-0.5 text-[10px] text-slate-400 font-normal">
+                        {index.evaluations}
+                      </div>
+                    </div>
+                    {values.map(({ slot, val }) => {
+                      const isWinner = canCompare && result.winnerSlot === slot && !result.isTie;
+                      return (
+                        <div
+                          key={slot}
+                          className={`flex items-center justify-center gap-2 tabular-nums font-bold ${
+                            isWinner ? "text-slate-900" : "text-slate-700"
+                          }`}
+                        >
+                          <span>{val == null ? "—" : val.toFixed(1)}</span>
+                          {isWinner && (
+                            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-800">
+                              {result.deltaLabel}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <EvaluationComparisonSection slots={activeModels} />
+
+          {/* ====================================================
+              GROUP 3: SPEED & LATENCY BENCHMARKS
               ==================================================== */}
           <div
             className="rounded-2xl bg-white overflow-hidden"
@@ -1174,7 +1280,7 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                 );
               })()}
 
-              {/* Row: Artificial Analysis Intelligence Index Task Time */}
+              {/* Row: Sara Analysis Intelligence Index Task Time */}
               {(() => {
                 const res = calculateWinner(
                   activeModels.map(({ slot, model }) => ({
@@ -1201,9 +1307,7 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                             isWinner ? "text-slate-900" : "text-slate-700"
                           }`}
                         >
-                          <span>
-                            {timePerTask == null ? "—" : `${timePerTask.toFixed(1)} min`}
-                          </span>
+                          <span>{timePerTask == null ? "—" : `${timePerTask.toFixed(1)} min`}</span>
                           {isWinner && (
                             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
                               <Clock size={10} />
@@ -1243,9 +1347,11 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                             isWinner ? "text-slate-900" : "text-slate-700"
                           }`}
                         >
-                          <span>{model.performance.ttftSeconds?.median == null
-                            ? "—"
-                            : `${model.performance.ttftSeconds.median.toFixed(2)}s`}</span>
+                          <span>
+                            {model.performance.ttftSeconds?.median == null
+                              ? "—"
+                              : `${model.performance.ttftSeconds.median.toFixed(2)}s`}
+                          </span>
                           {isWinner && (
                             <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-800">
                               <Clock size={10} />
@@ -1433,10 +1539,7 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                 const res = calculateWinner(
                   activeModels.map(({ slot, model }) => ({
                     slot,
-                    val:
-                      model.pricingAvailable === false
-                        ? null
-                        : model.pricing.blendedPricePer1M,
+                    val: model.pricingAvailable === false ? null : model.pricing.blendedPricePer1M,
                   })),
                   "lower"
                 );
@@ -1479,10 +1582,7 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                 const res = calculateWinner(
                   activeModels.map(({ slot, model }) => ({
                     slot,
-                    val:
-                      model.pricingAvailable === false
-                        ? null
-                        : model.pricing.inputPricePer1M,
+                    val: model.pricingAvailable === false ? null : model.pricing.inputPricePer1M,
                   })),
                   "lower"
                 );
@@ -1525,10 +1625,7 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                 const res = calculateWinner(
                   activeModels.map(({ slot, model }) => ({
                     slot,
-                    val:
-                      model.pricingAvailable === false
-                        ? null
-                        : model.pricing.outputPricePer1M,
+                    val: model.pricingAvailable === false ? null : model.pricing.outputPricePer1M,
                   })),
                   "lower"
                 );
@@ -1571,10 +1668,7 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                 const res = calculateWinner(
                   activeModels.map(({ slot, model }) => ({
                     slot,
-                    val:
-                      model.pricingAvailable === false
-                        ? null
-                        : model.pricing.cacheHitPricePer1M,
+                    val: model.pricingAvailable === false ? null : model.pricing.cacheHitPricePer1M,
                   })),
                   "lower"
                 );
@@ -1617,10 +1711,7 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                 const res = calculateWinner(
                   activeModels.map(({ slot, model }) => ({
                     slot,
-                    val:
-                      model.pricingAvailable === false
-                        ? null
-                        : model.pricing.costPerTaskUsd,
+                    val: model.pricingAvailable === false ? null : model.pricing.costPerTaskUsd,
                   })),
                   "lower"
                 );
@@ -1642,7 +1733,8 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                           }`}
                         >
                           <span>
-                            {model.pricingAvailable === false || model.pricing.costPerTaskUsd == null
+                            {model.pricingAvailable === false ||
+                            model.pricing.costPerTaskUsd == null
                               ? "Unavailable"
                               : `$${model.pricing.costPerTaskUsd.toFixed(2)}`}
                           </span>
