@@ -3,6 +3,7 @@ import { lazyWithRetry as lazy } from "../../../../app/components/lazyWithRetry"
 
 export type RoadmapPageProps = {
   onBack?: () => void;
+  backLabel?: string;
   onSelectRoadmap?: (roadmapId: string) => void;
 };
 

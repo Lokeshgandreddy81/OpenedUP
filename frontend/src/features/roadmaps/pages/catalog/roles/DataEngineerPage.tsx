@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import {
   DATA_ENGINEER_CONTINUE_LEARNING,
@@ -14,6 +14,8 @@ import {
 } from "./dataEngineerRoadmapData";
 
 export interface DataEngineerRoadmapPageProps {
+  onBack?: () => void;
+  backLabel?: string;
   onSelectRoadmap?: (roadmapId: string) => void;
 }
 
@@ -256,9 +258,21 @@ const MarkerStack: React.FC<{
 );
 
 export const DataEngineerRoadmapPage: React.FC<DataEngineerRoadmapPageProps> = ({
+  onBack,
+  backLabel = "Back to roadmaps",
   onSelectRoadmap,
 }) => {
   const navigate = useNavigate();
+
+  const handleBack = () => {
+    if (onBack) {
+      onBack();
+    } else if (window.history.length > 1) {
+      navigate(-1);
+    } else {
+      navigate("/roadmap");
+    }
+  };
 
   const handleSelectRoadmap = (roadmapId: string) => {
     if (onSelectRoadmap) {
@@ -270,7 +284,16 @@ export const DataEngineerRoadmapPage: React.FC<DataEngineerRoadmapPageProps> = (
 
   return (
     <div className="fixed inset-0 z-[60] flex flex-col overflow-y-auto overscroll-contain bg-white font-sans text-slate-900 animate-in fade-in duration-150">
-      <div className="sticky top-0 z-50 flex items-center justify-end border-b border-slate-100 bg-white/95 px-6 py-3 backdrop-blur-xs">
+      <div className="sticky top-0 z-50 flex items-center justify-between border-b border-slate-100 bg-white/95 px-6 py-3 backdrop-blur-xs">
+        <button
+          type="button"
+          aria-label={backLabel}
+          title={backLabel}
+          onClick={handleBack}
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition-colors hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+        >
+          <ArrowLeft size={16} strokeWidth={2} />
+        </button>
         <span className="font-mono text-[12px] font-medium uppercase tracking-wider text-slate-400">
           Role
         </span>

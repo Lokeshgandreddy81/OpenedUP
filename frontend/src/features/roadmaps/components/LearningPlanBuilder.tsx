@@ -76,8 +76,6 @@ export const LearningPlanBuilder: React.FC<LearningPlanBuilderProps> = ({
     }),
     [catalog]
   );
-  const chosenCount = selection.skillIds.length + selection.bestPracticeIds.length;
-  const totalCount = chosenCount + (selection.primaryRoleId ? 1 : 0);
   const primaryRole = roadmapTitle(catalog, selection.primaryRoleId);
 
   const updateQuery = (category: SelectableCategory, query: string) => {
@@ -178,9 +176,6 @@ export const LearningPlanBuilder: React.FC<LearningPlanBuilderProps> = ({
           </div>
           <div className="flex w-full items-center gap-3 sm:w-auto sm:justify-end">
             {renderSearch(category)}
-            <span className="shrink-0 font-mono text-[11px] tabular-nums text-neutral-500">
-              {chosen.length} selected
-            </span>
           </div>
         </div>
         {entries.length ? (
@@ -246,6 +241,8 @@ export const LearningPlanBuilder: React.FC<LearningPlanBuilderProps> = ({
         left.title.localeCompare(right.title, undefined, { sensitivity: "base" })
       );
 
+    if (!entries.length) return null;
+
     return (
       <section
         key={category}
@@ -256,50 +253,43 @@ export const LearningPlanBuilder: React.FC<LearningPlanBuilderProps> = ({
           <h3 className="font-serif text-lg font-medium tracking-tight text-neutral-950">
             {CATEGORY_LABELS[category]}
           </h3>
-          <span className="font-mono text-xs tabular-nums text-neutral-500">{entries.length}</span>
         </div>
-        {entries.length ? (
-          <ul
-            className={`grid grid-cols-1 gap-2 ${category === "best-practice" ? "sm:grid-cols-2" : ""}`}
-          >
-            {entries.map((entry) => (
-              <li
-                key={entry.id}
-                className="flex min-h-11 min-w-0 items-center justify-between gap-2 rounded-xl border border-neutral-200 px-3 py-2 transition-colors hover:border-neutral-300"
-              >
-                <span className="min-w-0 flex-1 text-sm font-medium leading-5 text-neutral-900">
-                  {entry.title}
-                </span>
-                <div className="flex shrink-0 items-center gap-1">
-                  <button
-                    type="button"
-                    aria-label={`Open ${entry.title} roadmap`}
-                    onClick={() => onOpenRoadmap(entry.id)}
-                    className="inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-                  >
-                    Open <ExternalLink size={12} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Remove ${entry.title} from your learning plan`}
-                    onClick={() =>
-                      category === "role"
-                        ? onChange(setPrimaryRole(selection, null))
-                        : toggleTrack(category, entry.id)
-                    }
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-full text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-                  >
-                    <X size={15} aria-hidden="true" />
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-neutral-500">
-            No {CATEGORY_LABELS[category].toLocaleLowerCase()} selected yet.
-          </p>
-        )}
+        <ul
+          className={`grid grid-cols-1 gap-2 ${category === "best-practice" ? "sm:grid-cols-2" : ""}`}
+        >
+          {entries.map((entry) => (
+            <li
+              key={entry.id}
+              className="flex min-h-11 min-w-0 items-center justify-between gap-2 rounded-xl border border-neutral-200 px-3 py-2 transition-colors hover:border-neutral-300"
+            >
+              <span className="min-w-0 flex-1 text-sm font-medium leading-5 text-neutral-900">
+                {entry.title}
+              </span>
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  aria-label={`Open ${entry.title} roadmap`}
+                  onClick={() => onOpenRoadmap(entry.id)}
+                  className="inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                >
+                  Open <ExternalLink size={12} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Remove ${entry.title} from your learning plan`}
+                  onClick={() =>
+                    category === "role"
+                      ? onChange(setPrimaryRole(selection, null))
+                      : toggleTrack(category, entry.id)
+                  }
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                >
+                  <X size={15} aria-hidden="true" />
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
       </section>
     );
   };
@@ -337,16 +327,13 @@ export const LearningPlanBuilder: React.FC<LearningPlanBuilderProps> = ({
               <h1 className="font-serif text-[40px] font-medium leading-[1.04] tracking-tight text-neutral-950 sm:text-[52px]">
                 {view === "review" ? "Your learning plan" : "Build your learning plan"}
               </h1>
-              <p className="mt-3 max-w-2xl text-[15px] leading-7 text-neutral-600">
-                {view === "builder"
-                  ? "Choose one primary role, then select as many skill and best-practice roadmaps as you need."
-                  : "Your selected tracks stay separate and open their original roadmaps."}
-              </p>
+              {view === "builder" && (
+                <p className="mt-3 max-w-2xl text-[15px] leading-7 text-neutral-600">
+                  Choose one primary role, then select as many skill and best-practice roadmaps as
+                  you need.
+                </p>
+              )}
             </div>
-            <span className="inline-flex w-fit items-center gap-2 rounded-full bg-neutral-100 px-3 py-1.5 font-mono text-xs tabular-nums text-neutral-700">
-              <span className="h-1.5 w-1.5 rounded-full bg-neutral-900" aria-hidden="true" />
-              {totalCount} {totalCount === 1 ? "track" : "tracks"}
-            </span>
           </div>
         </header>
 
@@ -429,7 +416,7 @@ export const LearningPlanBuilder: React.FC<LearningPlanBuilderProps> = ({
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <p className="max-w-xl text-sm leading-6 text-neutral-600">
                   {selection.primaryRoleId
-                    ? `Your plan includes ${totalCount} ${totalCount === 1 ? "track" : "tracks"}. Review it to open or refine your selections.`
+                    ? "Review your selections to open or refine them."
                     : "Choose a primary role to anchor your plan. You can add skills and best practices now, too."}
                 </p>
                 <button
@@ -449,22 +436,9 @@ export const LearningPlanBuilder: React.FC<LearningPlanBuilderProps> = ({
               <>
                 <section className="mb-7 flex flex-col gap-3 border-b border-neutral-100 pb-5 sm:flex-row sm:items-end sm:justify-between">
                   <div>
-                    <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-neutral-500">
-                      Selected tracks
-                    </p>
-                    <h2 className="mt-2 font-serif text-2xl font-medium tracking-tight text-neutral-950">
+                    <h2 className="font-serif text-2xl font-medium tracking-tight text-neutral-950">
                       {primaryRole ? `${primaryRole} path` : "A path of your own"}
                     </h2>
-                    <p className="mt-1 text-sm leading-6 text-neutral-600">
-                      {selection.primaryRoleId ? (
-                        <>
-                          1 role · {selection.skillIds.length} skills ·{" "}
-                          {selection.bestPracticeIds.length} best practices
-                        </>
-                      ) : (
-                        "Add a primary role whenever you’re ready."
-                      )}
-                    </p>
                   </div>
                 </section>
                 <div className="grid grid-cols-1 gap-x-6 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
