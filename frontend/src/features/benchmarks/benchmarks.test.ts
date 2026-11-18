@@ -9,10 +9,13 @@ import {
   DEFAULT_CODING_AGENT_MODEL_IDS,
   ZERO_SAFETY_REFUSALS,
 } from "./components/data/codingAgentBenchmarks.js";
+import { ARTIFICIAL_ANALYSIS_CODING_AGENT_LEADERBOARD } from "./components/data/aaCodingAgentLeaderboard.js";
+import { BENCHMARK_MODELS, CREATOR_METADATA } from "./components/data/benchmarkModels.js";
 import {
-  BENCHMARK_MODELS,
-  CREATOR_METADATA,
-} from "./components/data/benchmarkModels.js";
+  AA_3D_V1_RESULTS,
+  AA_ROBOTICS_V0_1_RESULTS,
+  CRITPT_V2_HARD_RESULTS,
+} from "./components/data/benchmarkEvaluations.js";
 import { estimateWorkloadCost } from "./components/comparator/WorkloadCostEstimator.js";
 
 test("CAPABILITY_INDEXES: structural integrity and descending metric ordering", () => {
@@ -95,6 +98,38 @@ test("ALL_CODING_AGENT_MODELS: data validation, unique IDs, and percentile order
   assert.equal(ZERO_SAFETY_REFUSALS.deepSwe.fallbackOpus5, 0);
 });
 
+test("AA Coding Agent Index v2.1: 39 unique complete rows and equal-weight index scores", () => {
+  const rows = ARTIFICIAL_ANALYSIS_CODING_AGENT_LEADERBOARD;
+  assert.equal(rows.length, 39, "Expected all 39 available AA leaderboard configurations");
+
+  const seenIds = new Set<string>();
+  for (const row of rows) {
+    assert.ok(row.id, "AA leaderboard row must have an ID");
+    assert.ok(!seenIds.has(row.id), `Duplicate AA leaderboard ID: ${row.id}`);
+    seenIds.add(row.id);
+
+    assert.ok(row.agent.length > 0, `Row ${row.id} must specify an agent`);
+    assert.ok(row.label.length > 0, `Row ${row.id} must specify its configuration`);
+    for (const [field, value] of Object.entries({
+      index: row.index,
+      frontierCode: row.frontierCode,
+      terminalBench: row.terminalBench,
+      sweAtlas: row.sweAtlas,
+      costUsd: row.costUsd,
+      wallTimeSeconds: row.wallTimeSeconds,
+      totalTokens: row.totalTokens,
+    })) {
+      assert.ok(Number.isFinite(value), `Row ${row.id} has non-finite ${field}`);
+    }
+
+    const componentMean = (row.frontierCode + row.terminalBench + row.sweAtlas) / 3;
+    assert.ok(
+      Math.abs(row.index - componentMean) < 1e-12,
+      `Row ${row.id}: index ${row.index} does not equal the equal-weight mean ${componentMean}`
+    );
+  }
+});
+
 test("BENCHMARK_MODELS & CREATOR_METADATA: calibration, pricing, and metadata consistency", () => {
   assert.ok(Array.isArray(BENCHMARK_MODELS));
   assert.ok(BENCHMARK_MODELS.length >= 20, "Expected at least 20 benchmark models");
@@ -155,4 +190,34 @@ test("Muse Wonder Full does not report unpublished token pricing as free", () =>
   assert.ok(model, "Muse Wonder Full benchmark data must exist");
   assert.equal(model.pricingAvailable, false);
   assert.equal(estimateWorkloadCost(model, 100_000, 25_000), null);
+});
+
+test("Artificial Analysis evaluation snapshots preserve full published leaderboard coverage", () => {
+  assert.equal(CRITPT_V2_HARD_RESULTS.length, 29);
+  assert.equal(AA_3D_V1_RESULTS.length, 27);
+  assert.equal(AA_ROBOTICS_V0_1_RESULTS.length, 5);
+
+  const catalogById = new Map(BENCHMARK_MODELS.map((model) => [model.id, model]));
+  const catalogMetricKeys = [
+    [CRITPT_V2_HARD_RESULTS, "critPtV2HardSubset"],
+    [AA_3D_V1_RESULTS, "aa3dElo"],
+    [AA_ROBOTICS_V0_1_RESULTS, "aaRobotics01"],
+  ] as const;
+
+  for (const [results, metricKey] of catalogMetricKeys) {
+    const ids = new Set<string>();
+    for (const result of results) {
+      assert.ok(!ids.has(result.id), `Duplicate evaluation result: ${result.id}`);
+      ids.add(result.id);
+      if (!result.modelId) continue;
+      const model = catalogById.get(result.modelId);
+      assert.ok(model, `Missing catalog model for linked result ${result.modelId}`);
+      assert.equal(model.quality[metricKey], result.value, `${result.name} score mismatch`);
+    }
+  }
+
+  assert.ok(
+    AA_ROBOTICS_V0_1_RESULTS.every((result) => !result.name.startsWith("GPT-6.2")),
+    "AA-Robotics v0.1 must contain only models listed by the source"
+  );
 });
