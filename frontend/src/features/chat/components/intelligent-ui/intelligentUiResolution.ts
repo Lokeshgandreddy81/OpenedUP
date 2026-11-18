@@ -7,6 +7,7 @@ import {
   ExecutionPipelinePayloadSchema,
   GanttChartPayloadSchema,
   MermaidPayloadSchema,
+  normalizeCompositePresentationInput,
   ProcessLifecyclePayloadSchema,
   type ChartVisualPayload,
   type CompositePresentationPayload,
@@ -88,8 +89,7 @@ function first(...values: unknown[]): unknown {
 
 function normalizeTypeName(name: string): ResolvedVisualType | undefined {
   const normalized = name.toLowerCase().replace(/[-_ ]/g, "").trim();
-  if (normalized.includes("composite") || normalized.includes("presentation"))
-    return "composite";
+  if (normalizeCompositePresentationInput({ type: normalized })) return "composite";
   if (
     [
       "chart",
@@ -169,6 +169,7 @@ function inferType(
   raw: RecordValue | undefined,
   hint?: string
 ): ResolvedVisualType | undefined {
+  if (normalizeCompositePresentationInput(raw, hint)) return "composite";
   const nested = record(record(value)?.visualization) ?? record(record(value)?.data);
   const declared = [
     raw?.type,
@@ -194,7 +195,6 @@ function inferType(
       : undefined;
   }
   if (Array.isArray(raw.series)) return "chart";
-  if (Array.isArray(raw.blocks)) return "composite";
   if (Array.isArray(raw.array) || Array.isArray(raw.items) || ("target" in raw && "steps" in raw))
     return "array_visualization";
   if (
@@ -738,7 +738,7 @@ export function resolveIntelligentUi(payload: unknown, hint?: string): Intellige
   };
   switch (type) {
     case "composite":
-      candidate = source;
+      candidate = normalizeCompositePresentationInput(source, type);
       schema = CompositePresentationPayloadSchema;
       break;
     case "gantt":

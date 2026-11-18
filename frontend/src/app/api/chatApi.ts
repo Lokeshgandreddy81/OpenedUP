@@ -37,6 +37,7 @@ export async function consumeChatStream(
   let pending = "";
   let content = "";
   let streamError: string | null = null;
+  let finalContent: string | null = null;
   let clarificationRequested = false;
   const handleEvent = (event: string) => {
     const eventName = event.match(/^event:\s*(.+)$/m)?.[1]?.trim();
@@ -53,6 +54,9 @@ export async function consumeChatStream(
       return;
     }
     onEvent({ type: eventName || "message", data });
+    if (eventName === "done" && typeof data.content === "string") {
+      finalContent = data.content;
+    }
     if (eventName === "progress" && data.type === "clarification") {
       clarificationRequested = true;
     }
@@ -94,5 +98,5 @@ export async function consumeChatStream(
   }
   if (streamError) throw new Error(streamError);
   if (!content && !clarificationRequested) throw new Error("The model returned an empty response.");
-  return content;
+  return finalContent ?? content;
 }

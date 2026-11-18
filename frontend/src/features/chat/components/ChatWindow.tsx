@@ -1539,7 +1539,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           };
           let firstTokenAt: number | null = null;
           let clarificationReceived = false;
-          await consumeChatStream(
+          const finalResponseContent = await consumeChatStream(
             response,
             (delta) => {
               if (!delta || currentUserIdRef.current !== ownerUserId) return;
@@ -1579,6 +1579,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             }
           );
           flushPendingStreamText();
+          if (finalResponseContent !== assistantMessage.content) {
+            updateAssistant({ content: finalResponseContent });
+          }
           if (currentUserIdRef.current !== ownerUserId) return;
           if (clarificationReceived) {
             pendingStreamMessageId = null;

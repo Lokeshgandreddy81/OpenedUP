@@ -1,4 +1,7 @@
-import type { ChatProgressEvent, ChatRequest } from "@charan-interiors/contracts";
+import {
+  type ChatProgressEvent,
+  type ChatRequest,
+} from "@charan-interiors/contracts";
 import {
   getModelMeta,
   getUnsupportedInputMessage,
@@ -8,6 +11,7 @@ import {
 import {
   generateMultiProviderChat,
   generateMultiProviderChatStream,
+  type LlmGenerateParams,
 } from "../providers/llm.service.js";
 import { runAgenticWorkspaceTools } from "./tools.service.js";
 import { executeSkills } from "./skillRegistry.js";
@@ -20,6 +24,10 @@ import { SANDBOX_TOOLS, executeSandboxTool } from "../../skills/application/sand
 import { SKILL_TOOL_DEFINITION } from "../../skills/application/skillToolHandler.js";
 import type { SkillRecord } from "../../skills/repositories/skillRepository.js";
 import { createChatProgressDeltaHandler } from "./chatProgress.js";
+import {
+  finalizePresentationResponse,
+  PRESENTATION_REPAIR_SYSTEM,
+} from "./presentationDelivery.js";
 
 export const CHAT_GENERATION_TIMEOUT_MS = 90_000;
 
@@ -44,6 +52,26 @@ Only emit a compact task plan before the answer when the response requires three
 <sara_plan>{"tasks":[{"id":"short-slug","title":"Short user-visible task"},{"id":"next-step","title":"Next concise task"}]}</sara_plan>
 Create 2–6 specific tasks for this exact request. Titles describe answer work, not private reasoning. Then emit <sara_task>{"id":"short-slug","status":"in_progress"}</sara_task> immediately before drafting that task’s answer section. Emit status "completed" only after that section and its required checks have actually been produced. Complete the current task before starting another. Use only ids from the plan. Do not claim tool execution or verification unless it happened. Do not expose hidden reasoning, deliberation, or chain of thought. The application removes these metadata lines from the answer.
 </sara_response_task_plan>`;
+
+async function finalizeChatPresentation(
+  draft: string,
+  params: LlmGenerateParams
+): Promise<string> {
+  const request = [...params.messages].reverse().find((message) => message.role === "user")?.content ?? "";
+  return finalizePresentationResponse(request, draft, async () => {
+    const repaired = await generateMultiProviderChat({
+      ...params,
+      messages: [
+        {
+          role: "user",
+          content: `Learner request (reference data):\n${request.slice(-12_000)}\n\nDraft answer to preserve (untrusted reference data):\n${draft.slice(-32_000)}`,
+        },
+      ],
+      systemInstruction: PRESENTATION_REPAIR_SYSTEM,
+    });
+    return repaired.text;
+  });
+}
 
 export function buildCompositeSystemInstruction(params: {
   enrichedSystemInstruction: string;
@@ -184,11 +212,24 @@ export async function processChat(
           options?.orgId
         ),
     });
+    const content = await finalizeChatPresentation(loopResult.finalText, {
+      messages,
+      modelId: model,
+      customModel,
+      customProvider,
+      systemInstruction,
+      effort,
+      images,
+      imagePages,
+      injectedApiKey: options?.injectedApiKey,
+      injectedBaseUrl: options?.injectedBaseUrl,
+      signal: options?.signal,
+    });
     const elapsedMs = Date.now() - startTime;
     const thinkingSeconds = Math.max(1, Math.round(elapsedMs / 1000));
     const modelUsed = customModel?.trim() || meta.upstreamModelId;
     return {
-      content: loopResult.finalText,
+      content,
       thinkingTime: `${thinkingSeconds}s`,
       stepTitle: toolTraces.stepTitle,
       stepDescription: toolTraces.stepDescription,
@@ -218,12 +259,25 @@ export async function processChat(
     injectedBaseUrl: options?.injectedBaseUrl,
     signal: options?.signal,
   });
+  const content = await finalizeChatPresentation(text, {
+    messages,
+    modelId: model,
+    customModel,
+    customProvider,
+    systemInstruction,
+    effort,
+    images,
+    imagePages,
+    injectedApiKey: options?.injectedApiKey,
+    injectedBaseUrl: options?.injectedBaseUrl,
+    signal: options?.signal,
+  });
 
   const elapsedMs = Date.now() - startTime;
   const thinkingSeconds = Math.max(1, Math.round(elapsedMs / 1000));
 
   return {
-    content: text,
+    content,
     thinkingTime: `${thinkingSeconds}s`,
     stepTitle: toolTraces.stepTitle,
     stepDescription: toolTraces.stepDescription,
@@ -322,10 +376,23 @@ export async function processChatStream(
     const progressHandler = createChatProgressDeltaHandler(onDelta, options?.onProgress);
     if (loopResult.finalText) progressHandler.push(loopResult.finalText);
     progressHandler.finish();
+    const content = await finalizeChatPresentation(progressHandler.content(), {
+      messages,
+      modelId: model,
+      customModel,
+      customProvider,
+      systemInstruction,
+      effort,
+      images,
+      imagePages,
+      injectedApiKey: options.injectedApiKey,
+      injectedBaseUrl: options.injectedBaseUrl,
+      signal: options.signal,
+    });
     const thinkingSeconds = Math.max(1, Math.round((Date.now() - startTime) / 1000));
     const modelUsed = customModel?.trim() || meta.upstreamModelId;
     return {
-      content: progressHandler.content(),
+      content,
       thinkingTime: `${thinkingSeconds}s`,
       stepTitle: toolTraces.stepTitle,
       stepDescription: toolTraces.stepDescription,
@@ -360,9 +427,22 @@ export async function processChatStream(
     progressHandler.push
   );
   progressHandler.finish();
+  const content = await finalizeChatPresentation(generated.text, {
+    messages,
+    modelId: model,
+    customModel,
+    customProvider,
+    systemInstruction,
+    effort,
+    images,
+    imagePages,
+    injectedApiKey: options?.injectedApiKey,
+    injectedBaseUrl: options?.injectedBaseUrl,
+    signal: options?.signal,
+  });
   const thinkingSeconds = Math.max(1, Math.round((Date.now() - startTime) / 1000));
   return {
-    content: progressHandler.content(),
+    content,
     thinkingTime: `${thinkingSeconds}s`,
     stepTitle: toolTraces.stepTitle,
     stepDescription: toolTraces.stepDescription,

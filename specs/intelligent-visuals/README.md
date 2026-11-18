@@ -2,8 +2,11 @@
 
 ## Next Agent Prompt
 
-Status: slices 04 and 05 are implemented locally; typecheck and production
-build pass (2026-11-19). Runtime chat and screenshot review remain outstanding.
+Status: slice 06 is implemented locally; typecheck, production build, and the
+focused presentation delivery tests pass (2026-11-19). The full backend test
+suite still has four pre-existing prompt assertions for exact guidance absent
+from the current prompt. Live chat replay and screenshot review for slices
+04–05 remain outstanding.
 Let Sara choose a useful composition from the lesson goal and evidence; do not
 reintroduce a fixed topic-to-renderer rubric. Keep charts grounded in supplied
 or transparently derived data. Preserve unrelated worktree edits. Do not add
@@ -16,6 +19,7 @@ raw HTML or script execution to generated presentation payloads.
 - [x] [03 — Readable recovery](slices/03-readable-recovery.md)
 - [ ] [04 — Creative presentations](slices/04-creative-presentations.md)
 - [ ] [05 — New-turn follow](slices/05-new-turn-follow.md)
+- [x] [06 — Validated presentation delivery](slices/06-validated-presentation-delivery.md)
 
 ## Goal
 
@@ -32,7 +36,9 @@ must follow.
   the conversation. Voice mode stays spoken by default but honors an explicit
   request for a rendered visual deliverable.
 - Shared contracts own the safe declarative presentation payload and validate
-  its structure. They never invent, repair, or silently alter facts.
+  its structure. The backend finalizes explicit presentation requests against
+  this contract, and the stream's final content replaces any provisional draft.
+  Repair may reshape the answer but cannot add evidence or claims.
 - One frontend resolver owns payload normalization and validation. One
   presentation renderer owns composition and visual hierarchy; existing
   renderers remain available as components and for earlier stored answers.
@@ -41,6 +47,9 @@ must follow.
 - A chart requires real values present in the conversation/context or values
   that can be transparently derived from them. A conceptual explanation must
   use a conceptual presentation instead of made-up metrics.
+- A malformed explicit presentation gets one schema-guided repair attempt. If
+  that fails, a deterministic valid card preserves available answer text so an
+  unsupported renderer format never becomes a dead end.
 - Generated output remains declarative. The model cannot execute HTML,
   JavaScript, or arbitrary SVG in the page.
 - `ChatMessages` owns scroll anchoring. A newly submitted user turn moves the
@@ -62,6 +71,9 @@ must follow.
    reader had scrolled up, while keeping the follow state user-controlled after
    that transition. Review a near-bottom send, a scrolled-up send, and manual
    scrolling during streaming.
+3. **06 — Validated delivery.** Converge model output on the shared presentation
+   contract, repair malformed output once, and reconcile the streamed draft with
+   the authoritative final response before saving.
 
 ## Risks
 

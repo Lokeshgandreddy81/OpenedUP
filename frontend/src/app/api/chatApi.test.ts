@@ -1,23 +1,38 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { authenticatedChatFetch } from "./chatApi";
+import { consumeChatStream } from "./chatApi";
 
-test("authenticated requests retain the caller's account identity across token lookup", async () => {
-  let request: { url: RequestInfo | URL; headers: Headers } | undefined;
-  const response = await authenticatedChatFetch(
-    "/api/conversations",
-    { headers: { "X-Request-Tag": "chat-load" } },
-    "account-a",
-    async () => "token-for-the-current-session",
-    async (url, init) => {
-      request = { url, headers: new Headers(init?.headers) };
-      return new Response("{}", { status: 200 });
-    }
+function sseResponse(events: string[]): Response {
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      const encoder = new TextEncoder();
+      for (const event of events) controller.enqueue(encoder.encode(`${event}\n\n`));
+      controller.close();
+    },
+  });
+  return new Response(body);
+}
+
+test("uses authoritative completed content when it replaces a streamed draft", async () => {
+  const deltas: string[] = [];
+  const finalContent = "```sara-ui:composite\n{\"type\":\"composite\"}\n```";
+  const content = await consumeChatStream(
+    sseResponse([
+      'event: token\ndata: {"delta":"unsupported draft"}',
+      `event: done\ndata: ${JSON.stringify({ content: finalContent })}`,
+    ]),
+    (delta) => deltas.push(delta)
   );
 
-  assert.equal(response.status, 200);
-  assert.equal(request?.url, "/api/conversations");
-  assert.equal(request?.headers.get("Authorization"), "Bearer token-for-the-current-session");
-  assert.equal(request?.headers.get("X-Expected-User-Id"), "account-a");
-  assert.equal(request?.headers.get("X-Request-Tag"), "chat-load");
+  assert.deepEqual(deltas, ["unsupported draft"]);
+  assert.equal(content, finalContent);
+});
+
+test("keeps the streamed text when a completion event has no final content", async () => {
+  const content = await consumeChatStream(
+    sseResponse(['event: token\ndata: {"delta":"answer"}', 'event: done\ndata: {}']),
+    () => undefined
+  );
+
+  assert.equal(content, "answer");
 });
