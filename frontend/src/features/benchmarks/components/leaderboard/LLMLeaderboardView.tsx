@@ -470,8 +470,13 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
           valB = b.pricing.blendedPricePer1M;
           break;
         case "outputSpeed":
-          valA = a.performance.outputSpeedTokensPerSec.median;
-          valB = b.performance.outputSpeedTokensPerSec.median;
+          {
+            const speedA = a.performance.outputSpeedTokensPerSec?.median;
+            const speedB = b.performance.outputSpeedTokensPerSec?.median;
+            if ((speedA == null) !== (speedB == null)) return speedA == null ? 1 : -1;
+            valA = speedA ?? 0;
+            valB = speedB ?? 0;
+          }
           break;
         case "ttftLatency":
           {
@@ -996,7 +1001,8 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
 
                     {/* 6. Output Speed */}
                     <td className="py-4 px-4 text-right font-mono tabular-nums text-sm text-neutral-800">
-                      {m.performance.outputSpeedTokensPerSec.median > 0
+                      {m.performance.outputSpeedTokensPerSec?.median != null &&
+                      m.performance.outputSpeedTokensPerSec.median > 0
                         ? Math.round(m.performance.outputSpeedTokensPerSec.median)
                         : "—"}
                     </td>

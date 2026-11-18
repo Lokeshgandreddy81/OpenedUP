@@ -115,7 +115,7 @@ export interface PerformanceMetrics {
   outputSpeedTokensPerSec: {
     median: number;
     p90?: number;
-  };
+  } | null;
   /** Legacy time to first token (TTFT) in seconds; null when unreported. */
   ttftSeconds: {
     median: number;
@@ -149,7 +149,7 @@ export interface PricingMetrics {
   /** Prompt cache hit / cached input token price per 1M tokens in USD */
   cacheHitPricePer1M: number;
   /** Estimated standardized task execution cost in USD */
-  costPerTaskUsd: number;
+  costPerTaskUsd: number | null;
 }
 
 // --- Core Benchmark Model Interface ---

@@ -300,7 +300,11 @@ const LANGUAGE_MODELS_DATA: {
 };
 
 const RECENT_AA_MODELS = BENCHMARK_MODELS.filter(
-  (model) => model.id.startsWith("gpt-6-2-") || model.id === "qwen4-max"
+  (model) =>
+    model.id.startsWith("gpt-6-2-") ||
+    model.id === "qwen4-max" ||
+    model.id === "astra-for-law-6-2-max" ||
+    model.id === "joyai-vl-preview"
 );
 
 function normalizeModelName(name: string): string {
@@ -1750,9 +1754,9 @@ export const TokenUseFullSection: React.FC = () => {
 
     for (const bm of BENCHMARK_MODELS) {
       const norm = bm.name.toLowerCase().trim();
-      if (!curatedMap.has(norm)) {
-        const cost = bm.pricing?.costPerTaskUsd || 0.1;
-        const blended = bm.pricing?.blendedPricePer1M || 1;
+      if (!curatedMap.has(norm) && bm.pricing?.costPerTaskUsd != null) {
+        const cost = bm.pricing.costPerTaskUsd;
+        const blended = bm.pricing.blendedPricePer1M;
         const est = Math.round((cost / blended) * 1000);
         const totalK = Math.max(16, Math.min(180, est || 40));
         const reasoningK = bm.isReasoningModel ? Math.round(totalK * 0.65) : 0;
@@ -1996,8 +2000,8 @@ export const CostFullSection: React.FC = () => {
 
     for (const bm of BENCHMARK_MODELS) {
       const norm = bm.name.toLowerCase().trim();
-      if (!curatedMap.has(norm)) {
-        const total = bm.pricing?.costPerTaskUsd || 0.05;
+      if (!curatedMap.has(norm) && bm.pricing?.costPerTaskUsd != null) {
+        const total = bm.pricing.costPerTaskUsd;
         list.push({
           name: bm.name,
           creator: bm.creator,
@@ -3532,11 +3536,20 @@ const MODEL_TRADEOFF_MARGIN = { top: 18, right: 28, bottom: 54, left: 62 };
 
 function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
   const points = useMemo(() => {
-    return BENCHMARK_MODELS.filter(
-      (model) => model.quality.intelligenceIndex != null && model.pricing.costPerTaskUsd > 0
-    )
-      .filter((model) => creatorFilter === "all" || model.creator.toLowerCase() === creatorFilter)
-      .sort((a, b) => (b.quality.intelligenceIndex ?? 0) - (a.quality.intelligenceIndex ?? 0))
+    return BENCHMARK_MODELS.flatMap((model) => {
+      const score = model.quality.intelligenceIndex;
+      const cost = model.pricing.costPerTaskUsd;
+      if (
+        score == null ||
+        cost == null ||
+        cost <= 0 ||
+        (creatorFilter !== "all" && model.creator.toLowerCase() !== creatorFilter)
+      ) {
+        return [];
+      }
+      return [{ model, score, cost }];
+    })
+      .sort((a, b) => b.score - a.score)
       .slice(0, 30);
   }, [creatorFilter]);
 
@@ -3546,11 +3559,11 @@ function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
     MODEL_TRADEOFF_CHART_WIDTH - MODEL_TRADEOFF_MARGIN.left - MODEL_TRADEOFF_MARGIN.right;
   const plotHeight =
     MODEL_TRADEOFF_CHART_HEIGHT - MODEL_TRADEOFF_MARGIN.top - MODEL_TRADEOFF_MARGIN.bottom;
-  const minCost = Math.min(...points.map((model) => model.pricing.costPerTaskUsd));
-  const maxCost = Math.max(...points.map((model) => model.pricing.costPerTaskUsd));
+  const minCost = Math.min(...points.map((point) => point.cost));
+  const maxCost = Math.max(...points.map((point) => point.cost));
   const minLogCost = Math.log10(Math.max(minCost, 0.001));
   const maxLogCost = Math.log10(Math.max(maxCost, 0.002));
-  const scores = points.map((model) => model.quality.intelligenceIndex ?? 0);
+  const scores = points.map((point) => point.score);
   const minScore = Math.floor(Math.min(...scores) / 10) * 10;
   const maxScore = Math.ceil(Math.max(...scores) / 10) * 10;
   const xForCost = (cost: number) =>
@@ -3668,14 +3681,13 @@ function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
             >
               Intelligence score · higher is better
             </text>
-            {points.map((model) => {
-              const score = model.quality.intelligenceIndex ?? 0;
+            {points.map(({ model, score, cost }) => {
               const color =
                 CREATOR_METADATA[model.creator]?.accentColor ?? getCreatorColor(model.creator);
               return (
                 <circle
                   key={model.id}
-                  cx={xForCost(model.pricing.costPerTaskUsd)}
+                  cx={xForCost(cost)}
                   cy={yForScore(score)}
                   r="5.5"
                   fill={color}
@@ -3684,7 +3696,7 @@ function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
                   strokeWidth="1.5"
                   className="transition-opacity hover:opacity-100"
                 >
-                  <title>{`${model.name} · ${model.creatorDisplayName} · Intelligence ${score} · $${model.pricing.costPerTaskUsd.toFixed(2)} per task`}</title>
+                  <title>{`${model.name} · ${model.creatorDisplayName} · Intelligence ${score} · $${cost.toFixed(2)} per task`}</title>
                 </circle>
               );
             })}

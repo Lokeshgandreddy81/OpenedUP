@@ -125,8 +125,9 @@ test("BENCHMARK_MODELS & CREATOR_METADATA: calibration, pricing, and metadata co
     // Speed and context length
     assert.ok(model.contextWindowTokens > 0, `Model ${model.id} context window must be positive`);
     assert.ok(
-      model.performance.outputSpeedTokensPerSec.median >= 0,
-      `Model ${model.id} output speed must be non-negative`
+      model.performance.outputSpeedTokensPerSec === null ||
+        model.performance.outputSpeedTokensPerSec.median >= 0,
+      `Model ${model.id} output speed must be non-negative when reported`
     );
 
     // Quality check

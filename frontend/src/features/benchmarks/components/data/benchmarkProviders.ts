@@ -783,6 +783,7 @@ export function getProvidersForModel(modelId: string): ModelProviderMatch[] {
   // Dynamic fallback for any model in BENCHMARK_MODELS
   const model = BENCHMARK_MODELS.find((m) => m.id === modelId);
   if (!model) return [];
+  if (model.performance.outputSpeedTokensPerSec === null) return [];
 
   const baseSpeed = model.performance.outputSpeedTokensPerSec.median || 120;
   const baseTtft = model.performance.ttftSeconds?.median ?? 0.65;

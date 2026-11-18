@@ -318,11 +318,12 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
         return a.pricing.blendedPricePer1M - b.pricing.blendedPricePer1M;
       });
     else if (pickerSort === "speed")
-      list.sort(
-        (a, b) =>
-          b.performance.outputSpeedTokensPerSec.median -
-          a.performance.outputSpeedTokensPerSec.median
-      );
+      list.sort((a, b) => {
+        const speedA = a.performance.outputSpeedTokensPerSec?.median;
+        const speedB = b.performance.outputSpeedTokensPerSec?.median;
+        if ((speedA == null) !== (speedB == null)) return speedA == null ? 1 : -1;
+        return (speedB ?? 0) - (speedA ?? 0);
+      });
     return list;
   }, [models, pickerSearchQuery, pickerSort]);
 
@@ -514,7 +515,9 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                             : `$${model.pricing.blendedPricePer1M.toFixed(2)}/1M`}
                         </span>
                         <span>
-                          {Math.round(model.performance.outputSpeedTokensPerSec.median)} t/s
+                          {model.performance.outputSpeedTokensPerSec
+                            ? `${Math.round(model.performance.outputSpeedTokensPerSec.median)} t/s`
+                            : "Speed unavailable"}
                         </span>
                       </div>
                     </button>
@@ -677,7 +680,9 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                               : `$${m.pricing.blendedPricePer1M.toFixed(2)} /1M`}
                           </div>
                           <div className="font-medium text-neutral-600">
-                            {Math.round(m.performance.outputSpeedTokensPerSec.median)}{" "}
+                          {m.performance.outputSpeedTokensPerSec
+                            ? Math.round(m.performance.outputSpeedTokensPerSec.median)
+                            : "—"}{" "}
                             <span className="text-neutral-400 font-normal">t/s</span>
                           </div>
                         </div>
@@ -1130,7 +1135,7 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                 const res = calculateWinner(
                   activeModels.map(({ slot, model }) => ({
                     slot,
-                    val: model.performance.outputSpeedTokensPerSec.median,
+                    val: model.performance.outputSpeedTokensPerSec?.median,
                   })),
                   "higher"
                 );
@@ -1152,7 +1157,9 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                           }`}
                         >
                           <span>
-                            {Math.round(model.performance.outputSpeedTokensPerSec.median)} t/s
+                            {model.performance.outputSpeedTokensPerSec
+                              ? `${Math.round(model.performance.outputSpeedTokensPerSec.median)} t/s`
+                              : "—"}
                           </span>
                           {isWinner && (
                             <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-800">
@@ -1635,7 +1642,7 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                           }`}
                         >
                           <span>
-                            {model.pricingAvailable === false
+                            {model.pricingAvailable === false || model.pricing.costPerTaskUsd == null
                               ? "Unavailable"
                               : `$${model.pricing.costPerTaskUsd.toFixed(2)}`}
                           </span>

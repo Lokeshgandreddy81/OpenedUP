@@ -280,8 +280,10 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
                     Output Speed
                   </span>
                   <div className="text-xl font-bold text-neutral-900 mt-1 tabular-nums">
-                    {model.performance.outputSpeedTokensPerSec.median}
-                    <span className="text-xs text-neutral-400 font-normal"> tok/s</span>
+                    {model.performance.outputSpeedTokensPerSec?.median ?? "—"}
+                    {model.performance.outputSpeedTokensPerSec && (
+                      <span className="text-xs text-neutral-400 font-normal"> tok/s</span>
+                    )}
                   </div>
                 </div>
 
@@ -418,12 +420,14 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
                     Median Speed
                   </div>
                   <div className="text-2xl font-bold text-neutral-900 tabular-nums">
-                    {model.performance.outputSpeedTokensPerSec.median}
-                    <span className="text-xs text-neutral-400 font-normal"> tok/s</span>
+                    {model.performance.outputSpeedTokensPerSec?.median ?? "—"}
+                    {model.performance.outputSpeedTokensPerSec && (
+                      <span className="text-xs text-neutral-400 font-normal"> tok/s</span>
+                    )}
                   </div>
-                  {model.performance.outputSpeedTokensPerSec.p90 && (
+                  {model.performance.outputSpeedTokensPerSec?.p90 && (
                     <div className="text-[11px] text-neutral-500 mt-1">
-                      p90: {model.performance.outputSpeedTokensPerSec.p90} tok/s
+                      p90: {model.performance.outputSpeedTokensPerSec?.p90} tok/s
                     </div>
                   )}
                 </div>
@@ -542,7 +546,9 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
                   Weighted average cost to complete a full Intelligence Index task suite.
                 </p>
                 <div className="text-2xl font-bold text-neutral-900 tabular-nums">
-                  ${model.pricing.costPerTaskUsd.toFixed(4)} USD
+                  {model.pricing.costPerTaskUsd == null
+                    ? "Unavailable"
+                    : `$${model.pricing.costPerTaskUsd.toFixed(4)} USD`}
                 </div>
               </div>
             </div>
