@@ -3045,8 +3045,8 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
     maxOutputTokens: null,
     totalParametersB: 284,
     activeParametersB: 13,
-    isReasoningModel: false,
-    reasoningType: "standard",
+    isReasoningModel: true,
+    reasoningType: "extended-thinking",
     modalities: ["text", "vision", "video"],
     quality: {
       intelligenceIndex: 28,
