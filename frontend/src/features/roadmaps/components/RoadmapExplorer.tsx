@@ -3,136 +3,47 @@ import { ArrowLeft, ArrowUpRight, Search, Star } from "lucide-react";
 import { RoadmapPage } from "./RoadmapPage";
 import { getRoadmapPageById } from "../pages/catalog/index";
 import { RoadmapPageSkeleton } from "../pages/RoadmapPage/LoadingSkeleton";
+import { LearningPlanBuilder } from "./LearningPlanBuilder";
+import { useChatAuth } from "../../../app/auth/useChatAuth";
+import {
+  ROADMAP_CATALOG,
+  ROADMAP_CATALOG_BY_CATEGORY,
+  type RoadmapCatalogEntry,
+} from "../data/roadmapCatalog";
+import {
+  createEmptyLearningPlanSelection,
+  loadLearningPlanSelection,
+  saveLearningPlanSelection,
+  type LearningPlanSelection,
+} from "../services/learningPlanSelection";
 
 interface RoadmapExplorerProps {
   onBack: () => void;
   isEmbedded?: boolean;
 }
 
-interface CatalogRoadmap {
-  id: string;
-  title: string;
-  isNew?: boolean;
-  isStarred?: boolean;
-}
+type CatalogRoadmap = RoadmapCatalogEntry;
 
 type CatalogCategory = "all" | "roles" | "skills" | "best-practices";
 
-const ROLE_ROADMAPS: CatalogRoadmap[] = [
-  { id: "frontend", title: "Frontend" },
-  { id: "backend", title: "Backend", isStarred: true },
-  { id: "full-stack", title: "Full Stack", isStarred: true },
-  { id: "android", title: "Android" },
-  { id: "devops", title: "DevOps", isStarred: true },
-  { id: "devsecops", title: "DevSecOps" },
-  { id: "data-analyst", title: "Data Analyst" },
-  { id: "seo", title: "SEO", isNew: true },
-  { id: "inference-engineering", title: "Inference Engineering", isNew: true },
-  { id: "ai-engineer", title: "AI Engineer", isStarred: true },
-  { id: "ai-and-data-scientist", title: "AI and Data Scientist" },
-  { id: "data-engineer", title: "Data Engineer" },
-  { id: "machine-learning", title: "Machine Learning" },
-  { id: "product-design", title: "Product Design" },
-  { id: "postgresql", title: "PostgreSQL" },
-  { id: "ios", title: "iOS" },
-  { id: "blockchain", title: "Blockchain" },
-  { id: "qa", title: "QA" },
-  { id: "software-architect", title: "Software Architect" },
-  { id: "cyber-security", title: "Cyber Security" },
-  { id: "ux-design", title: "UX Design" },
-  { id: "technical-writer", title: "Technical Writer" },
-  { id: "game-developer", title: "Game Developer" },
-  {
-    id: "server-side-game-developer",
-    title: "Server-Side Game Dev",
-  },
-  { id: "mlops", title: "MLOps" },
-  { id: "product-manager", title: "Product Manager" },
-  { id: "engineering-manager", title: "Engineering Manager" },
-  { id: "developer-relations", title: "Developer Relations" },
-  { id: "bi-analyst", title: "BI Analyst" },
-  { id: "network-engineer", title: "Network Engineer" },
-  { id: "forward-deployed-engineer", title: "FDE" },
-];
-
-const SKILL_ROADMAPS: CatalogRoadmap[] = [
-  { id: "skill-ai-agents", title: "AI Agents", isStarred: true },
-  { id: "skill-ai-product-builders", title: "AI Product Builders" },
-  { id: "skill-ai-red-teaming", title: "AI Red Teaming" },
-  { id: "skill-angular", title: "Angular" },
-  { id: "skill-api-design", title: "API Design" },
-  { id: "skill-aspnet-core", title: "ASP.NET Core" },
-  { id: "skill-aws", title: "AWS" },
-  { id: "skill-c-programming", title: "C Programming" },
-  { id: "skill-cpp", title: "C++" },
-  { id: "skill-claude-code", title: "Claude Code" },
-  { id: "skill-cloudflare", title: "Cloudflare" },
-  { id: "skill-code-review", title: "Code Review" },
-  { id: "skill-computer-science", title: "Computer Science" },
-  { id: "skill-css", title: "CSS" },
-  { id: "skill-dsa", title: "Data Structures & Algorithms", isStarred: true },
-  { id: "skill-design-architecture", title: "Design and Architecture" },
-  { id: "skill-design-system", title: "Design System" },
-  { id: "skill-django", title: "Django" },
-  { id: "skill-docker", title: "Docker" },
-  { id: "skill-elasticsearch", title: "Elasticsearch" },
-  { id: "skill-flutter", title: "Flutter" },
-  { id: "skill-git-github", title: "Git and GitHub" },
-  { id: "skill-go", title: "Go Roadmap" },
-  { id: "skill-graphql", title: "GraphQL" },
-  { id: "skill-html", title: "HTML" },
-  { id: "skill-java", title: "Java" },
-  { id: "skill-javascript", title: "JavaScript" },
-  { id: "skill-kotlin", title: "Kotlin" },
-  { id: "skill-kubernetes", title: "Kubernetes", isStarred: true },
-  { id: "skill-laravel", title: "Laravel" },
-  { id: "skill-leetcode", title: "LeetCode" },
-  { id: "skill-linux", title: "Linux" },
-  { id: "skill-mongodb", title: "MongoDB" },
-  { id: "skill-nextjs", title: "Next.js" },
-  { id: "skill-nodejs", title: "Node.js" },
-  { id: "skill-openclaw", title: "OpenClaw" },
-  { id: "skill-php", title: "PHP" },
-  { id: "skill-power-bi", title: "Power BI" },
-  { id: "skill-prompt-engineering", title: "Prompt Engineering" },
-  { id: "skill-python", title: "Python", isStarred: true },
-  { id: "skill-python-data-analysis", title: "Python for Data Analysis" },
-  { id: "skill-r-programming", title: "R Programming" },
-  { id: "skill-react", title: "React" },
-  { id: "skill-react-native", title: "React Native" },
-  { id: "skill-redis", title: "Redis" },
-  { id: "skill-ruby", title: "Ruby" },
-  { id: "skill-ruby-on-rails", title: "Ruby on Rails" },
-  { id: "skill-rust", title: "Rust" },
-  { id: "skill-scala", title: "Scala" },
-  { id: "skill-shell", title: "Shell / Bash" },
-  { id: "skill-spring-boot", title: "Spring Boot" },
-  { id: "skill-sql", title: "SQL" },
-  { id: "skill-swift", title: "Swift & Swift UI" },
-  { id: "skill-system-design", title: "System Design", isStarred: true },
-  { id: "skill-terraform", title: "Terraform" },
-  { id: "skill-typescript", title: "TypeScript" },
-  { id: "skill-vibe-coding", title: "Vibe Coding" },
-  { id: "skill-vue", title: "Vue" },
-  { id: "skill-wordpress", title: "WordPress" },
-];
-
-const BEST_PRACTICE_ROADMAPS: CatalogRoadmap[] = [
-  { id: "best-practice-aws", title: "AWS" },
-  { id: "best-practice-api-security", title: "API Security" },
-  { id: "best-practice-backend-performance", title: "Backend Performance", isStarred: true },
-  { id: "best-practice-frontend-performance", title: "Frontend Performance" },
-  { id: "best-practice-code-review", title: "Code Review" },
-];
-
-const ALL_ROADMAPS = [...ROLE_ROADMAPS, ...SKILL_ROADMAPS, ...BEST_PRACTICE_ROADMAPS];
+const ROLE_ROADMAPS = ROADMAP_CATALOG_BY_CATEGORY.role;
+const SKILL_ROADMAPS = ROADMAP_CATALOG_BY_CATEGORY.skill;
+const BEST_PRACTICE_ROADMAPS = ROADMAP_CATALOG_BY_CATEGORY["best-practice"];
+const ALL_ROADMAPS = ROADMAP_CATALOG;
 
 const ROADMAP_GRID_CLASS =
   "mt-6 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5";
 
 export const RoadmapExplorer: React.FC<RoadmapExplorerProps> = ({ onBack, isEmbedded = false }) => {
+  const { user } = useChatAuth();
+  const userId = user?.uid;
   const [query, setQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<CatalogCategory>("all");
+  const [planOpen, setPlanOpen] = useState(false);
+  const [planState, setPlanState] = useState(() => ({
+    userId,
+    selection: loadLearningPlanSelection(userId),
+  }));
   const [selectedRoadmap, setSelectedRoadmap] = useState<CatalogRoadmap | null>(() => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
@@ -144,6 +55,26 @@ export const RoadmapExplorer: React.FC<RoadmapExplorerProps> = ({ onBack, isEmbe
     return null;
   });
   const totalRoadmaps = ALL_ROADMAPS.length;
+  const planSelection =
+    planState.userId === userId ? planState.selection : createEmptyLearningPlanSelection();
+  const planSelectionCount =
+    (planSelection.primaryRoleId ? 1 : 0) +
+    planSelection.skillIds.length +
+    planSelection.bestPracticeIds.length;
+
+  useEffect(() => {
+    setPlanState({ userId, selection: loadLearningPlanSelection(userId) });
+  }, [userId]);
+
+  useEffect(() => {
+    if (planState.userId === userId) {
+      saveLearningPlanSelection(userId, planState.selection);
+    }
+  }, [planState, userId]);
+
+  const updatePlanSelection = (selection: LearningPlanSelection) => {
+    setPlanState({ userId, selection });
+  };
 
   const selectRoadmapAndSyncUrl = useCallback((roadmap: CatalogRoadmap | null) => {
     setSelectedRoadmap(roadmap);
@@ -235,7 +166,7 @@ export const RoadmapExplorer: React.FC<RoadmapExplorerProps> = ({ onBack, isEmbe
           <span className="truncate group-hover:translate-x-0.5 transition-transform duration-150">
             {roadmap.title}
           </span>
-          {roadmap.isStarred && (
+          {roadmap.isPopular && (
             <span title="Popular roadmap" className="inline-flex shrink-0">
               <Star
                 size={12}
@@ -258,42 +189,65 @@ export const RoadmapExplorer: React.FC<RoadmapExplorerProps> = ({ onBack, isEmbe
     );
   };
 
-  if (selectedRoadmap) {
-    const CustomRoadmapPage = getRoadmapPageById(selectedRoadmap.id);
+  const selectedRoadmapView = selectedRoadmap
+    ? (() => {
+        const CustomRoadmapPage = getRoadmapPageById(selectedRoadmap.id);
 
-    if (CustomRoadmapPage) {
-      return (
-        <div
-          data-roadmap-detail-open="true"
-          className={
-            isEmbedded
-              ? "flex-1 w-full h-full min-w-0 relative overflow-y-auto overscroll-contain bg-white font-sans text-neutral-900"
-              : "fixed inset-0 z-[60] overflow-y-auto overscroll-contain bg-white font-sans text-neutral-900 animate-in fade-in duration-150"
-          }
-        >
-          <Suspense fallback={<RoadmapPageSkeleton />}>
-            <CustomRoadmapPage
-              onBack={() => selectRoadmapAndSyncUrl(null)}
-              onSelectRoadmap={handleSelectRoadmap}
-            />
-          </Suspense>
-        </div>
-      );
-    }
-
-    return (
-      <div
-        data-roadmap-detail-open="true"
-        className={
-          isEmbedded
-            ? "flex-1 w-full h-full min-w-0 relative overflow-y-auto overscroll-contain bg-white font-sans text-neutral-900"
-            : "fixed inset-0 z-[60] overflow-y-auto overscroll-contain bg-white font-sans text-neutral-900 animate-in fade-in duration-150"
+        if (CustomRoadmapPage) {
+          return (
+            <div
+              data-roadmap-detail-open="true"
+              className={
+                isEmbedded
+                  ? "flex-1 w-full h-full min-w-0 relative overflow-y-auto overscroll-contain bg-white font-sans text-neutral-900"
+                  : "fixed inset-0 z-[60] overflow-y-auto overscroll-contain bg-white font-sans text-neutral-900 animate-in fade-in duration-150"
+              }
+            >
+              <Suspense fallback={<RoadmapPageSkeleton />}>
+                <CustomRoadmapPage
+                  onBack={() => selectRoadmapAndSyncUrl(null)}
+                  onSelectRoadmap={handleSelectRoadmap}
+                />
+              </Suspense>
+            </div>
+          );
         }
-      >
-        <RoadmapPage roadmap={selectedRoadmap} onBack={() => selectRoadmapAndSyncUrl(null)} />
+
+        return (
+          <div
+            data-roadmap-detail-open="true"
+            className={
+              isEmbedded
+                ? "flex-1 w-full h-full min-w-0 relative overflow-y-auto overscroll-contain bg-white font-sans text-neutral-900"
+                : "fixed inset-0 z-[60] overflow-y-auto overscroll-contain bg-white font-sans text-neutral-900 animate-in fade-in duration-150"
+            }
+          >
+            <RoadmapPage roadmap={selectedRoadmap} onBack={() => selectRoadmapAndSyncUrl(null)} />
+          </div>
+        );
+      })()
+    : null;
+
+  if (planOpen) {
+    return (
+      <div className="relative flex h-full min-h-0 w-full flex-1 overflow-hidden bg-white">
+        <div className={selectedRoadmap ? "hidden" : "absolute inset-0 z-10 overflow-y-auto"}>
+          <LearningPlanBuilder
+            catalog={ROADMAP_CATALOG}
+            selection={planSelection}
+            onChange={updatePlanSelection}
+            onOpenRoadmap={handleSelectRoadmap}
+            onBack={() => setPlanOpen(false)}
+          />
+        </div>
+        {selectedRoadmap ? (
+          <div className="absolute inset-0 z-20">{selectedRoadmapView}</div>
+        ) : null}
       </div>
     );
   }
+
+  if (selectedRoadmapView) return selectedRoadmapView;
 
   return (
     <div
@@ -317,7 +271,7 @@ export const RoadmapExplorer: React.FC<RoadmapExplorerProps> = ({ onBack, isEmbe
       <div
         className={`mx-auto w-full max-w-[1440px] px-5 sm:px-8 lg:px-12 pb-24 ${isEmbedded ? "pt-9 sm:pt-12" : "pt-16 sm:pt-20"}`}
       >
-        <header className="flex flex-col gap-7 pb-2 sm:flex-row sm:items-end sm:justify-between sm:gap-10">
+        <header className="flex flex-col gap-5 pb-2 sm:flex-row sm:items-end sm:justify-between sm:gap-10">
           <div className="max-w-2xl">
             <h1 className="font-serif text-[46px] font-medium leading-[1.02] tracking-tight text-neutral-950 sm:text-[60px]">
               Roadmaps
@@ -326,32 +280,37 @@ export const RoadmapExplorer: React.FC<RoadmapExplorerProps> = ({ onBack, isEmbe
               Explore {totalRoadmaps} paths for your next role, skill, or engineering challenge.
             </p>
           </div>
-          <div className="relative flex h-10 w-full max-w-[320px] shrink-0 items-center gap-2.5 px-3 rounded-xl bg-neutral-100 text-neutral-500 transition-colors duration-200 focus-within:text-neutral-950 sm:mb-1">
-            <Search
-              size={16}
-              strokeWidth={1.8}
-              aria-hidden="true"
-              className="shrink-0 transition-transform duration-200 group-focus-within:scale-105"
-            />
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search all roadmaps"
-              aria-label="Search roadmaps"
-              className="min-w-0 flex-1 bg-transparent text-[12.5px] text-neutral-950 outline-none transition-colors duration-200 placeholder:text-neutral-400 focus-visible:outline-none focus-visible:ring-0 [&::-webkit-search-cancel-button]:hidden"
-            />
-            {query.trim().length > 0 && (
-              <button
-                type="button"
-                onClick={() => setQuery("")}
-                aria-label="Clear search"
-                title="Clear (Esc)"
-                className="px-1.5 py-0.5 text-[11px] text-neutral-400 hover:text-neutral-900 transition-colors cursor-pointer select-none font-mono border-0"
-              >
-                ✕
-              </button>
-            )}
+          <div className="flex w-full shrink-0 items-center justify-end gap-2 sm:mb-1 sm:w-auto">
+            <label className="relative flex h-9 min-w-0 w-full max-w-[220px] items-center gap-2 rounded-full bg-neutral-100 px-3 text-neutral-500 transition-colors duration-200 focus-within:text-neutral-950 sm:w-[220px]">
+              <Search size={15} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search roadmaps"
+                aria-label="Search roadmaps"
+                className="min-w-0 flex-1 bg-transparent text-[12.5px] text-neutral-950 outline-none placeholder:text-neutral-400 focus-visible:outline-none focus-visible:ring-0 [&::-webkit-search-cancel-button]:hidden"
+              />
+              {query.trim().length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  aria-label="Clear search"
+                  title="Clear (Esc)"
+                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] text-neutral-400 transition-colors hover:bg-white hover:text-neutral-900"
+                >
+                  ✕
+                </button>
+              )}
+            </label>
+            <button
+              type="button"
+              onClick={() => setPlanOpen(true)}
+              aria-label={`Build learning plan, ${planSelectionCount} ${planSelectionCount === 1 ? "track" : "tracks"} selected`}
+              className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-neutral-900 px-3.5 text-[13px] font-medium text-white transition-colors hover:bg-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500 focus-visible:ring-offset-2"
+            >
+              Build <ArrowUpRight size={14} aria-hidden="true" />
+            </button>
           </div>
         </header>
 
