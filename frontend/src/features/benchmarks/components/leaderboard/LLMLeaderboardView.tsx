@@ -474,12 +474,24 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
           valB = b.performance.outputSpeedTokensPerSec.median;
           break;
         case "ttftLatency":
-          valA = a.performance.ttftSeconds.median;
-          valB = b.performance.ttftSeconds.median;
+          {
+            const latencyA = a.performance.ttftSeconds?.median;
+            const latencyB = b.performance.ttftSeconds?.median;
+            if ((latencyA == null) !== (latencyB == null)) return latencyA == null ? 1 : -1;
+            valA = latencyA ?? 0;
+            valB = latencyB ?? 0;
+          }
           break;
         case "totalResponse500":
-          valA = a.performance.endToEnd500TokensSec || 0;
-          valB = b.performance.endToEnd500TokensSec || 0;
+          {
+            const responseA = a.performance.endToEnd500TokensSec;
+            const responseB = b.performance.endToEnd500TokensSec;
+            const hasResponseA = responseA != null && responseA > 0;
+            const hasResponseB = responseB != null && responseB > 0;
+            if (hasResponseA !== hasResponseB) return hasResponseA ? -1 : 1;
+            valA = hasResponseA ? responseA : 0;
+            valB = hasResponseB ? responseB : 0;
+          }
           break;
       }
 
@@ -991,7 +1003,9 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
 
                     {/* 7. Latency TTFT */}
                     <td className="py-4 px-4 text-right font-mono tabular-nums text-sm text-neutral-700">
-                      {formatLatency(m.performance.ttftSeconds.median)}
+                      {m.performance.ttftSeconds?.median != null
+                        ? formatLatency(m.performance.ttftSeconds.median)
+                        : "—"}
                     </td>
 
                     {/* 8. Time to First Response (500-Token Time) */}
@@ -1125,23 +1139,23 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
           {[
             {
               q: "Which AI model ranks 1st on the LLM Leaderboard?",
-              a: "Claude Fable 5.2 (max with fallback) and Claude Mythos 5.2 currently hold the #1 position on the Sara Analysis Intelligence Index with a score of 65, out of 279 models ranked.",
+              a: `Claude Fable 5.2 (Max) currently leads the Artificial Analysis Intelligence Index with a score of 65. The curated catalog contains ${models.length} model variants.`,
             },
             {
               q: "What are the top models on the LLM Leaderboard?",
-              a: "The top models by Intelligence Index are: 1. Claude Fable 5.2 (max with fallback) (65) and Claude Mythos 5.2 (65), 2. Claude Fable 5.2 Fast (63), 3. Gemini 4 Carbon (high) (59), 4. Claude Opus 5.5 (max with fallback) (58), and 5. Claude Sonnet 5.5 (max with fallback) (56).",
+              a: "Leading scores include Claude Fable 5.2 (Max) (65), GPT-6.2 Astra (Max) (62), Claude Fable 5.2 (High and Xhigh) (62), Gemini 4 Carbon (High) (60), Claude Opus 5.5 (Max) (59), and GPT-6.2 Sol (Max) (57).",
             },
             {
               q: "Which AI model has the fastest output speed?",
-              a: "Celeris-1 is the fastest at 1,442.8 tokens per second, followed by K2 Horizon 375B A23B (1,009.4 t/s) and Mercury 2.5 (776 t/s).",
+              a: "Output speed is measured across the full request, including time to first token. Compare the current values in the Output Speed column; per-task timing is available in each model’s detail view when reported.",
             },
             {
               q: "Which AI model is the best all-rounder?",
-              a: "For the optimal balance of intelligence, latency, and cost per task, Claude Fable 5.2 Fast (215 tok/s, 63 Index), Claude Sonnet 5.5 (max with fallback), and Claude Haiku 5.5 (max) represent the frontier sweet-spot for production deployments.",
+              a: "There is no single best model for every workload. Compare Intelligence Index, time per task, output speed, and pricing together, then use the model detail view to inspect the measurements available for each variant.",
             },
             {
               q: "Which is the best open weights model on the leaderboard?",
-              a: "MiMo-V2.6-Pro is the highest-ranked open weights model with an Intelligence Index score of 46. There are 129 open weights models out of 279 total on the leaderboard.",
+              a: `Use the Open Weights filter and sort by Intelligence Index to see the highest-scoring models in the current catalog. It includes ${models.filter((model) => model.weightsType === "open-weights").length} open weights variants out of ${models.length} total.`,
             },
             {
               q: "What are the top open weights models on the leaderboard?",
@@ -1149,7 +1163,7 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
             },
             {
               q: "Which is the best reasoning model on the leaderboard?",
-              a: "Claude Fable 5.2 (max with fallback) leads among 118 reasoning models with an Intelligence Index score of 65, using extended thinking to solve complex problems before responding.",
+              a: `Claude Fable 5.2 (Max) leads the reported reasoning-model scores with 65 on the Artificial Analysis Intelligence Index. The curated catalog includes ${models.filter((model) => model.isReasoningModel).length} reasoning variants.`,
             },
             {
               q: "How do I filter models on the leaderboard?",

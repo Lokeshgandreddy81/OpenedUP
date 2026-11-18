@@ -54,7 +54,7 @@ function getInitialCompareModels(): string[] {
   } catch {
     // fallback
   }
-  return ["claude-fable-5-2-max-with-fallback", "gemini-4-carbon-high", "gpt-6-astra-max"];
+  return ["claude-fable-5-2-max-with-fallback", "gemini-4-carbon-high", "gpt-6-2-astra-max"];
 }
 
 export const BenchmarksView: React.FC<BenchmarksViewProps> = ({
@@ -150,7 +150,7 @@ export const BenchmarksView: React.FC<BenchmarksViewProps> = ({
       const baseline = [
         prev.find((id) => id !== model.id),
         "claude-opus-5-5-max-with-fallback",
-        "gpt-6-astra-max",
+        "gpt-6-2-astra-max",
         "deepseek-v4-1-flash-max",
       ].find((id): id is string => Boolean(id && id !== model.id));
       return [baseline ?? model.id, model.id];

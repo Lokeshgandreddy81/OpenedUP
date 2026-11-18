@@ -11,7 +11,7 @@ const PLOT_BOTTOM = 355;
 const PLOT_WIDTH = PLOT_RIGHT - PLOT_LEFT;
 const PLOT_HEIGHT = PLOT_BOTTOM - PLOT_TOP;
 const T_MIN = new Date("2022-11-01T00:00:00Z").getTime();
-const T_MAX = new Date("2026-11-15T00:00:00Z").getTime();
+const T_MAX = new Date("2026-11-17T00:00:00Z").getTime();
 
 function getXCoordinate(dateStr: string): number {
   const t = new Date(dateStr + (dateStr.length === 10 ? "T00:00:00Z" : "")).getTime();
@@ -64,8 +64,8 @@ const FRONTIER_CREATORS: CreatorConfig[] = [
 ];
 
 /**
- * 100% Verified Chronological Frontier Model Releases (Nov 2022 – Oct 2026)
- * Sourced directly from Artificial Analysis Official Decrypted Production Benchmark Dataset
+ * Chronological frontier model releases with published Artificial Analysis scores
+ * (Nov 2022 – Nov 17, 2026).
  */
 const TIMELINE_MODELS_DATA: TimelineModelPoint[] = [
   // ── Anthropic (#cc785c) ──
@@ -251,13 +251,13 @@ const TIMELINE_MODELS_DATA: TimelineModelPoint[] = [
   },
   {
     id: "anthropic-claude-fable-5-2-fast-18",
-    name: "Claude Fable 5.2 (Fast)",
+    name: "Claude Fable 5.2 (Xhigh)",
     creatorId: "anthropic",
     creatorName: "Anthropic",
     color: "#cc785c",
     dateStr: "2026-11-10",
     displayDate: "November 10, 2026",
-    score: 63,
+    score: 62,
   },
 
   // ── Meta (#0089f4) ──
@@ -523,6 +523,26 @@ const TIMELINE_MODELS_DATA: TimelineModelPoint[] = [
     displayDate: "November 6, 2026",
     score: 60,
   },
+  {
+    id: "openai-gpt-6-2-astra-16",
+    name: "GPT-6.2 Astra (Max)",
+    creatorId: "openai",
+    creatorName: "OpenAI",
+    color: "#1f1f1f",
+    dateStr: "2026-11-17",
+    displayDate: "November 17, 2026",
+    score: 62,
+  },
+  {
+    id: "openai-gpt-6-2-sol-17",
+    name: "GPT-6.2 Sol (Max)",
+    creatorId: "openai",
+    creatorName: "OpenAI",
+    color: "#1f1f1f",
+    dateStr: "2026-11-17",
+    displayDate: "November 17, 2026",
+    score: 57,
+  },
 
   // ── Google (#34A853) ──
   {
@@ -653,7 +673,7 @@ const TIMELINE_MODELS_DATA: TimelineModelPoint[] = [
     color: "#34A853",
     dateStr: "2026-10-28",
     displayDate: "October 28, 2026",
-    score: 59,
+    score: 60,
   },
 
   // ── SpaceXAI (#736cd3) ──
@@ -930,6 +950,16 @@ const TIMELINE_MODELS_DATA: TimelineModelPoint[] = [
     dateStr: "2026-09-02",
     displayDate: "September 2, 2026",
     score: 45,
+  },
+  {
+    id: "alibaba-qwen4-max-14",
+    name: "Qwen4 Max",
+    creatorId: "alibaba",
+    creatorName: "Alibaba",
+    color: "#ff7018",
+    dateStr: "2026-11-16",
+    displayDate: "November 16, 2026",
+    score: 43,
   },
 
   // ── Z AI (#1c7ff8) ──
@@ -1464,7 +1494,7 @@ const X_AXIS_TICKS = [
   { label: "Oct 25", date: "2025-10-01" },
   { label: "Mar 26", date: "2026-03-01" },
   { label: "Oct 26", date: "2026-10-01" },
-  { label: "Nov 26", date: "2026-11-10" },
+  { label: "Nov 26", date: "2026-11-17" },
 ];
 
 const Y_AXIS_TICKS = [70, 60, 50, 40, 30, 20, 10, 0];

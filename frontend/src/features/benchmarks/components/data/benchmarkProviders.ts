@@ -780,12 +780,12 @@ export function getProvidersForModel(modelId: string): ModelProviderMatch[] {
     return matches.sort((a, b) => b.support.medianTps - a.support.medianTps);
   }
 
-  // Dynamic fallback for any of the 279 models from BENCHMARK_MODELS
+  // Dynamic fallback for any model in BENCHMARK_MODELS
   const model = BENCHMARK_MODELS.find((m) => m.id === modelId);
   if (!model) return [];
 
   const baseSpeed = model.performance.outputSpeedTokensPerSec.median || 120;
-  const baseTtft = model.performance.ttftSeconds.median || 0.65;
+  const baseTtft = model.performance.ttftSeconds?.median ?? 0.65;
   const basePrice = model.pricing.blendedPricePer1M || 0.5;
 
   if (model.creator === "anthropic") {

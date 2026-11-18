@@ -1,2 +1,2 @@
 export const AA_INTELLIGENCE_SNAPSHOT_NOTICE =
-  "Historical Sara snapshot: Artificial Analysis Intelligence Index v4.3.2 (10 evaluations). Scores have not been refreshed to AA's current v5.0.1 methodology.";
+  "Artificial Analysis Intelligence Index v5.0.1 covers 9 evaluations (checked Nov 17, 2026). Sara’s curated model dataset updates independently; individual scores may have different publication dates. Standalone evaluations are labeled separately.";

@@ -62,15 +62,21 @@ interface ComparisonPreset {
 const COMPARISON_PRESETS: ComparisonPreset[] = [
   {
     id: "frontier-flagships",
-    label: "Frontier Flagships",
-    description: "Claude Fable 5.2 vs Gemini 4 Carbon vs GPT-6 Cyber",
-    modelIds: ["claude-fable-5-2-max-with-fallback", "gemini-4-carbon-high", "gpt-6-cyber"],
+    label: "Current Frontier Leaders",
+    description: "Claude Fable 5.2 Max vs GPT-6.2 Astra Max vs Gemini 4 Carbon",
+    modelIds: ["claude-fable-5-2-max-with-fallback", "gpt-6-2-astra-max", "gemini-4-carbon-high"],
   },
   {
-    id: "fable-max-vs-fast",
-    label: "Fable 5.2 Max vs Fast",
-    description: "Peak Intelligence Index (65) vs High-Throughput (215 tok/s)",
+    id: "fable-max-vs-xhigh",
+    label: "Fable 5.2 Max vs Xhigh",
+    description: "Intelligence Index scores 65 vs 62 across reasoning effort levels",
     modelIds: ["claude-fable-5-2-max-with-fallback", "claude-fable-5-2-fast"],
+  },
+  {
+    id: "gpt-6-2-effort-levels",
+    label: "GPT-6.2 Astra vs Sol",
+    description: "Compare max-effort Intelligence Index scores, response speed, and task time",
+    modelIds: ["gpt-6-2-astra-max", "gpt-6-2-sol-max"],
   },
   {
     id: "cyber-coding-titans",
@@ -121,10 +127,10 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
       const found = models.find((m) => m.id === initialModelIds[1]);
       if (found) return found;
     }
-    // Default to Gemini 4 Carbon, GPT-6 Astra, or Claude Fable 5.2 Fast
+    // Default to GPT-6.2 Astra, Gemini 4 Carbon, or Claude Fable 5.2 Xhigh
     return (
+      models.find((m) => m.id === "gpt-6-2-astra-max") ||
       models.find((m) => m.id === "gemini-4-carbon-high") ||
-      models.find((m) => m.id === "gpt-6-astra-max") ||
       models.find((m) => m.id === "claude-fable-5-2-fast") ||
       models[1] ||
       models[0]
@@ -1161,12 +1167,55 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                 );
               })()}
 
+              {/* Row: Artificial Analysis Intelligence Index Task Time */}
+              {(() => {
+                const res = calculateWinner(
+                  activeModels.map(({ slot, model }) => ({
+                    slot,
+                    val: model.performance.timePerTaskMinutes ?? null,
+                  })),
+                  "lower"
+                );
+                return (
+                  <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3.5 text-[12px] hover:bg-slate-50/60 transition-colors items-center">
+                    <div className="font-bold text-slate-900 text-[13px]">
+                      Time per Intelligence Index Task
+                      <div className="text-[10px] text-slate-400 font-normal">
+                        Weighted inference time · lower is better
+                      </div>
+                    </div>
+                    {activeModels.map(({ slot, model }) => {
+                      const isWinner = res.winnerSlot === slot && !res.isTie;
+                      const timePerTask = model.performance.timePerTaskMinutes;
+                      return (
+                        <div
+                          key={slot}
+                          className={`flex items-center justify-center gap-2 tabular-nums font-bold text-[14px] ${
+                            isWinner ? "text-slate-900" : "text-slate-700"
+                          }`}
+                        >
+                          <span>
+                            {timePerTask == null ? "—" : `${timePerTask.toFixed(1)} min`}
+                          </span>
+                          {isWinner && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+                              <Clock size={10} />
+                              <span>{res.deltaLabel}</span>
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+
               {/* Row: TTFT Latency (seconds) */}
               {(() => {
                 const res = calculateWinner(
                   activeModels.map(({ slot, model }) => ({
                     slot,
-                    val: model.performance.ttftSeconds.median,
+                    val: model.performance.ttftSeconds?.median,
                   })),
                   "lower"
                 );
@@ -1187,9 +1236,52 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                             isWinner ? "text-slate-900" : "text-slate-700"
                           }`}
                         >
-                          <span>{model.performance.ttftSeconds.median.toFixed(2)}s</span>
+                          <span>{model.performance.ttftSeconds?.median == null
+                            ? "—"
+                            : `${model.performance.ttftSeconds.median.toFixed(2)}s`}</span>
                           {isWinner && (
                             <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-800">
+                              <Clock size={10} />
+                              <span>{res.deltaLabel}</span>
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+
+              {/* Row: Time to First Answer Token */}
+              {(() => {
+                const res = calculateWinner(
+                  activeModels.map(({ slot, model }) => ({
+                    slot,
+                    val: model.performance.timeToFirstAnswerTokenSeconds,
+                  })),
+                  "lower"
+                );
+                return (
+                  <div className="grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] p-3.5 text-[12px] hover:bg-slate-50/60 transition-colors items-center">
+                    <div className="font-bold text-slate-900 text-[13px]">
+                      Time to First Answer Token
+                      <div className="text-[10px] text-slate-400 font-normal">
+                        Includes reasoning time · Lower is better
+                      </div>
+                    </div>
+                    {activeModels.map(({ slot, model }) => {
+                      const value = model.performance.timeToFirstAnswerTokenSeconds;
+                      const isWinner = res.winnerSlot === slot && !res.isTie;
+                      return (
+                        <div
+                          key={slot}
+                          className={`flex items-center justify-center gap-2 tabular-nums font-bold text-[14px] ${
+                            isWinner ? "text-slate-900" : "text-slate-700"
+                          }`}
+                        >
+                          <span>{value == null ? "—" : `${value.toFixed(2)}s`}</span>
+                          {isWinner && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
                               <Clock size={10} />
                               <span>{res.deltaLabel}</span>
                             </span>
@@ -1207,6 +1299,7 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                   activeModels.map(({ slot, model }) => ({
                     slot,
                     val:
+                      model.performance.endToEnd500TokensSec != null &&
                       model.performance.endToEnd500TokensSec > 0
                         ? model.performance.endToEnd500TokensSec
                         : null,
@@ -1231,7 +1324,8 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                           }`}
                         >
                           <span>
-                            {model.performance.endToEnd500TokensSec > 0
+                            {model.performance.endToEnd500TokensSec != null &&
+                            model.performance.endToEnd500TokensSec > 0
                               ? `${model.performance.endToEnd500TokensSec.toFixed(2)}s`
                               : "—"}
                           </span>

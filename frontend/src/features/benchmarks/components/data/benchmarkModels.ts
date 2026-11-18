@@ -2,7 +2,7 @@
  * Artificial Analysis Official AI Model Benchmark Dataset
  *
  * Curated static snapshot based on Artificial Analysis public model data:
- * - 279 frontier and open-weights models
+ * - 290 frontier and open-weights models
  * - Verified Quality Index (0-100 composite Artificial Analysis Intelligence Index)
  * - Real API pricing ($/1M blended, input, output)
  * - Measured latency (TTFT seconds) and output throughput (tokens/sec)
@@ -365,6 +365,117 @@ export const CREATOR_METADATA: Record<
   },
 };
 
+type Gpt62Family = "astra" | "sol";
+type Gpt62Effort = "max" | "xhigh" | "high" | "medium" | "low";
+
+const GPT62_MODEL_DATA: Record<
+  Gpt62Family,
+  {
+    label: string;
+    inputPrice: number;
+    outputPrice: number;
+    cachePrice: number;
+    costPerTask: number;
+    sharedBlend: number;
+    sourceBlend: number;
+    timePerTask: Record<Gpt62Effort, number>;
+    outputSpeed: Record<Gpt62Effort, number>;
+    timeToFirstAnswer: Record<Gpt62Effort, number>;
+    intelligence: Record<Gpt62Effort, number>;
+  }
+> = {
+  astra: {
+    label: "Astra",
+    inputPrice: 8,
+    outputPrice: 40,
+    cachePrice: 0.4,
+    costPerTask: 4,
+    sharedBlend: 16,
+    sourceBlend: 5.88,
+    timePerTask: { max: 11.5, xhigh: 6.5, high: 5.1, medium: 3.8, low: 1.5 },
+    outputSpeed: { max: 60, xhigh: 57, high: 58, medium: 57, low: 56 },
+    timeToFirstAnswer: { max: 178.49, xhigh: 53.87, high: 23.05, medium: 2.96, low: 2.81 },
+    intelligence: { max: 62, xhigh: 62, high: 60, medium: 57, low: 46 },
+  },
+  sol: {
+    label: "Sol",
+    inputPrice: 2,
+    outputPrice: 10,
+    cachePrice: 0.1,
+    costPerTask: 1.01,
+    sharedBlend: 4,
+    sourceBlend: 1.47,
+    timePerTask: { max: 7.9, xhigh: 4.9, high: 4.2, medium: 3.1, low: 1.4 },
+    outputSpeed: { max: 85, xhigh: 82, high: 79, medium: 74, low: 71 },
+    timeToFirstAnswer: { max: 68.17, xhigh: 27.37, high: 9.98, medium: 3.09, low: 2.02 },
+    intelligence: { max: 57, xhigh: 56, high: 55, medium: 53, low: 41 },
+  },
+};
+
+function createGpt62Model(family: Gpt62Family, effort: Gpt62Effort): AIModelBenchmark {
+  const data = GPT62_MODEL_DATA[family];
+  const intelligenceIndex = data.intelligence[effort];
+  const name = `GPT-6.2 ${data.label} (${effort})`;
+
+  return {
+    id: `gpt-6-2-${family}-${effort}`,
+    name,
+    creator: "openai",
+    creatorDisplayName: "OpenAI",
+    releaseDate: "2026-11-17",
+    weightsType: "proprietary",
+    contextWindowTokens: 1000000,
+    maxOutputTokens: 128000,
+    isReasoningModel: true,
+    reasoningType: "extended-thinking",
+    modalities: ["text", "vision"],
+    quality: {
+      intelligenceIndex,
+      critPtV2HardSubset: null,
+      aa3dElo: effort === "max" ? (family === "astra" ? 1318 : 1259) : null,
+      aaRobotics01: effort === "max" ? (family === "astra" ? 79 : 78) : null,
+      mmluPro: null,
+      gpqaDiamond: null,
+      sweBenchVerified: null,
+      humanitiesLastExam: null,
+      chatbotArenaElo: null,
+      omniscienceAccuracy: null,
+      omniscienceNonHallucination: null,
+      math500: null,
+      briefcaseV11: null,
+      gdpvalAa: null,
+      terminalBench40: null,
+      frontierCode20: null,
+      analystAgentAa: null,
+      itBenchAa: null,
+      automationBenchAa: null,
+      harveyLabAa: null,
+      gdpPdfAllPass: null,
+      hleDiamond: null,
+      terminalBenchScience01: null,
+    },
+    performance: {
+      outputSpeedTokensPerSec: { median: data.outputSpeed[effort] },
+      ttftSeconds: null,
+      timeToFirstAnswerTokenSeconds: data.timeToFirstAnswer[effort],
+      endToEnd500TokensSec: null,
+      timePerTaskMinutes: data.timePerTask[effort],
+    },
+    pricing: {
+      blendedPricePer1M: data.sharedBlend,
+      sourceBlendedPricePer1M: data.sourceBlend,
+      sourceBlendedPriceBasis: "Artificial Analysis 7:2:1 cache-hit:input:output mix",
+      inputPricePer1M: data.inputPrice,
+      outputPricePer1M: data.outputPrice,
+      cacheHitPricePer1M: data.cachePrice,
+      costPerTaskUsd: data.costPerTask,
+    },
+    summary: `${name} scores ${intelligenceIndex} on the Artificial Analysis Intelligence Index v5.0.1.`,
+    tags: ["reasoning", "frontier", "coding", "agentic"],
+    officialUrl: `https://artificialanalysis.ai/models/gpt-6-2-${family}`,
+  };
+}
+
 export const BENCHMARK_MODELS: AIModelBenchmark[] = [
   {
     id: "claude-fable-5-2-max-with-fallback",
@@ -478,13 +589,13 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 14.8,
     },
     summary:
-      "Claude Mythos 5.2 (cyber-frontier) evaluated on Artificial Analysis benchmarks by Anthropic. Intelligence score: 65/100 (#1 globally, tied), restricted high-assurance cyber/science evaluation.",
+      "Claude Mythos 5.2 (cyber-frontier) is a restricted high-assurance cyber/science evaluation. Its score is not listed as a current public Intelligence Index ranking.",
     tags: ["reasoning", "frontier", "cybersecurity", "science"],
     officialUrl: "https://artificialanalysis.ai/models/claude-mythos-5-2",
   },
   {
     id: "claude-fable-5-2-fast",
-    name: "Claude Fable 5.2 (fast mode)",
+    name: "Claude Fable 5.2 (xhigh)",
     creator: "anthropic",
     creatorDisplayName: "Anthropic",
     releaseDate: "2026-11-10",
@@ -495,7 +606,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
     reasoningType: "extended-thinking",
     modalities: ["text", "vision"],
     quality: {
-      intelligenceIndex: 63,
+      intelligenceIndex: 62,
       mmluPro: null,
       gpqaDiamond: 86.8,
       sweBenchVerified: 91.2,
@@ -517,29 +628,28 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       terminalBenchScience01: null,
     },
     performance: {
-      outputSpeedTokensPerSec: {
-        median: 215,
-        p90: 245,
-      },
-      ttftSeconds: {
-        median: 0.85,
-        p90: 1.15,
-      },
-      endToEnd500TokensSec: 3.17,
-      reasoningDurationMedianSec: 48,
+      outputSpeedTokensPerSec: { median: 113 },
+      ttftSeconds: null,
+      timeToFirstAnswerTokenSeconds: 56.85,
+      endToEnd500TokensSec: null,
+      timePerTaskMinutes: 23.8,
     },
     pricing: {
-      blendedPricePer1M: 32.0,
-      inputPricePer1M: 16.0,
-      outputPricePer1M: 80.0,
-      cacheHitPricePer1M: 4.0,
-      costPerTaskUsd: 16.5,
+      blendedPricePer1M: 16.0,
+      sourceBlendedPricePer1M: 5.74,
+      sourceBlendedPriceBasis: "Artificial Analysis 7:2:1 cache-hit:input:output mix",
+      inputPricePer1M: 8.0,
+      outputPricePer1M: 40.0,
+      cacheHitPricePer1M: 0.16,
+      costPerTaskUsd: 14.83,
     },
-    summary:
-      "Claude Fable 5.2 (fast mode) evaluated on Artificial Analysis benchmarks by Anthropic. Intelligence score: 63/100, 2.5x speedup at 215 tok/s.",
-    tags: ["reasoning", "frontier", "coding", "fast"],
+    summary: "Claude Fable 5.2 (xhigh) scores 62 on Artificial Analysis Intelligence Index v5.0.1.",
+    tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai/models/claude-fable-5-2",
   },
+  createGpt62Model("astra", "max"),
+  createGpt62Model("astra", "xhigh"),
+  createGpt62Model("astra", "high"),
   {
     id: "gemini-4-carbon-high",
     name: "Gemini 4 Carbon (high)",
@@ -553,7 +663,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
     reasoningType: "extended-thinking",
     modalities: ["text", "vision"],
     quality: {
-      intelligenceIndex: 59,
+      intelligenceIndex: 60,
       mmluPro: null,
       gpqaDiamond: 87.2,
       sweBenchVerified: 72.8,
@@ -594,7 +704,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 7.76,
     },
     summary:
-      "Gemini 4 Carbon (high) evaluated on Artificial Analysis benchmarks by Google DeepMind. Intelligence score: 59/100 (#2 globally), throughput: 100 tok/s.",
+      "Gemini 4 Carbon (high) evaluated on Artificial Analysis benchmarks by Google DeepMind. Intelligence score: 60/100, throughput: 100 tok/s.",
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai/models/gemini-4-carbon",
   },
@@ -656,6 +766,9 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
+  createGpt62Model("astra", "medium"),
+  createGpt62Model("sol", "max"),
+  createGpt62Model("sol", "xhigh"),
   {
     id: "claude-sonnet-5-5-max-with-fallback",
     name: "Claude Sonnet 5.5 (max with fallback)",
@@ -714,6 +827,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
+  createGpt62Model("sol", "high"),
   {
     id: "claude-opus-5-5-xhigh-with-fallback",
     name: "Claude Opus 5.5 (xhigh with fallback)",
@@ -1240,6 +1354,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
+  createGpt62Model("sol", "medium"),
   {
     id: "muse-wonder-max",
     name: "Muse Wonder (max)",
@@ -2167,6 +2282,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
+  createGpt62Model("astra", "low"),
   {
     id: "grok-4-7-high",
     name: "Grok 4.7 (high)",
@@ -2802,6 +2918,64 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
     tags: ["reasoning", "frontier", "high-throughput", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
+  {
+    id: "qwen4-max",
+    name: "Qwen4 Max",
+    creator: "alibaba",
+    creatorDisplayName: "Alibaba",
+    releaseDate: "2026-11-16",
+    weightsType: "proprietary",
+    contextWindowTokens: 984000,
+    maxOutputTokens: 262144,
+    isReasoningModel: true,
+    reasoningType: "extended-thinking",
+    modalities: ["text", "vision", "video"],
+    quality: {
+      intelligenceIndex: 43,
+      critPtV2HardSubset: null,
+      aa3dElo: null,
+      aaRobotics01: null,
+      mmluPro: null,
+      gpqaDiamond: null,
+      sweBenchVerified: null,
+      humanitiesLastExam: null,
+      chatbotArenaElo: null,
+      omniscienceAccuracy: null,
+      omniscienceNonHallucination: null,
+      math500: null,
+      briefcaseV11: null,
+      gdpvalAa: null,
+      terminalBench40: null,
+      frontierCode20: null,
+      analystAgentAa: null,
+      itBenchAa: null,
+      automationBenchAa: null,
+      harveyLabAa: null,
+      gdpPdfAllPass: null,
+      hleDiamond: null,
+      terminalBenchScience01: null,
+    },
+    performance: {
+      outputSpeedTokensPerSec: { median: 55 },
+      ttftSeconds: null,
+      timeToFirstAnswerTokenSeconds: 155.42,
+      endToEnd500TokensSec: null,
+      timePerTaskMinutes: 32.1,
+    },
+    pricing: {
+      blendedPricePer1M: 2.25,
+      sourceBlendedPricePer1M: 0.8,
+      sourceBlendedPriceBasis: "Artificial Analysis 7:2:1 cache-hit:input:output mix",
+      inputPricePer1M: 1.5,
+      outputPricePer1M: 4.5,
+      cacheHitPricePer1M: 0.075,
+      costPerTaskUsd: 3.27,
+    },
+    summary: "Qwen4 Max scores 43 on the Artificial Analysis Intelligence Index v5.0.1.",
+    tags: ["reasoning", "frontier", "multimodal"],
+    officialUrl: "https://artificialanalysis.ai/models/qwen4-max",
+  },
+  createGpt62Model("sol", "low"),
   {
     id: "claude-opus-5-5-low-with-fallback",
     name: "Claude Opus 5.5 (low with fallback)",

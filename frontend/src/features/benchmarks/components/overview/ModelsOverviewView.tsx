@@ -59,33 +59,30 @@ const LANGUAGE_MODELS_DATA: {
         color: "#CC785C",
       },
       {
-        name: "Claude Mythos\n5.2 (cyber)",
+        name: "Claude Fable\n5.2 (xhigh)",
         creator: "anthropic",
-        value: 65,
-        label: "65",
+        value: 62,
+        label: "62",
         color: "#CC785C",
       },
-      {
-        name: "Claude Fable\n5.2 (fast)",
-        creator: "anthropic",
-        value: 63,
-        label: "63",
-        color: "#CC785C",
-      },
+      { name: "GPT-6.2\nAstra (max)", creator: "openai", value: 62, label: "62", color: "#171717" },
+      { name: "Claude Fable\n5.2 (high)", creator: "anthropic", value: 62, label: "62", color: "#CC785C" },
+      { name: "GPT-6.2 Astra\n(xhigh)", creator: "openai", value: 62, label: "62", color: "#171717" },
       {
         name: "Gemini 4\nCarbon (high)",
         creator: "google",
-        value: 59,
-        label: "59",
+        value: 60,
+        label: "60",
         color: "#34A853",
       },
       {
         name: "Claude Opus\n5.5 (max)",
         creator: "anthropic",
-        value: 58,
-        label: "58",
+        value: 59,
+        label: "59",
         color: "#CC785C",
       },
+      { name: "GPT-6.2\nSol (max)", creator: "openai", value: 57, label: "57", color: "#171717" },
       { name: "GPT-6\nAstra (max)", creator: "openai", value: 57, label: "57", color: "#171717" },
       {
         name: "Kimi K3.1\nPro",
@@ -121,6 +118,7 @@ const LANGUAGE_MODELS_DATA: {
       { name: "Grok 4.7\n(xhigh)", creator: "spacexai", value: 46, label: "46", color: "#736CD3" },
       { name: "MiMo-\nV2.6-Pro", creator: "xiaomi", value: 46, label: "46", color: "#FF6900" },
       { name: "GLM-5.3\n(max)", creator: "zai", value: 45, label: "45", color: "#2563EB" },
+      { name: "Qwen4 Max", creator: "alibaba", value: 43, label: "43", color: "#FF7018" },
       {
         name: "DeepSeek V4.1\nFlash (max)",
         creator: "deepseek",
@@ -324,19 +322,37 @@ const INTELLIGENCE_INDEX_MODELS: FullIndexModelItem[] = [
     country: "us",
   },
   {
-    name: "Claude Mythos\n5.2 (cyber)",
+    name: "Claude Fable\n5.2 (xhigh)",
     creator: "anthropic",
-    score: 65,
+    score: 62,
     color: "#CC785C",
     weights: "proprietary",
     modality: "multimodal",
     country: "us",
   },
   {
-    name: "Claude Fable\n5.2 (fast)",
+    name: "GPT-6.2\nAstra (max)",
+    creator: "openai",
+    score: 62,
+    color: "#171717",
+    weights: "proprietary",
+    modality: "multimodal",
+    country: "us",
+  },
+  {
+    name: "Claude Fable\n5.2 (high)",
     creator: "anthropic",
-    score: 63,
+    score: 62,
     color: "#CC785C",
+    weights: "proprietary",
+    modality: "multimodal",
+    country: "us",
+  },
+  {
+    name: "GPT-6.2 Astra (xhigh)",
+    creator: "openai",
+    score: 62,
+    color: "#171717",
     weights: "proprietary",
     modality: "multimodal",
     country: "us",
@@ -344,8 +360,26 @@ const INTELLIGENCE_INDEX_MODELS: FullIndexModelItem[] = [
   {
     name: "Gemini 4\nCarbon (high)",
     creator: "google",
-    score: 59,
+    score: 60,
     color: "#34A853",
+    weights: "proprietary",
+    modality: "multimodal",
+    country: "us",
+  },
+  {
+    name: "Claude Opus\n5.5 (max with\nfallback)",
+    creator: "anthropic",
+    score: 59,
+    color: "#CC785C",
+    weights: "proprietary",
+    modality: "multimodal",
+    country: "us",
+  },
+  {
+    name: "GPT-6.2\nSol (max)",
+    creator: "openai",
+    score: 57,
+    color: "#171717",
     weights: "proprietary",
     modality: "multimodal",
     country: "us",
@@ -502,6 +536,15 @@ const INTELLIGENCE_INDEX_MODELS: FullIndexModelItem[] = [
     weights: "proprietary",
     modality: "multimodal",
     country: "us",
+  },
+  {
+    name: "Qwen4 Max",
+    creator: "alibaba",
+    score: 43,
+    color: "#FF7018",
+    weights: "proprietary",
+    modality: "multimodal",
+    country: "cn",
   },
   {
     name: "GLM-5.3-Flash",
@@ -2633,7 +2676,8 @@ export const ResponseTimeFullSection: React.FC = () => {
     for (const bm of BENCHMARK_MODELS) {
       const norm = bm.name.toLowerCase().trim();
       if (!curatedMap.has(norm)) {
-        const total = bm.performance?.endToEnd500TokensSec || 5.0;
+        const total = bm.performance?.endToEnd500TokensSec;
+        if (total == null || total <= 0) continue;
         const prompt = bm.performance?.ttftSeconds?.median || 0.8;
         const reasoning = bm.performance?.reasoningDurationMedianSec || 0;
         const output = Math.max(0.1, +(total - prompt - reasoning).toFixed(1));
@@ -2660,7 +2704,8 @@ export const ResponseTimeFullSection: React.FC = () => {
     for (const bm of BENCHMARK_MODELS) {
       const norm = bm.name.toLowerCase().trim();
       if (!curatedMap.has(norm)) {
-        const total = bm.performance?.endToEnd500TokensSec || 5.0;
+        const total = bm.performance?.endToEnd500TokensSec;
+        if (total == null || total <= 0) continue;
         const segments = PROMPT_TYPE_FACTORS.map((f) => Math.round(total * f * 10) / 10);
         list.push({
           name: bm.name,
@@ -3254,11 +3299,11 @@ export const BenchmarkBarCard: React.FC<{
 const MODELS_FAQ_ITEMS: { q: string; a: string }[] = [
   {
     q: "Which is the most intelligent AI model?",
-    a: "Claude Fable 5.2 (max with fallback) and Claude Mythos 5.2 currently lead the Sara Analysis Intelligence Index with a score of 65, out of 279 models evaluated.",
+    a: "Claude Fable 5.2 (max) currently leads the Artificial Analysis Intelligence Index with a score of 65.",
   },
   {
     q: "What are the top AI models?",
-    a: "The top AI models by Intelligence Index are: 1. Claude Fable 5.2 (max with fallback) (65) and Claude Mythos 5.2 (65), 2. Claude Fable 5.2 Fast (63), 3. Gemini 4 Carbon (high) (59), 4. Claude Opus 5.5 (max with fallback) (58), and 5. GPT-6 Astra (max) (57).",
+    a: "The leading models by Intelligence Index are Claude Fable 5.2 (max) (65), Claude Fable 5.2 (xhigh) (62), GPT-6.2 Astra (max) (62), Claude Fable 5.2 (high) (62), and GPT-6.2 Astra (xhigh) (62).",
   },
   {
     q: "Which is the fastest AI model?",
@@ -3274,7 +3319,7 @@ const MODELS_FAQ_ITEMS: { q: string; a: string }[] = [
   },
   {
     q: "Which is the best open weights AI model?",
-    a: "MiMo-V2.6-Pro is the highest-ranked open weights model with an Intelligence Index score of 46. There are 129 open weights models out of 279 total evaluated.",
+    a: `MiMo-V2.6-Pro is the highest-ranked open weights model with an Intelligence Index score of 46. The current curated catalog contains ${BENCHMARK_MODELS.filter((model) => model.weightsType === "open-weights").length} open weights models out of ${BENCHMARK_MODELS.length} total models.`,
   },
   {
     q: "What are the top open weights AI models?",
@@ -3282,11 +3327,11 @@ const MODELS_FAQ_ITEMS: { q: string; a: string }[] = [
   },
   {
     q: "Which is the best reasoning model?",
-    a: "Claude Fable 5.2 (max with fallback) leads among 118 reasoning models with an Intelligence Index score of 65. Reasoning models use extended thinking to work through complex problems before providing answers.",
+    a: `Claude Fable 5.2 (max with fallback) leads among ${BENCHMARK_MODELS.filter((model) => model.isReasoningModel).length} reasoning models in the current curated catalog with an Intelligence Index score of 65. Reasoning models use extended thinking to work through complex problems before providing answers.`,
   },
   {
     q: "How are AI models compared on Sara Analysis?",
-    a: "Models are compared across multiple dimensions including intelligence (quality), pricing, output speed (tokens per second), latency (time to first token), end-to-end response time, and context window size. Performance metrics are measured directly using standardized prompts across 279 models.",
+    a: "Models are compared across multiple dimensions including intelligence (quality), pricing, output speed (tokens per second), latency (time to first token), end-to-end response time, and context window size. Performance metrics are measured directly using standardized prompts across the curated model catalog.",
   },
   {
     q: "How do I compare a specific model against others?",

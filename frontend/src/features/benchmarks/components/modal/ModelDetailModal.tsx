@@ -274,7 +274,7 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
           {activeTab === "overview" && (
             <div className="space-y-6">
               {/* Top Quick Stats Grid */}
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="p-4 rounded-2xl bg-neutral-50/80 border border-neutral-200/80">
                   <span className="text-[10px] uppercase font-semibold text-neutral-400">
                     Output Speed
@@ -287,12 +287,30 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
 
                 <div className="p-4 rounded-2xl bg-neutral-50/80 border border-neutral-200/80">
                   <span className="text-[10px] uppercase font-semibold text-neutral-400">
-                    Latency (TTFT)
+                    {model.performance.timeToFirstAnswerTokenSeconds != null
+                      ? "Time to First Answer Token"
+                      : "Latency (TTFT)"}
                   </span>
                   <div className="text-xl font-bold text-neutral-900 mt-1 tabular-nums">
-                    {model.performance.ttftSeconds.median}
-                    <span className="text-xs text-neutral-400 font-normal"> s</span>
+                    {model.performance.timeToFirstAnswerTokenSeconds ??
+                      model.performance.ttftSeconds?.median ?? "—"}
+                    {(model.performance.timeToFirstAnswerTokenSeconds != null ||
+                      model.performance.ttftSeconds?.median != null) && (
+                      <span className="text-xs text-neutral-400 font-normal"> s</span>
+                    )}
                   </div>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-neutral-50/80 border border-neutral-200/80">
+                  <span className="text-[10px] uppercase font-semibold text-neutral-400">
+                    Time per Task
+                  </span>
+                  <div className="text-xl font-bold text-neutral-900 mt-1 tabular-nums">
+                    {model.performance.timePerTaskMinutes == null
+                      ? "—"
+                      : `${model.performance.timePerTaskMinutes.toFixed(1)} min`}
+                  </div>
+                  <span className="text-[10px] text-neutral-500">Intelligence Index tasks</span>
                 </div>
 
                 <div className="p-4 rounded-2xl bg-neutral-50/80 border border-neutral-200/80">
@@ -375,7 +393,24 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
 
           {activeTab === "performance" && (
             <div className="space-y-6">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                <div className="rounded-2xl bg-neutral-50/80 p-4">
+                  <div className="mb-1 text-[11px] font-semibold uppercase text-neutral-500">
+                    Time per Task
+                  </div>
+                  <div className="text-2xl font-bold text-neutral-900 tabular-nums">
+                    {model.performance.timePerTaskMinutes == null
+                      ? "—"
+                      : model.performance.timePerTaskMinutes.toFixed(1)}
+                    {model.performance.timePerTaskMinutes != null && (
+                      <span className="text-xs text-neutral-400 font-normal"> min</span>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-neutral-500 mt-1">
+                    Artificial Analysis Intelligence Index
+                  </div>
+                </div>
+
                 <div className="rounded-2xl bg-neutral-50/80 p-4">
                   <div className="mb-1 text-[11px] font-semibold uppercase text-neutral-500">
                     Median Speed
@@ -396,10 +431,12 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
                     Latency (TTFT)
                   </div>
                   <div className="text-2xl font-bold text-neutral-900 tabular-nums">
-                    {model.performance.ttftSeconds.median}
-                    <span className="text-xs text-neutral-400 font-normal"> s</span>
+                    {model.performance.ttftSeconds?.median ?? "—"}
+                    {model.performance.ttftSeconds?.median != null && (
+                      <span className="text-xs text-neutral-400 font-normal"> s</span>
+                    )}
                   </div>
-                  {model.performance.ttftSeconds.p90 && (
+                  {model.performance.ttftSeconds?.p90 && (
                     <div className="text-[11px] text-neutral-500 mt-1">
                       p90: {model.performance.ttftSeconds.p90} s
                     </div>
@@ -408,10 +445,28 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
 
                 <div className="rounded-2xl bg-neutral-50/80 p-4">
                   <div className="mb-1 text-[11px] font-semibold uppercase text-neutral-500">
+                    Time to First Answer Token
+                  </div>
+                  <div className="text-2xl font-bold text-neutral-900 tabular-nums">
+                    {model.performance.timeToFirstAnswerTokenSeconds == null
+                      ? "—"
+                      : model.performance.timeToFirstAnswerTokenSeconds.toFixed(2)}
+                    {model.performance.timeToFirstAnswerTokenSeconds != null && (
+                      <span className="text-xs text-neutral-400 font-normal"> s</span>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-neutral-500 mt-1">
+                    Includes reasoning time
+                  </div>
+                </div>
+
+                <div className="rounded-2xl bg-neutral-50/80 p-4">
+                  <div className="mb-1 text-[11px] font-semibold uppercase text-neutral-500">
                     500-Token Time
                   </div>
                   <div className="text-2xl font-bold text-neutral-900 tabular-nums">
-                    {model.performance.endToEnd500TokensSec > 0
+                    {model.performance.endToEnd500TokensSec != null &&
+                    model.performance.endToEnd500TokensSec > 0
                       ? model.performance.endToEnd500TokensSec
                       : "—"}
                     <span className="text-xs text-neutral-400 font-normal"> s</span>

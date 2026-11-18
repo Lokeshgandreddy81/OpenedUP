@@ -64,6 +64,143 @@ export interface CodingAgentModelItem {
   isDefault15: boolean;
 }
 
+export interface ArtificialAnalysisCodingAgentResult {
+  id: string;
+  model: string;
+  effort: "max" | "xhigh" | "high" | "medium" | "low";
+  indexScore: number;
+  frontierCodeAa20: number;
+  terminalBench41: number;
+  sweAtlasQnaAa: number;
+  costUsd: number;
+  timeMinutes: number;
+  tokensMillions: number;
+}
+
+/** Artificial Analysis Coding Agent Index v2.1, Codex harness snapshot. */
+export const ARTIFICIAL_ANALYSIS_CODING_AGENT_RESULTS: ArtificialAnalysisCodingAgentResult[] = [
+  {
+    id: "gpt-6-2-astra-max",
+    model: "GPT-6.2 Astra",
+    effort: "max",
+    indexScore: 53,
+    frontierCodeAa20: 42,
+    terminalBench41: 64,
+    sweAtlasQnaAa: 55,
+    costUsd: 5.12,
+    timeMinutes: 25.1,
+    tokensMillions: 4.67,
+  },
+  {
+    id: "gpt-6-2-astra-xhigh",
+    model: "GPT-6.2 Astra",
+    effort: "xhigh",
+    indexScore: 53,
+    frontierCodeAa20: 43,
+    terminalBench41: 62,
+    sweAtlasQnaAa: 54,
+    costUsd: 3.2,
+    timeMinutes: 16.5,
+    tokensMillions: 3.09,
+  },
+  {
+    id: "gpt-6-2-astra-high",
+    model: "GPT-6.2 Astra",
+    effort: "high",
+    indexScore: 52,
+    frontierCodeAa20: 42,
+    terminalBench41: 60,
+    sweAtlasQnaAa: 55,
+    costUsd: 2.37,
+    timeMinutes: 15.8,
+    tokensMillions: 2.26,
+  },
+  {
+    id: "gpt-6-2-astra-medium",
+    model: "GPT-6.2 Astra",
+    effort: "medium",
+    indexScore: 49,
+    frontierCodeAa20: 40,
+    terminalBench41: 54,
+    sweAtlasQnaAa: 54,
+    costUsd: 1.2,
+    timeMinutes: 11.6,
+    tokensMillions: 1.02,
+  },
+  {
+    id: "gpt-6-2-astra-low",
+    model: "GPT-6.2 Astra",
+    effort: "low",
+    indexScore: 36,
+    frontierCodeAa20: 27,
+    terminalBench41: 44,
+    sweAtlasQnaAa: 36,
+    costUsd: 0.7,
+    timeMinutes: 7.8,
+    tokensMillions: 0.551,
+  },
+  {
+    id: "gpt-6-2-sol-max",
+    model: "GPT-6.2 Sol",
+    effort: "max",
+    indexScore: 49,
+    frontierCodeAa20: 42,
+    terminalBench41: 58,
+    sweAtlasQnaAa: 46,
+    costUsd: 1.22,
+    timeMinutes: 17.5,
+    tokensMillions: 4.25,
+  },
+  {
+    id: "gpt-6-2-sol-xhigh",
+    model: "GPT-6.2 Sol",
+    effort: "xhigh",
+    indexScore: 50,
+    frontierCodeAa20: 40,
+    terminalBench41: 58,
+    sweAtlasQnaAa: 51,
+    costUsd: 0.9,
+    timeMinutes: 12.6,
+    tokensMillions: 3.26,
+  },
+  {
+    id: "gpt-6-2-sol-high",
+    model: "GPT-6.2 Sol",
+    effort: "high",
+    indexScore: 47,
+    frontierCodeAa20: 38,
+    terminalBench41: 54,
+    sweAtlasQnaAa: 51,
+    costUsd: 0.76,
+    timeMinutes: 10.6,
+    tokensMillions: 2.96,
+  },
+  {
+    id: "gpt-6-2-sol-medium",
+    model: "GPT-6.2 Sol",
+    effort: "medium",
+    indexScore: 45,
+    frontierCodeAa20: 36,
+    terminalBench41: 49,
+    sweAtlasQnaAa: 50,
+    costUsd: 0.57,
+    timeMinutes: 8.4,
+    tokensMillions: 2.28,
+  },
+  {
+    id: "gpt-6-2-sol-low",
+    model: "GPT-6.2 Sol",
+    effort: "low",
+    indexScore: 37,
+    frontierCodeAa20: 28,
+    terminalBench41: 41,
+    sweAtlasQnaAa: 42,
+    costUsd: 0.33,
+    timeMinutes: 7.2,
+    tokensMillions: 1.31,
+  },
+];
+
 export const ALL_CODING_AGENT_MODELS: CodingAgentModelItem[] = [
   {
     id: "claude-code-sonnet-5-5",

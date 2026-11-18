@@ -51,7 +51,7 @@ export type WeightsType = "proprietary" | "open-weights" | "commercial-restricte
 
 export type ReasoningType = "standard" | "extended-thinking";
 
-export type Modality = "text" | "vision" | "audio";
+export type Modality = "text" | "vision" | "audio" | "video";
 
 // --- Benchmark Quality Metrics ---
 
@@ -100,23 +100,35 @@ export interface QualityMetrics {
   hleDiamond: number | null;
   /** Terminal-Bench-Science 0.1 pass@1 across three repeats (0 to 100). */
   terminalBenchScience01: number | null;
+  /** CritPt v2 hard-subset pass@1 percentage. Optional until source scores are loaded. */
+  critPtV2HardSubset?: number | null;
+  /** AA-3D v1.0 blind-vote Elo rating; not part of the Intelligence Index. */
+  aa3dElo?: number | null;
+  /** AA-Robotics v0.1 task score; not part of the Intelligence Index. */
+  aaRobotics01?: number | null;
 }
 
 // --- Benchmark Performance Metrics ---
 
 export interface PerformanceMetrics {
-  /** Output generation speed in tokens per second */
+  /** Whole-request output speed in tokens per second, as measured by AA v3 where available. */
   outputSpeedTokensPerSec: {
     median: number;
     p90?: number;
   };
-  /** Time to first token (TTFT) in seconds */
+  /** Legacy time to first token (TTFT) in seconds; null when unreported. */
   ttftSeconds: {
     median: number;
     p90?: number;
-  };
-  /** End-to-end latency for a 500-token response in seconds */
-  endToEnd500TokensSec: number;
+  } | null;
+  /** Artificial Analysis v3 time to first answer token, including reasoning time. */
+  timeToFirstAnswerTokenSeconds?: number | null;
+  /** Legacy end-to-end latency for a 500-token response in seconds; null when unreported. */
+  endToEnd500TokensSec: number | null;
+  /** Artificial Analysis v3 time to complete an Intelligence Index task, in minutes. */
+  timePerTaskMinutes?: number;
+  /** Share of requests that failed at the measured endpoint, as a percentage. */
+  endpointErrorRatePercent?: number;
   /** Median reasoning / thinking phase duration in seconds (for reasoning models) */
   reasoningDurationMedianSec?: number;
 }

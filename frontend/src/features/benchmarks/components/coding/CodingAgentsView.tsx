@@ -10,7 +10,11 @@ import { TokenUsageChartCard } from "./TokenUsageChartCard";
 import { CostChartCard } from "./CostChartCard";
 import { ExecutionTimeChartCard } from "./ExecutionTimeChartCard";
 import { SafetyRefusalChartCard } from "./SafetyRefusalChartCard";
-import { ALL_CODING_AGENT_MODELS, type CodingAgentModelItem } from "../data/codingAgentBenchmarks";
+import {
+  ALL_CODING_AGENT_MODELS,
+  ARTIFICIAL_ANALYSIS_CODING_AGENT_RESULTS,
+  type CodingAgentModelItem,
+} from "../data/codingAgentBenchmarks";
 import { SaraLogoMark } from "../ui/SaraLogoMark";
 
 export interface CodingAgentsViewProps {
@@ -296,6 +300,73 @@ export const CodingAgentsView: React.FC<CodingAgentsViewProps> = () => {
             />
 
             <CodingAgentIndexesFullChart variant="performance" />
+
+            <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-neutral-200 px-4 py-4 sm:px-5">
+                <div>
+                  <h3 className="font-serif text-lg font-normal tracking-tight text-neutral-900">
+                    Artificial Analysis Coding Agent Index v2.1
+                  </h3>
+                  <p className="mt-1 text-xs leading-relaxed text-neutral-500">
+                    Codex harness results published with GPT-6.2 on November 17, 2026. This is a
+                    separate AA index snapshot, not part of the Sara Analysis index above.
+                  </p>
+                </div>
+                <a
+                  href="https://artificialanalysis.ai/agents/coding-agents/comparisons/claude-code-vs-codex"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex shrink-0 items-center rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:border-neutral-400 hover:text-neutral-950"
+                >
+                  AA source
+                </a>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[860px] text-left text-xs tabular-nums">
+                  <thead className="bg-neutral-50 text-[10px] uppercase tracking-wide text-neutral-500">
+                    <tr>
+                      <th className="px-4 py-3 font-semibold">Model / effort</th>
+                      <th className="px-3 py-3 text-right font-semibold">Index</th>
+                      <th className="px-3 py-3 text-right font-semibold">FrontierCode 2.0</th>
+                      <th className="px-3 py-3 text-right font-semibold">Terminal-Bench 4.1</th>
+                      <th className="px-3 py-3 text-right font-semibold">SWE-Atlas Q&amp;A</th>
+                      <th className="px-3 py-3 text-right font-semibold">Cost / task</th>
+                      <th className="px-3 py-3 text-right font-semibold">Time / task</th>
+                      <th className="px-4 py-3 text-right font-semibold">Tokens / task</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-neutral-100 text-neutral-700">
+                    {ARTIFICIAL_ANALYSIS_CODING_AGENT_RESULTS.map((result) => (
+                      <tr key={result.id} className="hover:bg-neutral-50/70">
+                        <th
+                          scope="row"
+                          className="whitespace-nowrap px-4 py-3 font-medium text-neutral-900"
+                        >
+                          {result.model}{" "}
+                          <span className="font-normal capitalize text-neutral-500">
+                            ({result.effort})
+                          </span>
+                        </th>
+                        <td className="px-3 py-3 text-right font-semibold">{result.indexScore}</td>
+                        <td className="px-3 py-3 text-right">{result.frontierCodeAa20}</td>
+                        <td className="px-3 py-3 text-right">{result.terminalBench41}</td>
+                        <td className="px-3 py-3 text-right">{result.sweAtlasQnaAa}</td>
+                        <td className="px-3 py-3 text-right">${result.costUsd.toFixed(2)}</td>
+                        <td className="px-3 py-3 text-right">{result.timeMinutes.toFixed(1)}m</td>
+                        <td className="px-4 py-3 text-right">
+                          {result.tokensMillions < 1
+                            ? `${(result.tokensMillions * 1000).toFixed(0)}k`
+                            : `${result.tokensMillions.toFixed(2)}M`}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="border-t border-neutral-100 px-4 py-3 text-[11px] leading-relaxed text-neutral-500 sm:px-5">
+                The AA v2.1 index combines FrontierCode-AA 2.0, Terminal-Bench 4.1, and SWE-Atlas-QnA-AA. Cost and runtime depend on the evaluated agent harness and should not be compared directly with the Sara Analysis charts.
+              </p>
+            </div>
           </section>
 
           {/* Token Usage section */}

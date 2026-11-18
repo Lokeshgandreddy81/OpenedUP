@@ -14,6 +14,10 @@ export interface CapabilityIndexConfig {
   models: CapabilityIndexModel[];
 }
 
+function rankModels(models: CapabilityIndexModel[]): CapabilityIndexModel[] {
+  return [...models].sort((a, b) => b.value - a.value);
+}
+
 /**
  * Artificial Analysis Capability Indexes (extracted from artificialanalysis.ai /models)
  * Each index combines domain-specific evaluations; bars are sorted by weightedIndex descending.
@@ -22,29 +26,30 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
   {
     id: "financeAndAccounting",
     tabLabel: "Finance & Accounting",
-    title: "Sara Analysis Finance & Accounting Index",
+    title: "Artificial Analysis Finance & Accounting Index",
     evaluations:
-      "Incorporates 7 evaluations: AA-Omniscience, GDPval-AA v2.1, AA-Briefcase v1.1, Humanity's Last Exam, AutomationBench-AA, AA-LCR v1.1, GDP.pdf",
+      "Incorporates 5 evaluations: AA-Briefcase v1.1, AA-Omniscience v1.1, HLE-Diamond, AutomationBench-AA, GDP.pdf",
     totalModels: 279,
-    models: [
+    models: rankModels([
       {
         name: "Claude Fable 5.2 (max with fallback)",
         creator: "anthropic",
         color: "#cc785c",
-        value: 64,
+        value: 65,
       },
       {
         name: "Gemini 4 Carbon (high)",
         creator: "google",
         color: "#34A853",
-        value: 62,
+        value: 63,
       },
       {
         name: "Claude Opus 5.5 (max with fallback)",
         creator: "anthropic",
         color: "#cc785c",
-        value: 61,
+        value: 59,
       },
+      { name: "GPT-6.2 Astra (max)", creator: "openai", color: "#1f1f1f", value: 61 },
       {
         name: "Claude Sonnet 5.5 (max with fallback)",
         creator: "anthropic",
@@ -57,6 +62,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
         color: "#cc785c",
         value: 56,
       },
+      { name: "GPT-6.2 Sol (max)", creator: "openai", color: "#1f1f1f", value: 57 },
       { name: "GPT-6 Astra (max)", creator: "openai", color: "#1f1f1f", value: 55 },
       {
         name: "Muse Wonder Full (max)",
@@ -86,34 +92,35 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
       { name: "MiniMax-M3", creator: "minimax", color: "#EB3568", value: 30 },
       { name: "Inkling (xhigh)", creator: "thinking-machines", color: "#676767", value: 29 },
       { name: "Nemotron 3.5 Super VL", creator: "nvidia", color: "#76b900", value: 27 },
-    ],
+    ]),
   },
   {
     id: "strategyAndOps",
     tabLabel: "Strategy & Ops",
-    title: "Sara Analysis Strategy & Ops Index",
+    title: "Artificial Analysis Strategy & Ops Index",
     evaluations:
-      "Incorporates 6 evaluations: GDPval-AA v2.1, AA-Briefcase v1.1, AA-Omniscience, AutomationBench-AA, AA-LCR v1.1, GDP.pdf",
+      "Incorporates 4 evaluations: AutomationBench-AA, AA-Briefcase v1.1, AA-Omniscience v1.1, GDP.pdf",
     totalModels: 279,
-    models: [
+    models: rankModels([
       {
         name: "Claude Fable 5.2 (max with fallback)",
         creator: "anthropic",
         color: "#cc785c",
-        value: 66,
+        value: 67,
       },
       {
         name: "Gemini 4 Carbon (high)",
         creator: "google",
         color: "#34A853",
-        value: 65,
+        value: 61,
       },
       {
         name: "Claude Opus 5.5 (max with fallback)",
         creator: "anthropic",
         color: "#cc785c",
-        value: 64,
+        value: 61,
       },
+      { name: "GPT-6.2 Astra (max)", creator: "openai", color: "#1f1f1f", value: 63 },
       {
         name: "Claude Fable 5.1 (max with fallback)",
         creator: "anthropic",
@@ -132,6 +139,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
         color: "#0089f4",
         value: 58,
       },
+      { name: "GPT-6.2 Sol (max)", creator: "openai", color: "#1f1f1f", value: 59 },
       { name: "GPT-6 Astra (max)", creator: "openai", color: "#1f1f1f", value: 57 },
       { name: "GPT-6.1 Sol (max)", creator: "openai", color: "#1f1f1f", value: 57 },
       { name: "Kimi K3.1 Pro", creator: "kimi", color: "#047AFE", value: 57 },
@@ -155,34 +163,35 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
       { name: "MiniMax-M3", creator: "minimax", color: "#EB3568", value: 25 },
       { name: "Inkling (xhigh)", creator: "thinking-machines", color: "#676767", value: 23 },
       { name: "Nemotron 3.5 Super VL", creator: "nvidia", color: "#76b900", value: 23 },
-    ],
+    ]),
   },
   {
     id: "legal",
     tabLabel: "Legal",
-    title: "Sara Analysis Legal Index",
+    title: "Artificial Analysis Legal Index",
     evaluations:
-      "Incorporates 7 evaluations: AA-Omniscience, GDPval-AA v2.1, AA-Briefcase v1.1, Humanity's Last Exam, AA-LCR v1.1, GDP.pdf, AutomationBench-AA",
+      "Incorporates 5 evaluations: AA-Omniscience v1.1, AA-Briefcase v1.1, HLE-Diamond, GDP.pdf, AutomationBench-AA",
     totalModels: 279,
-    models: [
+    models: rankModels([
       {
         name: "Claude Fable 5.2 (max with fallback)",
         creator: "anthropic",
         color: "#cc785c",
-        value: 66,
+        value: 63,
       },
       {
         name: "Gemini 4 Carbon (high)",
         creator: "google",
         color: "#34A853",
-        value: 64,
+        value: 62,
       },
       {
         name: "Claude Opus 5.5 (max with fallback)",
         creator: "anthropic",
         color: "#cc785c",
-        value: 63,
+        value: 58,
       },
+      { name: "GPT-6.2 Astra (max)", creator: "openai", color: "#1f1f1f", value: 59 },
       {
         name: "Claude Fable 5.1 (max with fallback)",
         creator: "anthropic",
@@ -190,6 +199,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
         value: 60,
       },
       { name: "Gemini 4 Argon (high)", creator: "google", color: "#34A853", value: 60 },
+      { name: "GPT-6.2 Sol (max)", creator: "openai", color: "#1f1f1f", value: 55 },
       { name: "GPT-6 Astra (max)", creator: "openai", color: "#1f1f1f", value: 59 },
       { name: "GPT-6.1 Sol (max)", creator: "openai", color: "#1f1f1f", value: 58 },
       {
@@ -224,16 +234,16 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
       { name: "MiniMax-M3", creator: "minimax", color: "#EB3568", value: 32 },
       { name: "Inkling (xhigh)", creator: "thinking-machines", color: "#676767", value: 31 },
       { name: "Nemotron 3.5 Super VL", creator: "nvidia", color: "#76b900", value: 28 },
-    ],
+    ]),
   },
   {
     id: "healthcareAndMedical",
     tabLabel: "Healthcare & Medical",
-    title: "Sara Analysis Healthcare & Medical Index",
+    title: "Artificial Analysis Healthcare & Medical Index",
     evaluations:
-      "Incorporates 6 evaluations: AA-Omniscience, GDPval-AA v2.1, AA-Briefcase v1.1, MLCR-AA, Humanity's Last Exam, AutomationBench-AA",
+      "Incorporates 5 evaluations: AA-Omniscience v1.1, AA-Briefcase v1.1, MLCR-AA, AutomationBench-AA, HLE-Diamond",
     totalModels: 84,
-    models: [
+    models: rankModels([
       {
         name: "Claude Mythos 5.2 (cyber-frontier)",
         creator: "anthropic",
@@ -244,20 +254,21 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
         name: "Gemini 4 Carbon (high)",
         creator: "google",
         color: "#34A853",
-        value: 62,
+        value: 57,
       },
       {
         name: "Claude Opus 5.5 (max with fallback)",
         creator: "anthropic",
         color: "#cc785c",
-        value: 61,
+        value: 58,
       },
       {
         name: "Claude Fable 5.2 (max with fallback)",
         creator: "anthropic",
         color: "#cc785c",
-        value: 60,
+        value: 65,
       },
+      { name: "GPT-6.2 Astra (max)", creator: "openai", color: "#1f1f1f", value: 57 },
       {
         name: "Claude Sonnet 5.5 (max with fallback)",
         creator: "anthropic",
@@ -270,6 +281,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
         color: "#cc785c",
         value: 58,
       },
+      { name: "GPT-6.2 Sol (max)", creator: "openai", color: "#1f1f1f", value: 53 },
       { name: "GPT-6 Astra (max)", creator: "openai", color: "#1f1f1f", value: 52 },
       { name: "GPT-6.1 Sol (max)", creator: "openai", color: "#1f1f1f", value: 51 },
       { name: "Kimi K3.1 Pro", creator: "kimi", color: "#047AFE", value: 51 },
@@ -287,21 +299,21 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
       { name: "K2 Horizon 375B A23B", creator: "ifm", color: "#1521a9", value: 31 },
       { name: "MiniMax-M3", creator: "minimax", color: "#EB3568", value: 30 },
       { name: "Inkling (xhigh)", creator: "thinking-machines", color: "#676767", value: 25 },
-    ],
+    ]),
   },
   {
     id: "engineering",
     tabLabel: "Engineering",
-    title: "Sara Analysis Engineering Index",
+    title: "Artificial Analysis Engineering Index",
     evaluations:
-      "Incorporates 6 evaluations: AA-Omniscience, Humanity's Last Exam, CritPt, GDPval-AA v2.1, AA-Briefcase v1.1, Terminal-Bench 4.0",
+      "Incorporates 7 evaluations: AA-Omniscience v1.1, CritPt v2 (Hard Subset), Terminal-Bench-Science 0.1, HLE-Diamond, Terminal-Bench 4.0, FrontierCode-AA 2.0, AA-Briefcase v1.1",
     totalModels: 279,
-    models: [
+    models: rankModels([
       {
         name: "Claude Fable 5.2 (max with fallback)",
         creator: "anthropic",
         color: "#cc785c",
-        value: 72,
+        value: 73,
       },
       {
         name: "GPT-6 Cyber",
@@ -313,14 +325,15 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
         name: "Gemini 4 Carbon (high)",
         creator: "google",
         color: "#34A853",
-        value: 63,
+        value: 65,
       },
       {
         name: "Claude Opus 5.5 (max with fallback)",
         creator: "anthropic",
         color: "#cc785c",
-        value: 60,
+        value: 65,
       },
+      { name: "GPT-6.2 Astra (max)", creator: "openai", color: "#1f1f1f", value: 67 },
       {
         name: "Claude Sonnet 5.5 (max with fallback)",
         creator: "anthropic",
@@ -340,6 +353,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
         value: 56,
       },
       { name: "Gemini 4 Argon (high)", creator: "google", color: "#34A853", value: 55 },
+      { name: "GPT-6.2 Sol (max)", creator: "openai", color: "#1f1f1f", value: 61 },
       { name: "GPT-6 Astra (max)", creator: "openai", color: "#1f1f1f", value: 55 },
       { name: "Kimi K3.1 Pro", creator: "kimi", color: "#047AFE", value: 55 },
       { name: "GPT-6.1 Sol (max)", creator: "openai", color: "#1f1f1f", value: 54 },
@@ -362,34 +376,35 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
       { name: "Beam 1.0", creator: "reflection", color: "#195428", value: 31 },
       { name: "Nemotron 3.5 Super VL", creator: "nvidia", color: "#76b900", value: 30 },
       { name: "Inkling (xhigh)", creator: "thinking-machines", color: "#676767", value: 28 },
-    ],
+    ]),
   },
   {
     id: "economics",
     tabLabel: "Economics",
-    title: "Sara Analysis Economics Index",
+    title: "Artificial Analysis Economics Index",
     evaluations:
-      "Incorporates 5 evaluations: AA-Omniscience, Humanity's Last Exam, GDPval-AA v2.1, AA-Briefcase v1.1, AA-LCR v1.1",
+      "Incorporates 4 evaluations: AA-Omniscience v1.1, AA-Briefcase v1.1, HLE-Diamond, GDP.pdf",
     totalModels: 279,
-    models: [
+    models: rankModels([
       {
         name: "Claude Fable 5.2 (max with fallback)",
         creator: "anthropic",
         color: "#cc785c",
-        value: 68,
+        value: 67,
       },
       {
         name: "Gemini 4 Carbon (high)",
         creator: "google",
         color: "#34A853",
-        value: 67,
+        value: 60,
       },
       {
         name: "Claude Opus 5.5 (max with fallback)",
         creator: "anthropic",
         color: "#cc785c",
-        value: 66,
+        value: 60,
       },
+      { name: "GPT-6.2 Astra (max)", creator: "openai", color: "#1f1f1f", value: 61 },
       {
         name: "Claude Fable 5.1 (max with fallback)",
         creator: "anthropic",
@@ -409,6 +424,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
         value: 61,
       },
       { name: "Gemini 4 Argon (high)", creator: "google", color: "#34A853", value: 60 },
+      { name: "GPT-6.2 Sol (max)", creator: "openai", color: "#1f1f1f", value: 57 },
       { name: "GPT-6 Astra (max)", creator: "openai", color: "#1f1f1f", value: 60 },
       { name: "GPT-6.1 Sol (max)", creator: "openai", color: "#1f1f1f", value: 59 },
       { name: "Kimi K3.1 Pro", creator: "kimi", color: "#047AFE", value: 59 },
@@ -431,6 +447,6 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
       { name: "Beam 1.0", creator: "reflection", color: "#195428", value: 40 },
       { name: "Inkling (xhigh)", creator: "thinking-machines", color: "#676767", value: 38 },
       { name: "Nemotron 3.5 Super VL", creator: "nvidia", color: "#76b900", value: 38 },
-    ],
+    ]),
   },
 ];
