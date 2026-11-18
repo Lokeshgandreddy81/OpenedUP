@@ -170,7 +170,7 @@ export interface AIModelBenchmark {
   /** Maximum context window size in tokens */
   contextWindowTokens: number;
   /** Maximum output tokens generated in a single completion */
-  maxOutputTokens: number;
+  maxOutputTokens: number | null;
   /** Total parameter count in billions (if disclosed or estimated) */
   totalParametersB?: number;
   /** Active / activated parameter count in billions (for MoE architectures) */

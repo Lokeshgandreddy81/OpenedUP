@@ -375,7 +375,7 @@ const GPT62_MODEL_DATA: Record<
     inputPrice: number;
     outputPrice: number;
     cachePrice: number;
-    costPerTask: number;
+    costPerTask: Record<Gpt62Effort, number>;
     sharedBlend: number;
     sourceBlend: number;
     timePerTask: Record<Gpt62Effort, number>;
@@ -389,12 +389,12 @@ const GPT62_MODEL_DATA: Record<
     inputPrice: 8,
     outputPrice: 40,
     cachePrice: 0.4,
-    costPerTask: 4,
+    costPerTask: { max: 4, xhigh: 2.52, high: 2.07, medium: 1.62, low: 0.66 },
     sharedBlend: 16,
     sourceBlend: 5.88,
-    timePerTask: { max: 11.5, xhigh: 6.5, high: 5.1, medium: 3.8, low: 1.5 },
-    outputSpeed: { max: 60, xhigh: 57, high: 58, medium: 57, low: 56 },
-    timeToFirstAnswer: { max: 178.49, xhigh: 53.87, high: 23.05, medium: 2.96, low: 2.81 },
+    timePerTask: { max: 10.4, xhigh: 5.9, high: 4.8, medium: 3.7, low: 1.4 },
+    outputSpeed: { max: 66, xhigh: 63, high: 62, medium: 60, low: 60 },
+    timeToFirstAnswer: { max: 134.86, xhigh: 35.96, high: 15.01, medium: 2.68, low: 2.38 },
     intelligence: { max: 62, xhigh: 62, high: 60, medium: 57, low: 46 },
   },
   sol: {
@@ -402,12 +402,12 @@ const GPT62_MODEL_DATA: Record<
     inputPrice: 2,
     outputPrice: 10,
     cachePrice: 0.1,
-    costPerTask: 1.01,
+    costPerTask: { max: 1.01, xhigh: 0.65, high: 0.56, medium: 0.41, low: 0.18 },
     sharedBlend: 4,
     sourceBlend: 1.47,
-    timePerTask: { max: 7.9, xhigh: 4.9, high: 4.2, medium: 3.1, low: 1.4 },
-    outputSpeed: { max: 85, xhigh: 82, high: 79, medium: 74, low: 71 },
-    timeToFirstAnswer: { max: 68.17, xhigh: 27.37, high: 9.98, medium: 3.09, low: 2.02 },
+    timePerTask: { max: 7.9, xhigh: 5.1, high: 4.3, medium: 3.1, low: 1.4 },
+    outputSpeed: { max: 85, xhigh: 80, high: 78, medium: 74, low: 71 },
+    timeToFirstAnswer: { max: 57.55, xhigh: 18.95, high: 5.6, medium: 2.65, low: 1.72 },
     intelligence: { max: 57, xhigh: 56, high: 55, medium: 53, low: 41 },
   },
 };
@@ -425,7 +425,7 @@ function createGpt62Model(family: Gpt62Family, effort: Gpt62Effort): AIModelBenc
     releaseDate: "2026-11-17",
     weightsType: "proprietary",
     contextWindowTokens: 1000000,
-    maxOutputTokens: 128000,
+    maxOutputTokens: null,
     isReasoningModel: true,
     reasoningType: "extended-thinking",
     modalities: ["text", "vision"],
@@ -468,7 +468,7 @@ function createGpt62Model(family: Gpt62Family, effort: Gpt62Effort): AIModelBenc
       inputPricePer1M: data.inputPrice,
       outputPricePer1M: data.outputPrice,
       cacheHitPricePer1M: data.cachePrice,
-      costPerTaskUsd: data.costPerTask,
+      costPerTaskUsd: data.costPerTask[effort],
     },
     summary: `${name} scores ${intelligenceIndex} on the Artificial Analysis Intelligence Index v5.0.1.`,
     tags: ["reasoning", "frontier", "coding", "agentic"],
@@ -2926,7 +2926,7 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
     releaseDate: "2026-11-16",
     weightsType: "proprietary",
     contextWindowTokens: 984000,
-    maxOutputTokens: 262144,
+    maxOutputTokens: null,
     isReasoningModel: true,
     reasoningType: "extended-thinking",
     modalities: ["text", "vision", "video"],
@@ -2958,9 +2958,9 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
     performance: {
       outputSpeedTokensPerSec: { median: 55 },
       ttftSeconds: null,
-      timeToFirstAnswerTokenSeconds: 155.42,
+      timeToFirstAnswerTokenSeconds: 147.96,
       endToEnd500TokensSec: null,
-      timePerTaskMinutes: 32.1,
+      timePerTaskMinutes: 31.9,
     },
     pricing: {
       blendedPricePer1M: 2.25,

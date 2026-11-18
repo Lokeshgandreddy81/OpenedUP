@@ -1750,7 +1750,11 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                             isWinner ? "text-slate-900" : "text-slate-700"
                           }`}
                         >
-                          <span>{formatContextTokens(model.maxOutputTokens)}</span>
+                          <span>
+                            {model.maxOutputTokens == null
+                              ? "—"
+                              : formatContextTokens(model.maxOutputTokens)}
+                          </span>
                           {isWinner && (
                             <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-800">
                               {res.deltaLabel}

@@ -346,7 +346,9 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
                   <div className="flex min-h-14 items-center justify-between gap-3 rounded-xl bg-neutral-50/50 px-4 py-3">
                     <dt className="text-xs font-medium text-neutral-500">Max Output Length</dt>
                     <dd className="text-right font-semibold text-neutral-900 tabular-nums">
-                      {model.maxOutputTokens.toLocaleString()} tokens
+                      {model.maxOutputTokens == null
+                        ? "—"
+                        : `${model.maxOutputTokens.toLocaleString()} tokens`}
                     </dd>
                   </div>
                   {model.totalParametersB && (
