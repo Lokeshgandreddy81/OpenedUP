@@ -2,12 +2,14 @@ import {
   ArrayVisualizerPayloadSchema,
   ChartVisualPayloadSchema,
   ComparisonTablePayloadSchema,
+  CompositePresentationPayloadSchema,
   deriveGanttSchedule,
   ExecutionPipelinePayloadSchema,
   GanttChartPayloadSchema,
   MermaidPayloadSchema,
   ProcessLifecyclePayloadSchema,
   type ChartVisualPayload,
+  type CompositePresentationPayload,
   type GanttChartPayload,
   type GanttSchedule,
   type IntelligentUiPayload,
@@ -15,6 +17,7 @@ import {
 } from "@charan-interiors/contracts";
 
 export type ResolvedVisualType =
+  | "composite"
   | "mermaid"
   | "gantt"
   | "array_visualization"
@@ -85,6 +88,8 @@ function first(...values: unknown[]): unknown {
 
 function normalizeTypeName(name: string): ResolvedVisualType | undefined {
   const normalized = name.toLowerCase().replace(/[-_ ]/g, "").trim();
+  if (normalized.includes("composite") || normalized.includes("presentation"))
+    return "composite";
   if (
     [
       "chart",
@@ -189,6 +194,7 @@ function inferType(
       : undefined;
   }
   if (Array.isArray(raw.series)) return "chart";
+  if (Array.isArray(raw.blocks)) return "composite";
   if (Array.isArray(raw.array) || Array.isArray(raw.items) || ("target" in raw && "steps" in raw))
     return "array_visualization";
   if (
@@ -688,6 +694,18 @@ function domainWarnings(
       });
     }
   }
+  if (type === "composite") {
+    const presentation = payload as CompositePresentationPayload;
+    presentation.blocks.forEach((block, index) => {
+      if (block.kind !== "chart") return;
+      warnings.push(
+        ...domainWarnings("chart", block.chart, undefined).map((issue) => ({
+          ...issue,
+          path: `blocks.${index}.${issue.path}`,
+        }))
+      );
+    });
+  }
   return warnings;
 }
 
@@ -719,6 +737,10 @@ export function resolveIntelligentUi(payload: unknown, hint?: string): Intellige
     };
   };
   switch (type) {
+    case "composite":
+      candidate = source;
+      schema = CompositePresentationPayloadSchema;
+      break;
     case "gantt":
       candidate = normalizeGantt(source);
       schema = GanttChartPayloadSchema;

@@ -149,6 +149,59 @@ export interface ChartVisualPayload {
   series: ChartDataSeries[];
 }
 
+export interface PresentationTextBlock {
+  kind: "text";
+  title?: string;
+  body: string;
+}
+
+export interface PresentationCalloutBlock {
+  kind: "callout";
+  tone: "insight" | "example" | "caution";
+  title?: string;
+  body: string;
+}
+
+export interface PresentationStepsBlock {
+  kind: "steps";
+  title?: string;
+  steps: Array<{ title: string; body: string }>;
+}
+
+export interface PresentationComparisonBlock {
+  kind: "comparison";
+  title?: string;
+  items: Array<{ title: string; summary: string; points?: string[] }>;
+}
+
+export interface PresentationDiagramBlock {
+  kind: "diagram";
+  title?: string;
+  direction: "LR" | "TB";
+  nodes: Array<{ id: string; title: string; detail?: string }>;
+  edges: Array<{ from: string; to: string; label?: string }>;
+}
+
+export interface PresentationChartBlock {
+  kind: "chart";
+  chart: ChartVisualPayload;
+}
+
+export type CompositePresentationBlock =
+  | PresentationTextBlock
+  | PresentationCalloutBlock
+  | PresentationStepsBlock
+  | PresentationComparisonBlock
+  | PresentationDiagramBlock
+  | PresentationChartBlock;
+
+export interface CompositePresentationPayload {
+  type: "composite";
+  title: string;
+  subtitle?: string;
+  blocks: CompositePresentationBlock[];
+}
+
 export interface MermaidPayload {
   type: "mermaid";
   title?: string;
@@ -162,4 +215,5 @@ export type IntelligentUiPayload =
   | ExecutionPipelinePayload
   | ComparisonTablePayload
   | ChartVisualPayload
-  | MermaidPayload;
+  | MermaidPayload
+  | CompositePresentationPayload;

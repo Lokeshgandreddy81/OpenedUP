@@ -774,7 +774,7 @@ function renderVisualOrCodeBlock({
         const hasVisualStructure =
           Array.isArray(parsed) ||
           (typeof raw.type === "string" &&
-            /chart|gantt|array|lifecycle|pipeline|comparison|table|mermaid|diagram/i.test(
+            /chart|gantt|array|lifecycle|pipeline|comparison|table|mermaid|diagram|composite|presentation/i.test(
               raw.type
             )) ||
           (Array.isArray(raw.array) && Array.isArray(raw.steps)) ||
@@ -783,6 +783,7 @@ function renderVisualOrCodeBlock({
           Array.isArray(raw.stages) ||
           (Array.isArray(raw.columns) && Array.isArray(raw.rows)) ||
           Array.isArray(raw.series) ||
+          Array.isArray(raw.blocks) ||
           typeof raw.chart === "string";
 
         if (hasVisualStructure) {
@@ -831,7 +832,7 @@ function inferBrokenVisualType(code: string): string | undefined {
   const declared = /"type"\s*:\s*"([a-zA-Z_-]+)"/i.exec(code)?.[1];
   if (
     declared &&
-    /chart|gantt|array|lifecycle|pipeline|comparison|table|mermaid|diagram/i.test(declared)
+    /chart|gantt|array|lifecycle|pipeline|comparison|table|mermaid|diagram|composite|presentation/i.test(declared)
   ) {
     return declared;
   }

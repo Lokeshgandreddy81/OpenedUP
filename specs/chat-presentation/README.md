@@ -3,11 +3,13 @@
 ## Next Agent Prompt
 
 Status: implementation in progress; last updated 2026-11-05. Continue the two
-presentation slices below. Preserve existing unpushed chat, thinking-progress,
-and intelligent-visual work in the current tree. Keep transcript ownership in
-`ChatMessages`, composer ownership in `ChatInput`, Markdown ownership in
-`AssistantResponse`, and visual sizing in the existing renderers. Do not change
-chat payloads, saved messages, scroll-follow semantics, or push/deploy code.
+presentation-sizing slices below. Preserve existing unpushed chat,
+thinking-progress, and intelligent-visual work in the current tree. Keep
+transcript ownership in `ChatMessages`, composer ownership in `ChatInput`,
+Markdown ownership in `AssistantResponse`, and visual sizing in the existing
+renderers. New presentation composition and new-turn scroll anchoring are owned
+by [Sara learning presentations](../intelligent-visuals/README.md); that newer
+scope supersedes this plan's earlier restriction on content and scroll changes.
 
 ### Checklist
 
@@ -46,7 +48,7 @@ measure, label legibility, and scroll anchoring. Use the unprimed
 `screenshot-critique` workflow on final candidate captures before accepting the
 visual pass.
 
-## Deferred
+## Deferred for these sizing slices
 
 - Do not add new chart types, visualization inference, animation, or content
   changes.

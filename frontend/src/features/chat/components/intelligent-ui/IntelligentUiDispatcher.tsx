@@ -2,6 +2,7 @@ import React from "react";
 import type { IntelligentUiPayload } from "@charan-interiors/contracts";
 import { ArrayVisualizerRenderer } from "./ArrayVisualizerRenderer";
 import { ChartVisualRenderer } from "./ChartVisualRenderer";
+import { CompositePresentationRenderer } from "./CompositePresentationRenderer";
 import { EducationalTableRenderer } from "./EducationalTableRenderer";
 import { ExecutionPipelineRenderer } from "./ExecutionPipelineRenderer";
 import { GanttChartRenderer } from "./GanttChartRenderer";
@@ -40,7 +41,7 @@ const IntelligentUiDispatcherContent: React.FC<IntelligentUiDispatcherProps> = (
       resolution.status === "invalid"
         ? "This visual needs a data correction before it can be shown."
         : "Sara returned a visual format this chat cannot display.";
-    return <VisualError message={message} issues={issues} />;
+    return <VisualError message={message} issues={issues} rawContent={rawContent} />;
   }
 
   const visual = renderVisual(resolution.payload, isStreaming, answerContext, resolution.schedule);
@@ -61,6 +62,8 @@ function renderVisual(
   schedule?: import("@charan-interiors/contracts").GanttSchedule
 ): React.ReactNode {
   switch (payload.type) {
+    case "composite":
+      return <CompositePresentationRenderer data={payload} />;
     case "mermaid":
       return (
         <MermaidRenderer
@@ -122,6 +125,7 @@ class IntelligentUiErrorBoundary extends React.Component<
         <VisualError
           message="This visual could not be displayed. The rest of your answer is still available."
           issues={[]}
+          rawContent={this.props.rawContent}
         />
       );
     }
@@ -148,7 +152,11 @@ const ValidationNotice: React.FC<{ issues: VisualIssue[] }> = ({ issues }) => (
   </details>
 );
 
-const VisualError: React.FC<{ message: string; issues: VisualIssue[] }> = ({ message, issues }) => (
+const VisualError: React.FC<{
+  message: string;
+  issues: VisualIssue[];
+  rawContent?: string;
+}> = ({ message, issues, rawContent = "" }) => (
   <section
     className="my-4 w-full text-sm text-rose-700"
     role="alert"
@@ -163,6 +171,16 @@ const VisualError: React.FC<{ message: string; issues: VisualIssue[] }> = ({ mes
           </li>
         ))}
       </ul>
+    )}
+    {rawContent.trim() && (
+      <details className="mt-2 text-xs text-neutral-600">
+        <summary className="w-fit cursor-pointer font-medium underline decoration-neutral-300 underline-offset-4">
+          Inspect presentation data
+        </summary>
+        <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-neutral-50 px-3 py-2 font-mono text-[11px] leading-5">
+          {rawContent.slice(0, 20_000)}
+        </pre>
+      </details>
     )}
   </section>
 );

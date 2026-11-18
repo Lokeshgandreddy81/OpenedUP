@@ -113,12 +113,20 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
   const lastAssistantMessageId = [...messages]
     .reverse()
     .find((message) => message.role === "assistant")?.id;
+  const latestUserMessageId = [...messages]
+    .reverse()
+    .find((message) => message.role === "user")?.id;
   const latestMessage = messages[messages.length - 1];
   const isGeneratingLatest = isThinking || Boolean(latestMessage?.isStreaming);
+  const lastObservedUserMessageIdRef = React.useRef(latestUserMessageId);
 
   React.useEffect(() => {
     const scrollContainer = scrollContainerRef.current;
     if (!scrollContainer) return;
+    if (latestUserMessageId !== lastObservedUserMessageIdRef.current) {
+      lastObservedUserMessageIdRef.current = latestUserMessageId;
+      shouldFollowLatestRef.current = true;
+    }
     if (shouldFollowLatestRef.current) {
       if (isThinking || latestMessage?.isStreaming) {
         scrollContainer.scrollTop = scrollContainer.scrollHeight;
@@ -132,6 +140,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
     }
   }, [
     messages.length,
+    latestUserMessageId,
     latestMessage?.id,
     latestMessage?.content,
     latestMessage?.isStreaming,

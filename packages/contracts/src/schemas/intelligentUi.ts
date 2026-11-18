@@ -354,6 +354,113 @@ export const ChartVisualPayloadSchema = z
     }
   });
 
+const PresentationTextBlockSchema = z.object({
+  kind: z.literal("text"),
+  title: z.string().max(200).optional(),
+  body: z.string().trim().min(1).max(5_000),
+});
+
+const PresentationCalloutBlockSchema = z.object({
+  kind: z.literal("callout"),
+  tone: z.enum(["insight", "example", "caution"]),
+  title: z.string().max(200).optional(),
+  body: z.string().trim().min(1).max(2_000),
+});
+
+const PresentationStepsBlockSchema = z.object({
+  kind: z.literal("steps"),
+  title: z.string().max(200).optional(),
+  steps: z
+    .array(
+      z.object({
+        title: nonEmptyText,
+        body: z.string().trim().min(1).max(2_000),
+      })
+    )
+    .min(2)
+    .max(8),
+});
+
+const PresentationComparisonBlockSchema = z.object({
+  kind: z.literal("comparison"),
+  title: z.string().max(200).optional(),
+  items: z
+    .array(
+      z.object({
+        title: nonEmptyText,
+        summary: z.string().trim().min(1).max(1_000),
+        points: z.array(nonEmptyText).max(6).optional(),
+      })
+    )
+    .min(2)
+    .max(4),
+});
+
+const PresentationDiagramBlockSchema = z
+  .object({
+    kind: z.literal("diagram"),
+    title: z.string().max(200).optional(),
+    direction: z.enum(["LR", "TB"]),
+    nodes: z
+      .array(
+        z.object({
+          id: z.string().trim().min(1).max(80),
+          title: nonEmptyText,
+          detail: z.string().trim().max(500).optional(),
+        })
+      )
+      .min(2)
+      .max(16),
+    edges: z
+      .array(
+        z.object({
+          from: z.string().trim().min(1).max(80),
+          to: z.string().trim().min(1).max(80),
+          label: z.string().trim().max(160).optional(),
+        })
+      )
+      .min(1)
+      .max(30),
+  })
+  .superRefine((diagram, context) => {
+    const nodeIds = new Set<string>();
+    diagram.nodes.forEach((node, index) => {
+      if (nodeIds.has(node.id)) {
+        context.addIssue({
+          code: "custom",
+          path: ["nodes", index, "id"],
+          message: "Diagram node IDs must be unique.",
+        });
+      }
+      nodeIds.add(node.id);
+    });
+    diagram.edges.forEach((edge, index) => {
+      if (!nodeIds.has(edge.from) || !nodeIds.has(edge.to)) {
+        context.addIssue({
+          code: "custom",
+          path: ["edges", index],
+          message: "Every diagram connection must reference existing nodes.",
+        });
+      }
+    });
+  });
+
+const CompositePresentationBlockSchema = z.discriminatedUnion("kind", [
+  PresentationTextBlockSchema,
+  PresentationCalloutBlockSchema,
+  PresentationStepsBlockSchema,
+  PresentationComparisonBlockSchema,
+  PresentationDiagramBlockSchema,
+  z.object({ kind: z.literal("chart"), chart: ChartVisualPayloadSchema }),
+]);
+
+export const CompositePresentationPayloadSchema = z.object({
+  type: z.literal("composite"),
+  title: nonEmptyText,
+  subtitle: z.string().trim().max(500).optional(),
+  blocks: z.array(CompositePresentationBlockSchema).min(1).max(12),
+});
+
 export const MermaidPayloadSchema = z.object({
   type: z.literal("mermaid"),
   title: z.string().max(500).optional(),
