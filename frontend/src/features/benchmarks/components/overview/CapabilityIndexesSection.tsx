@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from "react";
-import { ArrowUpRight } from "lucide-react";
+import React, { useState, useMemo, useEffect } from "react";
+import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
 import { CreatorLogo } from "../ui/CreatorLogo";
 import { CAPABILITY_INDEXES } from "../data/capabilityIndexes";
 import { BENCHMARK_MODELS, CREATOR_METADATA } from "../data/benchmarkModels";
@@ -24,12 +24,23 @@ type MeasuredCatalogCapabilityModel = Omit<CatalogCapabilityModel, "value"> & { 
 export const CapabilityIndexesSection: React.FC = () => {
   const [activeId, setActiveId] = useState(CAPABILITY_INDEXES[0].id);
   const [selectedModelMap, setSelectedModelMap] = useState<Record<string, string[]>>({});
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(12);
+  useEffect(() => {
+    const updatePageSize = () =>
+      setPageSize(Math.max(4, Math.min(12, Math.floor((window.innerWidth - 64) / 88))));
+    updatePageSize();
+    window.addEventListener("resize", updatePageSize);
+    return () => window.removeEventListener("resize", updatePageSize);
+  }, []);
 
   const index = CAPABILITY_INDEXES.find((i) => i.id === activeId) ?? CAPABILITY_INDEXES[0];
   const fullDomainModels = useMemo<CatalogCapabilityModel[]>(() => {
-    const measuredByName = new Map(
+    const catalogKey = (name: string, creator: string) =>
+      `${creator}:${name.replace(/\s+/g, " ").trim().toLowerCase()}`;
+    const measuredByModel = new Map(
       index.models.map((model) => [
-        model.name.replace(/\s+/g, " ").trim().toLowerCase(),
+        catalogKey(model.name, model.creator),
         model.value,
       ])
     );
@@ -39,7 +50,7 @@ export const CapabilityIndexesSection: React.FC = () => {
       name: model.name,
       creator: model.creator,
       color: CREATOR_METADATA[model.creator]?.accentColor || "#64748B",
-      value: measuredByName.get(model.name.replace(/\s+/g, " ").trim().toLowerCase()) ?? null,
+      value: measuredByModel.get(catalogKey(model.name, model.creator)) ?? null,
     }));
   }, [index]);
 
@@ -52,6 +63,7 @@ export const CapabilityIndexesSection: React.FC = () => {
 
   const handleSelectIds = (ids: string[]) => {
     setSelectedModelMap((prev) => ({ ...prev, [activeId]: ids }));
+    setPage(0);
   };
 
   const activeModels = useMemo(
@@ -62,6 +74,11 @@ export const CapabilityIndexesSection: React.FC = () => {
       }),
     [fullDomainModels, selectedIds]
   );
+
+  const pageCount = Math.max(1, Math.ceil(activeModels.length / pageSize));
+  const currentPage = Math.min(page, pageCount - 1);
+  const chartModels = activeModels.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
+  const measuredCount = fullDomainModels.filter((model) => model.value !== null).length;
 
   const filterItems: BenchmarkFilterModelItem[] = useMemo(
     () =>
@@ -103,7 +120,10 @@ export const CapabilityIndexesSection: React.FC = () => {
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setActiveId(tab.id)}
+                onClick={() => {
+                  setActiveId(tab.id);
+                  setPage(0);
+                }}
                 className={`px-3 py-1.5 rounded-md text-[13px] whitespace-nowrap transition-colors cursor-pointer ${
                   isActive
                     ? "bg-neutral-100 text-neutral-900 font-semibold"
@@ -144,8 +164,50 @@ export const CapabilityIndexesSection: React.FC = () => {
             />
           </div>
 
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-[12px] text-neutral-500">
+            <p aria-live="polite">
+              {measuredCount} of {BENCHMARK_MODELS.length} catalog models have a score recorded
+              {selectedIds.length > 0 && ` · ${activeModels.length} selected`}
+            </p>
+            {activeModels.length > 0 && (
+              <div className="flex items-center gap-3">
+                <span>
+                  Showing {currentPage * pageSize + 1}–
+                  {Math.min((currentPage + 1) * pageSize, activeModels.length)} of{" "}
+                  {activeModels.length}
+                </span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    aria-label="Previous capability chart page"
+                    disabled={currentPage === 0}
+                    onClick={() => setPage(currentPage - 1)}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full text-neutral-600 transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-35"
+                  >
+                    <ArrowLeft size={15} />
+                  </button>
+                  <span
+                    className="tabular-nums"
+                    aria-label={`Page ${currentPage + 1} of ${pageCount}`}
+                  >
+                    {currentPage + 1} / {pageCount}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Next capability chart page"
+                    disabled={currentPage >= pageCount - 1}
+                    onClick={() => setPage(currentPage + 1)}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full text-neutral-600 transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-35"
+                  >
+                    <ArrowRight size={15} />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
           {/* Bar Chart */}
-          <div className="relative mt-8 overflow-x-auto no-scrollbar">
+          <div className="relative mt-4">
             {activeModels.length === 0 ? (
               <div
                 role="status"
@@ -157,22 +219,19 @@ export const CapabilityIndexesSection: React.FC = () => {
                   : `No published ${index.tabLabel.toLowerCase()} measurements are available for the selected models.`}
               </div>
             ) : (
-              <div
-                className="pl-24 pr-8"
-                style={{ minWidth: `${Math.max(900, activeModels.length * 80)}px` }}
-              >
+              <div className="w-full pl-12 pr-3">
                 <div
                   className="relative flex items-end justify-between gap-3"
                   style={{ height: `${CHART_HEIGHT}px` }}
                 >
-                  {activeModels.map((model, idx) => {
+                  {chartModels.map((model) => {
                     const barHeightPx = Math.max(
                       30,
                       Math.round((model.value / scaleMax) * (CHART_HEIGHT - 8))
                     );
                     return (
                       <div
-                        key={`${model.creator}-${idx}`}
+                        key={model.id}
                         className="flex-1 h-full flex flex-col items-center justify-end"
                       >
                         <div
@@ -196,9 +255,9 @@ export const CapabilityIndexesSection: React.FC = () => {
 
                 {/* Creator Brand Logo Row */}
                 <div className="flex items-center justify-between gap-3 pt-3.5">
-                  {activeModels.map((model, idx) => (
+                  {chartModels.map((model) => (
                     <div
-                      key={`${model.creator}-logo-${idx}`}
+                      key={`${model.id}-logo`}
                       className="flex-1 flex justify-center items-center"
                       title={`${model.name} (${model.creator})`}
                     >
@@ -211,9 +270,9 @@ export const CapabilityIndexesSection: React.FC = () => {
 
                 {/* Angled Model Labels */}
                 <div className="flex justify-between gap-3 pt-1.5 h-[150px]">
-                  {activeModels.map((model, idx) => (
+                  {chartModels.map((model) => (
                     <div
-                      key={`${model.creator}-label-${idx}`}
+                      key={`${model.id}-label`}
                       className="flex-1 relative flex justify-center items-start"
                     >
                       <div
