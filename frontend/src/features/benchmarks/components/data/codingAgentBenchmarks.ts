@@ -64,6 +64,12 @@ export interface CodingAgentModelItem {
   isDefault15: boolean;
 }
 
+export const hasSafetyRefusalMeasurements = (
+  model: Pick<CodingAgentModelItem, "safetyRefusals">
+): model is Pick<CodingAgentModelItem, "safetyRefusals"> & {
+  safetyRefusals: SafetyRefusalRates;
+} => Boolean(model.safetyRefusals && model.safetyRefusals !== ZERO_SAFETY_REFUSALS);
+
 export interface ArtificialAnalysisCodingAgentResult {
   id: string;
   agent: "Claude Code" | "Codex";
@@ -1587,4 +1593,16 @@ export function resolveCodingAgentToModelId(agentModelId: string): string {
   if (agentModelId.includes("beam-1-0")) return "beam-1-0";
   if (agentModelId.includes("deepseek-v4-1")) return "deepseek-v4-1-flash-max";
   return agentModelId;
+}
+
+export function resolveCodingAgentToModelIds(agentModelId: string): string[] {
+  if (agentModelId === "devin-fusion-opus-luna") {
+    return ["claude-opus-5-5-max-with-fallback", "gpt-6-luna-high"];
+  }
+  if (agentModelId === "muse-code-wonder-full") return ["muse-wonder-full-max"];
+  if (agentModelId === "muse-code-wonder") return ["muse-wonder-max"];
+  if (agentModelId === "muse-code-spark-open") return ["muse-spark-open-xhigh"];
+
+  const modelId = resolveCodingAgentToModelId(agentModelId);
+  return modelId === agentModelId ? [] : [modelId];
 }

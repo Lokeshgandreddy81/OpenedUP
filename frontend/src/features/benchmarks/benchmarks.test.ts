@@ -7,6 +7,8 @@ import {
 import {
   ALL_CODING_AGENT_MODELS,
   DEFAULT_CODING_AGENT_MODEL_IDS,
+  hasSafetyRefusalMeasurements,
+  resolveCodingAgentToModelIds,
   ZERO_SAFETY_REFUSALS,
 } from "./components/data/codingAgentBenchmarks.js";
 import { ARTIFICIAL_ANALYSIS_CODING_AGENT_LEADERBOARD } from "./components/data/aaCodingAgentLeaderboard.js";
@@ -96,6 +98,37 @@ test("ALL_CODING_AGENT_MODELS: data validation, unique IDs, and percentile order
   // ZERO_SAFETY_REFUSALS constant structure
   assert.equal(ZERO_SAFETY_REFUSALS.index.blocked, 0);
   assert.equal(ZERO_SAFETY_REFUSALS.deepSwe.fallbackOpus5, 0);
+});
+
+test("coding-agent model filters map measured configs to catalog models and omit unavailable safety rows", () => {
+  const catalogIds = new Set(BENCHMARK_MODELS.map((model) => model.id));
+  assert.deepEqual(resolveCodingAgentToModelIds("muse-code-wonder-full"), ["muse-wonder-full-max"]);
+  assert.deepEqual(
+    resolveCodingAgentToModelIds("devin-fusion-opus-luna").sort(),
+    ["claude-opus-5-5-max-with-fallback", "gpt-6-luna-high"].sort()
+  );
+
+  for (const model of ALL_CODING_AGENT_MODELS) {
+    for (const modelId of resolveCodingAgentToModelIds(model.id)) {
+      assert.ok(
+        catalogIds.has(modelId),
+        `Coding config ${model.id} maps to unknown catalog ID ${modelId}`
+      );
+    }
+  }
+
+  assert.equal(hasSafetyRefusalMeasurements({ safetyRefusals: ZERO_SAFETY_REFUSALS }), false);
+  assert.equal(
+    hasSafetyRefusalMeasurements({
+      safetyRefusals: {
+        index: { blocked: 0, fallbackOpus48: 0, fallbackOpus5: 0 },
+        deepSwe: { blocked: 0, fallbackOpus48: 0, fallbackOpus5: 0 },
+        terminalBench: { blocked: 0, fallbackOpus48: 0, fallbackOpus5: 0 },
+        sweAtlas: { blocked: 0, fallbackOpus48: 0, fallbackOpus5: 0 },
+      },
+    }),
+    true
+  );
 });
 
 test("AA Coding Agent Index v2.1: 39 unique complete rows and equal-weight index scores", () => {

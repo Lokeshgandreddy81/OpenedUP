@@ -3,9 +3,10 @@ import { Info, Minus, Plus, X } from "lucide-react";
 import {
   ALL_CODING_AGENT_MODELS,
   DEFAULT_CODING_AGENT_MODEL_IDS,
+  resolveCodingAgentToModelIds,
   type CodingAgentModelItem,
 } from "../data/codingAgentBenchmarks";
-import { ModelsFilterControl } from "../ui/ChartCardControls";
+import { BENCHMARK_CATALOG_FILTER_ITEMS, ModelsFilterControl } from "../ui/ChartCardControls";
 
 const TOKEN_COLORS = {
   input: "#3B82F6",
@@ -86,6 +87,9 @@ export const TokenUsageChartCard: React.FC = () => {
   const [selectedModelIds, setSelectedModelIds] = useState<string[]>(() => [
     ...DEFAULT_CODING_AGENT_MODEL_IDS,
   ]);
+  const [selectedCatalogIds, setSelectedCatalogIds] = useState<string[]>(() =>
+    BENCHMARK_CATALOG_FILTER_ITEMS.map((model) => model.id)
+  );
   const [hoveredModel, setHoveredModel] = useState<CodingAgentModelItem | null>(null);
   const [tooltipPos, setTooltipPos] = useState<{ x: number; y: number } | null>(null);
   const [openNoteIds, setOpenNoteIds] = useState<string[]>([]);
@@ -96,10 +100,26 @@ export const TokenUsageChartCard: React.FC = () => {
   const chartModels = useMemo(
     () =>
       ALL_CODING_AGENT_MODELS.filter(
-        (model) => selectedModelIds.includes(model.id) && model.inputTokens !== undefined
+        (model) =>
+          selectedModelIds.includes(model.id) &&
+          model.inputTokens !== undefined &&
+          (selectedCatalogIds.length === BENCHMARK_CATALOG_FILTER_ITEMS.length ||
+            resolveCodingAgentToModelIds(model.id).some((id) => selectedCatalogIds.includes(id)))
       ).sort((a, b) => tokenTotal(b) - tokenTotal(a)),
-    [selectedModelIds]
+    [selectedModelIds, selectedCatalogIds]
   );
+
+  const catalogOptions = useMemo(() => {
+    const availableModelIds = new Set(
+      ALL_CODING_AGENT_MODELS.filter((model) => model.inputTokens !== undefined).flatMap((model) =>
+        resolveCodingAgentToModelIds(model.id)
+      )
+    );
+    return BENCHMARK_CATALOG_FILTER_ITEMS.map((item) => ({
+      ...item,
+      badge: availableModelIds.has(item.id) ? "Has data" : "No data",
+    }));
+  }, []);
 
   const effectiveMaxTokens = useMemo(() => {
     const maxObserved = Math.max(...chartModels.map(tokenTotal), 0.1);
@@ -148,6 +168,13 @@ export const TokenUsageChartCard: React.FC = () => {
                 defaultIds={DEFAULT_CODING_AGENT_MODEL_IDS}
                 swatchColorFor={(model) => model.modelColor}
                 shownCount={chartModels.length}
+                selectedCatalogIds={selectedCatalogIds}
+                onChangeCatalogSelection={setSelectedCatalogIds}
+                catalogOptions={catalogOptions}
+                catalogShownCount={
+                  new Set(chartModels.flatMap((model) => resolveCodingAgentToModelIds(model.id)))
+                    .size
+                }
               />
             </div>
           </div>
@@ -173,7 +200,11 @@ export const TokenUsageChartCard: React.FC = () => {
           {/* ── Chart ── */}
           {chartModels.length === 0 ? (
             <div className="flex items-center justify-center h-[265px]">
-              <p className="text-[13px] text-neutral-500">No models selected.</p>
+              <p className="text-[13px] text-neutral-500">
+                {selectedModelIds.length === 0 || selectedCatalogIds.length === 0
+                  ? "No models selected."
+                  : "No token measurements are available for the selected models."}
+              </p>
             </div>
           ) : (
             <div className="w-full overflow-x-auto no-scrollbar">

@@ -36,7 +36,16 @@ export interface MetricCardConfig {
   accentColor: string;
   metricLabel: "Higher is better" | "Lower is better";
   items: BenchmarkChartItem[];
+  allItems?: BenchmarkChartItem[];
+  modelOptions?: BenchmarkFilterModelItem[];
 }
+
+const CATALOG_MODEL_FILTER_ITEMS: BenchmarkFilterModelItem[] = BENCHMARK_MODELS.map((model) => ({
+  id: model.name,
+  name: model.name,
+  creator: model.creator,
+  color: CREATOR_METADATA[model.creator]?.accentColor,
+}));
 
 // Language charts derive from the model catalog so names and measurements have one source.
 function buildLanguageMetricCard(
@@ -57,22 +66,36 @@ function buildLanguageMetricCard(
       value == null ||
       !Number.isFinite(value) ||
       (metric === "cost" && model.pricingAvailable === false)
-    ) return [];
+    )
+      return [];
 
     const label =
       metric === "cost"
         ? `$${value < 0.01 ? value.toPrecision(2) : value.toFixed(2)}`
         : `${Number.isInteger(value) ? value : value.toFixed(1)}${metric === "speed" ? " t/s" : ""}`;
-    return [{
-      name: model.name,
-      creator: model.creator,
-      value,
-      label,
-      color: CREATOR_METADATA[model.creator]?.accentColor,
-    }];
-  }).sort((a, b) => metric === "cost" ? a.value - b.value : b.value - a.value);
+    return [
+      {
+        name: model.name,
+        creator: model.creator,
+        value,
+        label,
+        color: CREATOR_METADATA[model.creator]?.accentColor,
+      },
+    ];
+  }).sort((a, b) => (metric === "cost" ? a.value - b.value : b.value - a.value));
 
-  return { title, subtitle, accentColor, metricLabel, items: items.slice(0, 30) };
+  return {
+    title,
+    subtitle,
+    accentColor,
+    metricLabel,
+    items: items.slice(0, 30),
+    allItems: items,
+    modelOptions: CATALOG_MODEL_FILTER_ITEMS.map((option) => ({
+      ...option,
+      badge: items.some((item) => item.name === option.name) ? "Data" : "No data",
+    })),
+  };
 }
 
 const LANGUAGE_MODELS_DATA = {
@@ -3047,17 +3070,45 @@ export const ResponseTimeFullSection: React.FC = () => {
 export const BenchmarkBarCard: React.FC<{
   config: MetricCardConfig;
 }> = ({ config }) => {
-  const { title, subtitle, accentColor, metricLabel, items } = config;
+  const { title, subtitle, accentColor, metricLabel } = config;
+  const [selectedIds, setSelectedIds] = useState<string[]>(() =>
+    config.items.map((item) => item.name)
+  );
+  const dataItems = config.allItems ?? config.items;
+  const items = dataItems.filter((item) => selectedIds.includes(item.name));
+  const modelOptions =
+    config.modelOptions ??
+    dataItems.map((item) => ({
+      id: item.name,
+      name: item.name,
+      creator: item.creator,
+      color: item.color,
+      badge: "Data",
+    }));
+  const dataNames = new Set(dataItems.map((item) => item.name));
 
   if (items.length === 0) {
     const titleId = `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-title`;
     return (
       <section className="flex min-w-0 flex-col bg-white p-5 sm:p-6" aria-labelledby={titleId}>
-        <h2 id={titleId} className="font-serif text-[24px] sm:text-[26px] font-normal text-neutral-900 tracking-tight leading-tight">
-          {title}
-        </h2>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <h2
+            id={titleId}
+            className="font-serif text-[24px] sm:text-[26px] font-normal text-neutral-900 tracking-tight leading-tight"
+          >
+            {title}
+          </h2>
+          <BenchmarkModelsFilterDropdown
+            items={modelOptions}
+            selectedIds={selectedIds}
+            onChangeSelection={setSelectedIds}
+            totalCount={modelOptions.length}
+            shownCount={items.length}
+            defaultIds={config.items.map((item) => item.name)}
+          />
+        </div>
         <p role="status" aria-live="polite" className="mt-3 text-[13px] text-neutral-600">
-          No models match the selected creator for this metric.
+          No benchmark data is available for the selected models.
         </p>
       </section>
     );
@@ -3096,113 +3147,160 @@ export const BenchmarkBarCard: React.FC<{
         </div>
       </div>
 
+      <div className="mt-4 flex justify-end">
+        <BenchmarkModelsFilterDropdown
+          items={modelOptions.map((option) => ({
+            ...option,
+            badge: dataNames.has(option.name) ? "Data" : "No data",
+          }))}
+          selectedIds={selectedIds}
+          onChangeSelection={setSelectedIds}
+          totalCount={modelOptions.length}
+          shownCount={items.length}
+          defaultIds={config.items.map((item) => item.name)}
+        />
+      </div>
+
       {/* Chart Canvas Area */}
-      <div className="mt-6 w-full overflow-x-auto no-scrollbar" role="group" aria-label={`${title} chart and model labels`}>
-      <div className="relative w-full">
-        {/* Vertical Bars */}
-        <div
-          className="gap-2 sm:gap-2.5 pt-4 pb-1 relative w-full"
-          style={{ height: `${CHART_HEIGHT}px`, ...gridColsStyle }}
-        >
-          {items.map((item, idx) => {
-            const barColor = item.color || getCreatorColor(item.creator);
+      <div
+        className="mt-6 w-full overflow-x-auto no-scrollbar"
+        role="group"
+        aria-label={`${title} chart and model labels`}
+      >
+        <div className="relative w-full">
+          {/* Vertical Bars */}
+          <div
+            className="gap-2 sm:gap-2.5 pt-4 pb-1 relative w-full"
+            style={{ height: `${CHART_HEIGHT}px`, ...gridColsStyle }}
+          >
+            {items.map((item, idx) => {
+              const barColor = item.color || getCreatorColor(item.creator);
 
-            // Height normalization
-            let ratio = 0.5;
-            if (maxVal === minVal) {
-              ratio = 0.8;
-            } else if (isLowerBetter) {
-              ratio = (item.value - minVal) / (maxVal - minVal);
-              ratio = 0.16 + ratio * 0.84;
-            } else {
-              ratio = (item.value - minVal * 0.7) / (maxVal - minVal * 0.7);
-              ratio = Math.max(0.2, Math.min(1.0, ratio));
-            }
-            const barHeightPx = Math.max(48, Math.round(ratio * (CHART_HEIGHT - 48)));
+              // Height normalization
+              let ratio = 0.5;
+              if (maxVal === minVal) {
+                ratio = 0.8;
+              } else if (isLowerBetter) {
+                ratio = (item.value - minVal) / (maxVal - minVal);
+                ratio = 0.16 + ratio * 0.84;
+              } else {
+                ratio = (item.value - minVal * 0.7) / (maxVal - minVal * 0.7);
+                ratio = Math.max(0.2, Math.min(1.0, ratio));
+              }
+              const barHeightPx = Math.max(48, Math.round(ratio * (CHART_HEIGHT - 48)));
 
-            return (
+              return (
+                <div
+                  key={idx}
+                  className="flex flex-col items-center justify-end relative h-full"
+                  role="img"
+                  aria-label={`${item.name}, ${item.value}${metricLabel === "Lower is better" ? " US dollars per task" : ""}`}
+                >
+                  {/* Value text above bar */}
+                  <span className="text-[10.5px] sm:text-[11px] font-mono leading-none mb-2 select-none text-neutral-600 font-medium truncate max-w-full text-center">
+                    {item.label}
+                  </span>
+
+                  {/* Bar pill with rank number */}
+                  <div
+                    className="w-full rounded-t-sm flex items-start justify-center pt-1.5 origin-bottom relative"
+                    style={{
+                      height: `${barHeightPx}px`,
+                      backgroundColor: barColor,
+                    }}
+                  >
+                    {/* Inside rank number */}
+                    <span className="text-[10px] sm:text-[10.5px] font-mono font-bold text-white/95 select-none relative z-10">
+                      {idx + 1}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Bottom baseline */}
+          <div className="w-full border-b border-neutral-200" />
+
+          {/* Creator Brand Logo Row */}
+          <div className="gap-2 sm:gap-2.5 pt-3.5 w-full" style={gridColsStyle}>
+            {items.map((item, idx) => (
               <div
                 key={idx}
-                className="flex flex-col items-center justify-end relative h-full"
-                role="img"
-                aria-label={`${item.name}, ${item.value}${metricLabel === "Lower is better" ? " US dollars per task" : ""}`}
+                className="flex justify-center items-center py-1"
+                title={`${item.name.replace(/\n/g, " ")} (${item.creator})`}
               >
-                {/* Value text above bar */}
-                <span className="text-[10.5px] sm:text-[11px] font-mono leading-none mb-2 select-none text-neutral-600 font-medium truncate max-w-full text-center">
-                  {item.label}
-                </span>
-
-                {/* Bar pill with rank number */}
-                <div
-                  className="w-full rounded-t-sm flex items-start justify-center pt-1.5 origin-bottom relative"
-                  style={{
-                    height: `${barHeightPx}px`,
-                    backgroundColor: barColor,
-                  }}
-                >
-                  {/* Inside rank number */}
-                  <span className="text-[10px] sm:text-[10.5px] font-mono font-bold text-white/95 select-none relative z-10">
-                    {idx + 1}
-                  </span>
+                <div className="w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center">
+                  <CreatorLogo creator={item.creator} size={18} />
                 </div>
               </div>
-            );
-          })}
-        </div>
+            ))}
+          </div>
 
-        {/* Bottom baseline */}
-        <div className="w-full border-b border-neutral-200" />
-
-        {/* Creator Brand Logo Row */}
-        <div className="gap-2 sm:gap-2.5 pt-3.5 w-full" style={gridColsStyle}>
-          {items.map((item, idx) => (
-            <div
-              key={idx}
-              className="flex justify-center items-center py-1"
-              title={`${item.name.replace(/\n/g, " ")} (${item.creator})`}
-            >
-              <div className="w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center">
-                <CreatorLogo creator={item.creator} size={18} />
+          {/* Clean Multiline Model Labels (Centered under each bar, zero collision) */}
+          <div className="gap-2 sm:gap-2.5 pt-2.5 pb-2 w-full" style={gridColsStyle}>
+            {items.map((item, idx) => (
+              <div
+                key={idx}
+                className="flex flex-col items-center text-center px-1"
+                title={item.name.replace(/\n/g, " ")}
+              >
+                <span className="text-[10px] leading-[1.3] text-neutral-700 font-medium whitespace-normal break-normal [overflow-wrap:normal] w-full select-none text-center block">
+                  {item.name
+                    .replace(/\n/g, " ")
+                    .replace(/\s+/g, " ")
+                    .replace(/\s+\(([^()]*)\)$/, " · $1")
+                    .split(/(\s+)/)
+                    .map((part, partIndex) =>
+                      /^\s+$/.test(part) ? (
+                        <React.Fragment key={partIndex}>{part}</React.Fragment>
+                      ) : (
+                        <span key={partIndex} className="whitespace-nowrap">
+                          {part}
+                        </span>
+                      )
+                    )}
+                </span>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
-
-        {/* Clean Multiline Model Labels (Centered under each bar, zero collision) */}
-        <div className="gap-2 sm:gap-2.5 pt-2.5 pb-2 w-full" style={gridColsStyle}>
-          {items.map((item, idx) => (
-            <div
-              key={idx}
-              className="flex flex-col items-center text-center px-1"
-              title={item.name.replace(/\n/g, " ")}
-            >
-              <span className="text-[10px] leading-[1.3] text-neutral-700 font-medium whitespace-normal break-normal [overflow-wrap:normal] w-full select-none text-center block">
-                {item.name.replace(/\n/g, " ").replace(/\s+/g, " ").replace(/\s+\(([^()]*)\)$/, " · $1").split(/(\s+)/).map((part, partIndex) => (
-                  /^\s+$/.test(part)
-                    ? <React.Fragment key={partIndex}>{part}</React.Fragment>
-                    : <span key={partIndex} className="whitespace-nowrap">{part}</span>
-                ))}
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
       </div>
       <details className="mt-5 rounded-xl border border-neutral-200 bg-white px-4 py-3">
         <summary className="cursor-pointer text-[12px] font-medium text-neutral-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900">
-          View chart data ({items.length} models)
+          View chart data ({items.length} models with data)
         </summary>
         <div className="mt-3 overflow-x-auto no-scrollbar">
           <table className="w-full min-w-[480px] border-collapse text-left text-[12px] tabular-nums">
             <thead className="border-b border-neutral-200 text-neutral-500">
-              <tr><th scope="col" className="py-2 pr-4">Rank</th><th scope="col" className="py-2 pr-4">Model</th><th scope="col" className="py-2 pr-4">Provider</th><th scope="col" className="py-2 text-right">{subtitle}</th></tr>
+              <tr>
+                <th scope="col" className="py-2 pr-4">
+                  Rank
+                </th>
+                <th scope="col" className="py-2 pr-4">
+                  Model
+                </th>
+                <th scope="col" className="py-2 pr-4">
+                  Provider
+                </th>
+                <th scope="col" className="py-2 text-right">
+                  {subtitle}
+                </th>
+              </tr>
             </thead>
             <tbody>
               {items.map((item, idx) => (
-                <tr key={`${item.creator}-${item.name}`} className="border-b border-neutral-100 last:border-0">
+                <tr
+                  key={`${item.creator}-${item.name}`}
+                  className="border-b border-neutral-100 last:border-0"
+                >
                   <td className="py-2 pr-4 text-neutral-500">{idx + 1}</td>
-                  <th scope="row" className="py-2 pr-4 font-medium text-neutral-900">{item.name.replace(/\n/g, " ")}</th>
-                  <td className="py-2 pr-4 text-neutral-600">{CREATOR_METADATA[item.creator]?.name ?? item.creator}</td>
+                  <th scope="row" className="py-2 pr-4 font-medium text-neutral-900">
+                    {item.name.replace(/\n/g, " ")}
+                  </th>
+                  <td className="py-2 pr-4 text-neutral-600">
+                    {CREATOR_METADATA[item.creator]?.name ?? item.creator}
+                  </td>
                   <td className="py-2 text-right font-mono text-neutral-900">{item.label}</td>
                 </tr>
               ))}
@@ -3340,7 +3438,19 @@ const MODEL_TRADEOFF_MARGIN = { top: 18, right: 28, bottom: 54, left: 62 };
 
 function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
   const [activePointId, setActivePointId] = useState<string | null>(null);
-  const points = useMemo(() => {
+  const [selectedIds, setSelectedIds] = useState<string[]>(() =>
+    BENCHMARK_MODELS.flatMap((model) => {
+      const score = model.quality.intelligenceIndex;
+      const cost = model.pricing.costPerTaskUsd;
+      return score != null && cost != null && model.pricingAvailable !== false
+        ? [{ model, score, cost }]
+        : [];
+    })
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 30)
+      .map(({ model }) => model.name)
+  );
+  const allPoints = useMemo(() => {
     return BENCHMARK_MODELS.flatMap((model) => {
       const score = model.quality.intelligenceIndex;
       const cost = model.pricing.costPerTaskUsd;
@@ -3354,22 +3464,37 @@ function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
         return [];
       }
       return [{ model, score, cost }];
-    })
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 30);
+    }).sort((a, b) => b.score - a.score);
   }, [creatorFilter]);
+  const points = allPoints.filter(({ model }) => selectedIds.includes(model.name));
+  const tradeoffFilterItems = CATALOG_MODEL_FILTER_ITEMS.map((item) => ({
+    ...item,
+    badge: allPoints.some(({ model }) => model.name === item.name) ? "Data" : "No data",
+  }));
 
   if (points.length === 0) {
     return (
       <section className="mx-auto w-full max-w-5xl" aria-labelledby="model-tradeoff-title">
         <div className="mb-4">
-          <h3 id="model-tradeoff-title" className="font-serif text-[20px] sm:text-[22px] font-normal tracking-tight text-neutral-900">
+          <h3
+            id="model-tradeoff-title"
+            className="font-serif text-[20px] sm:text-[22px] font-normal tracking-tight text-neutral-900"
+          >
             Quality, at a glance
           </h3>
         </div>
-        <p role="status" aria-live="polite" className="rounded-2xl border border-neutral-200 bg-white px-5 py-6 text-[13px] text-neutral-600">
-          No models with both an Intelligence Index score and task pricing match the selected creator.
-        </p>
+        <div className="flex flex-col items-start gap-3 rounded-2xl border border-neutral-200 bg-white px-5 py-6">
+          <BenchmarkModelsFilterDropdown
+            items={tradeoffFilterItems}
+            selectedIds={selectedIds}
+            onChangeSelection={setSelectedIds}
+            totalCount={tradeoffFilterItems.length}
+            shownCount={points.length}
+          />
+          <p role="status" aria-live="polite" className="text-[13px] text-neutral-600">
+            No benchmark data is available for the selected models.
+          </p>
+        </div>
       </section>
     );
   }
@@ -3408,7 +3533,9 @@ function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
     pointGroups.set(key, [...(pointGroups.get(key) ?? []), point]);
   }
   const visiblePoints = points.map((point) => {
-    const group = pointGroups.get(`${xForCost(point.cost).toFixed(2)}:${yForScore(point.score).toFixed(2)}`)!;
+    const group = pointGroups.get(
+      `${xForCost(point.cost).toFixed(2)}:${yForScore(point.score).toFixed(2)}`
+    )!;
     const index = group.findIndex((candidate) => candidate.model.id === point.model.id);
     const angle = group.length > 1 ? (2 * Math.PI * index) / group.length : 0;
     const spread = group.length > 1 ? Math.min(6, 2.5 + group.length) : 0;
@@ -3433,12 +3560,22 @@ function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
             Quality, at a glance
           </h3>
           <p className="mt-1 text-[12px] text-neutral-500">
-            Compare Sara Analysis Intelligence Index scores with benchmark task costs. Focus or hover a point for details.
+            Compare Sara Analysis Intelligence Index scores with benchmark task costs. Focus or
+            hover a point for details.
           </p>
         </div>
-        <span className="rounded-full bg-neutral-100 px-3 py-1.5 text-[10px] font-medium text-neutral-600">
-          {points.length} plotted {points.length === 1 ? "model" : "models"}
-        </span>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <span className="rounded-full bg-neutral-100 px-3 py-1.5 text-[10px] font-medium text-neutral-600">
+            {points.length} plotted {points.length === 1 ? "model" : "models"}
+          </span>
+          <BenchmarkModelsFilterDropdown
+            items={tradeoffFilterItems}
+            selectedIds={selectedIds}
+            onChangeSelection={setSelectedIds}
+            totalCount={tradeoffFilterItems.length}
+            shownCount={points.length}
+          />
+        </div>
       </div>
       <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white px-2 py-3 sm:px-4">
         <div className="w-full overflow-x-auto no-scrollbar">
@@ -3449,7 +3586,10 @@ function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
             className="block min-w-[640px] w-full"
           >
             <title>Quality, at a glance</title>
-            <desc>Each point represents one model. Higher scores and lower task costs are preferable. Use Tab to inspect each point.</desc>
+            <desc>
+              Each point represents one model. Higher scores and lower task costs are preferable.
+              Use Tab to inspect each point.
+            </desc>
             {[0, 0.5, 1].map((step) => {
               const y = MODEL_TRADEOFF_MARGIN.top + step * plotHeight;
               const score = Math.round(maxScore - step * (maxScore - minScore));
@@ -3536,7 +3676,16 @@ function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
               return (
                 <g key={model.id}>
                   {isTied && (
-                    <line x1={x} y1={y} x2={visibleX} y2={visibleY} stroke={color} strokeOpacity="0.7" strokeWidth="1" aria-hidden="true" />
+                    <line
+                      x1={x}
+                      y1={y}
+                      x2={visibleX}
+                      y2={visibleY}
+                      stroke={color}
+                      strokeOpacity="0.7"
+                      strokeWidth="1"
+                      aria-hidden="true"
+                    />
                   )}
                   <circle
                     cx={visibleX}
@@ -3569,7 +3718,9 @@ function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
               >
                 <rect width="220" height="42" rx="8" fill="white" stroke="#D4D4D4" />
                 <text x="11" y="17" className="fill-neutral-900" fontSize="11" fontWeight="600">
-                  {activePoint.model.name.length > 26 ? `${activePoint.model.name.slice(0, 24)}…` : activePoint.model.name}
+                  {activePoint.model.name.length > 26
+                    ? `${activePoint.model.name.slice(0, 24)}…`
+                    : activePoint.model.name}
                 </text>
                 <text x="11" y="33" className="fill-neutral-600" fontSize="10">
                   Index {activePoint.score} · {formatCostTick(activePoint.cost)} per task
@@ -3585,15 +3736,32 @@ function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
           <div className="mt-3 overflow-x-auto no-scrollbar">
             <table className="w-full min-w-[480px] border-collapse text-left text-[12px] tabular-nums">
               <thead className="border-b border-neutral-200 text-neutral-500">
-                <tr><th scope="col" className="py-2 pr-4">Model</th><th scope="col" className="py-2 pr-4">Provider</th><th scope="col" className="py-2 pr-4 text-right">Intelligence Index</th><th scope="col" className="py-2 text-right">Cost per task</th></tr>
+                <tr>
+                  <th scope="col" className="py-2 pr-4">
+                    Model
+                  </th>
+                  <th scope="col" className="py-2 pr-4">
+                    Provider
+                  </th>
+                  <th scope="col" className="py-2 pr-4 text-right">
+                    Intelligence Index
+                  </th>
+                  <th scope="col" className="py-2 text-right">
+                    Cost per task
+                  </th>
+                </tr>
               </thead>
               <tbody>
                 {points.map(({ model, score, cost }) => (
                   <tr key={model.id} className="border-b border-neutral-100 last:border-0">
-                    <th scope="row" className="py-2 pr-4 font-medium text-neutral-900">{model.name}</th>
+                    <th scope="row" className="py-2 pr-4 font-medium text-neutral-900">
+                      {model.name}
+                    </th>
                     <td className="py-2 pr-4 text-neutral-600">{model.creatorDisplayName}</td>
                     <td className="py-2 pr-4 text-right font-mono text-neutral-900">{score}</td>
-                    <td className="py-2 text-right font-mono text-neutral-900">${cost.toFixed(4)}</td>
+                    <td className="py-2 text-right font-mono text-neutral-900">
+                      ${cost.toFixed(4)}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -3626,10 +3794,16 @@ export const ModelsOverviewView: React.FC = () => {
   const filterConfig = useCallback(
     (config: MetricCardConfig): MetricCardConfig => {
       if (creatorFilter === "all") return config;
-      const filtered = config.items.filter((item) => item.creator.toLowerCase() === creatorFilter);
+      const sourceItems = config.allItems ?? config.items;
+      const filtered = sourceItems.filter((item) => item.creator.toLowerCase() === creatorFilter);
       return {
         ...config,
-        items: filtered,
+        items: filtered.slice(0, config.items.length),
+        allItems: filtered,
+        modelOptions: config.modelOptions?.map((option) => ({
+          ...option,
+          badge: filtered.some((item) => item.name === option.name) ? "Data" : "No data",
+        })),
       };
     },
     [creatorFilter]
@@ -3639,14 +3813,8 @@ export const ModelsOverviewView: React.FC = () => {
     () => filterConfig(LANGUAGE_MODELS_DATA.intelligence),
     [filterConfig]
   );
-  const filteredSpeed = useMemo(
-    () => filterConfig(LANGUAGE_MODELS_DATA.speed),
-    [filterConfig]
-  );
-  const filteredCost = useMemo(
-    () => filterConfig(LANGUAGE_MODELS_DATA.cost),
-    [filterConfig]
-  );
+  const filteredSpeed = useMemo(() => filterConfig(LANGUAGE_MODELS_DATA.speed), [filterConfig]);
+  const filteredCost = useMemo(() => filterConfig(LANGUAGE_MODELS_DATA.cost), [filterConfig]);
 
   // Image Models
   const filteredTextToImage = useMemo(

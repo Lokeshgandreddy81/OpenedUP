@@ -3,12 +3,14 @@ import { Info, Plus, X } from "lucide-react";
 import {
   ALL_CODING_AGENT_MODELS,
   DEFAULT_CODING_AGENT_MODEL_IDS,
+  hasSafetyRefusalMeasurements,
+  resolveCodingAgentToModelIds,
   type CodingAgentModelItem,
   type SafetyRefusalBreakdown,
 } from "../data/codingAgentBenchmarks";
 import { ChartModelLabels } from "../ui/ChartModelLabels";
 import { chartLabelSlotWidth } from "../ui/chartModelLabelLayout";
-import { ModelsFilterControl } from "../ui/ChartCardControls";
+import { BENCHMARK_CATALOG_FILTER_ITEMS, ModelsFilterControl } from "../ui/ChartCardControls";
 
 type SafetyTab = "index" | "deepSwe" | "terminalBench" | "sweAtlas";
 
@@ -108,6 +110,9 @@ export const SafetyRefusalChartCard: React.FC<SafetyRefusalChartCardProps> = ({
   const [selectedModelIds, setSelectedModelIds] = useState<string[]>(() => [
     ...DEFAULT_CODING_AGENT_MODEL_IDS,
   ]);
+  const [selectedCatalogIds, setSelectedCatalogIds] = useState<string[]>(() =>
+    BENCHMARK_CATALOG_FILTER_ITEMS.map((model) => model.id)
+  );
   const [hoveredModel, setHoveredModel] = useState<CodingAgentModelItem | null>(null);
   const [tooltipPos, setTooltipPos] = useState<{ x: number; y: number } | null>(null);
   const [openNoteIds, setOpenNoteIds] = useState<string[]>(() => [...DEFAULT_OPEN_NOTE_IDS]);
@@ -117,13 +122,34 @@ export const SafetyRefusalChartCard: React.FC<SafetyRefusalChartCardProps> = ({
   const metricRows = useMemo(
     () =>
       ALL_CODING_AGENT_MODELS.flatMap((model) => {
+        // This shared zero object marks configurations without measured refusal data.
+        // Keep explicit per-model zero rates, but don't plot missing data as 0%.
+        if (
+          !hasSafetyRefusalMeasurements(model) ||
+          !selectedModelIds.includes(model.id) ||
+          (selectedCatalogIds.length !== BENCHMARK_CATALOG_FILTER_ITEMS.length &&
+            !resolveCodingAgentToModelIds(model.id).some((id) => selectedCatalogIds.includes(id)))
+        ) {
+          return [];
+        }
         const rates = model.safetyRefusals;
-        if (!rates || !selectedModelIds.includes(model.id)) return [];
         const breakdown = rates[activeTab];
         return [{ model, breakdown, total: refusalTotal(breakdown) }];
       }).sort((a, b) => b.total - a.total),
-    [activeTab, selectedModelIds]
+    [activeTab, selectedModelIds, selectedCatalogIds]
   );
+
+  const catalogOptions = useMemo(() => {
+    const availableModelIds = new Set(
+      ALL_CODING_AGENT_MODELS.filter(hasSafetyRefusalMeasurements).flatMap((model) =>
+        resolveCodingAgentToModelIds(model.id)
+      )
+    );
+    return BENCHMARK_CATALOG_FILTER_ITEMS.map((item) => ({
+      ...item,
+      badge: availableModelIds.has(item.id) ? "Has data" : "No data",
+    }));
+  }, []);
 
   const scaleMax = useMemo(() => {
     const rawMax = Math.max(...metricRows.map((row) => row.total), 0.1);
@@ -218,6 +244,13 @@ export const SafetyRefusalChartCard: React.FC<SafetyRefusalChartCardProps> = ({
                 defaultIds={DEFAULT_CODING_AGENT_MODEL_IDS}
                 swatchColorFor={(model) => model.modelColor}
                 shownCount={metricRows.length}
+                selectedCatalogIds={selectedCatalogIds}
+                onChangeCatalogSelection={setSelectedCatalogIds}
+                catalogOptions={catalogOptions}
+                catalogShownCount={
+                  new Set(metricRows.flatMap(({ model }) => resolveCodingAgentToModelIds(model.id)))
+                    .size
+                }
               />
             </div>
           </div>
@@ -265,7 +298,11 @@ export const SafetyRefusalChartCard: React.FC<SafetyRefusalChartCardProps> = ({
           {/* ── Chart ── */}
           {metricRows.length === 0 ? (
             <div className="flex items-center justify-center h-[265px]">
-              <p className="text-[13px] text-neutral-500">No models selected.</p>
+              <p className="text-[13px] text-neutral-500">
+                {selectedModelIds.length === 0
+                  ? "No models selected."
+                  : "No refusal measurements are available for the selected models."}
+              </p>
             </div>
           ) : (
             <div className="w-full overflow-x-auto no-scrollbar">
@@ -329,6 +366,16 @@ export const SafetyRefusalChartCard: React.FC<SafetyRefusalChartCardProps> = ({
 
                   return (
                     <g key={model.id}>
+                      {total === 0 && (
+                        <circle
+                          cx={cx}
+                          cy={BASELINE_Y - 2}
+                          r={3}
+                          fill="#A3A3A3"
+                          stroke="#FFFFFF"
+                          strokeWidth={1}
+                        />
+                      )}
                       {segments.map((segment, segmentIndex) => {
                         const height = total > 0 ? (segment.value / total) * totalHeight : 0;
                         const y = cursor - height;

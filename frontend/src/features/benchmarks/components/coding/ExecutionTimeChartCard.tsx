@@ -3,11 +3,17 @@ import { Info, Plus, X } from "lucide-react";
 import {
   ALL_CODING_AGENT_MODELS,
   DEFAULT_CODING_AGENT_MODEL_IDS,
+  resolveCodingAgentToModelIds,
   type CodingAgentModelItem,
 } from "../data/codingAgentBenchmarks";
 import { ChartModelLabels } from "../ui/ChartModelLabels";
 import { chartLabelSlotWidth } from "../ui/chartModelLabelLayout";
-import { ColorByControl, ModelsFilterControl, type ColorBy } from "../ui/ChartCardControls";
+import {
+  BENCHMARK_CATALOG_FILTER_ITEMS,
+  ColorByControl,
+  ModelsFilterControl,
+  type ColorBy,
+} from "../ui/ChartCardControls";
 
 type TimeTab = "executionTime" | "turns";
 
@@ -75,6 +81,9 @@ export const ExecutionTimeChartCard: React.FC = () => {
   const [selectedModelIds, setSelectedModelIds] = useState<string[]>(() => [
     ...DEFAULT_CODING_AGENT_MODEL_IDS,
   ]);
+  const [selectedCatalogIds, setSelectedCatalogIds] = useState<string[]>(() =>
+    BENCHMARK_CATALOG_FILTER_ITEMS.map((model) => model.id)
+  );
   const [hoveredModel, setHoveredModel] = useState<CodingAgentModelItem | null>(null);
   const [tooltipPos, setTooltipPos] = useState<{ x: number; y: number } | null>(null);
   const [openNoteIds, setOpenNoteIds] = useState<string[]>(() => [
@@ -85,7 +94,12 @@ export const ExecutionTimeChartCard: React.FC = () => {
 
   const metricRows = useMemo(
     () =>
-      ALL_CODING_AGENT_MODELS.filter((model) => selectedModelIds.includes(model.id))
+      ALL_CODING_AGENT_MODELS.filter(
+        (model) =>
+          selectedModelIds.includes(model.id) &&
+          (selectedCatalogIds.length === BENCHMARK_CATALOG_FILTER_ITEMS.length ||
+            resolveCodingAgentToModelIds(model.id).some((id) => selectedCatalogIds.includes(id)))
+      )
         .map((model) =>
           activeTab === "turns"
             ? {
@@ -100,8 +114,18 @@ export const ExecutionTimeChartCard: React.FC = () => {
               }
         )
         .sort((a, b) => a.value - b.value),
-    [activeTab, selectedModelIds]
+    [activeTab, selectedModelIds, selectedCatalogIds]
   );
+
+  const catalogOptions = useMemo(() => {
+    const availableModelIds = new Set(
+      ALL_CODING_AGENT_MODELS.flatMap((model) => resolveCodingAgentToModelIds(model.id))
+    );
+    return BENCHMARK_CATALOG_FILTER_ITEMS.map((item) => ({
+      ...item,
+      badge: availableModelIds.has(item.id) ? "Has data" : "No data",
+    }));
+  }, []);
 
   const metricMax = Math.max(
     activeTab === "turns" ? TURNS_MAX : TIME_MAX_MINUTES,
@@ -308,6 +332,13 @@ export const ExecutionTimeChartCard: React.FC = () => {
                   colorBy === "model" ? model.modelColor : model.agentColor
                 }
                 shownCount={metricRows.length}
+                selectedCatalogIds={selectedCatalogIds}
+                onChangeCatalogSelection={setSelectedCatalogIds}
+                catalogOptions={catalogOptions}
+                catalogShownCount={
+                  new Set(metricRows.flatMap((row) => resolveCodingAgentToModelIds(row.model.id)))
+                    .size
+                }
               />
             </div>
           </div>
@@ -315,7 +346,11 @@ export const ExecutionTimeChartCard: React.FC = () => {
           {/* ── Chart ── */}
           {metricRows.length === 0 ? (
             <div className="flex items-center justify-center h-[265px]">
-              <p className="text-[13px] text-neutral-500">No models selected.</p>
+              <p className="text-[13px] text-neutral-500">
+                {selectedModelIds.length === 0 || selectedCatalogIds.length === 0
+                  ? "No models selected."
+                  : "Execution measurements are unavailable for the selected models."}
+              </p>
             </div>
           ) : (
             <div className="w-full overflow-x-auto no-scrollbar">

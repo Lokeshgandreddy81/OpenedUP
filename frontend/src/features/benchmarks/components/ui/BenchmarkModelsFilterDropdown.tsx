@@ -25,6 +25,7 @@ export interface BenchmarkModelsFilterDropdownProps {
   selectedIds: string[];
   onChangeSelection: (ids: string[]) => void;
   totalCount?: number;
+  shownCount?: number;
   unitLabel?: string;
   defaultIds?: string[];
   sortOrder?: "asc" | "desc" | "default";
@@ -89,6 +90,7 @@ export const BenchmarkModelsFilterDropdown: React.FC<BenchmarkModelsFilterDropdo
   selectedIds,
   onChangeSelection,
   totalCount,
+  shownCount,
   unitLabel = "models",
   defaultIds,
   sortOrder,
@@ -193,9 +195,16 @@ export const BenchmarkModelsFilterDropdown: React.FC<BenchmarkModelsFilterDropdo
             <div className="absolute right-0 top-full mt-1.5 w-84 bg-white border border-neutral-200/90 rounded-xl shadow-xl z-50 p-3 flex flex-col gap-2 max-h-[380px] animate-in fade-in zoom-in-95 duration-100 select-none">
               {/* Header */}
               <div className="flex items-center justify-between text-xs px-1 text-neutral-500 pb-2 border-b border-neutral-100">
-                <span className="font-semibold text-neutral-800 text-[12px]">
-                  Filter {unitLabel} ({selectedIds.length})
-                </span>
+                <div className="flex flex-col">
+                  <span className="font-semibold text-neutral-800 text-[12px]">
+                    Filter {unitLabel} ({selectedIds.length} selected)
+                  </span>
+                  {shownCount !== undefined && (
+                    <span className="text-[10px] text-neutral-400">
+                      {shownCount} have data for this chart
+                    </span>
+                  )}
+                </div>
                 <div className="flex items-center gap-2">
                   {defaultIds && (
                     <>
@@ -369,7 +378,9 @@ export const BenchmarkModelsFilterDropdown: React.FC<BenchmarkModelsFilterDropdo
                 className="w-full text-left px-2 py-1.5 hover:bg-neutral-50 rounded text-neutral-800 flex items-center gap-2 cursor-pointer"
               >
                 <Check size={13} className="text-neutral-400" />
-                <span>Show all {items.length} {unitLabel}</span>
+                <span>
+                  Show all {items.length} {unitLabel}
+                </span>
               </button>
               <button
                 type="button"

@@ -3,11 +3,17 @@ import { Info, Plus, X } from "lucide-react";
 import {
   ALL_CODING_AGENT_MODELS,
   DEFAULT_CODING_AGENT_MODEL_IDS,
+  resolveCodingAgentToModelIds,
   type CodingAgentModelItem,
 } from "../data/codingAgentBenchmarks";
 import { ChartModelLabels } from "../ui/ChartModelLabels";
 import { chartLabelSlotWidth } from "../ui/chartModelLabelLayout";
-import { ColorByControl, ModelsFilterControl, type ColorBy } from "../ui/ChartCardControls";
+import {
+  BENCHMARK_CATALOG_FILTER_ITEMS,
+  ColorByControl,
+  ModelsFilterControl,
+  type ColorBy,
+} from "../ui/ChartCardControls";
 
 type CostTab = "costToRun" | "costDistribution" | "totalCost";
 
@@ -110,6 +116,9 @@ export const CostChartCard: React.FC = () => {
   const [selectedModelIds, setSelectedModelIds] = useState<string[]>(() => [
     ...DEFAULT_CODING_AGENT_MODEL_IDS,
   ]);
+  const [selectedCatalogIds, setSelectedCatalogIds] = useState<string[]>(() =>
+    BENCHMARK_CATALOG_FILTER_ITEMS.map((model) => model.id)
+  );
   const [hoveredModel, setHoveredModel] = useState<CodingAgentModelItem | null>(null);
   const [tooltipPos, setTooltipPos] = useState<{ x: number; y: number } | null>(null);
   const [openNoteIds, setOpenNoteIds] = useState<string[]>(() => [...DEFAULT_OPEN_NOTE_IDS]);
@@ -119,10 +128,26 @@ export const CostChartCard: React.FC = () => {
   const chartModels = useMemo(
     () =>
       ALL_CODING_AGENT_MODELS.filter(
-        (model) => selectedModelIds.includes(model.id) && model.costUsd !== null
+        (model) =>
+          selectedModelIds.includes(model.id) &&
+          model.costUsd !== null &&
+          (selectedCatalogIds.length === BENCHMARK_CATALOG_FILTER_ITEMS.length ||
+            resolveCodingAgentToModelIds(model.id).some((id) => selectedCatalogIds.includes(id)))
       ).sort((a, b) => (a.costUsd ?? 0) - (b.costUsd ?? 0)),
-    [selectedModelIds]
+    [selectedModelIds, selectedCatalogIds]
   );
+
+  const catalogOptions = useMemo(() => {
+    const availableModelIds = new Set(
+      ALL_CODING_AGENT_MODELS.filter((model) => model.costUsd !== null).flatMap((model) =>
+        resolveCodingAgentToModelIds(model.id)
+      )
+    );
+    return BENCHMARK_CATALOG_FILTER_ITEMS.map((item) => ({
+      ...item,
+      badge: availableModelIds.has(item.id) ? "Has data" : "No data",
+    }));
+  }, []);
 
   const distributionRows = useMemo(
     () =>
@@ -479,7 +504,14 @@ export const CostChartCard: React.FC = () => {
                 swatchColorFor={(model) =>
                   colorBy === "model" ? model.modelColor : model.agentColor
                 }
-                shownCount={selectedModelIds.length}
+                shownCount={chartModels.length}
+                selectedCatalogIds={selectedCatalogIds}
+                onChangeCatalogSelection={setSelectedCatalogIds}
+                catalogOptions={catalogOptions}
+                catalogShownCount={
+                  new Set(chartModels.flatMap((model) => resolveCodingAgentToModelIds(model.id)))
+                    .size
+                }
               />
             </div>
           </div>
@@ -487,7 +519,11 @@ export const CostChartCard: React.FC = () => {
           {/* ── Charts ── */}
           {chartModels.length === 0 ? (
             <div className="flex items-center justify-center h-[265px]">
-              <p className="text-[13px] text-neutral-500">No models selected.</p>
+              <p className="text-[13px] text-neutral-500">
+                {selectedModelIds.length === 0 || selectedCatalogIds.length === 0
+                  ? "No models selected."
+                  : "Cost measurements are unavailable for the selected models."}
+              </p>
             </div>
           ) : (
             <div className="w-full overflow-x-auto no-scrollbar">

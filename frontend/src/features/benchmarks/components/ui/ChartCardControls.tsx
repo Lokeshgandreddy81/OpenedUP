@@ -1,5 +1,10 @@
 import React, { useMemo, useState, useRef, useEffect } from "react";
 import { Check, ChevronsUpDown, Search, SlidersHorizontal } from "lucide-react";
+import {
+  BenchmarkModelsFilterDropdown,
+  type BenchmarkFilterModelItem,
+} from "./BenchmarkModelsFilterDropdown";
+import { BENCHMARK_MODELS, CREATOR_METADATA } from "../data/benchmarkModels";
 
 export type ColorBy = "model" | "agent";
 
@@ -44,7 +49,20 @@ export interface ModelsFilterControlProps<M extends FilterableModel> {
   defaultIds: string[];
   swatchColorFor: (model: M) => string;
   shownCount: number;
+  selectedCatalogIds?: string[];
+  onChangeCatalogSelection?: (ids: string[]) => void;
+  catalogOptions?: BenchmarkFilterModelItem[];
+  catalogShownCount?: number;
 }
+
+export const BENCHMARK_CATALOG_FILTER_ITEMS: BenchmarkFilterModelItem[] = BENCHMARK_MODELS.map(
+  (model) => ({
+    id: model.id,
+    name: model.name,
+    creator: model.creator,
+    color: CREATOR_METADATA[model.creator]?.accentColor,
+  })
+);
 
 export const ModelsFilterControl = <M extends FilterableModel>({
   models,
@@ -53,6 +71,10 @@ export const ModelsFilterControl = <M extends FilterableModel>({
   defaultIds,
   swatchColorFor,
   shownCount,
+  selectedCatalogIds,
+  onChangeCatalogSelection,
+  catalogOptions,
+  catalogShownCount,
 }: ModelsFilterControlProps<M>) => {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -96,110 +118,127 @@ export const ModelsFilterControl = <M extends FilterableModel>({
   };
 
   return (
-    <div ref={dropdownRef} className="flex items-center gap-2.5 relative">
-      <div className="relative">
+    <div className="flex flex-col items-end gap-2">
+      {selectedCatalogIds && onChangeCatalogSelection && catalogOptions && (
+        <BenchmarkModelsFilterDropdown
+          items={catalogOptions}
+          selectedIds={selectedCatalogIds}
+          onChangeSelection={onChangeCatalogSelection}
+          totalCount={catalogOptions.length}
+          shownCount={catalogShownCount}
+          unitLabel="catalog models"
+        />
+      )}
+      <div ref={dropdownRef} className="flex items-center gap-2.5 relative">
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setIsOpen((prev) => !prev)}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer border-0 shadow-2xs ${
+              isOpen
+                ? "bg-neutral-300 text-neutral-900"
+                : "text-neutral-700 bg-[#F1F3F5] hover:bg-neutral-200/70"
+            }`}
+          >
+            <span>
+              {selectedIds.length} of {models.length} selected
+            </span>
+            <ChevronsUpDown size={12} className="text-neutral-400" />
+          </button>
+
+          {/* Dropdown Menu */}
+          {isOpen && (
+            <div className="absolute right-0 top-full mt-1.5 w-80 bg-white border border-neutral-200/80 rounded-xl shadow-xl z-50 p-3 flex flex-col gap-2 max-h-[360px] animate-in fade-in zoom-in-95 duration-100">
+              <div className="flex items-center justify-between text-xs px-1 text-neutral-500 pb-1.5 border-b border-neutral-100">
+                <div className="flex flex-col">
+                  <span className="font-semibold text-neutral-800 text-[11.5px]">
+                    Filter Models ({selectedIds.length} selected)
+                  </span>
+                  <span className="text-[10px] text-neutral-400">
+                    {shownCount} have data for this chart
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onChangeSelection(defaultIds)}
+                    className="text-[11.5px] text-blue-600 hover:underline cursor-pointer font-medium"
+                  >
+                    Default ({defaultIds.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onChangeSelection(models.map((m) => m.id))}
+                    className="text-[11.5px] text-neutral-500 hover:underline cursor-pointer"
+                  >
+                    All ({models.length})
+                  </button>
+                </div>
+              </div>
+
+              <div className="relative">
+                <Search
+                  size={13}
+                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-neutral-400"
+                />
+                <input
+                  type="text"
+                  placeholder="Search model or agent..."
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  className="w-full pl-8 pr-2.5 py-1 text-xs border border-neutral-200 rounded-md focus:outline-none focus:ring-1 focus:ring-neutral-400"
+                />
+              </div>
+
+              <div className="overflow-y-auto max-h-[220px] flex flex-col gap-0.5 divide-y divide-neutral-50 no-scrollbar">
+                {filteredModels.length === 0 ? (
+                  <div className="text-center py-4 text-xs text-neutral-400">
+                    No models match your search
+                  </div>
+                ) : (
+                  filteredModels.map((m) => {
+                    const isSelected = selectedIds.includes(m.id);
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => toggleModel(m.id)}
+                        className="flex items-center justify-between px-2 py-1.5 hover:bg-neutral-50 rounded text-xs text-left cursor-pointer transition-colors"
+                      >
+                        <div className="flex items-center gap-2 truncate">
+                          <span
+                            className="w-2.5 h-2.5 rounded-full shrink-0"
+                            style={{ backgroundColor: swatchColorFor(m) }}
+                          />
+                          <span className="font-medium text-neutral-900 truncate text-[11.5px]">
+                            {m.agentName}
+                          </span>
+                          <span className="text-neutral-400 truncate text-[10.5px]">{m.name}</span>
+                        </div>
+                        {isSelected && <Check size={13} className="text-neutral-800 shrink-0" />}
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Filter Sliders Button */}
         <button
           type="button"
           onClick={() => setIsOpen((prev) => !prev)}
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer border-0 shadow-2xs ${
+          title="Filter models"
+          className={`p-1.5 rounded-lg transition-colors cursor-pointer border-0 shadow-2xs ${
             isOpen
               ? "bg-neutral-300 text-neutral-900"
-              : "text-neutral-700 bg-[#F1F3F5] hover:bg-neutral-200/70"
+              : "text-neutral-600 bg-[#F1F3F5] hover:bg-neutral-200/70"
           }`}
         >
-          <span>
-            {shownCount} of {models.length} models
-          </span>
-          <ChevronsUpDown size={12} className="text-neutral-400" />
+          <SlidersHorizontal size={14} />
         </button>
-
-        {/* Dropdown Menu */}
-        {isOpen && (
-          <div className="absolute right-0 top-full mt-1.5 w-80 bg-white border border-neutral-200/80 rounded-xl shadow-xl z-50 p-3 flex flex-col gap-2 max-h-[360px] animate-in fade-in zoom-in-95 duration-100">
-            <div className="flex items-center justify-between text-xs px-1 text-neutral-500 pb-1.5 border-b border-neutral-100">
-              <span className="font-semibold text-neutral-800 text-[11.5px]">
-                Filter Models ({selectedIds.length})
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => onChangeSelection(defaultIds)}
-                  className="text-[11.5px] text-blue-600 hover:underline cursor-pointer font-medium"
-                >
-                  Default ({defaultIds.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChangeSelection(models.map((m) => m.id))}
-                  className="text-[11.5px] text-neutral-500 hover:underline cursor-pointer"
-                >
-                  All ({models.length})
-                </button>
-              </div>
-            </div>
-
-            <div className="relative">
-              <Search
-                size={13}
-                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-neutral-400"
-              />
-              <input
-                type="text"
-                placeholder="Search model or agent..."
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                className="w-full pl-8 pr-2.5 py-1 text-xs border border-neutral-200 rounded-md focus:outline-none focus:ring-1 focus:ring-neutral-400"
-              />
-            </div>
-
-            <div className="overflow-y-auto max-h-[220px] flex flex-col gap-0.5 divide-y divide-neutral-50 no-scrollbar">
-              {filteredModels.length === 0 ? (
-                <div className="text-center py-4 text-xs text-neutral-400">
-                  No models match your search
-                </div>
-              ) : (
-                filteredModels.map((m) => {
-                  const isSelected = selectedIds.includes(m.id);
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => toggleModel(m.id)}
-                      className="flex items-center justify-between px-2 py-1.5 hover:bg-neutral-50 rounded text-xs text-left cursor-pointer transition-colors"
-                    >
-                      <div className="flex items-center gap-2 truncate">
-                        <span
-                          className="w-2.5 h-2.5 rounded-full shrink-0"
-                          style={{ backgroundColor: swatchColorFor(m) }}
-                        />
-                        <span className="font-medium text-neutral-900 truncate text-[11.5px]">
-                          {m.agentName}
-                        </span>
-                        <span className="text-neutral-400 truncate text-[10.5px]">{m.name}</span>
-                      </div>
-                      {isSelected && <Check size={13} className="text-neutral-800 shrink-0" />}
-                    </button>
-                  );
-                })
-              )}
-            </div>
-          </div>
-        )}
       </div>
-
-      {/* Filter Sliders Button */}
-      <button
-        type="button"
-        onClick={() => setIsOpen((prev) => !prev)}
-        title="Filter models"
-        className={`p-1.5 rounded-lg transition-colors cursor-pointer border-0 shadow-2xs ${
-          isOpen
-            ? "bg-neutral-300 text-neutral-900"
-            : "text-neutral-600 bg-[#F1F3F5] hover:bg-neutral-200/70"
-        }`}
-      >
-        <SlidersHorizontal size={14} />
-      </button>
     </div>
   );
 };
