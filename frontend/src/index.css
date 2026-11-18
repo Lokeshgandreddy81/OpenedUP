@@ -1358,7 +1358,7 @@ select:focus-visible,
   margin-left: auto;
 }
 .assistant-markdown p {
-  max-width: 68ch;
+  max-width: 92ch;
   margin: 0 0 1.1rem;
   white-space: normal;
   color: #202124;
@@ -1415,7 +1415,7 @@ select:focus-visible,
 .assistant-markdown ul,
 .assistant-markdown ol,
 .assistant-markdown blockquote {
-  max-width: 68ch;
+  max-width: 92ch;
 }
 .assistant-markdown h1,
 .assistant-markdown h2,
