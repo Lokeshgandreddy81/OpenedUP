@@ -162,36 +162,56 @@ export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> =
           })}
 
           {edges.some((edge) => edge.from === "running" && edge.to === "ready") && (
-            <text
-              x="447"
-              y="19"
-              textAnchor="middle"
-              fill="#475569"
-              stroke="white"
-              strokeWidth="5"
-              paintOrder="stroke"
-              fontSize="11"
-              fontWeight="700"
-              letterSpacing="0.7"
-            >
-              PREEMPTION
-            </text>
+            <g pointerEvents="none">
+              <rect
+                x="396"
+                y="6"
+                width="102"
+                height="22"
+                rx="11"
+                fill="#FFFFFF"
+                stroke="#CBD5E1"
+                strokeWidth="1.25"
+                filter="drop-shadow(0 1px 2px rgba(0, 0, 0, 0.05))"
+              />
+              <text
+                x="447"
+                y="20.5"
+                textAnchor="middle"
+                fill="#475569"
+                fontSize="10.5"
+                fontWeight="700"
+                letterSpacing="0.06em"
+              >
+                PREEMPTION
+              </text>
+            </g>
           )}
           {edges.some((edge) => edge.from === "waiting" && edge.to === "ready") && (
-            <text
-              x="429"
-              y="258"
-              textAnchor="middle"
-              fill="#475569"
-              stroke="white"
-              strokeWidth="5"
-              paintOrder="stroke"
-              fontSize="11"
-              fontWeight="700"
-              letterSpacing="0.7"
-            >
-              I/O COMPLETE
-            </text>
+            <g pointerEvents="none">
+              <rect
+                x="372"
+                y="245"
+                width="114"
+                height="22"
+                rx="11"
+                fill="#FFFFFF"
+                stroke="#CBD5E1"
+                strokeWidth="1.25"
+                filter="drop-shadow(0 1px 2px rgba(0, 0, 0, 0.05))"
+              />
+              <text
+                x="429"
+                y="259.5"
+                textAnchor="middle"
+                fill="#475569"
+                fontSize="10.5"
+                fontWeight="700"
+                letterSpacing="0.06em"
+              >
+                I/O COMPLETE
+              </text>
+            </g>
           )}
 
           {states.map((state) => {

@@ -20,11 +20,11 @@ mermaid.initialize({
   themeVariables: {
     fontFamily:
       "ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-    fontSize: "13px",
+    fontSize: "12.5px",
     primaryColor: "#1e293b",
     primaryTextColor: "#ffffff",
     primaryBorderColor: "transparent",
-    lineColor: "#475569",
+    lineColor: "#64748b",
     secondaryColor: "#0f172a",
     tertiaryColor: "#18181b",
     mainBkg: "#1e293b",
@@ -36,23 +36,27 @@ mermaid.initialize({
     actorBkg: "#1e293b",
     actorBorder: "transparent",
     actorTextColor: "#ffffff",
-    signalColor: "#475569",
+    signalColor: "#64748b",
     signalTextColor: "#0f172a",
   },
   themeCSS: `
     .background { fill: transparent !important; }
-    .node rect, .node circle, .node ellipse, .node polygon, .node path {
-      rx: 6px !important;
-      ry: 6px !important;
+    .node rect, .node circle, .node ellipse, .node polygon {
+      rx: 8px !important;
+      ry: 8px !important;
       stroke: transparent !important;
       stroke-width: 0 !important;
-      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.12)) !important;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.10)) !important;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    }
+    .node path {
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.10)) !important;
       transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
     }
     .node .label, .node .label text, .node text, .node .nodeLabel, .node foreignObject * {
       font-family: ui-sans-serif, system-ui, -apple-system, sans-serif !important;
-      font-weight: 700 !important;
-      font-size: 13px !important;
+      font-weight: 600 !important;
+      font-size: 12.5px !important;
       line-height: 1.35 !important;
       text-align: center !important;
       fill: #ffffff !important;
@@ -61,27 +65,36 @@ mermaid.initialize({
       stroke: none !important;
       -webkit-text-stroke: 0 !important;
     }
+    .node foreignObject {
+      overflow: visible !important;
+    }
     .node foreignObject > div {
       box-sizing: border-box !important;
       max-width: 100% !important;
-      padding: 2px 5px !important;
+      padding: 3px 6px !important;
       line-height: 1.35 !important;
       overflow-wrap: anywhere !important;
       text-align: center !important;
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: center !important;
+      justify-content: center !important;
+      min-height: 100% !important;
+      overflow: visible !important;
     }
     .cluster rect {
       rx: 12px !important;
       ry: 12px !important;
-      stroke: transparent !important;
-      stroke-width: 0 !important;
-      stroke-dasharray: none !important;
-      fill: transparent !important;
+      stroke: #cbd5e1 !important;
+      stroke-width: 1px !important;
+      stroke-dasharray: 4 4 !important;
+      fill: rgba(248, 250, 252, 0.5) !important;
     }
     .cluster text {
       font-family: ui-sans-serif, system-ui, -apple-system, sans-serif !important;
-      font-weight: 700 !important;
+      font-weight: 600 !important;
       font-size: 11px !important;
-      fill: #334155 !important;
+      fill: #475569 !important;
       text-transform: uppercase !important;
       letter-spacing: 0.06em !important;
     }
@@ -89,11 +102,11 @@ mermaid.initialize({
     .cluster foreignObject,
     .cluster foreignObject div,
     .cluster foreignObject span {
-      color: #334155 !important;
-      fill: #334155 !important;
+      color: #475569 !important;
+      fill: #475569 !important;
       font-family: ui-sans-serif, system-ui, -apple-system, sans-serif !important;
       font-size: 11px !important;
-      font-weight: 700 !important;
+      font-weight: 600 !important;
       opacity: 1 !important;
       text-transform: uppercase !important;
       letter-spacing: 0.06em !important;
@@ -104,41 +117,52 @@ mermaid.initialize({
     .loopLine,
     .actor-line {
       stroke: #64748b !important;
-      stroke-width: 2.5px !important;
+      stroke-width: 1.75px !important;
       stroke-linecap: round !important;
+      stroke-linejoin: round !important;
     }
     .marker {
       fill: #64748b !important;
       stroke: #64748b !important;
     }
     .edgeLabel {
+      background-color: transparent !important;
+      overflow: visible !important;
+    }
+    .edgeLabel foreignObject {
+      overflow: visible !important;
+    }
+    .edgeLabel foreignObject div,
+    .edgeLabel foreignObject span,
+    .edgeLabel .label div,
+    .edgeLabel .label span {
+      display: inline-block !important;
+      background: #ffffff !important;
       background-color: #ffffff !important;
-      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif !important;
+      color: #0f172a !important;
+      padding: 3px 8px !important;
+      border-radius: 6px !important;
+      border: 1px solid #e2e8f0 !important;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 0 0 2px #ffffff !important;
       font-size: 11px !important;
-      font-weight: 700 !important;
+      font-weight: 600 !important;
       line-height: 1.35 !important;
       letter-spacing: 0.01em !important;
-      color: #0f172a !important;
-      padding: 2px 6px !important;
-      border-radius: 4px !important;
-      border: 0 !important;
-      box-shadow: none !important;
-      text-shadow: none !important;
+      white-space: nowrap !important;
+      text-align: center !important;
     }
-    .edgeLabel div,
-    .edgeLabel span,
-    .edgeLabel p,
+    .edgeLabel rect,
+    .edgeLabel .labelBkg,
+    rect.labelBkg {
+      fill: #ffffff !important;
+      fill-opacity: 1 !important;
+      stroke: #e2e8f0 !important;
+      stroke-width: 1px !important;
+      rx: 6px !important;
+      ry: 6px !important;
+      filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.05)) !important;
+    }
     .edgeLabel text,
-    .edgeLabel tspan {
-      background-color: #ffffff !important;
-      color: #0f172a !important;
-      fill: #0f172a !important;
-      font-size: 12px !important;
-      font-weight: 700 !important;
-      text-shadow: none !important;
-      stroke: none !important;
-      -webkit-text-stroke: 0 !important;
-    }
     .edgeLabel tspan,
     .messageText,
     .labelText {
@@ -152,28 +176,16 @@ mermaid.initialize({
     }
     .actor text,
     text.actor {
-      font-size: 15px !important;
+      font-size: 14.5px !important;
       font-weight: 600 !important;
-    }
-    .edgeLabel div,
-    .edgeLabel span,
-    .edgeLabel p,
-    .edgeLabel rect,
-    .labelBkg {
-      background: #ffffff !important;
-      fill: #ffffff !important;
-      stroke: transparent !important;
-      border: 0 !important;
-      box-shadow: none !important;
-      padding: 2px 5px !important;
     }
   `,
   flowchart: {
     htmlLabels: true,
-    curve: "step",
-    padding: 13,
-    nodeSpacing: 42,
-    rankSpacing: 48,
+    curve: "basis",
+    padding: 18,
+    nodeSpacing: 56,
+    rankSpacing: 68,
   },
   sequence: {
     diagramMarginX: 14,
@@ -253,7 +265,7 @@ function beautifyMermaidChart(rawChart: string): string {
     .replace(/stroke:#(?:000|333|000000|333333)\b/gi, "stroke:#94a3b8");
 
   // For flowcharts and graphs, intelligently classify nodes and inject benchmark-grade styles
-  if (/^\s*(?:graph|flowchart)\b/i.test(chart)) {
+  if (/(?:^|\n)\s*(?:graph|flowchart)\b/i.test(chart)) {
     const lines = chart.split("\n");
     const subgraphIds = new Set(
       lines.flatMap((line) => {
@@ -293,12 +305,13 @@ function beautifyMermaidChart(rawChart: string): string {
     ]);
 
     // Extract nodes defined with shapes: [label], (label), [(label)], >label], [[label]], {{label}}, {label}, [/label/], etc.
+    // Supports double quotes, single quotes, or unquoted text (including nested parentheses like (Memory, Variables))
     const pattern =
-      /(?:^|[\s;>\-&|])([a-zA-Z0-9_.-]+)\s*(?:\[\[|\[\(|\(\[|\[\/|\[\\|\[|\(|\{\{|\{|\(\(|>)\s*["']?([^\])}"'\n]+?)["']?\s*(?:\/\]|\\\]|\]\]|\)\]|\]\)|\]|\)|\}\}|\}|\)\)|\])/g;
+      /(?:^|[\s;>\-&|])([a-zA-Z0-9_.-]+)\s*(?:\[\[|\[\(|\(\[|\[\/|\[\\|\[|\(|\{\{|\{|\(\(|>)\s*(?:"([^"]*)"|'([^']*)'|([^\]}\n]+?))\s*(?:\/\]|\\\]|\]\]|\)\]|\]\)|\]|\)|\}\}|\}|\)\)|\])/g;
     let match: RegExpExecArray | null;
     while ((match = pattern.exec(cleanBody)) !== null) {
       const id = match[1].trim();
-      const label = match[2].trim();
+      const label = (match[2] ?? match[3] ?? match[4] ?? "").trim();
       if (!reserved.has(id.toLowerCase()) && !subgraphIds.has(id) && !nodes.has(id)) {
         nodes.set(id, label);
       }
@@ -342,7 +355,7 @@ function formatMermaidSource(source: string): string {
 }
 
 function makeResponsiveSvg(svg: string, maxHeight: number | null): string {
-  return svg.replace(/<svg\b([^>]*)>/i, (_tag, attributes: string) => {
+  let cleaned = svg.replace(/<svg\b([^>]*)>/i, (_tag, attributes: string) => {
     const responsiveAttributes = attributes
       .replace(/\swidth="[^"]*"/i, "")
       .replace(/\sheight="[^"]*"/i, "")
@@ -350,6 +363,16 @@ function makeResponsiveSvg(svg: string, maxHeight: number | null): string {
     const heightRule = maxHeight ? `max-height:${maxHeight}px;` : "";
     return `<svg${responsiveAttributes} width="100%" preserveAspectRatio="xMidYMid meet" style="display:block;width:100%;height:auto;max-width:100%;${heightRule}overflow:visible;">`;
   });
+
+  // Ensure foreignObject elements never clip labels or multi-line text
+  cleaned = cleaned.replace(/<foreignObject\b([^>]*)>/gi, (match, attrs: string) => {
+    if (/style="/i.test(attrs)) {
+      return `<foreignObject${attrs.replace(/style="([^"]*)"/i, 'style="$1;overflow:visible !important;')}>`;
+    }
+    return `<foreignObject${attrs} style="overflow:visible !important;">`;
+  });
+
+  return cleaned;
 }
 
 async function renderPreviewSvg(source: string, renderPrefix: string): Promise<string> {
