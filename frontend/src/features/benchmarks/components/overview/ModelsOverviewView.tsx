@@ -38,265 +38,65 @@ export interface MetricCardConfig {
   items: BenchmarkChartItem[];
 }
 
-// ─── Curated snapshot based on Artificial Analysis public leaderboards ────────
+// Language charts derive from the model catalog so names and measurements have one source.
+function buildLanguageMetricCard(
+  metric: "intelligence" | "speed" | "cost",
+  title: string,
+  subtitle: string,
+  accentColor: string,
+  metricLabel: MetricCardConfig["metricLabel"]
+): MetricCardConfig {
+  const items = BENCHMARK_MODELS.flatMap((model) => {
+    const value =
+      metric === "intelligence"
+        ? model.quality.intelligenceIndex
+        : metric === "speed"
+          ? model.performance.outputSpeedTokensPerSec?.median
+          : model.pricing.costPerTaskUsd;
+    if (
+      value == null ||
+      !Number.isFinite(value) ||
+      (metric === "cost" && model.pricingAvailable === false)
+    ) return [];
 
-const LANGUAGE_MODELS_DATA: {
-  intelligence: MetricCardConfig;
-  speed: MetricCardConfig;
-  cost: MetricCardConfig;
-} = {
-  intelligence: {
-    title: "Intelligence",
-    subtitle: "Artificial Analysis Intelligence Index",
-    accentColor: "#736CD3",
-    metricLabel: "Higher is better",
-    items: [
-      {
-        name: "Claude Fable\n5.2 (max)",
-        creator: "anthropic",
-        value: 65,
-        label: "65",
-        color: "#CC785C",
-      },
-      {
-        name: "Claude Fable\n5.2 (xhigh)",
-        creator: "anthropic",
-        value: 62,
-        label: "62",
-        color: "#CC785C",
-      },
-      { name: "GPT-6.2\nAstra (max)", creator: "openai", value: 62, label: "62", color: "#171717" },
-      { name: "Claude Fable\n5.2 (high)", creator: "anthropic", value: 62, label: "62", color: "#CC785C" },
-      { name: "GPT-6.2 Astra\n(xhigh)", creator: "openai", value: 62, label: "62", color: "#171717" },
-      {
-        name: "Gemini 4\nCarbon (high)",
-        creator: "google",
-        value: 60,
-        label: "60",
-        color: "#34A853",
-      },
-      {
-        name: "Claude Opus\n5.5 (max)",
-        creator: "anthropic",
-        value: 59,
-        label: "59",
-        color: "#CC785C",
-      },
-      { name: "GPT-6.2\nSol (max)", creator: "openai", value: 57, label: "57", color: "#171717" },
-      { name: "GPT-6\nAstra (max)", creator: "openai", value: 57, label: "57", color: "#171717" },
-      {
-        name: "Kimi K3.1\nPro",
-        creator: "kimi",
-        value: 55,
-        label: "55",
-        color: "#047AFE",
-      },
-      { name: "GPT-6.1\nSol (max)", creator: "openai", value: 55, label: "55", color: "#171717" },
-      {
-        name: "Claude Sonnet\n5.5 (max)",
-        creator: "anthropic",
-        value: 54,
-        label: "54",
-        color: "#CC785C",
-      },
-      {
-        name: "Gemini 4\nArgon (high)",
-        creator: "google",
-        value: 53,
-        label: "53",
-        color: "#34A853",
-      },
-      { name: "Muse\nWonder (max)", creator: "meta", value: 52, label: "52", color: "#0084FF" },
-      {
-        name: "Claude Fable\n5.1 (max)",
-        creator: "anthropic",
-        value: 49,
-        label: "49",
-        color: "#CC785C",
-      },
-      { name: "GPT-6.1\nTerra (max)", creator: "openai", value: 48, label: "48", color: "#171717" },
-      { name: "Grok 4.7\n(xhigh)", creator: "spacexai", value: 46, label: "46", color: "#736CD3" },
-      { name: "MiMo-\nV2.6-Pro", creator: "xiaomi", value: 46, label: "46", color: "#FF6900" },
-      { name: "GLM-5.3\n(max)", creator: "zai", value: 45, label: "45", color: "#2563EB" },
-      { name: "Qwen4 Max", creator: "alibaba", value: 43, label: "43", color: "#FF7018" },
-      {
-        name: "DeepSeek V4.1\nFlash (max)",
-        creator: "deepseek",
-        value: 39,
-        label: "39",
-        color: "#2243E6",
-      },
-    ],
-  },
-  speed: {
-    title: "Speed",
-    subtitle: "Output tokens per second",
-    accentColor: "#EAB308",
-    metricLabel: "Higher is better",
-    items: [
-      {
-        name: "DeepSeek V4.1\nFlash (max)",
-        creator: "deepseek",
-        value: 227,
-        label: "227",
-        color: "#2243E6",
-      },
-      {
-        name: "Claude Fable\n5.2 (fast)",
-        creator: "anthropic",
-        value: 215,
-        label: "215",
-        color: "#CC785C",
-      },
-      { name: "Muse\nWonder (max)", creator: "meta", value: 176, label: "176", color: "#0084FF" },
-      {
-        name: "Gemini 4\nCarbon (high)",
-        creator: "google",
-        value: 100,
-        label: "100",
-        color: "#34A853",
-      },
-      {
-        name: "Claude Opus\n5.5 (max)",
-        creator: "anthropic",
-        value: 97,
-        label: "97",
-        color: "#CC785C",
-      },
-      { name: "Grok 4.7\n(xhigh)", creator: "spacexai", value: 97, label: "97", color: "#736CD3" },
-      { name: "GLM-5.3\n(max)", creator: "zai", value: 93, label: "93", color: "#2563EB" },
-      {
-        name: "Claude Fable\n5.2 (max)",
-        creator: "anthropic",
-        value: 92,
-        label: "92",
-        color: "#CC785C",
-      },
-      {
-        name: "GPT-6.1\nTerra (max)",
-        creator: "openai",
-        value: 90.9,
-        label: "90.9",
-        color: "#171717",
-      },
-      {
-        name: "Claude Fable\n5.1 (max)",
-        creator: "anthropic",
-        value: 71,
-        label: "71",
-        color: "#CC785C",
-      },
-      { name: "GPT-6\nAstra (max)", creator: "openai", value: 65, label: "65", color: "#171717" },
-      { name: "GPT-6.1\nSol (max)", creator: "openai", value: 64, label: "64", color: "#171717" },
-      {
-        name: "Kimi K3.1\nPro",
-        creator: "kimi",
-        value: 58,
-        label: "58",
-        color: "#047AFE",
-      },
-      { name: "MiMo-\nV2.6-Pro", creator: "xiaomi", value: 48, label: "48", color: "#FF6900" },
-    ],
-  },
-  cost: {
-    title: "Cost per Task",
-    subtitle: "Weighted average cost (USD) per Artificial Analysis Intelligence Index task",
-    accentColor: "#F97316",
-    metricLabel: "Lower is better",
-    items: [
-      {
-        name: "GPT-6.1\nTerra (low)",
-        creator: "openai",
-        value: 0.05,
-        label: "$0.05",
-        color: "#171717",
-      },
-      {
-        name: "MiMo-\nV2.6-Pro",
-        creator: "xiaomi",
-        value: 0.13,
-        label: "$0.13",
-        color: "#FF6900",
-      },
-      {
-        name: "GPT-6.1\nTerra (max)",
-        creator: "openai",
-        value: 0.4,
-        label: "$0.40",
-        color: "#171717",
-      },
-      {
-        name: "DeepSeek V4.1\nFlash (max)",
-        creator: "deepseek",
-        value: 0.49,
-        label: "$0.49",
-        color: "#2243E6",
-      },
-      {
-        name: "GPT-6.1\nSol (max)",
-        creator: "openai",
-        value: 0.72,
-        label: "$0.72",
-        color: "#171717",
-      },
-      {
-        name: "Gemini 4\nArgon (high)",
-        creator: "google",
-        value: 1.99,
-        label: "$1.99",
-        color: "#34A853",
-      },
-      {
-        name: "GLM-5.3\n(max)",
-        creator: "zai",
-        value: 2.01,
-        label: "$2.01",
-        color: "#2563EB",
-      },
-      {
-        name: "Kimi K3.1\nPro",
-        creator: "kimi",
-        value: 2.11,
-        label: "$2.11",
-        color: "#047AFE",
-      },
-      {
-        name: "GPT-6\nAstra (max)",
-        creator: "openai",
-        value: 3.26,
-        label: "$3.26",
-        color: "#171717",
-      },
-      {
-        name: "Grok 4.7\n(xhigh)",
-        creator: "spacexai",
-        value: 3.74,
-        label: "$3.74",
-        color: "#736CD3",
-      },
-      {
-        name: "Muse\nWonder (max)",
-        creator: "meta",
-        value: 4.52,
-        label: "$4.52",
-        color: "#0084FF",
-      },
-      {
-        name: "Claude Opus\n5.5 (max)",
-        creator: "anthropic",
-        value: 5.98,
-        label: "$5.98",
-        color: "#CC785C",
-      },
-      {
-        name: "Gemini 4\nCarbon (high)",
-        creator: "google",
-        value: 7.76,
-        label: "$7.76",
-        color: "#34A853",
-      },
-    ],
-  },
+    const label =
+      metric === "cost"
+        ? `$${value < 0.01 ? value.toPrecision(2) : value.toFixed(2)}`
+        : `${Number.isInteger(value) ? value : value.toFixed(1)}${metric === "speed" ? " t/s" : ""}`;
+    return [{
+      name: model.name,
+      creator: model.creator,
+      value,
+      label,
+      color: CREATOR_METADATA[model.creator]?.accentColor,
+    }];
+  }).sort((a, b) => metric === "cost" ? a.value - b.value : b.value - a.value);
+
+  return { title, subtitle, accentColor, metricLabel, items: items.slice(0, 30) };
+}
+
+const LANGUAGE_MODELS_DATA = {
+  intelligence: buildLanguageMetricCard(
+    "intelligence",
+    "Intelligence",
+    "Artificial Analysis Intelligence Index",
+    "#736CD3",
+    "Higher is better"
+  ),
+  speed: buildLanguageMetricCard(
+    "speed",
+    "Speed",
+    "Output tokens per second",
+    "#171717",
+    "Higher is better"
+  ),
+  cost: buildLanguageMetricCard(
+    "cost",
+    "Cost per Task",
+    "Weighted average cost (USD) per Artificial Analysis Intelligence Index task",
+    "#171717",
+    "Lower is better"
+  ),
 };
 
 const RECENT_AA_MODELS = BENCHMARK_MODELS.filter(
@@ -309,45 +109,6 @@ const RECENT_AA_MODELS = BENCHMARK_MODELS.filter(
 
 function normalizeModelName(name: string): string {
   return name.replace(/\s+/g, " ").trim().toLowerCase();
-}
-
-function getLanguageMetricValue(
-  model: (typeof RECENT_AA_MODELS)[number],
-  metric: "intelligence" | "speed" | "cost"
-): number | null {
-  const value =
-    metric === "intelligence"
-      ? model.quality.intelligenceIndex
-      : metric === "speed"
-        ? model.performance.outputSpeedTokensPerSec?.median
-        : model.pricing.costPerTaskUsd;
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
-}
-
-function withRecentAaModels(
-  config: MetricCardConfig,
-  metric: "intelligence" | "speed" | "cost"
-): MetricCardConfig {
-  const existingNames = new Set(config.items.map((item) => normalizeModelName(item.name)));
-  const latestItems = RECENT_AA_MODELS.flatMap((model) => {
-    const value = getLanguageMetricValue(model, metric);
-    if (value === null || existingNames.has(normalizeModelName(model.name))) return [];
-
-    return [
-      {
-        name: model.name,
-        creator: model.creator,
-        value,
-        label: metric === "cost" ? `$${value.toFixed(2)}` : String(value),
-        color: CREATOR_METADATA[model.creator]?.accentColor,
-      },
-    ];
-  });
-
-  const items = [...config.items, ...latestItems].sort((a, b) =>
-    metric === "cost" ? a.value - b.value : b.value - a.value
-  );
-  return { ...config, items };
 }
 
 // ─── Curated Artificial Analysis Intelligence Index models ───────────────────
@@ -3288,6 +3049,20 @@ export const BenchmarkBarCard: React.FC<{
 }> = ({ config }) => {
   const { title, subtitle, accentColor, metricLabel, items } = config;
 
+  if (items.length === 0) {
+    const titleId = `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-title`;
+    return (
+      <section className="flex min-w-0 flex-col bg-white p-5 sm:p-6" aria-labelledby={titleId}>
+        <h2 id={titleId} className="font-serif text-[24px] sm:text-[26px] font-normal text-neutral-900 tracking-tight leading-tight">
+          {title}
+        </h2>
+        <p role="status" aria-live="polite" className="mt-3 text-[13px] text-neutral-600">
+          No models match the selected creator for this metric.
+        </p>
+      </section>
+    );
+  }
+
   // Chart dimensions & scaling (+10% size increase for maximum clarity)
   const CHART_HEIGHT = 245;
   const values = items.map((it) => it.value);
@@ -3297,7 +3072,8 @@ export const BenchmarkBarCard: React.FC<{
 
   const gridColsStyle: React.CSSProperties = {
     display: "grid",
-    gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))`,
+    gridTemplateColumns: `repeat(${items.length}, minmax(112px, 1fr))`,
+    minWidth: `${Math.max(800, items.length * 112)}px`,
   };
 
   return (
@@ -3321,7 +3097,8 @@ export const BenchmarkBarCard: React.FC<{
       </div>
 
       {/* Chart Canvas Area */}
-      <div className="mt-6 relative w-full">
+      <div className="mt-6 w-full overflow-x-auto" role="group" aria-label={`${title} chart and model labels`}>
+      <div className="relative w-full">
         {/* Vertical Bars */}
         <div
           className="gap-2 sm:gap-2.5 pt-4 pb-1 relative w-full"
@@ -3341,12 +3118,14 @@ export const BenchmarkBarCard: React.FC<{
               ratio = (item.value - minVal * 0.7) / (maxVal - minVal * 0.7);
               ratio = Math.max(0.2, Math.min(1.0, ratio));
             }
-            const barHeightPx = Math.round(ratio * (CHART_HEIGHT - 48));
+            const barHeightPx = Math.max(48, Math.round(ratio * (CHART_HEIGHT - 48)));
 
             return (
               <div
                 key={idx}
-                className="min-w-0 flex flex-col items-center justify-end relative h-full"
+                className="flex flex-col items-center justify-end relative h-full"
+                role="img"
+                aria-label={`${item.name}, ${item.value}${metricLabel === "Lower is better" ? " US dollars per task" : ""}`}
               >
                 {/* Value text above bar */}
                 <span className="text-[10.5px] sm:text-[11px] font-mono leading-none mb-2 select-none text-neutral-600 font-medium truncate max-w-full text-center">
@@ -3355,18 +3134,16 @@ export const BenchmarkBarCard: React.FC<{
 
                 {/* Bar pill with rank number */}
                 <div
-                  className="w-full rounded-t-sm flex items-start justify-center pt-1.5 origin-bottom relative overflow-hidden"
+                  className="w-full rounded-t-sm flex items-start justify-center pt-1.5 origin-bottom relative"
                   style={{
                     height: `${barHeightPx}px`,
                     backgroundColor: barColor,
                   }}
                 >
                   {/* Inside rank number */}
-                  {barHeightPx > 36 && (
-                    <span className="text-[10px] sm:text-[10.5px] font-mono font-bold text-white/95 select-none relative z-10">
-                      {idx + 1}
-                    </span>
-                  )}
+                  <span className="text-[10px] sm:text-[10.5px] font-mono font-bold text-white/95 select-none relative z-10">
+                    {idx + 1}
+                  </span>
                 </div>
               </div>
             );
@@ -3381,7 +3158,7 @@ export const BenchmarkBarCard: React.FC<{
           {items.map((item, idx) => (
             <div
               key={idx}
-              className="min-w-0 flex justify-center items-center py-1"
+              className="flex justify-center items-center py-1"
               title={`${item.name.replace(/\n/g, " ")} (${item.creator})`}
             >
               <div className="w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center">
@@ -3396,16 +3173,43 @@ export const BenchmarkBarCard: React.FC<{
           {items.map((item, idx) => (
             <div
               key={idx}
-              className="min-w-0 flex flex-col items-center text-center px-0.5"
+              className="flex flex-col items-center text-center px-1"
               title={item.name.replace(/\n/g, " ")}
             >
-              <span className="text-[9.5px] sm:text-[10px] leading-[1.3] text-neutral-600 font-medium whitespace-pre-line break-words w-full select-none text-center block">
-                {item.name}
+              <span className="text-[10px] leading-[1.3] text-neutral-700 font-medium whitespace-normal break-normal [overflow-wrap:normal] w-full select-none text-center block">
+                {item.name.replace(/\n/g, " ").replace(/\s+/g, " ").replace(/\s+\(([^()]*)\)$/, " · $1").split(/(\s+)/).map((part, partIndex) => (
+                  /^\s+$/.test(part)
+                    ? <React.Fragment key={partIndex}>{part}</React.Fragment>
+                    : <span key={partIndex} className="whitespace-nowrap">{part}</span>
+                ))}
               </span>
             </div>
           ))}
         </div>
       </div>
+      </div>
+      <details className="mt-3 rounded-xl border border-neutral-200 bg-white px-4 py-3">
+        <summary className="cursor-pointer text-[12px] font-medium text-neutral-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900">
+          View chart data ({items.length} models)
+        </summary>
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[480px] border-collapse text-left text-[12px] tabular-nums">
+            <thead className="border-b border-neutral-200 text-neutral-500">
+              <tr><th scope="col" className="py-2 pr-4">Rank</th><th scope="col" className="py-2 pr-4">Model</th><th scope="col" className="py-2 pr-4">Provider</th><th scope="col" className="py-2 text-right">{subtitle}</th></tr>
+            </thead>
+            <tbody>
+              {items.map((item, idx) => (
+                <tr key={`${item.creator}-${item.name}`} className="border-b border-neutral-100 last:border-0">
+                  <td className="py-2 pr-4 text-neutral-500">{idx + 1}</td>
+                  <th scope="row" className="py-2 pr-4 font-medium text-neutral-900">{item.name.replace(/\n/g, " ")}</th>
+                  <td className="py-2 pr-4 text-neutral-600">{CREATOR_METADATA[item.creator]?.name ?? item.creator}</td>
+                  <td className="py-2 text-right font-mono text-neutral-900">{item.label}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
     </section>
   );
 };
@@ -3535,6 +3339,7 @@ const MODEL_TRADEOFF_CHART_HEIGHT = 360;
 const MODEL_TRADEOFF_MARGIN = { top: 18, right: 28, bottom: 54, left: 62 };
 
 function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
+  const [activePointId, setActivePointId] = useState<string | null>(null);
   const points = useMemo(() => {
     return BENCHMARK_MODELS.flatMap((model) => {
       const score = model.quality.intelligenceIndex;
@@ -3542,7 +3347,8 @@ function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
       if (
         score == null ||
         cost == null ||
-        cost <= 0 ||
+        cost < 0 ||
+        model.pricingAvailable === false ||
         (creatorFilter !== "all" && model.creator.toLowerCase() !== creatorFilter)
       ) {
         return [];
@@ -3553,14 +3359,28 @@ function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
       .slice(0, 30);
   }, [creatorFilter]);
 
-  if (points.length === 0) return null;
+  if (points.length === 0) {
+    return (
+      <section className="mx-auto w-full max-w-5xl" aria-labelledby="model-tradeoff-title">
+        <div className="mb-4">
+          <h3 id="model-tradeoff-title" className="font-serif text-[20px] sm:text-[22px] font-normal tracking-tight text-neutral-900">
+            Quality, at a glance
+          </h3>
+        </div>
+        <p role="status" aria-live="polite" className="rounded-2xl border border-neutral-200 bg-white px-5 py-6 text-[13px] text-neutral-600">
+          No models with both an Intelligence Index score and task pricing match the selected creator.
+        </p>
+      </section>
+    );
+  }
 
   const plotWidth =
     MODEL_TRADEOFF_CHART_WIDTH - MODEL_TRADEOFF_MARGIN.left - MODEL_TRADEOFF_MARGIN.right;
   const plotHeight =
     MODEL_TRADEOFF_CHART_HEIGHT - MODEL_TRADEOFF_MARGIN.top - MODEL_TRADEOFF_MARGIN.bottom;
-  const minCost = Math.min(...points.map((point) => point.cost));
-  const maxCost = Math.max(...points.map((point) => point.cost));
+  const plottedCost = (cost: number) => Math.max(cost, 0.001);
+  const minCost = Math.min(...points.map((point) => plottedCost(point.cost)));
+  const maxCost = Math.max(...points.map((point) => plottedCost(point.cost)));
   const minLogCost = Math.log10(Math.max(minCost, 0.001));
   const maxLogCost = Math.log10(Math.max(maxCost, 0.002));
   const scores = points.map((point) => point.score);
@@ -3568,12 +3388,39 @@ function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
   const maxScore = Math.ceil(Math.max(...scores) / 10) * 10;
   const xForCost = (cost: number) =>
     MODEL_TRADEOFF_MARGIN.left +
-    ((Math.log10(Math.max(cost, 0.001)) - minLogCost) / Math.max(maxLogCost - minLogCost, 0.01)) *
+    ((Math.log10(plottedCost(cost)) - minLogCost) / Math.max(maxLogCost - minLogCost, 0.01)) *
       plotWidth;
   const yForScore = (score: number) =>
     MODEL_TRADEOFF_MARGIN.top +
     ((maxScore - score) / Math.max(maxScore - minScore, 1)) * plotHeight;
   const costTicks = [minCost, Math.sqrt(minCost * maxCost), maxCost];
+  const activePoint = points.find(({ model }) => model.id === activePointId);
+  const formatCostTick = (cost: number) =>
+    cost < 0.01
+      ? `$${Number(cost.toPrecision(2)).toString()}`
+      : `$${cost < 1 ? cost.toFixed(2) : cost.toFixed(1)}`;
+
+  // Exact ties receive a tiny visual fan around their shared value, with a stem back to
+  // the true coordinate. Labels, focus details, and the data table keep canonical values.
+  const pointGroups = new Map<string, typeof points>();
+  for (const point of points) {
+    const key = `${xForCost(point.cost).toFixed(2)}:${yForScore(point.score).toFixed(2)}`;
+    pointGroups.set(key, [...(pointGroups.get(key) ?? []), point]);
+  }
+  const visiblePoints = points.map((point) => {
+    const group = pointGroups.get(`${xForCost(point.cost).toFixed(2)}:${yForScore(point.score).toFixed(2)}`)!;
+    const index = group.findIndex((candidate) => candidate.model.id === point.model.id);
+    const angle = group.length > 1 ? (2 * Math.PI * index) / group.length : 0;
+    const spread = group.length > 1 ? Math.min(6, 2.5 + group.length) : 0;
+    return {
+      ...point,
+      x: xForCost(point.cost),
+      y: yForScore(point.score),
+      visibleX: xForCost(point.cost) + Math.cos(angle) * spread,
+      visibleY: yForScore(point.score) + Math.sin(angle) * spread,
+      isTied: group.length > 1,
+    };
+  });
 
   return (
     <section className="mx-auto w-full max-w-5xl" aria-labelledby="model-tradeoff-title">
@@ -3586,21 +3433,23 @@ function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
             Quality, at a glance
           </h3>
           <p className="mt-1 text-[12px] text-neutral-500">
-            Compare intelligence scores with estimated task cost. Hover a point for model details.
+            Compare Intelligence Index scores with Artificial Analysis task costs. Focus or hover a point for details.
           </p>
         </div>
         <span className="rounded-full bg-neutral-100 px-3 py-1.5 text-[10px] font-medium text-neutral-600">
-          30 leading models
+          {points.length} plotted {points.length === 1 ? "model" : "models"}
         </span>
       </div>
-      <div className="overflow-hidden rounded-2xl bg-neutral-50/80 px-2 py-3 sm:px-4">
+      <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white px-2 py-3 sm:px-4">
         <div className="w-full overflow-x-auto">
           <svg
             viewBox={`0 0 ${MODEL_TRADEOFF_CHART_WIDTH} ${MODEL_TRADEOFF_CHART_HEIGHT}`}
-            role="img"
-            aria-label="Scatter plot of model intelligence score compared with estimated cost per benchmark task"
+            role="group"
+            aria-label="Scatter plot of Artificial Analysis Intelligence Index score and cost per task. Every point can be focused for details."
             className="block min-w-[640px] w-full"
           >
+            <title>Quality, at a glance</title>
+            <desc>Each point represents one model. Higher scores and lower task costs are preferable. Use Tab to inspect each point.</desc>
             {[0, 0.5, 1].map((step) => {
               const y = MODEL_TRADEOFF_MARGIN.top + step * plotHeight;
               const score = Math.round(maxScore - step * (maxScore - minScore));
@@ -3645,7 +3494,7 @@ function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
                     className="fill-neutral-500"
                     fontSize="11"
                   >
-                    ${cost < 0.1 ? cost.toFixed(2) : cost.toFixed(1)}
+                    {cost === 0.001 ? "≤$0.001" : formatCostTick(cost)}
                   </text>
                 </g>
               );
@@ -3681,31 +3530,76 @@ function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
             >
               Intelligence score · higher is better
             </text>
-            {points.map(({ model, score, cost }) => {
+            {visiblePoints.map(({ model, score, cost, x, y, visibleX, visibleY, isTied }) => {
               const color =
                 CREATOR_METADATA[model.creator]?.accentColor ?? getCreatorColor(model.creator);
               return (
-                <circle
-                  key={model.id}
-                  cx={xForCost(cost)}
-                  cy={yForScore(score)}
-                  r="5.5"
-                  fill={color}
-                  fillOpacity="0.82"
-                  stroke="white"
-                  strokeWidth="1.5"
-                  className="transition-opacity hover:opacity-100"
-                >
-                  <title>{`${model.name} · ${model.creatorDisplayName} · Intelligence ${score} · $${cost.toFixed(2)} per task`}</title>
-                </circle>
+                <g key={model.id}>
+                  {isTied && (
+                    <line x1={x} y1={y} x2={visibleX} y2={visibleY} stroke={color} strokeOpacity="0.7" strokeWidth="1" aria-hidden="true" />
+                  )}
+                  <circle
+                    cx={visibleX}
+                    cy={visibleY}
+                    r={activePointId === model.id ? 7 : 5.5}
+                    fill={color}
+                    fillOpacity="0.9"
+                    stroke="white"
+                    strokeWidth="1.5"
+                    role="img"
+                    tabIndex={0}
+                    aria-label={`${model.name}, ${model.creatorDisplayName}, Intelligence Index ${score}, $${cost.toFixed(4)} per task${isTied ? ", shares chart coordinates with other models" : ""}`}
+                    className="cursor-pointer transition-[r,opacity] hover:opacity-100 focus:outline-none focus-visible:stroke-neutral-900 focus-visible:stroke-[2.5]"
+                    onFocus={() => setActivePointId(model.id)}
+                    onBlur={() => setActivePointId(null)}
+                    onMouseEnter={() => setActivePointId(model.id)}
+                    onMouseLeave={() => setActivePointId(null)}
+                  >
+                    <title>{`${model.name} · ${model.creatorDisplayName} · Intelligence ${score} · ${formatCostTick(cost)} per task${isTied ? " · tied coordinate" : ""}`}</title>
+                  </circle>
+                </g>
               );
             })}
+            {activePoint && (
+              <g
+                role="status"
+                aria-live="polite"
+                pointerEvents="none"
+                transform={`translate(${Math.min(Math.max(xForCost(activePoint.cost) - 110, 8), MODEL_TRADEOFF_CHART_WIDTH - 228)} ${Math.max(yForScore(activePoint.score) - 50, 8)})`}
+              >
+                <rect width="220" height="42" rx="8" fill="white" stroke="#D4D4D4" />
+                <text x="11" y="17" className="fill-neutral-900" fontSize="11" fontWeight="600">
+                  {activePoint.model.name.length > 26 ? `${activePoint.model.name.slice(0, 24)}…` : activePoint.model.name}
+                </text>
+                <text x="11" y="33" className="fill-neutral-600" fontSize="10">
+                  Index {activePoint.score} · {formatCostTick(activePoint.cost)} per task
+                </text>
+              </g>
+            )}
           </svg>
         </div>
-        <p className="mt-2 px-2 text-[10px] leading-relaxed text-neutral-400">
-          Task cost estimates depend on the benchmark workload and model pricing. Scores and costs
-          are directional comparisons, not guarantees for your prompts.
-        </p>
+        <details className="mt-3 rounded-xl border border-neutral-200 bg-white px-4 py-3">
+          <summary className="cursor-pointer text-[12px] font-medium text-neutral-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900">
+            Browse all {points.length} plotted models
+          </summary>
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full min-w-[480px] border-collapse text-left text-[12px] tabular-nums">
+              <thead className="border-b border-neutral-200 text-neutral-500">
+                <tr><th scope="col" className="py-2 pr-4">Model</th><th scope="col" className="py-2 pr-4">Provider</th><th scope="col" className="py-2 pr-4 text-right">Intelligence Index</th><th scope="col" className="py-2 text-right">Cost per task</th></tr>
+              </thead>
+              <tbody>
+                {points.map(({ model, score, cost }) => (
+                  <tr key={model.id} className="border-b border-neutral-100 last:border-0">
+                    <th scope="row" className="py-2 pr-4 font-medium text-neutral-900">{model.name}</th>
+                    <td className="py-2 pr-4 text-neutral-600">{model.creatorDisplayName}</td>
+                    <td className="py-2 pr-4 text-right font-mono text-neutral-900">{score}</td>
+                    <td className="py-2 text-right font-mono text-neutral-900">${cost.toFixed(4)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
       </div>
     </section>
   );
@@ -3735,22 +3629,22 @@ export const ModelsOverviewView: React.FC = () => {
       const filtered = config.items.filter((item) => item.creator.toLowerCase() === creatorFilter);
       return {
         ...config,
-        items: filtered.length > 0 ? filtered : config.items,
+        items: filtered,
       };
     },
     [creatorFilter]
   );
 
   const filteredIntelligence = useMemo(
-    () => filterConfig(withRecentAaModels(LANGUAGE_MODELS_DATA.intelligence, "intelligence")),
+    () => filterConfig(LANGUAGE_MODELS_DATA.intelligence),
     [filterConfig]
   );
   const filteredSpeed = useMemo(
-    () => filterConfig(withRecentAaModels(LANGUAGE_MODELS_DATA.speed, "speed")),
+    () => filterConfig(LANGUAGE_MODELS_DATA.speed),
     [filterConfig]
   );
   const filteredCost = useMemo(
-    () => filterConfig(withRecentAaModels(LANGUAGE_MODELS_DATA.cost, "cost")),
+    () => filterConfig(LANGUAGE_MODELS_DATA.cost),
     [filterConfig]
   );
 
