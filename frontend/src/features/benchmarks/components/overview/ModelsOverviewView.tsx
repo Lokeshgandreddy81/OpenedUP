@@ -299,6 +299,53 @@ const LANGUAGE_MODELS_DATA: {
   },
 };
 
+const RECENT_AA_MODELS = BENCHMARK_MODELS.filter(
+  (model) => model.id.startsWith("gpt-6-2-") || model.id === "qwen4-max"
+);
+
+function normalizeModelName(name: string): string {
+  return name.replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+function getLanguageMetricValue(
+  model: (typeof RECENT_AA_MODELS)[number],
+  metric: "intelligence" | "speed" | "cost"
+): number | null {
+  const value =
+    metric === "intelligence"
+      ? model.quality.intelligenceIndex
+      : metric === "speed"
+        ? model.performance.outputSpeedTokensPerSec?.median
+        : model.pricing.costPerTaskUsd;
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function withRecentAaModels(
+  config: MetricCardConfig,
+  metric: "intelligence" | "speed" | "cost"
+): MetricCardConfig {
+  const existingNames = new Set(config.items.map((item) => normalizeModelName(item.name)));
+  const latestItems = RECENT_AA_MODELS.flatMap((model) => {
+    const value = getLanguageMetricValue(model, metric);
+    if (value === null || existingNames.has(normalizeModelName(model.name))) return [];
+
+    return [
+      {
+        name: model.name,
+        creator: model.creator,
+        value,
+        label: metric === "cost" ? `$${value.toFixed(2)}` : String(value),
+        color: CREATOR_METADATA[model.creator]?.accentColor,
+      },
+    ];
+  });
+
+  const items = [...config.items, ...latestItems].sort((a, b) =>
+    metric === "cost" ? a.value - b.value : b.value - a.value
+  );
+  return { ...config, items };
+}
+
 // ─── Curated Artificial Analysis Intelligence Index models ───────────────────
 
 interface FullIndexModelItem {
@@ -683,6 +730,28 @@ const INTELLIGENCE_INDEX_MODELS: FullIndexModelItem[] = [
   },
 ];
 
+const INTELLIGENCE_INDEX_CHART_MODELS = (() => {
+  const existingNames = new Set(
+    INTELLIGENCE_INDEX_MODELS.map((model) => normalizeModelName(model.name))
+  );
+  const recentModels = RECENT_AA_MODELS.flatMap((model) => {
+    const score = model.quality.intelligenceIndex;
+    if (score == null || existingNames.has(normalizeModelName(model.name))) return [];
+    return [
+      {
+        name: model.name,
+        creator: model.creator,
+        score,
+        color: CREATOR_METADATA[model.creator]?.accentColor ?? "#171717",
+        weights: "proprietary" as const,
+        modality: model.modalities.length > 1 ? ("multimodal" as const) : ("text_only" as const),
+        country: model.creator === "openai" ? ("us" as const) : ("cn" as const),
+      },
+    ];
+  });
+  return [...INTELLIGENCE_INDEX_MODELS, ...recentModels].sort((a, b) => b.score - a.score);
+})();
+
 // ─── Center Intelligence Index Chart Component (from screenshot) ─────────────
 
 export const IntelligenceIndexFullChart: React.FC = () => {
@@ -843,13 +912,18 @@ export const IntelligenceIndexFullChart: React.FC = () => {
 
       {/* Chart Canvas: Intelligence Index models (Seamlessly immersed into background) */}
       <div className="relative mt-4 overflow-x-auto no-scrollbar">
-        <div className="min-w-[1480px] pl-32 pr-8">
+        <div
+          className="pl-32 pr-8"
+          style={{
+            minWidth: `${Math.max(1480, INTELLIGENCE_INDEX_CHART_MODELS.length * 64)}px`,
+          }}
+        >
           {/* Vertical Bars */}
           <div
             className="flex items-end justify-between gap-2.5 pt-4 pb-0 relative"
             style={{ height: `${CHART_HEIGHT}px` }}
           >
-            {INTELLIGENCE_INDEX_MODELS.map((item, idx) => {
+            {INTELLIGENCE_INDEX_CHART_MODELS.map((item, idx) => {
               const ratio = item.score / maxScore;
               const barHeightPx = Math.max(34, Math.round(ratio * (CHART_HEIGHT - 38)));
               const barColor = getBarColor(item);
@@ -880,7 +954,7 @@ export const IntelligenceIndexFullChart: React.FC = () => {
 
           {/* Creator Brand Logo Row */}
           <div className="flex items-center justify-between gap-2.5 pt-3.5 pb-1">
-            {INTELLIGENCE_INDEX_MODELS.map((item, idx) => (
+            {INTELLIGENCE_INDEX_CHART_MODELS.map((item, idx) => (
               <div
                 key={idx}
                 className="flex-1 flex justify-center items-center py-0.5"
@@ -895,7 +969,7 @@ export const IntelligenceIndexFullChart: React.FC = () => {
 
           {/* Angled Model Labels: Hanging cleanly below logos, angled at -55deg */}
           <div className="flex justify-between gap-2.5 pt-1 pb-16 h-44">
-            {INTELLIGENCE_INDEX_MODELS.map((item, idx) => (
+            {INTELLIGENCE_INDEX_CHART_MODELS.map((item, idx) => (
               <div key={idx} className="flex-1 flex justify-center items-start relative">
                 <div
                   className="text-[10px] text-neutral-600 font-medium whitespace-nowrap origin-top-right -rotate-55 text-right select-none absolute right-1/2 top-1.5"
@@ -1277,6 +1351,27 @@ const TASK_TIME_MODELS: TaskTimeModelItem[] = [
   { name: "Qwen 3.6\nMax (0902)", creator: "alibaba", color: "#FF6900", minutes: 35.9 },
 ];
 
+const TASK_TIME_CHART_MODELS: TaskTimeModelItem[] = [
+  ...TASK_TIME_MODELS,
+  ...RECENT_AA_MODELS.flatMap((model) => {
+    const minutes = model.performance.timePerTaskMinutes;
+    const isAlreadyListed = TASK_TIME_MODELS.some(
+      (item) => normalizeModelName(item.name) === normalizeModelName(model.name)
+    );
+    if (minutes == null || isAlreadyListed) {
+      return [];
+    }
+    return [
+      {
+        name: model.name,
+        creator: model.creator,
+        color: CREATOR_METADATA[model.creator]?.accentColor ?? "#171717",
+        minutes,
+      },
+    ];
+  }),
+].sort((a, b) => a.minutes - b.minutes);
+
 interface TaskTokensModelItem {
   name: string;
   creator: string;
@@ -1566,14 +1661,19 @@ export const IntelligenceTaskMetricsFullChart: React.FC = () => {
 
       {/* Chart Canvas */}
       <div className="relative mt-4 overflow-x-auto no-scrollbar">
-        <div className="min-w-[1480px] pl-32 pr-8">
+        <div
+          className="pl-32 pr-8"
+          style={{
+            minWidth: `${Math.max(1480, TASK_TIME_CHART_MODELS.length * 64)}px`,
+          }}
+        >
           {/* Time per Task View (Cost per Task moved to its own Cost section) */}
           <>
             <div
               className="flex items-end justify-between gap-2.5 pt-4 pb-0 relative"
               style={{ height: `${CHART_HEIGHT}px` }}
             >
-              {TASK_TIME_MODELS.map((item, idx) => {
+              {TASK_TIME_CHART_MODELS.map((item, idx) => {
                 const maxTime = 38.0;
                 const ratio = Math.min(1.0, item.minutes / maxTime);
                 const barHeightPx = Math.max(10, Math.round(ratio * (CHART_HEIGHT - 38)));
@@ -1602,7 +1702,7 @@ export const IntelligenceTaskMetricsFullChart: React.FC = () => {
             <div className="w-full border-b border-neutral-200/50" />
 
             <div className="flex items-center justify-between gap-2.5 pt-3.5 pb-1">
-              {TASK_TIME_MODELS.map((item, idx) => (
+              {TASK_TIME_CHART_MODELS.map((item, idx) => (
                 <div
                   key={idx}
                   className="flex-1 flex justify-center items-center py-0.5"
@@ -1616,7 +1716,7 @@ export const IntelligenceTaskMetricsFullChart: React.FC = () => {
             </div>
 
             <div className="flex justify-between gap-2.5 pt-1 pb-16 h-44">
-              {TASK_TIME_MODELS.map((item, idx) => (
+              {TASK_TIME_CHART_MODELS.map((item, idx) => (
                 <div key={idx} className="flex-1 flex justify-center items-start relative">
                   <div
                     className="text-[10px] text-neutral-600 font-medium whitespace-nowrap origin-top-right -rotate-55 text-right select-none absolute right-1/2 top-1.5"
@@ -1911,7 +2011,13 @@ export const CostFullSection: React.FC = () => {
     return list;
   }, []);
 
-  const defaultIds = useMemo(() => TASK_COST_MODELS.map((m) => m.name), []);
+  const defaultIds = useMemo(
+    () => [
+      ...TASK_COST_MODELS.map((model) => model.name),
+      ...RECENT_AA_MODELS.map((model) => model.name),
+    ],
+    []
+  );
   const [selectedIds, setSelectedIds] = useState<string[]>(() => defaultIds);
 
   const activeModels = useMemo(
@@ -2234,7 +2340,13 @@ export const ContextWindowFullSection: React.FC = () => {
     return list;
   }, []);
 
-  const defaultIds = useMemo(() => TASK_CONTEXT_MODELS.map((m) => m.name), []);
+  const defaultIds = useMemo(
+    () => [
+      ...TASK_CONTEXT_MODELS.map((model) => model.name),
+      ...RECENT_AA_MODELS.map((model) => model.name),
+    ],
+    []
+  );
   const [selectedIds, setSelectedIds] = useState<string[]>(() => defaultIds);
 
   const activeModels = useMemo(
@@ -3618,11 +3730,17 @@ export const ModelsOverviewView: React.FC = () => {
   );
 
   const filteredIntelligence = useMemo(
-    () => filterConfig(LANGUAGE_MODELS_DATA.intelligence),
+    () => filterConfig(withRecentAaModels(LANGUAGE_MODELS_DATA.intelligence, "intelligence")),
     [filterConfig]
   );
-  const filteredSpeed = useMemo(() => filterConfig(LANGUAGE_MODELS_DATA.speed), [filterConfig]);
-  const filteredCost = useMemo(() => filterConfig(LANGUAGE_MODELS_DATA.cost), [filterConfig]);
+  const filteredSpeed = useMemo(
+    () => filterConfig(withRecentAaModels(LANGUAGE_MODELS_DATA.speed, "speed")),
+    [filterConfig]
+  );
+  const filteredCost = useMemo(
+    () => filterConfig(withRecentAaModels(LANGUAGE_MODELS_DATA.cost, "cost")),
+    [filterConfig]
+  );
 
   // Image Models
   const filteredTextToImage = useMemo(

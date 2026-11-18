@@ -2956,11 +2956,11 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = [
       terminalBenchScience01: null,
     },
     performance: {
-      outputSpeedTokensPerSec: { median: 55 },
+      outputSpeedTokensPerSec: { median: 54 },
       ttftSeconds: null,
-      timeToFirstAnswerTokenSeconds: 147.96,
+      timeToFirstAnswerTokenSeconds: 148.57,
       endToEnd500TokensSec: null,
-      timePerTaskMinutes: 31.9,
+      timePerTaskMinutes: 32.3,
     },
     pricing: {
       blendedPricePer1M: 2.25,
