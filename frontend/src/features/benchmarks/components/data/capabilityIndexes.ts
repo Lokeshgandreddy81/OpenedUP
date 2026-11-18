@@ -26,7 +26,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
   {
     id: "financeAndAccounting",
     tabLabel: "Finance & Accounting",
-    title: "Artificial Analysis Finance & Accounting Index",
+    title: "Sara Analysis Finance & Accounting Index",
     evaluations:
       "Incorporates 5 evaluations: AA-Briefcase v1.1, AA-Omniscience v1.1, HLE-Diamond, AutomationBench-AA, GDP.pdf",
     totalModels: 279,
@@ -97,7 +97,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
   {
     id: "strategyAndOps",
     tabLabel: "Strategy & Ops",
-    title: "Artificial Analysis Strategy & Ops Index",
+    title: "Sara Analysis Strategy & Ops Index",
     evaluations:
       "Incorporates 4 evaluations: AutomationBench-AA, AA-Briefcase v1.1, AA-Omniscience v1.1, GDP.pdf",
     totalModels: 279,
@@ -168,7 +168,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
   {
     id: "legal",
     tabLabel: "Legal",
-    title: "Artificial Analysis Legal Index",
+    title: "Sara Analysis Legal Index",
     evaluations:
       "Incorporates 5 evaluations: AA-Omniscience v1.1, AA-Briefcase v1.1, HLE-Diamond, GDP.pdf, AutomationBench-AA",
     totalModels: 279,
@@ -239,7 +239,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
   {
     id: "healthcareAndMedical",
     tabLabel: "Healthcare & Medical",
-    title: "Artificial Analysis Healthcare & Medical Index",
+    title: "Sara Analysis Healthcare & Medical Index",
     evaluations:
       "Incorporates 5 evaluations: AA-Omniscience v1.1, AA-Briefcase v1.1, MLCR-AA, AutomationBench-AA, HLE-Diamond",
     totalModels: 84,
@@ -304,7 +304,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
   {
     id: "engineering",
     tabLabel: "Engineering",
-    title: "Artificial Analysis Engineering Index",
+    title: "Sara Analysis Engineering Index",
     evaluations:
       "Incorporates 7 evaluations: AA-Omniscience v1.1, CritPt v2 (Hard Subset), Terminal-Bench-Science 0.1, HLE-Diamond, Terminal-Bench 4.0, FrontierCode-AA 2.0, AA-Briefcase v1.1",
     totalModels: 279,
@@ -381,7 +381,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
   {
     id: "economics",
     tabLabel: "Economics",
-    title: "Artificial Analysis Economics Index",
+    title: "Sara Analysis Economics Index",
     evaluations:
       "Incorporates 4 evaluations: AA-Omniscience v1.1, AA-Briefcase v1.1, HLE-Diamond, GDP.pdf",
     totalModels: 279,

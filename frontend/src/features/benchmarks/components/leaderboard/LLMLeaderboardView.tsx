@@ -725,7 +725,7 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
           4. LEADERBOARD DATA TABLE
           ======================================================== */}
       <section className="w-full px-4 sm:px-6 lg:px-8 pb-12">
-        <div className="w-full overflow-x-auto rounded-2xl bg-white">
+        <div className="w-full overflow-x-auto no-scrollbar rounded-2xl bg-white">
           <table className="w-full border-collapse text-left text-sm tabular-nums">
             {/* Table Header */}
             <thead>
@@ -1145,7 +1145,7 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
           {[
             {
               q: "Which AI model ranks 1st on the LLM Leaderboard?",
-              a: `Claude Fable 5.2 (Max) currently leads the Artificial Analysis Intelligence Index with a score of 65. The curated catalog contains ${models.length} model variants.`,
+              a: `Claude Fable 5.2 (Max) currently leads the Sara Analysis Intelligence Index with a score of 65. The curated catalog contains ${models.length} model variants.`,
             },
             {
               q: "What are the top models on the LLM Leaderboard?",
@@ -1169,7 +1169,7 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
             },
             {
               q: "Which is the best reasoning model on the leaderboard?",
-              a: `Claude Fable 5.2 (Max) leads the reported reasoning-model scores with 65 on the Artificial Analysis Intelligence Index. The curated catalog includes ${models.filter((model) => model.isReasoningModel).length} reasoning variants.`,
+              a: `Claude Fable 5.2 (Max) leads the reported reasoning-model scores with 65 on the Sara Analysis Intelligence Index. The curated catalog includes ${models.filter((model) => model.isReasoningModel).length} reasoning variants.`,
             },
             {
               q: "How do I filter models on the leaderboard?",

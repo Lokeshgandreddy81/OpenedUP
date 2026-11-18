@@ -306,24 +306,24 @@ export const CodingAgentsView: React.FC<CodingAgentsViewProps> = () => {
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-neutral-200 px-4 py-4 sm:px-5">
                 <div>
                   <h3 className="font-serif text-lg font-normal tracking-tight text-neutral-900">
-                    Artificial Analysis Coding Agent Index v2.1
+                    Sara Analysis Coding Agent Index v2.1
                   </h3>
                   <p className="mt-1 text-xs leading-relaxed text-neutral-500">
-                    Artificial Analysis Coding Agent Index v2.1 comparison snapshot, checked
-                    November 18, 2026. The table covers the published Claude Code and Codex
-                    configurations; the charts above are Sara Analysis Index v1.5.
+                    Sara Analysis snapshot of the v2.1 Claude Code and Codex comparison, checked
+                    November 18, 2026. The charts above show Sara Analysis Index v1.5.
                   </p>
                 </div>
                 <a
                   href="https://artificialanalysis.ai/agents/coding-agents/comparisons/claude-code-vs-codex"
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex shrink-0 items-center rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:border-neutral-400 hover:text-neutral-950"
+                  aria-label="Open source comparison"
+                  className="inline-flex shrink-0 items-center rounded-full bg-neutral-100 px-3 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-200 hover:text-neutral-950"
                 >
-                  AA source
+                  Source
                 </a>
               </div>
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto no-scrollbar">
                 <table className="w-full min-w-[980px] text-left text-xs tabular-nums">
                   <thead className="bg-neutral-50 text-[10px] uppercase tracking-wide text-neutral-500">
                     <tr>
@@ -370,7 +370,7 @@ export const CodingAgentsView: React.FC<CodingAgentsViewProps> = () => {
                 </table>
               </div>
               <p className="border-t border-neutral-100 px-4 py-3 text-[11px] leading-relaxed text-neutral-500 sm:px-5">
-                The AA v2.1 index combines FrontierCode-AA 2.0, Terminal-Bench 4.1, and SWE-Atlas-QnA-AA. These 25 rows are the published Claude Code and Codex comparison set, not the full 39-model leaderboard. Cost and runtime depend on the evaluated harness and should not be compared directly with the Sara Analysis charts.
+                This source snapshot combines FrontierCode-AA 2.0, Terminal-Bench 4.1, and SWE-Atlas-QnA-AA. These 25 rows cover the Claude Code and Codex comparison; the full 39-configuration source leaderboard follows below. Cost and runtime depend on the evaluated harness and should not be compared directly with Sara Analysis charts.
               </p>
             </div>
 

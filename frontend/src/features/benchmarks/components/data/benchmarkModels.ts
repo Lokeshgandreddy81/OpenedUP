@@ -1,9 +1,9 @@
 /**
- * Artificial Analysis Official AI Model Benchmark Dataset
+ * Sara Analysis Curated AI Model Benchmark Dataset
  *
- * Curated static snapshot based on Artificial Analysis public model data:
- * - 290 frontier and open-weights models
- * - Verified Quality Index (0-100 composite Artificial Analysis Intelligence Index)
+ * Curated static snapshot based on publicly available model data:
+ * - 292 frontier and open-weights models
+ * - Verified Quality Index (0-100 composite Sara Analysis Intelligence Index)
  * - Real API pricing ($/1M blended, input, output)
  * - Measured latency (TTFT seconds) and output throughput (tokens/sec)
  * - Real context window lengths and multimodal architectures
@@ -475,13 +475,13 @@ function createGpt62Model(family: Gpt62Family, effort: Gpt62Effort): AIModelBenc
     pricing: {
       blendedPricePer1M: data.sharedBlend,
       sourceBlendedPricePer1M: data.sourceBlend,
-      sourceBlendedPriceBasis: "Artificial Analysis 7:2:1 cache-hit:input:output mix",
+      sourceBlendedPriceBasis: "7:2:1 cache-hit:input:output mix",
       inputPricePer1M: data.inputPrice,
       outputPricePer1M: data.outputPrice,
       cacheHitPricePer1M: data.cachePrice,
       costPerTaskUsd: data.costPerTask[effort],
     },
-    summary: `${name} scores ${intelligenceIndex} on the Artificial Analysis Intelligence Index v5.0.1.`,
+    summary: `${name} scores ${intelligenceIndex} on the Sara Analysis Intelligence Index v5.0.1.`,
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: `https://artificialanalysis.ai/models/gpt-6-2-${family}`,
   };
@@ -542,7 +542,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 14.2,
     },
     summary:
-      "Claude Fable 5.2 (max with fallback) evaluated on Artificial Analysis benchmarks by Anthropic. Intelligence score: 65/100 (#1 globally), SWE-bench Pro: 93.0%, HLE: 74.3%, throughput: 92 tok/s.",
+      "Claude Fable 5.2 (max with fallback) included in Sara Analysis’s benchmark snapshot; reported by Anthropic. Intelligence score: 65/100 (#1 globally), SWE-bench Pro: 93.0%, HLE: 74.3%, throughput: 92 tok/s.",
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai/models/claude-fable-5-2",
   },
@@ -648,13 +648,13 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
     pricing: {
       blendedPricePer1M: 16.0,
       sourceBlendedPricePer1M: 5.74,
-      sourceBlendedPriceBasis: "Artificial Analysis 7:2:1 cache-hit:input:output mix",
+      sourceBlendedPriceBasis: "7:2:1 cache-hit:input:output mix",
       inputPricePer1M: 8.0,
       outputPricePer1M: 40.0,
       cacheHitPricePer1M: 0.16,
       costPerTaskUsd: 14.83,
     },
-    summary: "Claude Fable 5.2 (xhigh) scores 62 on Artificial Analysis Intelligence Index v5.0.1.",
+    summary: "Claude Fable 5.2 (xhigh) scores 62 on Sara Analysis Intelligence Index v5.0.1.",
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai/models/claude-fable-5-2",
   },
@@ -715,7 +715,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 7.76,
     },
     summary:
-      "Gemini 4 Carbon (high) evaluated on Artificial Analysis benchmarks by Google DeepMind. Intelligence score: 60/100, throughput: 100 tok/s.",
+      "Gemini 4 Carbon (high) included in Sara Analysis’s benchmark snapshot; reported by Google DeepMind. Intelligence score: 60/100, throughput: 100 tok/s.",
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai/models/gemini-4-carbon",
   },
@@ -773,7 +773,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0299,
     },
     summary:
-      "Claude Opus 5.5 (max with fallback) evaluated on Artificial Analysis benchmarks by Anthropic. Intelligence score: 58/100, throughput: 97 tok/s.",
+      "Claude Opus 5.5 (max with fallback) included in Sara Analysis’s benchmark snapshot; reported by Anthropic. Intelligence score: 58/100, throughput: 97 tok/s.",
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -834,7 +834,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0273,
     },
     summary:
-      "Claude Sonnet 5.5 (max with fallback) evaluated on Artificial Analysis benchmarks by Anthropic. Intelligence score: 56/100, throughput: 140 tok/s.",
+      "Claude Sonnet 5.5 (max with fallback) included in Sara Analysis’s benchmark snapshot; reported by Anthropic. Intelligence score: 56/100, throughput: 140 tok/s.",
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -893,7 +893,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0173,
     },
     summary:
-      "Claude Opus 5.5 (xhigh with fallback) evaluated on Artificial Analysis benchmarks by Anthropic. Intelligence score: 56/100, throughput: 86 tok/s.",
+      "Claude Opus 5.5 (xhigh with fallback) included in Sara Analysis’s benchmark snapshot; reported by Anthropic. Intelligence score: 56/100, throughput: 86 tok/s.",
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -953,7 +953,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
     },
     pricingAvailable: false,
     summary:
-      "Muse Wonder Full (max) evaluated on Artificial Analysis benchmarks by Meta. Intelligence score: 56/100, throughput: 120 tok/s.",
+      "Muse Wonder Full (max) included in Sara Analysis’s benchmark snapshot; reported by Meta. Intelligence score: 56/100, throughput: 120 tok/s.",
     tags: ["reasoning", "open-weights", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -1013,7 +1013,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.02,
     },
     summary:
-      "Kimi K3.1 Pro evaluated on Artificial Analysis benchmarks by Moonshot AI. Intelligence score: 55/100 (#4 global), #1 in Terminal-Bench 4.0 (67.2%), MoE 2.8T/104B active, 1M context.",
+      "Kimi K3.1 Pro included in Sara Analysis’s benchmark snapshot; reported by Moonshot AI. Intelligence score: 55/100 (#4 global), #1 in Terminal-Bench 4.0 (67.2%), MoE 2.8T/104B active, 1M context.",
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -1071,7 +1071,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0091,
     },
     summary:
-      "Claude Opus 5.5 (high with fallback) evaluated on Artificial Analysis benchmarks by Anthropic. Intelligence score: 54/100, throughput: 83 tok/s.",
+      "Claude Opus 5.5 (high with fallback) included in Sara Analysis’s benchmark snapshot; reported by Anthropic. Intelligence score: 54/100, throughput: 83 tok/s.",
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -1129,7 +1129,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0382,
     },
     summary:
-      "Claude Fable 5.1 (max with fallback) evaluated on Artificial Analysis benchmarks by Anthropic. Intelligence score: 53/100, throughput: 71 tok/s.",
+      "Claude Fable 5.1 (max with fallback) included in Sara Analysis’s benchmark snapshot; reported by Anthropic. Intelligence score: 53/100, throughput: 71 tok/s.",
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -1187,7 +1187,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0299,
     },
     summary:
-      "Claude Fable 5.1 (xhigh with fallback) evaluated on Artificial Analysis benchmarks by Anthropic. Intelligence score: 53/100, throughput: 64 tok/s.",
+      "Claude Fable 5.1 (xhigh with fallback) included in Sara Analysis’s benchmark snapshot; reported by Anthropic. Intelligence score: 53/100, throughput: 64 tok/s.",
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -1245,7 +1245,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.021,
     },
     summary:
-      "GPT-6 Cyber evaluated on Artificial Analysis benchmarks by OpenAI. Launched on Nov 6, 2026. Specialized frontier reasoning model for automated cybersecurity auditing, zero-day vulnerability discovery, and terminal engineering.",
+      "GPT-6 Cyber included in Sara Analysis’s benchmark snapshot; reported by OpenAI. Launched on Nov 6, 2026. Specialized frontier reasoning model for automated cybersecurity auditing, zero-day vulnerability discovery, and terminal engineering.",
     tags: ["reasoning", "frontier", "coding", "security", "agentic"],
     officialUrl: "https://openai.com/index/gpt-6-cyber",
   },
@@ -1303,7 +1303,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0163,
     },
     summary:
-      "GPT-6 Astra (max) evaluated on Artificial Analysis benchmarks by OpenAI. Intelligence score: 53/100, throughput: 65 tok/s.",
+      "GPT-6 Astra (max) included in Sara Analysis’s benchmark snapshot; reported by OpenAI. Intelligence score: 53/100, throughput: 65 tok/s.",
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -1361,7 +1361,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.01,
     },
     summary:
-      "Gemini 4 Argon (high) evaluated on Artificial Analysis benchmarks by Google. Intelligence score: 53/100, throughput: 120 tok/s.",
+      "Gemini 4 Argon (high) included in Sara Analysis’s benchmark snapshot; reported by Google. Intelligence score: 53/100, throughput: 120 tok/s.",
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -1420,7 +1420,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0226,
     },
     summary:
-      "Muse Wonder (max) evaluated on Artificial Analysis benchmarks by Meta. Intelligence score: 52/100, throughput: 176 tok/s.",
+      "Muse Wonder (max) included in Sara Analysis’s benchmark snapshot; reported by Meta. Intelligence score: 52/100, throughput: 176 tok/s.",
     tags: ["reasoning", "open-weights", "high-throughput", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -1478,7 +1478,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0116,
     },
     summary:
-      "GPT-6 Astra (xhigh) evaluated on Artificial Analysis benchmarks by OpenAI. Intelligence score: 52/100, throughput: 56 tok/s.",
+      "GPT-6 Astra (xhigh) included in Sara Analysis’s benchmark snapshot; reported by OpenAI. Intelligence score: 52/100, throughput: 56 tok/s.",
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -1536,7 +1536,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.01,
     },
     summary:
-      "Claude Sonnet 5.5 (xhigh with fallback) evaluated on Artificial Analysis benchmarks by Anthropic. Intelligence score: 52/100, throughput: 113 tok/s.",
+      "Claude Sonnet 5.5 (xhigh with fallback) included in Sara Analysis’s benchmark snapshot; reported by Anthropic. Intelligence score: 52/100, throughput: 113 tok/s.",
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -1594,7 +1594,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0036,
     },
     summary:
-      "GPT-6.1 Sol (max) evaluated on Artificial Analysis benchmarks by OpenAI. Intelligence score: 52/100, throughput: 64 tok/s.",
+      "GPT-6.1 Sol (max) included in Sara Analysis’s benchmark snapshot; reported by OpenAI. Intelligence score: 52/100, throughput: 64 tok/s.",
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -1652,7 +1652,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0067,
     },
     summary:
-      "Claude Opus 5.5 (medium with fallback) evaluated on Artificial Analysis benchmarks by Anthropic. Intelligence score: 51/100, throughput: 82 tok/s.",
+      "Claude Opus 5.5 (medium with fallback) included in Sara Analysis’s benchmark snapshot; reported by Anthropic. Intelligence score: 51/100, throughput: 82 tok/s.",
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -1710,7 +1710,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0196,
     },
     summary:
-      "Claude Fable 5.1 (high with fallback) evaluated on Artificial Analysis benchmarks by Anthropic. Intelligence score: 51/100, throughput: 59 tok/s.",
+      "Claude Fable 5.1 (high with fallback) included in Sara Analysis’s benchmark snapshot; reported by Anthropic. Intelligence score: 51/100, throughput: 59 tok/s.",
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -1768,7 +1768,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.002,
     },
     summary:
-      "GPT-6.1 Sol (xhigh) evaluated on Artificial Analysis benchmarks by OpenAI. Intelligence score: 51/100, throughput: 58 tok/s.",
+      "GPT-6.1 Sol (xhigh) included in Sara Analysis’s benchmark snapshot; reported by OpenAI. Intelligence score: 51/100, throughput: 58 tok/s.",
     tags: ["reasoning", "frontier", "cost-effective", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -1826,7 +1826,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0086,
     },
     summary:
-      "GPT-6 Astra (high) evaluated on Artificial Analysis benchmarks by OpenAI. Intelligence score: 51/100, throughput: 54 tok/s.",
+      "GPT-6 Astra (high) included in Sara Analysis’s benchmark snapshot; reported by OpenAI. Intelligence score: 51/100, throughput: 54 tok/s.",
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -1884,7 +1884,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0016,
     },
     summary:
-      "GPT-6.1 Sol (high) evaluated on Artificial Analysis benchmarks by OpenAI. Intelligence score: 50/100, throughput: 53 tok/s.",
+      "GPT-6.1 Sol (high) included in Sara Analysis’s benchmark snapshot; reported by OpenAI. Intelligence score: 50/100, throughput: 53 tok/s.",
     tags: ["reasoning", "frontier", "cost-effective", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -1942,7 +1942,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0077,
     },
     summary:
-      "GPT-6 Astra (medium) evaluated on Artificial Analysis benchmarks by OpenAI. Intelligence score: 50/100, throughput: 50 tok/s.",
+      "GPT-6 Astra (medium) included in Sara Analysis’s benchmark snapshot; reported by OpenAI. Intelligence score: 50/100, throughput: 50 tok/s.",
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -2000,7 +2000,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0149,
     },
     summary:
-      "Claude Fable 5.1 (medium with fallback) evaluated on Artificial Analysis benchmarks by Anthropic. Intelligence score: 49/100, throughput: 59 tok/s.",
+      "Claude Fable 5.1 (medium with fallback) included in Sara Analysis’s benchmark snapshot; reported by Anthropic. Intelligence score: 49/100, throughput: 59 tok/s.",
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -2058,7 +2058,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.008,
     },
     summary:
-      "Muse Spark 1.3 (max) evaluated on Artificial Analysis benchmarks by Meta. Intelligence score: 48/100, throughput: 139 tok/s.",
+      "Muse Spark 1.3 (max) included in Sara Analysis’s benchmark snapshot; reported by Meta. Intelligence score: 48/100, throughput: 139 tok/s.",
     tags: ["reasoning", "open-weights", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -2116,7 +2116,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.001,
     },
     summary:
-      "GPT-6.1 Sol (medium) evaluated on Artificial Analysis benchmarks by OpenAI. Intelligence score: 48/100, throughput: 49 tok/s.",
+      "GPT-6.1 Sol (medium) included in Sara Analysis’s benchmark snapshot; reported by OpenAI. Intelligence score: 48/100, throughput: 49 tok/s.",
     tags: ["reasoning", "frontier", "cost-effective", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -2173,7 +2173,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0119,
     },
     summary:
-      "Claude Fable 5.1 (low with fallback) evaluated on Artificial Analysis benchmarks by Anthropic. Intelligence score: 47/100, throughput: 60 tok/s.",
+      "Claude Fable 5.1 (low with fallback) included in Sara Analysis’s benchmark snapshot; reported by Anthropic. Intelligence score: 47/100, throughput: 60 tok/s.",
     tags: ["frontier", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -2231,7 +2231,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0044,
     },
     summary:
-      "Claude Sonnet 5.5 (high with fallback) evaluated on Artificial Analysis benchmarks by Anthropic. Intelligence score: 47/100, throughput: 111 tok/s.",
+      "Claude Sonnet 5.5 (high with fallback) included in Sara Analysis’s benchmark snapshot; reported by Anthropic. Intelligence score: 47/100, throughput: 111 tok/s.",
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -2289,7 +2289,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0187,
     },
     summary:
-      "Grok 4.7 (xhigh) evaluated on Artificial Analysis benchmarks by SpaceXAI. Intelligence score: 46/100, throughput: 97 tok/s.",
+      "Grok 4.7 (xhigh) included in Sara Analysis’s benchmark snapshot; reported by SpaceXAI. Intelligence score: 46/100, throughput: 97 tok/s.",
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -2348,7 +2348,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0137,
     },
     summary:
-      "Grok 4.7 (high) evaluated on Artificial Analysis benchmarks by SpaceXAI. Intelligence score: 46/100, throughput: 98 tok/s.",
+      "Grok 4.7 (high) included in Sara Analysis’s benchmark snapshot; reported by SpaceXAI. Intelligence score: 46/100, throughput: 98 tok/s.",
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -2405,7 +2405,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0007,
     },
     summary:
-      "MiMo-V2.6-Pro evaluated on Artificial Analysis benchmarks by Xiaomi. Intelligence score: 46/100, throughput: 48 tok/s.",
+      "MiMo-V2.6-Pro included in Sara Analysis’s benchmark snapshot; reported by Xiaomi. Intelligence score: 46/100, throughput: 48 tok/s.",
     tags: ["frontier", "cost-effective", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -2462,7 +2462,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0041,
     },
     summary:
-      "GPT-6 Astra (low) evaluated on Artificial Analysis benchmarks by OpenAI. Intelligence score: 46/100, throughput: 56 tok/s.",
+      "GPT-6 Astra (low) included in Sara Analysis’s benchmark snapshot; reported by OpenAI. Intelligence score: 46/100, throughput: 56 tok/s.",
     tags: ["frontier", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -2520,7 +2520,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0271,
     },
     summary:
-      "Qwen3.8 Max (0902) evaluated on Artificial Analysis benchmarks by Alibaba. Intelligence score: 45/100, throughput: 37 tok/s.",
+      "Qwen3.8 Max (0902) included in Sara Analysis’s benchmark snapshot; reported by Alibaba. Intelligence score: 45/100, throughput: 37 tok/s.",
     tags: ["reasoning", "open-weights", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -2578,7 +2578,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0069,
     },
     summary:
-      "Muse Spark 1.3 (xhigh) evaluated on Artificial Analysis benchmarks by Meta. Intelligence score: 45/100, throughput: 288 tok/s.",
+      "Muse Spark 1.3 (xhigh) included in Sara Analysis’s benchmark snapshot; reported by Meta. Intelligence score: 45/100, throughput: 288 tok/s.",
     tags: ["reasoning", "open-weights", "high-throughput", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -2636,7 +2636,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.01,
     },
     summary:
-      "GLM-5.3 (max) evaluated on Artificial Analysis benchmarks by Z AI. Intelligence score: 45/100, throughput: 93 tok/s.",
+      "GLM-5.3 (max) included in Sara Analysis’s benchmark snapshot; reported by Z AI. Intelligence score: 45/100, throughput: 93 tok/s.",
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -2693,7 +2693,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0052,
     },
     summary:
-      "Step 5 Preview evaluated on Artificial Analysis benchmarks by StepFun. Intelligence score: 44/100, throughput: 93 tok/s.",
+      "Step 5 Preview included in Sara Analysis’s benchmark snapshot; reported by StepFun. Intelligence score: 44/100, throughput: 93 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -2751,7 +2751,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.01,
     },
     summary:
-      "Kimi K3 (max) evaluated on Artificial Analysis benchmarks by Kimi. Intelligence score: 44/100, throughput: 43 tok/s.",
+      "Kimi K3 (max) included in Sara Analysis’s benchmark snapshot; reported by Kimi. Intelligence score: 44/100, throughput: 43 tok/s.",
     tags: ["reasoning", "frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -2809,7 +2809,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0167,
     },
     summary:
-      "Grok 4.6 (high) evaluated on Artificial Analysis benchmarks by SpaceXAI. Intelligence score: 44/100, throughput: 66 tok/s.",
+      "Grok 4.6 (high) included in Sara Analysis’s benchmark snapshot; reported by SpaceXAI. Intelligence score: 44/100, throughput: 66 tok/s.",
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -2867,7 +2867,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0167,
     },
     summary:
-      "Grok 4.6 (xhigh) evaluated on Artificial Analysis benchmarks by SpaceXAI. Intelligence score: 44/100, throughput: 65 tok/s.",
+      "Grok 4.6 (xhigh) included in Sara Analysis’s benchmark snapshot; reported by SpaceXAI. Intelligence score: 44/100, throughput: 65 tok/s.",
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -2925,7 +2925,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.001,
     },
     summary:
-      "Claude Haiku 5.5 (max) evaluated on Artificial Analysis benchmarks by Anthropic. Intelligence score: 43/100, throughput: 235 tok/s.",
+      "Claude Haiku 5.5 (max) included in Sara Analysis’s benchmark snapshot; reported by Anthropic. Intelligence score: 43/100, throughput: 235 tok/s.",
     tags: ["reasoning", "frontier", "high-throughput", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -2976,13 +2976,13 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
     pricing: {
       blendedPricePer1M: 2.25,
       sourceBlendedPricePer1M: 0.8,
-      sourceBlendedPriceBasis: "Artificial Analysis 7:2:1 cache-hit:input:output mix",
+      sourceBlendedPriceBasis: "7:2:1 cache-hit:input:output mix",
       inputPricePer1M: 1.5,
       outputPricePer1M: 4.5,
       cacheHitPricePer1M: 0.075,
       costPerTaskUsd: 3.27,
     },
-    summary: "Qwen4 Max scores 43 on the Artificial Analysis Intelligence Index v5.0.1.",
+    summary: "Qwen4 Max scores 43 on the Sara Analysis Intelligence Index v5.0.1.",
     tags: ["reasoning", "frontier", "multimodal"],
     officialUrl: "https://artificialanalysis.ai/models/qwen4-max",
   },
@@ -3029,14 +3029,14 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
     pricing: {
       blendedPricePer1M: 16,
       sourceBlendedPricePer1M: 5.88,
-      sourceBlendedPriceBasis: "Artificial Analysis 7:2:1 cache-hit:input:output mix",
+      sourceBlendedPriceBasis: "7:2:1 cache-hit:input:output mix",
       inputPricePer1M: 8,
       outputPricePer1M: 40,
       cacheHitPricePer1M: 0.4,
       costPerTaskUsd: null,
     },
     summary:
-      "Astra for Law 6.2 is a legal-focused OpenAI release. Artificial Analysis reports a 20.8 Harvey LAB-AA score, but has not published an Intelligence Index, latency, throughput, or task cost.",
+      "Astra for Law 6.2 is a legal-focused OpenAI release. Sara Analysis reports a 20.8 Harvey LAB-AA score, but has not published an Intelligence Index, latency, throughput, or task cost.",
     tags: ["legal", "reasoning", "frontier"],
     officialUrl: "https://artificialanalysis.ai/models/astra-for-law-6-2",
   },
@@ -3085,14 +3085,14 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
     pricing: {
       blendedPricePer1M: 0,
       sourceBlendedPricePer1M: 0,
-      sourceBlendedPriceBasis: "Artificial Analysis listed provider pricing at $0 when checked",
+      sourceBlendedPriceBasis: "Sara Analysis listed provider pricing at $0 when checked",
       inputPricePer1M: 0,
       outputPricePer1M: 0,
       cacheHitPricePer1M: 0,
       costPerTaskUsd: null,
     },
     summary:
-      "JoyAI-VL-Preview scores 28 on the Artificial Analysis Intelligence Index. Its benchmark page does not report performance or task cost.",
+      "JoyAI-VL-Preview scores 28 on the Sara Analysis Intelligence Index. Its benchmark page does not report performance or task cost.",
     tags: ["multimodal", "vision", "video"],
     officialUrl: "https://artificialanalysis.ai/models/joyvl2_v27",
   },
@@ -3150,7 +3150,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0028,
     },
     summary:
-      "Claude Opus 5.5 (low with fallback) evaluated on Artificial Analysis benchmarks by Anthropic. Intelligence score: 42/100, throughput: 80 tok/s.",
+      "Claude Opus 5.5 (low with fallback) included in Sara Analysis’s benchmark snapshot; reported by Anthropic. Intelligence score: 42/100, throughput: 80 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -3207,7 +3207,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0063,
     },
     summary:
-      "Grok 4.7 (low) evaluated on Artificial Analysis benchmarks by SpaceXAI. Intelligence score: 42/100, throughput: 75 tok/s.",
+      "Grok 4.7 (low) included in Sara Analysis’s benchmark snapshot; reported by SpaceXAI. Intelligence score: 42/100, throughput: 75 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -3264,7 +3264,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0007,
     },
     summary:
-      "GPT-6.1 Sol (low) evaluated on Artificial Analysis benchmarks by OpenAI. Intelligence score: 42/100, throughput: 51 tok/s.",
+      "GPT-6.1 Sol (low) included in Sara Analysis’s benchmark snapshot; reported by OpenAI. Intelligence score: 42/100, throughput: 51 tok/s.",
     tags: ["frontier", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -3310,14 +3310,14 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
     pricing: {
       blendedPricePer1M: 2,
       sourceBlendedPricePer1M: 0.73,
-      sourceBlendedPriceBasis: "Artificial Analysis 7:2:1 cache-hit:input:output mix",
+      sourceBlendedPriceBasis: "7:2:1 cache-hit:input:output mix",
       inputPricePer1M: 1,
       outputPricePer1M: 5,
       cacheHitPricePer1M: 0.05,
       costPerTaskUsd: 0.4,
     },
     summary:
-      "Artificial Analysis Intelligence Index 48/100; Terminal-Bench 4.0: 50.3%; output speed 90.9 tokens/s; cost $0.40 per Intelligence Index task.",
+      "Sara Analysis Intelligence Index 48/100; Terminal-Bench 4.0: 50.3%; output speed 90.9 tokens/s; cost $0.40 per Intelligence Index task.",
     tags: ["reasoning", "frontier"],
     officialUrl: "https://artificialanalysis.ai/models/gpt-6-1-terra",
   },
@@ -3374,7 +3374,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0014,
     },
     summary:
-      "GLM-5.3-Flash evaluated on Artificial Analysis benchmarks by Z AI. Intelligence score: 42/100, throughput: 77 tok/s.",
+      "GLM-5.3-Flash included in Sara Analysis’s benchmark snapshot; reported by Z AI. Intelligence score: 42/100, throughput: 77 tok/s.",
     tags: ["frontier", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -3432,7 +3432,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0006,
     },
     summary:
-      "Claude Haiku 5.5 (xhigh) evaluated on Artificial Analysis benchmarks by Anthropic. Intelligence score: 41/100, throughput: 198 tok/s.",
+      "Claude Haiku 5.5 (xhigh) included in Sara Analysis’s benchmark snapshot; reported by Anthropic. Intelligence score: 41/100, throughput: 198 tok/s.",
     tags: ["reasoning", "frontier", "high-throughput", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -3489,7 +3489,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.005,
     },
     summary:
-      "Ling 3.1 Flash evaluated on Artificial Analysis benchmarks by InclusionAI. Intelligence score: 41/100, throughput: 210 tok/s.",
+      "Ling 3.1 Flash included in Sara Analysis’s benchmark snapshot; reported by InclusionAI. Intelligence score: 41/100, throughput: 210 tok/s.",
     tags: ["frontier", "high-throughput"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -3547,7 +3547,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0062,
     },
     summary:
-      "Gemini 3.8 Flash (high) evaluated on Artificial Analysis benchmarks by Google. Intelligence score: 41/100, throughput: 150 tok/s.",
+      "Gemini 3.8 Flash (high) included in Sara Analysis’s benchmark snapshot; reported by Google. Intelligence score: 41/100, throughput: 150 tok/s.",
     tags: ["reasoning", "frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -3605,7 +3605,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0024,
     },
     summary:
-      "Claude Sonnet 5.5 (medium with fallback) evaluated on Artificial Analysis benchmarks by Anthropic. Intelligence score: 41/100, throughput: 109 tok/s.",
+      "Claude Sonnet 5.5 (medium with fallback) included in Sara Analysis’s benchmark snapshot; reported by Anthropic. Intelligence score: 41/100, throughput: 109 tok/s.",
     tags: ["reasoning", "frontier", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -3662,7 +3662,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0108,
     },
     summary:
-      "Qwen3.8 2.4T A95B evaluated on Artificial Analysis benchmarks by Alibaba. Intelligence score: 40/100, throughput: 38 tok/s.",
+      "Qwen3.8 2.4T A95B included in Sara Analysis’s benchmark snapshot; reported by Alibaba. Intelligence score: 40/100, throughput: 38 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -3719,7 +3719,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0019,
     },
     summary:
-      "Qwen3.8-Flash-Next evaluated on Artificial Analysis benchmarks by Alibaba. Intelligence score: 40/100, throughput: 53 tok/s.",
+      "Qwen3.8-Flash-Next included in Sara Analysis’s benchmark snapshot; reported by Alibaba. Intelligence score: 40/100, throughput: 53 tok/s.",
     tags: ["open-weights", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -3777,7 +3777,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0047,
     },
     summary:
-      "Gemini 3.8 Flash (medium) evaluated on Artificial Analysis benchmarks by Google. Intelligence score: 40/100, throughput: 120 tok/s.",
+      "Gemini 3.8 Flash (medium) included in Sara Analysis’s benchmark snapshot; reported by Google. Intelligence score: 40/100, throughput: 120 tok/s.",
     tags: ["reasoning", "frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -3835,7 +3835,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0024,
     },
     summary:
-      "DeepSeek V4.1 Flash (max) evaluated on Artificial Analysis benchmarks by DeepSeek. Intelligence score: 39/100, throughput: 227 tok/s.",
+      "DeepSeek V4.1 Flash (max) included in Sara Analysis’s benchmark snapshot; reported by DeepSeek. Intelligence score: 39/100, throughput: 227 tok/s.",
     tags: ["reasoning", "open-weights", "high-throughput", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -3893,7 +3893,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0042,
     },
     summary:
-      "Muse Spark Open (xhigh) evaluated on Artificial Analysis benchmarks by Meta. Intelligence score: 39/100, throughput: 140 tok/s.",
+      "Muse Spark Open (xhigh) included in Sara Analysis’s benchmark snapshot; reported by Meta. Intelligence score: 39/100, throughput: 140 tok/s.",
     tags: ["reasoning", "open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -3950,7 +3950,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0056,
     },
     summary:
-      "Mistral Large 4 Preview evaluated on Artificial Analysis benchmarks by Mistral. Intelligence score: 38/100, throughput: 75 tok/s.",
+      "Mistral Large 4 Preview included in Sara Analysis’s benchmark snapshot; reported by Mistral. Intelligence score: 38/100, throughput: 75 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -4008,7 +4008,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0004,
     },
     summary:
-      "GPT-6 Luna (max) evaluated on Artificial Analysis benchmarks by OpenAI. Intelligence score: 38/100, throughput: 124 tok/s.",
+      "GPT-6 Luna (max) included in Sara Analysis’s benchmark snapshot; reported by OpenAI. Intelligence score: 38/100, throughput: 124 tok/s.",
     tags: ["reasoning", "frontier", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -4054,14 +4054,14 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
     pricing: {
       blendedPricePer1M: 2,
       sourceBlendedPricePer1M: 0.73,
-      sourceBlendedPriceBasis: "Artificial Analysis 7:2:1 cache-hit:input:output mix",
+      sourceBlendedPriceBasis: "7:2:1 cache-hit:input:output mix",
       inputPricePer1M: 1,
       outputPricePer1M: 5,
       cacheHitPricePer1M: 0.05,
       costPerTaskUsd: 0.19,
     },
     summary:
-      "Artificial Analysis Intelligence Index 45/100; output speed 90.9 tokens/s; cost $0.19 per Intelligence Index task.",
+      "Sara Analysis Intelligence Index 45/100; output speed 90.9 tokens/s; cost $0.19 per Intelligence Index task.",
     tags: ["reasoning", "frontier"],
     officialUrl: "https://artificialanalysis.ai/models/gpt-6-1-terra-xhigh",
   },
@@ -4118,7 +4118,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0003,
     },
     summary:
-      "MiMo-V2.6-Flash evaluated on Artificial Analysis benchmarks by Xiaomi. Intelligence score: 38/100, throughput: 49 tok/s.",
+      "MiMo-V2.6-Flash included in Sara Analysis’s benchmark snapshot; reported by Xiaomi. Intelligence score: 38/100, throughput: 49 tok/s.",
     tags: ["frontier", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -4176,7 +4176,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0004,
     },
     summary:
-      "Claude Haiku 5.5 (high) evaluated on Artificial Analysis benchmarks by Anthropic. Intelligence score: 38/100, throughput: 189 tok/s.",
+      "Claude Haiku 5.5 (high) included in Sara Analysis’s benchmark snapshot; reported by Anthropic. Intelligence score: 38/100, throughput: 189 tok/s.",
     tags: ["reasoning", "frontier", "high-throughput", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -4234,7 +4234,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0034,
     },
     summary:
-      "DeepSeek V4 Pro 0813 (max) evaluated on Artificial Analysis benchmarks by DeepSeek. Intelligence score: 36/100, throughput: 93 tok/s.",
+      "DeepSeek V4 Pro 0813 (max) included in Sara Analysis’s benchmark snapshot; reported by DeepSeek. Intelligence score: 36/100, throughput: 93 tok/s.",
     tags: ["reasoning", "open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -4291,7 +4291,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0017,
     },
     summary:
-      "Claude Sonnet 5.5 (low with fallback) evaluated on Artificial Analysis benchmarks by Anthropic. Intelligence score: 36/100, throughput: 110 tok/s.",
+      "Claude Sonnet 5.5 (low with fallback) included in Sara Analysis’s benchmark snapshot; reported by Anthropic. Intelligence score: 36/100, throughput: 110 tok/s.",
     tags: ["frontier", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -4348,7 +4348,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Agnes 2.5 Pro Beta evaluated on Artificial Analysis benchmarks by Sapiens AI. Intelligence score: 35/100, throughput: 111 tok/s.",
+      "Agnes 2.5 Pro Beta included in Sara Analysis’s benchmark snapshot; reported by Sapiens AI. Intelligence score: 35/100, throughput: 111 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -4406,7 +4406,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0052,
     },
     summary:
-      "DeepSeek V4 Flash Vision (max) evaluated on Artificial Analysis benchmarks by DeepSeek. Intelligence score: 35/100, throughput: 189 tok/s.",
+      "DeepSeek V4 Flash Vision (max) included in Sara Analysis’s benchmark snapshot; reported by DeepSeek. Intelligence score: 35/100, throughput: 189 tok/s.",
     tags: ["reasoning", "open-weights", "high-throughput"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -4464,7 +4464,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0002,
     },
     summary:
-      "GPT-6 Luna (xhigh) evaluated on Artificial Analysis benchmarks by OpenAI. Intelligence score: 35/100, throughput: 122 tok/s.",
+      "GPT-6 Luna (xhigh) included in Sara Analysis’s benchmark snapshot; reported by OpenAI. Intelligence score: 35/100, throughput: 122 tok/s.",
     tags: ["reasoning", "frontier", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -4522,7 +4522,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0003,
     },
     summary:
-      "Claude Haiku 5.5 (medium) evaluated on Artificial Analysis benchmarks by Anthropic. Intelligence score: 34/100, throughput: 185 tok/s.",
+      "Claude Haiku 5.5 (medium) included in Sara Analysis’s benchmark snapshot; reported by Anthropic. Intelligence score: 34/100, throughput: 185 tok/s.",
     tags: ["reasoning", "frontier", "high-throughput", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -4579,7 +4579,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0043,
     },
     summary:
-      "GLM-5.3 (low) evaluated on Artificial Analysis benchmarks by Z AI. Intelligence score: 34/100, throughput: 82 tok/s.",
+      "GLM-5.3 (low) included in Sara Analysis’s benchmark snapshot; reported by Z AI. Intelligence score: 34/100, throughput: 82 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -4625,14 +4625,14 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
     pricing: {
       blendedPricePer1M: 2,
       sourceBlendedPricePer1M: 0.73,
-      sourceBlendedPriceBasis: "Artificial Analysis 7:2:1 cache-hit:input:output mix",
+      sourceBlendedPriceBasis: "7:2:1 cache-hit:input:output mix",
       inputPricePer1M: 1,
       outputPricePer1M: 5,
       cacheHitPricePer1M: 0.05,
       costPerTaskUsd: 0.13,
     },
     summary:
-      "Artificial Analysis Intelligence Index 44/100; output speed 91.0 tokens/s; cost $0.13 per Intelligence Index task.",
+      "Sara Analysis Intelligence Index 44/100; output speed 91.0 tokens/s; cost $0.13 per Intelligence Index task.",
     tags: ["reasoning", "frontier"],
     officialUrl: "https://artificialanalysis.ai/models/gpt-6-1-terra-high",
   },
@@ -4689,7 +4689,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "JT-4.1 Flash 236B A21B evaluated on Artificial Analysis benchmarks by China Mobile. Intelligence score: 34/100, throughput: 120 tok/s.",
+      "JT-4.1 Flash 236B A21B included in Sara Analysis’s benchmark snapshot; reported by China Mobile. Intelligence score: 34/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -4747,7 +4747,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.005,
     },
     summary:
-      "Qwen3.8 27B (xhigh) evaluated on Artificial Analysis benchmarks by Alibaba. Intelligence score: 34/100, throughput: 42 tok/s.",
+      "Qwen3.8 27B (xhigh) included in Sara Analysis’s benchmark snapshot; reported by Alibaba. Intelligence score: 34/100, throughput: 42 tok/s.",
     tags: ["reasoning", "open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -4804,7 +4804,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Motif 3 evaluated on Artificial Analysis benchmarks by Motif Technologies. Intelligence score: 34/100, throughput: 120 tok/s.",
+      "Motif 3 included in Sara Analysis’s benchmark snapshot; reported by Motif Technologies. Intelligence score: 34/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -4861,7 +4861,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Gemini 3.8 Flash (low) evaluated on Artificial Analysis benchmarks by Google. Intelligence score: 33/100, throughput: 120 tok/s.",
+      "Gemini 3.8 Flash (low) included in Sara Analysis’s benchmark snapshot; reported by Google. Intelligence score: 33/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -4919,7 +4919,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0001,
     },
     summary:
-      "GPT-6 Luna (high) evaluated on Artificial Analysis benchmarks by OpenAI. Intelligence score: 33/100, throughput: 123 tok/s.",
+      "GPT-6 Luna (high) included in Sara Analysis’s benchmark snapshot; reported by OpenAI. Intelligence score: 33/100, throughput: 123 tok/s.",
     tags: ["reasoning", "frontier", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -4977,7 +4977,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "GPT-5.3 Codex (xhigh) evaluated on Artificial Analysis benchmarks by OpenAI. Intelligence score: 33/100, throughput: 108 tok/s.",
+      "GPT-5.3 Codex (xhigh) included in Sara Analysis’s benchmark snapshot; reported by OpenAI. Intelligence score: 33/100, throughput: 108 tok/s.",
     tags: ["reasoning", "frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -5034,7 +5034,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "K2 Horizon 375B A23B evaluated on Artificial Analysis benchmarks by Institute of Foundation Models. Intelligence score: 31/100, throughput: 1,009.4 tok/s.",
+      "K2 Horizon 375B A23B included in Sara Analysis’s benchmark snapshot; reported by Institute of Foundation Models. Intelligence score: 31/100, throughput: 1,009.4 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -5091,7 +5091,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0028,
     },
     summary:
-      "Beam 1.0 evaluated on Artificial Analysis benchmarks by Reflection. Intelligence score: 30/100, throughput: 303 tok/s.",
+      "Beam 1.0 included in Sara Analysis’s benchmark snapshot; reported by Reflection. Intelligence score: 30/100, throughput: 303 tok/s.",
     tags: ["frontier", "high-throughput"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -5137,14 +5137,14 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
     pricing: {
       blendedPricePer1M: 2,
       sourceBlendedPricePer1M: 0.73,
-      sourceBlendedPriceBasis: "Artificial Analysis 7:2:1 cache-hit:input:output mix",
+      sourceBlendedPriceBasis: "7:2:1 cache-hit:input:output mix",
       inputPricePer1M: 1,
       outputPricePer1M: 5,
       cacheHitPricePer1M: 0.05,
       costPerTaskUsd: 0.1,
     },
     summary:
-      "Artificial Analysis Intelligence Index 41/100; output speed 90.9 tokens/s; cost $0.10 per Intelligence Index task.",
+      "Sara Analysis Intelligence Index 41/100; output speed 90.9 tokens/s; cost $0.10 per Intelligence Index task.",
     tags: ["reasoning", "frontier"],
     officialUrl: "https://artificialanalysis.ai/models/gpt-6-1-terra-medium",
   },
@@ -5201,7 +5201,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0057,
     },
     summary:
-      "Kimi K3 (low) evaluated on Artificial Analysis benchmarks by Kimi. Intelligence score: 30/100, throughput: 40 tok/s.",
+      "Kimi K3 (low) included in Sara Analysis’s benchmark snapshot; reported by Kimi. Intelligence score: 30/100, throughput: 40 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -5259,7 +5259,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0001,
     },
     summary:
-      "GPT-6 Luna (medium) evaluated on Artificial Analysis benchmarks by OpenAI. Intelligence score: 30/100, throughput: 120 tok/s.",
+      "GPT-6 Luna (medium) included in Sara Analysis’s benchmark snapshot; reported by OpenAI. Intelligence score: 30/100, throughput: 120 tok/s.",
     tags: ["reasoning", "frontier", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -5316,7 +5316,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0065,
     },
     summary:
-      "Gemini 3.1 Pro Preview evaluated on Artificial Analysis benchmarks by Google. Intelligence score: 30/100, throughput: 139 tok/s.",
+      "Gemini 3.1 Pro Preview included in Sara Analysis’s benchmark snapshot; reported by Google. Intelligence score: 30/100, throughput: 139 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -5373,7 +5373,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0001,
     },
     summary:
-      "Claude Haiku 5.5 (low) evaluated on Artificial Analysis benchmarks by Anthropic. Intelligence score: 29/100, throughput: 171 tok/s.",
+      "Claude Haiku 5.5 (low) included in Sara Analysis’s benchmark snapshot; reported by Anthropic. Intelligence score: 29/100, throughput: 171 tok/s.",
     tags: ["frontier", "high-throughput", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -5431,7 +5431,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0026,
     },
     summary:
-      "MiniMax-M3 evaluated on Artificial Analysis benchmarks by MiniMax. Intelligence score: 29/100, throughput: 123 tok/s.",
+      "MiniMax-M3 included in Sara Analysis’s benchmark snapshot; reported by MiniMax. Intelligence score: 29/100, throughput: 123 tok/s.",
     tags: ["reasoning", "frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -5488,7 +5488,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Nex-N2-Pro evaluated on Artificial Analysis benchmarks by Nex AGI. Intelligence score: 28/100, throughput: 120 tok/s.",
+      "Nex-N2-Pro included in Sara Analysis’s benchmark snapshot; reported by Nex AGI. Intelligence score: 28/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -5546,7 +5546,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0056,
     },
     summary:
-      "Qwen3.8 27B (medium) evaluated on Artificial Analysis benchmarks by Alibaba. Intelligence score: 28/100, throughput: 44 tok/s.",
+      "Qwen3.8 27B (medium) included in Sara Analysis’s benchmark snapshot; reported by Alibaba. Intelligence score: 28/100, throughput: 44 tok/s.",
     tags: ["reasoning", "open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -5592,14 +5592,14 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
     pricing: {
       blendedPricePer1M: 2,
       sourceBlendedPricePer1M: 0.73,
-      sourceBlendedPriceBasis: "Artificial Analysis 7:2:1 cache-hit:input:output mix",
+      sourceBlendedPriceBasis: "7:2:1 cache-hit:input:output mix",
       inputPricePer1M: 1,
       outputPricePer1M: 5,
       cacheHitPricePer1M: 0.05,
       costPerTaskUsd: 0.05,
     },
     summary:
-      "Artificial Analysis Intelligence Index 36/100; output speed 91.0 tokens/s; cost $0.05 per Intelligence Index task.",
+      "Sara Analysis Intelligence Index 36/100; output speed 91.0 tokens/s; cost $0.05 per Intelligence Index task.",
     tags: ["reasoning", "frontier"],
     officialUrl: "https://artificialanalysis.ai/models/gpt-6-1-terra-low",
   },
@@ -5657,7 +5657,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "JT-4.1 Flash 236B A21B (non-reasoning) evaluated on Artificial Analysis benchmarks by China Mobile. Intelligence score: 27/100, throughput: 120 tok/s.",
+      "JT-4.1 Flash 236B A21B (non-reasoning) included in Sara Analysis’s benchmark snapshot; reported by China Mobile. Intelligence score: 27/100, throughput: 120 tok/s.",
     tags: ["reasoning", "frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -5715,7 +5715,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0101,
     },
     summary:
-      "Quasar 438B (max) evaluated on Artificial Analysis benchmarks by Multiverse Computing. Intelligence score: 27/100, throughput: 172 tok/s.",
+      "Quasar 438B (max) included in Sara Analysis’s benchmark snapshot; reported by Multiverse Computing. Intelligence score: 27/100, throughput: 172 tok/s.",
     tags: ["reasoning", "frontier", "high-throughput"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -5772,7 +5772,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0035,
     },
     summary:
-      "Solar Pro 4 evaluated on Artificial Analysis benchmarks by Upstage. Intelligence score: 27/100, throughput: 117 tok/s.",
+      "Solar Pro 4 included in Sara Analysis’s benchmark snapshot; reported by Upstage. Intelligence score: 27/100, throughput: 117 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -5829,7 +5829,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0009,
     },
     summary:
-      "Nemotron 3.5 Super VL evaluated on Artificial Analysis benchmarks by NVIDIA. Intelligence score: 26/100, throughput: 409 tok/s.",
+      "Nemotron 3.5 Super VL included in Sara Analysis’s benchmark snapshot; reported by NVIDIA. Intelligence score: 26/100, throughput: 409 tok/s.",
     tags: ["open-weights", "high-throughput", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -5886,7 +5886,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0023,
     },
     summary:
-      "Apodex 1.1 evaluated on Artificial Analysis benchmarks by Apodex. Intelligence score: 26/100, throughput: 120 tok/s.",
+      "Apodex 1.1 included in Sara Analysis’s benchmark snapshot; reported by Apodex. Intelligence score: 26/100, throughput: 120 tok/s.",
     tags: ["frontier", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -5943,7 +5943,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0053,
     },
     summary:
-      "Qwen3.8 27B (low) evaluated on Artificial Analysis benchmarks by Alibaba. Intelligence score: 26/100, throughput: 45 tok/s.",
+      "Qwen3.8 27B (low) included in Sara Analysis’s benchmark snapshot; reported by Alibaba. Intelligence score: 26/100, throughput: 45 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -6000,7 +6000,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0034,
     },
     summary:
-      "GPT-5.5 Instant (June 2026) evaluated on Artificial Analysis benchmarks by OpenAI. Intelligence score: 26/100, throughput: 154 tok/s.",
+      "GPT-5.5 Instant (June 2026) included in Sara Analysis’s benchmark snapshot; reported by OpenAI. Intelligence score: 26/100, throughput: 154 tok/s.",
     tags: ["frontier", "high-throughput"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -6057,7 +6057,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0027,
     },
     summary:
-      "Kimi K2.7 Code evaluated on Artificial Analysis benchmarks by Kimi. Intelligence score: 26/100, throughput: 52 tok/s.",
+      "Kimi K2.7 Code included in Sara Analysis’s benchmark snapshot; reported by Kimi. Intelligence score: 26/100, throughput: 52 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -6114,7 +6114,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0004,
     },
     summary:
-      "Inkling Small evaluated on Artificial Analysis benchmarks by Thinking Machines. Intelligence score: 26/100, throughput: 199 tok/s.",
+      "Inkling Small included in Sara Analysis’s benchmark snapshot; reported by Thinking Machines. Intelligence score: 26/100, throughput: 199 tok/s.",
     tags: ["frontier", "high-throughput", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -6171,7 +6171,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "K2 Horizon MoVA 36B A4B evaluated on Artificial Analysis benchmarks by Institute of Foundation Models. Intelligence score: 25/100, throughput: 120 tok/s.",
+      "K2 Horizon MoVA 36B A4B included in Sara Analysis’s benchmark snapshot; reported by Institute of Foundation Models. Intelligence score: 25/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -6228,7 +6228,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0004,
     },
     summary:
-      "Hy3 evaluated on Artificial Analysis benchmarks by Tencent. Intelligence score: 25/100, throughput: 85 tok/s.",
+      "Hy3 included in Sara Analysis’s benchmark snapshot; reported by Tencent. Intelligence score: 25/100, throughput: 85 tok/s.",
     tags: ["frontier", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -6285,7 +6285,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0011,
     },
     summary:
-      "Qwen3.7 Plus evaluated on Artificial Analysis benchmarks by Alibaba. Intelligence score: 25/100, throughput: 56 tok/s.",
+      "Qwen3.7 Plus included in Sara Analysis’s benchmark snapshot; reported by Alibaba. Intelligence score: 25/100, throughput: 56 tok/s.",
     tags: ["open-weights", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -6343,7 +6343,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Inkling (xhigh) evaluated on Artificial Analysis benchmarks by Thinking Machines. Intelligence score: 25/100, throughput: 206 tok/s.",
+      "Inkling (xhigh) included in Sara Analysis’s benchmark snapshot; reported by Thinking Machines. Intelligence score: 25/100, throughput: 206 tok/s.",
     tags: ["reasoning", "frontier", "high-throughput"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -6400,7 +6400,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Solar Open2 250B evaluated on Artificial Analysis benchmarks by Upstage. Intelligence score: 25/100, throughput: 120 tok/s.",
+      "Solar Open2 250B included in Sara Analysis’s benchmark snapshot; reported by Upstage. Intelligence score: 25/100, throughput: 120 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -6458,7 +6458,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0011,
     },
     summary:
-      "DeepSeek V4.1 Flash (non-reasoning) evaluated on Artificial Analysis benchmarks by DeepSeek. Intelligence score: 25/100, throughput: 366 tok/s.",
+      "DeepSeek V4.1 Flash (non-reasoning) included in Sara Analysis’s benchmark snapshot; reported by DeepSeek. Intelligence score: 25/100, throughput: 366 tok/s.",
     tags: ["reasoning", "open-weights", "high-throughput", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -6515,7 +6515,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Ling-3.0-flash-VL evaluated on Artificial Analysis benchmarks by InclusionAI. Intelligence score: 25/100, throughput: 120 tok/s.",
+      "Ling-3.0-flash-VL included in Sara Analysis’s benchmark snapshot; reported by InclusionAI. Intelligence score: 25/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -6572,7 +6572,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0019,
     },
     summary:
-      "Solar Mini 4 evaluated on Artificial Analysis benchmarks by Upstage. Intelligence score: 24/100, throughput: 89 tok/s.",
+      "Solar Mini 4 included in Sara Analysis’s benchmark snapshot; reported by Upstage. Intelligence score: 24/100, throughput: 89 tok/s.",
     tags: ["frontier", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -6629,7 +6629,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0029,
     },
     summary:
-      "Nemotron 3 Ultra evaluated on Artificial Analysis benchmarks by NVIDIA. Intelligence score: 23/100, throughput: 137 tok/s.",
+      "Nemotron 3 Ultra included in Sara Analysis’s benchmark snapshot; reported by NVIDIA. Intelligence score: 23/100, throughput: 137 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -6686,7 +6686,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Ling-3.0-flash-Fin evaluated on Artificial Analysis benchmarks by InclusionAI. Intelligence score: 23/100, throughput: 306 tok/s.",
+      "Ling-3.0-flash-Fin included in Sara Analysis’s benchmark snapshot; reported by InclusionAI. Intelligence score: 23/100, throughput: 306 tok/s.",
     tags: ["frontier", "high-throughput"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -6743,7 +6743,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0009,
     },
     summary:
-      "Gemini 3.5 Flash-Lite evaluated on Artificial Analysis benchmarks by Google. Intelligence score: 22/100, throughput: 437 tok/s.",
+      "Gemini 3.5 Flash-Lite included in Sara Analysis’s benchmark snapshot; reported by Google. Intelligence score: 22/100, throughput: 437 tok/s.",
     tags: ["frontier", "high-throughput", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -6800,7 +6800,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "G9v3-39A5B evaluated on Artificial Analysis benchmarks by AI9Stars. Intelligence score: 22/100, throughput: 120 tok/s.",
+      "G9v3-39A5B included in Sara Analysis’s benchmark snapshot; reported by AI9Stars. Intelligence score: 22/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -6857,7 +6857,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "KAT-Coder-Pro V2 evaluated on Artificial Analysis benchmarks by KwaiKAT. Intelligence score: 22/100, throughput: 120 tok/s.",
+      "KAT-Coder-Pro V2 included in Sara Analysis’s benchmark snapshot; reported by KwaiKAT. Intelligence score: 22/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -6914,7 +6914,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "GPT-6 Luna (low) evaluated on Artificial Analysis benchmarks by OpenAI. Intelligence score: 22/100, throughput: 125 tok/s.",
+      "GPT-6 Luna (low) included in Sara Analysis’s benchmark snapshot; reported by OpenAI. Intelligence score: 22/100, throughput: 125 tok/s.",
     tags: ["frontier", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -6971,7 +6971,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "A.X-K2 evaluated on Artificial Analysis benchmarks by SK Telecom. Intelligence score: 21/100, throughput: 120 tok/s.",
+      "A.X-K2 included in Sara Analysis’s benchmark snapshot; reported by SK Telecom. Intelligence score: 21/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -7029,7 +7029,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Qwen3.5 397B A17B (non-reasoning) evaluated on Artificial Analysis benchmarks by Alibaba. Intelligence score: 21/100, throughput: 56 tok/s.",
+      "Qwen3.5 397B A17B (non-reasoning) included in Sara Analysis’s benchmark snapshot; reported by Alibaba. Intelligence score: 21/100, throughput: 56 tok/s.",
     tags: ["reasoning", "open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -7086,7 +7086,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Nemotron 3.5 Bolt 74B-A9B evaluated on Artificial Analysis benchmarks by NVIDIA. Intelligence score: 21/100, throughput: 120 tok/s.",
+      "Nemotron 3.5 Bolt 74B-A9B included in Sara Analysis’s benchmark snapshot; reported by NVIDIA. Intelligence score: 21/100, throughput: 120 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -7132,14 +7132,14 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
     pricing: {
       blendedPricePer1M: 2,
       sourceBlendedPricePer1M: 0.73,
-      sourceBlendedPriceBasis: "Artificial Analysis 7:2:1 cache-hit:input:output mix",
+      sourceBlendedPriceBasis: "7:2:1 cache-hit:input:output mix",
       inputPricePer1M: 1,
       outputPricePer1M: 5,
       cacheHitPricePer1M: 0.05,
       costPerTaskUsd: 0.11,
     },
     summary:
-      "Artificial Analysis Intelligence Index 33/100; output speed 91.1 tokens/s; cost $0.11 per Intelligence Index task.",
+      "Sara Analysis Intelligence Index 33/100; output speed 91.1 tokens/s; cost $0.11 per Intelligence Index task.",
     tags: ["frontier", "multimodal"],
     officialUrl: "https://artificialanalysis.ai/models/gpt-6-1-terra-non-reasoning",
   },
@@ -7196,7 +7196,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "K2 Horizon 7B evaluated on Artificial Analysis benchmarks by Institute of Foundation Models. Intelligence score: 21/100, throughput: 120 tok/s.",
+      "K2 Horizon 7B included in Sara Analysis’s benchmark snapshot; reported by Institute of Foundation Models. Intelligence score: 21/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -7253,7 +7253,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Qwen3.5 Omni Plus evaluated on Artificial Analysis benchmarks by Alibaba. Intelligence score: 20/100, throughput: 84 tok/s.",
+      "Qwen3.5 Omni Plus included in Sara Analysis’s benchmark snapshot; reported by Alibaba. Intelligence score: 20/100, throughput: 84 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -7311,7 +7311,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0018,
     },
     summary:
-      "DeepSeek V4 Pro 0813 (non-reasoning) evaluated on Artificial Analysis benchmarks by DeepSeek. Intelligence score: 20/100, throughput: 91 tok/s.",
+      "DeepSeek V4 Pro 0813 (non-reasoning) included in Sara Analysis’s benchmark snapshot; reported by DeepSeek. Intelligence score: 20/100, throughput: 91 tok/s.",
     tags: ["reasoning", "open-weights", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -7369,7 +7369,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "o3 evaluated on Artificial Analysis benchmarks by OpenAI. Intelligence score: 20/100, throughput: 157 tok/s.",
+      "o3 included in Sara Analysis’s benchmark snapshot; reported by OpenAI. Intelligence score: 20/100, throughput: 157 tok/s.",
     tags: ["reasoning", "frontier", "high-throughput"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -7427,7 +7427,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0125,
     },
     summary:
-      "Qwen3.8 27B (non-reasoning) evaluated on Artificial Analysis benchmarks by Alibaba. Intelligence score: 20/100, throughput: 43 tok/s.",
+      "Qwen3.8 27B (non-reasoning) included in Sara Analysis’s benchmark snapshot; reported by Alibaba. Intelligence score: 20/100, throughput: 43 tok/s.",
     tags: ["reasoning", "open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -7484,7 +7484,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "K-EXAONE 2.0 evaluated on Artificial Analysis benchmarks by LG AI Research. Intelligence score: 20/100, throughput: 120 tok/s.",
+      "K-EXAONE 2.0 included in Sara Analysis’s benchmark snapshot; reported by LG AI Research. Intelligence score: 20/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -7541,7 +7541,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0008,
     },
     summary:
-      "LongCat 2.0 evaluated on Artificial Analysis benchmarks by LongCat. Intelligence score: 19/100, throughput: 65 tok/s.",
+      "LongCat 2.0 included in Sara Analysis’s benchmark snapshot; reported by LongCat. Intelligence score: 19/100, throughput: 65 tok/s.",
     tags: ["frontier", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -7598,7 +7598,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "JT-35B-Flash evaluated on Artificial Analysis benchmarks by China Mobile. Intelligence score: 19/100, throughput: 120 tok/s.",
+      "JT-35B-Flash included in Sara Analysis’s benchmark snapshot; reported by China Mobile. Intelligence score: 19/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -7656,7 +7656,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0001,
     },
     summary:
-      "GPT-6 Luna (non-reasoning) evaluated on Artificial Analysis benchmarks by OpenAI. Intelligence score: 18/100, throughput: 121 tok/s.",
+      "GPT-6 Luna (non-reasoning) included in Sara Analysis’s benchmark snapshot; reported by OpenAI. Intelligence score: 18/100, throughput: 121 tok/s.",
     tags: ["reasoning", "frontier", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -7713,7 +7713,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0024,
     },
     summary:
-      "Qwen3.5 397B A17B evaluated on Artificial Analysis benchmarks by Alibaba. Intelligence score: 18/100, throughput: 55 tok/s.",
+      "Qwen3.5 397B A17B included in Sara Analysis’s benchmark snapshot; reported by Alibaba. Intelligence score: 18/100, throughput: 55 tok/s.",
     tags: ["open-weights", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -7770,7 +7770,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0024,
     },
     summary:
-      "Qwen3.6 35B A3B evaluated on Artificial Analysis benchmarks by Alibaba. Intelligence score: 18/100, throughput: 139 tok/s.",
+      "Qwen3.6 35B A3B included in Sara Analysis’s benchmark snapshot; reported by Alibaba. Intelligence score: 18/100, throughput: 139 tok/s.",
     tags: ["open-weights", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -7828,7 +7828,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Qwen3.5 122B A10B (non-reasoning) evaluated on Artificial Analysis benchmarks by Alibaba. Intelligence score: 18/100, throughput: 139 tok/s.",
+      "Qwen3.5 122B A10B (non-reasoning) included in Sara Analysis’s benchmark snapshot; reported by Alibaba. Intelligence score: 18/100, throughput: 139 tok/s.",
     tags: ["reasoning", "open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -7886,7 +7886,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0003,
     },
     summary:
-      "Muse Glimmer (high) evaluated on Artificial Analysis benchmarks by Meta. Intelligence score: 17/100, throughput: 141 tok/s.",
+      "Muse Glimmer (high) included in Sara Analysis’s benchmark snapshot; reported by Meta. Intelligence score: 17/100, throughput: 141 tok/s.",
     tags: ["reasoning", "open-weights", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -7943,7 +7943,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Doubao Seed Code evaluated on Artificial Analysis benchmarks by ByteDance Seed. Intelligence score: 17/100, throughput: 120 tok/s.",
+      "Doubao Seed Code included in Sara Analysis’s benchmark snapshot; reported by ByteDance Seed. Intelligence score: 17/100, throughput: 120 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -8000,7 +8000,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Gemma 4 26B A4B evaluated on Artificial Analysis benchmarks by Google. Intelligence score: 17/100, throughput: 67 tok/s.",
+      "Gemma 4 26B A4B included in Sara Analysis’s benchmark snapshot; reported by Google. Intelligence score: 17/100, throughput: 67 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -8057,7 +8057,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0014,
     },
     summary:
-      "Ring-2.6-1T evaluated on Artificial Analysis benchmarks by InclusionAI. Intelligence score: 17/100, throughput: 121 tok/s.",
+      "Ring-2.6-1T included in Sara Analysis’s benchmark snapshot; reported by InclusionAI. Intelligence score: 17/100, throughput: 121 tok/s.",
     tags: ["frontier", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -8114,7 +8114,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "K2 Horizon 3.7B evaluated on Artificial Analysis benchmarks by Institute of Foundation Models. Intelligence score: 16/100, throughput: 120 tok/s.",
+      "K2 Horizon 3.7B included in Sara Analysis’s benchmark snapshot; reported by Institute of Foundation Models. Intelligence score: 16/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -8171,7 +8171,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0016,
     },
     summary:
-      "Qwen3.5 122B A10B evaluated on Artificial Analysis benchmarks by Alibaba. Intelligence score: 16/100, throughput: 131 tok/s.",
+      "Qwen3.5 122B A10B included in Sara Analysis’s benchmark snapshot; reported by Alibaba. Intelligence score: 16/100, throughput: 131 tok/s.",
     tags: ["open-weights", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -8229,7 +8229,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Qwen3.6 35B A3B (non-reasoning) evaluated on Artificial Analysis benchmarks by Alibaba. Intelligence score: 15/100, throughput: 154 tok/s.",
+      "Qwen3.6 35B A3B (non-reasoning) included in Sara Analysis’s benchmark snapshot; reported by Alibaba. Intelligence score: 15/100, throughput: 154 tok/s.",
     tags: ["reasoning", "open-weights", "high-throughput"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -8286,7 +8286,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Gemma 4 31B evaluated on Artificial Analysis benchmarks by Google. Intelligence score: 15/100, throughput: 35 tok/s.",
+      "Gemma 4 31B included in Sara Analysis’s benchmark snapshot; reported by Google. Intelligence score: 15/100, throughput: 35 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -8344,7 +8344,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "ERNIE 5.0 Thinking Preview evaluated on Artificial Analysis benchmarks by Baidu. Intelligence score: 14/100, throughput: 120 tok/s.",
+      "ERNIE 5.0 Thinking Preview included in Sara Analysis’s benchmark snapshot; reported by Baidu. Intelligence score: 14/100, throughput: 120 tok/s.",
     tags: ["reasoning", "frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -8402,7 +8402,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0025,
     },
     summary:
-      "Mistral Medium 3.5 evaluated on Artificial Analysis benchmarks by Mistral. Intelligence score: 14/100, throughput: 164 tok/s.",
+      "Mistral Medium 3.5 included in Sara Analysis’s benchmark snapshot; reported by Mistral. Intelligence score: 14/100, throughput: 164 tok/s.",
     tags: ["reasoning", "open-weights", "high-throughput"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -8459,7 +8459,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Gemma 4 12B evaluated on Artificial Analysis benchmarks by Google. Intelligence score: 14/100, throughput: 116 tok/s.",
+      "Gemma 4 12B included in Sara Analysis’s benchmark snapshot; reported by Google. Intelligence score: 14/100, throughput: 116 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -8517,7 +8517,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Nova 2.0 Pro Preview (medium) evaluated on Artificial Analysis benchmarks by Amazon. Intelligence score: 14/100, throughput: 131 tok/s.",
+      "Nova 2.0 Pro Preview (medium) included in Sara Analysis’s benchmark snapshot; reported by Amazon. Intelligence score: 14/100, throughput: 131 tok/s.",
     tags: ["reasoning", "frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -8575,7 +8575,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Gemma 4 31B (non-reasoning) evaluated on Artificial Analysis benchmarks by Google. Intelligence score: 14/100, throughput: 48 tok/s.",
+      "Gemma 4 31B (non-reasoning) included in Sara Analysis’s benchmark snapshot; reported by Google. Intelligence score: 14/100, throughput: 48 tok/s.",
     tags: ["reasoning", "open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -8633,7 +8633,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Nova 2.0 Omni (medium) evaluated on Artificial Analysis benchmarks by Amazon. Intelligence score: 14/100, throughput: 120 tok/s.",
+      "Nova 2.0 Omni (medium) included in Sara Analysis’s benchmark snapshot; reported by Amazon. Intelligence score: 14/100, throughput: 120 tok/s.",
     tags: ["reasoning", "frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -8691,7 +8691,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Apriel-v1.6-15B-Thinker evaluated on Artificial Analysis benchmarks by ServiceNow. Intelligence score: 13/100, throughput: 120 tok/s.",
+      "Apriel-v1.6-15B-Thinker included in Sara Analysis’s benchmark snapshot; reported by ServiceNow. Intelligence score: 13/100, throughput: 120 tok/s.",
     tags: ["reasoning", "frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -8749,7 +8749,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Nova 2.0 Lite (high) evaluated on Artificial Analysis benchmarks by Amazon. Intelligence score: 13/100, throughput: 203 tok/s.",
+      "Nova 2.0 Lite (high) included in Sara Analysis’s benchmark snapshot; reported by Amazon. Intelligence score: 13/100, throughput: 203 tok/s.",
     tags: ["reasoning", "frontier", "high-throughput"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -8807,7 +8807,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Qwen3.5 9B (non-reasoning) evaluated on Artificial Analysis benchmarks by Alibaba. Intelligence score: 13/100, throughput: 104 tok/s.",
+      "Qwen3.5 9B (non-reasoning) included in Sara Analysis’s benchmark snapshot; reported by Alibaba. Intelligence score: 13/100, throughput: 104 tok/s.",
     tags: ["reasoning", "open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -8864,7 +8864,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "EXAONE 4.5 33B evaluated on Artificial Analysis benchmarks by LG AI Research. Intelligence score: 13/100, throughput: 120 tok/s.",
+      "EXAONE 4.5 33B included in Sara Analysis’s benchmark snapshot; reported by LG AI Research. Intelligence score: 13/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -8921,7 +8921,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Command A+ evaluated on Artificial Analysis benchmarks by Cohere. Intelligence score: 13/100, throughput: 168 tok/s.",
+      "Command A+ included in Sara Analysis’s benchmark snapshot; reported by Cohere. Intelligence score: 13/100, throughput: 168 tok/s.",
     tags: ["frontier", "high-throughput"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -8979,7 +8979,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Gemma 4 26B A4B (non-reasoning) evaluated on Artificial Analysis benchmarks by Google. Intelligence score: 13/100, throughput: 98 tok/s.",
+      "Gemma 4 26B A4B (non-reasoning) included in Sara Analysis’s benchmark snapshot; reported by Google. Intelligence score: 13/100, throughput: 98 tok/s.",
     tags: ["reasoning", "open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -9036,7 +9036,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Qwen3.5 4B evaluated on Artificial Analysis benchmarks by Alibaba. Intelligence score: 13/100, throughput: 10 tok/s.",
+      "Qwen3.5 4B included in Sara Analysis’s benchmark snapshot; reported by Alibaba. Intelligence score: 13/100, throughput: 10 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -9093,7 +9093,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0004,
     },
     summary:
-      "Nemotron 3.5 Lightning evaluated on Artificial Analysis benchmarks by NVIDIA. Intelligence score: 13/100, throughput: 299 tok/s.",
+      "Nemotron 3.5 Lightning included in Sara Analysis’s benchmark snapshot; reported by NVIDIA. Intelligence score: 13/100, throughput: 299 tok/s.",
     tags: ["open-weights", "high-throughput", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -9150,7 +9150,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Nova 2.0 Pro Preview (low) evaluated on Artificial Analysis benchmarks by Amazon. Intelligence score: 13/100, throughput: 132 tok/s.",
+      "Nova 2.0 Pro Preview (low) included in Sara Analysis’s benchmark snapshot; reported by Amazon. Intelligence score: 13/100, throughput: 132 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -9207,7 +9207,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0004,
     },
     summary:
-      "Granite 4.2 30B evaluated on Artificial Analysis benchmarks by IBM. Intelligence score: 13/100, throughput: 77 tok/s.",
+      "Granite 4.2 30B included in Sara Analysis’s benchmark snapshot; reported by IBM. Intelligence score: 13/100, throughput: 77 tok/s.",
     tags: ["open-weights", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -9265,7 +9265,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Nova 2.0 Lite (medium) evaluated on Artificial Analysis benchmarks by Amazon. Intelligence score: 12/100, throughput: 196 tok/s.",
+      "Nova 2.0 Lite (medium) included in Sara Analysis’s benchmark snapshot; reported by Amazon. Intelligence score: 12/100, throughput: 196 tok/s.",
     tags: ["reasoning", "frontier", "high-throughput"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -9322,7 +9322,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Qwen3.5 Omni Flash evaluated on Artificial Analysis benchmarks by Alibaba. Intelligence score: 12/100, throughput: 233 tok/s.",
+      "Qwen3.5 Omni Flash included in Sara Analysis’s benchmark snapshot; reported by Alibaba. Intelligence score: 12/100, throughput: 233 tok/s.",
     tags: ["open-weights", "high-throughput"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -9379,7 +9379,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "MiniCPM5-2B evaluated on Artificial Analysis benchmarks by OpenBMB. Intelligence score: 12/100, throughput: 120 tok/s.",
+      "MiniCPM5-2B included in Sara Analysis’s benchmark snapshot; reported by OpenBMB. Intelligence score: 12/100, throughput: 120 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -9436,7 +9436,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0006,
     },
     summary:
-      "Mercury 2.5 evaluated on Artificial Analysis benchmarks by Inception. Intelligence score: 12/100, throughput: 776 tok/s.",
+      "Mercury 2.5 included in Sara Analysis’s benchmark snapshot; reported by Inception. Intelligence score: 12/100, throughput: 776 tok/s.",
     tags: ["open-weights", "high-throughput", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -9493,7 +9493,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "JT-MINI evaluated on Artificial Analysis benchmarks by China Mobile. Intelligence score: 12/100, throughput: 120 tok/s.",
+      "JT-MINI included in Sara Analysis’s benchmark snapshot; reported by China Mobile. Intelligence score: 12/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -9551,7 +9551,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Magistral Medium 1.2 evaluated on Artificial Analysis benchmarks by Mistral. Intelligence score: 12/100, throughput: 120 tok/s.",
+      "Magistral Medium 1.2 included in Sara Analysis’s benchmark snapshot; reported by Mistral. Intelligence score: 12/100, throughput: 120 tok/s.",
     tags: ["reasoning", "open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -9608,7 +9608,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Nova 2.0 Lite (low) evaluated on Artificial Analysis benchmarks by Amazon. Intelligence score: 12/100, throughput: 201 tok/s.",
+      "Nova 2.0 Lite (low) included in Sara Analysis’s benchmark snapshot; reported by Amazon. Intelligence score: 12/100, throughput: 201 tok/s.",
     tags: ["frontier", "high-throughput"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -9666,7 +9666,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "HyperNova 60B 2605 (high) evaluated on Artificial Analysis benchmarks by Multiverse Computing. Intelligence score: 12/100, throughput: 120 tok/s.",
+      "HyperNova 60B 2605 (high) included in Sara Analysis’s benchmark snapshot; reported by Multiverse Computing. Intelligence score: 12/100, throughput: 120 tok/s.",
     tags: ["reasoning", "frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -9723,7 +9723,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Nemotron Cascade 2 30B A3B evaluated on Artificial Analysis benchmarks by NVIDIA. Intelligence score: 12/100, throughput: 120 tok/s.",
+      "Nemotron Cascade 2 30B A3B included in Sara Analysis’s benchmark snapshot; reported by NVIDIA. Intelligence score: 12/100, throughput: 120 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -9781,7 +9781,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0004,
     },
     summary:
-      "gpt-oss-120b (high) evaluated on Artificial Analysis benchmarks by OpenAI. Intelligence score: 12/100, throughput: 229 tok/s.",
+      "gpt-oss-120b (high) included in Sara Analysis’s benchmark snapshot; reported by OpenAI. Intelligence score: 12/100, throughput: 229 tok/s.",
     tags: ["reasoning", "frontier", "high-throughput", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -9839,7 +9839,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "K2 Think V2 evaluated on Artificial Analysis benchmarks by Institute of Foundation Models. Intelligence score: 11/100, throughput: 120 tok/s.",
+      "K2 Think V2 included in Sara Analysis’s benchmark snapshot; reported by Institute of Foundation Models. Intelligence score: 11/100, throughput: 120 tok/s.",
     tags: ["reasoning", "frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -9896,7 +9896,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "LongCat Flash Lite evaluated on Artificial Analysis benchmarks by LongCat. Intelligence score: 11/100, throughput: 120 tok/s.",
+      "LongCat Flash Lite included in Sara Analysis’s benchmark snapshot; reported by LongCat. Intelligence score: 11/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -9954,7 +9954,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "HyperCLOVA X SEED Think (32B) evaluated on Artificial Analysis benchmarks by Naver. Intelligence score: 11/100, throughput: 120 tok/s.",
+      "HyperCLOVA X SEED Think (32B) included in Sara Analysis’s benchmark snapshot; reported by Naver. Intelligence score: 11/100, throughput: 120 tok/s.",
     tags: ["reasoning", "open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -10011,7 +10011,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0001,
     },
     summary:
-      "Mistral Small 4 evaluated on Artificial Analysis benchmarks by Mistral. Intelligence score: 11/100, throughput: 186 tok/s.",
+      "Mistral Small 4 included in Sara Analysis’s benchmark snapshot; reported by Mistral. Intelligence score: 11/100, throughput: 186 tok/s.",
     tags: ["open-weights", "high-throughput", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -10068,7 +10068,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Qwen3 Next 80B A3B evaluated on Artificial Analysis benchmarks by Alibaba. Intelligence score: 11/100, throughput: 155 tok/s.",
+      "Qwen3 Next 80B A3B included in Sara Analysis’s benchmark snapshot; reported by Alibaba. Intelligence score: 11/100, throughput: 155 tok/s.",
     tags: ["open-weights", "high-throughput"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -10125,7 +10125,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.001,
     },
     summary:
-      "Qwen3.5 9B evaluated on Artificial Analysis benchmarks by Alibaba. Intelligence score: 11/100, throughput: 59 tok/s.",
+      "Qwen3.5 9B included in Sara Analysis’s benchmark snapshot; reported by Alibaba. Intelligence score: 11/100, throughput: 59 tok/s.",
     tags: ["open-weights", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -10182,7 +10182,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Nova 2.0 Omni (low) evaluated on Artificial Analysis benchmarks by Amazon. Intelligence score: 11/100, throughput: 120 tok/s.",
+      "Nova 2.0 Omni (low) included in Sara Analysis’s benchmark snapshot; reported by Amazon. Intelligence score: 11/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -10239,7 +10239,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0001,
     },
     summary:
-      "Granite 4.2 8B evaluated on Artificial Analysis benchmarks by IBM. Intelligence score: 11/100, throughput: 128 tok/s.",
+      "Granite 4.2 8B included in Sara Analysis’s benchmark snapshot; reported by IBM. Intelligence score: 11/100, throughput: 128 tok/s.",
     tags: ["open-weights", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -10296,7 +10296,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Ling 3.0 Tiny evaluated on Artificial Analysis benchmarks by InclusionAI. Intelligence score: 11/100, throughput: 16 tok/s.",
+      "Ling 3.0 Tiny included in Sara Analysis’s benchmark snapshot; reported by InclusionAI. Intelligence score: 11/100, throughput: 16 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -10353,7 +10353,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Mi:dm K 2.5 Pro evaluated on Artificial Analysis benchmarks by Korea Telecom. Intelligence score: 11/100, throughput: 120 tok/s.",
+      "Mi:dm K 2.5 Pro included in Sara Analysis’s benchmark snapshot; reported by Korea Telecom. Intelligence score: 11/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -10410,7 +10410,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "G9v3-3B evaluated on Artificial Analysis benchmarks by AI9Stars. Intelligence score: 11/100, throughput: 120 tok/s.",
+      "G9v3-3B included in Sara Analysis’s benchmark snapshot; reported by AI9Stars. Intelligence score: 11/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -10468,7 +10468,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0006,
     },
     summary:
-      "Trinity Large Thinking evaluated on Artificial Analysis benchmarks by Arcee AI. Intelligence score: 11/100, throughput: 352 tok/s.",
+      "Trinity Large Thinking included in Sara Analysis’s benchmark snapshot; reported by Arcee AI. Intelligence score: 11/100, throughput: 352 tok/s.",
     tags: ["reasoning", "open-weights", "high-throughput", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -10526,7 +10526,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Qwen3.5 4B (non-reasoning) evaluated on Artificial Analysis benchmarks by Alibaba. Intelligence score: 11/100, throughput: 8 tok/s.",
+      "Qwen3.5 4B (non-reasoning) included in Sara Analysis’s benchmark snapshot; reported by Alibaba. Intelligence score: 11/100, throughput: 8 tok/s.",
     tags: ["reasoning", "open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -10583,7 +10583,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "INTELLECT-3 evaluated on Artificial Analysis benchmarks by Prime Intellect. Intelligence score: 11/100, throughput: 120 tok/s.",
+      "INTELLECT-3 included in Sara Analysis’s benchmark snapshot; reported by Prime Intellect. Intelligence score: 11/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -10640,7 +10640,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Solar Open 100B evaluated on Artificial Analysis benchmarks by Upstage. Intelligence score: 10/100, throughput: 120 tok/s.",
+      "Solar Open 100B included in Sara Analysis’s benchmark snapshot; reported by Upstage. Intelligence score: 10/100, throughput: 120 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -10697,7 +10697,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Nemotron 3 Nano Omni 30B A3B evaluated on Artificial Analysis benchmarks by NVIDIA. Intelligence score: 10/100, throughput: 236 tok/s.",
+      "Nemotron 3 Nano Omni 30B A3B included in Sara Analysis’s benchmark snapshot; reported by NVIDIA. Intelligence score: 10/100, throughput: 236 tok/s.",
     tags: ["open-weights", "high-throughput"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -10754,7 +10754,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "gpt-oss-120b (low) evaluated on Artificial Analysis benchmarks by OpenAI. Intelligence score: 10/100, throughput: 249 tok/s.",
+      "gpt-oss-120b (low) included in Sara Analysis’s benchmark snapshot; reported by OpenAI. Intelligence score: 10/100, throughput: 249 tok/s.",
     tags: ["frontier", "high-throughput"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -10812,7 +10812,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Nova 2.0 Pro Preview (non-reasoning) evaluated on Artificial Analysis benchmarks by Amazon. Intelligence score: 10/100, throughput: 116 tok/s.",
+      "Nova 2.0 Pro Preview (non-reasoning) included in Sara Analysis’s benchmark snapshot; reported by Amazon. Intelligence score: 10/100, throughput: 116 tok/s.",
     tags: ["reasoning", "frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -10869,7 +10869,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "gpt-oss-20b (low) evaluated on Artificial Analysis benchmarks by OpenAI. Intelligence score: 10/100, throughput: 296 tok/s.",
+      "gpt-oss-20b (low) included in Sara Analysis’s benchmark snapshot; reported by OpenAI. Intelligence score: 10/100, throughput: 296 tok/s.",
     tags: ["frontier", "high-throughput"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -10926,7 +10926,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "North Mini Code evaluated on Artificial Analysis benchmarks by Cohere. Intelligence score: 10/100, throughput: 91 tok/s.",
+      "North Mini Code included in Sara Analysis’s benchmark snapshot; reported by Cohere. Intelligence score: 10/100, throughput: 91 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -10984,7 +10984,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "K2-V2 (high) evaluated on Artificial Analysis benchmarks by Institute of Foundation Models. Intelligence score: 10/100, throughput: 120 tok/s.",
+      "K2-V2 (high) included in Sara Analysis’s benchmark snapshot; reported by Institute of Foundation Models. Intelligence score: 10/100, throughput: 120 tok/s.",
     tags: ["reasoning", "frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -11041,7 +11041,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "DiffusionGemma 26B A4B evaluated on Artificial Analysis benchmarks by Google. Intelligence score: 10/100, throughput: 120 tok/s.",
+      "DiffusionGemma 26B A4B included in Sara Analysis’s benchmark snapshot; reported by Google. Intelligence score: 10/100, throughput: 120 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -11099,7 +11099,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Gemma 4 12B (non-reasoning) evaluated on Artificial Analysis benchmarks by Google. Intelligence score: 9/100, throughput: 120 tok/s.",
+      "Gemma 4 12B (non-reasoning) included in Sara Analysis’s benchmark snapshot; reported by Google. Intelligence score: 9/100, throughput: 120 tok/s.",
     tags: ["reasoning", "open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -11156,7 +11156,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0002,
     },
     summary:
-      "Llama 4 Maverick evaluated on Artificial Analysis benchmarks by Meta. Intelligence score: 9/100, throughput: 46 tok/s.",
+      "Llama 4 Maverick included in Sara Analysis’s benchmark snapshot; reported by Meta. Intelligence score: 9/100, throughput: 46 tok/s.",
     tags: ["open-weights", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -11213,7 +11213,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0024,
     },
     summary:
-      "Qwen3 Coder Next evaluated on Artificial Analysis benchmarks by Alibaba. Intelligence score: 9/100, throughput: 75 tok/s.",
+      "Qwen3 Coder Next included in Sara Analysis’s benchmark snapshot; reported by Alibaba. Intelligence score: 9/100, throughput: 75 tok/s.",
     tags: ["open-weights", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -11270,7 +11270,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Motif-2-12.7B evaluated on Artificial Analysis benchmarks by Motif Technologies. Intelligence score: 9/100, throughput: 120 tok/s.",
+      "Motif-2-12.7B included in Sara Analysis’s benchmark snapshot; reported by Motif Technologies. Intelligence score: 9/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -11327,7 +11327,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Nova Premier evaluated on Artificial Analysis benchmarks by Amazon. Intelligence score: 9/100, throughput: 120 tok/s.",
+      "Nova Premier included in Sara Analysis’s benchmark snapshot; reported by Amazon. Intelligence score: 9/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -11384,7 +11384,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0001,
     },
     summary:
-      "Granite 4.2 3B evaluated on Artificial Analysis benchmarks by IBM. Intelligence score: 9/100, throughput: 218 tok/s.",
+      "Granite 4.2 3B included in Sara Analysis’s benchmark snapshot; reported by IBM. Intelligence score: 9/100, throughput: 218 tok/s.",
     tags: ["open-weights", "high-throughput", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -11442,7 +11442,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "K2-V2 (medium) evaluated on Artificial Analysis benchmarks by Institute of Foundation Models. Intelligence score: 9/100, throughput: 120 tok/s.",
+      "K2-V2 (medium) included in Sara Analysis’s benchmark snapshot; reported by Institute of Foundation Models. Intelligence score: 9/100, throughput: 120 tok/s.",
     tags: ["reasoning", "frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -11500,7 +11500,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Mistral Small 4 (non-reasoning) evaluated on Artificial Analysis benchmarks by Mistral. Intelligence score: 9/100, throughput: 176 tok/s.",
+      "Mistral Small 4 (non-reasoning) included in Sara Analysis’s benchmark snapshot; reported by Mistral. Intelligence score: 9/100, throughput: 176 tok/s.",
     tags: ["reasoning", "open-weights", "high-throughput"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -11558,7 +11558,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Tri-21B-Think evaluated on Artificial Analysis benchmarks by Trillion Labs. Intelligence score: 9/100, throughput: 120 tok/s.",
+      "Tri-21B-Think included in Sara Analysis’s benchmark snapshot; reported by Trillion Labs. Intelligence score: 9/100, throughput: 120 tok/s.",
     tags: ["reasoning", "frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -11616,7 +11616,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0001,
     },
     summary:
-      "gpt-oss-20b (high) evaluated on Artificial Analysis benchmarks by OpenAI. Intelligence score: 9/100, throughput: 224 tok/s.",
+      "gpt-oss-20b (high) included in Sara Analysis’s benchmark snapshot; reported by OpenAI. Intelligence score: 9/100, throughput: 224 tok/s.",
     tags: ["reasoning", "frontier", "high-throughput", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -11673,7 +11673,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0001,
     },
     summary:
-      "Gemma 4 E4B evaluated on Artificial Analysis benchmarks by Google. Intelligence score: 9/100, throughput: 38 tok/s.",
+      "Gemma 4 E4B included in Sara Analysis’s benchmark snapshot; reported by Google. Intelligence score: 9/100, throughput: 38 tok/s.",
     tags: ["open-weights", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -11730,7 +11730,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0001,
     },
     summary:
-      "Nemotron 3 Nano evaluated on Artificial Analysis benchmarks by NVIDIA. Intelligence score: 9/100, throughput: 252 tok/s.",
+      "Nemotron 3 Nano included in Sara Analysis’s benchmark snapshot; reported by NVIDIA. Intelligence score: 9/100, throughput: 252 tok/s.",
     tags: ["open-weights", "high-throughput", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -11787,7 +11787,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "MiniCPM5-1B evaluated on Artificial Analysis benchmarks by OpenBMB. Intelligence score: 9/100, throughput: 120 tok/s.",
+      "MiniCPM5-1B included in Sara Analysis’s benchmark snapshot; reported by OpenBMB. Intelligence score: 9/100, throughput: 120 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -11845,7 +11845,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Sarvam 105B (high) evaluated on Artificial Analysis benchmarks by Sarvam. Intelligence score: 9/100, throughput: 218 tok/s.",
+      "Sarvam 105B (high) included in Sara Analysis’s benchmark snapshot; reported by Sarvam. Intelligence score: 9/100, throughput: 218 tok/s.",
     tags: ["reasoning", "frontier", "high-throughput"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -11903,7 +11903,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Nova 2.0 Lite (non-reasoning) evaluated on Artificial Analysis benchmarks by Amazon. Intelligence score: 9/100, throughput: 186 tok/s.",
+      "Nova 2.0 Lite (non-reasoning) included in Sara Analysis’s benchmark snapshot; reported by Amazon. Intelligence score: 9/100, throughput: 186 tok/s.",
     tags: ["reasoning", "frontier", "high-throughput"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -11961,7 +11961,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "MiniCPM5-1B (non-reasoning) evaluated on Artificial Analysis benchmarks by OpenBMB. Intelligence score: 9/100, throughput: 120 tok/s.",
+      "MiniCPM5-1B (non-reasoning) included in Sara Analysis’s benchmark snapshot; reported by OpenBMB. Intelligence score: 9/100, throughput: 120 tok/s.",
     tags: ["reasoning", "open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -12018,7 +12018,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Magistral Small 1.2 evaluated on Artificial Analysis benchmarks by Mistral. Intelligence score: 9/100, throughput: 75 tok/s.",
+      "Magistral Small 1.2 included in Sara Analysis’s benchmark snapshot; reported by Mistral. Intelligence score: 9/100, throughput: 75 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -12075,7 +12075,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Nanbeige4.1-3B evaluated on Artificial Analysis benchmarks by Nanbeige. Intelligence score: 8/100, throughput: 120 tok/s.",
+      "Nanbeige4.1-3B included in Sara Analysis’s benchmark snapshot; reported by Nanbeige. Intelligence score: 8/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -12132,7 +12132,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "LFM2.5-2.6B evaluated on Artificial Analysis benchmarks by Liquid AI. Intelligence score: 8/100, throughput: 120 tok/s.",
+      "LFM2.5-2.6B included in Sara Analysis’s benchmark snapshot; reported by Liquid AI. Intelligence score: 8/100, throughput: 120 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -12189,7 +12189,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "EXAONE 4.0 32B evaluated on Artificial Analysis benchmarks by LG AI Research. Intelligence score: 8/100, throughput: 120 tok/s.",
+      "EXAONE 4.0 32B included in Sara Analysis’s benchmark snapshot; reported by LG AI Research. Intelligence score: 8/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -12247,7 +12247,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Nova 2.0 Omni (non-reasoning) evaluated on Artificial Analysis benchmarks by Amazon. Intelligence score: 8/100, throughput: 120 tok/s.",
+      "Nova 2.0 Omni (non-reasoning) included in Sara Analysis’s benchmark snapshot; reported by Amazon. Intelligence score: 8/100, throughput: 120 tok/s.",
     tags: ["reasoning", "frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -12304,7 +12304,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Hermes 4 70B evaluated on Artificial Analysis benchmarks by Nous Research. Intelligence score: 8/100, throughput: 120 tok/s.",
+      "Hermes 4 70B included in Sara Analysis’s benchmark snapshot; reported by Nous Research. Intelligence score: 8/100, throughput: 120 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -12361,7 +12361,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Falcon-H1R-7B evaluated on Artificial Analysis benchmarks by TII UAE. Intelligence score: 8/100, throughput: 120 tok/s.",
+      "Falcon-H1R-7B included in Sara Analysis’s benchmark snapshot; reported by TII UAE. Intelligence score: 8/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -12418,7 +12418,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Gemma 4 E2B evaluated on Artificial Analysis benchmarks by Google. Intelligence score: 8/100, throughput: 120 tok/s.",
+      "Gemma 4 E2B included in Sara Analysis’s benchmark snapshot; reported by Google. Intelligence score: 8/100, throughput: 120 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -12475,7 +12475,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Qwen3 Omni 30B A3B evaluated on Artificial Analysis benchmarks by Alibaba. Intelligence score: 8/100, throughput: 101 tok/s.",
+      "Qwen3 Omni 30B A3B included in Sara Analysis’s benchmark snapshot; reported by Alibaba. Intelligence score: 8/100, throughput: 101 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -12532,7 +12532,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Step3 VL 10B evaluated on Artificial Analysis benchmarks by StepFun. Intelligence score: 8/100, throughput: 120 tok/s.",
+      "Step3 VL 10B included in Sara Analysis’s benchmark snapshot; reported by StepFun. Intelligence score: 8/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -12589,7 +12589,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Llama 3.3 70B evaluated on Artificial Analysis benchmarks by Meta. Intelligence score: 8/100, throughput: 93 tok/s.",
+      "Llama 3.3 70B included in Sara Analysis’s benchmark snapshot; reported by Meta. Intelligence score: 8/100, throughput: 93 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -12646,7 +12646,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Llama Nemotron Ultra evaluated on Artificial Analysis benchmarks by NVIDIA. Intelligence score: 8/100, throughput: 120 tok/s.",
+      "Llama Nemotron Ultra included in Sara Analysis’s benchmark snapshot; reported by NVIDIA. Intelligence score: 8/100, throughput: 120 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -12703,7 +12703,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "ERNIE 4.5 300B A47B evaluated on Artificial Analysis benchmarks by Baidu. Intelligence score: 8/100, throughput: 120 tok/s.",
+      "ERNIE 4.5 300B A47B included in Sara Analysis’s benchmark snapshot; reported by Baidu. Intelligence score: 8/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -12760,7 +12760,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Hermes 4 405B evaluated on Artificial Analysis benchmarks by Nous Research. Intelligence score: 7/100, throughput: 36 tok/s.",
+      "Hermes 4 405B included in Sara Analysis’s benchmark snapshot; reported by Nous Research. Intelligence score: 7/100, throughput: 36 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -12817,7 +12817,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "NVIDIA Nemotron Nano 12B v2 VL evaluated on Artificial Analysis benchmarks by NVIDIA. Intelligence score: 7/100, throughput: 120 tok/s.",
+      "NVIDIA Nemotron Nano 12B v2 VL included in Sara Analysis’s benchmark snapshot; reported by NVIDIA. Intelligence score: 7/100, throughput: 120 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -12875,7 +12875,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Gemma 4 E4B (non-reasoning) evaluated on Artificial Analysis benchmarks by Google. Intelligence score: 7/100, throughput: 39 tok/s.",
+      "Gemma 4 E4B (non-reasoning) included in Sara Analysis’s benchmark snapshot; reported by Google. Intelligence score: 7/100, throughput: 39 tok/s.",
     tags: ["reasoning", "open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -12932,7 +12932,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "NVIDIA Nemotron Nano 9B V2 evaluated on Artificial Analysis benchmarks by NVIDIA. Intelligence score: 7/100, throughput: 194 tok/s.",
+      "NVIDIA Nemotron Nano 9B V2 included in Sara Analysis’s benchmark snapshot; reported by NVIDIA. Intelligence score: 7/100, throughput: 194 tok/s.",
     tags: ["open-weights", "high-throughput"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -12990,7 +12990,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Hermes 4 405B (non-reasoning) evaluated on Artificial Analysis benchmarks by Nous Research. Intelligence score: 7/100, throughput: 37 tok/s.",
+      "Hermes 4 405B (non-reasoning) included in Sara Analysis’s benchmark snapshot; reported by Nous Research. Intelligence score: 7/100, throughput: 37 tok/s.",
     tags: ["reasoning", "open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -13047,7 +13047,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "K2-V2 (low) evaluated on Artificial Analysis benchmarks by Institute of Foundation Models. Intelligence score: 7/100, throughput: 120 tok/s.",
+      "K2-V2 (low) included in Sara Analysis’s benchmark snapshot; reported by Institute of Foundation Models. Intelligence score: 7/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -13104,7 +13104,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Kimi Linear 48B A3B Instruct evaluated on Artificial Analysis benchmarks by Kimi. Intelligence score: 7/100, throughput: 120 tok/s.",
+      "Kimi Linear 48B A3B Instruct included in Sara Analysis’s benchmark snapshot; reported by Kimi. Intelligence score: 7/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -13161,7 +13161,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Llama 3.1 405B evaluated on Artificial Analysis benchmarks by Meta. Intelligence score: 7/100, throughput: 120 tok/s.",
+      "Llama 3.1 405B included in Sara Analysis’s benchmark snapshot; reported by Meta. Intelligence score: 7/100, throughput: 120 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -13218,7 +13218,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "LFM2.5-8B-A1B evaluated on Artificial Analysis benchmarks by Liquid AI. Intelligence score: 7/100, throughput: 120 tok/s.",
+      "LFM2.5-8B-A1B included in Sara Analysis’s benchmark snapshot; reported by Liquid AI. Intelligence score: 7/100, throughput: 120 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -13275,7 +13275,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Ring-flash-2.0 evaluated on Artificial Analysis benchmarks by InclusionAI. Intelligence score: 7/100, throughput: 120 tok/s.",
+      "Ring-flash-2.0 included in Sara Analysis’s benchmark snapshot; reported by InclusionAI. Intelligence score: 7/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -13333,7 +13333,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Olmo 3.1 32B Think evaluated on Artificial Analysis benchmarks by Allen Institute for AI. Intelligence score: 7/100, throughput: 120 tok/s.",
+      "Olmo 3.1 32B Think included in Sara Analysis’s benchmark snapshot; reported by Allen Institute for AI. Intelligence score: 7/100, throughput: 120 tok/s.",
     tags: ["reasoning", "open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -13390,7 +13390,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Command A evaluated on Artificial Analysis benchmarks by Cohere. Intelligence score: 7/100, throughput: 64 tok/s.",
+      "Command A included in Sara Analysis’s benchmark snapshot; reported by Cohere. Intelligence score: 7/100, throughput: 64 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -13447,7 +13447,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Qwen3.5 2B evaluated on Artificial Analysis benchmarks by Alibaba. Intelligence score: 7/100, throughput: 120 tok/s.",
+      "Qwen3.5 2B included in Sara Analysis’s benchmark snapshot; reported by Alibaba. Intelligence score: 7/100, throughput: 120 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -13505,7 +13505,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Nemotron 3 Nano (non-reasoning) evaluated on Artificial Analysis benchmarks by NVIDIA. Intelligence score: 7/100, throughput: 261 tok/s.",
+      "Nemotron 3 Nano (non-reasoning) included in Sara Analysis’s benchmark snapshot; reported by NVIDIA. Intelligence score: 7/100, throughput: 261 tok/s.",
     tags: ["reasoning", "open-weights", "high-throughput"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -13563,7 +13563,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "NVIDIA Nemotron Nano 9B V2 (non-reasoning) evaluated on Artificial Analysis benchmarks by NVIDIA. Intelligence score: 7/100, throughput: 168 tok/s.",
+      "NVIDIA Nemotron Nano 9B V2 (non-reasoning) included in Sara Analysis’s benchmark snapshot; reported by NVIDIA. Intelligence score: 7/100, throughput: 168 tok/s.",
     tags: ["reasoning", "open-weights", "high-throughput"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -13621,7 +13621,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Hermes 4 70B (non-reasoning) evaluated on Artificial Analysis benchmarks by Nous Research. Intelligence score: 7/100, throughput: 120 tok/s.",
+      "Hermes 4 70B (non-reasoning) included in Sara Analysis’s benchmark snapshot; reported by Nous Research. Intelligence score: 7/100, throughput: 120 tok/s.",
     tags: ["reasoning", "open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -13679,7 +13679,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Sarvam 30B (high) evaluated on Artificial Analysis benchmarks by Sarvam. Intelligence score: 7/100, throughput: 120 tok/s.",
+      "Sarvam 30B (high) included in Sara Analysis’s benchmark snapshot; reported by Sarvam. Intelligence score: 7/100, throughput: 120 tok/s.",
     tags: ["reasoning", "frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -13736,7 +13736,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Olmo 3.1 32B Instruct evaluated on Artificial Analysis benchmarks by Allen Institute for AI. Intelligence score: 6/100, throughput: 120 tok/s.",
+      "Olmo 3.1 32B Instruct included in Sara Analysis’s benchmark snapshot; reported by Allen Institute for AI. Intelligence score: 6/100, throughput: 120 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -13794,7 +13794,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Gemma 4 E2B (non-reasoning) evaluated on Artificial Analysis benchmarks by Google. Intelligence score: 6/100, throughput: 120 tok/s.",
+      "Gemma 4 E2B (non-reasoning) included in Sara Analysis’s benchmark snapshot; reported by Google. Intelligence score: 6/100, throughput: 120 tok/s.",
     tags: ["reasoning", "open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -13851,7 +13851,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0006,
     },
     summary:
-      "Llama 4 Scout evaluated on Artificial Analysis benchmarks by Meta. Intelligence score: 6/100, throughput: 119 tok/s.",
+      "Llama 4 Scout included in Sara Analysis’s benchmark snapshot; reported by Meta. Intelligence score: 6/100, throughput: 119 tok/s.",
     tags: ["open-weights", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -13909,7 +13909,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "R1 1776 evaluated on Artificial Analysis benchmarks by Perplexity. Intelligence score: 6/100, throughput: 120 tok/s.",
+      "R1 1776 included in Sara Analysis’s benchmark snapshot; reported by Perplexity. Intelligence score: 6/100, throughput: 120 tok/s.",
     tags: ["reasoning", "frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -13966,7 +13966,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Llama 3.2 90B (Vision) evaluated on Artificial Analysis benchmarks by Meta. Intelligence score: 6/100, throughput: 120 tok/s.",
+      "Llama 3.2 90B (Vision) included in Sara Analysis’s benchmark snapshot; reported by Meta. Intelligence score: 6/100, throughput: 120 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -14023,7 +14023,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0003,
     },
     summary:
-      "Celeris-1 evaluated on Artificial Analysis benchmarks by Celeris. Intelligence score: 6/100, throughput: 1,442.8 tok/s.",
+      "Celeris-1 included in Sara Analysis’s benchmark snapshot; reported by Celeris. Intelligence score: 6/100, throughput: 1,442.8 tok/s.",
     tags: ["frontier", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -14080,7 +14080,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Phi-4 Mini evaluated on Artificial Analysis benchmarks by Microsoft. Intelligence score: 6/100, throughput: 45 tok/s.",
+      "Phi-4 Mini included in Sara Analysis’s benchmark snapshot; reported by Microsoft. Intelligence score: 6/100, throughput: 45 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -14138,7 +14138,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "EXAONE 4.0 32B (non-reasoning) evaluated on Artificial Analysis benchmarks by LG AI Research. Intelligence score: 6/100, throughput: 120 tok/s.",
+      "EXAONE 4.0 32B (non-reasoning) included in Sara Analysis’s benchmark snapshot; reported by LG AI Research. Intelligence score: 6/100, throughput: 120 tok/s.",
     tags: ["reasoning", "frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -14196,7 +14196,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Qwen3.5 2B (non-reasoning) evaluated on Artificial Analysis benchmarks by Alibaba. Intelligence score: 6/100, throughput: 120 tok/s.",
+      "Qwen3.5 2B (non-reasoning) included in Sara Analysis’s benchmark snapshot; reported by Alibaba. Intelligence score: 6/100, throughput: 120 tok/s.",
     tags: ["reasoning", "open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -14253,7 +14253,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Qwen3.5 0.8B evaluated on Artificial Analysis benchmarks by Alibaba. Intelligence score: 6/100, throughput: 120 tok/s.",
+      "Qwen3.5 0.8B included in Sara Analysis’s benchmark snapshot; reported by Alibaba. Intelligence score: 6/100, throughput: 120 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -14311,7 +14311,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "DeepHermes 3 - Mistral 24B (non-reasoning) evaluated on Artificial Analysis benchmarks by Nous Research. Intelligence score: 6/100, throughput: 120 tok/s.",
+      "DeepHermes 3 - Mistral 24B (non-reasoning) included in Sara Analysis’s benchmark snapshot; reported by Nous Research. Intelligence score: 6/100, throughput: 120 tok/s.",
     tags: ["reasoning", "open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -14368,7 +14368,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Jamba 1.7 Large evaluated on Artificial Analysis benchmarks by AI21 Labs. Intelligence score: 6/100, throughput: 120 tok/s.",
+      "Jamba 1.7 Large included in Sara Analysis’s benchmark snapshot; reported by AI21 Labs. Intelligence score: 6/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -14425,7 +14425,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Granite 4.0 H Small evaluated on Artificial Analysis benchmarks by IBM. Intelligence score: 6/100, throughput: 120 tok/s.",
+      "Granite 4.0 H Small included in Sara Analysis’s benchmark snapshot; reported by IBM. Intelligence score: 6/100, throughput: 120 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -14482,7 +14482,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0001,
     },
     summary:
-      "Ministral 3 14B evaluated on Artificial Analysis benchmarks by Mistral. Intelligence score: 6/100, throughput: 82 tok/s.",
+      "Ministral 3 14B included in Sara Analysis’s benchmark snapshot; reported by Mistral. Intelligence score: 6/100, throughput: 82 tok/s.",
     tags: ["open-weights", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -14539,7 +14539,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "LFM2 24B A2B evaluated on Artificial Analysis benchmarks by Liquid AI. Intelligence score: 6/100, throughput: 120 tok/s.",
+      "LFM2 24B A2B included in Sara Analysis’s benchmark snapshot; reported by Liquid AI. Intelligence score: 6/100, throughput: 120 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -14596,7 +14596,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Phi-4 evaluated on Artificial Analysis benchmarks by Microsoft. Intelligence score: 6/100, throughput: 42 tok/s.",
+      "Phi-4 included in Sara Analysis’s benchmark snapshot; reported by Microsoft. Intelligence score: 6/100, throughput: 42 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -14653,7 +14653,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Nova Micro evaluated on Artificial Analysis benchmarks by Amazon. Intelligence score: 6/100, throughput: 301 tok/s.",
+      "Nova Micro included in Sara Analysis’s benchmark snapshot; reported by Amazon. Intelligence score: 6/100, throughput: 301 tok/s.",
     tags: ["frontier", "high-throughput"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -14711,7 +14711,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "NVIDIA Nemotron Nano 12B v2 VL (non-reasoning) evaluated on Artificial Analysis benchmarks by NVIDIA. Intelligence score: 6/100, throughput: 200 tok/s.",
+      "NVIDIA Nemotron Nano 12B v2 VL (non-reasoning) included in Sara Analysis’s benchmark snapshot; reported by NVIDIA. Intelligence score: 6/100, throughput: 200 tok/s.",
     tags: ["reasoning", "open-weights", "high-throughput"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -14768,7 +14768,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Phi-4 Multimodal evaluated on Artificial Analysis benchmarks by Microsoft. Intelligence score: 6/100, throughput: 120 tok/s.",
+      "Phi-4 Multimodal included in Sara Analysis’s benchmark snapshot; reported by Microsoft. Intelligence score: 6/100, throughput: 120 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -14825,7 +14825,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "MiniCPM-V 4.6 1.3B evaluated on Artificial Analysis benchmarks by OpenBMB. Intelligence score: 6/100, throughput: 120 tok/s.",
+      "MiniCPM-V 4.6 1.3B included in Sara Analysis’s benchmark snapshot; reported by OpenBMB. Intelligence score: 6/100, throughput: 120 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -14883,7 +14883,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Jamba Reasoning 3B evaluated on Artificial Analysis benchmarks by AI21 Labs. Intelligence score: 6/100, throughput: 120 tok/s.",
+      "Jamba Reasoning 3B included in Sara Analysis’s benchmark snapshot; reported by AI21 Labs. Intelligence score: 6/100, throughput: 120 tok/s.",
     tags: ["reasoning", "frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -14940,7 +14940,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Reka Flash 3 evaluated on Artificial Analysis benchmarks by Reka AI. Intelligence score: 6/100, throughput: 83 tok/s.",
+      "Reka Flash 3 included in Sara Analysis’s benchmark snapshot; reported by Reka AI. Intelligence score: 6/100, throughput: 83 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -14998,7 +14998,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Olmo 3 7B Think evaluated on Artificial Analysis benchmarks by Allen Institute for AI. Intelligence score: 6/100, throughput: 120 tok/s.",
+      "Olmo 3 7B Think included in Sara Analysis’s benchmark snapshot; reported by Allen Institute for AI. Intelligence score: 6/100, throughput: 120 tok/s.",
     tags: ["reasoning", "open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -15055,7 +15055,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Molmo 7B-D evaluated on Artificial Analysis benchmarks by Allen Institute for AI. Intelligence score: 6/100, throughput: 120 tok/s.",
+      "Molmo 7B-D included in Sara Analysis’s benchmark snapshot; reported by Allen Institute for AI. Intelligence score: 6/100, throughput: 120 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -15112,7 +15112,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0001,
     },
     summary:
-      "Ministral 3 8B evaluated on Artificial Analysis benchmarks by Mistral. Intelligence score: 5/100, throughput: 93 tok/s.",
+      "Ministral 3 8B included in Sara Analysis’s benchmark snapshot; reported by Mistral. Intelligence score: 5/100, throughput: 93 tok/s.",
     tags: ["open-weights", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -15169,7 +15169,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Llama 3.2 11B (Vision) evaluated on Artificial Analysis benchmarks by Meta. Intelligence score: 5/100, throughput: 19 tok/s.",
+      "Llama 3.2 11B (Vision) included in Sara Analysis’s benchmark snapshot; reported by Meta. Intelligence score: 5/100, throughput: 19 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -15227,7 +15227,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Qwen3.5 0.8B (non-reasoning) evaluated on Artificial Analysis benchmarks by Alibaba. Intelligence score: 5/100, throughput: 120 tok/s.",
+      "Qwen3.5 0.8B (non-reasoning) included in Sara Analysis’s benchmark snapshot; reported by Alibaba. Intelligence score: 5/100, throughput: 120 tok/s.",
     tags: ["reasoning", "open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -15284,7 +15284,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Exaone 4.0 1.2B evaluated on Artificial Analysis benchmarks by LG AI Research. Intelligence score: 5/100, throughput: 120 tok/s.",
+      "Exaone 4.0 1.2B included in Sara Analysis’s benchmark snapshot; reported by LG AI Research. Intelligence score: 5/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -15341,7 +15341,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Olmo 3 7B evaluated on Artificial Analysis benchmarks by Allen Institute for AI. Intelligence score: 5/100, throughput: 120 tok/s.",
+      "Olmo 3 7B included in Sara Analysis’s benchmark snapshot; reported by Allen Institute for AI. Intelligence score: 5/100, throughput: 120 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -15399,7 +15399,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Exaone 4.0 1.2B (non-reasoning) evaluated on Artificial Analysis benchmarks by LG AI Research. Intelligence score: 5/100, throughput: 120 tok/s.",
+      "Exaone 4.0 1.2B (non-reasoning) included in Sara Analysis’s benchmark snapshot; reported by LG AI Research. Intelligence score: 5/100, throughput: 120 tok/s.",
     tags: ["reasoning", "frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -15457,7 +15457,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "LFM2.5-1.2B-Thinking evaluated on Artificial Analysis benchmarks by Liquid AI. Intelligence score: 5/100, throughput: 120 tok/s.",
+      "LFM2.5-1.2B-Thinking included in Sara Analysis’s benchmark snapshot; reported by Liquid AI. Intelligence score: 5/100, throughput: 120 tok/s.",
     tags: ["reasoning", "open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -15514,7 +15514,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Jamba 1.7 Mini evaluated on Artificial Analysis benchmarks by AI21 Labs. Intelligence score: 5/100, throughput: 120 tok/s.",
+      "Jamba 1.7 Mini included in Sara Analysis’s benchmark snapshot; reported by AI21 Labs. Intelligence score: 5/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -15571,7 +15571,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "LFM2.5-1.2B-Instruct evaluated on Artificial Analysis benchmarks by Liquid AI. Intelligence score: 5/100, throughput: 120 tok/s.",
+      "LFM2.5-1.2B-Instruct included in Sara Analysis’s benchmark snapshot; reported by Liquid AI. Intelligence score: 5/100, throughput: 120 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -15628,7 +15628,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Granite 4.0 H 1B evaluated on Artificial Analysis benchmarks by IBM. Intelligence score: 5/100, throughput: 120 tok/s.",
+      "Granite 4.0 H 1B included in Sara Analysis’s benchmark snapshot; reported by IBM. Intelligence score: 5/100, throughput: 120 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -15685,7 +15685,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Gemma 3 270M evaluated on Artificial Analysis benchmarks by Google. Intelligence score: 5/100, throughput: 120 tok/s.",
+      "Gemma 3 270M included in Sara Analysis’s benchmark snapshot; reported by Google. Intelligence score: 5/100, throughput: 120 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -15742,7 +15742,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Apertus 70B Instruct evaluated on Artificial Analysis benchmarks by Swiss AI Initiative. Intelligence score: 5/100, throughput: 120 tok/s.",
+      "Apertus 70B Instruct included in Sara Analysis’s benchmark snapshot; reported by Swiss AI Initiative. Intelligence score: 5/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -15799,7 +15799,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Granite 4.0 Micro evaluated on Artificial Analysis benchmarks by IBM. Intelligence score: 5/100, throughput: 120 tok/s.",
+      "Granite 4.0 Micro included in Sara Analysis’s benchmark snapshot; reported by IBM. Intelligence score: 5/100, throughput: 120 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -15857,7 +15857,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "DeepHermes 3 - Llama-3.1 8B (non-reasoning) evaluated on Artificial Analysis benchmarks by Nous Research. Intelligence score: 5/100, throughput: 120 tok/s.",
+      "DeepHermes 3 - Llama-3.1 8B (non-reasoning) included in Sara Analysis’s benchmark snapshot; reported by Nous Research. Intelligence score: 5/100, throughput: 120 tok/s.",
     tags: ["reasoning", "open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -15914,7 +15914,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Molmo2-8B evaluated on Artificial Analysis benchmarks by Allen Institute for AI. Intelligence score: 5/100, throughput: 120 tok/s.",
+      "Molmo2-8B included in Sara Analysis’s benchmark snapshot; reported by Allen Institute for AI. Intelligence score: 5/100, throughput: 120 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -15971,7 +15971,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0.0001,
     },
     summary:
-      "Ministral 3 3B evaluated on Artificial Analysis benchmarks by Mistral. Intelligence score: 5/100, throughput: 217 tok/s.",
+      "Ministral 3 3B included in Sara Analysis’s benchmark snapshot; reported by Mistral. Intelligence score: 5/100, throughput: 217 tok/s.",
     tags: ["open-weights", "high-throughput", "cost-effective"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -16028,7 +16028,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "LFM2.5-VL-1.6B evaluated on Artificial Analysis benchmarks by Liquid AI. Intelligence score: 5/100, throughput: 120 tok/s.",
+      "LFM2.5-VL-1.6B included in Sara Analysis’s benchmark snapshot; reported by Liquid AI. Intelligence score: 5/100, throughput: 120 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -16085,7 +16085,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Granite 4.0 350M evaluated on Artificial Analysis benchmarks by IBM. Intelligence score: 5/100, throughput: 120 tok/s.",
+      "Granite 4.0 350M included in Sara Analysis’s benchmark snapshot; reported by IBM. Intelligence score: 5/100, throughput: 120 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -16142,7 +16142,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Tiny Aya Global evaluated on Artificial Analysis benchmarks by Cohere. Intelligence score: 5/100, throughput: 120 tok/s.",
+      "Tiny Aya Global included in Sara Analysis’s benchmark snapshot; reported by Cohere. Intelligence score: 5/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -16199,7 +16199,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Apertus 8B Instruct evaluated on Artificial Analysis benchmarks by Swiss AI Initiative. Intelligence score: 5/100, throughput: 150 tok/s.",
+      "Apertus 8B Instruct included in Sara Analysis’s benchmark snapshot; reported by Swiss AI Initiative. Intelligence score: 5/100, throughput: 150 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -16256,7 +16256,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Granite 4.0 H 350M evaluated on Artificial Analysis benchmarks by IBM. Intelligence score: 5/100, throughput: 120 tok/s.",
+      "Granite 4.0 H 350M included in Sara Analysis’s benchmark snapshot; reported by IBM. Intelligence score: 5/100, throughput: 120 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -16313,7 +16313,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Nemotron 3 Nano 4B evaluated on Artificial Analysis benchmarks by NVIDIA. Intelligence score: 5/100, throughput: 120 tok/s.",
+      "Nemotron 3 Nano 4B included in Sara Analysis’s benchmark snapshot; reported by NVIDIA. Intelligence score: 5/100, throughput: 120 tok/s.",
     tags: ["open-weights"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -16370,7 +16370,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "K2 Horizon 0.9B evaluated on Artificial Analysis benchmarks by Institute of Foundation Models. Intelligence score: 3/100, throughput: 120 tok/s.",
+      "K2 Horizon 0.9B included in Sara Analysis’s benchmark snapshot; reported by Institute of Foundation Models. Intelligence score: 3/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -16428,7 +16428,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "EXAONE 4.5 33B (non-reasoning) evaluated on Artificial Analysis benchmarks by LG AI Research. Intelligence score: 15/100, throughput: 120 tok/s.",
+      "EXAONE 4.5 33B (non-reasoning) included in Sara Analysis’s benchmark snapshot; reported by LG AI Research. Intelligence score: 15/100, throughput: 120 tok/s.",
     tags: ["reasoning", "frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -16486,7 +16486,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "GPT-6 Sol (Daybreak Blue, max) evaluated on Artificial Analysis benchmarks by OpenAI. Intelligence score: 15/100, throughput: 120 tok/s.",
+      "GPT-6 Sol (Daybreak Blue, max) included in Sara Analysis’s benchmark snapshot; reported by OpenAI. Intelligence score: 15/100, throughput: 120 tok/s.",
     tags: ["reasoning", "frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -16544,7 +16544,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Gemini 3 Deep Think evaluated on Artificial Analysis benchmarks by Google. Intelligence score: 15/100, throughput: 120 tok/s.",
+      "Gemini 3 Deep Think included in Sara Analysis’s benchmark snapshot; reported by Google. Intelligence score: 15/100, throughput: 120 tok/s.",
     tags: ["reasoning", "frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -16602,7 +16602,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "GPT-5.5 Pro (xhigh) evaluated on Artificial Analysis benchmarks by OpenAI. Intelligence score: 15/100, throughput: 120 tok/s.",
+      "GPT-5.5 Pro (xhigh) included in Sara Analysis’s benchmark snapshot; reported by OpenAI. Intelligence score: 15/100, throughput: 120 tok/s.",
     tags: ["reasoning", "frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },
@@ -16659,7 +16659,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       costPerTaskUsd: 0,
     },
     summary:
-      "Cogito v2.1 evaluated on Artificial Analysis benchmarks by Deep Cogito. Intelligence score: 15/100, throughput: 120 tok/s.",
+      "Cogito v2.1 included in Sara Analysis’s benchmark snapshot; reported by Deep Cogito. Intelligence score: 15/100, throughput: 120 tok/s.",
     tags: ["frontier"],
     officialUrl: "https://artificialanalysis.ai",
   },

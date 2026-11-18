@@ -244,7 +244,7 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
         <div
           role="tablist"
           aria-label="Model detail tabs"
-          className="flex min-h-[52px] shrink-0 items-center gap-1.5 overflow-x-auto border-b border-neutral-200 bg-neutral-50/70 px-4 sm:px-6"
+          className="flex min-h-[52px] shrink-0 items-center gap-1.5 overflow-x-auto no-scrollbar border-b border-neutral-200 bg-neutral-50/70 px-4 sm:px-6"
         >
           {tabs.map((tab) => {
             const Icon = tab.icon;
@@ -411,7 +411,7 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
                     )}
                   </div>
                   <div className="text-[11px] text-neutral-500 mt-1">
-                    Artificial Analysis Intelligence Index
+                    Sara Analysis Intelligence Index
                   </div>
                 </div>
 

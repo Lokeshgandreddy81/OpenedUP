@@ -14,33 +14,33 @@ export const ArtificialAnalysisCodingAgentLeaderboard: React.FC = () => {
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-neutral-200 px-4 py-4 sm:px-5">
         <div>
           <h3 className="font-serif text-lg font-normal tracking-tight text-neutral-900">
-            Full Artificial Analysis Coding Agent Index v2.1 leaderboard
+            Sara Analysis Coding Agent Index v2.1 · Full source leaderboard
           </h3>
           <p className="mt-1 max-w-3xl text-xs leading-relaxed text-neutral-500">
             All 39 available configurations, ranked by the published index. Source snapshot checked
-            November 18, 2026. Scores and task metrics below use the values published by Artificial
-            Analysis.
+            November 18, 2026. Scores and task metrics below match the linked published source.
           </p>
         </div>
         <a
           href="https://artificialanalysis.ai/agents/coding-agents"
           target="_blank"
           rel="noreferrer"
-          className="inline-flex min-h-9 shrink-0 items-center rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:border-neutral-400 hover:text-neutral-950"
+          aria-label="Open source coding agent leaderboard"
+          className="inline-flex min-h-9 shrink-0 items-center rounded-full bg-neutral-100 px-3 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-200 hover:text-neutral-950"
         >
-          AA source
+          Source
         </a>
       </div>
 
       <div
-        className="overflow-x-auto"
+        className="overflow-x-auto no-scrollbar"
         role="region"
-        aria-label="Full Artificial Analysis Coding Agent Index leaderboard table"
+        aria-label="Full Sara Analysis Coding Agent Index source leaderboard table"
         tabIndex={0}
       >
         <table className="w-full min-w-[1050px] text-left text-xs tabular-nums">
           <caption className="sr-only">
-            Artificial Analysis Coding Agent Index v2.1, all 39 available configurations.
+            Sara Analysis Coding Agent Index v2.1, all 39 available source configurations.
           </caption>
           <thead className="bg-neutral-50 text-[10px] uppercase tracking-wide text-neutral-500">
             <tr>
@@ -95,10 +95,10 @@ export const ArtificialAnalysisCodingAgentLeaderboard: React.FC = () => {
         </table>
       </div>
       <p className="border-t border-neutral-100 px-4 py-3 text-[11px] leading-relaxed text-neutral-500 sm:px-5">
-        The AA index is the equal-weight mean of the three benchmark scores. Percentages are
-        displayed to two decimal places from the source values; cost, wall time, and token usage are
-        the source per-task means. Figures can differ from the 25-row Claude Code vs Codex
-        comparison because this table covers the complete leaderboard and includes other agents.
+        The index is the equal-weight mean of the three benchmark scores. Percentages are displayed
+        to two decimal places from the source values; cost, wall time, and token usage are the source
+        per-task means. Figures can differ from the 25-row Claude Code vs Codex comparison because
+        this table covers the complete source leaderboard and includes other agents.
       </p>
     </section>
   );

@@ -79,7 +79,7 @@ const LANGUAGE_MODELS_DATA = {
   intelligence: buildLanguageMetricCard(
     "intelligence",
     "Intelligence",
-    "Artificial Analysis Intelligence Index",
+    "Sara Analysis Intelligence Index",
     "#736CD3",
     "Higher is better"
   ),
@@ -93,7 +93,7 @@ const LANGUAGE_MODELS_DATA = {
   cost: buildLanguageMetricCard(
     "cost",
     "Cost per Task",
-    "Weighted average cost (USD) per Artificial Analysis Intelligence Index task",
+    "Weighted average cost (USD) per Sara Analysis Intelligence Index task",
     "#171717",
     "Lower is better"
   ),
@@ -111,7 +111,7 @@ function normalizeModelName(name: string): string {
   return name.replace(/\s+/g, " ").trim().toLowerCase();
 }
 
-// ─── Curated Artificial Analysis Intelligence Index models ───────────────────
+// ─── Curated Sara Analysis Intelligence Index models ─────────────────────────
 
 interface FullIndexModelItem {
   name: string;
@@ -1604,8 +1604,8 @@ export const TokenUseFullSection: React.FC = () => {
                 Output Tokens per Intelligence Index Task
               </h3>
               <p className="text-[12.5px] text-neutral-500 mt-2 max-w-[640px] leading-relaxed">
-                Weighted average number of output tokens used to run one task in the Artificial
-                Analysis Intelligence Index
+                Weighted average number of output tokens used to run one task in the Sara Analysis
+                Intelligence Index
               </p>
             </div>
 
@@ -3097,7 +3097,7 @@ export const BenchmarkBarCard: React.FC<{
       </div>
 
       {/* Chart Canvas Area */}
-      <div className="mt-6 w-full overflow-x-auto" role="group" aria-label={`${title} chart and model labels`}>
+      <div className="mt-6 w-full overflow-x-auto no-scrollbar" role="group" aria-label={`${title} chart and model labels`}>
       <div className="relative w-full">
         {/* Vertical Bars */}
         <div
@@ -3188,11 +3188,11 @@ export const BenchmarkBarCard: React.FC<{
         </div>
       </div>
       </div>
-      <details className="mt-3 rounded-xl border border-neutral-200 bg-white px-4 py-3">
+      <details className="mt-5 rounded-xl border border-neutral-200 bg-white px-4 py-3">
         <summary className="cursor-pointer text-[12px] font-medium text-neutral-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900">
           View chart data ({items.length} models)
         </summary>
-        <div className="mt-3 overflow-x-auto">
+        <div className="mt-3 overflow-x-auto no-scrollbar">
           <table className="w-full min-w-[480px] border-collapse text-left text-[12px] tabular-nums">
             <thead className="border-b border-neutral-200 text-neutral-500">
               <tr><th scope="col" className="py-2 pr-4">Rank</th><th scope="col" className="py-2 pr-4">Model</th><th scope="col" className="py-2 pr-4">Provider</th><th scope="col" className="py-2 text-right">{subtitle}</th></tr>
@@ -3219,7 +3219,7 @@ export const BenchmarkBarCard: React.FC<{
 const MODELS_FAQ_ITEMS: { q: string; a: string }[] = [
   {
     q: "Which is the most intelligent AI model?",
-    a: "Claude Fable 5.2 (max) currently leads the Artificial Analysis Intelligence Index with a score of 65.",
+    a: "Claude Fable 5.2 (max) currently leads the Sara Analysis Intelligence Index with a score of 65.",
   },
   {
     q: "What are the top AI models?",
@@ -3433,7 +3433,7 @@ function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
             Quality, at a glance
           </h3>
           <p className="mt-1 text-[12px] text-neutral-500">
-            Compare Intelligence Index scores with Artificial Analysis task costs. Focus or hover a point for details.
+            Compare Sara Analysis Intelligence Index scores with benchmark task costs. Focus or hover a point for details.
           </p>
         </div>
         <span className="rounded-full bg-neutral-100 px-3 py-1.5 text-[10px] font-medium text-neutral-600">
@@ -3441,11 +3441,11 @@ function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
         </span>
       </div>
       <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white px-2 py-3 sm:px-4">
-        <div className="w-full overflow-x-auto">
+        <div className="w-full overflow-x-auto no-scrollbar">
           <svg
             viewBox={`0 0 ${MODEL_TRADEOFF_CHART_WIDTH} ${MODEL_TRADEOFF_CHART_HEIGHT}`}
             role="group"
-            aria-label="Scatter plot of Artificial Analysis Intelligence Index score and cost per task. Every point can be focused for details."
+            aria-label="Scatter plot of Sara Analysis Intelligence Index score and cost per task. Every point can be focused for details."
             className="block min-w-[640px] w-full"
           >
             <title>Quality, at a glance</title>
@@ -3578,11 +3578,11 @@ function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
             )}
           </svg>
         </div>
-        <details className="mt-3 rounded-xl border border-neutral-200 bg-white px-4 py-3">
+        <details className="mt-5 rounded-xl border border-neutral-200 bg-white px-4 py-3">
           <summary className="cursor-pointer text-[12px] font-medium text-neutral-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900">
             Browse all {points.length} plotted models
           </summary>
-          <div className="mt-3 overflow-x-auto">
+          <div className="mt-3 overflow-x-auto no-scrollbar">
             <table className="w-full min-w-[480px] border-collapse text-left text-[12px] tabular-nums">
               <thead className="border-b border-neutral-200 text-neutral-500">
                 <tr><th scope="col" className="py-2 pr-4">Model</th><th scope="col" className="py-2 pr-4">Provider</th><th scope="col" className="py-2 pr-4 text-right">Intelligence Index</th><th scope="col" className="py-2 text-right">Cost per task</th></tr>
@@ -3694,7 +3694,7 @@ export const ModelsOverviewView: React.FC = () => {
     <div className="mx-auto flex w-full max-w-[1560px] flex-col items-center gap-8 px-2 pb-16 animate-in fade-in duration-150 sm:gap-10 sm:px-6">
       {/* Top Segmented Modality Selector (Language, Image, Video, Transcribe & Speech) */}
       <div className="flex w-full justify-center">
-        <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-neutral-100 p-1 select-none">
+        <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-neutral-100 p-1 no-scrollbar select-none">
           {OVERVIEW_MODALITY_TABS.map((tab) => {
             const isActive = activeModality === tab.id;
             return (
@@ -3722,7 +3722,7 @@ export const ModelsOverviewView: React.FC = () => {
           <span className="shrink-0 text-[11px] font-medium text-neutral-500">
             Filter by creator
           </span>
-          <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-neutral-100 p-1 select-none">
+          <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-neutral-100 p-1 no-scrollbar select-none">
             {CREATOR_FILTER_OPTIONS.map((opt) => {
               const isActive = creatorFilter === opt.id;
               return (

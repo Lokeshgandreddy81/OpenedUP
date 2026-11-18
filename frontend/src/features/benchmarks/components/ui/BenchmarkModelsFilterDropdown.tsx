@@ -165,7 +165,7 @@ export const BenchmarkModelsFilterDropdown: React.FC<BenchmarkModelsFilterDropdo
   };
 
   return (
-    <div ref={containerRef} className="flex flex-col items-end gap-2.5 shrink-0 relative">
+    <div ref={containerRef} className="mb-3 flex flex-col items-end gap-2.5 shrink-0 relative">
       <div className="flex items-center gap-2">
         {/* Main Dropdown Button */}
         <div className="relative">
