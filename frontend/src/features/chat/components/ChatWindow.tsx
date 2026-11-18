@@ -3,7 +3,6 @@ import { ChatSidebar } from "./ChatSidebar";
 import { ChatMessages } from "./ChatMessages";
 import { ChatInput } from "./ChatInput";
 import { ChatClarificationPanel } from "./ChatClarificationPanel";
-import { ThinkingProgressIndicator } from "./ThinkingProgressIndicator";
 import { DiagramPreviewContext, type DiagramPreview } from "./intelligent-ui/DiagramPreviewContext";
 import { DiagramPreviewTools } from "./intelligent-ui/DiagramPreviewTools";
 import {
@@ -998,6 +997,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       setIsThinking(true);
       setIsResponding(false);
       setThinkingProgress(getInitialChatProgress());
+      let requestProgress: LiveChatProgress = getInitialChatProgress();
       const generationStartMs = Date.now();
       generationStartedAtRef.current = generationStartMs;
       setThinkingElapsedSeconds(1);
@@ -1568,12 +1568,14 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               const clarification = parseChatClarificationRequest(event.data);
               if (clarification) {
                 clarificationReceived = true;
+                requestProgress = getInitialChatProgress();
                 setClarificationRequest(clarification);
                 setThinkingProgress(null);
                 setIsResponding(true);
                 return;
               }
-              setThinkingProgress((progress) => applyChatProgressEvent(progress, event.data));
+              requestProgress = applyChatProgressEvent(requestProgress, event.data) ?? requestProgress;
+              setThinkingProgress(requestProgress);
             }
           );
           flushPendingStreamText();
@@ -1606,6 +1608,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             isStreaming: false,
             timestamp: new Date().toISOString(),
             thinkingTime: `${elapsedThinking}s`,
+            ...(requestProgress.mode === "tasks" ? { taskPlan: requestProgress.tasks } : {}),
           });
           pendingStreamMessageId = null;
           setIsThinking(false);
@@ -1631,6 +1634,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     metadata: {
                       thinkingTime: assistantMessage.thinkingTime,
                       actionChips: assistantMessage.actionChips,
+                      ...(assistantMessage.taskPlan ? { taskPlan: assistantMessage.taskPlan } : {}),
                     },
                   }),
                 },
@@ -1737,6 +1741,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               timestamp: new Date().toISOString(),
               generationStatus: "stopped",
               thinkingTime: streamedAssistantMessage.thinkingTime ?? `${elapsedSeconds}s`,
+              ...(requestProgress.mode === "tasks" ? { taskPlan: requestProgress.tasks } : {}),
               retryPayload: { prompt: text, model, effort, attachments },
             };
             if (isTemporaryChat) {
@@ -1770,6 +1775,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       content: stoppedMessage.content,
                       metadata: {
                         thinkingTime: stoppedMessage.thinkingTime,
+                        ...(stoppedMessage.taskPlan ? { taskPlan: stoppedMessage.taskPlan } : {}),
                       },
                     }),
                   },
@@ -1797,6 +1803,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           timestamp: new Date().toISOString(),
           isStreaming: false,
           generationStatus: "error",
+          ...(requestProgress.mode === "tasks" ? { taskPlan: requestProgress.tasks } : {}),
           retryPayload: { prompt: text, model, effort, attachments },
         };
 
@@ -2330,18 +2337,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       }}
                     />
                   </DiagramPreviewContext.Provider>
-                  {!isEmptyChat &&
-                    isThinking &&
-                    thinkingProgress?.mode === "tasks" &&
-                    !clarificationRequest && (
-                      <div className="chat-composer-column z-20 pb-2">
-                        <ThinkingProgressIndicator
-                          progress={thinkingProgress}
-                          elapsedSeconds={thinkingElapsedSeconds}
-                          label="Working on tasks"
-                        />
-                      </div>
-                    )}
                   {artifactActionError && (
                     <p
                       role="alert"

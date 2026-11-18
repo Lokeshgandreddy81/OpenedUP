@@ -491,6 +491,10 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
             const thinkingDuration = message.thinkingTime?.replace(/^thinking\s*/i, "").trim();
             const isThinkingOnThisResponse =
               isThinking && message.isStreaming && (!isResponding || Boolean(thinkingProgress));
+            const isLiveTaskPlan =
+              isThinking &&
+              message.id === lastAssistantMessageId &&
+              thinkingProgress?.mode === "tasks";
             const responsePhaseLabel = thinkingLabel || "Thinking";
             const isStopped = message.generationStatus === "stopped";
             const isError = message.generationStatus === "error";
@@ -517,7 +521,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                             <div className="chat-thinking-status inline-flex items-center gap-2 py-1 text-[13px] font-medium leading-5 text-neutral-600">
                               <TosaraThinkingAnimation
                                 size={18}
-                                color="#475569"
+                                color="#171717"
                                 label={responsePhaseLabel}
                               />
                               <span>{responsePhaseLabel}</span>
@@ -540,10 +544,29 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                           <div
                             className={`${message.id === lastAssistantMessageId ? "chat-thinking-status" : ""} chat-thinking-complete inline-flex items-center gap-1.5 py-0.5 text-[12px] font-medium text-neutral-600 select-none leading-none`}
                           >
-                            <TosaraThinkingAnimation size="inline" fixedStage={8} color="#64748b" />
+                            <TosaraThinkingAnimation size="inline" fixedStage={8} color="#171717" />
                             <span className="leading-none">Thought for {thinkingDuration}</span>
                           </div>
                         )}
+                      </div>
+                    )}
+                    {isLiveTaskPlan && thinkingProgress?.mode === "tasks" && (
+                      <div className="mb-4">
+                        <ThinkingProgressIndicator
+                          progress={thinkingProgress}
+                          elapsedSeconds={thinkingElapsedSeconds}
+                          label="Working on tasks"
+                        />
+                      </div>
+                    )}
+                    {!isLiveTaskPlan && message.taskPlan && (
+                      <div className="mb-4">
+                        <ThinkingProgressIndicator
+                          progress={{ mode: "tasks", tasks: message.taskPlan }}
+                          elapsedSeconds={0}
+                          isArchived
+                          defaultExpanded={message.id === lastAssistantMessageId}
+                        />
                       </div>
                     )}
                     {/* Assistant prose and structured Markdown */}

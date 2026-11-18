@@ -312,6 +312,17 @@ export const UpdateConversationRequestSchema = z.object({
 export const ConversationMessageMetadataSchema = z.object({
   thinkingTime: z.string().max(100).optional(),
   thoughtDetails: z.array(z.string().max(2_000)).max(30).optional(),
+  taskPlan: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(32),
+        title: z.string().trim().min(3).max(80),
+        status: z.enum(["pending", "in_progress", "completed"]),
+      })
+    )
+    .min(2)
+    .max(8)
+    .optional(),
   stepTitle: z.string().max(200).optional(),
   stepDescription: z.string().max(2_000).optional(),
   actionChips: z.array(z.string().max(100)).max(8).optional(),

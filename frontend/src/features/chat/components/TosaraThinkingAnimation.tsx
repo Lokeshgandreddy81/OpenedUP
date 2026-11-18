@@ -1,4 +1,4 @@
-import React, { useId } from "react";
+import React from "react";
 
 export interface TosaraThinkingAnimationProps {
   size?: "inline" | "compact" | "hero" | number;
@@ -9,7 +9,7 @@ export interface TosaraThinkingAnimationProps {
 }
 
 // Aerodynamic pinwheel petal, C4 symmetric, centered at (0, 0)
-// Refined, sleek profile with elegant curves
+// Sleek profile with elegant curves
 const P =
   "M 9.5 -31.5 C 10.5 -31.4, 12.5 -31.2, 13.2 -29.8 C 14.0 -28.2, 14.0 -25.8, 13.8 -24.0 " +
   "C 13.5 -21.8, 13.0 -19.8, 12.2 -18.0 C 11.2 -16.0, 10.0 -14.5, 8.8 -13.0 " +
@@ -41,9 +41,9 @@ const Petals = ({ fill }: { fill: string }) => (
   </g>
 );
 
-// Dual tapered Saturn ring arcs with soft trailing edges
-const RingArcs = ({ fill }: { fill: string }) => (
-  <g fill={fill}>
+// Dual tapered Saturn ring arcs with softened intensity
+const RingArcs = ({ fill, opacity = 0.38 }: { fill: string; opacity?: number }) => (
+  <g fill={fill} opacity={opacity}>
     {/* Arc 1 */}
     <path
       d="M 41.1 -10.7 C 42.2 -6.8 43.5 -1.4 43.5 0 C 43.5 8 42 16 39 23.5 C 36 31 31 37.5 25 41.5 C 19 45.5 12 44.5 6 43 C 0 41.5 -7 38.5 -12 35 C -17 31.5 -22 26.5 -26 21 C -30 15.5 -33 9 -34.5 3 C -36 -3 -36 -8.5 -35.5 -10.7 C -35 -12.9 -35.3 -12.5 -34.5 -10 C -33.7 -7.5 -31 -1 -29 3.5 C -27 8 -24 14.5 -20 19.5 C -16 24.5 -11 29.5 -6 32.5 C -1 35.5 5 37.5 11 38.5 C 17 39.5 23 38 28 35 C 33 32 37 27 39.5 22 C 42 17 43 10.5 43 4 C 43 -2.5 42 -7 41.1 -10.7 Z"
@@ -60,25 +60,21 @@ export const TosaraThinkingAnimation: React.FC<TosaraThinkingAnimationProps> = (
   size = "inline",
   fixedStage,
   className = "",
-  color = "#475569",
+  color = "#171717",
   label = "Thinking",
 }) => {
-  const rawId = useId();
-  const safeId = rawId.replace(/[^a-zA-Z0-9_-]/g, "");
-  const coreGradId = `tosara-core-${safeId}`;
-  const ringGradId = `tosara-ring-${safeId}`;
-
   const px =
     typeof size === "number" ? size : size === "inline" ? 14 : size === "compact" ? 18 : 28;
 
   // ── Static resting mark (after thinking completes) ──────────────────────────
+  // Direct solid black logo mark as before
   if (fixedStage === 8) {
     return (
       <svg
         viewBox="-40 -40 80 80"
         width={px}
         height={px}
-        className={`shrink-0 overflow-visible opacity-75 ${className}`}
+        className={`shrink-0 overflow-visible ${className}`}
         style={{ display: "block" }}
         role="img"
         aria-label="Done thinking"
@@ -94,7 +90,7 @@ export const TosaraThinkingAnimation: React.FC<TosaraThinkingAnimationProps> = (
   }
 
   // ── Live Saturn-spin thinking indicator ─────────────────────────────────────
-  // Refined speed, graceful orbital mechanics, and clean translucent shading
+  // Core logo restored to solid black before, Saturn ring with softened black intensity
   return (
     <svg
       viewBox="-40 -40 80 80"
@@ -105,23 +101,7 @@ export const TosaraThinkingAnimation: React.FC<TosaraThinkingAnimationProps> = (
       role="img"
       aria-label={label}
     >
-      <defs>
-        {/* Soft core gradient: eliminates harsh solid black */}
-        <linearGradient id={coreGradId} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor={color} stopOpacity="0.82" />
-          <stop offset="55%" stopColor={color} stopOpacity="0.68" />
-          <stop offset="100%" stopColor={color} stopOpacity="0.48" />
-        </linearGradient>
-
-        {/* Ethereal orbital ring gradient */}
-        <linearGradient id={ringGradId} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor={color} stopOpacity="0.65" />
-          <stop offset="50%" stopColor={color} stopOpacity="0.35" />
-          <stop offset="100%" stopColor={color} stopOpacity="0.1" />
-        </linearGradient>
-      </defs>
-
-      {/* ── Saturn Ring (smooth orbital glide) ── */}
+      {/* ── Saturn Ring (default black with softened intensity) ── */}
       <g style={{ transform: "rotate(-28deg) scaleY(0.62)", transformOrigin: "0 0" }}>
         <g
           style={{
@@ -129,18 +109,18 @@ export const TosaraThinkingAnimation: React.FC<TosaraThinkingAnimationProps> = (
             animation: "tosaraRingOrbit 1.8s linear infinite",
           }}
         >
-          <RingArcs fill={`url(#${ringGradId})`} />
+          <RingArcs fill={color} opacity={0.38} />
         </g>
       </g>
 
-      {/* ── Core Pinwheel (harmonious rhythmic rotation) ── */}
+      {/* ── Core Pinwheel (logo reverted to solid black before, fluid smoothed pacing) ── */}
       <g
         style={{
           transformOrigin: "0 0",
           animation: "tosaraCoreBlast 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite",
         }}
       >
-        <Petals fill={`url(#${coreGradId})`} />
+        <Petals fill={color} />
       </g>
     </svg>
   );

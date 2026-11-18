@@ -1,4 +1,5 @@
 import type { ChatAttachmentFile } from "../../../app/files/chatAttachments";
+import type { ChatProgressTask } from "@charan-interiors/contracts";
 
 export type ChatMessageAttachment = {
   id?: string;
@@ -19,6 +20,7 @@ export interface ChatMessage {
   content: string;
   timestamp?: string;
   thinkingTime?: string; // elapsed generation time, e.g. "7s"
+  taskPlan?: ChatProgressTask[];
   actionChips?: string[];
   isThinking?: boolean;
   isStreaming?: boolean;
