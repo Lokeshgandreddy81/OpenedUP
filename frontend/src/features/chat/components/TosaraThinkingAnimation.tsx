@@ -8,17 +8,6 @@ export interface TosaraThinkingAnimationProps {
   label?: string;
 }
 
-// Aerodynamic pinwheel petal, C4 symmetric, centered at (0, 0)
-// Sleek profile with elegant curves
-const P =
-  "M 9.5 -31.5 C 10.5 -31.4, 12.5 -31.2, 13.2 -29.8 C 14.0 -28.2, 14.0 -25.8, 13.8 -24.0 " +
-  "C 13.5 -21.8, 13.0 -19.8, 12.2 -18.0 C 11.2 -16.0, 10.0 -14.5, 8.8 -13.0 " +
-  "C 7.5 -11.4, 6.3 -10.2, 4.8 -9.0 C 3.2 -7.7, 1.8 -6.5, 0.5 -5.5 " +
-  "C -0.8 -4.5, -2.2 -3.2, -3.5 -3.5 C -4.6 -3.8, -5.2 -5.5, -5.8 -7.0 " +
-  "C -6.5 -8.6, -7.0 -10.2, -6.8 -12.0 C -6.7 -14.0, -6.2 -16.0, -5.4 -18.0 " +
-  "C -4.4 -20.2, -3.4 -21.8, -2.0 -23.5 C -0.5 -25.2, 1.2 -26.6, 2.8 -28.0 " +
-  "C 4.5 -29.3, 5.9 -29.9, 7.2 -30.5 C 8.4 -31.1, 8.6 -31.6, 9.5 -31.5 Z";
-
 // LANDING petal — canonical Tosara logo mark
 const LANDING_PETAL =
   "M 21.39 -42.00 C 25.60 -41.83, 21.81 -35.60, 20.35 -31.04 " +
@@ -31,19 +20,19 @@ const LANDING_PETAL =
   "C -4.83 -28.33, -6.26 -28.74, -0.70 -31.91 " +
   "C 4.86 -35.08, 17.18 -42.17, 21.39 -42.00 Z";
 
-// Four petals at 90° each — total pinwheel
+// Keep the animated core on the exact same path and transform as the canonical mark.
 const Petals = ({ fill }: { fill: string }) => (
-  <g fill={fill}>
-    <path d={P} />
-    <path d={P} transform="rotate(90 0 0)" />
-    <path d={P} transform="rotate(180 0 0)" />
-    <path d={P} transform="rotate(270 0 0)" />
+  <g transform="scale(0.85) rotate(-12.5)" fill={fill}>
+    <path d={LANDING_PETAL} />
+    <path d={LANDING_PETAL} transform="rotate(90)" />
+    <path d={LANDING_PETAL} transform="rotate(180)" />
+    <path d={LANDING_PETAL} transform="rotate(270)" />
   </g>
 );
 
-// Dual tapered Saturn ring arcs with softened intensity
+// Dual tapered Saturn ring arcs, kept behind the mark and inside the viewBox.
 const RingArcs = ({ fill, opacity = 0.38 }: { fill: string; opacity?: number }) => (
-  <g fill={fill} opacity={opacity}>
+  <g fill={fill} opacity={opacity} transform="scale(0.82)">
     {/* Arc 1 */}
     <path
       d="M 41.1 -10.7 C 42.2 -6.8 43.5 -1.4 43.5 0 C 43.5 8 42 16 39 23.5 C 36 31 31 37.5 25 41.5 C 19 45.5 12 44.5 6 43 C 0 41.5 -7 38.5 -12 35 C -17 31.5 -22 26.5 -26 21 C -30 15.5 -33 9 -34.5 3 C -36 -3 -36 -8.5 -35.5 -10.7 C -35 -12.9 -35.3 -12.5 -34.5 -10 C -33.7 -7.5 -31 -1 -29 3.5 C -27 8 -24 14.5 -20 19.5 C -16 24.5 -11 29.5 -6 32.5 C -1 35.5 5 37.5 11 38.5 C 17 39.5 23 38 28 35 C 33 32 37 27 39.5 22 C 42 17 43 10.5 43 4 C 43 -2.5 42 -7 41.1 -10.7 Z"
@@ -90,7 +79,6 @@ export const TosaraThinkingAnimation: React.FC<TosaraThinkingAnimationProps> = (
   }
 
   // ── Live Saturn-spin thinking indicator ─────────────────────────────────────
-  // Core logo restored to solid black before, Saturn ring with softened black intensity
   return (
     <svg
       viewBox="-40 -40 80 80"
@@ -101,23 +89,23 @@ export const TosaraThinkingAnimation: React.FC<TosaraThinkingAnimationProps> = (
       role="img"
       aria-label={label}
     >
-      {/* ── Saturn Ring (default black with softened intensity) ── */}
+      {/* Slow, quiet orbit keeps the ring secondary to the logo. */}
       <g style={{ transform: "rotate(-28deg) scaleY(0.62)", transformOrigin: "0 0" }}>
         <g
           style={{
             transformOrigin: "0 0",
-            animation: "tosaraRingOrbit 1.8s linear infinite",
+            animation: "tosaraRingOrbit 5s linear infinite",
           }}
         >
           <RingArcs fill={color} opacity={0.38} />
         </g>
       </g>
 
-      {/* ── Core Pinwheel (logo reverted to solid black before, fluid smoothed pacing) ── */}
+      {/* Canonical Sara mark, rotating slowly as one solid shape. */}
       <g
         style={{
           transformOrigin: "0 0",
-          animation: "tosaraCoreBlast 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite",
+          animation: "tosaraCoreBlast 3.6s linear infinite",
         }}
       >
         <Petals fill={color} />
