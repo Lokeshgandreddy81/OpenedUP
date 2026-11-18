@@ -12,19 +12,19 @@ interface CompositePresentationRendererProps {
 }
 
 const calloutStyles = {
-  insight: "border-blue-200 bg-blue-50/80 text-blue-950",
-  example: "border-emerald-200 bg-emerald-50/80 text-emerald-950",
-  caution: "border-amber-200 bg-amber-50/80 text-amber-950",
+  insight: "bg-blue-50/80 text-blue-950",
+  example: "bg-emerald-50/80 text-emerald-950",
+  caution: "bg-amber-50/80 text-amber-950",
 } as const;
 
 export const CompositePresentationRenderer: React.FC<CompositePresentationRendererProps> = ({
   data,
 }) => (
   <article
-    className="my-5 overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-[0_8px_28px_-20px_rgba(15,23,42,0.35)]"
+    className="my-5 overflow-hidden rounded-2xl border-0 bg-transparent shadow-none"
     aria-label={data.title}
   >
-    <header className="border-b border-neutral-100 bg-gradient-to-br from-slate-50 via-white to-blue-50/60 px-5 py-5 sm:px-7 sm:py-6">
+    <header className="border-b-0 bg-gradient-to-br from-slate-50/50 via-white to-blue-50/30 px-5 py-5 sm:px-7 sm:py-6">
       <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-blue-700">
         Learning presentation
       </p>
@@ -59,7 +59,7 @@ const PresentationBlockView: React.FC<{ block: CompositePresentationBlock }> = (
     case "callout":
       return (
         <aside
-          className={`rounded-xl border px-4 py-3.5 ${calloutStyles[block.tone]}`}
+          className={`rounded-xl border-0 px-4 py-3.5 ${calloutStyles[block.tone]}`}
           data-presentation-block="callout"
         >
           {block.title && <h3 className="text-[13px] font-semibold">{block.title}</h3>}
@@ -78,7 +78,7 @@ const PresentationBlockView: React.FC<{ block: CompositePresentationBlock }> = (
             {block.steps.map((step, index) => (
               <li
                 key={`${step.title}-${index}`}
-                className="flex gap-3 rounded-xl border border-neutral-200/80 bg-neutral-50/70 p-3.5"
+                className="flex gap-3 rounded-xl border-0 bg-neutral-50/70 p-3.5"
               >
                 <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-[11px] font-semibold tabular-nums text-white">
                   {index + 1}
@@ -104,12 +104,12 @@ const PresentationBlockView: React.FC<{ block: CompositePresentationBlock }> = (
             {block.items.map((item, index) => (
               <section
                 key={`${item.title}-${index}`}
-                className="rounded-xl border border-neutral-200/80 bg-white p-4"
+                className="rounded-xl border-0 bg-transparent p-4"
               >
                 <h4 className="font-serif text-[17px] leading-5 text-neutral-950">{item.title}</h4>
                 <p className="mt-2 text-[13px] leading-5 text-neutral-600">{item.summary}</p>
                 {item.points && item.points.length > 0 && (
-                  <ul className="mt-3 space-y-1.5 border-t border-neutral-100 pt-3">
+                  <ul className="mt-3 space-y-1.5 border-t-0 pt-3">
                     {item.points.map((point, pointIndex) => (
                       <li
                         key={`${point}-${pointIndex}`}
@@ -242,7 +242,7 @@ const PresentationDiagram: React.FC<{ data: PresentationDiagramBlock }> = ({ dat
           {data.title}
         </h3>
       )}
-      <div className="max-w-full overflow-x-auto rounded-xl border border-neutral-200/70 bg-slate-50/60 p-2">
+      <div className="max-w-full overflow-x-auto rounded-xl border-0 bg-transparent p-2">
         <svg
           role="img"
           aria-label={data.title || "Concept relationship diagram"}
@@ -298,7 +298,7 @@ const PresentationDiagram: React.FC<{ data: PresentationDiagramBlock }> = ({ dat
                       height={22}
                       rx={8}
                       fill="white"
-                      stroke="#e2e8f0"
+                      stroke="transparent"
                     />
                     <text
                       x={labelX}
@@ -324,7 +324,7 @@ const PresentationDiagram: React.FC<{ data: PresentationDiagramBlock }> = ({ dat
                 height={node.height}
                 rx={14}
                 fill="white"
-                stroke="#cbd5e1"
+                stroke="transparent"
                 strokeWidth="1.25"
               />
               <text x={node.x + 34} y={node.y + 42} fontSize="13" fontWeight="700" fill="#0f172a">

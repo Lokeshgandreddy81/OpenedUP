@@ -42,6 +42,8 @@ must follow.
 - One frontend resolver owns payload normalization and validation. One
   presentation renderer owns composition and visual hierarchy; existing
   renderers remain available as components and for earlier stored answers.
+- Composite presentations sit inside the chat canvas: use transparent borders
+  and no outer shadow, with spacing and restrained color to separate content.
 - `AssistantResponse` owns Markdown sequencing. Surrounding prose remains
   visible when a visual fails.
 - A chart requires real values present in the conversation/context or values
