@@ -10,6 +10,8 @@ import { BENCHMARK_CATALOG_FILTER_ITEMS } from "../ui/ChartCardControls";
 import { BenchmarkModelsFilterDropdown } from "../ui/BenchmarkModelsFilterDropdown";
 import { SaraLogoMark } from "../ui/SaraLogoMark";
 import { getBenchmarkChartColor } from "../ui/creatorBranding";
+import { CreatorLogo } from "../ui/CreatorLogo";
+import type { CreatorId } from "../types";
 
 export interface CodingAgentIndexesFullChartProps {
   variant?: "overview" | "performance";
@@ -83,6 +85,7 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
   const [isMetricInfoOpen, setIsMetricInfoOpen] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const chartRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
 
   const tabs: { id: MetricTab; label: string }[] = isPerformance
@@ -215,29 +218,44 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
     }
   }, [metricTab]);
 
-  // ── Scaled Geometry Constants ──
+  // ── Chart Geometry ──
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(12);
+  const [chartWidth, setChartWidth] = useState(912);
   const pageCount = Math.max(1, Math.ceil(activeModels.length / pageSize));
   const safePage = Math.min(page, pageCount - 1);
   const pageItems = activeModels.slice(safePage * pageSize, (safePage + 1) * pageSize);
-  const SVG_TOTAL_WIDTH = Math.max(1, pageItems.length * 76);
-  const SVG_HEIGHT = 245;
-  const BASELINE_Y = 158;
+  const SVG_HEIGHT = 150;
+  const SVG_TOTAL_WIDTH = Math.max(1, chartWidth);
+  const BASELINE_Y = 148;
   const MAX_BAR_HEIGHT = 130;
-  const slotWidth = SVG_TOTAL_WIDTH / Math.max(1, pageItems.length);
+  const slotGap = 12;
+  const slotWidth =
+    (SVG_TOTAL_WIDTH - slotGap * Math.max(0, pageItems.length - 1)) / Math.max(1, pageItems.length);
+  const slotX = (index: number) => index * (slotWidth + slotGap);
+  const slotCenter = (index: number) => slotX(index) + slotWidth / 2;
 
   useEffect(() => {
-    const updatePageSize = () => {
-      setPageSize(Math.max(3, Math.min(12, Math.floor((window.innerWidth - 96) / 96))));
+    const updateLayout = () => {
+      const width = Math.max(
+        320,
+        Math.round(chartRef.current?.clientWidth ?? window.innerWidth - 96)
+      );
+      setChartWidth(width);
+      setPageSize(Math.max(3, Math.min(12, Math.floor(width / 76))));
     };
-    updatePageSize();
-    window.addEventListener("resize", updatePageSize);
-    return () => window.removeEventListener("resize", updatePageSize);
+    updateLayout();
+    const observer = new ResizeObserver(updateLayout);
+    if (chartRef.current) observer.observe(chartRef.current);
+    window.addEventListener("resize", updateLayout);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", updateLayout);
+    };
   }, []);
 
   useEffect(() => setPage(0), [metricTab, selectedCatalogIds]);
-  const barWidth = Math.min(52, Math.max(42, slotWidth - 22));
+  const barWidth = Math.max(16, slotWidth - 12);
 
   const modelsFilter = (
     <BenchmarkModelsFilterDropdown
@@ -259,7 +277,7 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
         <div className="flex items-center w-full">
           <div className="flex items-center gap-2.5">
             <SaraLogoMark size={16} color="#171717" className="shrink-0" />
-            <h2 className="text-2xl font-bold font-sans text-neutral-900 tracking-tight">
+            <h2 className="font-serif text-[30px] sm:text-[32px] font-normal leading-none text-neutral-900 tracking-tight">
               Indexes
             </h2>
           </div>
@@ -323,11 +341,11 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
           {/* ── Title, Subtitle & Action Controls Row ── */}
           <div className="mb-3 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div className="flex min-w-0 flex-col">
-              <h3 className="font-serif text-[24px] sm:text-[26px] font-normal text-neutral-900 tracking-tight leading-tight">
+              <h3 className="font-serif text-[26px] sm:text-[28px] font-normal text-neutral-900 tracking-tight leading-tight">
                 {header.title}
               </h3>
               {header.subtitle && (
-                <p className="mt-1 text-[12px] leading-normal text-neutral-500">
+                <p className="mt-1 text-[14px] leading-normal text-neutral-500">
                   {header.subtitle}
                 </p>
               )}
@@ -362,18 +380,19 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
           </div>
 
           {/* ── SVG Chart Area ── */}
-          <div className="w-full">
+          <div ref={chartRef} className="mt-4 w-full">
             <svg
               ref={svgRef}
               viewBox={`0 0 ${SVG_TOTAL_WIDTH} ${SVG_HEIGHT}`}
-              className="block h-auto w-full overflow-visible select-none"
-              style={{ maxHeight: "245px" }}
+              className="block w-full overflow-visible select-none"
+              style={{ height: SVG_HEIGHT }}
+              preserveAspectRatio="none"
             >
               {/* Clip path definitions for Devin Fusion diagonal split */}
               <defs>
                 {pageItems.map((item, idx) => {
                   if (!item.splitColor || isGrouped) return null;
-                  const cx = idx * slotWidth + slotWidth / 2;
+                  const cx = slotCenter(idx);
                   const bx = cx - barWidth / 2;
                   const val = metricValueFor(item, metricTab);
                   const bh = Math.max(
@@ -389,9 +408,18 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
                 })}
               </defs>
 
-              {/* Bars & Labels */}
+              <line
+                x1={0}
+                y1={BASELINE_Y}
+                x2={SVG_TOTAL_WIDTH}
+                y2={BASELINE_Y}
+                stroke="#e5e5e5"
+                strokeWidth={1}
+              />
+
+              {/* Bars */}
               {pageItems.map((item, idx) => {
-                const cx = idx * slotWidth + slotWidth / 2;
+                const cx = slotCenter(idx);
                 const bx = cx - barWidth / 2;
 
                 const val = metricValueFor(item, metricTab);
@@ -454,97 +482,24 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
                       />
                     )}
 
-                    {/* Value Text inside Bar */}
+                    {/* Keep scores inside bars, as in the Intelligence Index chart. */}
                     {!isGrouped && (
                       <text
                         x={cx}
-                        y={by + bh / 2 + 5}
+                        y={by + Math.min(20, bh / 2 + 4)}
                         textAnchor="middle"
                         fill="#FFFFFF"
-                        fontSize={13.5}
-                        fontWeight={700}
-                        className="select-none font-sans drop-shadow-xs pointer-events-none"
+                        fontSize={12}
+                        fontWeight={600}
+                        className="select-none font-mono pointer-events-none tabular-nums"
                       >
                         {displayVal}
                       </text>
                     )}
 
-                    {/* ── Labels below Baseline (y = BASELINE_Y) ── */}
-
-                    {/* Line 1: Agent Name */}
-                    <text
-                      x={cx}
-                      y={BASELINE_Y + 19}
-                      textAnchor="middle"
-                      fill="#0F172A"
-                      fontSize={11.5}
-                      fontWeight={600}
-                      className="select-none font-sans pointer-events-none"
-                    >
-                      {item.agentName}
-                    </text>
-
-                    {/* Line 2: Model Name line 1 */}
-                    <text
-                      x={cx}
-                      y={BASELINE_Y + 34}
-                      textAnchor="middle"
-                      fill="#334155"
-                      fontSize={11}
-                      fontWeight={500}
-                      className="select-none font-sans pointer-events-none"
-                    >
-                      {item.modelLines[0] || ""}
-                    </text>
-
-                    {/* Line 3: Model Name line 2 */}
-                    {item.modelLines[1] && (
-                      <text
-                        x={cx}
-                        y={BASELINE_Y + 48}
-                        textAnchor="middle"
-                        fill="#64748B"
-                        fontSize={10.5}
-                        fontWeight={400}
-                        className="select-none font-sans pointer-events-none"
-                      >
-                        {item.modelLines[1]}
-                      </text>
-                    )}
-
-                    {/* Line 4: Model Name line 3 or Provider */}
-                    {item.modelLines[2] ? (
-                      <text
-                        x={cx}
-                        y={BASELINE_Y + 62}
-                        textAnchor="middle"
-                        fill="#94A3B8"
-                        fontSize={10}
-                        fontWeight={400}
-                        className="select-none font-sans pointer-events-none"
-                      >
-                        {item.modelLines[2]}
-                      </text>
-                    ) : (
-                      (metricTab === "cost" || metricTab === "time") &&
-                      item.providerDisplay && (
-                        <text
-                          x={cx}
-                          y={item.modelLines[1] ? BASELINE_Y + 62 : BASELINE_Y + 48}
-                          textAnchor="middle"
-                          fill="#94A3B8"
-                          fontSize={10}
-                          fontWeight={400}
-                          className="select-none font-sans pointer-events-none"
-                        >
-                          {item.providerDisplay}
-                        </text>
-                      )
-                    )}
-
                     {/* Full column invisible hover hit area */}
                     <rect
-                      x={idx * slotWidth}
+                      x={slotX(idx)}
                       y={0}
                       width={slotWidth}
                       height={SVG_HEIGHT}
@@ -570,6 +525,42 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
                 );
               })}
             </svg>
+
+            <div
+              className="grid w-full gap-3 pt-1 pb-1"
+              style={{ gridTemplateColumns: `repeat(${pageItems.length}, minmax(0, 1fr))` }}
+              aria-hidden="true"
+            >
+              {pageItems.map((item) => (
+                <div key={`${item.id}-creator`} className="flex items-center justify-center py-0.5">
+                  <div className="flex h-6 w-6 items-center justify-center">
+                    <CreatorLogo creator={item.creatorId as CreatorId} size={19} />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div
+              className="grid w-full gap-3 pt-1 pb-1"
+              style={{ gridTemplateColumns: `repeat(${pageItems.length}, minmax(0, 1fr))` }}
+            >
+              {pageItems.map((item) => (
+                <div
+                  key={`${item.id}-label`}
+                  className="min-w-0 px-1 text-center text-[10px] font-medium leading-tight text-neutral-600"
+                  title={`${item.agentName} ${item.modelLines.join(" ")} ${
+                    metricTab === "cost" || metricTab === "time" ? (item.providerDisplay ?? "") : ""
+                  }`.trim()}
+                >
+                  <span className="line-clamp-4 break-words">
+                    {item.agentName} {item.modelLines.join(" ")}
+                    {(metricTab === "cost" || metricTab === "time") && item.providerDisplay
+                      ? ` ${item.providerDisplay}`
+                      : ""}
+                  </span>
+                </div>
+              ))}
+            </div>
 
             <div className="mt-2 flex items-center justify-between gap-3 text-xs text-neutral-500">
               <span className="tabular-nums">
