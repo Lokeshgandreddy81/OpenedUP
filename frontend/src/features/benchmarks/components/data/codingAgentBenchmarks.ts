@@ -45,21 +45,6 @@ export interface CodingAgentModelItem {
   deepSweRate?: number;
   terminalBenchRate?: number;
   sweAtlasRate?: number;
-  inputTokens?: number;
-  cachedInputTokens?: number;
-  outputTokens?: number;
-  tokenPercentiles?: {
-    p5: number;
-    p25: number;
-    p50: number;
-    p75: number;
-    p95: number;
-  };
-  benchmarkTokens?: {
-    deepSwe: number;
-    terminalBench: number;
-    sweAtlas: number;
-  };
   safetyRefusals?: SafetyRefusalRates;
   isDefault15: boolean;
 }
@@ -433,11 +418,6 @@ export const ALL_CODING_AGENT_MODELS: CodingAgentModelItem[] = [
     deepSweRate: 74.2,
     terminalBenchRate: 81.5,
     sweAtlasRate: 79.6,
-    inputTokens: 1.3,
-    cachedInputTokens: 26,
-    outputTokens: 0.4,
-    tokenPercentiles: { p5: 4, p25: 13.5, p50: 23.8, p75: 38.5, p95: 60 },
-    benchmarkTokens: { deepSwe: 32.1, terminalBench: 21.9, sweAtlas: 35 },
     safetyRefusals: {
       index: { blocked: 0, fallbackOpus48: 4.5, fallbackOpus5: 0 },
       deepSwe: { blocked: 0, fallbackOpus48: 0, fallbackOpus5: 0 },
@@ -471,11 +451,6 @@ export const ALL_CODING_AGENT_MODELS: CodingAgentModelItem[] = [
     deepSweRate: 73.8,
     terminalBenchRate: 80.9,
     sweAtlasRate: 78.4,
-    inputTokens: 0.9,
-    cachedInputTokens: 11.4,
-    outputTokens: 0.5,
-    tokenPercentiles: { p5: 3, p25: 7, p50: 8.6, p75: 10.5, p95: 28 },
-    benchmarkTokens: { deepSwe: 11.9, terminalBench: 10.9, sweAtlas: 17.5 },
     safetyRefusals: ZERO_SAFETY_REFUSALS,
     isDefault15: true,
   },
@@ -498,11 +473,6 @@ export const ALL_CODING_AGENT_MODELS: CodingAgentModelItem[] = [
     deepSweRate: 73.5,
     terminalBenchRate: 80.2,
     sweAtlasRate: 78.1,
-    inputTokens: 0.2,
-    cachedInputTokens: 14.6,
-    outputTokens: 0.2,
-    tokenPercentiles: { p5: 4, p25: 8.5, p50: 11.3, p75: 17.5, p95: 39.5 },
-    benchmarkTokens: { deepSwe: 20, terminalBench: 21.2, sweAtlas: 6.7 },
     safetyRefusals: ZERO_SAFETY_REFUSALS,
     isDefault15: true,
   },
@@ -525,11 +495,6 @@ export const ALL_CODING_AGENT_MODELS: CodingAgentModelItem[] = [
     deepSweRate: 72.1,
     terminalBenchRate: 78.8,
     sweAtlasRate: 76.5,
-    inputTokens: 0.6,
-    cachedInputTokens: 14.6,
-    outputTokens: 0.4,
-    tokenPercentiles: { p5: 4, p25: 9, p50: 13, p75: 19, p95: 34 },
-    benchmarkTokens: { deepSwe: 15.8, terminalBench: 15.2, sweAtlas: 19 },
     safetyRefusals: {
       index: { blocked: 0, fallbackOpus48: 7.89, fallbackOpus5: 1.01 },
       deepSwe: { blocked: 0, fallbackOpus48: 0.59, fallbackOpus5: 0 },
@@ -557,11 +522,6 @@ export const ALL_CODING_AGENT_MODELS: CodingAgentModelItem[] = [
     deepSweRate: 74.8,
     terminalBenchRate: 81.2,
     sweAtlasRate: 78.6,
-    inputTokens: 1.6,
-    cachedInputTokens: 15.4,
-    outputTokens: 0.35,
-    tokenPercentiles: { p5: 5, p25: 8.9, p50: 12.1, p75: 16.4, p95: 44 },
-    benchmarkTokens: { deepSwe: 22.4, terminalBench: 19.8, sweAtlas: 11.2 },
     safetyRefusals: ZERO_SAFETY_REFUSALS,
     isDefault15: true,
   },
@@ -584,11 +544,6 @@ export const ALL_CODING_AGENT_MODELS: CodingAgentModelItem[] = [
     deepSweRate: 70.4,
     terminalBenchRate: 76.2,
     sweAtlasRate: 74.0,
-    inputTokens: 1.8,
-    cachedInputTokens: 11.8,
-    outputTokens: 0.1,
-    tokenPercentiles: { p5: 4, p25: 7.6, p50: 9.6, p75: 12.2, p95: 39 },
-    benchmarkTokens: { deepSwe: 18, terminalBench: 16.8, sweAtlas: 9.5 },
     safetyRefusals: ZERO_SAFETY_REFUSALS,
     isDefault15: true,
   },
@@ -611,11 +566,6 @@ export const ALL_CODING_AGENT_MODELS: CodingAgentModelItem[] = [
     deepSweRate: 69.8,
     terminalBenchRate: 75.1,
     sweAtlasRate: 73.2,
-    inputTokens: 0.5,
-    cachedInputTokens: 14.1,
-    outputTokens: 0.4,
-    tokenPercentiles: { p5: 4.2, p25: 7.8, p50: 10.6, p75: 16.5, p95: 38 },
-    benchmarkTokens: { deepSwe: 20.9, terminalBench: 22.5, sweAtlas: 6 },
     safetyRefusals: ZERO_SAFETY_REFUSALS,
     isDefault15: true,
   },
@@ -638,11 +588,6 @@ export const ALL_CODING_AGENT_MODELS: CodingAgentModelItem[] = [
     deepSweRate: 88.5,
     terminalBenchRate: 86.2,
     sweAtlasRate: 91.0,
-    inputTokens: 0.28,
-    cachedInputTokens: 6.8,
-    outputTokens: 0.22,
-    tokenPercentiles: { p5: 2.0, p25: 3.2, p50: 4.1, p75: 5.1, p95: 14.5 },
-    benchmarkTokens: { deepSwe: 5.8, terminalBench: 7.2, sweAtlas: 3.2 },
     safetyRefusals: {
       index: { blocked: 0, fallbackOpus48: 4.2, fallbackOpus5: 0.8 },
       deepSwe: { blocked: 0, fallbackOpus48: 0, fallbackOpus5: 0 },
@@ -670,11 +615,6 @@ export const ALL_CODING_AGENT_MODELS: CodingAgentModelItem[] = [
     deepSweRate: 84.1,
     terminalBenchRate: 82.5,
     sweAtlasRate: 87.0,
-    inputTokens: 0.28,
-    cachedInputTokens: 6.8,
-    outputTokens: 0.22,
-    tokenPercentiles: { p5: 2.0, p25: 3.2, p50: 4.1, p75: 5.1, p95: 14.5 },
-    benchmarkTokens: { deepSwe: 5.8, terminalBench: 7.2, sweAtlas: 3.2 },
     safetyRefusals: {
       index: { blocked: 0, fallbackOpus48: 3.8, fallbackOpus5: 0.5 },
       deepSwe: { blocked: 0, fallbackOpus48: 0, fallbackOpus5: 0 },
@@ -702,11 +642,6 @@ export const ALL_CODING_AGENT_MODELS: CodingAgentModelItem[] = [
     deepSweRate: 68.9,
     terminalBenchRate: 74.5,
     sweAtlasRate: 72.0,
-    inputTokens: 0.3,
-    cachedInputTokens: 5.2,
-    outputTokens: 0.2,
-    tokenPercentiles: { p5: 2.2, p25: 3.6, p50: 4.4, p75: 5.5, p95: 16 },
-    benchmarkTokens: { deepSwe: 6.6, terminalBench: 8, sweAtlas: 3.7 },
     safetyRefusals: {
       index: { blocked: 0, fallbackOpus48: 7.65, fallbackOpus5: 1.19 },
       deepSwe: { blocked: 0, fallbackOpus48: 0, fallbackOpus5: 0 },
@@ -734,11 +669,6 @@ export const ALL_CODING_AGENT_MODELS: CodingAgentModelItem[] = [
     deepSweRate: 78.4,
     terminalBenchRate: 83.2,
     sweAtlasRate: 80.5,
-    inputTokens: 0.15,
-    cachedInputTokens: 4.2,
-    outputTokens: 0.12,
-    tokenPercentiles: { p5: 3.5, p25: 11.2, p50: 19.5, p75: 32.0, p95: 54.0 },
-    benchmarkTokens: { deepSwe: 28.5, terminalBench: 24.2, sweAtlas: 32.0 },
     safetyRefusals: {
       index: { blocked: 0.8, fallbackOpus48: 0, fallbackOpus5: 0 },
       deepSwe: { blocked: 0, fallbackOpus48: 0, fallbackOpus5: 0 },
@@ -766,9 +696,6 @@ export const ALL_CODING_AGENT_MODELS: CodingAgentModelItem[] = [
     deepSweRate: 68.2,
     terminalBenchRate: 73.9,
     sweAtlasRate: 71.8,
-    inputTokens: 0.1,
-    cachedInputTokens: 3.1,
-    outputTokens: 0.1,
     safetyRefusals: {
       index: { blocked: 1.16, fallbackOpus48: 0, fallbackOpus5: 0 },
       deepSwe: { blocked: 0, fallbackOpus48: 0, fallbackOpus5: 0 },
@@ -796,9 +723,6 @@ export const ALL_CODING_AGENT_MODELS: CodingAgentModelItem[] = [
     deepSweRate: 64.8,
     terminalBenchRate: 67.2,
     sweAtlasRate: 66.4,
-    inputTokens: 0.25,
-    cachedInputTokens: 12,
-    outputTokens: 0.18,
     safetyRefusals: ZERO_SAFETY_REFUSALS,
     isDefault15: true,
   },
@@ -821,9 +745,6 @@ export const ALL_CODING_AGENT_MODELS: CodingAgentModelItem[] = [
     deepSweRate: 66.5,
     terminalBenchRate: 72.0,
     sweAtlasRate: 69.4,
-    inputTokens: 0.2,
-    cachedInputTokens: 3.7,
-    outputTokens: 0.1,
     safetyRefusals: {
       index: { blocked: 1.34, fallbackOpus48: 0, fallbackOpus5: 0 },
       deepSwe: { blocked: 0, fallbackOpus48: 0, fallbackOpus5: 0 },
@@ -851,9 +772,6 @@ export const ALL_CODING_AGENT_MODELS: CodingAgentModelItem[] = [
     deepSweRate: 64.8,
     terminalBenchRate: 70.2,
     sweAtlasRate: 67.5,
-    inputTokens: 0.4,
-    cachedInputTokens: 13.6,
-    outputTokens: 0.3,
     safetyRefusals: ZERO_SAFETY_REFUSALS,
     isDefault15: true,
   },
@@ -876,9 +794,6 @@ export const ALL_CODING_AGENT_MODELS: CodingAgentModelItem[] = [
     deepSweRate: 60.5,
     terminalBenchRate: 65.4,
     sweAtlasRate: 62.8,
-    inputTokens: 0.2,
-    cachedInputTokens: 14,
-    outputTokens: 0.1,
     safetyRefusals: ZERO_SAFETY_REFUSALS,
     isDefault15: true,
   },
@@ -901,9 +816,6 @@ export const ALL_CODING_AGENT_MODELS: CodingAgentModelItem[] = [
     deepSweRate: 58.2,
     terminalBenchRate: 63.1,
     sweAtlasRate: 60.5,
-    inputTokens: 0.3,
-    cachedInputTokens: 8,
-    outputTokens: 0.2,
     safetyRefusals: ZERO_SAFETY_REFUSALS,
     isDefault15: false,
   },
@@ -926,9 +838,6 @@ export const ALL_CODING_AGENT_MODELS: CodingAgentModelItem[] = [
     deepSweRate: 47.6,
     terminalBenchRate: 52.0,
     sweAtlasRate: 49.8,
-    inputTokens: 0.4,
-    cachedInputTokens: 15.8,
-    outputTokens: 0.1,
     safetyRefusals: ZERO_SAFETY_REFUSALS,
     isDefault15: true,
   },
@@ -951,9 +860,6 @@ export const ALL_CODING_AGENT_MODELS: CodingAgentModelItem[] = [
     deepSweRate: 42.1,
     terminalBenchRate: 46.8,
     sweAtlasRate: 44.2,
-    inputTokens: 1.3,
-    cachedInputTokens: 11.4,
-    outputTokens: 1.1,
     safetyRefusals: {
       index: { blocked: 0.51, fallbackOpus48: 0, fallbackOpus5: 0 },
       deepSwe: { blocked: 0, fallbackOpus48: 0, fallbackOpus5: 0 },
@@ -981,9 +887,6 @@ export const ALL_CODING_AGENT_MODELS: CodingAgentModelItem[] = [
     deepSweRate: 33.5,
     terminalBenchRate: 38.0,
     sweAtlasRate: 35.1,
-    inputTokens: 5,
-    cachedInputTokens: 0,
-    outputTokens: 0.1,
     safetyRefusals: ZERO_SAFETY_REFUSALS,
     isDefault15: true,
   },

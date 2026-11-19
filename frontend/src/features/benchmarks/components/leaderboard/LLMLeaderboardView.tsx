@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import {
   Search,
   X,
@@ -10,9 +10,11 @@ import {
   Minus,
   Check,
   Copy,
+  ChevronRight,
 } from "lucide-react";
 import { AIModelBenchmark, ReasoningType } from "../types";
 import { CreatorLogo } from "../ui/CreatorLogo";
+import { getNextFilterOptionIndex } from "./filterSelectKeyboard.js";
 
 export interface LLMLeaderboardViewProps {
   models: AIModelBenchmark[];
@@ -206,25 +208,84 @@ function FilterSelect<T extends string>({
   ariaLabel,
 }: FilterSelectProps<T>) {
   const [isOpen, setIsOpen] = useState(false);
+  const selectedIndex = Math.max(
+    0,
+    options.findIndex((option) => option.value === value)
+  );
+  const [activeIndex, setActiveIndex] = useState(selectedIndex);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const selected = options.find((o) => o.value === value) ?? options[0];
 
   useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setIsOpen(false);
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [isOpen]);
+    if (isOpen) optionRefs.current[activeIndex]?.focus();
+  }, [activeIndex, isOpen]);
+
+  const openAt = (index = selectedIndex) => {
+    setActiveIndex(index);
+    setIsOpen(true);
+  };
+
+  const closeAndRestoreFocus = () => {
+    setIsOpen(false);
+    triggerRef.current?.focus();
+  };
+
+  const handleTriggerKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (
+      event.key !== "ArrowDown" &&
+      event.key !== "ArrowUp" &&
+      event.key !== "Home" &&
+      event.key !== "End"
+    ) {
+      return;
+    }
+    event.preventDefault();
+    const index =
+      event.key === "Home" ? 0 : event.key === "End" ? options.length - 1 : selectedIndex;
+    openAt(index);
+  };
+
+  const handleOptionKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeAndRestoreFocus();
+      return;
+    }
+    if (
+      event.key !== "ArrowDown" &&
+      event.key !== "ArrowUp" &&
+      event.key !== "Home" &&
+      event.key !== "End"
+    ) {
+      return;
+    }
+    event.preventDefault();
+    const nextIndex = getNextFilterOptionIndex(index, event.key, options.length);
+    setActiveIndex(nextIndex);
+    optionRefs.current[nextIndex]?.focus();
+  };
+
+  const selectOption = (optionValue: T) => {
+    onChange(optionValue);
+    closeAndRestoreFocus();
+  };
 
   return (
-    <div className="relative">
+    <div
+      className="relative"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsOpen(false);
+      }}
+    >
       <button
+        ref={triggerRef}
         type="button"
         aria-label={ariaLabel}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
-        onClick={() => setIsOpen((v) => !v)}
+        onClick={() => (isOpen ? setIsOpen(false) : openAt())}
+        onKeyDown={handleTriggerKeyDown}
         className="relative h-10 min-h-[40px] pl-3.5 pr-8 text-xs font-semibold rounded-full bg-neutral-100 text-neutral-700 hover:bg-neutral-200/70 outline-none cursor-pointer whitespace-nowrap transition-colors flex items-center focus-visible:ring-2 focus-visible:ring-[#0047FF]/25"
       >
         {selected.label}
@@ -244,20 +305,24 @@ function FilterSelect<T extends string>({
             aria-label={ariaLabel}
             className="absolute left-0 top-full mt-1.5 z-50 min-w-full bg-white border border-neutral-200 rounded-2xl shadow-[0_12px_32px_-8px_rgba(0,0,0,0.12)] py-1 overflow-hidden"
           >
-            {options.map((o) => (
+            {options.map((o, index) => (
               <button
+                ref={(element) => {
+                  optionRefs.current[index] = element;
+                }}
                 key={o.value}
                 type="button"
                 role="option"
                 aria-selected={o.value === value}
-                onClick={() => {
-                  onChange(o.value);
-                  setIsOpen(false);
-                }}
-                className={`w-full min-h-[38px] flex items-center justify-between gap-4 px-3.5 py-2 text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                tabIndex={activeIndex === index ? 0 : -1}
+                onClick={() => selectOption(o.value)}
+                onKeyDown={(event) => handleOptionKeyDown(event, index)}
+                className={`w-full min-h-[38px] flex items-center justify-between gap-4 px-3.5 py-2 text-xs font-medium whitespace-nowrap cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0047FF]/35 ${
                   o.value === value
                     ? "bg-neutral-100 text-neutral-950 font-semibold"
-                    : "text-neutral-600 hover:bg-neutral-50"
+                    : activeIndex === index
+                      ? "bg-neutral-50 text-neutral-900"
+                      : "text-neutral-600 hover:bg-neutral-50"
                 }`}
               >
                 <span>{o.label}</span>
@@ -305,6 +370,8 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
   const [sortField, setSortField] = useState<LLMSortField>(initialUrlState.sort);
   const [sortDirection, setSortDirection] = useState<SortDirection>(initialUrlState.direction);
   const [shareCopied, setShareCopied] = useState(false);
+  const tableScrollRef = useRef<HTMLDivElement>(null);
+  const [canScrollTableRight, setCanScrollTableRight] = useState(false);
 
   // Interactive FAQ & Definitions Accordion states
   const [openDefinitions, setOpenDefinitions] = useState<Record<string, boolean>>({
@@ -516,6 +583,28 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
     return list;
   }, [filteredModels, sortField, sortDirection, activeLeaderboardMode]);
 
+  useEffect(() => {
+    const element = tableScrollRef.current;
+    if (!element) return;
+
+    const updateScrollCue = () => {
+      setCanScrollTableRight(element.scrollLeft + element.clientWidth < element.scrollWidth - 4);
+    };
+
+    updateScrollCue();
+    window.addEventListener("resize", updateScrollCue);
+    const resizeObserver =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateScrollCue);
+    resizeObserver?.observe(element);
+    const table = element.querySelector("table");
+    if (table) resizeObserver?.observe(table);
+
+    return () => {
+      window.removeEventListener("resize", updateScrollCue);
+      resizeObserver?.disconnect();
+    };
+  }, [sortedModels.length]);
+
   return (
     <div className="w-full min-h-screen bg-white text-neutral-900 font-sans flex flex-col selection:bg-[#0047FF]/15">
       {/* ========================================================
@@ -557,14 +646,18 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Filter e.g. GPT, Meta"
-                className="w-full h-10 min-h-[40px] pl-10 pr-9 text-xs rounded-full bg-neutral-100 focus:bg-white focus:ring-2 focus:ring-[#0047FF]/15 text-neutral-900 placeholder:text-neutral-400 outline-none font-sans transition-all"
+                className="w-full h-10 min-h-[40px] pl-10 pr-12 text-xs rounded-full bg-neutral-100 focus:bg-white focus:ring-2 focus:ring-[#0047FF]/15 text-neutral-900 placeholder:text-neutral-400 outline-none font-sans transition-all"
               />
               {searchQuery && (
                 <button
                   type="button"
-                  onClick={() => setSearchQuery("")}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 p-0.5 cursor-pointer"
-                  title="Clear filter"
+                  onClick={() => {
+                    setSearchQuery("");
+                    searchInputRef?.current?.focus();
+                  }}
+                  aria-label="Clear model search"
+                  className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-neutral-400 hover:text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047FF]/35 cursor-pointer"
+                  title="Clear model search"
                 >
                   <X size={14} strokeWidth={1.75} />
                 </button>
@@ -724,8 +817,18 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
       {/* ========================================================
           4. LEADERBOARD DATA TABLE
           ======================================================== */}
-      <section className="w-full px-4 sm:px-6 lg:px-8 pb-12">
-        <div className="w-full overflow-x-auto no-scrollbar rounded-2xl bg-white">
+      <section className="relative w-full px-4 sm:px-6 lg:px-8 pb-12">
+        <div
+          ref={tableScrollRef}
+          role="region"
+          aria-label="LLM leaderboard table. Scroll horizontally to view all columns."
+          tabIndex={0}
+          onScroll={(event) => {
+            const { scrollLeft, clientWidth, scrollWidth } = event.currentTarget;
+            setCanScrollTableRight(scrollLeft + clientWidth < scrollWidth - 4);
+          }}
+          className="w-full overflow-x-auto no-scrollbar rounded-2xl bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0047FF]/35"
+        >
           <table className="w-full border-collapse text-left text-sm tabular-nums">
             {/* Table Header */}
             <thead>
@@ -733,7 +836,7 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
                 {/* 1. Model Name */}
                 <th
                   scope="col"
-                  className="py-4 pl-5 pr-4 min-w-[300px] font-semibold text-neutral-800"
+                  className="sticky left-0 z-20 min-w-[300px] border-r border-neutral-100 bg-neutral-50 py-4 pl-5 pr-4 font-semibold text-neutral-800"
                 >
                   <button
                     type="button"
@@ -959,7 +1062,9 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
                     className={`group cursor-pointer border-b border-neutral-100 last:border-b-0 transition-colors ${isSelected ? "bg-[#0047FF]/5" : "hover:bg-neutral-50/80"}`}
                   >
                     {/* 1. Model Name with Left Colored Indicator Bar */}
-                    <td className="py-4 pl-5 pr-3 font-medium text-neutral-900">
+                    <td
+                      className={`sticky left-0 z-10 border-r border-neutral-100 py-4 pl-5 pr-3 font-medium text-neutral-900 ${isSelected ? "bg-[#0047FF]/5" : "bg-white group-hover:bg-neutral-50/80"}`}
+                    >
                       <div className="flex items-center gap-3">
                         {/* Colored accent indicator matching creator */}
                         <span
@@ -1059,6 +1164,14 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
             </tbody>
           </table>
         </div>
+        {canScrollTableRight && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute right-4 top-0 bottom-12 z-10 flex w-9 items-start justify-end rounded-r-2xl bg-gradient-to-l from-white via-white/80 to-transparent pr-1.5 pt-3 text-neutral-400 sm:right-6 lg:right-8"
+          >
+            <ChevronRight size={16} strokeWidth={1.75} />
+          </div>
+        )}
       </section>
 
       {/* ========================================================

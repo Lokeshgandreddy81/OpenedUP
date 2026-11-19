@@ -134,14 +134,15 @@ export const ModelsFilterControl = <M extends FilterableModel>({
           <button
             type="button"
             onClick={() => setIsOpen((prev) => !prev)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer border-0 shadow-2xs ${
+            aria-label="Filter coding-agent configurations"
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer border-0 shadow-2xs ${
               isOpen
                 ? "bg-neutral-300 text-neutral-900"
                 : "text-neutral-700 bg-[#F1F3F5] hover:bg-neutral-200/70"
             }`}
           >
             <span>
-              {selectedIds.length} of {models.length} selected
+              {selectedIds.length} of {models.length} coding-agent configurations
             </span>
             <ChevronsUpDown size={12} className="text-neutral-400" />
           </button>
@@ -152,10 +153,10 @@ export const ModelsFilterControl = <M extends FilterableModel>({
               <div className="flex items-center justify-between text-xs px-1 text-neutral-500 pb-1.5 border-b border-neutral-100">
                 <div className="flex flex-col">
                   <span className="font-semibold text-neutral-800 text-[11.5px]">
-                    Filter Models ({selectedIds.length} selected)
+                    Filter coding-agent configurations ({selectedIds.length} selected)
                   </span>
-                  <span className="text-[10px] text-neutral-400">
-                    {shownCount} have data for this chart
+                  <span className="text-[10px] text-neutral-400 tabular-nums">
+                    {shownCount} measured configurations shown
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -229,8 +230,9 @@ export const ModelsFilterControl = <M extends FilterableModel>({
         <button
           type="button"
           onClick={() => setIsOpen((prev) => !prev)}
-          title="Filter models"
-          className={`p-1.5 rounded-lg transition-colors cursor-pointer border-0 shadow-2xs ${
+          title="Filter coding-agent configurations"
+          aria-label="Toggle coding-agent configuration filters"
+          className={`p-1.5 rounded-full transition-colors cursor-pointer border-0 shadow-2xs ${
             isOpen
               ? "bg-neutral-300 text-neutral-900"
               : "text-neutral-600 bg-[#F1F3F5] hover:bg-neutral-200/70"

@@ -12,6 +12,11 @@ import {
   ZERO_SAFETY_REFUSALS,
 } from "./components/data/codingAgentBenchmarks.js";
 import { ARTIFICIAL_ANALYSIS_CODING_AGENT_LEADERBOARD } from "./components/data/aaCodingAgentLeaderboard.js";
+import {
+  CODING_AGENT_TOKEN_USAGE_MODELS,
+  DEFAULT_CODING_AGENT_TOKEN_USAGE_MODEL_IDS,
+  filterCodingAgentTokenUsageModels,
+} from "./components/data/codingAgentTokenUsage.js";
 import { BENCHMARK_MODELS, CREATOR_METADATA } from "./components/data/benchmarkModels.js";
 import {
   AA_3D_V1_RESULTS,
@@ -59,7 +64,7 @@ test("CAPABILITY_INDEXES: structural integrity and descending metric ordering", 
   }
 });
 
-test("ALL_CODING_AGENT_MODELS: data validation, unique IDs, and percentile ordering", () => {
+test("ALL_CODING_AGENT_MODELS: data validation and unique IDs", () => {
   assert.ok(Array.isArray(ALL_CODING_AGENT_MODELS));
   assert.ok(ALL_CODING_AGENT_MODELS.length >= 10, "Expected at least 10 coding agent models");
 
@@ -75,15 +80,6 @@ test("ALL_CODING_AGENT_MODELS: data validation, unique IDs, and percentile order
     assert.ok(model.indexScore >= 0 && model.indexScore <= 100, "Index score must be 0-100");
     assert.ok(model.turnsPerTask > 0, "Turns per task must be positive");
     assert.ok(model.modelColor.startsWith("#"), "Model color must be valid hex");
-
-    // Token percentiles validation if provided
-    if (model.tokenPercentiles) {
-      const { p5, p25, p50, p75, p95 } = model.tokenPercentiles;
-      assert.ok(p5 <= p25, `Model ${model.id}: p5 (${p5}) must be <= p25 (${p25})`);
-      assert.ok(p25 <= p50, `Model ${model.id}: p25 (${p25}) must be <= p50 (${p50})`);
-      assert.ok(p50 <= p75, `Model ${model.id}: p50 (${p50}) must be <= p75 (${p75})`);
-      assert.ok(p75 <= p95, `Model ${model.id}: p75 (${p75}) must be <= p95 (${p95})`);
-    }
   }
 
   // DEFAULT_CODING_AGENT_MODEL_IDS validation
@@ -154,6 +150,7 @@ test("AA Coding Agent Index v2.1: 39 unique complete rows and equal-weight index
     })) {
       assert.ok(Number.isFinite(value), `Row ${row.id} has non-finite ${field}`);
     }
+    assert.ok(row.totalTokens > 0, `Row ${row.id} must have positive total-token usage`);
 
     const componentMean = (row.frontierCode + row.terminalBench + row.sweAtlas) / 3;
     assert.ok(
@@ -161,6 +158,54 @@ test("AA Coding Agent Index v2.1: 39 unique complete rows and equal-weight index
       `Row ${row.id}: index ${row.index} does not equal the equal-weight mean ${componentMean}`
     );
   }
+});
+
+test("coding-agent token usage maps the published source rows and filters by catalog models", () => {
+  assert.equal(CODING_AGENT_TOKEN_USAGE_MODELS.length, 39);
+  assert.equal(DEFAULT_CODING_AGENT_TOKEN_USAGE_MODEL_IDS.length, 18);
+  assert.deepEqual(
+    CODING_AGENT_TOKEN_USAGE_MODELS.map((model) => model.id),
+    ARTIFICIAL_ANALYSIS_CODING_AGENT_LEADERBOARD.map((row) => row.id)
+  );
+  for (const model of CODING_AGENT_TOKEN_USAGE_MODELS) {
+    assert.ok(model.totalTokens > 0);
+    assert.ok(
+      model.catalogModelIds.every((id) => BENCHMARK_MODELS.some((catalog) => catalog.id === id))
+    );
+  }
+
+  const devin = CODING_AGENT_TOKEN_USAGE_MODELS.find(
+    (model) => model.agentName === "Devin Fusion CLI"
+  );
+  assert.ok(devin, "Devin Fusion CLI leaderboard configuration must exist");
+  assert.deepEqual(
+    [...devin.catalogModelIds].sort(),
+    ["claude-opus-5-5-max-with-fallback", "gpt-6-luna-high"].sort()
+  );
+
+  const mistral = CODING_AGENT_TOKEN_USAGE_MODELS.find((model) =>
+    model.name.startsWith("Mistral Large 4")
+  );
+  assert.ok(mistral, "Mistral Large 4 leaderboard configuration must exist");
+  assert.ok(mistral.catalogModelIds.includes("mistral-large-4-preview"));
+
+  const ordered = [...CODING_AGENT_TOKEN_USAGE_MODELS].sort(
+    (a, b) => b.totalTokens - a.totalTokens
+  );
+  assert.deepEqual(
+    DEFAULT_CODING_AGENT_TOKEN_USAGE_MODEL_IDS,
+    ordered.slice(0, 18).map((model) => model.id)
+  );
+
+  const allCatalogIds = BENCHMARK_MODELS.map((model) => model.id);
+  const selected = filterCodingAgentTokenUsageModels(
+    CODING_AGENT_TOKEN_USAGE_MODELS,
+    CODING_AGENT_TOKEN_USAGE_MODELS.map((model) => model.id),
+    ["mistral-large-4-preview"],
+    allCatalogIds
+  );
+  assert.ok(selected.length > 0);
+  assert.ok(selected.every((model) => model.catalogModelIds.includes("mistral-large-4-preview")));
 });
 
 test("BENCHMARK_MODELS & CREATOR_METADATA: calibration, pricing, and metadata consistency", () => {

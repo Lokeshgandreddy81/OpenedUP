@@ -13,6 +13,9 @@ function makeRequest(overrides: Partial<ChatRequest> = {}): ChatRequest {
   };
 }
 
+const PROSE_AND_VISUAL_POLICY =
+  "Use prose when it is clearest; add a visual when it makes relationships, steps, comparisons, or evidence easier to understand.";
+
 test("Sara System Prompt Overhaul: Word count reduction and size constraint", () => {
   const result = runAgenticWorkspaceTools(
     makeRequest({
@@ -176,11 +179,7 @@ test("Sara System Prompt Overhaul: Contradiction fixes & behavioral consistency"
   );
 
   // UI protocol: prose first, visual only when clearly better
-  assert.ok(
-    prompt.includes(
-      "Prose first; emit a visual only when the answer is clearly better with it"
-    )
-  );
+  assert.ok(prompt.includes(PROSE_AND_VISUAL_POLICY));
 });
 
 test("Sara System Prompt Overhaul: Category-based confidentiality without internal package leakage", () => {
@@ -322,8 +321,12 @@ test("Sara Voice Latency Tier: Lightweight spoken-prose architecture (<400 words
   // Structural checks
   assert.ok(voicePrompt.includes('tier="voice"'), "Must declare tier=voice");
   assert.ok(voicePrompt.includes("<voice_communication_style>"), "Must include voice communication style");
-  assert.ok(voicePrompt.includes("SPOKEN PROSE ONLY"), "Must mandate spoken prose");
-  assert.ok(voicePrompt.includes("NO VISUAL DELIMITERS"), "Must forbid visual delimiters");
+  assert.ok(voicePrompt.includes("SPOKEN PROSE BY DEFAULT"), "Must mandate spoken prose by default");
+  assert.ok(
+    voicePrompt.includes("If the learner explicitly asks for a visual deliverable"),
+    "Must allow a clearly requested visual deliverable"
+  );
+  assert.ok(voicePrompt.includes("NO INTERNAL DELIMITERS"), "Must forbid internal delimiters");
   assert.ok(voicePrompt.includes("CRISIS PROTOCOL:"), "Must retain crisis protocol");
 
   // Must NOT include complex visual code block schemas
@@ -459,7 +462,11 @@ test("Scenario 07: Conceptual confusion - Python bytecode execution & ceval.c pi
   ).enrichedSystemInstruction;
 
   assert.ok(prompt.includes("EXECUTION ARCHITECTURE PIPELINES"));
-  assert.ok(prompt.includes("CPython bytecode interpretation via ceval.c vs JIT"));
+  assert.ok(
+    prompt.includes(
+      "Connect abstractions to physical mechanisms (CPU execution, memory hierarchy, processes, concurrency, networking, runtimes)"
+    )
+  );
   assert.ok(prompt.includes("sara-ui:pipeline"));
 });
 
@@ -528,7 +535,7 @@ test("Scenario 13: Diagram request - JWT authentication request flow", () => {
 
   assert.ok(prompt.includes("MERMAID DIAGRAMS"));
   assert.ok(prompt.includes("flowchart LR"));
-  assert.ok(prompt.includes("Prose first; emit a visual only when the answer is clearly better with it."));
+  assert.ok(prompt.includes(PROSE_AND_VISUAL_POLICY));
 });
 
 test("Scenario 14: Diagram request - Operating system 5-state process lifecycle", () => {

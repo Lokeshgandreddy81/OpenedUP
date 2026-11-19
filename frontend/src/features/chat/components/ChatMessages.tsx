@@ -17,6 +17,7 @@ import {
 import type { ChatMessage } from "./chatTypes";
 import type { LiveChatProgress } from "./thinkingProgress";
 import { AssistantResponse } from "./AssistantResponse";
+import { isNearLatest, preserveScrollAnchor, type ScrollAnchor } from "./chatScrollBehavior";
 import { ImageLightboxModal } from "./ImageLightboxModal";
 import { TosaraThinkingAnimation } from "./TosaraThinkingAnimation";
 import { ThinkingProgressIndicator } from "./ThinkingProgressIndicator";
@@ -43,6 +44,83 @@ type MessageUploadProgress = {
   total: number;
   completed: number;
 };
+
+const MIN_SCROLL_ANCHOR_VISIBLE_PX = 16;
+
+function captureVisibleScrollAnchor(
+  scrollContainer: HTMLElement,
+  contentColumn: HTMLElement
+): ScrollAnchor | null {
+  const viewport = scrollContainer.getBoundingClientRect();
+  const candidates = [
+    ...contentColumn.querySelectorAll<HTMLElement>(".assistant-response-content > *"),
+  ];
+
+  const createAnchor = (element: HTMLElement): ScrollAnchor => {
+    const normalizedText = element.textContent?.replace(/\s+/g, " ").trim() ?? "";
+    const responseRoot = element.closest<HTMLElement>(".assistant-response-content");
+    const messageRoot = element.closest<HTMLElement>("[data-message-id]");
+    const messageId = messageRoot?.getAttribute("data-message-id");
+    const anchorCandidates = responseRoot
+      ? ([...responseRoot.children] as HTMLElement[])
+      : candidates;
+    const sameContentBlocks = anchorCandidates.filter(
+      (candidate) =>
+        candidate.tagName === element.tagName &&
+        (candidate.textContent?.replace(/\s+/g, " ").trim() ?? "") === normalizedText
+    );
+    const occurrence = sameContentBlocks.indexOf(element);
+    const blockIndex = anchorCandidates.indexOf(element);
+
+    return {
+      element,
+      viewportOffset: element.getBoundingClientRect().top - viewport.top,
+      resolveElement: () => {
+        const currentMessage = messageId
+          ? [...contentColumn.querySelectorAll<HTMLElement>("[data-message-id]")].find(
+              (candidate) => candidate.getAttribute("data-message-id") === messageId
+            )
+          : messageRoot?.isConnected
+            ? messageRoot
+            : null;
+        const currentResponse = responseRoot?.isConnected
+          ? responseRoot
+          : currentMessage?.querySelector<HTMLElement>(".assistant-response-content");
+        const currentCandidates = currentResponse
+          ? ([...currentResponse.children] as HTMLElement[])
+          : [];
+        const currentBlocks = currentCandidates.filter(
+          (candidate) =>
+            candidate.tagName === element.tagName &&
+            (candidate.textContent?.replace(/\s+/g, " ").trim() ?? "") === normalizedText
+        );
+        if (occurrence >= 0 && currentBlocks[occurrence]) return currentBlocks[occurrence];
+        if (blockIndex >= 0 && currentCandidates[blockIndex]) return currentCandidates[blockIndex];
+        return currentMessage ?? null;
+      },
+    };
+  };
+
+  for (const element of candidates) {
+    const bounds = element.getBoundingClientRect();
+    const visibleHeight =
+      Math.min(bounds.bottom, viewport.bottom) - Math.max(bounds.top, viewport.top);
+    if (visibleHeight >= MIN_SCROLL_ANCHOR_VISIBLE_PX) {
+      return createAnchor(element);
+    }
+  }
+
+  for (const element of contentColumn.querySelectorAll<HTMLElement>("[data-message-id]")) {
+    const bounds = element.getBoundingClientRect();
+    const visibleHeight =
+      Math.min(bounds.bottom, viewport.bottom) - Math.max(bounds.top, viewport.top);
+    if (visibleHeight >= MIN_SCROLL_ANCHOR_VISIBLE_PX) {
+      return createAnchor(element);
+    }
+  }
+
+  return null;
+}
 
 interface ChatMessagesProps {
   messages: ChatMessage[];
@@ -99,6 +177,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
   const scrollContainerRef = React.useRef<HTMLDivElement>(null);
   const contentColumnRef = React.useRef<HTMLDivElement>(null);
   const shouldFollowLatestRef = React.useRef(true);
+  const manualScrollAnchorRef = React.useRef<ScrollAnchor | null>(null);
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
   const [savingArtifactId, setSavingArtifactId] = useState<string | null>(null);
   const [savedArtifactIds, setSavedArtifactIds] = useState<Set<string>>(() => new Set());
@@ -126,6 +205,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
     if (latestUserMessageId !== lastObservedUserMessageIdRef.current) {
       lastObservedUserMessageIdRef.current = latestUserMessageId;
       shouldFollowLatestRef.current = true;
+      manualScrollAnchorRef.current = null;
     }
     if (shouldFollowLatestRef.current) {
       if (isThinking || latestMessage?.isStreaming) {
@@ -153,9 +233,18 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
     if (!contentColumn || !scrollContainer || typeof ResizeObserver === "undefined") return;
 
     const resizeObserver = new ResizeObserver(() => {
-      if (!shouldFollowLatestRef.current) return;
-      scrollContainer.scrollTop = scrollContainer.scrollHeight;
-      setShowJumpToLatest(false);
+      if (shouldFollowLatestRef.current) {
+        scrollContainer.scrollTop = scrollContainer.scrollHeight;
+        setShowJumpToLatest(false);
+        return;
+      }
+
+      const anchor = manualScrollAnchorRef.current;
+      if (!anchor) return;
+      const adjustment = preserveScrollAnchor(scrollContainer, anchor);
+      if (adjustment !== 0) {
+        manualScrollAnchorRef.current = anchor;
+      }
     });
     resizeObserver.observe(contentColumn);
     return () => resizeObserver.disconnect();
@@ -163,11 +252,14 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
 
   const handleMessagesScroll = () => {
     const scrollContainer = scrollContainerRef.current;
-    if (!scrollContainer) return;
-    const isNearLatest =
-      scrollContainer.scrollHeight - scrollContainer.scrollTop - scrollContainer.clientHeight < 112;
-    shouldFollowLatestRef.current = isNearLatest;
-    setShowJumpToLatest(!isNearLatest);
+    const contentColumn = contentColumnRef.current;
+    if (!scrollContainer || !contentColumn) return;
+    const nearLatest = isNearLatest(scrollContainer);
+    shouldFollowLatestRef.current = nearLatest;
+    manualScrollAnchorRef.current = nearLatest
+      ? null
+      : captureVisibleScrollAnchor(scrollContainer, contentColumn);
+    setShowJumpToLatest(!nearLatest);
     updateSelectedResponse();
   };
 
@@ -175,6 +267,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
     const scrollContainer = scrollContainerRef.current;
     if (!scrollContainer) return;
     shouldFollowLatestRef.current = true;
+    manualScrollAnchorRef.current = null;
     scrollContainer.scrollTo({ top: scrollContainer.scrollHeight, behavior: "smooth" });
     setShowJumpToLatest(false);
   };
