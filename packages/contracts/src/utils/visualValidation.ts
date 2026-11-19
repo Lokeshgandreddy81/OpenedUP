@@ -328,7 +328,10 @@ export function extractFencedBlocks(content: string): ExtractedFence[] {
 }
 
 const VISUAL_CREATE_VERB =
-  "(?:draw|create|make|build|generate|sketch|render|illustrate|produce|design|prepare|draft|craft|display|provide|give\\s+me|show(?:\\s+me)?|put\\s+together|map\\s+out|turn\\s+.+?\\s+into|convert\\s+.+?\\s+into|walk\\s+me\\s+through)";
+  "(?:draw|create|make|build|generate|sketch|render|illustrate|produce|design|prepare|draft|craft|display|provide|give\\s+me|show(?:\\s+me)?|put\\s+together|map\\s+out|turn\\s+.+?\\s+into|convert\\s+.+?\\s+into|put\\s+.+?\\s+into|walk\\s+me\\s+through|can\\s+i\\s+get|could\\s+i\\s+get|(?:i\\s+)?need|(?:i\\s+)?want)";
+
+const TERSE_PREFIX = "(?:(?:a|an|quick|simple|brief|short)\\s+)*";
+const TERSE_SEP = "(?:\\s*[:\\-–—]|\\s+(?:on|about|for|of|showing|comparing|summarizing|illustrating|depicting|plotting)\\b)";
 
 const DIAGRAM_NOUN =
   "(?:flowchart|flow\\s*chart|sequence\\s*diagram|state\\s*diagram|class\\s*diagram|er\\s*diagram|architecture\\s*diagram|lifecycle\\s*diagram|pipeline\\s*diagram|mind\\s*map|gantt(?:\\s*chart)?|diagram)";
@@ -344,12 +347,16 @@ const CREATE_PRESENTATION_RE = new RegExp(
   "i"
 );
 const DIRECT_PRESENTATION_RE = new RegExp(
-  `^\\s*(?:a\\s+|an\\s+)?${PRESENTATION_NOUN}\\s+(?:on|about|for|of|comparing|summarizing)\\b`,
+  `^\\s*${TERSE_PREFIX}${PRESENTATION_NOUN}${TERSE_SEP}`,
   "i"
 );
 
 const CREATE_DIAGRAM_RE = new RegExp(
   `\\b${VISUAL_CREATE_VERB}\\b[^?.!]*\\b${DIAGRAM_NOUN}\\b`,
+  "i"
+);
+const DIRECT_DIAGRAM_RE = new RegExp(
+  `^\\s*${TERSE_PREFIX}${DIAGRAM_NOUN}${TERSE_SEP}`,
   "i"
 );
 const IMPERATIVE_DIAGRAM_VERB_RE =
@@ -363,6 +370,10 @@ const CREATE_CHART_RE = new RegExp(
   `\\b${VISUAL_CREATE_VERB}\\b[^?.!]*\\b${CHART_NOUN}\\b`,
   "i"
 );
+const DIRECT_CHART_RE = new RegExp(
+  `^\\s*${TERSE_PREFIX}${CHART_NOUN}${TERSE_SEP}`,
+  "i"
+);
 const IMPERATIVE_CHART_VERB_RE =
   /^\s*(?:(?:please|can\s+you|could\s+you)\s+)?(?:plot|chart|graph)\s+(?!theory\b|coloring\b|neural\b|traversal\b|algorithm\b)/i;
 const AS_CHART_RE = new RegExp(
@@ -374,28 +385,35 @@ const VISUALIZE_VERB_RE = /\bvisuali[sz](?:e|ing)\b/i;
 const VISUALLY_ADVERB_RE =
   /\b(?:explain|show|walk\s+me\s+through|break\s+down|illustrate|demonstrate|teach)\b[^?.!]*\bvisually\b|\bvisually\s+(?:explain|show|break\s+down|illustrate|demonstrate)\b/i;
 const CREATE_VISUAL_RE = new RegExp(
-  `\\b${VISUAL_CREATE_VERB}\\b[^?.!]*\\b(?:visuali[sz]ation|(?:a|an)\\s+visual(?:\\s+(?:breakdown|overview|summary|guide|explanation|walkthrough|map))?(?!\\s+(?:memory|cortex|system|novel|regression|studio|basic|effect|effects|aid|aids|impairment|acuity)))\\b`,
+  `\\b${VISUAL_CREATE_VERB}\\b[^?.!]*\\b(?:visuali[sz]ation|(?:a|an)\\s+visual(?:\\s+(?:breakdown|overview|summary|guide|explanation|walkthrough|map))?(?!\\s+(?:memory|cortex|system|novel|regression|studio|basic|effect|effects|aid|aids|impairment|acuity))|comparison\\s+table)\\b`,
   "i"
 );
+const DIRECT_VISUAL_RE = new RegExp(
+  `^\\s*${TERSE_PREFIX}(?:visuali[sz]ation|visual\\s+(?:breakdown|overview|summary|guide|explanation|walkthrough|map)|comparison\\s+table)${TERSE_SEP}`,
+  "i"
+);
+const COMPARE_IN_TABLE_RE =
+  /\b(?:compare|contrast|put|show|present|summarize|lay\s+out)\b[^?.!]*\b(?:in|into|as)\s+(?:a|an)\s+(?:comparison\s+)?table\b/i;
 const WITH_VISUAL_RE =
   /\b(?:with|using|as)\s+(?:a|an)\s+visual(?:\s+(?:breakdown|overview|summary|guide|explanation|walkthrough))?(?!\s+(?:memory|cortex|system|novel|regression))\b/i;
 
 /**
  * Classifies whether the user explicitly requested a visual deliverable and which kind.
- * Uses imperative / explicit-creation intent patterns so conceptual or definitional
- * questions ("What is a Gantt chart?", "bipartite graph in graph theory", "at present")
- * do not falsely trigger visual generation or repair.
+ * Uses imperative / explicit-creation intent patterns plus terse noun-initial visual
+ * directives ("sequence diagram for login", "flowchart: A -> B", "gantt for a 6-week launch")
+ * so conceptual or definitional questions do not falsely trigger visual generation or repair.
  */
 export function classifyVisualRequest(request: string): VisualIntentKind {
   const trimmed = request.trim();
   if (!trimmed) return "none";
 
-  // Diagram before chart so "Draw a Gantt chart" classifies as diagram, not chart.
+  // Diagram before chart so "Draw a Gantt chart" / "gantt for a 6-week launch" classifies as diagram.
   if (CREATE_PRESENTATION_RE.test(trimmed) || DIRECT_PRESENTATION_RE.test(trimmed)) {
     return "presentation";
   }
   if (
     CREATE_DIAGRAM_RE.test(trimmed) ||
+    DIRECT_DIAGRAM_RE.test(trimmed) ||
     IMPERATIVE_DIAGRAM_VERB_RE.test(trimmed) ||
     AS_DIAGRAM_RE.test(trimmed)
   ) {
@@ -403,6 +421,7 @@ export function classifyVisualRequest(request: string): VisualIntentKind {
   }
   if (
     CREATE_CHART_RE.test(trimmed) ||
+    DIRECT_CHART_RE.test(trimmed) ||
     IMPERATIVE_CHART_VERB_RE.test(trimmed) ||
     AS_CHART_RE.test(trimmed)
   ) {
@@ -412,6 +431,8 @@ export function classifyVisualRequest(request: string): VisualIntentKind {
     VISUALIZE_VERB_RE.test(trimmed) ||
     VISUALLY_ADVERB_RE.test(trimmed) ||
     CREATE_VISUAL_RE.test(trimmed) ||
+    DIRECT_VISUAL_RE.test(trimmed) ||
+    COMPARE_IN_TABLE_RE.test(trimmed) ||
     WITH_VISUAL_RE.test(trimmed)
   ) {
     return "visual";

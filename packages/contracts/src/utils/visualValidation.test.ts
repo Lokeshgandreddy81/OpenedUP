@@ -531,3 +531,113 @@ test("[audit #2] SVG and HTML sanitizers block CSS url() exfiltration, @import, 
   assert.match(cleanSafe, /url\(#arrow\)/);
   assert.match(cleanSafe, /Safe/);
 });
+
+test("[audit #6] held-out >=60-prompt evaluation (terse, colloquial, and adversarial prompts)", () => {
+  const heldOutPositives: Array<{ prompt: string; expected: "diagram" | "chart" | "presentation" | "visual" }> = [
+    { prompt: "sequence diagram for login", expected: "diagram" },
+    { prompt: "flowchart: signup -> verify -> done", expected: "diagram" },
+    { prompt: "gantt for a 6-week launch", expected: "diagram" },
+    { prompt: "compare SQL vs NoSQL in a table", expected: "visual" },
+    { prompt: "bar chart: Q1 10, Q2 20, Q3 35", expected: "chart" },
+    { prompt: "pie chart of browser share (Chrome 65%, Safari 18%, Firefox 17%)", expected: "chart" },
+    { prompt: "ER diagram: users, orders, items", expected: "diagram" },
+    { prompt: "state diagram of an e-commerce order", expected: "diagram" },
+    { prompt: "class diagram for a bank account", expected: "diagram" },
+    { prompt: "architecture diagram for a realtime chat app", expected: "diagram" },
+    { prompt: "mind map of system design topics", expected: "diagram" },
+    { prompt: "line chart showing CPU load over 24h", expected: "chart" },
+    { prompt: "doughnut chart: iOS 55%, Android 45%", expected: "chart" },
+    { prompt: "area chart of daily signups this month", expected: "chart" },
+    { prompt: "scatter plot: latency vs throughput", expected: "chart" },
+    { prompt: "radar chart comparing 3 LLMs on speed, cost, quality", expected: "chart" },
+    { prompt: "infographic: HTTP/2 vs HTTP/3", expected: "presentation" },
+    { prompt: "slide deck on vector databases", expected: "presentation" },
+    { prompt: "presentation: Q3 engineering roadmap", expected: "presentation" },
+    { prompt: "storyboard for passwordless checkout", expected: "presentation" },
+    { prompt: "visual breakdown of TLS 1.3", expected: "visual" },
+    { prompt: "diagram of DNS lookup", expected: "diagram" },
+    { prompt: "flowchart for refund approval", expected: "diagram" },
+    { prompt: "gantt chart: Design 2w, Build 3w, QA 1w", expected: "diagram" },
+    { prompt: "pipeline diagram for CI/CD", expected: "diagram" },
+    { prompt: "lifecycle diagram of a Kubernetes pod", expected: "diagram" },
+    { prompt: "comparison table of Postgres vs MySQL vs SQLite", expected: "visual" },
+    { prompt: "put Redis vs Memcached into a comparison table", expected: "visual" },
+    { prompt: "can I get a flowchart of JWT refresh?", expected: "diagram" },
+    { prompt: "need a bar chart for latency: p50=10, p95=40, p99=95", expected: "chart" },
+    { prompt: "need a sequence diagram for Stripe webhooks", expected: "diagram" },
+    { prompt: "quick visual overview of consistent hashing", expected: "visual" },
+  ];
+
+  const heldOutNegatives: string[] = [
+    "is a sequence diagram better than a flowchart?",
+    "compare SQL vs NoSQL",
+    "what is a table of contents?",
+    "explain how signup -> verify -> done works",
+    "why do teams use gantt charts for a 6-week launch?",
+    "what should go into a slide deck for Series A?",
+    "difference between pie chart and doughnut chart",
+    "how do I read a scatter plot?",
+    "in HTML, how do I style a table?",
+    "what is a hash table in data structures?",
+    "how does routing table lookup work in IPv4?",
+    "when is an ER diagram normalized to 3NF?",
+    "pros and cons of microservices architecture",
+    "explain the difference between REST and gRPC",
+    "what is a truth table in boolean algebra?",
+    "how do SQL table locks affect concurrency?",
+    "why does my chart library flicker on resize?",
+    "what is a lookup table in embedded systems?",
+    "how do you write a good architecture decision record?",
+    "can a state machine have unreachable states?",
+    "what is the history of the Gantt chart?",
+    "how do I export a PowerPoint presentation to PDF?",
+    "explain bipartite matching in graph theory",
+    "what is a page table in virtual memory?",
+    "difference between a flowchart and pseudocode",
+    "how do I center a div in CSS?",
+    "what does visual acuity 20/20 mean?",
+    "why are radar charts sometimes misleading?",
+    "explain database partitioning and sharding",
+    "how do I add a column to a Postgres table?",
+    "what is a symbol table in a compiler?",
+    "how does an index speed up a database table scan?",
+  ];
+
+  assert.ok(heldOutPositives.length + heldOutNegatives.length >= 60);
+
+  let tp = 0;
+  let fn = 0;
+  let fp = 0;
+  const fnList: string[] = [];
+  const fpList: string[] = [];
+
+  for (const tc of heldOutPositives) {
+    const got = classifyVisualRequest(tc.prompt);
+    if (got === tc.expected) {
+      tp += 1;
+    } else {
+      fn += 1;
+      fnList.push(`"${tc.prompt}" -> got ${got}, expected ${tc.expected}`);
+    }
+  }
+  for (const prompt of heldOutNegatives) {
+    const got = classifyVisualRequest(prompt);
+    if (got !== "none") {
+      fp += 1;
+      fpList.push(`"${prompt}" -> got ${got}, expected none`);
+    }
+  }
+
+  const precision = tp + fp === 0 ? 1 : tp / (tp + fp);
+  const recall = tp + fn === 0 ? 1 : tp / (tp + fn);
+  assert.equal(
+    fp,
+    0,
+    `Held-out false positives (${fp}), precision=${(precision * 100).toFixed(1)}%:\n${fpList.join("\n")}`
+  );
+  assert.equal(
+    fn,
+    0,
+    `Held-out false negatives (${fn}), recall=${(recall * 100).toFixed(1)}%:\n${fnList.join("\n")}`
+  );
+});
