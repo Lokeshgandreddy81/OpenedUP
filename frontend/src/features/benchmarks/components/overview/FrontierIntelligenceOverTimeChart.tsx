@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import { ChevronsUpDown, SlidersHorizontal, Check, Search } from "lucide-react";
+import { getBenchmarkChartColor } from "../ui/creatorBranding";
 
 const SVG_WIDTH = 1100;
 const SVG_HEIGHT = 430;
@@ -1715,7 +1716,7 @@ export const FrontierIntelligenceOverTimeChart: React.FC = () => {
                           <div className="flex items-center gap-2">
                             <span
                               className="w-2.5 h-2.5 rounded-full shrink-0"
-                              style={{ backgroundColor: c.color }}
+                              style={{ backgroundColor: getBenchmarkChartColor(c.color) }}
                             />
                             <span>{c.name}</span>
                           </div>
@@ -1765,7 +1766,7 @@ export const FrontierIntelligenceOverTimeChart: React.FC = () => {
               >
                 <span
                   className="w-2 h-2 rounded-full inline-block shrink-0"
-                  style={{ backgroundColor: c.color }}
+                  style={{ backgroundColor: getBenchmarkChartColor(c.color) }}
                 />
                 <span className="font-medium">{c.name}</span>
               </button>
@@ -1836,7 +1837,7 @@ export const FrontierIntelligenceOverTimeChart: React.FC = () => {
                     key={line.creator.id}
                     d={line.pathD}
                     fill="none"
-                    stroke={line.creator.color}
+                    stroke={getBenchmarkChartColor(line.creator.color)}
                     strokeWidth={1.8}
                     strokeLinejoin="miter"
                     className="transition-opacity duration-150"
@@ -1880,7 +1881,7 @@ export const FrontierIntelligenceOverTimeChart: React.FC = () => {
                         y={cy - size / 2}
                         width={size}
                         height={size}
-                        fill={pt.color}
+                        fill={getBenchmarkChartColor(pt.color)}
                         stroke={isHovered ? "#FFFFFF" : "none"}
                         strokeWidth={isHovered ? 1.5 : 0}
                         className="transition-transform duration-100"
@@ -1955,7 +1956,7 @@ export const FrontierIntelligenceOverTimeChart: React.FC = () => {
                 <div className="flex items-center gap-1.5">
                   <span
                     className="w-2 h-2 rounded-full inline-block"
-                    style={{ backgroundColor: hoveredPoint.color }}
+                    style={{ backgroundColor: getBenchmarkChartColor(hoveredPoint.color) }}
                   />
                   <span className="text-[12px] text-neutral-700 font-medium">
                     {hoveredPoint.creatorName}

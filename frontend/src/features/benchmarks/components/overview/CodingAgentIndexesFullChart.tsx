@@ -9,6 +9,7 @@ import {
 import { BENCHMARK_CATALOG_FILTER_ITEMS } from "../ui/ChartCardControls";
 import { BenchmarkModelsFilterDropdown } from "../ui/BenchmarkModelsFilterDropdown";
 import { SaraLogoMark } from "../ui/SaraLogoMark";
+import { getBenchmarkChartColor } from "../ui/creatorBranding";
 
 export interface CodingAgentIndexesFullChartProps {
   variant?: "overview" | "performance";
@@ -297,7 +298,7 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
           {/* Overview variant: pill-style tab bar inside the card */}
           {!isPerformance && (
             <div className="mb-5 flex items-center justify-center">
-              <div className="inline-flex p-1 bg-[#F1F3F5] rounded-xl gap-1 border-0">
+              <div className="inline-flex p-1 bg-[#F1F3F5] rounded-full gap-1 border-0">
                 {tabs.map((tab) => {
                   const isActive = metricTab === tab.id;
                   return (
@@ -343,7 +344,7 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
                       >
                         <span
                           className="w-2.5 h-2.5 rounded-[2px]"
-                          style={{ backgroundColor: series.color }}
+                          style={{ backgroundColor: getBenchmarkChartColor(series.color) }}
                         />
                         {series.label}
                       </span>
@@ -401,7 +402,7 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
                   Math.min(MAX_BAR_HEIGHT, (val / maxMetricValue) * MAX_BAR_HEIGHT)
                 );
                 const by = BASELINE_Y - bh;
-                const solidColor = item.modelColor;
+                const solidColor = getBenchmarkChartColor(item.modelColor);
                 const isDevinSplit = !!item.splitColor;
 
                 return (
@@ -425,7 +426,7 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
                               width={seriesWidth}
                               height={seriesHeight}
                               rx={2}
-                              fill={series.color}
+                              fill={getBenchmarkChartColor(series.color)}
                             />
                           );
                         })}
@@ -434,11 +435,11 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
                       <g clipPath={`url(#clip-${item.id})`}>
                         <polygon
                           points={`${bx},${by} ${bx + barWidth},${by} ${bx},${by + bh}`}
-                          fill={item.splitColor.leftColor}
+                          fill={getBenchmarkChartColor(item.splitColor.leftColor)}
                         />
                         <polygon
                           points={`${bx + barWidth},${by} ${bx + barWidth},${by + bh} ${bx},${by + bh}`}
-                          fill={item.splitColor.rightColor}
+                          fill={getBenchmarkChartColor(item.splitColor.rightColor)}
                         />
                       </g>
                     ) : (

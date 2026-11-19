@@ -324,6 +324,18 @@ export function getCreatorColor(creator: string): string {
   return CREATOR_BRAND_COLORS[cleanKey] || "#64748B";
 }
 
+/** Slightly deepens benchmark chart colors without changing the shared brand palette. */
+export function getBenchmarkChartColor(color: string): string {
+  const match = /^#([\da-f]{6})$/i.exec(color);
+  if (!match) return color;
+
+  const channels = [0, 2, 4].map((offset) =>
+    Math.round(parseInt(match[1].slice(offset, offset + 2), 16) * 0.94)
+  );
+
+  return `#${channels.map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
+}
+
 /**
  * Returns formatted display name for a model creator
  */

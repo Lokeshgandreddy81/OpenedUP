@@ -12,6 +12,7 @@ import {
 } from "../ui/BenchmarkModelsFilterDropdown";
 import { SaraLogoMark } from "../ui/SaraLogoMark";
 import { CreatorLogo } from "../ui/CreatorLogo";
+import { getBenchmarkChartColor } from "../ui/creatorBranding";
 
 // ─── Catalog-backed metrics ──────────────────────────────────────────────────
 
@@ -147,7 +148,10 @@ const CatalogMetricSection: React.FC<CatalogMetricSectionProps> = ({
   useEffect(() => setPage(0), [selectedIds, metricKey]);
 
   return (
-    <section className="w-full flex flex-col gap-5" aria-labelledby={`${metricKey}-metric-heading`}>
+    <section
+      className="w-full flex flex-col gap-8 sm:gap-10"
+      aria-labelledby={`${metricKey}-metric-heading`}
+    >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <div className="flex items-center gap-3">
@@ -206,7 +210,10 @@ const CatalogMetricSection: React.FC<CatalogMetricSectionProps> = ({
                     </span>
                     <div
                       className="relative flex w-full items-start justify-center rounded-t-sm pt-1.5"
-                      style={{ height: `${barHeight}px`, backgroundColor: item.color }}
+                      style={{
+                        height: `${barHeight}px`,
+                        backgroundColor: getBenchmarkChartColor(item.color),
+                      }}
                       aria-hidden="true"
                     >
                       <span className="relative z-10 font-mono text-[10px] font-bold text-white/95">

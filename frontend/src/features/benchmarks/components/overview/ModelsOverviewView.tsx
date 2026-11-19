@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, List, Minus, Plus } from "lucide-react";
 import { CreatorLogo } from "../ui/CreatorLogo";
-import { getCreatorColor } from "../ui/creatorBranding";
+import { getBenchmarkChartColor, getCreatorColor } from "../ui/creatorBranding";
 import { BENCHMARK_MODELS, CREATOR_METADATA } from "../data/benchmarkModels";
 import { FrontierIntelligenceOverTimeChart } from "./FrontierIntelligenceOverTimeChart";
 import { CodingAgentIndexesFullChart } from "./CodingAgentIndexesFullChart";
@@ -259,7 +259,7 @@ export const IntelligenceIndexFullChart: React.FC = () => {
               key={tab.id}
               type="button"
               onClick={() => setFilterTab(tab.id)}
-              className={`px-3.5 py-1.5 rounded-md text-[13px] font-medium transition-colors cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-lg text-[13px] font-medium transition-colors cursor-pointer ${
                 isActive
                   ? "bg-neutral-200/80 text-neutral-900 font-semibold"
                   : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100/60"
@@ -346,7 +346,7 @@ export const IntelligenceIndexFullChart: React.FC = () => {
             {pageModels.map((item) => {
               const ratio = item.score / maxScore;
               const barHeightPx = Math.max(34, Math.round(ratio * (CHART_HEIGHT - 38)));
-              const barColor = getBarColor(item);
+              const barColor = getBenchmarkChartColor(getBarColor(item));
               return (
                 <div
                   key={item.id}
@@ -635,7 +635,7 @@ export const BenchmarkBarCard: React.FC<{
             style={{ height: `${CHART_HEIGHT}px`, ...gridColsStyle }}
           >
             {pageItems.map((item, idx) => {
-              const barColor = item.color || getCreatorColor(item.creator);
+              const barColor = getBenchmarkChartColor(item.color || getCreatorColor(item.creator));
 
               // Height normalization
               let ratio = 0.5;
@@ -1183,7 +1183,9 @@ function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
             </text>
             {visiblePoints.map(({ model, score, cost, x, y, visibleX, visibleY, isTied }) => {
               const color =
-                CREATOR_METADATA[model.creator]?.accentColor ?? getCreatorColor(model.creator);
+                getBenchmarkChartColor(
+                  CREATOR_METADATA[model.creator]?.accentColor ?? getCreatorColor(model.creator)
+                );
               return (
                 <g key={model.id}>
                   {isTied && (
@@ -1291,6 +1293,8 @@ export const ModelsOverviewView: React.FC = () => {
   const [activeSectionLink, setActiveSectionLink] = useState<string>(
     LANGUAGE_SECTION_LINKS[0].id
   );
+  const [isSectionNavVisible, setIsSectionNavVisible] = useState(false);
+  const [isSectionMenuOpen, setIsSectionMenuOpen] = useState(false);
   const overviewRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -1314,6 +1318,34 @@ export const ModelsOverviewView: React.FC = () => {
 
     targets.forEach((target) => observer.observe(target));
     return () => observer.disconnect();
+  }, [activeModality]);
+
+  useEffect(() => {
+    if (activeModality !== "language") {
+      setIsSectionNavVisible(false);
+      setIsSectionMenuOpen(false);
+      return;
+    }
+
+    const scrollRoot = overviewRef.current?.closest("main") ?? null;
+    const costChart = document.getElementById("overview-summary-cost-per-task");
+    if (!costChart) return;
+
+    const updateVisibility = () => {
+      const rootTop = scrollRoot?.getBoundingClientRect().top ?? 0;
+      const hasPassedCostChart = costChart.getBoundingClientRect().bottom <= rootTop + 12;
+      setIsSectionNavVisible(hasPassedCostChart);
+      if (!hasPassedCostChart) setIsSectionMenuOpen(false);
+    };
+
+    updateVisibility();
+    const scrollTarget: Window | HTMLElement = scrollRoot ?? window;
+    scrollTarget.addEventListener("scroll", updateVisibility, { passive: true });
+    window.addEventListener("resize", updateVisibility);
+    return () => {
+      scrollTarget.removeEventListener("scroll", updateVisibility);
+      window.removeEventListener("resize", updateVisibility);
+    };
   }, [activeModality]);
 
   const navigateToSection = (sectionId: string) => {
@@ -1457,140 +1489,153 @@ export const ModelsOverviewView: React.FC = () => {
 
       <div className="flex w-full flex-col gap-8 sm:gap-10">
         {activeModality === "language" && (
-          <div className="grid w-full grid-cols-1 gap-8 lg:grid-cols-[190px_minmax(0,1fr)] lg:gap-8">
-            <aside className="w-full lg:sticky lg:top-4 lg:self-start">
-              <nav
-                aria-label="Language model sections"
-                className="flex gap-1 overflow-x-auto no-scrollbar lg:flex-col"
-              >
-                {LANGUAGE_SECTION_LINKS.map((section) => {
-                  const isActive = activeSectionLink === section.id;
-                  return (
-                    <button
-                      key={section.id}
-                      type="button"
-                      onClick={() => navigateToSection(section.id)}
-                      aria-current={isActive ? "location" : undefined}
-                      className={`flex shrink-0 items-center gap-3 whitespace-nowrap rounded-full px-4 py-2.5 text-left text-sm transition-colors lg:w-full ${
-                        isActive
-                          ? "bg-neutral-100 text-neutral-900"
-                          : "text-neutral-500 hover:bg-neutral-50 hover:text-neutral-900"
-                      }`}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={`h-2 w-2 shrink-0 rounded-full ${
-                          isActive ? "bg-neutral-900" : "bg-neutral-300"
-                        }`}
-                      />
-                      <span>{section.label}</span>
-                    </button>
-                  );
-                })}
-              </nav>
-            </aside>
+          <>
             <div className="flex w-full min-w-0 flex-col gap-8 sm:gap-10">
-            <>
-            {/* Intelligence */}
-            <div className="mx-auto w-full max-w-5xl">
-              <BenchmarkBarCard config={filteredIntelligence} />
+              {/* Intelligence */}
+              <div className="mx-auto w-full max-w-5xl">
+                <BenchmarkBarCard config={filteredIntelligence} />
+              </div>
+
+              <div aria-hidden="true" className="w-full border-t border-transparent" />
+
+              <ModelTradeoffChart creatorFilter={creatorFilter} />
+
+              <div aria-hidden="true" className="w-full border-t border-transparent" />
+
+              {/* Speed */}
+              <div className="mx-auto w-full max-w-5xl">
+                <BenchmarkBarCard config={filteredSpeed} />
+              </div>
+
+              <div aria-hidden="true" className="w-full border-t border-transparent" />
+
+              {/* Cost per task */}
+              <div id="overview-summary-cost-per-task" className="mx-auto w-full max-w-5xl">
+                <BenchmarkBarCard config={filteredCost} />
+              </div>
+
+              <div aria-hidden="true" className="w-full border-t border-transparent" />
+
+              <div className="flex w-full flex-col gap-12 sm:gap-16">
+                {/* 4. Sara Analysis Intelligence Index */}
+                <div
+                  id="overview-intelligence-index"
+                  className="mx-auto w-full max-w-5xl scroll-mt-6"
+                >
+                  <IntelligenceIndexFullChart />
+                </div>
+
+                <div aria-hidden="true" className="w-full border-t border-transparent" />
+
+                {/* 5. Task Metrics for the Intelligence Index: Down after intelligence */}
+                <div id="overview-time-per-task" className="mx-auto w-full max-w-5xl scroll-mt-6">
+                  <TimePerTaskFullSection />
+                </div>
+
+                <div aria-hidden="true" className="w-full border-t border-transparent" />
+
+                {/* 6. Frontier Language Model Intelligence, Over Time */}
+                <div
+                  id="overview-intelligence-over-time"
+                  className="mx-auto w-full max-w-5xl scroll-mt-6"
+                >
+                  <FrontierIntelligenceOverTimeChart />
+                </div>
+
+                <div aria-hidden="true" className="w-full border-t border-transparent" />
+
+                {/* 7. Sara Analysis Coding Agent Indexes */}
+                <div
+                  id="overview-coding-agent-indexes"
+                  className="mx-auto w-full max-w-5xl scroll-mt-6"
+                >
+                  <CodingAgentIndexesFullChart />
+                </div>
+
+                <div aria-hidden="true" className="w-full border-t border-transparent" />
+
+                {/* 8. Capability Indexes (Finance & Accounting, Strategy & Ops, Legal, Healthcare & Medical, Engineering, Economics) */}
+                <div
+                  id="overview-capability-indexes"
+                  className="mx-auto w-full max-w-5xl scroll-mt-6"
+                >
+                  <CapabilityIndexesSection />
+                </div>
+
+                <div aria-hidden="true" className="w-full border-t border-transparent" />
+
+                {/* 9. Token Use */}
+                <div id="overview-token-use" className="mx-auto w-full max-w-5xl scroll-mt-6">
+                  <TokenUseFullSection />
+                </div>
+
+                <div aria-hidden="true" className="w-full border-t border-transparent" />
+
+                {/* 10. Cost */}
+                <div id="overview-cost-per-task" className="mx-auto w-full max-w-5xl scroll-mt-6">
+                  <CostFullSection />
+                </div>
+
+                <div aria-hidden="true" className="w-full border-t border-transparent" />
+
+                {/* 11. Context Window */}
+                <div id="overview-context-window" className="mx-auto w-full max-w-5xl scroll-mt-6">
+                  <ContextWindowFullSection />
+                </div>
+
+                <div aria-hidden="true" className="w-full border-t border-transparent" />
+
+                {/* 12. End-to-End Response Time */}
+                <div id="overview-response-time" className="mx-auto w-full max-w-5xl scroll-mt-6">
+                  <ResponseTimeFullSection />
+                </div>
+              </div>
             </div>
-
-            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
-
-            <ModelTradeoffChart creatorFilter={creatorFilter} />
-
-            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
-
-            {/* Speed */}
-            <div className="mx-auto w-full max-w-5xl">
-              <BenchmarkBarCard config={filteredSpeed} />
-            </div>
-
-            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
-
-            {/* Cost per task */}
-            <div className="mx-auto w-full max-w-5xl">
-              <BenchmarkBarCard config={filteredCost} />
-            </div>
-
-            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
-
-            {/* 4. Sara Analysis Intelligence Index */}
-            <div
-              id="overview-intelligence-index"
-              className="mx-auto w-full max-w-5xl scroll-mt-6"
-            >
-              <IntelligenceIndexFullChart />
-            </div>
-
-            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
-
-            {/* 5. Task Metrics for the Intelligence Index: Down after intelligence */}
-            <div id="overview-time-per-task" className="mx-auto w-full max-w-5xl scroll-mt-6">
-              <TimePerTaskFullSection />
-            </div>
-
-            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
-
-            {/* 6. Frontier Language Model Intelligence, Over Time */}
-            <div
-              id="overview-intelligence-over-time"
-              className="mx-auto w-full max-w-5xl scroll-mt-6"
-            >
-              <FrontierIntelligenceOverTimeChart />
-            </div>
-
-            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
-
-            {/* 7. Sara Analysis Coding Agent Indexes */}
-            <div
-              id="overview-coding-agent-indexes"
-              className="mx-auto w-full max-w-5xl scroll-mt-6"
-            >
-              <CodingAgentIndexesFullChart />
-            </div>
-
-            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
-
-            {/* 8. Capability Indexes (Finance & Accounting, Strategy & Ops, Legal, Healthcare & Medical, Engineering, Economics) */}
-            <div
-              id="overview-capability-indexes"
-              className="mx-auto w-full max-w-5xl scroll-mt-6"
-            >
-              <CapabilityIndexesSection />
-            </div>
-
-            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
-
-            {/* 9. Token Use */}
-            <div id="overview-token-use" className="mx-auto w-full max-w-5xl scroll-mt-6">
-              <TokenUseFullSection />
-            </div>
-
-            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
-
-            {/* 10. Cost */}
-            <div id="overview-cost-per-task" className="mx-auto w-full max-w-5xl scroll-mt-6">
-              <CostFullSection />
-            </div>
-
-            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
-
-            {/* 11. Context Window */}
-            <div id="overview-context-window" className="mx-auto w-full max-w-5xl scroll-mt-6">
-              <ContextWindowFullSection />
-            </div>
-
-            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
-
-            {/* 12. End-to-End Response Time */}
-            <div id="overview-response-time" className="mx-auto w-full max-w-5xl scroll-mt-6">
-              <ResponseTimeFullSection />
-            </div>
+            {isSectionNavVisible && (
+              <div className="fixed right-3 top-1/2 z-40 -translate-y-1/2 sm:right-5">
+                <div className="relative">
+                  {isSectionMenuOpen && (
+                    <nav
+                      aria-label="Language model sections"
+                      className="absolute right-full top-1/2 mr-2 max-h-[70vh] w-48 -translate-y-1/2 overflow-y-auto border border-neutral-200 bg-white p-1 shadow-lg"
+                    >
+                      {LANGUAGE_SECTION_LINKS.map((section) => {
+                        const isActive = activeSectionLink === section.id;
+                        return (
+                          <button
+                            key={section.id}
+                            type="button"
+                            onClick={() => {
+                              navigateToSection(section.id);
+                              setIsSectionMenuOpen(false);
+                            }}
+                            aria-current={isActive ? "location" : undefined}
+                            className={`block w-full px-2.5 py-1.5 text-left text-xs leading-5 transition-colors ${
+                              isActive
+                                ? "bg-neutral-100 text-neutral-900"
+                                : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
+                            }`}
+                          >
+                            {section.label}
+                          </button>
+                        );
+                      })}
+                    </nav>
+                  )}
+                  <button
+                    type="button"
+                    aria-label="Jump to language model section"
+                    aria-expanded={isSectionMenuOpen}
+                    aria-haspopup="true"
+                    onClick={() => setIsSectionMenuOpen((open) => !open)}
+                    className="flex h-8 w-8 items-center justify-center border border-neutral-200 bg-white/90 text-neutral-600 shadow-sm transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-500"
+                  >
+                    <List size={15} aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            )}
           </>
-            </div>
-          </div>
         )}
 
         {activeModality === "image" && (
@@ -1600,14 +1645,14 @@ export const ModelsOverviewView: React.FC = () => {
               <BenchmarkBarCard config={filteredTextToImage} />
             </div>
 
-            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
+            <div aria-hidden="true" className="w-full border-t border-transparent" />
 
             {/* Text to image cost */}
             <div className="mx-auto w-full max-w-5xl">
               <BenchmarkBarCard config={filteredTextToImageCost} />
             </div>
 
-            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
+            <div aria-hidden="true" className="w-full border-t border-transparent" />
 
             {/* Image editing */}
             <div className="mx-auto w-full max-w-5xl">
@@ -1623,14 +1668,14 @@ export const ModelsOverviewView: React.FC = () => {
               <BenchmarkBarCard config={filteredTextToVideo} />
             </div>
 
-            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
+            <div aria-hidden="true" className="w-full border-t border-transparent" />
 
             {/* Image to video */}
             <div className="mx-auto w-full max-w-5xl">
               <BenchmarkBarCard config={filteredImageToVideo} />
             </div>
 
-            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
+            <div aria-hidden="true" className="w-full border-t border-transparent" />
 
             {/* Video editing */}
             <div className="mx-auto w-full max-w-5xl">
@@ -1646,14 +1691,14 @@ export const ModelsOverviewView: React.FC = () => {
               <BenchmarkBarCard config={filteredSpeechToText} />
             </div>
 
-            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
+            <div aria-hidden="true" className="w-full border-t border-transparent" />
 
             {/* Text to speech */}
             <div className="mx-auto w-full max-w-5xl">
               <BenchmarkBarCard config={filteredTextToSpeech} />
             </div>
 
-            <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
+            <div aria-hidden="true" className="w-full border-t border-transparent" />
 
             {/* Speech to speech */}
             <div className="mx-auto w-full max-w-5xl">

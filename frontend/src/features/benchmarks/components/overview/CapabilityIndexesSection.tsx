@@ -8,6 +8,7 @@ import {
   BenchmarkFilterModelItem,
 } from "../ui/BenchmarkModelsFilterDropdown";
 import { SaraLogoMark } from "../ui/SaraLogoMark";
+import { getBenchmarkChartColor } from "../ui/creatorBranding";
 
 const CHART_HEIGHT = 245;
 
@@ -232,7 +233,7 @@ export const CapabilityIndexesSection: React.FC = () => {
                           className="w-full rounded-t-sm flex justify-center pt-1.5 overflow-hidden select-none"
                           style={{
                             height: `${barHeightPx}px`,
-                            backgroundColor: model.color,
+                            backgroundColor: getBenchmarkChartColor(model.color),
                           }}
                         >
                           <span className="text-[10px] font-mono font-bold text-white/95 leading-none">
