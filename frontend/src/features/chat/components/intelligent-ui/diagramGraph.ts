@@ -130,7 +130,7 @@ export function compareFlowcharts(a: DiagramGraph, b: DiagramGraph): DiagramComp
 const FLOW_HEADER = /^\s*(?:flowchart|graph)\s*(?:(TB|TD|BT|LR|RL)\b)?/im;
 const NODE_ID = "([A-Za-z][A-Za-z0-9_]*)";
 const NODE_SHAPE = "(?:\\[\\[[^\\]]*\\]\\]|\\[\\([^\\]]*\\)\\]|\\(\\([^)]*\\)\\)|\\[[^\\]]*\\]|\\([^)]*\\)|\\{[^}]*\\})?";
-const NODE_REF = `${NODE_ID}\\s*${NODE_SHAPE}`;
+const NODE_REF = `${NODE_ID}\\s*(${NODE_SHAPE})`;
 const EDGE_RE = new RegExp(
   `${NODE_REF}\\s*(-->|-.->|==>|---)\\s*(?:\\|([^|\\n]*)\\|\\s*)?${NODE_REF}`,
   "g"
@@ -178,7 +178,7 @@ export function parseFlowchart(source: string): DiagramGraphResult {
   // presenting a partial graph as if it were authoritative.
   const bodyLines = source.split(/\r?\n/).slice(1).map((line) => line.replace(/%%.*$/, ""));
   if (bodyLines.some((line) =>
-    /\b(?:subgraph|click|linkStyle|classDef|class|style)\b|--[ox]|[ox]--|<--|<==|<-.|~~~|&|--{2,}>|---(?!>)|===(?!>)/.test(line)
+    /\b(?:subgraph|click)\b|--[ox]|[ox]--|<--|<==|<-\.|~~~|&|--{2,}>|---(?!>)|===(?!>)/.test(line)
   )) {
     return { graph: null, reason: "This flowchart uses advanced Mermaid syntax; the preview remains available without interactive annotations." };
   }
@@ -189,8 +189,8 @@ export function parseFlowchart(source: string): DiagramGraphResult {
   const edges: DiagramEdge[] = [];
   const lines = source.split(/\r?\n/).map((line) => line.replace(/%%.*$/, ""));
 
-  const addNode = (id: string, shape?: string) => {
-    if (RESERVED_IDS.has(id.toLowerCase())) return;
+  const addNode = (id: string | undefined, shape?: string) => {
+    if (!id || RESERVED_IDS.has(id.toLowerCase())) return;
     const label = labelFromShape(shape, id);
     const existing = nodes.get(id);
     if (!existing || (existing.label === id && label !== id)) nodes.set(id, { id, label });
@@ -204,20 +204,24 @@ export function parseFlowchart(source: string): DiagramGraphResult {
       if (declarationStart) continue;
     }
 
+    let matchedEdge = false;
     EDGE_RE.lastIndex = 0;
     let edgeMatch: RegExpExecArray | null;
     while ((edgeMatch = EDGE_RE.exec(line))) {
+      matchedEdge = true;
       const [, from, fromShape, , edgeLabel, to, toShape] = edgeMatch;
       addNode(from, fromShape);
       addNode(to, toShape);
       edges.push({ id: `edge-${edges.length}`, from, to, label: (edgeLabel ?? "").trim() });
     }
 
-    DECLARED_NODE_RE.lastIndex = 0;
-    let nodeMatch: RegExpExecArray | null;
-    while ((nodeMatch = DECLARED_NODE_RE.exec(line))) {
-      const [ , id, shape ] = nodeMatch;
-      addNode(id, shape || undefined);
+    if (!matchedEdge && !/^(?:flowchart|graph|direction)\b/i.test(trimmed)) {
+      DECLARED_NODE_RE.lastIndex = 0;
+      let nodeMatch: RegExpExecArray | null;
+      while ((nodeMatch = DECLARED_NODE_RE.exec(line))) {
+        const [, id, shape] = nodeMatch;
+        if (shape) addNode(id, shape);
+      }
     }
   }
 

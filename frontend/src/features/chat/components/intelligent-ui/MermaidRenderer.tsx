@@ -448,7 +448,7 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
       id: uniqueId,
       title: title || "Diagram preview",
       svg: previewSvgHtml,
-      source: beautifyMermaidChart(chart),
+      source: formatMermaidSource(chart),
       renderSource: (source) => renderPreviewSvg(source, uniqueId),
     });
   }, [chart, isStreaming, previewController, previewSvgHtml, renderedChart, title, uniqueId]);
@@ -621,7 +621,7 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
                     svg:
                       previewSvgHtml ||
                       svgHtml.replace(/max-height:\s*420px;/g, "max-height:none;"),
-                    source: beautifyMermaidChart(chart),
+                    source: formatMermaidSource(chart),
                     renderSource: (source) => renderPreviewSvg(source, uniqueId),
                   });
                 }

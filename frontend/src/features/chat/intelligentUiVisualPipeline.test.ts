@@ -10,6 +10,7 @@ import {
   getArtifactExtension,
   isRenderableMarkup,
 } from "../artifacts/utils/artifactFormats";
+import { parseFlowchart } from "./components/intelligent-ui/diagramGraph";
 
 test("resolves multi-block composite presentation with text, diagram, and chart", () => {
   const payload = {
@@ -103,4 +104,35 @@ test("normalizes provider-wrapped compact Mermaid fences with decision branches 
   assert.ok(normalized.startsWith("```mermaid\nflowchart TD\n"));
   assert.ok(normalized.includes("Schema &amp; semantic valid?"));
   assert.ok(normalized.endsWith("\n```"));
+});
+
+test("[audit #1] parseFlowchart accepts flowcharts with style/classDef lines and still rejects unsupported syntax", () => {
+  const plainFlow = `flowchart LR
+  Client["Client"] -->|HTTPS| Gateway["API Gateway"]
+  Gateway -->|Query| DB["Database"]`;
+  const styledFlow = `${plainFlow}
+  style Client fill:#1D4ED8,stroke:transparent,color:#FFFFFF
+  classDef primary fill:#1E293B,color:#FFFFFF
+  class Gateway primary`;
+
+  const plainResult = parseFlowchart(plainFlow);
+  assert.ok(plainResult.graph, "plain flowchart must parse");
+  assert.equal(plainResult.graph.nodes.length, 3);
+  assert.equal(plainResult.graph.edges.length, 2);
+
+  const styledResult = parseFlowchart(styledFlow);
+  assert.ok(styledResult.graph, "flowchart with style/classDef lines must still parse for preview tools");
+  assert.equal(styledResult.graph.nodes.length, 3);
+  assert.equal(styledResult.graph.edges.length, 2);
+
+  const subgraphFlow = `flowchart TD
+  subgraph Backend
+    A[API] --> B[DB]
+  end`;
+  assert.equal(parseFlowchart(subgraphFlow).graph, null, "subgraph must still be rejected");
+
+  const clickFlow = `flowchart LR
+  A[API] --> B[DB]
+  click A "https://example.com"`;
+  assert.equal(parseFlowchart(clickFlow).graph, null, "click directive must still be rejected");
 });
