@@ -195,3 +195,55 @@ test("[audit #4] slow repair times out on its own budget, emits status, and pres
   assert.match(result, /Here is the explanation of TCP handshakes\./);
   assert.match(result, /Visual could not be rendered/i);
 });
+
+test("[audit #9] stripBrokenVisualFences preserves valid sibling visual blocks and trailing prose on fallback", async () => {
+  // 1. Valid Mermaid + broken JSON chart -> valid Mermaid MUST survive when repair fails
+  const mixedDraft = [
+    "Overview of the architecture:",
+    "",
+    "```mermaid",
+    "flowchart LR",
+    '  Client["Client"] --> API["API Gateway"]',
+    "```",
+    "",
+    "```sara-ui:chart",
+    '{"type":"chart","chartType":"bar","xAxisLabels":["A"],"series":[{"label":"ms","values":[broken',
+    "```",
+  ].join("\n");
+
+  const mixedResult = await finalizePresentationResponse(
+    "Draw an architecture diagram and chart.",
+    mixedDraft,
+    async () => {
+      throw new Error("repair failed");
+    },
+    { maxRepairAttempts: 1 }
+  );
+
+  assert.match(mixedResult, /```mermaid[\s\S]*API Gateway[\s\S]*```/, "Valid sibling Mermaid block must survive");
+  assert.doesNotMatch(mixedResult, /"values":\[broken/, "Broken JSON fence must be stripped");
+  assert.match(mixedResult, /Visual could not be rendered/i);
+
+  // 2. Unclosed broken fence followed by a prose paragraph after a blank line -> trailing prose MUST survive
+  const unclosedWithProse = [
+    "Intro paragraph.",
+    "",
+    "```sara-ui:chart",
+    '{"type":"chart","chartType":"bar","title":"Cut off',
+    "",
+    "Key takeaway: Latency drops by 40% after caching is enabled.",
+  ].join("\n");
+
+  const unclosedResult = await finalizePresentationResponse(
+    "Plot a bar chart of latency.",
+    unclosedWithProse,
+    async () => {
+      throw new Error("repair failed");
+    },
+    { maxRepairAttempts: 1 }
+  );
+
+  assert.match(unclosedResult, /Intro paragraph\./);
+  assert.match(unclosedResult, /Key takeaway: Latency drops by 40% after caching is enabled\./);
+  assert.doesNotMatch(unclosedResult, /"title":"Cut off/);
+});

@@ -1,6 +1,9 @@
 import {
   canonicalizeCompositePresentationFences,
+  extractFencedBlocks,
   normalizeVisualFences,
+  resolveIntelligentUi,
+  validateMermaidSource,
   validateVisualResponse,
   type VisualIntentKind,
 } from "@charan-interiors/contracts";
@@ -33,12 +36,79 @@ export interface VisualRepairContext {
   signal: AbortSignal;
 }
 
+const VISUAL_FENCE_LANG_RE =
+  /^(?:mermaid(?::[\w-]+)?|mmd|sara-ui(?::[\w-]+)?|json:[\w-]+|presentation|slides?|infographic|gantt|chart|pie|doughnut|donut|barchart|linechart|areachart)$/i;
+
+function isFenceValidVisual(language: string, body: string): boolean {
+  const lang = language.trim().toLowerCase();
+  if (lang === "mermaid" || lang === "mmd" || lang.startsWith("mermaid:") || (lang === "gantt" && /^\s*gantt\b/i.test(body))) {
+    return validateMermaidSource(body).valid;
+  }
+  try {
+    const parsed = JSON.parse(body.replace(/,\s*([\]}])/g, "$1").trim());
+    const resolution = resolveIntelligentUi(parsed, language);
+    if (resolution.status !== "ready") return false;
+    if (resolution.type === "mermaid") {
+      return validateMermaidSource((resolution.payload as { chart: string }).chart).valid;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function recoverTrailingProseFromUnclosedFence(body: string): string {
+  const parts = body.split(/\n\n+/);
+  if (parts.length < 2) return "";
+  const proseStartIndex = parts.findIndex((part, idx) => {
+    if (idx === 0) return false;
+    const trimmed = part.trim();
+    if (!trimmed) return false;
+    // Skip chunks that still look like JSON or Mermaid syntax
+    if (/^[\[{}"']/.test(trimmed)) return false;
+    if (/(?:-->|==>|-\.->|->>|-->>)/.test(trimmed)) return false;
+    if (/^(?:flowchart|graph|sequenceDiagram|classDiagram|stateDiagram|erDiagram|subgraph|end|style|classDef|class|%%)\b/i.test(trimmed)) {
+      return false;
+    }
+    return true;
+  });
+  if (proseStartIndex === -1) return "";
+  return parts.slice(proseStartIndex).join("\n\n").trim();
+}
+
 function stripBrokenVisualFences(draft: string): string {
-  return draft
-    .replace(
-      /`{3,}\s*(?:sara-ui(?::[^\s`]*)?|json(?::[^\s`]*)?|mermaid(?::[^\s`]*)?|mmd)\b[\s\S]*?(?:`{3,}|$)/gi,
-      ""
-    )
+  const normalized = draft.replace(/\r\n?/g, "\n");
+  const fences = extractFencedBlocks(normalized);
+  if (fences.length === 0) return normalized.trim();
+
+  let cursor = 0;
+  const segments: string[] = [];
+
+  for (const fence of fences) {
+    const lang = fence.language.trim().toLowerCase();
+    const isVisualFence =
+      VISUAL_FENCE_LANG_RE.test(lang) ||
+      (lang === "json" &&
+        /"(?:type|chartType|series|blocks|processes|states|stages|nodes)"\s*:/.test(fence.body));
+
+    if (!isVisualFence) continue;
+    if (fence.isClosed && isFenceValidVisual(fence.language, fence.body)) {
+      continue;
+    }
+
+    segments.push(normalized.slice(cursor, fence.startIndex));
+    if (!fence.isClosed) {
+      const recoveredProse = recoverTrailingProseFromUnclosedFence(fence.body);
+      if (recoveredProse) {
+        segments.push(recoveredProse);
+      }
+    }
+    cursor = fence.endIndex;
+  }
+
+  segments.push(normalized.slice(cursor));
+  return segments
+    .join("")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
