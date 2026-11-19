@@ -181,7 +181,7 @@ export const CRITPT_V2_HARD_RESULTS: readonly EvaluationResult[] = [
     id: "deepseek-v4-1-flash-1017",
     name: "DeepSeek V4.1 Flash 1017 (max)",
     creator: "deepseek",
-    value: 50.6,
+    value: 25,
     modelId: "deepseek-v4-1-flash-max",
   },
   { id: "glm-5-3", name: "GLM-5.3 (max)", creator: "zai", value: 57.4, modelId: "glm-5-3-max" },

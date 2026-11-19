@@ -1,5 +1,5 @@
-import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, List, Minus, Plus } from "lucide-react";
+import React, { useState, useMemo, useEffect, useCallback, useRef, useId } from "react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, List, Minus, Plus } from "lucide-react";
 import { CreatorLogo } from "../ui/CreatorLogo";
 import { getBenchmarkChartColor, getCreatorColor } from "../ui/creatorBranding";
 import { BENCHMARK_MODELS, CREATOR_METADATA } from "../data/benchmarkModels";
@@ -911,6 +911,134 @@ const CREATOR_FILTER_OPTIONS = [
   { id: "meta", label: "Meta" },
 ] as const;
 
+const CreatorFilterDropdown: React.FC<{
+  value: string;
+  onChange: (creator: string) => void;
+}> = ({ value, onChange }) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const menuId = useId();
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const selectedIndex = Math.max(
+    0,
+    CREATOR_FILTER_OPTIONS.findIndex((option) => option.id === value)
+  );
+  const selectedOption = CREATOR_FILTER_OPTIONS[selectedIndex];
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    optionRefs.current[selectedIndex]?.focus();
+
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsOpen(false);
+    };
+
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [isOpen, selectedIndex]);
+
+  return (
+    <div ref={dropdownRef} className="relative w-full sm:w-56">
+      <button
+        type="button"
+        ref={triggerRef}
+        aria-label="Filter by creator"
+        aria-haspopup="menu"
+        aria-controls={menuId}
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen((open) => !open)}
+        onKeyDown={(event) => {
+          if (
+            event.key === "ArrowDown" ||
+            event.key === "ArrowUp" ||
+            event.key === "Home" ||
+            event.key === "End"
+          ) {
+            event.preventDefault();
+            setIsOpen(true);
+            const index =
+              event.key === "Home"
+                ? 0
+                : event.key === "End"
+                  ? CREATOR_FILTER_OPTIONS.length - 1
+                  : selectedIndex;
+            requestAnimationFrame(() => optionRefs.current[index]?.focus());
+          }
+        }}
+        className="flex h-10 w-full items-center justify-between border border-neutral-200 bg-white px-3 text-sm text-neutral-800 shadow-2xs transition-colors hover:bg-neutral-50 focus:border-neutral-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-300"
+      >
+        <span>{selectedOption.label}</span>
+        <ChevronDown
+          size={16}
+          aria-hidden="true"
+          className={`text-neutral-500 transition-transform ${isOpen ? "rotate-180" : ""}`}
+        />
+      </button>
+      {isOpen && (
+        <div
+          id={menuId}
+          role="menu"
+          aria-label="Filter by creator"
+          className="absolute right-0 z-40 mt-1.5 w-full border border-neutral-200 bg-white p-1 shadow-lg"
+        >
+          {CREATOR_FILTER_OPTIONS.map((option) => {
+            const isSelected = option.id === value;
+            const optionIndex = CREATOR_FILTER_OPTIONS.indexOf(option);
+            return (
+              <button
+                key={option.id}
+                ref={(element) => {
+                  optionRefs.current[optionIndex] = element;
+                }}
+                type="button"
+                role="menuitemradio"
+                aria-checked={isSelected}
+                onKeyDown={(event) => {
+                  let nextIndex: number | null = null;
+                  if (event.key === "ArrowDown") nextIndex = (optionIndex + 1) % CREATOR_FILTER_OPTIONS.length;
+                  if (event.key === "ArrowUp") nextIndex = (optionIndex - 1 + CREATOR_FILTER_OPTIONS.length) % CREATOR_FILTER_OPTIONS.length;
+                  if (event.key === "Home") nextIndex = 0;
+                  if (event.key === "End") nextIndex = CREATOR_FILTER_OPTIONS.length - 1;
+                  if (event.key === "Escape") {
+                    event.preventDefault();
+                    setIsOpen(false);
+                    triggerRef.current?.focus();
+                  } else if (nextIndex !== null) {
+                    event.preventDefault();
+                    optionRefs.current[nextIndex]?.focus();
+                  }
+                }}
+                onClick={() => {
+                  onChange(option.id);
+                  setIsOpen(false);
+                  triggerRef.current?.focus();
+                }}
+                className={`flex w-full items-center justify-between px-3 py-2 text-left text-sm transition-colors hover:bg-neutral-50 focus:bg-neutral-50 focus:outline-none ${
+                  isSelected ? "font-medium text-blue-600" : "text-neutral-700"
+                }`}
+              >
+                <span>{option.label}</span>
+                {isSelected && <Check size={15} aria-hidden="true" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+};
+
 const LANGUAGE_SECTION_LINKS = [
   { id: "overview-intelligence-index", label: "Intelligence Index" },
   { id: "overview-time-per-task", label: "Time per Task" },
@@ -953,6 +1081,7 @@ function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
   const [activePointId, setActivePointId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>(() =>
     BENCHMARK_MODELS.flatMap((model) => {
+      if (creatorFilter !== "all" && model.creator.toLowerCase() !== creatorFilter) return [];
       const score = model.quality.intelligenceIndex;
       const cost = model.pricing.costPerTaskUsd;
       return score != null && cost != null && model.pricingAvailable !== false
@@ -1465,26 +1594,7 @@ export const ModelsOverviewView: React.FC = () => {
 
       {/* Creator Filter */}
       <div className="flex w-full justify-end pb-4">
-        <label className="relative block w-full sm:w-56">
-          <span className="sr-only">Filter by creator</span>
-          <select
-            value={creatorFilter}
-            onChange={(event) => setCreatorFilter(event.target.value)}
-            aria-label="Filter by creator"
-            className="h-10 w-full appearance-none border border-neutral-200 bg-white px-3 pr-9 text-sm text-neutral-800 shadow-2xs transition-colors hover:bg-neutral-50 focus:border-neutral-400 focus:outline-hidden"
-          >
-            {CREATOR_FILTER_OPTIONS.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          <ChevronDown
-            size={16}
-            aria-hidden="true"
-            className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500"
-          />
-        </label>
+        <CreatorFilterDropdown value={creatorFilter} onChange={setCreatorFilter} />
       </div>
 
       <div className="flex w-full flex-col gap-8 sm:gap-10">
@@ -1493,25 +1603,25 @@ export const ModelsOverviewView: React.FC = () => {
             <div className="flex w-full min-w-0 flex-col gap-8 sm:gap-10">
               {/* Intelligence */}
               <div className="mx-auto w-full max-w-5xl">
-                <BenchmarkBarCard config={filteredIntelligence} />
+                <BenchmarkBarCard key={`intelligence-${creatorFilter}`} config={filteredIntelligence} />
               </div>
 
               <div aria-hidden="true" className="w-full border-t border-transparent" />
 
-              <ModelTradeoffChart creatorFilter={creatorFilter} />
+              <ModelTradeoffChart key={`tradeoff-${creatorFilter}`} creatorFilter={creatorFilter} />
 
               <div aria-hidden="true" className="w-full border-t border-transparent" />
 
               {/* Speed */}
               <div className="mx-auto w-full max-w-5xl">
-                <BenchmarkBarCard config={filteredSpeed} />
+                <BenchmarkBarCard key={`speed-${creatorFilter}`} config={filteredSpeed} />
               </div>
 
               <div aria-hidden="true" className="w-full border-t border-transparent" />
 
               {/* Cost per task */}
               <div id="overview-summary-cost-per-task" className="mx-auto w-full max-w-5xl">
-                <BenchmarkBarCard config={filteredCost} />
+                <BenchmarkBarCard key={`cost-${creatorFilter}`} config={filteredCost} />
               </div>
 
               <div aria-hidden="true" className="w-full border-t border-transparent" />
