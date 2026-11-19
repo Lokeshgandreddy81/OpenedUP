@@ -205,6 +205,17 @@ export const ProcessLifecyclePayloadSchema = z
         message: `Initial state "${payload.initialStateId}" must match a declared state.`,
       });
     }
+    payload.states.forEach((state, stateIndex) => {
+      state.transitionsTo.forEach((transition, transitionIndex) => {
+        if (!stateIds.has(transition.targetStateId.trim().toLowerCase())) {
+          context.addIssue({
+            code: "custom",
+            path: ["states", stateIndex, "transitionsTo", transitionIndex, "targetStateId"],
+            message: `Transition target "${transition.targetStateId}" does not match any declared state.`,
+          });
+        }
+      });
+    });
   });
 
 export const ExecutionPipelinePayloadSchema = z

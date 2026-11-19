@@ -458,3 +458,20 @@ test("[audit #11] ChartVisualPayloadSchema rejects all-zero pie and doughnut cha
   });
   assert.equal(zeroDoughnut.success, false, "All-zero doughnut chart must be rejected at contract level");
 });
+
+test("[audit #12] ProcessLifecyclePayloadSchema rejects transitions referencing undeclared targetStateId", () => {
+  const badTransition = ProcessLifecyclePayloadSchema.safeParse({
+    type: "process_lifecycle",
+    initialStateId: "ready",
+    states: [
+      {
+        id: "ready",
+        name: "Ready",
+        shortDesc: "Waiting",
+        detailedExplanation: "Waiting for CPU",
+        transitionsTo: [{ targetStateId: "ghost_state", eventLabel: "Dispatch" }],
+      },
+    ],
+  });
+  assert.equal(badTransition.success, false, "Transition to undeclared targetStateId must be rejected");
+});
