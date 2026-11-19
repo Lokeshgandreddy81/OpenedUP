@@ -8,7 +8,7 @@ const COMPACT_FLOWCHART_RESPONSE = `Here is the request validation flow (compact
 
 \`\`\`mermaid flowchart TD; Start["User submits diagram or chart request"] --> Check{"Is schema and semantic validation passing?"}; Check -->|Yes| Render["Render verified visual in Sara chat"]; Check -->|No| Repair["Run bounded repair with diagnostics"]; Repair --> Retry{"Valid after retry?"}; Retry -->|Yes| Render; Retry -->|No| Notice["Show honest failure notice"]\`\`\``;
 
-const SEQUENCE_AND_STATE_RESPONSE = `Sequence and state diagrams:
+const SEQUENCE_RESPONSE = `Sequence diagram:
 
 \`\`\`mermaid
 sequenceDiagram
@@ -19,7 +19,9 @@ sequenceDiagram
   API->>Validator: Validate syntax and semantics
   Validator-->>API: Verified Mermaid block
   API-->>User: Stream final response
-\`\`\`
+\`\`\``;
+
+const STATE_DIAGRAM_RESPONSE = `State diagram:
 
 \`\`\`mermaid
 stateDiagram-v2
@@ -29,6 +31,21 @@ stateDiagram-v2
   Validating --> Repairing: Invalid output
   Repairing --> Rendered: Repaired
   Repairing --> FailedNotice: Max retries reached
+\`\`\``;
+
+const CLASS_DIAGRAM_RESPONSE = `Class diagram:
+
+\`\`\`mermaid
+classDiagram
+  class VisualValidator {
+    +validate(source)
+    +sanitize(svg)
+  }
+  class DiagramRenderer {
+    +render(chart)
+    +checkContrast()
+  }
+  VisualValidator --> DiagramRenderer : feeds verified source
 \`\`\``;
 
 const COMPOSITE_AND_CHART_RESPONSE = `\`\`\`sara-ui:composite
@@ -109,11 +126,25 @@ const VisualPipelinePreview: React.FC = () => (
       <AssistantResponse content={COMPACT_FLOWCHART_RESPONSE} isStreaming={false} />
     </section>
 
-    <section data-testid="case-sequence-state" className="rounded-2xl border border-neutral-200 p-4">
+    <section data-testid="case-sequence-diagram" className="rounded-2xl border border-neutral-200 p-4">
       <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
-        2. Sequence &amp; State Diagrams
+        2a. Sequence Diagram
       </h2>
-      <AssistantResponse content={SEQUENCE_AND_STATE_RESPONSE} isStreaming={false} />
+      <AssistantResponse content={SEQUENCE_RESPONSE} isStreaming={false} />
+    </section>
+
+    <section data-testid="case-state-diagram" className="rounded-2xl border border-neutral-200 p-4">
+      <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
+        2b. State Diagram (stateDiagram-v2)
+      </h2>
+      <AssistantResponse content={STATE_DIAGRAM_RESPONSE} isStreaming={false} />
+    </section>
+
+    <section data-testid="case-class-diagram" className="rounded-2xl border border-neutral-200 p-4">
+      <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
+        2c. Class Diagram (classDiagram)
+      </h2>
+      <AssistantResponse content={CLASS_DIAGRAM_RESPONSE} isStreaming={false} />
     </section>
 
     <section data-testid="case-composite-chart" className="rounded-2xl border border-neutral-200 p-4">

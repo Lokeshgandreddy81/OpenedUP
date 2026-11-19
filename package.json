@@ -15,6 +15,7 @@
     "dev": "node packages/scripts/dev.mjs",
     "build": "npm run --workspaces --if-present build",
     "test": "npm run test --workspaces --if-present",
+    "test:e2e": "npm run --workspace=@charan-interiors/frontend test:e2e",
     "typecheck": "npm run --workspace=@charan-interiors/contracts build && npm run --workspaces --if-present typecheck",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
