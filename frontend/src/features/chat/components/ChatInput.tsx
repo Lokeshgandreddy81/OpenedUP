@@ -906,7 +906,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             onKeyDown={handleKeyDown}
             placeholder={isDictating ? "Listening… speak now…" : placeholder}
             rows={1}
-            className="chat-composer-input w-full resize-none select-text bg-transparent px-1 py-0.5 text-[14.5px] font-normal leading-[1.5] tracking-normal text-neutral-900 text-left outline-none placeholder:font-normal placeholder:text-neutral-400 placeholder:text-[14px] focus:placeholder:text-neutral-300 min-h-[28px] max-h-[min(200px,35vh)] overflow-y-auto focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-200"
+            className="chat-composer-input w-full resize-none select-text bg-transparent px-1 py-0.5 text-[14.5px] font-normal leading-[1.5] tracking-normal text-neutral-900 text-left outline-none placeholder:font-normal placeholder:text-neutral-400 placeholder:text-[14px] focus:placeholder:text-neutral-300 min-h-[28px] max-h-[min(200px,35vh)] overflow-y-auto"
           />
 
           {/* Bottom action row: Plus on left, Model selector + Stop/Send on right */}
