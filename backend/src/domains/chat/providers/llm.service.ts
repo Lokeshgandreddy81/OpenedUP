@@ -1203,7 +1203,7 @@ async function callAnthropic(params: {
   maxTokens: number;
   images?: PreparedImage[];
   signal?: AbortSignal | undefined;
-}): Promise<{ text: string; usage?: LlmGenerateResult["usage"] }> {
+}): Promise<{ text: string; usage?: LlmGenerateResult["usage"]; finishReason?: string }> {
   const images = params.images || [];
   const cleanApiKey = params.apiKey.replace(/[^\x21-\x7E]/g, "");
   const endpoint = `${params.baseUrl.replace(/\/+$/, "")}/messages`;
@@ -1232,6 +1232,7 @@ async function callAnthropic(params: {
 
   const data = (await response.json()) as {
     content?: Array<{ type: string; text?: string }>;
+    stop_reason?: unknown;
     usage?: { input_tokens?: number; output_tokens?: number };
   };
   const text = data.content
@@ -1239,9 +1240,11 @@ async function callAnthropic(params: {
     .map((c) => c.text)
     .join("\n");
   const usage = normalizeUsage(data.usage?.input_tokens, data.usage?.output_tokens, undefined);
+  const finishReason = safeProviderReason(data.stop_reason);
   return {
     text: requireProviderText(text, "anthropic"),
     ...(usage ? { usage } : {}),
+    ...(finishReason ? { finishReason } : {}),
   };
 }
 
@@ -1261,7 +1264,7 @@ async function callOpenAICompatible(params: {
   supportsNativeEffort: boolean;
   images?: PreparedImage[];
   signal?: AbortSignal | undefined;
-}): Promise<{ text: string; usage?: LlmGenerateResult["usage"] }> {
+}): Promise<{ text: string; usage?: LlmGenerateResult["usage"]; finishReason?: string }> {
   const images = params.images || [];
   const cleanApiKey = params.apiKey.replace(/[^\x21-\x7E]/g, "");
   const endpoint = `${params.baseUrl.replace(/\/+$/, "")}/chat/completions`;
@@ -1297,7 +1300,10 @@ async function callOpenAICompatible(params: {
   }
 
   const data = (await response.json()) as {
-    choices?: Array<{ message?: { content?: string | Array<{ text?: string }> } }>;
+    choices?: Array<{
+      message?: { content?: string | Array<{ text?: string }> };
+      finish_reason?: unknown;
+    }>;
     usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
   };
   const usage = normalizeUsage(
@@ -1312,9 +1318,11 @@ async function callOpenAICompatible(params: {
       : Array.isArray(rawContent)
         ? rawContent.map((part) => part.text || "").join("")
         : undefined;
+  const finishReason = safeProviderReason(data.choices?.[0]?.finish_reason);
   return {
     text: requireProviderText(contentText, params.provider),
     ...(usage ? { usage } : {}),
+    ...(finishReason ? { finishReason } : {}),
   };
 }
 
@@ -1332,7 +1340,7 @@ async function callGoogleGemini(params: {
   maxTokens: number;
   images?: PreparedImage[];
   signal?: AbortSignal | undefined;
-}): Promise<{ text: string; modelUsed: string; usage?: LlmGenerateResult["usage"] }> {
+}): Promise<{ text: string; modelUsed: string; usage?: LlmGenerateResult["usage"]; finishReason?: string }> {
   const images = params.images || [];
   const contents = buildGeminiContents(params.messages, images);
   const cleanApiKey = params.apiKey.replace(/[^\x21-\x7E]/g, "");
@@ -1362,9 +1370,9 @@ async function callGoogleGemini(params: {
     response.usageMetadata?.candidatesTokenCount,
     response.usageMetadata?.totalTokenCount
   );
+  const finishReason = safeProviderReason(response.candidates?.[0]?.finishReason);
   if (!response.text?.trim()) {
     const blockReason = safeProviderReason(response.promptFeedback?.blockReason);
-    const finishReason = safeProviderReason(response.candidates?.[0]?.finishReason);
     if (blockReason) {
       throw new Error(`EMPTY_PROVIDER_RESPONSE:google:PROMPT_BLOCKED:${blockReason}`);
     }
@@ -1376,6 +1384,7 @@ async function callGoogleGemini(params: {
     text: requireProviderText(response.text, "google"),
     modelUsed: params.model,
     ...(usage ? { usage } : {}),
+    ...(finishReason ? { finishReason } : {}),
   };
 }
 

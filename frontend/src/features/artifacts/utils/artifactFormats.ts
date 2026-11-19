@@ -18,6 +18,8 @@ export function getArtifactFileInfo(fileName: string): {
     py: "python",
     html: "html",
     svg: "svg",
+    mmd: "mermaid",
+    mermaid: "mermaid",
     xml: "xml",
     css: "css",
     json: "json",
@@ -58,6 +60,8 @@ const extensionByLanguage: Record<string, string> = {
   python: "py",
   html: "html",
   svg: "svg",
+  mermaid: "mmd",
+  mmd: "mmd",
   markup: "html",
   xml: "xml",
   css: "css",
@@ -91,7 +95,15 @@ export function normalizeArtifactLanguage(language?: string): string {
 export function isRenderableMarkup(category: ArtifactCategory, language?: string, content?: string): boolean {
   if (category !== "Code") return false;
   const lang = (language || "").trim().toLowerCase();
-  if (lang === "html" || lang === "svg" || lang === "xml" || lang === "markup") {
+  if (
+    lang === "html" ||
+    lang === "svg" ||
+    lang === "xml" ||
+    lang === "markup" ||
+    lang === "mermaid" ||
+    lang === "mmd" ||
+    lang.startsWith("sara-ui")
+  ) {
     return true;
   }
   if (content) {

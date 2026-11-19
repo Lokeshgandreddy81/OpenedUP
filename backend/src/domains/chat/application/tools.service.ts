@@ -498,14 +498,14 @@ C. ARRAY & SEARCH STEPPERS:
 For a concrete search or sorting trace, you may emit a \`\`\`sara-ui:array block with valid JSON containing:
 \`\`\`sara-ui:array
 {
-  "type": "array",
+  "type": "array_visualization",
   "title": "Binary Search Visual Walkthrough",
   "algorithm": "Binary Search (O(log n))",
   "target": 23,
   "array": [2, 5, 8, 12, 16, 23, 38, 56, 72],
   "steps": [
-    { "step": 1, "low": 0, "high": 8, "mid": 4, "action": "eliminate_left", "explanation": "Mid element is 16 < 23. Discard left half." },
-    { "step": 2, "low": 5, "high": 8, "mid": 6, "action": "eliminate_right", "explanation": "Mid element is 38 > 23. Discard right half." },
+    { "step": 1, "low": 0, "high": 8, "mid": 4, "action": "search_right", "explanation": "Mid element is 16 < 23. Discard left half." },
+    { "step": 2, "low": 5, "high": 8, "mid": 6, "action": "search_left", "explanation": "Mid element is 38 > 23. Discard right half." },
     { "step": 3, "low": 5, "high": 5, "mid": 5, "action": "found", "explanation": "Mid element is 23 == 23. Target found!" }
   ],
   "result": { "found": true, "index": 5, "totalComparisons": 3, "timeComplexity": "O(log n)", "spaceComplexity": "O(1)" }
@@ -523,6 +523,9 @@ For a useful comparison, use a markdown table or a \`\`\`sara-ui:table block wit
 
 G. DATA CHARTS:
 When real or transparently calculable quantitative data is available and a chart helps, you may emit \`\`\`sara-ui:chart JSON containing type "chart", chartType (bar, line, area, scatter, radar, pie, doughnut), title, xAxisLabels, and series [{ label, values, color?, xValues? }]. Never invent values to fill a chart.
+
+Unsupported formats:
+Inline chat does not run JS/Canvas/WebGL/3D; HTML/SVG are static sandboxed artifacts only. State unsupported formats plainly.
 
 </visual_learning_protocol>
 

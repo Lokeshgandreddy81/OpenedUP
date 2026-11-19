@@ -298,7 +298,8 @@ const PresentationDiagram: React.FC<{ data: PresentationDiagramBlock }> = ({ dat
                       height={22}
                       rx={8}
                       fill="white"
-                      stroke="transparent"
+                      stroke="#e2e8f0"
+                      strokeWidth="1"
                     />
                     <text
                       x={labelX}
@@ -323,8 +324,8 @@ const PresentationDiagram: React.FC<{ data: PresentationDiagramBlock }> = ({ dat
                 width={node.width}
                 height={node.height}
                 rx={14}
-                fill="white"
-                stroke="transparent"
+                fill="#ffffff"
+                stroke="#cbd5e1"
                 strokeWidth="1.25"
               />
               <text x={node.x + 34} y={node.y + 42} fontSize="13" fontWeight="700" fill="#0f172a">

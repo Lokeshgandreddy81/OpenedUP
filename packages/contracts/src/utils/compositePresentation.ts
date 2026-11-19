@@ -12,6 +12,16 @@ function text(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() ? value.trim() : undefined;
 }
 
+function unwrapEnvelope(value: unknown): RecordValue | undefined {
+  let current = record(value);
+  for (let depth = 0; current && depth < 3; depth += 1) {
+    const nested = record(current.visualization ?? current.data);
+    if (!nested || nested === current) break;
+    current = { ...current, ...nested };
+  }
+  return current;
+}
+
 function presentationHint(value: unknown): boolean {
   if (typeof value !== "string") return false;
   const normalized = value
@@ -38,12 +48,22 @@ function normalizeBlocks(raw: RecordValue): unknown[] {
   if (Array.isArray(source)) {
     return source.slice(0, 12).map((value) => {
       const block = record(value);
-      if (!block || typeof block.kind === "string") return value;
+      if (!block) return value;
+      if (typeof block.kind === "string") {
+        // Normalize common minor variations on explicit kinds
+        if (block.kind === "diagram") {
+          return {
+            ...block,
+            direction: block.direction === "TB" || block.direction === "TD" ? "TB" : "LR",
+          };
+        }
+        return block;
+      }
       if (Array.isArray(block.nodes) && Array.isArray(block.edges)) {
         return {
           kind: "diagram",
           title: text(block.title),
-          direction: block.direction === "TB" ? "TB" : "LR",
+          direction: block.direction === "TB" || block.direction === "TD" ? "TB" : "LR",
           nodes: block.nodes,
           edges: block.edges,
         };
@@ -51,12 +71,23 @@ function normalizeBlocks(raw: RecordValue): unknown[] {
       if (Array.isArray(block.steps)) {
         return { kind: "steps", title: text(block.title), steps: block.steps };
       }
+      if (Array.isArray(block.items)) {
+        return { kind: "comparison", title: text(block.title), items: block.items };
+      }
       if (block.chart && typeof block.chart === "object") {
         return { kind: "chart", chart: block.chart };
       }
       const body = text(
         block.body ?? block.content ?? block.text ?? block.description ?? block.summary
       );
+      if (typeof block.tone === "string" && ["insight", "example", "caution"].includes(block.tone) && body) {
+        return {
+          kind: "callout",
+          tone: block.tone,
+          title: text(block.title ?? block.heading),
+          body,
+        };
+      }
       return body ? { kind: "text", title: text(block.title ?? block.heading), body } : value;
     });
   }
@@ -66,7 +97,7 @@ function normalizeBlocks(raw: RecordValue): unknown[] {
       {
         kind: "diagram",
         title: text(raw.diagramTitle),
-        direction: raw.direction === "TB" ? "TB" : "LR",
+        direction: raw.direction === "TB" || raw.direction === "TD" ? "TB" : "LR",
         nodes: raw.nodes,
         edges: raw.edges,
       },
@@ -80,7 +111,7 @@ export function normalizeCompositePresentationInput(
   value: unknown,
   hint?: string
 ): unknown | undefined {
-  const raw = record(value);
+  const raw = unwrapEnvelope(value);
   if (!raw) return undefined;
 
   const declaredType = typeof raw.type === "string" ? raw.type : undefined;
@@ -115,22 +146,29 @@ export function canonicalizeCompositePresentationFences(content: string): {
   content: string;
   presentationCount: number;
 } {
-  const fencePattern = /```([^\r\n`]*)\r?\n([\s\S]*?)\r?\n```/g;
+  // Handle 3+ backticks, optional leading indentation, normal multi-line and compact single-line JSON fences
+  const fencePattern =
+    /^ {0,3}`{3,}([^\r\n`]*)(?:\r?\n([\s\S]*?)\r?\n|[ \t]+(\{[^\r\n]*\}))[ \t]*`{3,}[ \t]*$/gm;
   let presentationCount = 0;
   const normalizedContent = content.replace(
     fencePattern,
-    (fence: string, language: string, body: string) => {
+    (fence: string, language: string, multilineBody: string | undefined, inlineBody: string | undefined) => {
       const hint = language.trim();
       if (
         !/^(?:sara-ui(?::[\w-]+)?|json(?::[\w-]+)?|presentation|slides?|infographic)$/i.test(hint)
       ) {
         return fence;
       }
+      const rawBody = (multilineBody ?? inlineBody ?? "").trim();
       let parsed: unknown;
       try {
-        parsed = JSON.parse(body);
+        parsed = JSON.parse(rawBody);
       } catch {
-        return fence;
+        try {
+          parsed = JSON.parse(rawBody.replace(/,\s*([\]}])/g, "$1"));
+        } catch {
+          return fence;
+        }
       }
       const payload = parseCompositePresentationInput(parsed, hint);
       if (!payload) return fence;

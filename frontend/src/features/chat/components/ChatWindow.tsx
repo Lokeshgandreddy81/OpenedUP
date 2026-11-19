@@ -1944,12 +1944,17 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         .slice(0, messageIndex)
         .reverse()
         .find((item) => item.role === "user")?.content;
-      const codeBlocks = [...message.content.matchAll(/```([\w+-]*)\s*\n([\s\S]*?)```/g)];
-      const isSingleCodeArtifact = codeBlocks.length === 1;
+      const codeBlocks = [...message.content.matchAll(/```([\w+:-]*)\s*\n([\s\S]*?)```/g)];
+      const singleBlockLang = codeBlocks[0]?.[1]?.toLowerCase() || "";
+      const hasProseOutsideBlock =
+        codeBlocks.length === 1 &&
+        message.content.replace(codeBlocks[0]![0], "").trim().length > 0;
+      const isSingleCodeArtifact =
+        codeBlocks.length === 1 &&
+        !hasProseOutsideBlock &&
+        !singleBlockLang.startsWith("sara-ui");
       const category = isSingleCodeArtifact ? "Code" : "Documents";
-      const language = isSingleCodeArtifact
-        ? codeBlocks[0]?.[1]?.toLowerCase() || "text"
-        : "markdown";
+      const language = isSingleCodeArtifact ? singleBlockLang || "text" : "markdown";
       const content = isSingleCodeArtifact ? (codeBlocks[0]?.[2] || "").trim() : message.content;
       const heading = message.content.match(/^#{1,2}\s+(.+)$/m)?.[1]?.trim();
       const promptTitle = previousUserMessage?.replace(/\s+/g, " ").trim();

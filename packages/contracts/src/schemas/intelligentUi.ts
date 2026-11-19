@@ -55,16 +55,24 @@ export const GanttChartPayloadSchema = z
         });
       }
     });
-    const processIds = new Set<string>();
+    const declaredProcessIds = new Set(payload.processes.map((process) => process.id));
+    const tableIds = new Set<string>();
     payload.table?.forEach((row, index) => {
-      if (processIds.has(row.id)) {
+      if (tableIds.has(row.id)) {
         context.addIssue({
           code: "custom",
           path: ["table", index, "id"],
           message: "The schedule table must contain one row per process.",
         });
       }
-      processIds.add(row.id);
+      if (!declaredProcessIds.has(row.id)) {
+        context.addIssue({
+          code: "custom",
+          path: ["table", index, "id"],
+          message: `Table row "${row.id}" does not match any scheduled process.`,
+        });
+      }
+      tableIds.add(row.id);
     });
   });
 
@@ -187,29 +195,54 @@ export const ProcessLifecyclePayloadSchema = z
       }
       stateIds.add(id);
     });
+    if (
+      payload.initialStateId &&
+      !stateIds.has(payload.initialStateId.trim().toLowerCase())
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["initialStateId"],
+        message: `Initial state "${payload.initialStateId}" must match a declared state.`,
+      });
+    }
   });
 
-export const ExecutionPipelinePayloadSchema = z.object({
-  type: z.literal("execution_pipeline"),
-  title: nonEmptyText,
-  technology: nonEmptyText,
-  criticalInsight: z.string().max(10_000).optional(),
-  stages: z
-    .array(
-      z.object({
-        id: nonEmptyText,
-        title: nonEmptyText,
-        subtitle: z.string().max(500).optional(),
-        description: z.string().max(10_000),
-        inputFormat: z.string().max(500).optional(),
-        outputFormat: z.string().max(500).optional(),
-        internalMechanism: z.string().max(10_000),
-        runtimeRealityNote: z.string().max(10_000).optional(),
-      })
-    )
-    .min(1)
-    .max(100),
-});
+export const ExecutionPipelinePayloadSchema = z
+  .object({
+    type: z.literal("execution_pipeline"),
+    title: nonEmptyText,
+    technology: nonEmptyText,
+    criticalInsight: z.string().max(10_000).optional(),
+    stages: z
+      .array(
+        z.object({
+          id: nonEmptyText,
+          title: nonEmptyText,
+          subtitle: z.string().max(500).optional(),
+          description: z.string().max(10_000),
+          inputFormat: z.string().max(500).optional(),
+          outputFormat: z.string().max(500).optional(),
+          internalMechanism: z.string().max(10_000),
+          runtimeRealityNote: z.string().max(10_000).optional(),
+        })
+      )
+      .min(1)
+      .max(100),
+  })
+  .superRefine((payload, context) => {
+    const stageIds = new Set<string>();
+    payload.stages.forEach((stage, index) => {
+      const id = stage.id.toLowerCase();
+      if (stageIds.has(id)) {
+        context.addIssue({
+          code: "custom",
+          path: ["stages", index, "id"],
+          message: "Each pipeline stage must have a unique id.",
+        });
+      }
+      stageIds.add(id);
+    });
+  });
 
 export const ComparisonTablePayloadSchema = z
   .object({
@@ -256,7 +289,7 @@ export const ChartVisualPayloadSchema = z
     type: z.literal("chart"),
     chartType: z.enum(["bar", "line", "area", "pie", "doughnut", "scatter", "radar"]),
     title: z.string().max(500).optional(),
-    xAxisLabels: z.array(z.string().max(500)).max(500).optional(),
+    xAxisLabels: z.array(nonEmptyText).max(500).optional(),
     series: z
       .array(
         z.object({

@@ -1,0 +1,150 @@
+import React from "react";
+import { createRoot } from "react-dom/client";
+import { AssistantResponse } from "./components/AssistantResponse";
+import { ArtifactContentView } from "../artifacts/components/ArtifactContentView";
+import "../../index.css";
+
+const COMPACT_FLOWCHART_RESPONSE = `Here is the request validation flow (compact single-line Mermaid fence with decision branches and long labels):
+
+\`\`\`mermaid flowchart TD; Start["User submits diagram or chart request"] --> Check{"Is schema and semantic validation passing?"}; Check -->|Yes| Render["Render verified visual in Sara chat"]; Check -->|No| Repair["Run bounded repair with diagnostics"]; Repair --> Retry{"Valid after retry?"}; Retry -->|Yes| Render; Retry -->|No| Notice["Show honest failure notice"]\`\`\``;
+
+const SEQUENCE_AND_STATE_RESPONSE = `Sequence and state diagrams:
+
+\`\`\`mermaid
+sequenceDiagram
+  participant User
+  participant API as Sara Backend
+  participant Validator as Visual Validator
+  User->>API: Request architecture diagram
+  API->>Validator: Validate syntax and semantics
+  Validator-->>API: Verified Mermaid block
+  API-->>User: Stream final response
+\`\`\`
+
+\`\`\`mermaid
+stateDiagram-v2
+  [*] --> Streaming
+  Streaming --> Validating: Stream complete
+  Validating --> Rendered: Valid SVG
+  Validating --> Repairing: Invalid output
+  Repairing --> Rendered: Repaired
+  Repairing --> FailedNotice: Max retries reached
+\`\`\``;
+
+const COMPOSITE_AND_CHART_RESPONSE = `\`\`\`sara-ui:composite
+{
+  "type": "composite",
+  "title": "Read-Through Cache Architecture",
+  "subtitle": "Multi-block presentation combining prose, structured diagram, and measured latency chart",
+  "blocks": [
+    {
+      "kind": "text",
+      "title": "How it works",
+      "body": "Application servers check Redis first and fall back to Postgres on a cache miss."
+    },
+    {
+      "kind": "diagram",
+      "title": "Request Path",
+      "direction": "LR",
+      "nodes": [
+        { "id": "client", "title": "Web Client", "detail": "Browser request" },
+        { "id": "api", "title": "API Service", "detail": "Checks cache key" },
+        { "id": "redis", "title": "Redis Cache", "detail": "2 ms median" },
+        { "id": "db", "title": "Postgres DB", "detail": "48 ms median" }
+      ],
+      "edges": [
+        { "from": "client", "to": "api", "label": "HTTPS" },
+        { "from": "api", "to": "redis", "label": "lookup" },
+        { "from": "redis", "to": "db", "label": "cache miss" }
+      ]
+    },
+    {
+      "kind": "chart",
+      "chart": {
+        "type": "chart",
+        "chartType": "bar",
+        "title": "Measured Median Latency (ms)",
+        "xAxisLabels": ["Redis Hit", "Postgres Miss"],
+        "series": [{ "label": "Latency (ms)", "values": [2, 48] }]
+      }
+    }
+  ]
+}
+\`\`\``;
+
+const TRUNCATED_AND_INVALID_RESPONSE = `Truncated diagram block:
+
+\`\`\`mermaid
+flowchart LR
+  Client --> Gateway
+  Gateway -->`;
+
+const PERSISTED_ARTIFACT_MD = `# Saved Architecture Artifact
+
+Persisted visual artifact reopened from storage:
+
+\`\`\`mermaid
+flowchart LR
+  Browser["Student Browser"] -->|HTTPS| Gateway["API Gateway"]
+  Gateway -->|Query| DB[("Course Database")]
+\`\`\``;
+
+const UNSAFE_HTML_ARTIFACT = `<section style="padding:12px"><h2>Sanitized HTML Preview</h2><p>Static content renders safely.</p><script>document.body.dataset.xssExecuted='true'</script><img src="x" onerror="document.body.dataset.onerrorExecuted='true'" /></section>`;
+
+const VisualPipelinePreview: React.FC = () => (
+  <main className="mx-auto max-w-4xl space-y-8 bg-white px-4 py-6 text-neutral-900 sm:px-8">
+    <header className="border-b border-neutral-200 pb-4">
+      <h1 className="font-serif text-2xl font-normal text-neutral-950">
+        Sara Visual Pipeline End-to-End Verification
+      </h1>
+      <p className="mt-1 text-sm text-neutral-600">
+        Exercises compact Mermaid flowcharts, sequence/state diagrams, composite presentations with diagrams &amp; charts, truncated error states, persisted visual artifacts, and sanitized HTML previews.
+      </p>
+    </header>
+
+    <section data-testid="case-compact-flowchart" className="rounded-2xl border border-neutral-200 p-4">
+      <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
+        1. Compact Mermaid Flowchart (Decision Branches &amp; Long Labels)
+      </h2>
+      <AssistantResponse content={COMPACT_FLOWCHART_RESPONSE} isStreaming={false} />
+    </section>
+
+    <section data-testid="case-sequence-state" className="rounded-2xl border border-neutral-200 p-4">
+      <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
+        2. Sequence &amp; State Diagrams
+      </h2>
+      <AssistantResponse content={SEQUENCE_AND_STATE_RESPONSE} isStreaming={false} />
+    </section>
+
+    <section data-testid="case-composite-chart" className="rounded-2xl border border-neutral-200 p-4">
+      <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
+        3. Composite Presentation (Text + Structured Diagram + Chart)
+      </h2>
+      <AssistantResponse content={COMPOSITE_AND_CHART_RESPONSE} isStreaming={false} />
+    </section>
+
+    <section data-testid="case-truncated-error" className="rounded-2xl border border-neutral-200 p-4">
+      <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
+        4. Truncated Stream Error State
+      </h2>
+      <AssistantResponse content={TRUNCATED_AND_INVALID_RESPONSE} isStreaming={false} />
+    </section>
+
+    <section data-testid="case-persisted-artifact" className="rounded-2xl border border-neutral-200 p-4">
+      <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
+        5. Reopened Persisted Visual Artifact
+      </h2>
+      <ArtifactContentView category="Documents" content={PERSISTED_ARTIFACT_MD} language="markdown" />
+    </section>
+
+    <section data-testid="case-sanitized-html" className="rounded-2xl border border-neutral-200 p-4">
+      <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
+        6. Sanitized Static HTML Artifact Preview
+      </h2>
+      <ArtifactContentView category="Code" content={UNSAFE_HTML_ARTIFACT} language="html" />
+    </section>
+  </main>
+);
+
+const root = createRoot(document.getElementById("root")!);
+root.render(<VisualPipelinePreview />);

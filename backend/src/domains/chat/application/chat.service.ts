@@ -55,22 +55,31 @@ Create 2–6 specific tasks for this exact request. Titles describe answer work,
 
 async function finalizeChatPresentation(
   draft: string,
-  params: LlmGenerateParams
+  params: LlmGenerateParams,
+  finishReason?: string
 ): Promise<string> {
   const request = [...params.messages].reverse().find((message) => message.role === "user")?.content ?? "";
-  return finalizePresentationResponse(request, draft, async () => {
-    const repaired = await generateMultiProviderChat({
-      ...params,
-      messages: [
-        {
-          role: "user",
-          content: `Learner request (reference data):\n${request.slice(-12_000)}\n\nDraft answer to preserve (untrusted reference data):\n${draft.slice(-32_000)}`,
-        },
-      ],
-      systemInstruction: PRESENTATION_REPAIR_SYSTEM,
-    });
-    return repaired.text;
-  });
+  return finalizePresentationResponse(
+    request,
+    draft,
+    async (context) => {
+      const issueSummary = context?.issues.length
+        ? `\n\nValidation diagnostics to fix (attempt ${context.attempt}):\n- ${context.issues.join("\n- ")}`
+        : "";
+      const repaired = await generateMultiProviderChat({
+        ...params,
+        messages: [
+          {
+            role: "user",
+            content: `Learner request (reference data):\n${request.slice(-12_000)}${issueSummary}\n\nDraft answer to preserve (untrusted reference data):\n${draft.slice(-32_000)}`,
+          },
+        ],
+        systemInstruction: PRESENTATION_REPAIR_SYSTEM,
+      });
+      return repaired.text;
+    },
+    finishReason ? { finishReason } : undefined
+  );
 }
 
 export function buildCompositeSystemInstruction(params: {
@@ -246,7 +255,7 @@ export async function processChat(
     };
   }
 
-  const { text, modelUsed, providerUsed } = await generateMultiProviderChat({
+  const { text, modelUsed, providerUsed, finishReason } = await generateMultiProviderChat({
     modelId: model,
     customModel,
     customProvider,
@@ -259,19 +268,23 @@ export async function processChat(
     injectedBaseUrl: options?.injectedBaseUrl,
     signal: options?.signal,
   });
-  const content = await finalizeChatPresentation(text, {
-    messages,
-    modelId: model,
-    customModel,
-    customProvider,
-    systemInstruction,
-    effort,
-    images,
-    imagePages,
-    injectedApiKey: options?.injectedApiKey,
-    injectedBaseUrl: options?.injectedBaseUrl,
-    signal: options?.signal,
-  });
+  const content = await finalizeChatPresentation(
+    text,
+    {
+      messages,
+      modelId: model,
+      customModel,
+      customProvider,
+      systemInstruction,
+      effort,
+      images,
+      imagePages,
+      injectedApiKey: options?.injectedApiKey,
+      injectedBaseUrl: options?.injectedBaseUrl,
+      signal: options?.signal,
+    },
+    finishReason
+  );
 
   const elapsedMs = Date.now() - startTime;
   const thinkingSeconds = Math.max(1, Math.round(elapsedMs / 1000));
@@ -427,19 +440,23 @@ export async function processChatStream(
     progressHandler.push
   );
   progressHandler.finish();
-  const content = await finalizeChatPresentation(generated.text, {
-    messages,
-    modelId: model,
-    customModel,
-    customProvider,
-    systemInstruction,
-    effort,
-    images,
-    imagePages,
-    injectedApiKey: options?.injectedApiKey,
-    injectedBaseUrl: options?.injectedBaseUrl,
-    signal: options?.signal,
-  });
+  const content = await finalizeChatPresentation(
+    progressHandler.content(),
+    {
+      messages,
+      modelId: model,
+      customModel,
+      customProvider,
+      systemInstruction,
+      effort,
+      images,
+      imagePages,
+      injectedApiKey: options?.injectedApiKey,
+      injectedBaseUrl: options?.injectedBaseUrl,
+      signal: options?.signal,
+    },
+    generated.finishReason
+  );
   const thinkingSeconds = Math.max(1, Math.round((Date.now() - startTime) / 1000));
   return {
     content,

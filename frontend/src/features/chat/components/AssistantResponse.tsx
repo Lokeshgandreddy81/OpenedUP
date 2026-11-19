@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronUp, Copy } from "lucide-react";
+import { normalizeVisualFences } from "@charan-interiors/contracts";
 import { renderToString as renderKatexToString } from "katex";
 import "katex/dist/katex.min.css";
 import Prism from "prismjs";
@@ -88,12 +89,9 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
     return null;
   }
 
-  // Recover compact Mermaid fences some providers emit on one line. The regular
-  // Markdown parser needs the language and closing fence on their own lines.
-  const normalizedContent = content.replace(
-    /```\s*mermaid[ \t]+([\s\S]*?)```/gi,
-    (_fence, source: string) => `\`\`\`mermaid\n${source.replace(/;\s*/g, "\n").trim()}\n\`\`\``
-  );
+  // Normalize provider fence formatting variations (compact single-line fences,
+  // 4+ backticks, indented visual fences, aliases) at the shared contract boundary.
+  const normalizedContent = normalizeVisualFences(content);
   const lines = normalizedContent.replace(/\r\n/g, "\n").split("\n");
   const sectionHeadings = collectSectionHeadings(lines);
   const sectionIds = new Map(
@@ -113,17 +111,21 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
       continue;
     }
 
-    if (line.startsWith("```")) {
+    const fenceOpenMatch = /^ {0,3}(`{3,})(.*)$/.exec(line);
+    if (fenceOpenMatch) {
       const startIndex = index;
-      const language = line.slice(3).trim();
+      const fenceTicks = fenceOpenMatch[1] ?? "```";
+      const language = (fenceOpenMatch[2] ?? "").trim();
+      const closeFenceRe = new RegExp(`^\\s*\`{${fenceTicks.length},}\\s*$`);
       index += 1;
       const code: string[] = [];
-      while (index < lines.length && !lines[index]?.startsWith("```")) {
+      while (index < lines.length && !closeFenceRe.test(lines[index] ?? "")) {
         code.push(lines[index] ?? "");
         index += 1;
       }
-      const isCodeComplete = index < lines.length || !isStreaming;
-      if (index < lines.length) index += 1;
+      const isFenceClosed = index < lines.length;
+      const isCodeComplete = isFenceClosed || !isStreaming;
+      if (isFenceClosed) index += 1;
       const lineReference = parseLineReference(precedingParagraph, code.length);
       const answerContext = precedingParagraph;
       precedingParagraph = "";
@@ -133,6 +135,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
         rawLanguage: language,
         code: code.join("\n"),
         isCodeComplete,
+        isFenceClosed,
         isStreaming,
         lineReference,
         answerContext,
@@ -642,6 +645,7 @@ function renderVisualOrCodeBlock({
   rawLanguage,
   code,
   isCodeComplete,
+  isFenceClosed,
   isStreaming,
   lineReference,
   answerContext,
@@ -650,19 +654,44 @@ function renderVisualOrCodeBlock({
   rawLanguage: string;
   code: string;
   isCodeComplete: boolean;
+  isFenceClosed: boolean;
   isStreaming: boolean;
   lineReference: CodeLineReference | null;
   answerContext: string;
 }): React.ReactNode {
   const normLang = rawLanguage.trim().toLowerCase();
+  const isMermaidLang =
+    normLang === "mermaid" || normLang === "mmd" || normLang.startsWith("mermaid:");
 
   // 1. Mermaid Diagrams
-  if (normLang === "mermaid") {
+  if (isMermaidLang) {
+    if (!isFenceClosed && !isStreaming) {
+      return (
+        <section
+          key={`mermaid-truncated-${startIndex}`}
+          className="my-4 w-full min-w-0 rounded-xl border border-amber-200/80 bg-amber-50/60 px-4 py-3 text-sm text-amber-950"
+          role="alert"
+          aria-label="Incomplete diagram"
+        >
+          <p className="text-[13px] font-semibold leading-5">
+            This diagram was interrupted before completion and cannot be rendered as complete.
+          </p>
+          <details className="mt-2 text-xs text-amber-900">
+            <summary className="w-fit cursor-pointer font-medium underline underline-offset-4">
+              Inspect partial diagram source
+            </summary>
+            <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-white/80 px-3 py-2 font-mono text-[11px] leading-5 text-neutral-700">
+              <code>{code}</code>
+            </pre>
+          </details>
+        </section>
+      );
+    }
     return (
       <MermaidRenderer
         key={`mermaid-${startIndex}`}
         chart={code}
-        isStreaming={!isCodeComplete && isStreaming}
+        isStreaming={!isFenceClosed && isStreaming}
         answerContext={answerContext}
       />
     );
@@ -689,7 +718,7 @@ function renderVisualOrCodeBlock({
           key={`mermaid-gantt-${startIndex}`}
           chart={code}
           title="Gantt Timeline Diagram"
-          isStreaming={!isCodeComplete && isStreaming}
+          isStreaming={!isFenceClosed && isStreaming}
           answerContext={answerContext}
         />
       );
@@ -725,7 +754,7 @@ function renderVisualOrCodeBlock({
       }
     };
 
-    if (!isCodeComplete && isStreaming) {
+    if (!isFenceClosed && isStreaming) {
       return (
         <div
           key={`sara-ui-loading-${startIndex}`}
@@ -736,6 +765,29 @@ function renderVisualOrCodeBlock({
             Preparing visual…
           </span>
         </div>
+      );
+    }
+
+    if (!isFenceClosed && !isStreaming) {
+      return (
+        <section
+          key={`sara-ui-truncated-${startIndex}`}
+          className="my-4 w-full min-w-0 rounded-xl border border-amber-200/80 bg-amber-50/60 px-4 py-3 text-sm text-amber-950"
+          role="alert"
+          aria-label="Incomplete visual"
+        >
+          <p className="text-[13px] font-semibold leading-5">
+            This visual was cut off before completion and could not be rendered.
+          </p>
+          <details className="mt-2 text-xs text-amber-900">
+            <summary className="w-fit cursor-pointer font-medium underline underline-offset-4">
+              Inspect partial visual data
+            </summary>
+            <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-white/80 px-3 py-2 font-mono text-[11px] leading-5 text-neutral-700">
+              <code>{code}</code>
+            </pre>
+          </details>
+        </section>
       );
     }
 

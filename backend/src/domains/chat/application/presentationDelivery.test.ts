@@ -34,6 +34,20 @@ test("preserves a valid Mermaid diagram instead of replacing it with a text card
   assert.equal(repairCalls, 0);
 });
 
+test("preserves a valid sara-ui:chart without unnecessary repair", async () => {
+  const chart = `\`\`\`sara-ui:chart
+{"type":"chart","chartType":"bar","title":"Latency","xAxisLabels":["P50","P99"],"series":[{"label":"ms","values":[12,84]}]}
+\`\`\``;
+  let repairCalls = 0;
+  const result = await finalizePresentationResponse("Plot a bar chart of P50=12ms and P99=84ms.", chart, async () => {
+    repairCalls += 1;
+    return "";
+  });
+
+  assert.equal(repairCalls, 0);
+  assert.match(result, /sara-ui:chart/);
+});
+
 test("repairs an unsupported visual envelope into the canonical presentation contract", async () => {
   const draft = '```sara-ui:unknown\n{"sections":[]}\n```';
   const repaired = `\`\`\`sara-ui:composite
@@ -51,19 +65,74 @@ test("repairs an unsupported visual envelope into the canonical presentation con
   assert.match(canonical.content, /sara-ui:composite/);
 });
 
-test("falls back to a valid presentation card if repair fails", async () => {
+test("never silently replaces a failed diagram with a text-only Presentation card", async () => {
+  let repairCalls = 0;
   const result = await finalizePresentationResponse(
-    "Present the answer visually, not as text.",
-    "A durable queue stores the submission before the system confirms it.\n\n```sara-ui:unknown\n{}\n```",
+    "Draw a flowchart diagram of durable queues.",
+    "A durable queue stores the submission before the system confirms it.\n\n```mermaid\nflowchart TD\n  A -->\n```",
     async () => {
+      repairCalls += 1;
       throw new Error("repair unavailable");
     }
   );
 
-  const canonical = canonicalizeCompositePresentationFences(result);
-  assert.equal(canonical.presentationCount, 1);
-  assert.match(canonical.content, /durable queue stores the submission/);
-  assert.doesNotMatch(canonical.content, /sara-ui:unknown/);
+  assert.equal(repairCalls, 2);
+  assert.equal(canonicalizeCompositePresentationFences(result).presentationCount, 0);
+  assert.match(result, /durable queue stores the submission/);
+  assert.match(result, /Visual could not be rendered/i);
+});
+
+test("rejects a text-only Presentation card for a diagram request and repairs it into a real diagram", async () => {
+  const textOnlyDraft = `\`\`\`sara-ui:composite
+{"type":"composite","title":"Presentation","blocks":[{"kind":"text","body":"Steps A then B."}]}
+\`\`\``;
+  let repairCalls = 0;
+  const result = await finalizePresentationResponse(
+    "Draw an architecture diagram of the API gateway.",
+    textOnlyDraft,
+    async () => {
+      repairCalls += 1;
+      return `\`\`\`mermaid\nflowchart LR\n  Client["Client"] --> Gateway["API Gateway"]\n\`\`\``;
+    }
+  );
+
+  assert.equal(repairCalls, 1);
+  assert.match(result, /```mermaid/);
+  assert.match(result, /API Gateway/);
+});
+
+test("preserves honest missing-data prose when user requests a chart without data", async () => {
+  const honestProse =
+    "I cannot plot a chart because no actual sales data was provided. Share the numbers and labels and I will plot them.";
+  let repairCalls = 0;
+  const result = await finalizePresentationResponse(
+    "Make a bar chart of our Q4 sales.",
+    honestProse,
+    async () => {
+      repairCalls += 1;
+      return "";
+    }
+  );
+
+  assert.equal(repairCalls, 0);
+  assert.equal(result, honestProse);
+});
+
+test("detects truncated visual output via finishReason and repairs it", async () => {
+  const truncated = "Here is the sequence:\n\n```mermaid\nsequenceDiagram\n  Client->>Server: Request";
+  let sawTruncatedFlag = false;
+  const result = await finalizePresentationResponse(
+    "Draw a sequence diagram for login.",
+    truncated,
+    async (ctx) => {
+      sawTruncatedFlag = Boolean(ctx?.hasTruncatedFence);
+      return `\`\`\`mermaid\nsequenceDiagram\n  Client->>Server: POST /login\n  Server-->>Client: 200 OK\n\`\`\``;
+    },
+    { finishReason: "MAX_TOKENS" }
+  );
+
+  assert.equal(sawTruncatedFlag, true);
+  assert.match(result, /Server-->>Client: 200 OK/);
 });
 
 test("does not make a second model call for ordinary prose requests", async () => {

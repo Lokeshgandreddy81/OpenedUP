@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, useId } from "react";
 import { Maximize2, X } from "lucide-react";
+import { sanitizeSvgMarkup, validateMermaidSource } from "@charan-interiors/contracts";
 import mermaid from "mermaid";
 import { useDiagramPreview } from "./DiagramPreviewContext";
 
@@ -15,6 +16,9 @@ mermaid.initialize({
   startOnLoad: false,
   theme: "base",
   securityLevel: "strict",
+  // Use native SVG text globally so Safari does not mis-measure or drop
+  // foreignObject HTML labels inside flowchart, state, or class nodes.
+  htmlLabels: false,
   fontFamily:
     "ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
   themeVariables: {
@@ -30,6 +34,9 @@ mermaid.initialize({
     mainBkg: "#1e293b",
     nodeBorder: "transparent",
     nodeTextColor: "#ffffff",
+    textColor: "#0f172a",
+    labelColor: "#ffffff",
+    classText: "#ffffff",
     clusterBkg: "transparent",
     clusterBorder: "#cbd5e1",
     edgeLabelBackground: "#ffffff",
@@ -53,7 +60,7 @@ mermaid.initialize({
       filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.10)) !important;
       transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
     }
-    .node .label, .node .label text, .node text, .node .nodeLabel, .node foreignObject * {
+    .node .label, .node .label text, .node .label tspan, .node text, .node tspan, .node .nodeLabel, .node foreignObject div, .node foreignObject span {
       font-family: ui-sans-serif, system-ui, -apple-system, sans-serif !important;
       font-weight: 600 !important;
       font-size: 12.5px !important;
@@ -61,26 +68,11 @@ mermaid.initialize({
       text-align: center !important;
       fill: #ffffff !important;
       color: #ffffff !important;
+      opacity: 1 !important;
+      visibility: visible !important;
       text-shadow: none !important;
       stroke: none !important;
       -webkit-text-stroke: 0 !important;
-    }
-    .node foreignObject {
-      overflow: visible !important;
-    }
-    .node foreignObject > div {
-      box-sizing: border-box !important;
-      max-width: 100% !important;
-      padding: 3px 6px !important;
-      line-height: 1.35 !important;
-      overflow-wrap: anywhere !important;
-      text-align: center !important;
-      display: flex !important;
-      flex-direction: column !important;
-      align-items: center !important;
-      justify-content: center !important;
-      min-height: 100% !important;
-      overflow: visible !important;
     }
     .cluster rect {
       rx: 12px !important;
@@ -181,7 +173,9 @@ mermaid.initialize({
     }
   `,
   flowchart: {
-    htmlLabels: true,
+    // Native SVG text is sized predictably in Safari and avoids foreignObject
+    // layout differences that can leave rendered node shapes without labels.
+    htmlLabels: false,
     curve: "basis",
     padding: 18,
     nodeSpacing: 56,
@@ -372,7 +366,31 @@ function makeResponsiveSvg(svg: string, maxHeight: number | null): string {
     return `<foreignObject${attrs} style="overflow:visible !important;">`;
   });
 
-  return cleaned;
+  return sanitizeSvgMarkup(cleaned, { allowForeignObject: true });
+}
+
+/**
+ * Validates the actual rendered SVG output rather than trusting mermaid.render() alone.
+ * Checks for a valid positive viewBox and non-empty visible label text.
+ */
+export function validateRenderedMermaidSvg(svg: string, source: string): { valid: boolean; reason?: string } {
+  if (!svg || !/<svg\b/i.test(svg)) {
+    return { valid: false, reason: "Renderer did not produce an SVG element." };
+  }
+  const viewBox = /\bviewBox="[-\d.]+\s+[-\d.]+\s+([\d.]+)\s+([\d.]+)"/i.exec(svg);
+  const width = Number(viewBox?.[1]);
+  const height = Number(viewBox?.[2]);
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+    return { valid: false, reason: "Rendered SVG has an invalid or zero-size viewBox." };
+  }
+  // Confirm rendered diagram carries visible text labels (catches Safari/Mermaid blank-label regressions)
+  const textMatches = [...svg.matchAll(/<(?:text|tspan|p|span|div)\b[^>]*>([^<]+)<\//gi)]
+    .map((m) => m[1]?.trim() ?? "")
+    .filter((value) => value.length > 0);
+  if (textMatches.length === 0 && source.trim().length > 0) {
+    return { valid: false, reason: "Rendered diagram SVG contains no visible text labels." };
+  }
+  return { valid: true };
 }
 
 async function renderPreviewSvg(source: string, renderPrefix: string): Promise<string> {
@@ -383,15 +401,27 @@ async function renderPreviewSvg(source: string, renderPrefix: string): Promise<s
 
 async function renderMermaidSource(source: string, renderId: string) {
   const rawSource = formatMermaidSource(source);
+  const precheck = validateMermaidSource(rawSource);
+  if (!precheck.valid && precheck.issues.some((i) => /disallowed script|unsafe URL/i.test(i))) {
+    throw new Error(precheck.issues[0]);
+  }
   const styledSource = beautifyMermaidChart(rawSource);
   try {
-    return await mermaid.render(renderId, styledSource);
+    const styledResult = await mermaid.render(renderId, styledSource);
+    const check = validateRenderedMermaidSvg(styledResult.svg, rawSource);
+    if (check.valid) return styledResult;
+    if (styledSource === rawSource) throw new Error(check.reason || "Invalid rendered SVG.");
   } catch (styledError) {
     // Styling is an enhancement. If our rewrite or style injection is rejected,
     // retry the original diagram so valid model output still renders.
     if (styledSource === rawSource) throw styledError;
-    return mermaid.render(`${renderId}_raw`, rawSource);
   }
+  const rawResult = await mermaid.render(`${renderId}_raw`, rawSource);
+  const rawCheck = validateRenderedMermaidSvg(rawResult.svg, rawSource);
+  if (!rawCheck.valid) {
+    throw new Error(rawCheck.reason || "Rendered diagram SVG failed visibility validation.");
+  }
+  return rawResult;
 }
 
 export const MermaidRenderer: React.FC<MermaidRendererProps> = ({

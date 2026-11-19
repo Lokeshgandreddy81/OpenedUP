@@ -1,8 +1,21 @@
 import React, { useState } from "react";
 import { Check, Code2, Copy, Eye } from "lucide-react";
+import {
+  normalizeVisualFences,
+  sanitizeHtmlForPreview,
+  sanitizeSvgMarkup,
+} from "@charan-interiors/contracts";
 import Prism from "prismjs";
 import "../../../app/rendering/registerPrismLanguages";
-import { formatArtifactSize, isRenderableMarkup, normalizeArtifactLanguage } from "../utils/artifactFormats";
+import {
+  formatArtifactSize,
+  isRenderableMarkup,
+  normalizeArtifactLanguage,
+} from "../utils/artifactFormats";
+import {
+  IntelligentUiDispatcher,
+  MermaidRenderer,
+} from "../../chat/components/intelligent-ui";
 
 interface ArtifactContentViewProps {
   category: "Code" | "Documents";
@@ -45,8 +58,54 @@ export const ArtifactContentView: React.FC<ArtifactContentViewProps> = ({
   }
 
   const normalizedLanguage = normalizeArtifactLanguage(language);
+  const rawLangLower = (language || "").trim().toLowerCase();
+  const isMermaidArtifact = rawLangLower === "mermaid" || rawLangLower === "mmd";
+  const isSaraUiArtifact = rawLangLower.startsWith("sara-ui");
   const highlighted = tokenizeCode(content, normalizedLanguage);
   const lineCount = content.split("\n").length;
+
+  const renderLiveVisualPreview = () => {
+    if (isMermaidArtifact) {
+      return (
+        <div className="min-h-0 flex-1 overflow-auto bg-white p-4">
+          <MermaidRenderer chart={content} isStreaming={false} />
+        </div>
+      );
+    }
+    if (isSaraUiArtifact) {
+      const fenceType = rawLangLower.startsWith("sara-ui:")
+        ? rawLangLower.slice("sara-ui:".length).trim()
+        : undefined;
+      let parsed: unknown = null;
+      try {
+        parsed = JSON.parse(content);
+      } catch {
+        parsed = null;
+      }
+      return (
+        <div className="min-h-0 flex-1 overflow-auto bg-white p-4">
+          <IntelligentUiDispatcher
+            payload={parsed}
+            fenceType={fenceType}
+            rawContent={content}
+            isStreaming={false}
+          />
+        </div>
+      );
+    }
+    // Static, non-scripted sandboxed HTML/SVG preview (scripts and unsafe embedded content stripped).
+    return (
+      <div className="min-h-0 flex-1 bg-neutral-50/30 p-2">
+        <iframe
+          title="Artifact live preview"
+          sandbox=""
+          referrerPolicy="no-referrer"
+          className="h-full min-h-[360px] w-full rounded-xl border border-neutral-200/60 bg-white shadow-xs"
+          srcDoc={makeSandboxedHtml(content)}
+        />
+      </div>
+    );
+  };
 
   return (
     <section className="artifact-code-view flex h-full min-h-[280px] flex-col overflow-hidden rounded-2xl border border-neutral-200/60 bg-white text-[13px] text-neutral-800 shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
@@ -123,15 +182,7 @@ export const ArtifactContentView: React.FC<ArtifactContentViewProps> = ({
       </header>
 
       {canRenderLive && activeTab === "preview" ? (
-        <div className="min-h-0 flex-1 bg-neutral-50/30 p-2">
-          <iframe
-            title="Artifact live preview"
-            sandbox="allow-scripts"
-            referrerPolicy="no-referrer"
-            className="h-full min-h-[360px] w-full rounded-xl border border-neutral-200/60 bg-white shadow-xs"
-            srcDoc={makeSandboxedHtml(content)}
-          />
-        </div>
+        renderLiveVisualPreview()
       ) : (
         <div className="min-h-0 flex-1 overflow-auto py-4 font-mono leading-6 bg-neutral-50/40">
           <div className="grid w-max min-w-full grid-cols-[3rem_auto] gap-x-5 px-4">
@@ -173,13 +224,14 @@ function renderCodeTokens(tokens: Prism.TokenStream): React.ReactNode {
   ));
 }
 
-function makeSandboxedHtml(content: string): string {
+export function makeSandboxedHtml(content: string): string {
   const isSvg = /^\s*<svg[\s>]/i.test(content.trim());
+  const sanitized = isSvg ? sanitizeSvgMarkup(content) : sanitizeHtmlForPreview(content);
   const bodyStyles = isSvg
     ? "display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px;box-sizing:border-box;background:#ffffff;"
     : "font:15px/1.55 system-ui,-apple-system,sans-serif;margin:24px;color:#172033;background:#ffffff;";
 
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none';"><style>html{color-scheme:light;height:100%}body{${bodyStyles}}img,svg,canvas{max-width:100%;height:auto;display:block}</style></head><body>${content}</body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'none'; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none';"><style>html{color-scheme:light;height:100%}body{${bodyStyles}}img,svg,canvas{max-width:100%;height:auto;display:block}</style></head><body>${sanitized}</body></html>`;
 }
 
 const markdownInlinePattern =
@@ -235,7 +287,8 @@ function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
 }
 
 const MarkdownDocument: React.FC<{ content: string }> = ({ content }) => {
-  const lines = content.replace(/\r\n?/g, "\n").split("\n");
+  const normalized = normalizeVisualFences(content);
+  const lines = normalized.replace(/\r\n?/g, "\n").split("\n");
   const blocks: React.ReactNode[] = [];
   let index = 0;
   let blockId = 0;
@@ -246,7 +299,7 @@ const MarkdownDocument: React.FC<{ content: string }> = ({ content }) => {
       index += 1;
       continue;
     }
-    const fence = line.match(/^\s*```\s*([\w+-]*)\s*$/);
+    const fence = line.match(/^\s*```\s*([\w+:-]*)\s*$/);
     if (fence) {
       const codeLines: string[] = [];
       const rawLanguage = fence[1]?.trim().toLowerCase() || "";
@@ -257,6 +310,40 @@ const MarkdownDocument: React.FC<{ content: string }> = ({ content }) => {
       }
       index += 1;
       const codeContent = codeLines.join("\n");
+
+      // Render persisted Mermaid & Intelligent UI visuals inside saved document artifacts
+      if (rawLanguage === "mermaid" || rawLanguage === "mmd" || rawLanguage.startsWith("mermaid:")) {
+        blocks.push(
+          <MermaidRenderer key={`block-${blockId++}`} chart={codeContent} isStreaming={false} />
+        );
+        continue;
+      }
+      if (
+        rawLanguage === "sara-ui" ||
+        rawLanguage.startsWith("sara-ui:") ||
+        rawLanguage.startsWith("json:")
+      ) {
+        const fenceType = rawLanguage.includes(":")
+          ? rawLanguage.slice(rawLanguage.indexOf(":") + 1).trim()
+          : undefined;
+        let parsed: unknown = null;
+        try {
+          parsed = JSON.parse(codeContent);
+        } catch {
+          parsed = null;
+        }
+        blocks.push(
+          <IntelligentUiDispatcher
+            key={`block-${blockId++}`}
+            payload={parsed}
+            fenceType={fenceType}
+            rawContent={codeContent}
+            isStreaming={false}
+          />
+        );
+        continue;
+      }
+
       const normalizedLang = rawLanguage ? normalizeArtifactLanguage(rawLanguage) : "";
       const highlightedTokens = normalizedLang ? tokenizeCode(codeContent, normalizedLang) : null;
       blocks.push(
