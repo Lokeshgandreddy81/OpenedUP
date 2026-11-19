@@ -67,10 +67,10 @@ export const TokenUsageChartCard: React.FC = () => {
 
   return (
     <div className="w-full max-w-[1560px] mx-auto font-sans px-1">
-      <div ref={containerRef} className="w-full bg-white rounded-2xl relative select-none">
+      <div ref={containerRef} className="w-full bg-white relative select-none">
         {/* ── Tab bar ── */}
         <div className="flex items-center gap-1 px-6 sm:px-8 pt-4 pb-3 border-b border-transparent">
-          <span className="px-3 py-1.5 rounded-md text-[13px] font-semibold bg-[#F1F3F5] text-neutral-900 select-none">
+          <span className="px-3.5 py-1.5 text-[11px] font-medium bg-neutral-100 text-neutral-900 select-none">
             Token Usage
           </span>
         </div>
@@ -312,7 +312,7 @@ export const TokenUsageChartCard: React.FC = () => {
               {/* Interactive Tooltip Card */}
               {hoveredModel && tooltipPos && (
                 <div
-                  className="absolute z-50 bg-white border border-neutral-200/80 rounded-xl p-3.5 shadow-xl pointer-events-none transition-all duration-75 min-w-[240px]"
+                  className="absolute z-50 bg-white border border-neutral-200/80 p-3.5 shadow-xl pointer-events-none transition-all duration-75 min-w-[240px]"
                   style={{
                     left: `${Math.min(
                       (containerRef.current?.clientWidth || 900) - 260,
@@ -355,9 +355,7 @@ export const TokenUsageChartCard: React.FC = () => {
             <div className="flex items-start gap-2 py-3 text-[12.5px] text-neutral-500 leading-normal">
               <Info size={14} className="text-neutral-400 mt-0.5 shrink-0" />
               <span>
-                Values are mean total tokens per task from the Artificial Analysis Coding Agent
-                Index v2.1 snapshot checked November 18, 2026. This view uses the published
-                total-token field rather than input, cached-input, and output splits.{" "}
+                Published total tokens per task; input and output splits are not available.{" "}
                 <a
                   href="https://artificialanalysis.ai/agents/coding-agents"
                   target="_blank"

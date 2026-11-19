@@ -60,8 +60,8 @@ const TIME_NOTES: { id: string; title: string; body: string[] }[] = [
 ];
 
 const DEFAULT_OPEN_NOTE_IDS: Record<TimeTab, string[]> = {
-  executionTime: ["what-execution-time-measures"],
-  turns: ["what-turns-measure"],
+  executionTime: [],
+  turns: [],
 };
 
 // ── Chart geometry ──
@@ -287,26 +287,28 @@ export const ExecutionTimeChartCard: React.FC = () => {
 
   return (
     <div className="w-full max-w-[1560px] mx-auto font-sans px-1">
-      <div ref={containerRef} className="w-full bg-white rounded-2xl relative select-none">
+      <div ref={containerRef} className="w-full bg-white relative select-none">
         {/* ── Tab bar ── */}
-        <div className="flex items-center gap-1 px-6 sm:px-8 pt-4 pb-3 border-b border-transparent">
-          {TIME_TABS.map((tab) => {
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => selectTab(tab.id)}
-                className={`px-3 py-1.5 rounded-md text-[13px] transition-all cursor-pointer border border-transparent ${
-                  isActive
-                    ? "bg-[#F1F3F5] text-neutral-900 font-semibold"
-                    : "text-neutral-500 font-medium hover:text-neutral-900 hover:bg-neutral-50"
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
+        <div className="flex justify-center px-6 sm:px-8 pt-4 pb-3">
+          <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto bg-neutral-100 p-1 no-scrollbar">
+            {TIME_TABS.map((tab) => {
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => selectTab(tab.id)}
+                  className={`shrink-0 whitespace-nowrap px-3.5 py-1.5 text-[11px] font-medium transition-colors duration-150 cursor-pointer ${
+                    isActive
+                      ? "bg-neutral-900 text-white shadow-xs"
+                      : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div className="p-6 sm:p-8">
@@ -354,7 +356,7 @@ export const ExecutionTimeChartCard: React.FC = () => {
               {/* Interactive Tooltip Card */}
               {hoveredModel && tooltipPos && (
                 <div
-                  className="absolute z-50 bg-white border border-neutral-200/80 rounded-xl p-3.5 shadow-xl pointer-events-none transition-all duration-75 min-w-[240px]"
+                  className="absolute z-50 bg-white border border-neutral-200/80 p-3.5 shadow-xl pointer-events-none transition-all duration-75 min-w-[240px]"
                   style={{
                     left: `${Math.min(
                       (containerRef.current?.clientWidth || 900) - 260,
@@ -441,7 +443,7 @@ export const ExecutionTimeChartCard: React.FC = () => {
               return (
                 <div
                   key={note.id}
-                  className={`rounded-xl transition-colors ${
+                  className={`transition-colors ${
                     isOpen
                       ? "border border-neutral-200/70 bg-white px-4"
                       : "border border-transparent"

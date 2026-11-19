@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Minus, Plus } from "lucide-react";
 import {
   BenchmarkBarCard,
@@ -52,7 +52,7 @@ const CODING_AGENT_METRIC_CARDS: {
 } = {
   index: {
     title: "Coding Agent Index",
-    subtitle: "Sara Analysis Coding Agent Index v1.5",
+    subtitle: "Composite score",
     accentColor: "#736CD3",
     metricLabel: "Higher is better",
     items: rankChartItems(
@@ -100,13 +100,9 @@ const DEFAULT_SECTION_ID = "performance";
 
 interface CodingAgentSectionHeadingProps {
   title: string;
-  subtitle: string;
 }
 
-const CodingAgentSectionHeading: React.FC<CodingAgentSectionHeadingProps> = ({
-  title,
-  subtitle,
-}) => (
+const CodingAgentSectionHeading: React.FC<CodingAgentSectionHeadingProps> = ({ title }) => (
   <div>
     <div className="flex items-center gap-2.5">
       <SaraLogoMark size={16} color="#171717" className="shrink-0" />
@@ -114,7 +110,6 @@ const CodingAgentSectionHeading: React.FC<CodingAgentSectionHeadingProps> = ({
         {title}
       </h2>
     </div>
-    <p className="text-[13px] text-neutral-500 mt-2 max-w-3xl leading-relaxed">{subtitle}</p>
   </div>
 );
 
@@ -213,6 +208,11 @@ const CodingAgentsFaq: React.FC = () => {
 
 export const CodingAgentsView: React.FC<CodingAgentsViewProps> = () => {
   const [activeSection, setActiveSection] = useState(DEFAULT_SECTION_ID);
+  const [showAllComparisonRows, setShowAllComparisonRows] = useState(false);
+  const comparisonRows = useMemo(
+    () => [...ARTIFICIAL_ANALYSIS_CODING_AGENT_RESULTS].sort((a, b) => b.indexScore - a.indexScore),
+    []
+  );
 
   const handleSectionClick = (sectionId: string) => {
     setActiveSection(sectionId);
@@ -229,8 +229,8 @@ export const CodingAgentsView: React.FC<CodingAgentsViewProps> = () => {
         <BenchmarkBarCard config={CODING_AGENT_METRIC_CARDS.cost} />
       </div>
 
-      {/* Mobile section jump pills */}
-      <div className="flex lg:hidden overflow-x-auto no-scrollbar gap-2 py-2 mt-8 mb-2 sticky top-0 bg-white/95 backdrop-blur-xs z-10 -mx-3 px-3 sm:-mx-6 sm:px-6 border-b border-neutral-100">
+      {/* Mobile section navigation */}
+      <div className="flex lg:hidden overflow-x-auto no-scrollbar gap-1 py-2 mt-8 mb-2 sticky top-0 bg-white/95 backdrop-blur-xs z-10 -mx-3 px-3 sm:-mx-6 sm:px-6 border-b border-transparent">
         {CODING_AGENT_SECTIONS.map((section) => {
           const isActive = section.id === activeSection;
           return (
@@ -238,16 +238,16 @@ export const CodingAgentsView: React.FC<CodingAgentsViewProps> = () => {
               key={section.id}
               type="button"
               onClick={() => handleSectionClick(section.id)}
-              className={`px-3.5 py-1.5 min-h-[36px] rounded-full text-xs whitespace-nowrap flex items-center gap-1.5 transition-all shrink-0 cursor-pointer ${
+              className={`px-3.5 py-1.5 min-h-[36px] text-[11px] whitespace-nowrap flex items-center gap-1.5 transition-colors duration-150 shrink-0 cursor-pointer ${
                 isActive
-                  ? "bg-neutral-900 text-white font-semibold shadow-2xs"
-                  : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
+                  ? "bg-neutral-900 text-white font-medium shadow-xs"
+                  : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
               }`}
             >
               <span>{section.label}</span>
               {section.isNew && (
                 <span
-                  className={`text-[9px] font-bold px-1 rounded ${isActive ? "bg-white/20 text-white" : "bg-neutral-200 text-neutral-700"}`}
+                  className={`text-[9px] font-bold px-1 ${isActive ? "bg-white/20 text-white" : "bg-neutral-200 text-neutral-700"}`}
                 >
                   NEW
                 </span>
@@ -267,17 +267,12 @@ export const CodingAgentsView: React.FC<CodingAgentsViewProps> = () => {
                 key={section.id}
                 type="button"
                 onClick={() => handleSectionClick(section.id)}
-                className={`flex items-center gap-2.5 rounded-full px-3 py-2 text-left text-[13px] transition-colors cursor-pointer ${
+                className={`flex items-center px-3 py-2 text-left text-[13px] transition-colors duration-150 cursor-pointer ${
                   isActive
-                    ? "bg-neutral-100 text-neutral-900 font-semibold"
+                    ? "bg-neutral-900 text-white font-medium"
                     : "text-neutral-500 font-medium hover:bg-neutral-50 hover:text-neutral-800"
                 }`}
               >
-                <span
-                  className={`w-2 h-2 rounded-full shrink-0 transition-colors ${
-                    isActive ? "bg-neutral-900" : "bg-neutral-300"
-                  }`}
-                />
                 <span>
                   {section.label}
                   {section.isNew && (
@@ -295,52 +290,59 @@ export const CodingAgentsView: React.FC<CodingAgentsViewProps> = () => {
         <div className="flex-1 min-w-0 flex flex-col gap-16 lg:gap-20">
           {/* Performance section */}
           <section id="coding-agent-performance" className="scroll-mt-24 flex flex-col gap-6">
-            <CodingAgentSectionHeading
-              title="Performance"
-              subtitle="Performance across the Sara Analysis Coding Agent Index."
-            />
+            <CodingAgentSectionHeading title="Performance" />
 
             <CodingAgentIndexesFullChart variant="performance" />
 
-            <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white">
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-neutral-200 px-4 py-4 sm:px-5">
+            <div className="overflow-hidden border border-transparent bg-white">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-transparent px-4 py-4 sm:px-5">
                 <div>
                   <h3 className="font-serif text-lg font-normal tracking-tight text-neutral-900">
                     Sara Analysis Coding Agent Index v2.1
                   </h3>
-                  <p className="mt-1 text-xs leading-relaxed text-neutral-500">
-                    Sara Analysis snapshot of the v2.1 Claude Code and Codex comparison, checked
-                    November 18, 2026. The charts above show Sara Analysis Index v1.5.
-                  </p>
                 </div>
                 <a
                   href="https://artificialanalysis.ai/agents/coding-agents/comparisons/claude-code-vs-codex"
                   target="_blank"
                   rel="noreferrer"
                   aria-label="Open source comparison"
-                  className="inline-flex shrink-0 items-center rounded-full bg-neutral-100 px-3 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-200 hover:text-neutral-950"
+                  className="inline-flex shrink-0 items-center bg-neutral-100 px-3 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-200 hover:text-neutral-950"
                 >
                   Source
                 </a>
               </div>
               <div className="overflow-x-auto no-scrollbar">
                 <table className="w-full min-w-[980px] text-left text-xs tabular-nums">
-                  <thead className="bg-neutral-50 text-[10px] uppercase tracking-wide text-neutral-500">
+                  <thead className="bg-neutral-50 text-[11px] uppercase tracking-normal text-neutral-600">
                     <tr>
-                      <th className="px-4 py-3 font-semibold">Model / effort</th>
-                      <th className="px-3 py-3 font-semibold">Agent</th>
-                      <th className="px-3 py-3 text-right font-semibold">Index</th>
-                      <th className="px-3 py-3 text-right font-semibold">FrontierCode-AA 2.0</th>
-                      <th className="px-3 py-3 text-right font-semibold">Terminal-Bench 4.1</th>
-                      <th className="px-3 py-3 text-right font-semibold">SWE-Atlas-QnA-AA</th>
-                      <th className="px-3 py-3 text-right font-semibold">Cost / task</th>
-                      <th className="px-3 py-3 text-right font-semibold">Time / task</th>
-                      <th className="px-4 py-3 text-right font-semibold">Tokens / task</th>
+                      <th className="whitespace-nowrap px-4 py-3 font-semibold">Model / effort</th>
+                      <th className="whitespace-nowrap px-3 py-3 font-semibold">Agent</th>
+                      <th className="whitespace-nowrap px-3 py-3 text-right font-semibold">
+                        Index
+                      </th>
+                      <th className="whitespace-nowrap px-3 py-3 text-right font-semibold">
+                        FrontierCode-AA 2.0
+                      </th>
+                      <th className="whitespace-nowrap px-3 py-3 text-right font-semibold">
+                        Terminal-Bench 4.1
+                      </th>
+                      <th className="whitespace-nowrap px-3 py-3 text-right font-semibold">
+                        SWE-Atlas-QnA-AA
+                      </th>
+                      <th className="whitespace-nowrap px-3 py-3 text-right font-semibold">
+                        Cost / task
+                      </th>
+                      <th className="whitespace-nowrap px-3 py-3 text-right font-semibold">
+                        Time / task
+                      </th>
+                      <th className="whitespace-nowrap px-4 py-3 text-right font-semibold">
+                        Tokens / task
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-neutral-100 text-neutral-700">
-                    {[...ARTIFICIAL_ANALYSIS_CODING_AGENT_RESULTS]
-                      .sort((a, b) => b.indexScore - a.indexScore)
+                    {comparisonRows
+                      .slice(0, showAllComparisonRows ? comparisonRows.length : 2)
                       .map((result) => (
                         <tr key={result.id} className="hover:bg-neutral-50/70">
                           <th
@@ -371,12 +373,16 @@ export const CodingAgentsView: React.FC<CodingAgentsViewProps> = () => {
                   </tbody>
                 </table>
               </div>
-              <p className="border-t border-neutral-100 px-4 py-3 text-[11px] leading-relaxed text-neutral-500 sm:px-5">
-                This source snapshot combines FrontierCode-AA 2.0, Terminal-Bench 4.1, and
-                SWE-Atlas-QnA-AA. These 25 rows cover the Claude Code and Codex comparison; the full
-                40-configuration source leaderboard follows below. Cost and runtime depend on the
-                evaluated harness and should not be compared directly with Sara Analysis charts.
-              </p>
+              <button
+                type="button"
+                onClick={() => setShowAllComparisonRows((current) => !current)}
+                aria-expanded={showAllComparisonRows}
+                className="w-full border-t border-transparent px-4 py-3 text-left text-xs text-neutral-700 transition-colors hover:bg-neutral-50 sm:px-5"
+              >
+                {showAllComparisonRows
+                  ? "Show fewer results"
+                  : `View all ${comparisonRows.length} results`}
+              </button>
             </div>
 
             <ArtificialAnalysisCodingAgentLeaderboard />
@@ -384,40 +390,28 @@ export const CodingAgentsView: React.FC<CodingAgentsViewProps> = () => {
 
           {/* Token Usage section */}
           <section id="coding-agent-token-usage" className="scroll-mt-24 flex flex-col gap-6">
-            <CodingAgentSectionHeading
-              title="Token Usage"
-              subtitle="Token consumption across the Sara Analysis Coding Agent Index, including total usage, token mix, efficiency, and per-benchmark breakdowns."
-            />
+            <CodingAgentSectionHeading title="Token Usage" />
 
             <TokenUsageChartCard />
           </section>
 
           {/* Cost section */}
           <section id="coding-agent-cost" className="scroll-mt-24 flex flex-col gap-6">
-            <CodingAgentSectionHeading
-              title="Cost"
-              subtitle="Cost across the Sara Analysis Coding Agent Index based on current per-token API pricing, including cache write pricing and cache discounts where available. Many users will access coding agent harnesses through subscription plan offerings rather than pay-per-token."
-            />
+            <CodingAgentSectionHeading title="Cost" />
 
             <CostChartCard />
           </section>
 
           {/* Execution Time section */}
           <section id="coding-agent-execution-time" className="scroll-mt-24 flex flex-col gap-6">
-            <CodingAgentSectionHeading
-              title="Execution Time"
-              subtitle="Active agent runtime across the Sara Analysis Coding Agent Index."
-            />
+            <CodingAgentSectionHeading title="Execution Time" />
 
             <ExecutionTimeChartCard />
           </section>
 
           {/* Safety Refusals section */}
           <section id="coding-agent-safety-refusals" className="scroll-mt-24 flex flex-col gap-6">
-            <CodingAgentSectionHeading
-              title="Safety Refusals"
-              subtitle="Safety refusal rates across the Sara Analysis Coding Agent Index, broken down by benchmark."
-            />
+            <CodingAgentSectionHeading title="Safety Refusals" />
 
             <SafetyRefusalChartCard />
           </section>

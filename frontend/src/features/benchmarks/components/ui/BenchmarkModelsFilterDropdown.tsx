@@ -189,7 +189,7 @@ export const BenchmarkModelsFilterDropdown: React.FC<BenchmarkModelsFilterDropdo
               setIsOptionsOpen(false);
               setIsProviderOpen(false);
             }}
-            className={`h-9 min-w-[270px] sm:min-w-[290px] flex items-center justify-between gap-3 rounded-lg border px-3 text-[13px] transition-colors cursor-pointer shadow-2xs ${
+            className={`h-9 min-w-[270px] sm:min-w-[290px] flex items-center justify-between gap-3 border px-3 text-[13px] transition-colors cursor-pointer shadow-2xs ${
               isOpen
                 ? "border-neutral-400 bg-neutral-100 text-neutral-900 font-medium"
                 : "border-neutral-200 bg-white text-neutral-800 hover:bg-neutral-50"
@@ -215,8 +215,8 @@ export const BenchmarkModelsFilterDropdown: React.FC<BenchmarkModelsFilterDropdo
               <div
                 className={
                   sidePanel
-                    ? "fixed inset-y-0 right-0 z-50 flex w-[min(92vw,420px)] flex-col gap-3 overflow-hidden rounded-l-2xl border border-neutral-200 bg-white p-4 pt-[max(1rem,env(safe-area-inset-top))] shadow-2xl animate-in slide-in-from-right duration-150 select-none"
-                    : "absolute right-0 top-full mt-1.5 w-84 bg-white border border-neutral-200/90 rounded-xl shadow-xl z-50 p-3 flex flex-col gap-2 max-h-[380px] animate-in fade-in zoom-in-95 duration-100 select-none"
+                    ? "fixed inset-y-0 right-0 z-50 flex w-[min(92vw,420px)] flex-col gap-3 overflow-hidden border border-neutral-200 bg-white p-4 pt-[max(1rem,env(safe-area-inset-top))] shadow-2xl animate-in slide-in-from-right duration-150 select-none"
+                    : "absolute right-0 top-full mt-1.5 w-84 bg-white border border-neutral-200/90 shadow-xl z-50 p-3 flex flex-col gap-2 max-h-[380px] animate-in fade-in zoom-in-95 duration-100 select-none"
                 }
               >
                 {/* Header */}
@@ -268,7 +268,7 @@ export const BenchmarkModelsFilterDropdown: React.FC<BenchmarkModelsFilterDropdo
                         type="button"
                         onClick={() => setIsOpen(false)}
                         aria-label="Close model selector"
-                        className="ml-1 inline-flex h-7 w-7 items-center justify-center rounded-full text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900"
+                        className="ml-1 inline-flex h-7 w-7 items-center justify-center text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900"
                       >
                         <X size={14} />
                       </button>
@@ -287,7 +287,7 @@ export const BenchmarkModelsFilterDropdown: React.FC<BenchmarkModelsFilterDropdo
                     placeholder={`Search ${unitLabel}...`}
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    className="w-full pl-8 pr-7 py-1 text-xs border border-neutral-200 rounded-md focus:outline-none focus:ring-1 focus:ring-neutral-400 text-neutral-800 placeholder-neutral-400"
+                    className="w-full pl-8 pr-7 py-1 text-xs border border-neutral-200 focus:outline-none focus:ring-1 focus:ring-neutral-400 text-neutral-800 placeholder-neutral-400"
                   />
                   {query && (
                     <button
@@ -318,7 +318,7 @@ export const BenchmarkModelsFilterDropdown: React.FC<BenchmarkModelsFilterDropdo
                           key={m.id}
                           type="button"
                           onClick={() => toggleModel(m.id)}
-                          className="flex items-center justify-between px-2 py-1.5 hover:bg-neutral-50 rounded text-xs text-left cursor-pointer transition-colors"
+                          className="flex items-center justify-between px-2 py-1.5 hover:bg-neutral-50 text-xs text-left cursor-pointer transition-colors"
                         >
                           <div className="flex items-center gap-2 truncate min-w-0 pr-2">
                             {m.creator ? (
@@ -339,12 +339,12 @@ export const BenchmarkModelsFilterDropdown: React.FC<BenchmarkModelsFilterDropdo
 
                           <div className="flex items-center gap-2 shrink-0">
                             {m.badge && (
-                              <span className="text-[10px] font-mono text-neutral-500 font-semibold bg-neutral-100 px-1.5 py-0.5 rounded">
+                              <span className="text-[10px] font-mono text-neutral-500 font-semibold bg-neutral-100 px-1.5 py-0.5">
                                 {m.badge}
                               </span>
                             )}
                             <div
-                              className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
+                              className={`w-4 h-4 border flex items-center justify-center transition-colors ${
                                 isSelected
                                   ? "bg-neutral-900 border-neutral-900 text-white"
                                   : "border-neutral-300 bg-white"
@@ -373,7 +373,7 @@ export const BenchmarkModelsFilterDropdown: React.FC<BenchmarkModelsFilterDropdo
           }}
           title="Filter models"
           aria-label="Filter models"
-          className={`h-8 px-2.5 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
+          className={`h-8 px-2.5 border flex items-center justify-center transition-colors cursor-pointer ${
             isOpen
               ? "border-neutral-400 bg-neutral-100 text-neutral-900"
               : "border-neutral-200 bg-white text-neutral-500 hover:text-neutral-900 hover:bg-neutral-50"
@@ -397,7 +397,7 @@ export const BenchmarkModelsFilterDropdown: React.FC<BenchmarkModelsFilterDropdo
             }}
             title={sortOrder ? `Sort: ${sortOrder}` : "Chart options"}
             aria-label="Chart settings"
-            className={`h-8 px-2.5 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
+            className={`h-8 px-2.5 border flex items-center justify-center transition-colors cursor-pointer ${
               isOptionsOpen
                 ? "border-neutral-400 bg-neutral-100 text-neutral-900"
                 : "border-neutral-200 bg-white text-neutral-500 hover:text-neutral-900 hover:bg-neutral-50"
@@ -408,7 +408,7 @@ export const BenchmarkModelsFilterDropdown: React.FC<BenchmarkModelsFilterDropdo
 
           {/* Options Menu Popover */}
           {isOptionsOpen && (
-            <div className="absolute right-0 top-full mt-1.5 w-56 bg-white border border-neutral-200/90 rounded-xl shadow-xl z-50 p-2.5 flex flex-col gap-1 text-xs select-none animate-in fade-in zoom-in-95 duration-100">
+            <div className="absolute right-0 top-full mt-1.5 w-56 bg-white border border-neutral-200/90 shadow-xl z-50 p-2.5 flex flex-col gap-1 text-xs select-none animate-in fade-in zoom-in-95 duration-100">
               <span className="text-[11px] font-semibold text-neutral-500 px-2 py-1 uppercase tracking-wider">
                 Display Options
               </span>
@@ -418,7 +418,7 @@ export const BenchmarkModelsFilterDropdown: React.FC<BenchmarkModelsFilterDropdo
                   handleSelectAll();
                   setIsOptionsOpen(false);
                 }}
-                className="w-full text-left px-2 py-1.5 hover:bg-neutral-50 rounded text-neutral-800 flex items-center gap-2 cursor-pointer"
+                className="w-full text-left px-2 py-1.5 hover:bg-neutral-50 text-neutral-800 flex items-center gap-2 cursor-pointer"
               >
                 <Check size={13} className="text-neutral-400" />
                 <span>
@@ -431,7 +431,7 @@ export const BenchmarkModelsFilterDropdown: React.FC<BenchmarkModelsFilterDropdo
                   handleResetDefault();
                   setIsOptionsOpen(false);
                 }}
-                className="w-full text-left px-2 py-1.5 hover:bg-neutral-50 rounded text-neutral-800 flex items-center gap-2 cursor-pointer"
+                className="w-full text-left px-2 py-1.5 hover:bg-neutral-50 text-neutral-800 flex items-center gap-2 cursor-pointer"
               >
                 <ArrowUpDown size={13} className="text-neutral-400" />
                 <span>Reset to default selection ({defaultIds?.length ?? items.length})</span>
@@ -455,7 +455,7 @@ export const BenchmarkModelsFilterDropdown: React.FC<BenchmarkModelsFilterDropdo
                 setIsOptionsOpen(false);
               }
             }}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[12.5px] font-medium transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 border text-[12.5px] font-medium transition-colors cursor-pointer ${
               isProviderOpen
                 ? "border-neutral-400 bg-neutral-100 text-neutral-900 font-semibold"
                 : "border-neutral-200 bg-white text-neutral-800 hover:bg-neutral-50"
@@ -469,7 +469,7 @@ export const BenchmarkModelsFilterDropdown: React.FC<BenchmarkModelsFilterDropdo
 
           {/* Provider Selection Popover */}
           {isProviderOpen && (
-            <div className="absolute right-0 top-full mt-1.5 w-72 bg-white border border-neutral-200/90 rounded-xl shadow-xl z-50 p-2.5 flex flex-col gap-1 text-xs select-none animate-in fade-in zoom-in-95 duration-100">
+            <div className="absolute right-0 top-full mt-1.5 w-72 bg-white border border-neutral-200/90 shadow-xl z-50 p-2.5 flex flex-col gap-1 text-xs select-none animate-in fade-in zoom-in-95 duration-100">
               <span className="text-[11px] font-semibold text-neutral-500 px-2 py-1 uppercase tracking-wider">
                 Select Inference Provider
               </span>
@@ -489,7 +489,7 @@ export const BenchmarkModelsFilterDropdown: React.FC<BenchmarkModelsFilterDropdo
                       }
                       setIsProviderOpen(false);
                     }}
-                    className={`w-full text-left px-2.5 py-1.5 hover:bg-neutral-50 rounded flex items-center justify-between cursor-pointer group transition-colors ${
+                    className={`w-full text-left px-2.5 py-1.5 hover:bg-neutral-50 flex items-center justify-between cursor-pointer group transition-colors ${
                       selectedProvider === p.id
                         ? "bg-neutral-100 text-neutral-900"
                         : "text-neutral-800"
@@ -498,7 +498,7 @@ export const BenchmarkModelsFilterDropdown: React.FC<BenchmarkModelsFilterDropdo
                     <span className="font-medium group-hover:text-blue-600 transition-colors">
                       {p.name}
                     </span>
-                    <span className="text-[10px] text-neutral-400 bg-neutral-100 px-1.5 py-0.5 rounded">
+                    <span className="text-[10px] text-neutral-400 bg-neutral-100 px-1.5 py-0.5">
                       {p.tag}
                     </span>
                   </button>
