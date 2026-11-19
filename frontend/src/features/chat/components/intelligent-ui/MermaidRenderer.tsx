@@ -376,10 +376,22 @@ function makeResponsiveSvg(svg: string, maxHeight: number | null): string {
 }
 
 async function renderPreviewSvg(source: string, renderPrefix: string): Promise<string> {
-  const cleanSource = beautifyMermaidChart(source);
   const renderId = `${renderPrefix}_preview_edit_${Date.now()}`;
-  const { svg } = await mermaid.render(renderId, cleanSource);
+  const { svg } = await renderMermaidSource(source, renderId);
   return makeResponsiveSvg(svg, null);
+}
+
+async function renderMermaidSource(source: string, renderId: string) {
+  const rawSource = formatMermaidSource(source);
+  const styledSource = beautifyMermaidChart(rawSource);
+  try {
+    return await mermaid.render(renderId, styledSource);
+  } catch (styledError) {
+    // Styling is an enhancement. If our rewrite or style injection is rejected,
+    // retry the original diagram so valid model output still renders.
+    if (styledSource === rawSource) throw styledError;
+    return mermaid.render(`${renderId}_raw`, rawSource);
+  }
 }
 
 export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
@@ -452,7 +464,7 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
       return;
     }
 
-    const cleanChart = beautifyMermaidChart(chart);
+    const cleanChart = formatMermaidSource(chart);
     if (!cleanChart) {
       setSvgHtml("");
       setPreviewSvgHtml("");
@@ -468,7 +480,7 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
       setRenderError(null);
       try {
         const renderId = `mermaid_${uniqueId}_${Date.now()}`;
-        const { svg } = await mermaid.render(renderId, cleanChart);
+        const { svg } = await renderMermaidSource(cleanChart, renderId);
         if (!isCancelled) {
           const viewBox = /\bviewBox="[-\d.]+\s+[-\d.]+\s+([\d.]+)\s+([\d.]+)"/i.exec(svg);
           const viewWidth = Number(viewBox?.[1]);
