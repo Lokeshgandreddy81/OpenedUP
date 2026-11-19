@@ -13,12 +13,14 @@ interface AssistantResponseProps {
   content: string;
   isStreaming: boolean;
   isLatestResponse?: boolean;
+  repairStatus?: string | null;
 }
 
 export const AssistantResponse = React.memo(function AssistantResponse({
   content,
   isStreaming,
   isLatestResponse = false,
+  repairStatus = null,
 }: AssistantResponseProps) {
   const [isSettling, setIsSettling] = useState(false);
   const [streamAnnouncement, setStreamAnnouncement] = useState("");
@@ -77,13 +79,21 @@ export const AssistantResponse = React.memo(function AssistantResponse({
         <span className="assistant-response-glow" aria-hidden="true" />
       )}
       <div className="assistant-response-content" aria-busy={isStreaming}>
-        <MarkdownBlocks content={content} isStreaming={isStreaming} />
+        <MarkdownBlocks content={content} isStreaming={isStreaming} repairStatus={repairStatus} />
       </div>
     </div>
   );
 });
 
-function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming: boolean }) {
+function MarkdownBlocks({
+  content,
+  isStreaming,
+  repairStatus = null,
+}: {
+  content: string;
+  isStreaming: boolean;
+  repairStatus?: string | null;
+}) {
   const navigationId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   if (!content.trim() && isStreaming) {
     return null;
@@ -137,6 +147,7 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
         isCodeComplete,
         isFenceClosed,
         isStreaming,
+        repairStatus,
         lineReference,
         answerContext,
       });
@@ -647,6 +658,7 @@ function renderVisualOrCodeBlock({
   isCodeComplete,
   isFenceClosed,
   isStreaming,
+  repairStatus = null,
   lineReference,
   answerContext,
 }: {
@@ -656,6 +668,7 @@ function renderVisualOrCodeBlock({
   isCodeComplete: boolean;
   isFenceClosed: boolean;
   isStreaming: boolean;
+  repairStatus?: string | null;
   lineReference: CodeLineReference | null;
   answerContext: string;
 }): React.ReactNode {
@@ -684,6 +697,21 @@ function renderVisualOrCodeBlock({
         </section>
       );
     }
+    if (!isFenceClosed && isStreaming && repairStatus) {
+      return (
+        <div
+          key={`mermaid-repairing-${startIndex}`}
+          className="my-4 flex items-center justify-center py-2"
+          role="status"
+          aria-live="polite"
+        >
+          <span className="inline-flex items-center gap-2 rounded-full border border-amber-200/80 bg-amber-50/80 px-3.5 py-1 text-xs font-medium text-amber-950 shadow-2xs">
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-600 animate-pulse" />
+            {repairStatus}
+          </span>
+        </div>
+      );
+    }
     return (
       <MermaidRenderer
         key={`mermaid-${startIndex}`}
@@ -701,10 +729,12 @@ function renderVisualOrCodeBlock({
         <div
           key={`sara-ui-loading-${startIndex}`}
           className="my-4 flex items-center justify-center py-2"
+          role="status"
+          aria-live="polite"
         >
           <span className="inline-flex items-center gap-2 rounded-full border border-neutral-200/80 bg-neutral-50 px-3.5 py-1 text-xs font-medium text-neutral-600 shadow-2xs">
             <span className="h-1.5 w-1.5 rounded-full bg-neutral-900 animate-pulse" />
-            Preparing visual…
+            {repairStatus || "Preparing visual…"}
           </span>
         </div>
       );

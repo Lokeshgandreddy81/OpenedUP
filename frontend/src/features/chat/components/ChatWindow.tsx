@@ -44,6 +44,7 @@ import { WelcomeCinematicModal } from "./WelcomeCinematicModal";
 import { useFeatureIntroModal } from "../../../app/hooks/useFeatureIntroModal";
 import {
   applyChatProgressEvent,
+  extractVisualRepairStatus,
   getInitialChatProgress,
   parseChatClarificationRequest,
   type LiveChatProgress,
@@ -573,6 +574,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const [isResponding, setIsResponding] = useState(false);
   const [thinkingElapsedSeconds, setThinkingElapsedSeconds] = useState(0);
   const [thinkingProgress, setThinkingProgress] = useState<LiveChatProgress | null>(null);
+  const [visualRepairStatus, setVisualRepairStatus] = useState<string | null>(null);
   const [clarificationRequest, setClarificationRequest] = useState<ChatClarificationRequest | null>(
     null
   );
@@ -996,6 +998,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       userStoppedRequestRef.current = false;
       setIsThinking(true);
       setIsResponding(false);
+      setVisualRepairStatus(null);
       setThinkingProgress(getInitialChatProgress());
       let requestProgress: LiveChatProgress = getInitialChatProgress();
       const generationStartMs = Date.now();
@@ -1565,12 +1568,17 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             },
             (event) => {
               if (event.type !== "progress" || currentUserIdRef.current !== ownerUserId) return;
+              const repairStatus = extractVisualRepairStatus(event);
+              if (repairStatus) {
+                setVisualRepairStatus(repairStatus);
+              }
               const clarification = parseChatClarificationRequest(event.data);
               if (clarification) {
                 clarificationReceived = true;
                 requestProgress = getInitialChatProgress();
                 setClarificationRequest(clarification);
                 setThinkingProgress(null);
+                setVisualRepairStatus(null);
                 setIsResponding(true);
                 return;
               }
@@ -1841,6 +1849,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             activeRequestControllerRef.current = null;
           userStoppedRequestRef.current = false;
           generationStartedAtRef.current = null;
+          setVisualRepairStatus(null);
           setIsThinking(false);
           setIsResponding(false);
         }
@@ -2225,6 +2234,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       isResponding={isResponding}
                       thinkingElapsedSeconds={thinkingElapsedSeconds}
                       thinkingProgress={thinkingProgress}
+                      visualRepairStatus={visualRepairStatus}
                       imageUploadProgress={imageUploadProgress}
                       onLoadAttachmentPreview={loadAttachmentPreview}
                       onContinueFromSelection={(selection) => {

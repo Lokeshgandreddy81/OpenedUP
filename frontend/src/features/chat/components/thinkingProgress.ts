@@ -208,3 +208,21 @@ export function parseChatClarificationRequest(
 export function getInitialChatProgress(): LiveChatProgress {
   return { mode: "status", summary: "Preparing your response" };
 }
+
+/**
+ * Extracts a user-visible visual repair status from an SSE progress event
+ * emitted by backend bounded repair (e.g. "Repairing visual formatting…").
+ */
+export function extractVisualRepairStatus(event: {
+  type: string;
+  data: Record<string, unknown>;
+}): string | null {
+  if (event.type !== "progress") return null;
+  if (event.data.type !== "status") return null;
+  const summary =
+    typeof event.data.summary === "string"
+      ? event.data.summary.replace(/\s+/g, " ").trim()
+      : "";
+  if (!summary || !/repair/i.test(summary)) return null;
+  return summary.slice(0, 180);
+}

@@ -339,3 +339,57 @@ test("[audit #14] extractArtifactDraftFromAssistantMessage normalizes 4-backtick
   assert.equal(res3.language, "markdown");
   assert.match(res3.content, /```mermaid\nflowchart LR\n/);
 });
+
+test("[audit #4] frontend stream consumer surfaces SSE visual repair status and preserves prose on repair timeout", async () => {
+  const { consumeChatStream } = await import("../../app/api/chatApi");
+  const progressMod = (await import("./components/thinkingProgress")) as Record<string, unknown>;
+  assert.equal(
+    typeof progressMod.extractVisualRepairStatus,
+    "function",
+    "extractVisualRepairStatus must be exported from thinkingProgress"
+  );
+  const extractVisualRepairStatus = progressMod.extractVisualRepairStatus as (event: {
+    type: string;
+    data: Record<string, unknown>;
+  }) => string | null;
+
+  const fallbackContent =
+    "Here is the TCP handshake explanation.\n\n> **Visual could not be rendered:** The generated diagram failed validation. Retry or narrow the request to regenerate the diagram.";
+  const ssePayload = [
+    `event: token\ndata: ${JSON.stringify({ delta: "Here is the TCP handshake explanation.\n\n```mermaid\nflowchart TD\n  A -->" })}\n\n`,
+    `event: progress\ndata: ${JSON.stringify({ type: "status", summary: "Repairing visual formatting…", kind: "step" })}\n\n`,
+    `event: progress\ndata: ${JSON.stringify({ type: "status", summary: "Retrying visual repair (attempt 2)…", kind: "step" })}\n\n`,
+    `event: done\ndata: ${JSON.stringify({ content: fallbackContent })}\n\n`,
+  ].join("");
+
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode(ssePayload));
+      controller.close();
+    },
+  });
+  const response = new Response(stream, {
+    status: 200,
+    headers: { "Content-Type": "text/event-stream" },
+  });
+
+  const deltas: string[] = [];
+  const repairStatuses: string[] = [];
+  const finalContent = await consumeChatStream(
+    response,
+    (delta) => deltas.push(delta),
+    (event) => {
+      const repair = extractVisualRepairStatus(event);
+      if (repair) repairStatuses.push(repair);
+    }
+  );
+
+  assert.deepEqual(repairStatuses, [
+    "Repairing visual formatting…",
+    "Retrying visual repair (attempt 2)…",
+  ]);
+  assert.equal(deltas.length, 1);
+  assert.equal(finalContent, fallbackContent);
+  assert.match(finalContent, /Here is the TCP handshake explanation\./);
+  assert.match(finalContent, /Visual could not be rendered/i);
+});
