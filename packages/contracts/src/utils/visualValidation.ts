@@ -159,73 +159,124 @@ const MERMAID_LANG_ALIAS_RE = /^(?:mermaid(?::[\w-]+)?|mmd)$/i;
 const VISUAL_JSON_LANG_RE =
   /^(?:sara-ui(?::[\w-]+)?|json:[\w-]+|presentation|slides?|infographic|gantt|chart|pie|doughnut|donut|barchart|linechart|areachart)$/i;
 
+function longestBacktickRun(value: string): number {
+  let max = 0;
+  for (const match of value.matchAll(/`+/g)) {
+    if (match[0].length > max) max = match[0].length;
+  }
+  return max;
+}
+
 /**
  * Normalizes provider fence formatting variations once at a shared boundary:
- * - 4+ backtick fences wrapping visual blocks
- * - indented fences (up to 3 leading spaces)
+ * - 4+ backtick fences wrapping visual blocks (preserving safe outer length when body contains backticks)
+ * - indented fences (up to 3 leading spaces; leaves 4+-space indented Markdown code untouched)
+ * - info-string metadata after the language (e.g. ```mermaid title="Auth Flow")
  * - compact single-line Mermaid fences (```mermaid flowchart LR; A-->B ```)
- * - compact single-line sara-ui JSON fences (```sara-ui:chart {...} ```)
- * - closing ``` on the same line as the last content character
+ * - multi-line Mermaid with header on the fence line (```mermaid flowchart TD\nA-->B\n```)
+ * - compact single-line sara-ui / visual JSON fences (```sara-ui:chart {...} ```)
  * - Mermaid language aliases (mmd, mermaid:flowchart -> mermaid)
+ * - CommonMark closing fence rule (closing fence >= opener ticks, nothing else on line)
  */
 export function normalizeVisualFences(content: string): string {
-  let text = content.replace(/\r\n?/g, "\n");
-
-  // 1. Recover compact single-line Mermaid fences: ```mermaid flowchart TD; A-->B```
-  text = text.replace(
-    /`{3,}\s*(?:mermaid(?::[\w-]+)?|mmd)[ \t]+([^\n]+?)`{3,}/gi,
-    (_match, source: string) =>
-      `\`\`\`mermaid\n${splitCompactMermaidStatements(source.trim())}\n\`\`\``
-  );
-
-  // 2. Recover compact single-line sara-ui / visual JSON fences: ```sara-ui:chart {...}```
-  text = text.replace(
-    /`{3,}\s*(sara-ui(?::[\w-]+)?|json:[\w-]+|presentation|slides?|infographic|chart|gantt)[ \t]+(\{[^\n]*\}|\[[^\n]*\])\s*`{3,}/gi,
-    (_match, lang: string, body: string) => `\`\`\`${lang.trim()}\n${body.trim()}\n\`\`\``
-  );
-
-  // 3. Normalize multi-line fences (4+ backticks, leading indentation, inline closing ```)
+  const text = content.replace(/\r\n?/g, "\n");
   const lines = text.split("\n");
   const output: string[] = [];
-  let inVisualFence = false;
-  let fenceTickCount = 3;
 
-  for (let i = 0; i < lines.length; i += 1) {
+  let i = 0;
+  while (i < lines.length) {
     const line = lines[i] ?? "";
-    if (!inVisualFence) {
-      const openMatch = /^ {0,3}(`{3,})\s*([^\s`]*)\s*$/.exec(line);
-      if (openMatch) {
-        const ticks = openMatch[1] ?? "```";
-        const rawLang = (openMatch[2] ?? "").trim();
-        const isMermaidAlias = MERMAID_LANG_ALIAS_RE.test(rawLang);
-        const isVisualJson = VISUAL_JSON_LANG_RE.test(rawLang) || /^json$/i.test(rawLang);
-        if (isMermaidAlias || isVisualJson) {
-          inVisualFence = true;
-          fenceTickCount = ticks.length;
-          const normalizedLang = isMermaidAlias ? "mermaid" : rawLang;
-          output.push(`\`\`\`${normalizedLang}`);
-          continue;
-        }
-      }
+
+    // Never touch 4+-space indented Markdown code blocks
+    if (/^ {4}/.test(line)) {
       output.push(line);
-    } else {
-      const closeRe = new RegExp(`^\\s*\`{${fenceTickCount},}\\s*$`);
-      if (closeRe.test(line)) {
-        inVisualFence = false;
-        output.push("```");
-        continue;
-      }
-      // Handle closing backticks appended to the end of the last content line
-      const inlineCloseRe = new RegExp(`^(.*\\S)\\s*\`{${fenceTickCount},}\\s*$`);
-      const inlineClose = inlineCloseRe.exec(line);
-      if (inlineClose) {
-        output.push(inlineClose[1]!);
-        output.push("```");
-        inVisualFence = false;
-        continue;
-      }
-      output.push(line);
+      i += 1;
+      continue;
     }
+
+    // 1. Compact single-line Mermaid fence: ```mermaid flowchart LR; A-->B```
+    const compactMermaid =
+      /^ {0,3}(`{3,})\s*(?:mermaid(?::[\w-]+)?|mmd)[ \t]+([^\n]+?)\1\s*$/i.exec(line);
+    if (compactMermaid) {
+      const body = splitCompactMermaidStatements((compactMermaid[2] ?? "").trim());
+      const outTicks = "`".repeat(Math.max(3, longestBacktickRun(body) + 1));
+      output.push(`${outTicks}mermaid`);
+      output.push(body);
+      output.push(outTicks);
+      i += 1;
+      continue;
+    }
+
+    // 2. Compact single-line visual JSON fence: ```sara-ui:chart {...}```
+    const compactJson =
+      /^ {0,3}(`{3,})\s*(sara-ui(?::[\w-]+)?|json:[\w-]+|presentation|slides?|infographic|chart|gantt)[ \t]+(\{[^\n]*\}|\[[^\n]*\])\s*\1\s*$/i.exec(
+        line
+      );
+    if (compactJson) {
+      const lang = (compactJson[2] ?? "").trim();
+      const body = (compactJson[3] ?? "").trim();
+      const outTicks = "`".repeat(Math.max(3, longestBacktickRun(body) + 1));
+      output.push(`${outTicks}${lang}`);
+      output.push(body);
+      output.push(outTicks);
+      i += 1;
+      continue;
+    }
+
+    // 3. Multi-line visual fence (supports info-string metadata & header-on-fence-line Mermaid)
+    const openMatch = /^ {0,3}(`{3,})\s*([^\s`]+)(?:[ \t]+([^\n`]*))?$/.exec(line);
+    if (openMatch) {
+      const ticks = openMatch[1] ?? "```";
+      const rawLang = (openMatch[2] ?? "").trim();
+      const trailingInfo = (openMatch[3] ?? "").trim();
+      const isMermaidAlias = MERMAID_LANG_ALIAS_RE.test(rawLang);
+      const isVisualJson = VISUAL_JSON_LANG_RE.test(rawLang) || /^json$/i.test(rawLang);
+
+      if (isMermaidAlias || isVisualJson) {
+        const normalizedLang = isMermaidAlias ? "mermaid" : rawLang;
+        const closeRe = new RegExp(`^ {0,3}\`{${ticks.length},}\\s*$`);
+        const inlineCloseRe = new RegExp(`^(.*\\S)\\s*\`{${ticks.length},}\\s*$`);
+        const bodyLines: string[] = [];
+        let closed = false;
+
+        // If Mermaid diagram header was placed on the fence line (e.g. ```mermaid flowchart TD),
+        // move it onto the first line of the body. Ignore non-header metadata like title="Auth Flow".
+        if (isMermaidAlias && trailingInfo && SUPPORTED_MERMAID_HEADER_RE.test(trailingInfo)) {
+          bodyLines.push(trailingInfo);
+        }
+
+        i += 1;
+        while (i < lines.length) {
+          const cur = lines[i] ?? "";
+          if (closeRe.test(cur)) {
+            closed = true;
+            i += 1;
+            break;
+          }
+          // Only allow inline closing backticks on Mermaid lines (never inside JSON strings)
+          if (isMermaidAlias && inlineCloseRe.test(cur)) {
+            const m = inlineCloseRe.exec(cur);
+            if (m?.[1]) bodyLines.push(m[1]);
+            closed = true;
+            i += 1;
+            break;
+          }
+          bodyLines.push(cur);
+          i += 1;
+        }
+
+        const bodyText = bodyLines.join("\n");
+        const neededTicks = Math.max(3, longestBacktickRun(bodyText) + 1);
+        const outTicks = "`".repeat(neededTicks);
+        output.push(`${outTicks}${normalizedLang}`);
+        if (bodyLines.length > 0) output.push(...bodyLines);
+        if (closed) output.push(outTicks);
+        continue;
+      }
+    }
+
+    output.push(line);
+    i += 1;
   }
 
   return output.join("\n");

@@ -188,3 +188,47 @@ test("sanitizeHtmlForPreview and sanitizeSvgMarkup strip scripts, event handlers
   assert.doesNotMatch(cleanSvg, /https:\/\/evil\.test/i);
   assert.match(cleanSvg, /Label/);
 });
+
+test("[audit #7] normalizeVisualFences handles info-string metadata, header-on-fence-line Mermaid, CommonMark nesting, indented code, and idempotency", () => {
+  // 1. Info-string metadata after language (e.g. title="Auth Flow")
+  const withInfoMeta = '````mermaid title="Auth Flow"\nflowchart TD\n  A[Start] --> B[End]\n````';
+  const normInfo = normalizeVisualFences(withInfoMeta);
+  assert.equal(normInfo, '```mermaid\nflowchart TD\n  A[Start] --> B[End]\n```');
+
+  // 2. Compact Mermaid with header on fence line and body on following lines
+  const headerOnFenceLine = '```mermaid flowchart TD\n  A["Login"] --> B["Verify"]\n```';
+  const normHeader = normalizeVisualFences(headerOnFenceLine);
+  assert.equal(normHeader, '```mermaid\nflowchart TD\n  A["Login"] --> B["Verify"]\n```');
+
+  // 3. CommonMark closing fence rule: nested ``` inside 4-backtick composite fence must NOT close outer fence
+  const nestedTicksInComposite = [
+    "````sara-ui:composite",
+    "{",
+    '  "type": "composite",',
+    '  "title": "Code Example",',
+    '  "blocks": [{ "kind": "text", "body": "Example:\\n```\\nconst x = 1;\\n```" }]',
+    "}",
+    "````",
+  ].join("\n");
+  const normNested = normalizeVisualFences(nestedTicksInComposite);
+  const extracted = extractFencedBlocks(normNested);
+  assert.equal(extracted.length, 1);
+  assert.equal(extracted[0]?.isClosed, true);
+  assert.match(extracted[0]?.body ?? "", /const x = 1;/);
+
+  // 4. Indented Markdown code block (4 spaces) must NOT be corrupted
+  const indentedMarkdownCode = "Here is prose.\n\n    ```mermaid\n    not a real fence\n    ```\n\nMore prose.";
+  assert.equal(normalizeVisualFences(indentedMarkdownCode), indentedMarkdownCode);
+
+  // 5. Idempotency + prose preservation
+  const samples = [withInfoMeta, headerOnFenceLine, nestedTicksInComposite, indentedMarkdownCode];
+  for (const sample of samples) {
+    const once = normalizeVisualFences(sample);
+    const twice = normalizeVisualFences(once);
+    assert.equal(twice, once, "normalizeVisualFences must be idempotent");
+  }
+  const withProse = `Intro with \`inline\` & symbols.\n\n${headerOnFenceLine}\n\nOutro paragraph unchanged.`;
+  const normProse = normalizeVisualFences(withProse);
+  assert.ok(normProse.startsWith("Intro with `inline` & symbols.\n\n"));
+  assert.ok(normProse.endsWith("\n\nOutro paragraph unchanged."));
+});
