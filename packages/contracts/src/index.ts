@@ -5,6 +5,7 @@ export * from "./types/chatProgress.js";
 export * from "./schemas/index.js";
 export * from "./utils/chapterSorting.js";
 export * from "./utils/compositePresentation.js";
+export * from "./utils/intelligentUiResolution.js";
 export * from "./utils/visualValidation.js";
 export * from "./utils/displayTitle.js";
 export * from "./utils/ganttSchedule.js";

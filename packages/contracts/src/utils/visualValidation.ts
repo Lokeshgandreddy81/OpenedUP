@@ -1,14 +1,5 @@
-import {
-  ArrayVisualizerPayloadSchema,
-  ChartVisualPayloadSchema,
-  ComparisonTablePayloadSchema,
-  CompositePresentationPayloadSchema,
-  ExecutionPipelinePayloadSchema,
-  GanttChartPayloadSchema,
-  MermaidPayloadSchema,
-  ProcessLifecyclePayloadSchema,
-} from "../schemas/intelligentUi.js";
-import { parseCompositePresentationInput } from "./compositePresentation.js";
+import type { CompositePresentationPayload, MermaidPayload } from "../types/intelligentUi.js";
+import { resolveIntelligentUi } from "./intelligentUiResolution.js";
 
 export type VisualIntentKind =
   | "none"
@@ -380,91 +371,40 @@ function validateStructuredVisualObject(
   parsed: unknown,
   fenceLanguage: string
 ): { valid: boolean; type?: string; issues: string[]; isTextOnlyPresentation?: boolean } {
-  const hint = fenceLanguage.trim().toLowerCase();
-
-  // Check composite presentation first
-  const composite = parseCompositePresentationInput(parsed, hint);
-  if (composite) {
-    const res = CompositePresentationPayloadSchema.safeParse(composite);
-    if (res.success) {
-      const hasVisualBlock = res.data.blocks.some(
-        (b) => b.kind === "diagram" || b.kind === "chart"
-      );
-      return {
-        valid: true,
-        type: "composite",
-        issues: [],
-        isTextOnlyPresentation: !hasVisualBlock,
-      };
-    }
+  const resolution = resolveIntelligentUi(parsed, fenceLanguage);
+  if (resolution.status === "not-visual") {
+    return {
+      valid: false,
+      issues: [`Unsupported visual block type "${fenceLanguage.trim() || "unknown"}".`],
+    };
   }
-
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    return { valid: false, issues: ["Visual JSON payload must be an object."] };
+  if (resolution.status === "invalid") {
+    return {
+      valid: false,
+      ...(resolution.type ? { type: resolution.type } : {}),
+      issues: resolution.issues.map((i) => (i.path ? `${i.path}: ${i.message}` : i.message)),
+    };
   }
-
-  const obj = parsed as Record<string, unknown>;
-  const declared = typeof obj.type === "string" ? obj.type.toLowerCase().trim() : "";
-  const subHint = hint.replace(/^(?:sara-ui:|json:|ui:)/, "").trim();
-
-  if (declared === "chart" || ["chart", "pie", "doughnut", "donut", "barchart", "linechart", "areachart"].includes(subHint) || Array.isArray(obj.series)) {
-    const res = ChartVisualPayloadSchema.safeParse({ type: "chart", ...obj });
-    return res.success
-      ? { valid: true, type: "chart", issues: [] }
-      : { valid: false, type: "chart", issues: res.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) };
-  }
-
-  if (declared === "gantt" || subHint === "gantt" || Array.isArray(obj.processes)) {
-    const res = GanttChartPayloadSchema.safeParse({ type: "gantt", ...obj });
-    return res.success
-      ? { valid: true, type: "gantt", issues: [] }
-      : { valid: false, type: "gantt", issues: res.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) };
-  }
-
-  if (declared === "array_visualization" || declared === "array" || subHint === "array" || Array.isArray(obj.array)) {
-    const candidate = { ...obj, type: "array_visualization" };
-    const res = ArrayVisualizerPayloadSchema.safeParse(candidate);
-    return res.success
-      ? { valid: true, type: "array_visualization", issues: [] }
-      : { valid: false, type: "array_visualization", issues: res.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) };
-  }
-
-  if (declared === "process_lifecycle" || declared === "lifecycle" || subHint === "lifecycle" || Array.isArray(obj.states)) {
-    const res = ProcessLifecyclePayloadSchema.safeParse({ ...obj, type: "process_lifecycle" });
-    return res.success
-      ? { valid: true, type: "process_lifecycle", issues: [] }
-      : { valid: false, type: "process_lifecycle", issues: res.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) };
-  }
-
-  if (declared === "execution_pipeline" || declared === "pipeline" || subHint === "pipeline" || Array.isArray(obj.stages)) {
-    const res = ExecutionPipelinePayloadSchema.safeParse({ ...obj, type: "execution_pipeline" });
-    return res.success
-      ? { valid: true, type: "execution_pipeline", issues: [] }
-      : { valid: false, type: "execution_pipeline", issues: res.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) };
-  }
-
-  if (declared === "comparison_table" || declared === "table" || subHint === "table" || (Array.isArray(obj.columns) && Array.isArray(obj.rows))) {
-    const res = ComparisonTablePayloadSchema.safeParse({ ...obj, type: "comparison_table" });
-    return res.success
-      ? { valid: true, type: "comparison_table", issues: [] }
-      : { valid: false, type: "comparison_table", issues: res.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) };
-  }
-
-  if (declared === "mermaid" || subHint === "mermaid" || typeof obj.chart === "string") {
-    const res = MermaidPayloadSchema.safeParse({ ...obj, type: "mermaid" });
-    if (!res.success) {
-      return { valid: false, type: "mermaid", issues: res.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) };
-    }
-    const mermaidCheck = validateMermaidSource(res.data.chart);
+  if (resolution.type === "mermaid") {
+    const mermaidPayload = resolution.payload as MermaidPayload;
+    const mermaidCheck = validateMermaidSource(mermaidPayload.chart);
     return mermaidCheck.valid
       ? { valid: true, type: "mermaid", issues: [] }
       : { valid: false, type: "mermaid", issues: mermaidCheck.issues };
   }
-
-  return {
-    valid: false,
-    issues: [`Unsupported visual block type "${declared || subHint || "unknown"}".`],
-  };
+  if (resolution.type === "composite") {
+    const compositePayload = resolution.payload as CompositePresentationPayload;
+    const hasVisualBlock = compositePayload.blocks.some(
+      (b) => b.kind === "diagram" || b.kind === "chart"
+    );
+    return {
+      valid: true,
+      type: "composite",
+      issues: [],
+      isTextOnlyPresentation: !hasVisualBlock,
+    };
+  }
+  return { valid: true, type: resolution.type, issues: [] };
 }
 
 /**

@@ -147,3 +147,29 @@ test("does not make a second model call for ordinary prose requests", async () =
   assert.equal(result, draft);
   assert.equal(repairCalls, 0);
 });
+
+test("[audit #3] triggers zero repair calls for valid normalized alias payloads", async () => {
+  const aliases = [
+    {
+      req: "Plot a pie chart of market share",
+      draft: '```sara-ui:chart\n{"chartType":"pie","title":"Market Share","data":[{"name":"A","value":65},{"name":"B","value":35}]}\n```',
+    },
+    {
+      req: "Draw a gantt chart for FCFS",
+      draft: '```sara-ui:gantt\n{"title":"FCFS","processes":[{"id":"P1","burst":5},{"id":"P2","burst":3}]}\n```',
+    },
+    {
+      req: "Visualize binary search array",
+      draft: '```sara-ui:array\n{"type":"array","array":[2,5,8,12],"target":8,"steps":[{"step":1,"low":0,"high":3,"mid":1,"action":"eliminate_left","explanation":"go right"}]}\n```',
+    },
+  ];
+  for (const item of aliases) {
+    let repairCalls = 0;
+    const out = await finalizePresentationResponse(item.req, item.draft, async () => {
+      repairCalls += 1;
+      return "";
+    });
+    assert.equal(repairCalls, 0, `Expected 0 repair calls for ${item.req}`);
+    assert.ok(out.length > 0);
+  }
+});

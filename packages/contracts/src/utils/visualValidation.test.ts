@@ -232,3 +232,43 @@ test("[audit #7] normalizeVisualFences handles info-string metadata, header-on-f
   assert.ok(normProse.startsWith("Intro with `inline` & symbols.\n\n"));
   assert.ok(normProse.endsWith("\n\nOutro paragraph unchanged."));
 });
+
+test("[audit #3] validateVisualResponse accepts all valid frontend-normalized aliases without repair", () => {
+  const cases: Array<{ name: string; request: string; fence: string }> = [
+    {
+      name: "chart with data:[{name,value}]",
+      request: "Plot a pie chart of market share",
+      fence: '```sara-ui:chart\n{"chartType":"pie","title":"Market Share","data":[{"name":"Brand A","value":65},{"name":"Brand B","value":35}]}\n```',
+    },
+    {
+      name: "multi-series single-point pie",
+      request: "Chart atmospheric gas composition",
+      fence: '```sara-ui:chart\n{"type":"chart","chartType":"pie","title":"Dry Air","xAxisLabels":["N2","O2"],"series":[{"label":"N2","values":[78]},{"label":"O2","values":[22]}]}\n```',
+    },
+    {
+      name: "gantt with burst instead of duration",
+      request: "Draw a gantt chart for FCFS scheduling",
+      fence: '```sara-ui:gantt\n{"title":"FCFS","processes":[{"id":"P1","burst":5},{"id":"P2","burst":3}]}\n```',
+    },
+    {
+      name: "array with eliminate_left action",
+      request: "Visualize binary search array",
+      fence: '```sara-ui:array\n{"type":"array","array":[2,5,8,12],"target":8,"steps":[{"step":1,"low":0,"high":3,"mid":1,"action":"eliminate_left","explanation":"discard left"}]}\n```',
+    },
+    {
+      name: "lifecycle with dictionary states",
+      request: "Draw a process lifecycle diagram",
+      fence: '```sara-ui:lifecycle\n{"title":"OS Lifecycle","states":{"new":{"title":"New","description":"Created"},"ready":{"title":"Ready","description":"Waiting"}}}\n```',
+    },
+    {
+      name: "provider-wrapped visualization envelope on non-composite chart",
+      request: "Show a bar chart of scores",
+      fence: '```sara-ui:chart\n{"visualization":{"type":"chart","chartType":"bar","title":"Scores","xAxisLabels":["A","B"],"series":[{"label":"Score","values":[10,20]}]}}\n```',
+    },
+  ];
+
+  for (const tc of cases) {
+    const res = validateVisualResponse(tc.request, tc.fence);
+    assert.equal(res.status, "valid", `${tc.name} should validate without repair, got issues: ${res.issues.join("; ")}`);
+  }
+});
