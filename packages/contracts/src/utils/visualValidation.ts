@@ -1,3 +1,4 @@
+import DOMPurify from "isomorphic-dompurify";
 import type { CompositePresentationPayload, MermaidPayload } from "../types/intelligentUi.js";
 import { resolveIntelligentUi } from "./intelligentUiResolution.js";
 
@@ -536,57 +537,122 @@ export function validateVisualResponse(
 }
 
 // ============================================================================
-// HTML & SVG SECURITY SANITIZATION
+// HTML & SVG SECURITY SANITIZATION (DOMPurify DOM-tree sanitizer)
 // ============================================================================
 
-const DANGEROUS_TAG_BLOCKS_RE =
-  /<\s*(script|iframe|object|embed|applet|base|meta|link|form|noscript)\b[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi;
-const DANGEROUS_VOID_TAGS_RE =
-  /<\s*(script|iframe|object|embed|applet|base|meta|link|form)\b[^>]*\/?>/gi;
-const FOREIGN_OBJECT_BLOCK_RE =
-  /<\s*foreignObject\b[^>]*>[\s\S]*?<\s*\/\s*foreignObject\s*>/gi;
-const EVENT_HANDLER_ATTR_RE =
-  /\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi;
-const UNSAFE_URL_ATTR_RE =
-  /\s+(href|xlink:href|src|action|formaction)\s*=\s*(?:"\s*(?:javascript|vbscript|data\s*:\s*text\/html|data\s*:\s*image\/svg\+xml)[^"]*"|'\s*(?:javascript|vbscript|data\s*:\s*text\/html|data\s*:\s*image\/svg\+xml)[^']*'|(?:\s*(?:javascript|vbscript):[^\s>]*))/gi;
-const CSS_EXPRESSION_RE = /expression\s*\(|url\s*\(\s*['"]?\s*(?:javascript|vbscript|data\s*:\s*text\/html)/gi;
+const FORBIDDEN_HTML_TAGS = [
+  "script",
+  "iframe",
+  "object",
+  "embed",
+  "applet",
+  "base",
+  "meta",
+  "link",
+  "form",
+  "noscript",
+  "foreignobject",
+];
 
-/**
- * Sanitizes HTML markup for static, non-scripted sandboxed preview.
- * Removes scripts, frames, embedded objects, event handlers, and unsafe URLs.
- */
-export function sanitizeHtmlForPreview(rawHtml: string): string {
-  let clean = rawHtml;
-  clean = clean.replace(DANGEROUS_TAG_BLOCKS_RE, "");
-  clean = clean.replace(DANGEROUS_VOID_TAGS_RE, "");
-  clean = clean.replace(EVENT_HANDLER_ATTR_RE, "");
-  clean = clean.replace(UNSAFE_URL_ATTR_RE, "");
-  clean = clean.replace(CSS_EXPRESSION_RE, "/* blocked */(");
-  return clean;
+const FORBIDDEN_SVG_TAGS = [
+  ...FORBIDDEN_HTML_TAGS,
+  "animate",
+  "set",
+  "animatetransform",
+];
+
+let svgHookRegistered = false;
+let activeSanitizeMode: "html" | "svg" = "html";
+
+function ensureDomPurifyHooks(): void {
+  if (svgHookRegistered) return;
+  svgHookRegistered = true;
+  DOMPurify.addHook("uponSanitizeAttribute", (node, data) => {
+    const attrName = data.attrName.toLowerCase();
+    const rawVal = (data.attrValue || "").replace(/[\u0000-\u0020]+/g, "").toLowerCase();
+
+    if (
+      attrName === "href" ||
+      attrName === "xlink:href" ||
+      attrName === "src" ||
+      attrName === "action" ||
+      attrName === "formaction"
+    ) {
+      if (
+        rawVal.startsWith("javascript:") ||
+        rawVal.startsWith("vbscript:") ||
+        rawVal.startsWith("data:text/html") ||
+        rawVal.startsWith("data:image/svg+xml")
+      ) {
+        data.keepAttr = false;
+        return;
+      }
+      if (activeSanitizeMode === "svg") {
+        const tagName = (node.tagName || "").toLowerCase();
+        if (tagName === "use" && !/^#[a-z0-9_.:-]+$/i.test(data.attrValue.trim())) {
+          data.keepAttr = false;
+          return;
+        }
+        if (/^(?:https?:|\/\/)/i.test(rawVal)) {
+          data.keepAttr = false;
+          return;
+        }
+      }
+    }
+  });
 }
 
 /**
- * Sanitizes SVG markup for safe inline or preview rendering.
- * Strips scripts, foreignObject (unless explicitly preserved for trusted Mermaid),
- * event handlers, external/unsafe href/xlink:href links, and unsafe CSS expressions.
+ * Sanitizes HTML markup using DOMPurify (real HTML5 DOM parser) for static, non-scripted preview.
  */
-export function sanitizeSvgMarkup(
-  rawSvg: string,
-  options?: { allowForeignObject?: boolean }
-): string {
-  let clean = rawSvg;
-  clean = clean.replace(DANGEROUS_TAG_BLOCKS_RE, "");
-  clean = clean.replace(DANGEROUS_VOID_TAGS_RE, "");
-  if (!options?.allowForeignObject) {
-    clean = clean.replace(FOREIGN_OBJECT_BLOCK_RE, "");
+export function sanitizeHtmlForPreview(rawHtml: string): string {
+  ensureDomPurifyHooks();
+  activeSanitizeMode = "html";
+  const cleanedInput = rawHtml.replace(/\u0000/g, "");
+  return DOMPurify.sanitize(cleanedInput, {
+    USE_PROFILES: { html: true },
+    FORBID_TAGS: FORBIDDEN_HTML_TAGS,
+    FORBID_ATTR: ["formaction"],
+    FORCE_BODY: true,
+  });
+}
+
+/**
+ * Sanitizes SVG markup using DOMPurify (real DOM parser) for safe inline or preview rendering.
+ * Forbids scripts, foreignObject, SMIL href animations, event handlers, and external/unsafe hrefs.
+ */
+export function sanitizeSvgMarkup(rawSvg: string): string {
+  ensureDomPurifyHooks();
+  activeSanitizeMode = "svg";
+  const cleanedInput = rawSvg.replace(/\u0000/g, "");
+  return DOMPurify.sanitize(cleanedInput, {
+    USE_PROFILES: { svg: true, svgFilters: true },
+    FORBID_TAGS: FORBIDDEN_SVG_TAGS,
+    ADD_TAGS: ["style", "use"],
+    ADD_ATTR: [
+      "viewBox",
+      "preserveAspectRatio",
+      "marker-end",
+      "marker-start",
+      "marker-mid",
+      "xmlns",
+      "xmlns:xlink",
+    ],
+  });
+}
+
+/**
+ * Sanitizes downloadable artifact content for HTML and SVG files so raw LLM output
+ * can never execute scripts when opened locally in a browser.
+ */
+export function prepareArtifactExportContent(content: string, language?: string): string {
+  const lang = (language || "").trim().toLowerCase();
+  if (lang === "svg" || /^\s*<svg[\s>]/i.test(content)) {
+    return sanitizeSvgMarkup(content);
   }
-  clean = clean.replace(EVENT_HANDLER_ATTR_RE, "");
-  clean = clean.replace(UNSAFE_URL_ATTR_RE, "");
-  clean = clean.replace(CSS_EXPRESSION_RE, "/* blocked */(");
-  // Block external remote href/xlink:href inside untrusted SVG (allow internal #fragment refs)
-  clean = clean.replace(
-    /\s+(xlink:href|href)\s*=\s*(?:"\s*(https?:|\/\/)[^"]*"|'\s*(https?:|\/\/)[^']*')/gi,
-    ""
-  );
-  return clean;
+  if (lang === "html" || lang === "markup" || /^\s*<!doctype\s+html|^\s*<html[\s>]/i.test(content)) {
+    const safeBody = sanitizeHtmlForPreview(content);
+    return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'none'; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none';"></head><body>${safeBody}</body></html>`;
+  }
+  return content;
 }

@@ -11,6 +11,7 @@ import {
   classifyVisualRequest,
   extractFencedBlocks,
   normalizeVisualFences,
+  prepareArtifactExportContent,
   sanitizeHtmlForPreview,
   sanitizeSvgMarkup,
   validateMermaidSource,
@@ -271,4 +272,57 @@ test("[audit #3] validateVisualResponse accepts all valid frontend-normalized al
     const res = validateVisualResponse(tc.request, tc.fence);
     assert.equal(res.status, "valid", `${tc.name} should validate without repair, got issues: ${res.issues.join("; ")}`);
   }
+});
+
+test("[audit #2] HTML and SVG sanitizers neutralize full XSS bypass corpus using a real DOM parser", () => {
+  const htmlBypasses: Array<{ name: string; input: string }> = [
+    { name: "unclosed script", input: "<div>Hello</div><script>alert(1)" },
+    { name: "nested script", input: "<scr<script>ipt>alert(1)</scr</script>ipt><p>Safe</p>" },
+    { name: "entity-encoded javascript href", input: '<a href="&#106;avascript:alert(1)">Click</a>' },
+    { name: "style breakout script", input: "<style>p{color:red}</style><script>alert(1)</script><p>OK</p>" },
+    { name: "mixed case onerror", input: '<ImG sRc="x" OnErRoR="alert(1)" />' },
+    { name: "null byte in script", input: "<scr\u0000ipt>alert(1)</script><p>Clean</p>" },
+    { name: "iframe embed object form meta link base", input: '<iframe src="https://evil.test"></iframe><object data="x"></object><embed src="x"><form action="https://evil.test"></form><meta http-equiv="refresh" content="0;url=https://evil.test"><link rel="stylesheet" href="https://evil.test"><base href="https://evil.test"><p>Safe</p>' },
+  ];
+
+  for (const tc of htmlBypasses) {
+    const out = sanitizeHtmlForPreview(tc.input);
+    assert.doesNotMatch(out, /<\s*script\b/i, `${tc.name}: script tag survived -> ${out}`);
+    assert.doesNotMatch(out, /\bon[a-z]+\s*=/i, `${tc.name}: event handler survived -> ${out}`);
+    assert.doesNotMatch(out, /javascript\s*:/i, `${tc.name}: javascript URL survived -> ${out}`);
+    assert.doesNotMatch(out, /&#106;avascript/i, `${tc.name}: entity-encoded javascript URL survived -> ${out}`);
+    assert.doesNotMatch(out, /<\s*(?:iframe|object|embed|form|meta|link|base)\b/i, `${tc.name}: forbidden tag survived -> ${out}`);
+  }
+
+  const svgBypasses: Array<{ name: string; input: string }> = [
+    { name: "animate targeting href", input: '<svg viewBox="0 0 10 10"><a href="#ok"><animate attributeName="href" to="javascript:alert(1)" /><rect width="10" height="10"/></a></svg>' },
+    { name: "set targeting xlink:href", input: '<svg viewBox="0 0 10 10"><a href="#ok"><set attributeName="xlink:href" to="javascript:alert(1)" /><rect width="10" height="10"/></a></svg>' },
+    { name: "use with data:image/svg+xml", input: '<svg viewBox="0 0 10 10"><use href="data:image/svg+xml;base64,PHN2Zz4=" /></svg>' },
+    { name: "use with external https href", input: '<svg viewBox="0 0 10 10"><use xlink:href="https://evil.test/x.svg#id" /></svg>' },
+    { name: "foreignObject script", input: '<svg viewBox="0 0 10 10"><foreignObject><div onload="alert(1)"><script>alert(1)</script></div></foreignObject><text x="1" y="5">Visible</text></svg>' },
+    { name: "onload mixed case", input: '<svg viewBox="0 0 10 10" OnLoAd="alert(1)"><text x="1" y="5">Visible</text></svg>' },
+  ];
+
+  for (const tc of svgBypasses) {
+    const out = sanitizeSvgMarkup(tc.input);
+    assert.doesNotMatch(out, /<\s*script\b/i, `${tc.name}: script survived -> ${out}`);
+    assert.doesNotMatch(out, /\bon[a-z]+\s*=/i, `${tc.name}: event handler survived -> ${out}`);
+    assert.doesNotMatch(out, /javascript\s*:/i, `${tc.name}: javascript URL survived -> ${out}`);
+    assert.doesNotMatch(out, /<\s*(?:foreignObject|animate|set)\b/i, `${tc.name}: forbidden SVG tag survived -> ${out}`);
+    assert.doesNotMatch(out, /data:image\/svg\+xml|https:\/\/evil\.test/i, `${tc.name}: unsafe SVG href survived -> ${out}`);
+  }
+
+  // Internal fragment #id on <use> MUST still work for valid SVG
+  const validSvg = '<svg viewBox="0 0 20 20"><defs><circle id="dot" r="5"/></defs><use href="#dot"/><text x="2" y="10">Safe</text></svg>';
+  const cleanValid = sanitizeSvgMarkup(validSvg);
+  assert.match(cleanValid, /#dot/);
+  assert.match(cleanValid, /Safe/);
+
+  // Exported HTML and SVG must be sanitized and HTML must include restrictive CSP
+  const exportedHtml = prepareArtifactExportContent('<p>Hi</p><script>alert(1)</script>', 'html');
+  assert.doesNotMatch(exportedHtml, /<script/i);
+  assert.match(exportedHtml, /Content-Security-Policy/);  assert.match(exportedHtml, /script-src 'none'/);
+  const exportedSvg = prepareArtifactExportContent('<svg onload="alert(1)"><text>OK</text></svg>', 'svg');
+  assert.doesNotMatch(exportedSvg, /onload=/i);
+  assert.match(exportedSvg, /OK/);
 });

@@ -23,6 +23,7 @@ import { useArtifacts, type ArtifactItem, type ArtifactVersion } from "../servic
 import { useChatAuth } from "../../../app/auth/useChatAuth";
 import { ArtifactContentView } from "../components/ArtifactContentView";
 import { ArtifactCodeEditor } from "../components/ArtifactCodeEditor";
+import { prepareArtifactExportContent } from "@charan-interiors/contracts";
 import { getArtifactExtension, getArtifactFileInfo, formatArtifactSize } from "../utils/artifactFormats";
 import { diffArtifactContent } from "../utils/artifactDiff";
 import { extractPdfText } from "../services/pdfTextImport";
@@ -713,7 +714,11 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
     else if (lang === "json") mimeType = "application/json;charset=utf-8";
     else if (artifact.category === "Documents") mimeType = "text/markdown;charset=utf-8";
 
-    const blob = new Blob([artifact.content], { type: mimeType });
+    const exportContent =
+      artifact.category === "Code"
+        ? prepareArtifactExportContent(artifact.content, artifact.language)
+        : artifact.content;
+    const blob = new Blob([exportContent], { type: mimeType });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;

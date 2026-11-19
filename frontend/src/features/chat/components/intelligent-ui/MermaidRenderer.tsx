@@ -366,7 +366,7 @@ function makeResponsiveSvg(svg: string, maxHeight: number | null): string {
     return `<foreignObject${attrs} style="overflow:visible !important;">`;
   });
 
-  return sanitizeSvgMarkup(cleaned, { allowForeignObject: true });
+  return sanitizeSvgMarkup(cleaned);
 }
 
 /**
