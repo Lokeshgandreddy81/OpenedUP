@@ -11,6 +11,11 @@ import {
   isRenderableMarkup,
 } from "../artifacts/utils/artifactFormats";
 import { parseFlowchart } from "./components/intelligent-ui/diagramGraph";
+import {
+  beautifyMermaidChart,
+  extractFlowchartNodes,
+  MERMAID_THEME_CSS,
+} from "./components/intelligent-ui/mermaidTheme";
 
 test("resolves multi-block composite presentation with text, diagram, and chart", () => {
   const payload = {
@@ -135,4 +140,33 @@ test("[audit #1] parseFlowchart accepts flowcharts with style/classDef lines and
   A[API] --> B[DB]
   click A "https://example.com"`;
   assert.equal(parseFlowchart(clickFlow).graph, null, "click directive must still be rejected");
+});
+
+test("[audit #5] Mermaid white-text CSS is scoped to sara-dark-node and node extraction handles diamonds, quotes, and subgraphs", () => {
+  // Global .node rule must NOT force white fill on non-flowchart diagrams
+  const globalNodeRule = /\.node\s+text[^{]*\{[^}]*fill:\s*#ffffff/i;
+  assert.doesNotMatch(MERMAID_THEME_CSS, globalNodeRule);
+  assert.match(MERMAID_THEME_CSS, /\.sara-dark-node\s+text/);
+
+  const flowchartWithDiamondAndSubgraph = `flowchart TD
+  subgraph Backend
+    Check{"Is payload [v2] (valid)?"} -->|Yes| Store[("Postgres DB")]
+    Check -->|No| Reject["Return 400 (Invalid)"]
+  end`;
+  const nodes = extractFlowchartNodes(flowchartWithDiamondAndSubgraph);
+  assert.equal(nodes.has("Check"), true);
+  assert.equal(nodes.get("Check"), "Is payload [v2] (valid)?");
+  assert.equal(nodes.has("Store"), true);
+  assert.equal(nodes.has("Reject"), true);
+  assert.equal(nodes.has("Backend"), false, "subgraph ID must not be treated as a node");
+
+  const styled = beautifyMermaidChart(flowchartWithDiamondAndSubgraph);
+  assert.match(styled, /class .*Check.* sara-dark-node/);
+
+  // Non-flowchart diagrams must NOT be rewritten with dark flowchart styles
+  const classDiagram = `classDiagram
+  class Service {
+    +run()
+  }`;
+  assert.equal(beautifyMermaidChart(classDiagram), classDiagram);
 });

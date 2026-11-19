@@ -1,0 +1,269 @@
+export const MERMAID_THEME_CSS = `
+    .background { fill: transparent !important; }
+    .node rect, .node circle, .node ellipse, .node polygon {
+      rx: 8px !important;
+      ry: 8px !important;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.10)) !important;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    }
+    .node path {
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.10)) !important;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    }
+    .node .label, .node .label text, .node .label tspan, .node text, .node tspan, .node .nodeLabel {
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif !important;
+      font-weight: 600 !important;
+      font-size: 12.5px !important;
+      line-height: 1.35 !important;
+      text-align: center !important;
+      opacity: 1 !important;
+      visibility: visible !important;
+      text-shadow: none !important;
+      stroke: none !important;
+      -webkit-text-stroke: 0 !important;
+    }
+    .sara-dark-node .label,
+    .sara-dark-node .label text,
+    .sara-dark-node .label tspan,
+    .sara-dark-node text,
+    .sara-dark-node tspan,
+    .sara-dark-node .nodeLabel {
+      fill: #ffffff !important;
+      color: #ffffff !important;
+    }
+    .cluster rect {
+      rx: 12px !important;
+      ry: 12px !important;
+      stroke: #cbd5e1 !important;
+      stroke-width: 1px !important;
+      stroke-dasharray: 4 4 !important;
+      fill: rgba(248, 250, 252, 0.5) !important;
+    }
+    .cluster text {
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif !important;
+      font-weight: 600 !important;
+      font-size: 11px !important;
+      fill: #475569 !important;
+      text-transform: uppercase !important;
+      letter-spacing: 0.06em !important;
+    }
+    .cluster .nodeLabel {
+      color: #475569 !important;
+      fill: #475569 !important;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif !important;
+      font-size: 11px !important;
+      font-weight: 600 !important;
+      opacity: 1 !important;
+      text-transform: uppercase !important;
+      letter-spacing: 0.06em !important;
+    }
+    .edgePath path.path,
+    .messageLine0,
+    .messageLine1,
+    .loopLine,
+    .actor-line {
+      stroke: #64748b !important;
+      stroke-width: 1.75px !important;
+      stroke-linecap: round !important;
+      stroke-linejoin: round !important;
+    }
+    .marker {
+      fill: #64748b !important;
+      stroke: #64748b !important;
+    }
+    .edgeLabel {
+      background-color: transparent !important;
+      overflow: visible !important;
+    }
+    .edgeLabel rect,
+    .edgeLabel .labelBkg,
+    rect.labelBkg {
+      fill: #ffffff !important;
+      fill-opacity: 1 !important;
+      stroke: #e2e8f0 !important;
+      stroke-width: 1px !important;
+      rx: 6px !important;
+      ry: 6px !important;
+      filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.05)) !important;
+    }
+    .edgeLabel text,
+    .edgeLabel tspan,
+    .messageText,
+    .labelText {
+      fill: #0f172a !important;
+      color: #0f172a !important;
+      font-size: 11px !important;
+      font-weight: 600 !important;
+      stroke: none !important;
+      stroke-width: 0 !important;
+      text-shadow: none !important;
+    }
+    .actor text,
+    text.actor {
+      font-size: 14.5px !important;
+      font-weight: 600 !important;
+    }
+  `;
+
+export function classifyNode(id: string, label: string): { fill: string; stroke: string; text: string } {
+  const combined = `${id} ${label}`.toLowerCase();
+  if (/objective|outcome|competenc/i.test(combined)) {
+    return { fill: "#B45309", stroke: "transparent", text: "#FFFFFF" };
+  }
+  if (/lesson|lecture|topic/i.test(combined)) {
+    return { fill: "#047857", stroke: "transparent", text: "#FFFFFF" };
+  }
+  if (/module|unit|chapter/i.test(combined)) {
+    return { fill: "#6D28D9", stroke: "transparent", text: "#FFFFFF" };
+  }
+  if (/course|program|curriculum/i.test(combined)) {
+    return { fill: "#1D4ED8", stroke: "transparent", text: "#FFFFFF" };
+  }
+  if (
+    /client|web|mobile|frontend|browser|user|ui|app\b|device|viewer/i.test(combined) &&
+    !/service|backend|api|server|cluster/i.test(combined)
+  ) {
+    return { fill: "#1D4ED8", stroke: "transparent", text: "#FFFFFF" };
+  }
+  if (/gateway|proxy|ingress|router|edge|nginx|loadbalancer|envoy|traefik/i.test(combined)) {
+    return { fill: "#1E293B", stroke: "transparent", text: "#FFFFFF" };
+  }
+  if (/auth|identity|jwt|oauth|security|login|session|permission|iam|rbac/i.test(combined)) {
+    return { fill: "#6D28D9", stroke: "transparent", text: "#FFFFFF" };
+  }
+  if (/cache|redis|memcache|in-memory|hazelcast/i.test(combined)) {
+    return { fill: "#047857", stroke: "transparent", text: "#FFFFFF" };
+  }
+  if (
+    /db|database|postgres|mysql|mongo|sql|primary|replica|storage|sqlite|s3|blob/i.test(combined)
+  ) {
+    return { fill: "#B45309", stroke: "transparent", text: "#FFFFFF" };
+  }
+  if (/queue|kafka|rabbit|sqs|event|pubsub|stream|broker|topic/i.test(combined)) {
+    return { fill: "#C2410C", stroke: "transparent", text: "#FFFFFF" };
+  }
+  if (/service|backend|core|worker|engine|api|server|microservice|appservice/i.test(combined)) {
+    return { fill: "#1E3A8A", stroke: "transparent", text: "#FFFFFF" };
+  }
+  return { fill: "#1E293B", stroke: "transparent", text: "#FFFFFF" };
+}
+
+const RESERVED_FLOWCHART_IDS = new Set([
+  "subgraph",
+  "end",
+  "graph",
+  "flowchart",
+  "classdef",
+  "class",
+  "style",
+  "linkstyle",
+  "click",
+  "direction",
+  "tb",
+  "td",
+  "bt",
+  "lr",
+  "rl",
+]);
+
+/**
+ * Extracts flowchart node IDs and labels accurately across quoted shapes with
+ * nested brackets/parentheses (e.g. Check{"Is [v2] (valid)?"}), decision diamonds,
+ * cylinders, and subgraph bodies, while excluding subgraph IDs and directives.
+ */
+export function extractFlowchartNodes(source: string): Map<string, string> {
+  const lines = source.replace(/\r\n?/g, "\n").split("\n");
+  const subgraphIds = new Set<string>();
+  const bodyLines: string[] = [];
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("%%")) continue;
+    const sgMatch = /^subgraph\s+([A-Za-z][A-Za-z0-9_.-]*)/i.exec(trimmed);
+    if (sgMatch?.[1]) {
+      subgraphIds.add(sgMatch[1]);
+      continue;
+    }
+    if (/^(?:flowchart|graph|direction|end|style|classDef|class|linkStyle|click)\b/i.test(trimmed)) {
+      continue;
+    }
+    bodyLines.push(trimmed);
+  }
+
+  const nodes = new Map<string, string>();
+  const add = (id: string, label: string) => {
+    const cleanId = id.trim();
+    if (
+      !cleanId ||
+      RESERVED_FLOWCHART_IDS.has(cleanId.toLowerCase()) ||
+      subgraphIds.has(cleanId)
+    ) {
+      return;
+    }
+    const cleanLabel = label.trim() || cleanId;
+    const existing = nodes.get(cleanId);
+    if (!existing || (existing === cleanId && cleanLabel !== cleanId)) {
+      nodes.set(cleanId, cleanLabel);
+    }
+  };
+
+  // Match quoted labels with any nested brackets/parentheses/braces first
+  const quotedShapeRe =
+    /(?:^|[\s;>\-&|])([A-Za-z][A-Za-z0-9_.-]*)\s*(?:\[\[|\[\(|\(\[|\[\/|\[\\|\(\(|\{\{|\[|\(|\{|>)\s*"([^"]*)"\s*(?:\/\]|\\\]|\]\]|\)\]|\]\)|\)\)|\}\}|\]|\)|\})/g;
+  // Match unquoted shapes (no nested closing bracket)
+  const unquotedShapeRe =
+    /(?:^|[\s;>\-&|])([A-Za-z][A-Za-z0-9_.-]*)\s*(?:\[\[|\[\(|\(\[|\[\/|\[\\|\(\(|\{\{|\[|\(|\{|>)\s*([^"'\]})>\n]+?)\s*(?:\/\]|\\\]|\]\]|\)\]|\]\)|\)\)|\}\}|\]|\)|\})/g;
+  // Match bare node IDs on either side of an arrow
+  const bareArrowRe =
+    /(?:^|[\s;])([A-Za-z][A-Za-z0-9_.-]*)(?:\s*(?:\[\[|\[\(|\(\[|\[\/|\[\\|\(\(|\{\{|\[|\(|\{|>)\s*(?:"[^"]*"|[^\]})>\n]+?)\s*(?:\/\]|\\\]|\]\]|\)\]|\]\)|\)\)|\}\}|\]|\)|\}))?\s*(?:-->|---|==>|-\.->|<-->|--[ox]|[ox]--|<--|<==)\s*(?:\|[^|\n]*\|\s*|["'][^"'\n]*["']\s*)?([A-Za-z][A-Za-z0-9_.-]*)/g;
+
+  for (const line of bodyLines) {
+    let match: RegExpExecArray | null;
+    quotedShapeRe.lastIndex = 0;
+    while ((match = quotedShapeRe.exec(line)) !== null) {
+      add(match[1]!, match[2]!);
+    }
+    unquotedShapeRe.lastIndex = 0;
+    while ((match = unquotedShapeRe.exec(line)) !== null) {
+      add(match[1]!, match[2]!);
+    }
+    bareArrowRe.lastIndex = 0;
+    while ((match = bareArrowRe.exec(line)) !== null) {
+      add(match[1]!, match[1]!);
+      add(match[2]!, match[2]!);
+    }
+  }
+
+  return nodes;
+}
+
+export function beautifyMermaidChart(rawChart: string): string {
+  const chart = rawChart.trim();
+
+  // Only inject Sara dark node styles on flowcharts/graphs; leave classDiagram,
+  // stateDiagram-v2, erDiagram, sequenceDiagram, mindmap, gitGraph with native readable colors.
+  if (!/(?:^|\n)\s*(?:graph|flowchart)\b/i.test(chart)) {
+    return chart;
+  }
+
+  const lines = chart.split("\n");
+  const filteredLines = lines.filter(
+    (line) => !/^\s*(?:style|classDef|class|linkStyle)\s+/i.test(line)
+  );
+  const cleanBody = filteredLines.join("\n");
+  const nodes = extractFlowchartNodes(cleanBody);
+  if (nodes.size === 0) return chart;
+
+  const generatedStyles: string[] = [];
+  const styledIds: string[] = [];
+  for (const [id, label] of nodes.entries()) {
+    const style = classifyNode(id, label);
+    generatedStyles.push(
+      `  style ${id} fill:${style.fill},stroke:${style.stroke},stroke-width:1.5px,color:${style.text}`
+    );
+    styledIds.push(id);
+  }
+  generatedStyles.push(`  class ${styledIds.join(",")} sara-dark-node`);
+
+  return [...filteredLines, ...generatedStyles].join("\n");
+}
