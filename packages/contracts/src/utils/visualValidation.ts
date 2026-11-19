@@ -757,12 +757,20 @@ const FORBIDDEN_SVG_TAGS = [
 let svgHookRegistered = false;
 let activeSanitizeMode: "html" | "svg" = "html";
 
+function stripControlCharsAndSpaces(input: string): string {
+  let out = "";
+  for (let i = 0; i < input.length; i += 1) {
+    if (input.charCodeAt(i) > 0x20) out += input[i]!;
+  }
+  return out;
+}
+
 function ensureDomPurifyHooks(): void {
   if (svgHookRegistered) return;
   svgHookRegistered = true;
   DOMPurify.addHook("uponSanitizeAttribute", (node, data) => {
     const attrName = data.attrName.toLowerCase();
-    const rawVal = (data.attrValue || "").replace(/[\u0000-\u0020]+/g, "").toLowerCase();
+    const rawVal = stripControlCharsAndSpaces(data.attrValue || "").toLowerCase();
 
     if (
       attrName === "href" ||
@@ -801,7 +809,7 @@ function ensureDomPurifyHooks(): void {
 export function sanitizeHtmlForPreview(rawHtml: string): string {
   ensureDomPurifyHooks();
   activeSanitizeMode = "html";
-  const cleanedInput = rawHtml.replace(/\u0000/g, "");
+  const cleanedInput = rawHtml.split("\0").join("");
   return DOMPurify.sanitize(cleanedInput, {
     USE_PROFILES: { html: true },
     FORBID_TAGS: FORBIDDEN_HTML_TAGS,
@@ -817,7 +825,7 @@ export function sanitizeHtmlForPreview(rawHtml: string): string {
 export function sanitizeSvgMarkup(rawSvg: string): string {
   ensureDomPurifyHooks();
   activeSanitizeMode = "svg";
-  const cleanedInput = rawSvg.replace(/\u0000/g, "");
+  const cleanedInput = rawSvg.split("\0").join("");
   return DOMPurify.sanitize(cleanedInput, {
     USE_PROFILES: { svg: true, svgFilters: true },
     FORBID_TAGS: FORBIDDEN_SVG_TAGS,
