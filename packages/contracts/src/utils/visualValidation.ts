@@ -327,31 +327,95 @@ export function extractFencedBlocks(content: string): ExtractedFence[] {
   return blocks;
 }
 
+const VISUAL_CREATE_VERB =
+  "(?:draw|create|make|build|generate|sketch|render|illustrate|produce|design|prepare|draft|craft|display|provide|give\\s+me|show(?:\\s+me)?|put\\s+together|map\\s+out|turn\\s+.+?\\s+into|convert\\s+.+?\\s+into|walk\\s+me\\s+through)";
+
+const DIAGRAM_NOUN =
+  "(?:flowchart|flow\\s*chart|sequence\\s*diagram|state\\s*diagram|class\\s*diagram|er\\s*diagram|architecture\\s*diagram|lifecycle\\s*diagram|pipeline\\s*diagram|mind\\s*map|gantt(?:\\s*chart)?|diagram)";
+
+const CHART_NOUN =
+  "(?:bar\\s*chart|line\\s*chart|pie\\s*chart|doughnut\\s*chart|donut\\s*chart|area\\s*chart|scatter\\s*(?:plot|chart)|radar\\s*chart|chart)";
+
+const PRESENTATION_NOUN =
+  "(?:presentation(?:\\s+card)?|slide\\s*deck|slides|infographic|storyboard)";
+
+const CREATE_PRESENTATION_RE = new RegExp(
+  `\\b${VISUAL_CREATE_VERB}\\b[^?.!]*\\b${PRESENTATION_NOUN}\\b`,
+  "i"
+);
+const DIRECT_PRESENTATION_RE = new RegExp(
+  `^\\s*(?:a\\s+|an\\s+)?${PRESENTATION_NOUN}\\s+(?:on|about|for|of|comparing|summarizing)\\b`,
+  "i"
+);
+
+const CREATE_DIAGRAM_RE = new RegExp(
+  `\\b${VISUAL_CREATE_VERB}\\b[^?.!]*\\b${DIAGRAM_NOUN}\\b`,
+  "i"
+);
+const IMPERATIVE_DIAGRAM_VERB_RE =
+  /^\s*(?:(?:please|can\s+you|could\s+you)\s+)?diagram\s+(?:the|a|an|my|this|how)\b/i;
+const AS_DIAGRAM_RE = new RegExp(
+  `\\b(?:as|in|with)\\s+(?:a|an)\\s+${DIAGRAM_NOUN}\\b`,
+  "i"
+);
+
+const CREATE_CHART_RE = new RegExp(
+  `\\b${VISUAL_CREATE_VERB}\\b[^?.!]*\\b${CHART_NOUN}\\b`,
+  "i"
+);
+const IMPERATIVE_CHART_VERB_RE =
+  /^\s*(?:(?:please|can\s+you|could\s+you)\s+)?(?:plot|chart|graph)\s+(?!theory\b|coloring\b|neural\b|traversal\b|algorithm\b)/i;
+const AS_CHART_RE = new RegExp(
+  `\\b(?:as|in|with)\\s+(?:a|an)\\s+${CHART_NOUN}\\b`,
+  "i"
+);
+
+const VISUALIZE_VERB_RE = /\bvisuali[sz](?:e|ing)\b/i;
+const VISUALLY_ADVERB_RE =
+  /\b(?:explain|show|walk\s+me\s+through|break\s+down|illustrate|demonstrate|teach)\b[^?.!]*\bvisually\b|\bvisually\s+(?:explain|show|break\s+down|illustrate|demonstrate)\b/i;
+const CREATE_VISUAL_RE = new RegExp(
+  `\\b${VISUAL_CREATE_VERB}\\b[^?.!]*\\b(?:visuali[sz]ation|(?:a|an)\\s+visual(?:\\s+(?:breakdown|overview|summary|guide|explanation|walkthrough|map))?(?!\\s+(?:memory|cortex|system|novel|regression|studio|basic|effect|effects|aid|aids|impairment|acuity)))\\b`,
+  "i"
+);
+const WITH_VISUAL_RE =
+  /\b(?:with|using|as)\s+(?:a|an)\s+visual(?:\s+(?:breakdown|overview|summary|guide|explanation|walkthrough))?(?!\s+(?:memory|cortex|system|novel|regression))\b/i;
+
 /**
  * Classifies whether the user explicitly requested a visual deliverable and which kind.
+ * Uses imperative / explicit-creation intent patterns so conceptual or definitional
+ * questions ("What is a Gantt chart?", "bipartite graph in graph theory", "at present")
+ * do not falsely trigger visual generation or repair.
  */
 export function classifyVisualRequest(request: string): VisualIntentKind {
   const trimmed = request.trim();
   if (!trimmed) return "none";
 
-  const asksForDiagram =
-    /\b(?:flowchart|flow\s*chart|diagram|sequence\s*diagram|state\s*diagram|class\s*diagram|er\s*diagram|architecture\s*diagram|mind\s*map|gantt(?:\s*chart)?|lifecycle\s*diagram|pipeline\s*diagram)\b/i.test(
-      trimmed
-    );
-  const asksForChart =
-    /\b(?:bar\s*chart|line\s*chart|pie\s*chart|doughnut\s*chart|donut\s*chart|area\s*chart|scatter\s*(?:plot|chart)|radar\s*chart|plot\s+(?:a|the|this)|chart|graph)\b/i.test(
-      trimmed
-    );
-  const asksForPresentation =
-    /\b(?:presentation|presentations|slides?|slide\s*deck|infographic|storyboard)\b|\bpresent(?:\s+(?:me|this|it|the|a|an|my|your))?\b/i.test(
-      trimmed
-    );
-  const asksForVisual = /\bvisual(?:ly|ization|isation)?\b/i.test(trimmed);
-
-  if (asksForPresentation) return "presentation";
-  if (asksForDiagram) return "diagram";
-  if (asksForChart) return "chart";
-  if (asksForVisual) return "visual";
+  // Diagram before chart so "Draw a Gantt chart" classifies as diagram, not chart.
+  if (CREATE_PRESENTATION_RE.test(trimmed) || DIRECT_PRESENTATION_RE.test(trimmed)) {
+    return "presentation";
+  }
+  if (
+    CREATE_DIAGRAM_RE.test(trimmed) ||
+    IMPERATIVE_DIAGRAM_VERB_RE.test(trimmed) ||
+    AS_DIAGRAM_RE.test(trimmed)
+  ) {
+    return "diagram";
+  }
+  if (
+    CREATE_CHART_RE.test(trimmed) ||
+    IMPERATIVE_CHART_VERB_RE.test(trimmed) ||
+    AS_CHART_RE.test(trimmed)
+  ) {
+    return "chart";
+  }
+  if (
+    VISUALIZE_VERB_RE.test(trimmed) ||
+    VISUALLY_ADVERB_RE.test(trimmed) ||
+    CREATE_VISUAL_RE.test(trimmed) ||
+    WITH_VISUAL_RE.test(trimmed)
+  ) {
+    return "visual";
+  }
   return "none";
 }
 

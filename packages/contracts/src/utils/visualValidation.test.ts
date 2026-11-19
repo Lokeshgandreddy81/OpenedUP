@@ -326,3 +326,115 @@ test("[audit #2] HTML and SVG sanitizers neutralize full XSS bypass corpus using
   assert.doesNotMatch(exportedSvg, /onload=/i);
   assert.match(exportedSvg, /OK/);
 });
+
+test("[audit #6] classifyVisualRequest achieves high precision and recall across >=40 positive and >=40 negative prompts", () => {
+  const positives: Array<{ prompt: string; expected: "diagram" | "chart" | "presentation" | "visual" }> = [
+    { prompt: "Draw a flowchart of OAuth2 authorization code flow", expected: "diagram" },
+    { prompt: "Create a sequence diagram for TLS 1.3 handshake", expected: "diagram" },
+    { prompt: "Show me a state diagram of an OS process lifecycle", expected: "diagram" },
+    { prompt: "Generate a class diagram for a library management system", expected: "diagram" },
+    { prompt: "Make an ER diagram for an e-commerce schema", expected: "diagram" },
+    { prompt: "Build an architecture diagram for a microservices backend", expected: "diagram" },
+    { prompt: "Sketch a mind map of machine learning subfields", expected: "diagram" },
+    { prompt: "Draw a Gantt chart for FCFS CPU scheduling", expected: "diagram" },
+    { prompt: "Give me a pipeline diagram of a 5-stage RISC CPU", expected: "diagram" },
+    { prompt: "Diagram the TCP 3-way handshake", expected: "diagram" },
+    { prompt: "Render a flowchart for binary search", expected: "diagram" },
+    { prompt: "Illustrate the HTTP request lifecycle as a diagram", expected: "diagram" },
+    { prompt: "Can you draw a lifecycle diagram for React hooks?", expected: "diagram" },
+    { prompt: "Please produce a sequence diagram showing JWT refresh", expected: "diagram" },
+    { prompt: "Map out the CI/CD workflow in a flowchart", expected: "diagram" },
+    { prompt: "Plot a bar chart comparing Q1-Q4 revenue: 10, 20, 30, 40", expected: "chart" },
+    { prompt: "Create a line chart of monthly active users", expected: "chart" },
+    { prompt: "Show a pie chart of dry air composition (78% N2, 21% O2, 1% Ar)", expected: "chart" },
+    { prompt: "Generate a doughnut chart for browser market share", expected: "chart" },
+    { prompt: "Make an area chart of memory usage over time", expected: "chart" },
+    { prompt: "Graph y = x^2 from -5 to 5", expected: "chart" },
+    { prompt: "Plot the latency percentiles p50=12ms, p95=45ms, p99=120ms", expected: "chart" },
+    { prompt: "Chart the quarterly churn rates for 2025", expected: "chart" },
+    { prompt: "Build a scatter plot of study hours vs exam score", expected: "chart" },
+    { prompt: "Render a bar chart for algorithm runtimes", expected: "chart" },
+    { prompt: "Display a radar chart of model benchmarks", expected: "chart" },
+    { prompt: "Create a presentation on Raft consensus", expected: "presentation" },
+    { prompt: "Build a slide deck summarizing Kubernetes networking", expected: "presentation" },
+    { prompt: "Make an infographic about HTTP/3 vs HTTP/2", expected: "presentation" },
+    { prompt: "Generate slides for a 5-minute pitch on Sara", expected: "presentation" },
+    { prompt: "Design a storyboard for onboarding a new user", expected: "presentation" },
+    { prompt: "Prepare a presentation card comparing SQL and NoSQL", expected: "presentation" },
+    { prompt: "Turn these notes into a slide deck", expected: "presentation" },
+    { prompt: "Visualize binary search on [2, 5, 8, 12, 16] for target 12", expected: "visual" },
+    { prompt: "Explain Docker containers visually", expected: "visual" },
+    { prompt: "Give me a visual breakdown of how DNS resolution works", expected: "visual" },
+    { prompt: "Create a visualization of bubble sort", expected: "visual" },
+    { prompt: "Show visually how virtual memory paging maps addresses", expected: "visual" },
+    { prompt: "Walk me through Git rebase with a visual", expected: "visual" },
+    { prompt: "Provide a visual overview of Transformer self-attention", expected: "visual" },
+    { prompt: "Make a visual summary of CAP theorem", expected: "visual" },
+  ];
+
+  const negatives: string[] = [
+    "What is a Gantt chart?",
+    "Explain what a Venn diagram is",
+    "What is a bipartite graph in graph theory?",
+    "Why is visual memory important?",
+    "At present, how does TLS 1.3 work?",
+    "Present me with 3 pros and cons of GraphQL",
+    "What is the difference between a bar chart and a histogram?",
+    "Define a directed acyclic graph",
+    "How do you prove Euler's formula for planar graphs?",
+    "What are the main types of UML diagrams?",
+    "In the present day, why do databases use B-trees?",
+    "Tell me about the history of pie charts",
+    "What does a state diagram represent in software engineering?",
+    "Why do we use sequence diagrams in design reviews?",
+    "Explain graph coloring and chromatic number",
+    "What is a flowchart used for in programming?",
+    "How does Dijkstra's shortest path algorithm work on weighted graphs?",
+    "Can you explain the visual cortex in neuroscience?",
+    "What makes a good technical presentation?",
+    "Tips for giving a confident conference presentation",
+    "How do I structure slides for an investor pitch?",
+    "What is the time complexity of depth-first search on a graph?",
+    "When should I choose a line chart over a scatter plot?",
+    "Explain the concept of a mind map and who invented it",
+    "What is an ER diagram in DBMS?",
+    "Describe how a class diagram differs from an object diagram",
+    "Is a tree always a connected acyclic graph?",
+    "What are the drawbacks of using too many charts in a report?",
+    "How does the human visual system process color?",
+    "Compare depth-first and breadth-first traversal in graph theory",
+    "What is the present value of an annuity?",
+    "Present a brief argument for static typing in TypeScript",
+    "What is a visual novel in Japanese media?",
+    "Explain the role of a storyboard artist in animation",
+    "Why is a Gantt chart hard to maintain in Agile?",
+    "What is a knowledge graph?",
+    "How do graph neural networks aggregate neighbor features?",
+    "List 5 common mistakes when designing infographics",
+    "What does 'visual regression testing' mean?",
+    "How do I debug a React component that won't re-render?",
+    "Summarize the key ideas of the Raft paper in plain text",
+  ];
+
+  assert.ok(positives.length >= 40, "Must have >= 40 positive cases");
+  assert.ok(negatives.length >= 40, "Must have >= 40 negative cases");
+
+  const falseNegatives: string[] = [];
+  for (const tc of positives) {
+    const got = classifyVisualRequest(tc.prompt);
+    if (got !== tc.expected) {
+      falseNegatives.push(`"${tc.prompt}" -> got ${got}, expected ${tc.expected}`);
+    }
+  }
+
+  const falsePositives: string[] = [];
+  for (const prompt of negatives) {
+    const got = classifyVisualRequest(prompt);
+    if (got !== "none") {
+      falsePositives.push(`"${prompt}" -> got ${got}, expected none`);
+    }
+  }
+
+  assert.equal(falsePositives.length, 0, `False positives (${falsePositives.length}):\n${falsePositives.join("\n")}`);
+  assert.equal(falseNegatives.length, 0, `False negatives (${falseNegatives.length}):\n${falseNegatives.join("\n")}`);
+});
