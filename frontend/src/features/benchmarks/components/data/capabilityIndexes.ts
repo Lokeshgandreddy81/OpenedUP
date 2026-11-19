@@ -324,6 +324,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
       "Incorporates 7 evaluations: AA-Omniscience v1.1, CritPt v2 (Hard Subset), Terminal-Bench-Science 0.1, HLE-Diamond, Terminal-Bench 4.0, FrontierCode-AA 2.0, AA-Briefcase v1.1",
     totalModels: 279,
     models: rankModels([
+      { name: "Gemini 4 Neon (xhigh)", creator: "google", color: "#34A853", value: 67 },
       {
         name: "Claude Fable 5.2 (max with fallback)",
         creator: "anthropic",
@@ -401,6 +402,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
       "Incorporates 4 evaluations: AA-Omniscience v1.1, AA-Briefcase v1.1, HLE-Diamond, GDP.pdf",
     totalModels: 279,
     models: rankModels([
+      { name: "Gemini 4 Neon (xhigh)", creator: "google", color: "#34A853", value: 62 },
       {
         name: "Claude Fable 5.2 (max with fallback)",
         creator: "anthropic",

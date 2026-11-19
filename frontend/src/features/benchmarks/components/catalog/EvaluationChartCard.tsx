@@ -116,7 +116,7 @@ export const EvaluationChartCard: React.FC<EvaluationChartCardProps> = ({
               </h4>
             </a>
             {evaluation.badge && (
-              <span className="ml-1 rounded-full bg-[#7C5CFF] px-2 py-[3px] text-[10px] font-semibold leading-none text-white">
+              <span className="ml-1 bg-[#7C5CFF] px-2 py-[3px] text-[10px] font-semibold leading-none text-white">
                 {evaluation.badge}
               </span>
             )}
@@ -137,7 +137,7 @@ export const EvaluationChartCard: React.FC<EvaluationChartCardProps> = ({
         <p
           role="status"
           aria-live="polite"
-          className="mt-5 rounded-xl bg-neutral-50 px-4 py-6 text-center text-xs text-neutral-500"
+          className="mt-5 bg-neutral-50 px-4 py-6 text-center text-xs text-neutral-500"
         >
           {activeIds.length === 0
             ? "No models selected. Choose models to show published results."
@@ -197,7 +197,7 @@ export const EvaluationChartCard: React.FC<EvaluationChartCardProps> = ({
                       className="pointer-events-none absolute left-[29%] z-30 -translate-x-1/2"
                       style={{ bottom: `calc(${heightPercent}% + 26px)` }}
                     >
-                      <span className="flex flex-col items-center rounded-lg bg-[#0B1220] px-3 py-2 text-white shadow-xl ring-1 ring-white/10">
+                      <span className="flex flex-col items-center bg-[#0B1220] px-3 py-2 text-white shadow-xl ring-1 ring-white/10">
                         <span className="text-sm font-bold leading-none tabular-nums">
                           {formatted}
                         </span>
@@ -221,7 +221,7 @@ export const EvaluationChartCard: React.FC<EvaluationChartCardProps> = ({
 
                   <span
                     aria-hidden="true"
-                    className={`w-[58%] rounded-t-[2px] transition-all duration-150 ${
+                    className={`w-[58%] transition-all duration-150 ${
                       isHovered ? "brightness-110" : ""
                     }`}
                     style={{

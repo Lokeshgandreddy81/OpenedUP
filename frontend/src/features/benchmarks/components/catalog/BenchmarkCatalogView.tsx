@@ -4,7 +4,6 @@ import type { AIModelBenchmark } from "../types";
 import { BENCHMARK_MODELS } from "../data/benchmarkModels";
 import { BENCHMARK_EVALUATIONS, type BenchmarkEvaluation } from "../data/benchmarkEvaluations";
 import { EvaluationChartCard } from "./EvaluationChartCard";
-import { SaraLogoMark } from "../ui/SaraLogoMark";
 
 export interface BenchmarkCatalogViewProps {
   models?: AIModelBenchmark[];
@@ -14,6 +13,9 @@ export interface BenchmarkCatalogViewProps {
 type OpenMenu = "evaluations" | "models" | null;
 
 const MODEL_LIMIT_OPTIONS = [10, 20, 40, 0];
+const INITIAL_EVALUATION_ROWS = 2;
+const EVALUATIONS_PER_ROW = 2;
+const INITIAL_EVALUATION_COUNT = INITIAL_EVALUATION_ROWS * EVALUATIONS_PER_ROW;
 
 export const BenchmarkCatalogView: React.FC<BenchmarkCatalogViewProps> = ({
   models = BENCHMARK_MODELS,
@@ -24,6 +26,7 @@ export const BenchmarkCatalogView: React.FC<BenchmarkCatalogViewProps> = ({
   );
   const [modelLimit, setModelLimit] = useState(20);
   const [sortAlphabetical, setSortAlphabetical] = useState(false);
+  const [showAllEvaluations, setShowAllEvaluations] = useState(false);
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
 
   useEffect(() => {
@@ -54,27 +57,20 @@ export const BenchmarkCatalogView: React.FC<BenchmarkCatalogViewProps> = ({
   };
 
   const modelLimitLabel =
-    modelLimit > 0 ? `Top ${modelLimit} of ${models.length} models` : `All ${models.length} models`;
+    modelLimit > 0 ? `Top ${modelLimit} models` : "All models";
+  const visibleEvaluations = showAllEvaluations
+    ? evaluations
+    : evaluations.slice(0, INITIAL_EVALUATION_COUNT);
 
   return (
-    <div className="mx-auto flex w-full max-w-[1480px] select-text flex-col gap-6 animate-in fade-in duration-150 sm:gap-8">
+    <div className="mx-auto flex w-full max-w-[1480px] select-text flex-col gap-8 animate-in fade-in duration-150 sm:gap-10">
       {/* ========================================================
           SECTION HEADER
           ======================================================== */}
       <header className="flex flex-col gap-2 px-1">
-        <div className="flex items-center gap-2.5">
-          <SaraLogoMark size={18} color="#000000" className="shrink-0" aria-hidden="true" />
-          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
-            Sara Analysis
-          </span>
-        </div>
         <h2 className="font-serif text-[30px] font-normal leading-tight tracking-tight text-neutral-950 sm:text-[34px]">
           Benchmarks
         </h2>
-        <p className="max-w-[62ch] text-[13px] leading-relaxed text-neutral-500">
-          Explore model performance across independent evaluations. Open any result to inspect the
-          model and compare it with your shortlist.
-        </p>
       </header>
 
       {/* ========================================================
@@ -82,7 +78,7 @@ export const BenchmarkCatalogView: React.FC<BenchmarkCatalogViewProps> = ({
           ======================================================== */}
       <section
         aria-label="Benchmark evaluations"
-        className="rounded-2xl bg-white p-4 sm:p-6 lg:p-8"
+        className="bg-white py-1"
       >
         <div className="grid grid-cols-12 gap-6 lg:gap-12">
           {/* Left: title, description, category chips */}
@@ -91,13 +87,7 @@ export const BenchmarkCatalogView: React.FC<BenchmarkCatalogViewProps> = ({
               <h3 className="font-serif text-[21px] leading-tight tracking-tight text-neutral-950">
                 Evaluations
               </h3>
-              <span className="rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-[10px] font-medium text-neutral-600">
-                {evaluations.length} shown
-              </span>
             </div>
-            <p className="mt-1.5 max-w-[60ch] text-xs leading-relaxed text-neutral-500">
-              Scores from independent evaluations · Higher is better
-            </p>
           </div>
 
           {/* Right: evaluations + models selectors */}
@@ -108,10 +98,10 @@ export const BenchmarkCatalogView: React.FC<BenchmarkCatalogViewProps> = ({
                 onClick={() => setOpenMenu(openMenu === "evaluations" ? null : "evaluations")}
                 aria-expanded={openMenu === "evaluations"}
                 aria-haspopup="true"
-                className="flex h-9 w-full items-center justify-between gap-3 rounded-full border border-neutral-200 bg-white px-3.5 text-xs font-medium text-neutral-800 transition-colors hover:border-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-300 cursor-pointer"
+                className="flex h-9 w-full items-center justify-between gap-3 border border-neutral-200 bg-white px-3.5 text-xs font-medium text-neutral-800 transition-colors hover:border-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-300 cursor-pointer"
               >
                 <span>
-                  {evaluations.length} of {BENCHMARK_EVALUATIONS.length} evaluations
+                  Evaluations
                 </span>
                 <ChevronsUpDown size={13} className="shrink-0 text-neutral-500" />
               </button>
@@ -123,10 +113,10 @@ export const BenchmarkCatalogView: React.FC<BenchmarkCatalogViewProps> = ({
                     aria-hidden="true"
                     onClick={() => setOpenMenu(null)}
                   />
-                  <div className="absolute inset-x-0 z-40 mt-2 max-h-80 overflow-y-auto rounded-xl border border-neutral-200 bg-white p-2 shadow-xl animate-in fade-in duration-100">
+                  <div className="absolute inset-x-0 z-40 mt-2 max-h-80 overflow-y-auto border border-neutral-200 bg-white p-2 shadow-xl animate-in fade-in duration-100">
                     <div className="flex items-center justify-between px-2.5 pb-1.5 pt-1">
                       <span className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400">
-                        Shown evaluations
+                        Evaluations
                       </span>
                       <button
                         type="button"
@@ -145,10 +135,10 @@ export const BenchmarkCatalogView: React.FC<BenchmarkCatalogViewProps> = ({
                           role="checkbox"
                           aria-checked={isOn}
                           onClick={() => toggleEvaluation(evaluation.id)}
-                          className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-neutral-50 cursor-pointer"
+                          className="flex w-full items-center gap-2.5 px-2.5 py-2 text-left transition-colors hover:bg-neutral-50 cursor-pointer"
                         >
                           <span
-                            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border transition-colors ${
+                            className={`flex h-4 w-4 shrink-0 items-center justify-center border transition-colors ${
                               isOn
                                 ? "border-neutral-900 bg-neutral-900"
                                 : "border-neutral-300 bg-white"
@@ -177,7 +167,7 @@ export const BenchmarkCatalogView: React.FC<BenchmarkCatalogViewProps> = ({
                   onClick={() => setOpenMenu(openMenu === "models" ? null : "models")}
                   aria-expanded={openMenu === "models"}
                   aria-haspopup="true"
-                  className="flex h-9 w-full items-center justify-between gap-3 rounded-full border border-neutral-200 bg-white px-3.5 text-xs font-medium text-neutral-800 transition-colors hover:border-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-300 cursor-pointer"
+                  className="flex h-9 w-full items-center justify-between gap-3 border border-neutral-200 bg-white px-3.5 text-xs font-medium text-neutral-800 transition-colors hover:border-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-300 cursor-pointer"
                 >
                   <span>{modelLimitLabel}</span>
                   <ChevronsUpDown size={13} className="shrink-0 text-neutral-500" />
@@ -190,7 +180,7 @@ export const BenchmarkCatalogView: React.FC<BenchmarkCatalogViewProps> = ({
                       aria-hidden="true"
                       onClick={() => setOpenMenu(null)}
                     />
-                    <div className="absolute inset-x-0 z-40 mt-2 rounded-xl border border-neutral-200 bg-white p-2 shadow-xl animate-in fade-in duration-100">
+                    <div className="absolute inset-x-0 z-40 mt-2 border border-neutral-200 bg-white p-2 shadow-xl animate-in fade-in duration-100">
                       {MODEL_LIMIT_OPTIONS.map((limit) => {
                         const isSelected = modelLimit === limit;
                         return (
@@ -203,15 +193,15 @@ export const BenchmarkCatalogView: React.FC<BenchmarkCatalogViewProps> = ({
                               setModelLimit(limit);
                               setOpenMenu(null);
                             }}
-                            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-neutral-50 cursor-pointer"
+                            className="flex w-full items-center gap-2.5 px-2.5 py-2 text-left transition-colors hover:bg-neutral-50 cursor-pointer"
                           >
                             <span
-                              className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                              className={`flex h-4 w-4 shrink-0 items-center justify-center border transition-colors ${
                                 isSelected ? "border-neutral-900" : "border-neutral-300"
                               }`}
                             >
                               {isSelected && (
-                                <span className="h-2 w-2 rounded-full bg-neutral-900" />
+                                <span className="h-2 w-2 bg-neutral-900" />
                               )}
                             </span>
                             <span className="text-xs font-medium text-neutral-800">
@@ -231,7 +221,7 @@ export const BenchmarkCatalogView: React.FC<BenchmarkCatalogViewProps> = ({
                 aria-pressed={sortAlphabetical}
                 title="Sort evaluations A–Z"
                 aria-label="Sort evaluations alphabetically"
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-300 cursor-pointer ${
+                className={`flex h-9 w-9 shrink-0 items-center justify-center border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-300 cursor-pointer ${
                   sortAlphabetical
                     ? "border-neutral-900 bg-neutral-900 text-white"
                     : "border-neutral-300 bg-white text-neutral-600 hover:border-neutral-400 hover:text-neutral-900"
@@ -245,8 +235,8 @@ export const BenchmarkCatalogView: React.FC<BenchmarkCatalogViewProps> = ({
 
         {/* Chart grid */}
         {evaluations.length > 0 ? (
-          <div className="mt-8 grid grid-cols-1 gap-x-10 gap-y-10 border-t border-neutral-200/70 pt-7 lg:grid-cols-2 lg:gap-y-12">
-            {evaluations.map((evaluation) => (
+          <div className="mt-8 grid grid-cols-1 gap-x-10 gap-y-12 pt-2 lg:grid-cols-2 lg:gap-y-16">
+            {visibleEvaluations.map((evaluation) => (
               <EvaluationChartCard
                 key={evaluation.id}
                 evaluation={evaluation}
@@ -257,7 +247,7 @@ export const BenchmarkCatalogView: React.FC<BenchmarkCatalogViewProps> = ({
             ))}
           </div>
         ) : (
-          <div className="mt-10 rounded-lg border border-dashed border-neutral-300 px-6 py-16 text-center">
+          <div className="mt-10 px-6 py-16 text-center">
             <p className="font-serif text-xl text-neutral-900">
               No evaluations match these filters
             </p>
@@ -265,11 +255,21 @@ export const BenchmarkCatalogView: React.FC<BenchmarkCatalogViewProps> = ({
             <button
               type="button"
               onClick={resetFilters}
-              className="mt-5 rounded-full border border-neutral-300 px-4 py-2 text-sm text-neutral-800 transition-colors hover:bg-neutral-100 cursor-pointer"
+              className="mt-5 border border-neutral-300 px-4 py-2 text-sm text-neutral-800 transition-colors hover:bg-neutral-100 cursor-pointer"
             >
               Reset filters
             </button>
           </div>
+        )}
+        {evaluations.length > INITIAL_EVALUATION_COUNT && (
+          <button
+            type="button"
+            aria-expanded={showAllEvaluations}
+            onClick={() => setShowAllEvaluations((showingAll) => !showingAll)}
+            className="mt-8 w-full border border-neutral-200 px-4 py-3 text-left text-sm text-neutral-700 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-300"
+          >
+            {showAllEvaluations ? "Show fewer evaluations" : `View all ${evaluations.length} evaluations`}
+          </button>
         )}
       </section>
     </div>
