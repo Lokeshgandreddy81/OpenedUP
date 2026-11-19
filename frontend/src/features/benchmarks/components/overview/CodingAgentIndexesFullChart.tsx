@@ -291,24 +291,26 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
       >
         {/* Performance variant: full-width tab bar at card top */}
         {isPerformance && (
-          <div className="flex items-center gap-1 px-6 sm:px-8 pt-4 pb-3 border-b border-transparent">
-            {tabs.map((tab) => {
-              const isActive = metricTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setMetricTab(tab.id)}
-                  className={`px-3 py-1.5 rounded-md text-[13px] transition-all cursor-pointer border border-transparent ${
-                    isActive
-                      ? "bg-[#F1F3F5] text-neutral-900 font-semibold"
-                      : "text-neutral-500 font-medium hover:text-neutral-900 hover:bg-neutral-50"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
+          <div className="flex items-center justify-center px-6 sm:px-8 pt-4 pb-3 border-b border-transparent">
+            <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto bg-neutral-100 p-1 no-scrollbar">
+              {tabs.map((tab) => {
+                const isActive = metricTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setMetricTab(tab.id)}
+                    className={`shrink-0 whitespace-nowrap px-3.5 py-1.5 text-[11px] font-medium transition-colors duration-150 cursor-pointer ${
+                      isActive
+                        ? "bg-neutral-900 text-white shadow-xs"
+                        : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
 
@@ -316,7 +318,7 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
           {/* Overview variant: pill-style tab bar inside the card */}
           {!isPerformance && (
             <div className="mb-5 flex items-center justify-center">
-              <div className="inline-flex p-1 bg-[#F1F3F5] rounded-full gap-1 border-0">
+              <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto bg-neutral-100 p-1 no-scrollbar">
                 {tabs.map((tab) => {
                   const isActive = metricTab === tab.id;
                   return (
@@ -324,10 +326,10 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
                       key={tab.id}
                       type="button"
                       onClick={() => setMetricTab(tab.id)}
-                      className={`px-4 py-2 rounded-lg text-[13px] font-medium transition-all cursor-pointer ${
+                      className={`shrink-0 whitespace-nowrap px-3.5 py-1.5 text-[11px] font-medium transition-colors duration-150 cursor-pointer ${
                         isActive
-                          ? "bg-white text-neutral-900 font-semibold shadow-xs border-0"
-                          : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/50"
+                          ? "bg-neutral-900 text-white shadow-xs"
+                          : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60"
                       }`}
                     >
                       {tab.label}

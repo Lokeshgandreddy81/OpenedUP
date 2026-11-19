@@ -250,25 +250,27 @@ export const IntelligenceIndexFullChart: React.FC = () => {
 
   return (
     <div className="w-full flex flex-col gap-6 py-2 px-1">
-      {/* Top Filter Buttons (Border-free, seamlessly emerged) */}
-      <div className="flex flex-wrap items-center justify-center gap-2 pb-1">
-        {filterTabs.map((tab) => {
-          const isActive = filterTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setFilterTab(tab.id)}
-              className={`px-3.5 py-1.5 rounded-lg text-[13px] font-medium transition-colors cursor-pointer ${
-                isActive
-                  ? "bg-neutral-200/80 text-neutral-900 font-semibold"
-                  : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100/60"
-              }`}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
+      {/* Top Filter Buttons */}
+      <div className="flex w-full justify-center pb-1">
+        <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto bg-neutral-100 p-1 no-scrollbar">
+          {filterTabs.map((tab) => {
+            const isActive = filterTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setFilterTab(tab.id)}
+                className={`shrink-0 whitespace-nowrap px-3.5 py-1.5 text-[11px] font-medium transition-colors duration-150 cursor-pointer ${
+                  isActive
+                    ? "bg-neutral-900 text-white shadow-xs"
+                    : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Header Info Area */}

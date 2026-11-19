@@ -110,7 +110,7 @@ export const CapabilityIndexesSection: React.FC = () => {
       <div className="rounded-lg border border-transparent bg-white overflow-hidden">
         {/* Domain Tabs */}
         <div className="flex justify-center px-2 pt-3 pb-1">
-          <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-neutral-100 p-1 no-scrollbar">
+          <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto bg-neutral-100 p-1 no-scrollbar">
             {CAPABILITY_INDEXES.map((tab) => {
               const isActive = tab.id === activeId;
               return (
@@ -121,10 +121,10 @@ export const CapabilityIndexesSection: React.FC = () => {
                     setActiveId(tab.id);
                     setPage(0);
                   }}
-                  className={`shrink-0 rounded-full px-3.5 py-2 text-[13px] whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`shrink-0 px-3.5 py-1.5 text-[11px] whitespace-nowrap font-medium transition-colors duration-150 cursor-pointer ${
                     isActive
-                      ? "bg-white text-neutral-900 font-medium shadow-sm"
-                      : "text-neutral-600 hover:text-neutral-900 hover:bg-white/70"
+                      ? "bg-neutral-900 text-white shadow-xs"
+                      : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60"
                   }`}
                 >
                   {tab.tabLabel}
