@@ -973,7 +973,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                         setIsPlusMenuOpen(false);
                         fileInputRef.current?.click();
                       }}
-                      className="w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between hover:bg-neutral-50 transition-colors cursor-pointer border-0 group"
+                      className="w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between hover:bg-neutral-50 transition-colors cursor-pointer border-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <Paperclip
@@ -999,7 +999,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                         setIsPlusMenuOpen(false);
                         onOpenProjects?.();
                       }}
-                      className="w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between hover:bg-neutral-50 transition-colors cursor-pointer border-0 group"
+                      className="w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between hover:bg-neutral-50 transition-colors cursor-pointer border-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <ProjectsIcon size={15} />
@@ -1015,7 +1015,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                         setIsPlusMenuOpen(false);
                         onOpenProviders?.();
                       }}
-                      className="w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between hover:bg-neutral-50 transition-colors cursor-pointer border-0 group"
+                      className="w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between hover:bg-neutral-50 transition-colors cursor-pointer border-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <Boxes
@@ -1035,7 +1035,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                         setIsPlusMenuOpen(false);
                         onOpenPlugins?.();
                       }}
-                      className="w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between hover:bg-neutral-50 transition-colors cursor-pointer border-0 group"
+                      className="w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between hover:bg-neutral-50 transition-colors cursor-pointer border-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <Plug
@@ -1059,7 +1059,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                           onOpenSkills?.();
                         }
                       }}
-                      className="w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between hover:bg-neutral-50 transition-colors cursor-pointer border-0 group"
+                      className="w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between hover:bg-neutral-50 transition-colors cursor-pointer border-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <Puzzle
@@ -1167,11 +1167,12 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                               <button
                                 key={opt.level}
                                 type="button"
+                                aria-pressed={isEffortActive}
                                 onClick={() => {
                                   setSelectedEffort(opt.level);
                                   setActiveSubmenu(null);
                                 }}
-                                className={`w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between transition-colors cursor-pointer border-0 group ${
+                                className={`w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between transition-colors cursor-pointer border-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
                                   isEffortActive
                                     ? "bg-neutral-100 text-neutral-950 font-semibold"
                                     : "text-neutral-700 hover:bg-neutral-50"
@@ -1233,11 +1234,12 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                                 <button
                                   key={opt.level}
                                   type="button"
+                                  aria-pressed={isEffortActive}
                                   onClick={() => {
                                     setSelectedEffort(opt.level);
                                     setActiveSubmenu(null);
                                   }}
-                                  className={`w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between transition-colors cursor-pointer border-0 group ${
+                                  className={`w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between transition-colors cursor-pointer border-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
                                     isEffortActive
                                       ? "bg-neutral-100 text-neutral-950 font-semibold"
                                       : "text-neutral-700 hover:bg-neutral-50"

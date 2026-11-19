@@ -23,7 +23,7 @@ export function revokeChatAttachmentPreviewUrls(
 }
 
 const MAX_TEXT_FILE_BYTES = 100_000;
-const MAX_PDF_FILE_BYTES = 25_000_000;
+const MAX_PDF_FILE_BYTES = 5_000_000;
 const MAX_IMAGE_FILE_BYTES = 10_000_000;
 const MAX_CONTEXT_CHARS = 120_000;
 const TEXT_TYPES = new Set([

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import {
   PanelLeft,
   SquarePen,
@@ -108,6 +108,23 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const searchableConversationText = useMemo(
+    () =>
+      new Map(
+        conversations.map((conversation) => [
+          conversation.id,
+          `${conversation.title} ${conversation.messages.map((message) => message.content).join(" ")}`.toLowerCase(),
+        ])
+      ),
+    [conversations]
+  );
+  const visibleConversations = conversations
+    .filter((conversation) => {
+      if (conversation.isArchived) return false;
+      const query = searchQuery.trim().toLowerCase();
+      return !query || (searchableConversationText.get(conversation.id)?.includes(query) ?? false);
+    })
+    .sort((a, b) => Number(Boolean(b.isPinned)) - Number(Boolean(a.isPinned)));
   const menuRef = useRef<HTMLDivElement>(null);
   const accountMenuRef = useRef<HTMLDivElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
@@ -360,22 +377,16 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
             </div>
 
             <div className="flex flex-col gap-0.5 mt-0.5">
-              {conversations.filter((c) => !c.isArchived).length === 0 ? (
+              {conversations.every((conversation) => conversation.isArchived) ? (
                 <div className="px-2 py-4 text-[12px] text-neutral-400 font-normal select-none">
                   No recent chats
                 </div>
+              ) : visibleConversations.length === 0 ? (
+                <div className="px-2 py-4 text-[12px] text-neutral-400 font-normal select-none" role="status">
+                  No chats match “{searchQuery.trim()}”
+                </div>
               ) : (
-                conversations
-                  .filter((c) => {
-                    if (c.isArchived) return false;
-                    if (!searchQuery.trim()) return true;
-                    return c.title.toLowerCase().includes(searchQuery.toLowerCase());
-                  })
-                  .sort((a, b) => {
-                    if (a.isPinned && !b.isPinned) return -1;
-                    if (!a.isPinned && b.isPinned) return 1;
-                    return 0;
-                  })
+                visibleConversations
               .map((conv) => {
                 const isActive = conv.id === activeConversationId;
                 const isMenuOpen = menuOpenId === conv.id;
