@@ -475,3 +475,59 @@ test("[audit #12] ProcessLifecyclePayloadSchema rejects transitions referencing 
   });
   assert.equal(badTransition.success, false, "Transition to undeclared targetStateId must be rejected");
 });
+
+test("[audit #2] SVG and HTML sanitizers block CSS url() exfiltration, @import, expression(), and escaped CSS bypasses", () => {
+  const cssExfilCases: Array<{ name: string; input: string; mode: "svg" | "html" }> = [
+    {
+      name: "SVG <style> url() exfiltration",
+      mode: "svg",
+      input: '<svg viewBox="0 0 100 100"><style>.node { background-image: url("https://evil.test/exfil?x=1"); fill: #1e293b; }</style><rect class="node" width="50" height="50"/><text x="10" y="20">OK</text></svg>',
+    },
+    {
+      name: "SVG <style> @import exfiltration",
+      mode: "svg",
+      input: '<svg viewBox="0 0 100 100"><style>@import url("https://evil.test/steal.css"); .a { fill: red; }</style><text x="10" y="20">OK</text></svg>',
+    },
+    {
+      name: "SVG <style> @import bare string",
+      mode: "svg",
+      input: '<svg viewBox="0 0 100 100"><style>@import "https://evil.test/steal.css"; text { fill: #000; }</style><text x="10" y="20">OK</text></svg>',
+    },
+    {
+      name: "SVG <style> CSS hex-escaped url()",
+      mode: "svg",
+      input: '<svg viewBox="0 0 100 100"><style>rect { background: \\75\\72\\6c(https://evil.test/leak); }</style><text x="10" y="20">OK</text></svg>',
+    },
+    {
+      name: "SVG <style> expression() and behavior",
+      mode: "svg",
+      input: '<svg viewBox="0 0 100 100"><style>rect { width: expression(alert(1)); behavior: url(evil.htc); }</style><text x="10" y="20">OK</text></svg>',
+    },
+    {
+      name: "SVG inline style attribute url() exfiltration",
+      mode: "svg",
+      input: '<svg viewBox="0 0 100 100"><rect style="background: url(https://evil.test/p.png); fill: #1e293b;" width="50" height="50"/><text x="10" y="20">OK</text></svg>',
+    },
+    {
+      name: "HTML inline style attribute url() exfiltration",
+      mode: "html",
+      input: '<div style="background-image: url(https://evil.test/track.gif); color: black;">Safe</div>',
+    },
+  ];
+
+  for (const tc of cssExfilCases) {
+    const out = tc.mode === "svg" ? sanitizeSvgMarkup(tc.input) : sanitizeHtmlForPreview(tc.input);
+    assert.doesNotMatch(out, /https:\/\/evil\.test/i, `${tc.name}: external URL survived -> ${out}`);
+    assert.doesNotMatch(out, /@import/i, `${tc.name}: @import survived -> ${out}`);
+    assert.doesNotMatch(out, /\bexpression\s*\(/i, `${tc.name}: expression() survived -> ${out}`);
+    assert.doesNotMatch(out, /\bbehavior\s*:/i, `${tc.name}: behavior: survived -> ${out}`);
+  }
+
+  // Safe Mermaid SVG <style> rules (colors, fonts, strokes, internal filter url(#id)) must remain functional
+  const safeMermaidSvg =
+    '<svg viewBox="0 0 100 100"><style>.node rect { fill: #1e293b; stroke: none; } .edgePath path { marker-end: url(#arrow); }</style><defs><marker id="arrow"/></defs><rect class="node" width="40" height="20"/><text x="5" y="15">Safe</text></svg>';
+  const cleanSafe = sanitizeSvgMarkup(safeMermaidSvg);
+  assert.match(cleanSafe, /#1e293b/);
+  assert.match(cleanSafe, /url\(#arrow\)/);
+  assert.match(cleanSafe, /Safe/);
+});

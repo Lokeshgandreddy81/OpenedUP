@@ -765,11 +765,50 @@ function stripControlCharsAndSpaces(input: string): string {
   return out;
 }
 
+function decodeCssEscapes(css: string): string {
+  return css
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/\\([0-9a-fA-F]{1,6})[ \t\r\n\f]?/g, (_match, hex: string) => {
+      const code = Number.parseInt(hex, 16);
+      if (!Number.isFinite(code) || code <= 0 || code > 0x10ffff) return "";
+      return String.fromCodePoint(code);
+    })
+    .replace(/\\([^\r\n\f0-9a-fA-F])/g, "$1");
+}
+
+function sanitizeCssText(rawCss: string): string {
+  const decoded = decodeCssEscapes(rawCss.split("\0").join(""));
+  return decoded
+    .replace(/@import\b[^;}\n]*;?/gi, "")
+    .replace(/\bexpression\s*\([^)]*\)/gi, "none")
+    .replace(/\b(?:behavior|-moz-binding)\s*:[^;{}]*;?/gi, "")
+    .replace(/\burl\s*\(\s*(['"]?)([^)'"]*)\1\s*\)/gi, (_match, _quote: string, target: string) => {
+      const trimmed = target.trim();
+      if (/^#[a-zA-Z0-9_.:-]+$/.test(trimmed)) {
+        return `url(${trimmed})`;
+      }
+      return "none";
+    });
+}
+
 function ensureDomPurifyHooks(): void {
   if (svgHookRegistered) return;
   svgHookRegistered = true;
+
+  DOMPurify.addHook("uponSanitizeElement", (node) => {
+    const tagName = ((node as Element).tagName || "").toLowerCase();
+    if (tagName === "style" && typeof node.textContent === "string") {
+      node.textContent = sanitizeCssText(node.textContent);
+    }
+  });
+
   DOMPurify.addHook("uponSanitizeAttribute", (node, data) => {
     const attrName = data.attrName.toLowerCase();
+    if (attrName === "style") {
+      data.attrValue = sanitizeCssText(data.attrValue || "");
+      return;
+    }
+
     const rawVal = stripControlCharsAndSpaces(data.attrValue || "").toLowerCase();
 
     if (
