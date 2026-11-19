@@ -786,8 +786,140 @@ function stripControlCharsAndSpaces(input: string): string {
   return out;
 }
 
+/**
+ * Strict CSS property allowlist empirically collected from Mermaid v12
+ * (flowchart, classDiagram, stateDiagram-v2, erDiagram, mindmap, gitGraph),
+ * Sara's MERMAID_THEME_CSS, and ChartVisualRenderer. Anything outside is dropped.
+ */
+const ALLOWED_CSS_PROPERTIES = new Set([
+  // SVG paint & geometry
+  "fill",
+  "fill-opacity",
+  "fill-rule",
+  "stroke",
+  "stroke-opacity",
+  "stroke-width",
+  "stroke-dasharray",
+  "stroke-dashoffset",
+  "stroke-linecap",
+  "stroke-linejoin",
+  "stroke-miterlimit",
+  "rx",
+  "ry",
+  "shape-rendering",
+  "vector-effect",
+  "marker",
+  "marker-start",
+  "marker-mid",
+  "marker-end",
+  "stop-color",
+  "stop-opacity",
+  "clip-path",
+  "mask",
+  // Typography
+  "color",
+  "font",
+  "font-family",
+  "font-size",
+  "font-style",
+  "font-weight",
+  "line-height",
+  "letter-spacing",
+  "text-align",
+  "text-anchor",
+  "text-decoration",
+  "text-overflow",
+  "text-shadow",
+  "text-transform",
+  "white-space",
+  "dominant-baseline",
+  "alignment-baseline",
+  "-webkit-text-stroke",
+  // Layout & visual polish
+  "background",
+  "background-color",
+  "border",
+  "border-top",
+  "border-right",
+  "border-bottom",
+  "border-left",
+  "border-color",
+  "border-width",
+  "border-style",
+  "border-radius",
+  "box-shadow",
+  "box-sizing",
+  "display",
+  "width",
+  "height",
+  "min-width",
+  "max-width",
+  "min-height",
+  "max-height",
+  "margin",
+  "margin-top",
+  "margin-right",
+  "margin-bottom",
+  "margin-left",
+  "padding",
+  "padding-top",
+  "padding-right",
+  "padding-bottom",
+  "padding-left",
+  "overflow",
+  "overflow-x",
+  "overflow-y",
+  "opacity",
+  "visibility",
+  "pointer-events",
+  "user-select",
+  "transform",
+  "transform-origin",
+  "transform-box",
+  "transition",
+  "transition-duration",
+  "filter",
+  "will-change",
+]);
+
+const ALLOWED_CSS_FUNCTIONS = new Set([
+  "rgb",
+  "rgba",
+  "hsl",
+  "hsla",
+  "drop-shadow",
+  "translate",
+  "translatex",
+  "translatey",
+  "scale",
+  "scalex",
+  "scaley",
+  "rotate",
+  "matrix",
+  "calc",
+  "min",
+  "max",
+  "clamp",
+  "cubic-bezier",
+  "url",
+]);
+
+const SVG_FRAGMENT_URL_PROPERTIES = new Set([
+  "marker",
+  "marker-start",
+  "marker-mid",
+  "marker-end",
+  "fill",
+  "stroke",
+  "filter",
+  "clip-path",
+  "mask",
+]);
+
 function decodeCssEscapes(css: string): string {
   return css
+    .split("\0")
+    .join("")
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .replace(/\\([0-9a-fA-F]{1,6})[ \t\r\n\f]?/g, (_match, hex: string) => {
       const code = Number.parseInt(hex, 16);
@@ -797,19 +929,128 @@ function decodeCssEscapes(css: string): string {
     .replace(/\\([^\r\n\f0-9a-fA-F])/g, "$1");
 }
 
-function sanitizeCssText(rawCss: string): string {
-  const decoded = decodeCssEscapes(rawCss.split("\0").join(""));
-  return decoded
-    .replace(/@import\b[^;}\n]*;?/gi, "")
-    .replace(/\bexpression\s*\([^)]*\)/gi, "none")
-    .replace(/\b(?:behavior|-moz-binding)\s*:[^;{}]*;?/gi, "")
-    .replace(/\burl\s*\(\s*(['"]?)([^)'"]*)\1\s*\)/gi, (_match, _quote: string, target: string) => {
-      const trimmed = target.trim();
-      if (/^#[a-zA-Z0-9_.:-]+$/.test(trimmed)) {
-        return `url(${trimmed})`;
+function isAllowedCssDeclarationValue(prop: string, rawValue: string): boolean {
+  const value = rawValue.trim();
+  if (!value || value.length > 500) return false;
+  if (/(?:https?:|javascript:|vbscript:|data:|\/\/|@)/i.test(value)) return false;
+
+  // Every CSS function call must be in the explicit allowlist
+  const fnRe = /([a-zA-Z_-][a-zA-Z0-9_-]*)\s*\(/g;
+  let match: RegExpExecArray | null;
+  while ((match = fnRe.exec(value)) !== null) {
+    const fnName = (match[1] ?? "").toLowerCase();
+    if (!ALLOWED_CSS_FUNCTIONS.has(fnName)) return false;
+  }
+
+  // url(...) is ONLY allowed on SVG fragment-referencing properties with a pure #id target
+  const urlRe = /\burl\s*\(([^)]*)\)/gi;
+  while ((match = urlRe.exec(value)) !== null) {
+    if (!SVG_FRAGMENT_URL_PROPERTIES.has(prop)) return false;
+    const target = (match[1] ?? "").trim().replace(/^(['"])(.*)\1$/, "$2").trim();
+    if (!/^#[a-zA-Z0-9_.:-]+$/.test(target)) return false;
+  }
+
+  return true;
+}
+
+function sanitizeCssDeclarations(rawDeclarations: string): string {
+  const decoded = decodeCssEscapes(rawDeclarations);
+  const kept: string[] = [];
+  let current = "";
+  let inSingle = false;
+  let inDouble = false;
+  let parenDepth = 0;
+
+  const flush = () => {
+    const trimmed = current.trim();
+    current = "";
+    if (!trimmed) return;
+    const colonIdx = trimmed.indexOf(":");
+    if (colonIdx <= 0) return;
+    const prop = trimmed.slice(0, colonIdx).trim().toLowerCase();
+    const val = trimmed.slice(colonIdx + 1).trim();
+    if (!ALLOWED_CSS_PROPERTIES.has(prop)) return;
+    if (!isAllowedCssDeclarationValue(prop, val)) return;
+    kept.push(`${prop}: ${val}`);
+  };
+
+  for (let i = 0; i < decoded.length; i += 1) {
+    const ch = decoded[i]!;
+    if (ch === "'" && !inDouble) inSingle = !inSingle;
+    else if (ch === '"' && !inSingle) inDouble = !inDouble;
+    else if (!inSingle && !inDouble) {
+      if (ch === "(") parenDepth += 1;
+      else if (ch === ")" && parenDepth > 0) parenDepth -= 1;
+      else if (ch === ";" && parenDepth === 0) {
+        flush();
+        continue;
       }
-      return "none";
-    });
+    }
+    current += ch;
+  }
+  flush();
+  return kept.join("; ");
+}
+
+function sanitizeCssStylesheet(rawCss: string): string {
+  const decoded = decodeCssEscapes(rawCss);
+  const rules: string[] = [];
+  let i = 0;
+
+  while (i < decoded.length) {
+    while (i < decoded.length && /\s/.test(decoded[i]!)) i += 1;
+    if (i >= decoded.length) break;
+
+    // Drop ALL @-rules (@import, @font-face, @namespace, @media, @keyframes, etc.)
+    if (decoded[i] === "@") {
+      while (i < decoded.length && decoded[i] !== ";" && decoded[i] !== "{") i += 1;
+      if (i < decoded.length && decoded[i] === ";") {
+        i += 1;
+      } else if (i < decoded.length && decoded[i] === "{") {
+        let depth = 0;
+        while (i < decoded.length) {
+          if (decoded[i] === "{") depth += 1;
+          else if (decoded[i] === "}") {
+            depth -= 1;
+            if (depth <= 0) {
+              i += 1;
+              break;
+            }
+          }
+          i += 1;
+        }
+      }
+      continue;
+    }
+
+    const braceStart = decoded.indexOf("{", i);
+    if (braceStart === -1) break;
+    const selector = decoded.slice(i, braceStart).trim();
+
+    let depth = 0;
+    let cursor = braceStart;
+    while (cursor < decoded.length) {
+      if (decoded[cursor] === "{") depth += 1;
+      else if (decoded[cursor] === "}") {
+        depth -= 1;
+        if (depth === 0) break;
+      }
+      cursor += 1;
+    }
+    if (depth !== 0) break;
+
+    const body = decoded.slice(braceStart + 1, cursor);
+    i = cursor + 1;
+
+    // Reject selectors containing @, nested braces, or unsafe URL/script tokens
+    if (!selector || /[@{}]|javascript:|url\s*\(/i.test(selector)) continue;
+    const safeDecls = sanitizeCssDeclarations(body);
+    if (safeDecls) {
+      rules.push(`${selector} { ${safeDecls}; }`);
+    }
+  }
+
+  return rules.join("\n");
 }
 
 function ensureDomPurifyHooks(): void {
@@ -819,14 +1060,19 @@ function ensureDomPurifyHooks(): void {
   DOMPurify.addHook("uponSanitizeElement", (node) => {
     const tagName = ((node as Element).tagName || "").toLowerCase();
     if (tagName === "style" && typeof node.textContent === "string") {
-      node.textContent = sanitizeCssText(node.textContent);
+      node.textContent = sanitizeCssStylesheet(node.textContent);
     }
   });
 
   DOMPurify.addHook("uponSanitizeAttribute", (node, data) => {
     const attrName = data.attrName.toLowerCase();
     if (attrName === "style") {
-      data.attrValue = sanitizeCssText(data.attrValue || "");
+      const safe = sanitizeCssDeclarations(data.attrValue || "");
+      if (!safe) {
+        data.keepAttr = false;
+      } else {
+        data.attrValue = safe;
+      }
       return;
     }
 

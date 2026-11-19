@@ -641,3 +641,93 @@ test("[audit #6] held-out >=60-prompt evaluation (terse, colloquial, and adversa
     `Held-out false negatives (${fn}), recall=${(recall * 100).toFixed(1)}%:\n${fnList.join("\n")}`
   );
 });
+
+test("[audit #2] CSS allowlist drops image-set, -webkit-image-set, cursor:url(), @font-face, @namespace, element(), attr(), comment-split tokens, and unicode escapes", () => {
+  const allowlistBypasses: Array<{ name: string; input: string; mode: "svg" | "html"; forbidden: RegExp }> = [
+    {
+      name: "image-set() exfiltration",
+      mode: "svg",
+      input: '<svg viewBox="0 0 100 100"><style>rect { background-image: image-set("https://evil.test/a.png" 1x); }</style><text>OK</text></svg>',
+      forbidden: /image-set|evil\.test/i,
+    },
+    {
+      name: "-webkit-image-set() exfiltration",
+      mode: "svg",
+      input: '<svg viewBox="0 0 100 100"><style>rect { background: -webkit-image-set("https://evil.test/b.png" 1x); }</style><text>OK</text></svg>',
+      forbidden: /-webkit-image-set|evil\.test/i,
+    },
+    {
+      name: "cursor: url() exfiltration",
+      mode: "svg",
+      input: '<svg viewBox="0 0 100 100"><style>svg { cursor: url(https://evil.test/c.cur), auto; }</style><text>OK</text></svg>',
+      forbidden: /cursor|evil\.test/i,
+    },
+    {
+      name: "@font-face exfiltration",
+      mode: "svg",
+      input: '<svg viewBox="0 0 100 100"><style>@font-face { font-family: leak; src: url("https://evil.test/f.woff2"); } text { font-family: leak; }</style><text>OK</text></svg>',
+      forbidden: /@font-face|evil\.test/i,
+    },
+    {
+      name: "@namespace rule",
+      mode: "svg",
+      input: '<svg viewBox="0 0 100 100"><style>@namespace url(http://www.w3.org/1999/xhtml); text { fill: #0f172a; }</style><text>OK</text></svg>',
+      forbidden: /@namespace/i,
+    },
+    {
+      name: "element() CSS function",
+      mode: "svg",
+      input: '<svg viewBox="0 0 100 100"><style>rect { background: element(#secret); }</style><text>OK</text></svg>',
+      forbidden: /element\(/i,
+    },
+    {
+      name: "attr() CSS function",
+      mode: "html",
+      input: '<div style="background: attr(data-url url); color: #0f172a;">OK</div>',
+      forbidden: /attr\(/i,
+    },
+    {
+      name: "CSS comment splitting url() token",
+      mode: "svg",
+      input: '<svg viewBox="0 0 100 100"><style>rect { background: u/**/rl(https://evil.test/split.png); fill: #1e293b; }</style><text>OK</text></svg>',
+      forbidden: /evil\.test|u\/\*|\burl\(/i,
+    },
+    {
+      name: "CSS comment splitting @import token",
+      mode: "svg",
+      input: '<svg viewBox="0 0 100 100"><style>@im/**/port "https://evil.test/s.css"; text { fill: #0f172a; }</style><text>OK</text></svg>',
+      forbidden: /evil\.test|import/i,
+    },
+    {
+      name: "CSS unicode escape for @import and url()",
+      mode: "svg",
+      input: '<svg viewBox="0 0 100 100"><style>\\000040import "https://evil.test/u.css"; rect { background: \\75\\72\\6c(https://evil.test/u.png); }</style><text>OK</text></svg>',
+      forbidden: /evil\.test|import/i,
+    },
+    {
+      name: "non-allowlisted property dropped",
+      mode: "svg",
+      input: '<svg viewBox="0 0 100 100"><style>text { content: "hijack"; fill: #0f172a; }</style><text>OK</text></svg>',
+      forbidden: /content\s*:/i,
+    },
+  ];
+
+  for (const tc of allowlistBypasses) {
+    const out = tc.mode === "svg" ? sanitizeSvgMarkup(tc.input) : sanitizeHtmlForPreview(tc.input);
+    assert.doesNotMatch(out, tc.forbidden, `${tc.name}: unsafe CSS survived -> ${out}`);
+    assert.match(out, /OK/);
+  }
+
+  // Real Mermaid + Sara theme CSS properties and functions MUST survive intact
+  const mermaidRealCss = `<svg viewBox="0 0 300 200"><style>
+    .node rect { fill: #1e293b; stroke: transparent; rx: 8px; ry: 8px; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.10)) !important; transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important; }
+    .sara-dark-node text { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 12.5px; font-weight: 600; fill: #ffffff !important; }
+    .edgePath path { stroke: #64748b; stroke-width: 1.75px; stroke-dasharray: 4 4; marker-end: url(#arrow); }
+  </style><defs><marker id="arrow"/></defs><g class="node sara-dark-node"><rect width="100" height="40"/><text>Mermaid OK</text></g></svg>`;
+  const cleanMermaid = sanitizeSvgMarkup(mermaidRealCss);
+  assert.match(cleanMermaid, /fill:\s*#1e293b/i);
+  assert.match(cleanMermaid, /drop-shadow\(/i);
+  assert.match(cleanMermaid, /cubic-bezier\(/i);
+  assert.match(cleanMermaid, /marker-end:\s*url\(#arrow\)/i);
+  assert.match(cleanMermaid, /Mermaid OK/);
+});
