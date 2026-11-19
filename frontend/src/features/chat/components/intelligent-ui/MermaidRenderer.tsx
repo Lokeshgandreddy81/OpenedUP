@@ -3,7 +3,14 @@ import { Maximize2, X } from "lucide-react";
 import { sanitizeSvgMarkup, validateMermaidSource } from "@charan-interiors/contracts";
 import mermaid from "mermaid";
 import { useDiagramPreview } from "./DiagramPreviewContext";
-import { MERMAID_THEME_CSS, beautifyMermaidChart } from "./mermaidTheme";
+import {
+  MERMAID_THEME_CSS,
+  beautifyMermaidChart,
+  isRenderedSvgCollapsed,
+  validateRenderedMermaidSvg,
+} from "./mermaidTheme";
+
+export { validateRenderedMermaidSvg };
 
 interface MermaidRendererProps {
   chart: string;
@@ -99,29 +106,7 @@ function makeResponsiveSvg(svg: string, maxHeight: number | null): string {
   return sanitizeSvgMarkup(cleaned);
 }
 
-/**
- * Validates the actual rendered SVG output rather than trusting mermaid.render() alone.
- * Checks for a valid positive viewBox and non-empty visible label text.
- */
-export function validateRenderedMermaidSvg(svg: string, source: string): { valid: boolean; reason?: string } {
-  if (!svg || !/<svg\b/i.test(svg)) {
-    return { valid: false, reason: "Renderer did not produce an SVG element." };
-  }
-  const viewBox = /\bviewBox="[-\d.]+\s+[-\d.]+\s+([\d.]+)\s+([\d.]+)"/i.exec(svg);
-  const width = Number(viewBox?.[1]);
-  const height = Number(viewBox?.[2]);
-  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
-    return { valid: false, reason: "Rendered SVG has an invalid or zero-size viewBox." };
-  }
-  // Confirm rendered diagram carries visible text labels (catches Safari/Mermaid blank-label regressions)
-  const textMatches = [...svg.matchAll(/<(?:text|tspan|p|span|div)\b[^>]*>([^<]+)<\//gi)]
-    .map((m) => m[1]?.trim() ?? "")
-    .filter((value) => value.length > 0);
-  if (textMatches.length === 0 && source.trim().length > 0) {
-    return { valid: false, reason: "Rendered diagram SVG contains no visible text labels." };
-  }
-  return { valid: true };
-}
+
 
 async function renderPreviewSvg(source: string, renderPrefix: string): Promise<string> {
   const renderId = `${renderPrefix}_preview_edit_${Date.now()}`;
@@ -168,9 +153,24 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
   const [renderedChart, setRenderedChart] = useState("");
   const expandedDialogRef = useRef<HTMLElement>(null);
   const expandedCloseRef = useRef<HTMLButtonElement>(null);
+  const svgContainerRef = useRef<HTMLDivElement>(null);
   const previewController = useDiagramPreview();
   const uniqueId = useId().replace(/[:]/g, "_");
   const isPreviewActive = previewController?.activeDiagramId === uniqueId;
+
+  // Post-mount DOM verification: detect collapsed 0x0 SVG rendering in real browsers (e.g. Safari)
+  useEffect(() => {
+    if (isStreaming || isPreviewActive || !svgHtml || renderError) return;
+    const container = svgContainerRef.current;
+    if (!container) return;
+    const svgEl = container.querySelector("svg");
+    if (!svgEl) return;
+    const rect = svgEl.getBoundingClientRect();
+    if (isRenderedSvgCollapsed(rect)) {
+      setRenderError("Rendered diagram SVG collapsed to zero visible dimensions.");
+      setSvgHtml("");
+    }
+  }, [isPreviewActive, isStreaming, renderError, svgHtml]);
 
   useEffect(() => {
     if (isStreaming || !previewController || !previewSvgHtml || renderedChart !== chart) return;
@@ -374,6 +374,7 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
       {!isPreviewActive && (
         <div className="diagram-render-reveal w-full min-w-0 flex justify-center">
           <div
+            ref={svgContainerRef}
             className="w-full min-w-0 overflow-x-auto overflow-y-hidden"
             dangerouslySetInnerHTML={{ __html: svgHtml }}
           />

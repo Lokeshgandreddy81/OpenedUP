@@ -170,3 +170,43 @@ test("[audit #5] Mermaid white-text CSS is scoped to sara-dark-node and node ext
   }`;
   assert.equal(beautifyMermaidChart(classDiagram), classDiagram);
 });
+
+test("[audit #8] validateRenderedMermaidSvg rejects Mermaid error SVGs, low label coverage, and collapsed SVGs", async () => {
+  const mod = (await import("./components/intelligent-ui/mermaidTheme")) as Record<string, unknown>;
+  assert.equal(typeof mod.validateRenderedMermaidSvg, "function", "validateRenderedMermaidSvg must be exported from mermaidTheme");
+  assert.equal(typeof mod.isRenderedSvgCollapsed, "function", "isRenderedSvgCollapsed must be exported from mermaidTheme");
+
+  const validateSvg = mod.validateRenderedMermaidSvg as (
+    svg: string,
+    source: string,
+    options?: { minLabelCoverage?: number }
+  ) => { valid: boolean; reason?: string };
+  const isCollapsed = mod.isRenderedSvgCollapsed as (rect: { width: number; height: number }) => boolean;
+
+  const source5Nodes = `flowchart LR
+  A["Client App"] --> B["API Gateway"]
+  B --> C["Auth Service"]
+  C --> D["Redis Cache"]
+  D --> E["Postgres DB"]`;
+
+  // 1. Mermaid syntax-error / bomb SVG must be rejected even though it has a valid viewBox and text
+  const errorSvg = `<svg viewBox="0 0 512 512" aria-roledescription="error"><g class="error-icon"></g><text class="error-text" x="10" y="20">Syntax error in text</text><text x="10" y="40">mermaid version 11.4.0</text></svg>`;
+  const errRes = validateSvg(errorSvg, source5Nodes);
+  assert.equal(errRes.valid, false, "Mermaid error SVG must be rejected");
+  assert.match(errRes.reason ?? "", /error/i);
+
+  // 2. Partial label loss (only 1 of 5 expected labels rendered) must be rejected
+  const partialSvg = `<svg viewBox="0 0 800 300"><g class="node"><rect width="100" height="40"/><text>Client App</text></g><g class="node"><rect width="100" height="40"/></g></svg>`;
+  const partialRes = validateSvg(partialSvg, source5Nodes);
+  assert.equal(partialRes.valid, false, "SVG missing most node labels must be rejected");
+  assert.match(partialRes.reason ?? "", /label/i);
+
+  // 3. Valid SVG with all labels passes
+  const validSvg = `<svg viewBox="0 0 800 300"><text>Client App</text><text>API Gateway</text><text>Auth Service</text><text>Redis Cache</text><text>Postgres DB</text></svg>`;
+  assert.equal(validateSvg(validSvg, source5Nodes).valid, true);
+
+  // 4. Collapsed post-mount bounding box check
+  assert.equal(isCollapsed({ width: 0, height: 0 }), true);
+  assert.equal(isCollapsed({ width: 400, height: 0 }), true);
+  assert.equal(isCollapsed({ width: 400, height: 220 }), false);
+});

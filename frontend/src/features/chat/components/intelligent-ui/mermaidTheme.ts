@@ -267,3 +267,93 @@ export function beautifyMermaidChart(rawChart: string): string {
 
   return [...filteredLines, ...generatedStyles].join("\n");
 }
+
+const MERMAID_ERROR_SVG_RE =
+  /aria-roledescription\s*=\s*["']error["']|class\s*=\s*["'][^"']*\berror-(?:icon|text)\b|Syntax\s+error\s+in\s+text|mermaid\s+version\s+\d/i;
+
+function normalizeForLabelMatch(value: string): string {
+  return value
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * Checks whether a mounted SVG element collapsed to an unusable bounding box (e.g. 0x0 in Safari).
+ */
+export function isRenderedSvgCollapsed(rect: { width: number; height: number }): boolean {
+  return (
+    !Number.isFinite(rect.width) ||
+    !Number.isFinite(rect.height) ||
+    rect.width < 8 ||
+    rect.height < 8
+  );
+}
+
+/**
+ * Validates the actual rendered Mermaid SVG output:
+ * 1. Confirms a valid <svg> element with positive viewBox dimensions.
+ * 2. Rejects Mermaid's built-in syntax-error / bomb SVG ("Syntax error in text", error-icon/error-text).
+ * 3. Confirms visible text labels exist and, for flowcharts with >= 2 declared nodes,
+ *    verifies that at least `minLabelCoverage` (default 50%) of expected node labels appear in the SVG.
+ */
+export function validateRenderedMermaidSvg(
+  svg: string,
+  source: string,
+  options?: { minLabelCoverage?: number }
+): { valid: boolean; reason?: string } {
+  if (!svg || !/<svg\b/i.test(svg)) {
+    return { valid: false, reason: "Renderer did not produce an SVG element." };
+  }
+  if (MERMAID_ERROR_SVG_RE.test(svg)) {
+    return { valid: false, reason: "Mermaid rendered a syntax error SVG instead of a valid diagram." };
+  }
+  const viewBox = /\bviewBox="[-\d.]+\s+[-\d.]+\s+([\d.]+)\s+([\d.]+)"/i.exec(svg);
+  const width = Number(viewBox?.[1]);
+  const height = Number(viewBox?.[2]);
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+    return { valid: false, reason: "Rendered SVG has an invalid or zero-size viewBox." };
+  }
+
+  // Extract visible text from SVG text/tspan/HTML label nodes
+  const textMatches = [...svg.matchAll(/<(?:text|tspan|p|span|div)\b[^>]*>([\s\S]*?)<\/(?:text|tspan|p|span|div)>/gi)]
+    .map((m) => normalizeForLabelMatch(m[1] ?? ""))
+    .filter((value) => value.length > 0);
+  if (textMatches.length === 0 && source.trim().length > 0) {
+    return { valid: false, reason: "Rendered diagram SVG contains no visible text labels." };
+  }
+
+  // For flowcharts/graphs, compare rendered text against expected node labels
+  if (/(?:^|\n)\s*(?:graph|flowchart)\b/i.test(source)) {
+    const expectedNodes = extractFlowchartNodes(source);
+    if (expectedNodes.size >= 2) {
+      const renderedCorpus = textMatches.join(" ");
+      let matched = 0;
+      for (const label of expectedNodes.values()) {
+        const normalizedLabel = normalizeForLabelMatch(label);
+        if (!normalizedLabel) continue;
+        // Match full label or first significant token (>=3 chars) for wrapped multi-line tspan labels
+        const firstToken = normalizedLabel.split(/\s+/).find((t) => t.length >= 3) ?? normalizedLabel;
+        if (renderedCorpus.includes(normalizedLabel) || renderedCorpus.includes(firstToken)) {
+          matched += 1;
+        }
+      }
+      const coverage = matched / expectedNodes.size;
+      const minCoverage = options?.minLabelCoverage ?? 0.5;
+      if (coverage < minCoverage) {
+        return {
+          valid: false,
+          reason: `Rendered flowchart is missing node labels (${matched}/${expectedNodes.size} expected labels visible).`,
+        };
+      }
+    }
+  }
+
+  return { valid: true };
+}
