@@ -436,3 +436,33 @@ test("[audit #4] frontend stream consumer surfaces SSE visual repair status and 
   assert.match(finalContent, /Here is the TCP handshake explanation\./);
   assert.match(finalContent, /Visual could not be rendered/i);
 });
+
+test("[audit #8] validateRenderedMermaidSvg accepts valid diagrams with <br/>, markdown, HTML entities, quotes, and unicode labels", async () => {
+  const { validateRenderedMermaidSvg } = await import("./components/intelligent-ui/mermaidTheme");
+
+  const richSource = `flowchart TD
+  A["Line 1<br/>Line 2"] --> B["\`**Bold** and *italic* \`code\`\`"]
+  B --> C["Read &amp; Parse &lt;XML&gt;"]
+  C --> D["Say #quot;Hello#quot;"]
+  D --> E["日本語 &amp; Café → 🚀"]`;
+
+  // Realistic Mermaid SVG output (htmlLabels: false -> native <text><tspan>...)
+  const renderedSvg = `<svg viewBox="0 0 900 400">
+    <g class="node"><text><tspan>Line 1</tspan><tspan>Line 2</tspan></text></g>
+    <g class="node"><text><tspan>Bold and italic code</tspan></text></g>
+    <g class="node"><text><tspan>Read &amp; Parse &lt;XML&gt;</tspan></text></g>
+    <g class="node"><text><tspan>Say &quot;Hello&quot;</tspan></text></g>
+    <g class="node"><text><tspan>日本語 &amp; Café → 🚀</tspan></text></g>
+  </svg>`;
+
+  const res = validateRenderedMermaidSvg(renderedSvg, richSource, { minLabelCoverage: 1.0 });
+  assert.equal(res.valid, true, `Valid rich-label SVG must pass 100% coverage, got: ${res.reason}`);
+
+  // Also test short 1-2 char labels (e.g. "UI", "DB", "OK") and unicode-only labels
+  const shortUnicodeSource = `flowchart LR
+  UI["UI"] --> DB["DB"]
+  DB --> JP["設定"]`;
+  const shortUnicodeSvg = `<svg viewBox="0 0 400 120"><text>UI</text><text>DB</text><text>設定</text></svg>`;
+  const shortRes = validateRenderedMermaidSvg(shortUnicodeSvg, shortUnicodeSource, { minLabelCoverage: 1.0 });
+  assert.equal(shortRes.valid, true, `Short/unicode labels must pass 100% coverage, got: ${shortRes.reason}`);
+});

@@ -207,9 +207,9 @@ export function extractFlowchartNodes(source: string): Map<string, string> {
     }
   };
 
-  // Match quoted labels with any nested brackets/parentheses/braces first
+  // Match quoted labels with nested brackets/parentheses/braces and escaped quotes first
   const quotedShapeRe =
-    /(?:^|[\s;>\-&|])([A-Za-z][A-Za-z0-9_.-]*)\s*(?:\[\[|\[\(|\(\[|\[\/|\[\\|\(\(|\{\{|\[|\(|\{|>)\s*"([^"]*)"\s*(?:\/\]|\\\]|\]\]|\)\]|\]\)|\)\)|\}\}|\]|\)|\})/g;
+    /(?:^|[\s;>\-&|])([A-Za-z][A-Za-z0-9_.-]*)\s*(?:\[\[|\[\(|\(\[|\[\/|\[\\|\(\(|\{\{|\[|\(|\{|>)\s*"((?:\\.|[^"\\])*)"\s*(?:\/\]|\\\]|\]\]|\)\]|\]\)|\)\)|\}\}|\]|\)|\})/g;
   // Match unquoted shapes (no nested closing bracket)
   const unquotedShapeRe =
     /(?:^|[\s;>\-&|])([A-Za-z][A-Za-z0-9_.-]*)\s*(?:\[\[|\[\(|\(\[|\[\/|\[\\|\(\(|\{\{|\[|\(|\{|>)\s*([^"'\]})>\n]+?)\s*(?:\/\]|\\\]|\]\]|\)\]|\]\)|\)\)|\}\}|\]|\)|\})/g;
@@ -273,12 +273,24 @@ const MERMAID_ERROR_SVG_RE =
 
 function normalizeForLabelMatch(value: string): string {
   return value
-    .replace(/&amp;/gi, "&")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/<br\s*\/?>/gi, " ")
     .replace(/<[^>]+>/g, " ")
+    .replace(/\\"/g, '"')
+    .replace(/#quot;|&quot;/gi, '"')
+    .replace(/#amp;|&amp;/gi, "&")
+    .replace(/#lt;|&lt;/gi, "<")
+    .replace(/#gt;|&gt;/gi, ">")
+    .replace(/#apos;|&#39;|&apos;/gi, "'")
+    .replace(/&#x([0-9a-f]+);/gi, (_m, hex: string) => {
+      const cp = Number.parseInt(hex, 16);
+      return Number.isFinite(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : " ";
+    })
+    .replace(/(?:&#|#)(\d+);/g, (_m, dec: string) => {
+      const cp = Number.parseInt(dec, 10);
+      return Number.isFinite(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : " ";
+    })
+    .replace(/\*\*|__|~~|`/g, "")
+    .replace(/(^|\s)\*([^*]+)\*(?=\s|$)/g, "$1$2")
     .replace(/\s+/g, " ")
     .trim()
     .toLowerCase();
