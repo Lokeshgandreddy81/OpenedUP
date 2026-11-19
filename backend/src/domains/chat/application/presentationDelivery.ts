@@ -11,6 +11,10 @@ function isExplicitPresentationRequest(request: string): boolean {
   );
 }
 
+function containsMermaidDiagram(content: string): boolean {
+  return /```\s*mermaid\b[\s\S]*?\b(?:flowchart|graph|sequencediagram|classdiagram|statediagram|erdiagram|journey|gantt|pie)\b/i.test(content);
+}
+
 function fallbackPresentation(draft: string): string {
   const readableText = draft
     .replace(/```(?:sara-ui(?::[^\s`]*)?|json(?::[^\s`]*)?)\s*\r?\n[\s\S]*?\r?\n```/gi, "")
@@ -40,6 +44,8 @@ export async function finalizePresentationResponse(
 
   const canonicalDraft = canonicalizeCompositePresentationFences(draft);
   if (canonicalDraft.presentationCount > 0) return canonicalDraft.content;
+  // Mermaid is a supported diagram format too; don't downgrade it to a text-only card.
+  if (containsMermaidDiagram(draft)) return draft;
 
   try {
     const repaired = canonicalizeCompositePresentationFences(await repair());

@@ -22,6 +22,18 @@ test("keeps an already-valid presentation without another provider call", async 
   assert.equal(repairCalls, 0);
 });
 
+test("preserves a valid Mermaid diagram instead of replacing it with a text card", async () => {
+  const diagram = `Here is the flow.\n\n\`\`\`mermaid\nflowchart TD\n  A[Start] --> B[Finish]\n\`\`\``;
+  let repairCalls = 0;
+  const result = await finalizePresentationResponse("Give me a flow chart.", diagram, async () => {
+    repairCalls += 1;
+    return "";
+  });
+
+  assert.equal(result, diagram);
+  assert.equal(repairCalls, 0);
+});
+
 test("repairs an unsupported visual envelope into the canonical presentation contract", async () => {
   const draft = '```sara-ui:unknown\n{"sections":[]}\n```';
   const repaired = `\`\`\`sara-ui:composite

@@ -88,7 +88,13 @@ function MarkdownBlocks({ content, isStreaming }: { content: string; isStreaming
     return null;
   }
 
-  const lines = content.replace(/\r\n/g, "\n").split("\n");
+  // Recover compact Mermaid fences some providers emit on one line. The regular
+  // Markdown parser needs the language and closing fence on their own lines.
+  const normalizedContent = content.replace(
+    /```\s*mermaid[ \t]+([\s\S]*?)```/gi,
+    (_fence, source: string) => `\`\`\`mermaid\n${source.replace(/;\s*/g, "\n").trim()}\n\`\`\``
+  );
+  const lines = normalizedContent.replace(/\r\n/g, "\n").split("\n");
   const sectionHeadings = collectSectionHeadings(lines);
   const sectionIds = new Map(
     sectionHeadings.map((heading) => [
