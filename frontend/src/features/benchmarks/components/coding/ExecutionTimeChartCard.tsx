@@ -331,14 +331,9 @@ export const ExecutionTimeChartCard: React.FC = () => {
                 swatchColorFor={(model) =>
                   colorBy === "model" ? model.modelColor : model.agentColor
                 }
-                shownCount={metricRows.length}
                 selectedCatalogIds={selectedCatalogIds}
                 onChangeCatalogSelection={setSelectedCatalogIds}
                 catalogOptions={catalogOptions}
-                catalogShownCount={
-                  new Set(metricRows.flatMap((row) => resolveCodingAgentToModelIds(row.model.id)))
-                    .size
-                }
               />
             </div>
           </div>

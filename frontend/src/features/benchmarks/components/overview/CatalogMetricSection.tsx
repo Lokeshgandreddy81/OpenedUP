@@ -1,11 +1,17 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { BENCHMARK_MODELS, CREATOR_METADATA } from "../data/benchmarkModels";
+import {
+  AA_INTELLIGENCE_INDEX_TOKEN_MODELS_NOT_IN_CATALOG,
+  AA_INTELLIGENCE_INDEX_TOKEN_TOTALS_BY_MODEL_ID,
+  BENCHMARK_MODELS,
+  CREATOR_METADATA,
+} from "../data/benchmarkModels";
 import {
   BenchmarkModelsFilterDropdown,
   BenchmarkFilterModelItem,
 } from "../ui/BenchmarkModelsFilterDropdown";
 import { SaraLogoMark } from "../ui/SaraLogoMark";
+import { CreatorLogo } from "../ui/CreatorLogo";
 
 // ─── Catalog-backed metrics ──────────────────────────────────────────────────
 
@@ -29,11 +35,7 @@ const metricValue = (
             : key === "tokens"
               ? model.intelligenceIndexTokenTotals?.outputTokens
               : null;
-  return typeof value === "number" &&
-    Number.isFinite(value) &&
-    (key === "cost" ? value >= 0 : value > 0)
-    ? value
-    : null;
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null;
 };
 
 const formatMetricValue = (key: CatalogMetricKey, value: number): string => {
@@ -63,11 +65,17 @@ const CatalogMetricSection: React.FC<CatalogMetricSectionProps> = ({
   metricKey,
   emptyMessage,
 }) => {
-  const [selectedIds, setSelectedIds] = useState<string[]>(() =>
-    BENCHMARK_MODELS.map((model) => model.id)
-  );
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => [
+    ...BENCHMARK_MODELS.filter((model) => metricValue(model, metricKey) !== null).map(
+      (model) => model.id
+    ),
+    ...(metricKey === "tokens"
+      ? AA_INTELLIGENCE_INDEX_TOKEN_MODELS_NOT_IN_CATALOG.map((model) => model.id)
+      : []),
+  ]);
   const [page, setPage] = useState(0);
-  const pageSize = 8;
+  const [pageSize, setPageSize] = useState(12);
+  const chartHeight = 245;
 
   const modelsWithData = useMemo(() => {
     const data = BENCHMARK_MODELS.flatMap((model) => {
@@ -86,6 +94,20 @@ const CatalogMetricSection: React.FC<CatalogMetricSectionProps> = ({
             },
           ];
     });
+    if (metricKey === "tokens") {
+      for (const model of AA_INTELLIGENCE_INDEX_TOKEN_MODELS_NOT_IN_CATALOG) {
+        const totals = AA_INTELLIGENCE_INDEX_TOKEN_TOTALS_BY_MODEL_ID[model.id];
+        data.push({
+          id: model.id,
+          name: model.name,
+          creator: model.creator,
+          color: CREATOR_METADATA[model.creator]?.accentColor || "#171717",
+          value: totals.outputTokens,
+          label: formatMetricValue(metricKey, totals.outputTokens),
+          inputTokens: totals.inputTokens,
+        });
+      }
+    }
     const ascending =
       metricKey === "cost" || metricKey === "taskTime" || metricKey === "responseTime";
     return data.sort((a, b) => (ascending ? a.value - b.value : b.value - a.value));
@@ -93,14 +115,14 @@ const CatalogMetricSection: React.FC<CatalogMetricSectionProps> = ({
 
   const filterItems = useMemo<BenchmarkFilterModelItem[]>(
     () =>
-      BENCHMARK_MODELS.map((model) => ({
+      modelsWithData.map((model) => ({
         id: model.id,
         name: model.name,
         creator: model.creator,
         color: CREATOR_METADATA[model.creator]?.accentColor,
-        badge: metricValue(model, metricKey) == null ? "No data" : "Data",
+        badge: "Data",
       })),
-    [metricKey]
+    [modelsWithData]
   );
 
   const selectedData = useMemo(
@@ -111,6 +133,16 @@ const CatalogMetricSection: React.FC<CatalogMetricSectionProps> = ({
   const safePage = Math.min(page, pageCount - 1);
   const pageItems = selectedData.slice(safePage * pageSize, (safePage + 1) * pageSize);
   const maxValue = Math.max(1, ...selectedData.map((model) => model.value));
+  const minValue = Math.min(...selectedData.map((model) => model.value));
+
+  useEffect(() => {
+    const updatePageSize = () => {
+      setPageSize(Math.max(3, Math.min(12, Math.floor((window.innerWidth - 96) / 96))));
+    };
+    updatePageSize();
+    window.addEventListener("resize", updatePageSize);
+    return () => window.removeEventListener("resize", updatePageSize);
+  }, []);
 
   useEffect(() => setPage(0), [selectedIds, metricKey]);
 
@@ -133,30 +165,10 @@ const CatalogMetricSection: React.FC<CatalogMetricSectionProps> = ({
           items={filterItems}
           selectedIds={selectedIds}
           onChangeSelection={setSelectedIds}
-          totalCount={BENCHMARK_MODELS.length}
-          shownCount={selectedData.length}
+          totalCount={filterItems.length}
           unitLabel="models"
         />
       </div>
-      <p className="text-xs text-neutral-500 tabular-nums" aria-live="polite">
-        {modelsWithData.length} of {BENCHMARK_MODELS.length} catalog models have data ·{" "}
-        {selectedData.length} selected results
-      </p>
-      {metricKey === "tokens" && (
-        <p className="-mt-3 text-xs text-neutral-500">
-          Cumulative Intelligence Index totals from published{" "}
-          <a
-            href="https://artificialanalysis.ai/models"
-            target="_blank"
-            rel="noreferrer"
-            className="underline underline-offset-2 hover:text-neutral-800"
-          >
-            Artificial Analysis model profiles
-          </a>
-          . Cached-input totals are not published here.
-        </p>
-      )}
-
       {selectedData.length === 0 ? (
         <div
           role="status"
@@ -168,52 +180,77 @@ const CatalogMetricSection: React.FC<CatalogMetricSectionProps> = ({
         </div>
       ) : (
         <>
-          <div
-            className="grid grid-cols-2 sm:grid-cols-4 gap-3"
-            role="list"
-            aria-label={`${title} results`}
-          >
-            {pageItems.map((item) => (
-              <div
-                key={item.id}
-                role="listitem"
-                className="flex min-w-0 flex-col rounded-xl bg-neutral-50 p-3"
-              >
-                <div className="flex h-40 items-end justify-center border-b border-neutral-200 px-2">
+          <div className="w-full" role="group" aria-label={`${title} chart and model labels`}>
+            <div
+              className="grid items-end gap-3 pt-4 pb-0 relative"
+              style={{
+                gridTemplateColumns: `repeat(${Math.max(1, pageItems.length)}, minmax(0, 1fr))`,
+                height: `${chartHeight}px`,
+              }}
+            >
+              {pageItems.map((item, index) => {
+                const ratio =
+                  maxValue === minValue
+                    ? 0.8
+                    : 0.16 + ((item.value - minValue) / (maxValue - minValue)) * 0.84;
+                const barHeight = Math.max(34, Math.round(ratio * (chartHeight - 38)));
+                return (
                   <div
+                    key={item.id}
+                    className="flex min-w-0 flex-col items-center justify-end relative h-full"
                     role="img"
                     aria-label={`${item.name}: ${item.label}`}
-                    className="w-full max-w-12 rounded-t-md"
-                    style={{
-                      height: `${Math.max(4, (item.value / maxValue) * 100)}%`,
-                      backgroundColor: item.color,
-                    }}
-                  />
+                  >
+                    <span className="mb-2 max-w-full truncate text-center font-mono text-[11px] font-medium leading-none tabular-nums text-neutral-600">
+                      {item.label}
+                    </span>
+                    <div
+                      className="relative flex w-full items-start justify-center rounded-t-sm pt-1.5"
+                      style={{ height: `${barHeight}px`, backgroundColor: item.color }}
+                      aria-hidden="true"
+                    >
+                      <span className="relative z-10 font-mono text-[10px] font-bold text-white/95">
+                        {safePage * pageSize + index + 1}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="w-full border-b border-neutral-200" />
+            <div
+              className="grid gap-3 pt-3.5 pb-1"
+              style={{
+                gridTemplateColumns: `repeat(${Math.max(1, pageItems.length)}, minmax(0, 1fr))`,
+              }}
+            >
+              {pageItems.map((item) => (
+                <div key={item.id} className="flex items-center justify-center py-0.5">
+                  <div className="flex h-6 w-6 items-center justify-center">
+                    <CreatorLogo creator={item.creator} size={19} />
+                  </div>
                 </div>
-                <p className="mt-2 text-center font-mono text-sm tabular-nums text-neutral-900">
-                  {item.label}
-                </p>
-                {metricKey === "tokens" && item.inputTokens != null && (
-                  <p className="mt-1 text-center text-[11px] tabular-nums text-neutral-500">
-                    Input {formatMetricValue("tokens", item.inputTokens)}
-                  </p>
-                )}
-                <p className="mt-1 min-h-10 break-words text-center text-xs font-medium text-neutral-700">
-                  {item.name}
-                </p>
-                <p className="text-center text-[11px] text-neutral-500">
-                  {CREATOR_METADATA[item.creator]?.name ?? item.creator}
-                </p>
-              </div>
-            ))}
+              ))}
+            </div>
+            <div
+              className="grid gap-3 pt-2 pb-2"
+              style={{
+                gridTemplateColumns: `repeat(${Math.max(1, pageItems.length)}, minmax(0, 1fr))`,
+              }}
+            >
+              {pageItems.map((item) => (
+                <div
+                  key={item.id}
+                  className="min-w-0 px-1 text-center text-[10px] font-medium leading-[1.3] text-neutral-700"
+                  title={item.name}
+                >
+                  <span className="line-clamp-3 break-words">{item.name}</span>
+                </div>
+              ))}
+            </div>
           </div>
 
-          <div className="flex items-center justify-between gap-3 text-xs text-neutral-500">
-            <span className="tabular-nums" aria-live="polite">
-              Showing {safePage * pageSize + 1}–
-              {Math.min((safePage + 1) * pageSize, selectedData.length)} of {selectedData.length}{" "}
-              selected models with data
-            </span>
+          <div className="flex justify-end">
             <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
@@ -239,47 +276,30 @@ const CatalogMetricSection: React.FC<CatalogMetricSectionProps> = ({
             </div>
           </div>
 
-          <details className="rounded-xl border border-neutral-200 bg-white px-4 py-3">
-            <summary className="cursor-pointer text-xs font-medium text-neutral-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900">
+          <details className="group rounded-none border border-neutral-200 bg-white">
+            <summary className="flex h-10 cursor-pointer list-none items-center px-4 text-sm text-neutral-700 marker:hidden [&::-webkit-details-marker]:hidden">
+              <span className="mr-2 inline-block transition-transform group-open:rotate-90">▶</span>
               View all {selectedData.length} selected results
             </summary>
-            <div className="mt-3 max-h-80 overflow-y-auto no-scrollbar">
-              <table className="w-full border-collapse text-left text-xs tabular-nums">
-                <thead className="sticky top-0 border-b border-neutral-200 bg-white text-neutral-500">
+            <div className="max-h-[420px] overflow-auto border-t border-neutral-200">
+              <table className="w-full text-left text-sm">
+                <thead className="sticky top-0 bg-white text-xs text-neutral-500">
                   <tr>
-                    <th scope="col" className="py-2 pr-3">
-                      Model
-                    </th>
-                    <th scope="col" className="py-2 pr-3">
-                      Provider
-                    </th>
-                    <th scope="col" className="py-2 text-right">
-                      {metricKey === "tokens" ? "Output tokens" : title}
-                    </th>
-                    {metricKey === "tokens" && (
-                      <th scope="col" className="py-2 pl-3 text-right">
-                        Input tokens
-                      </th>
-                    )}
+                    <th className="px-4 py-2 font-medium">Model</th>
+                    <th className="px-4 py-2 font-medium">Creator</th>
+                    <th className="px-4 py-2 text-right font-medium">{title}</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-neutral-100">
                   {selectedData.map((item) => (
-                    <tr key={item.id} className="border-b border-neutral-100 last:border-0">
-                      <th scope="row" className="py-2 pr-3 font-medium text-neutral-900">
-                        {item.name}
-                      </th>
-                      <td className="py-2 pr-3 text-neutral-600">
-                        {CREATOR_METADATA[item.creator]?.name ?? item.creator}
+                    <tr key={item.id}>
+                      <td className="px-4 py-2 text-neutral-800">{item.name}</td>
+                      <td className="px-4 py-2 text-neutral-600">
+                        {CREATOR_METADATA[item.creator]?.name || item.creator}
                       </td>
-                      <td className="py-2 text-right font-mono text-neutral-900">{item.label}</td>
-                      {metricKey === "tokens" && (
-                        <td className="py-2 pl-3 text-right font-mono text-neutral-900">
-                          {item.inputTokens == null
-                            ? "—"
-                            : formatMetricValue("tokens", item.inputTokens)}
-                        </td>
-                      )}
+                      <td className="px-4 py-2 text-right font-mono tabular-nums text-neutral-800">
+                        {item.label}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

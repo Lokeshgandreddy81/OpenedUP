@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from "react";
-import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { CreatorLogo } from "../ui/CreatorLogo";
 import { CAPABILITY_INDEXES } from "../data/capabilityIndexes";
 import { BENCHMARK_MODELS, CREATOR_METADATA } from "../data/benchmarkModels";
@@ -9,7 +9,7 @@ import {
 } from "../ui/BenchmarkModelsFilterDropdown";
 import { SaraLogoMark } from "../ui/SaraLogoMark";
 
-const CHART_HEIGHT = 330;
+const CHART_HEIGHT = 245;
 
 interface CatalogCapabilityModel {
   id: string;
@@ -39,10 +39,7 @@ export const CapabilityIndexesSection: React.FC = () => {
     const catalogKey = (name: string, creator: string) =>
       `${creator}:${name.replace(/\s+/g, " ").trim().toLowerCase()}`;
     const measuredByModel = new Map(
-      index.models.map((model) => [
-        catalogKey(model.name, model.creator),
-        model.value,
-      ])
+      index.models.map((model) => [catalogKey(model.name, model.creator), model.value])
     );
 
     return BENCHMARK_MODELS.map((model) => ({
@@ -78,8 +75,6 @@ export const CapabilityIndexesSection: React.FC = () => {
   const pageCount = Math.max(1, Math.ceil(activeModels.length / pageSize));
   const currentPage = Math.min(page, pageCount - 1);
   const chartModels = activeModels.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
-  const measuredCount = fullDomainModels.filter((model) => model.value !== null).length;
-
   const filterItems: BenchmarkFilterModelItem[] = useMemo(
     () =>
       fullDomainModels.map((m) => ({
@@ -113,27 +108,29 @@ export const CapabilityIndexesSection: React.FC = () => {
       {/* Index Card */}
       <div className="rounded-lg border border-transparent bg-white overflow-hidden">
         {/* Domain Tabs */}
-        <div className="flex items-center gap-1 px-5 pt-3 pb-3 border-b border-transparent overflow-x-auto no-scrollbar">
-          {CAPABILITY_INDEXES.map((tab) => {
-            const isActive = tab.id === activeId;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => {
-                  setActiveId(tab.id);
-                  setPage(0);
-                }}
-                className={`px-3 py-1.5 rounded-md text-[13px] whitespace-nowrap transition-colors cursor-pointer ${
-                  isActive
-                    ? "bg-neutral-100 text-neutral-900 font-semibold"
-                    : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100/60"
-                }`}
-              >
-                {tab.tabLabel}
-              </button>
-            );
-          })}
+        <div className="flex justify-center px-2 pt-3 pb-1">
+          <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-neutral-100 p-1 no-scrollbar">
+            {CAPABILITY_INDEXES.map((tab) => {
+              const isActive = tab.id === activeId;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveId(tab.id);
+                    setPage(0);
+                  }}
+                  className={`shrink-0 rounded-full px-3.5 py-2 text-[13px] whitespace-nowrap transition-colors cursor-pointer ${
+                    isActive
+                      ? "bg-white text-neutral-900 font-medium shadow-sm"
+                      : "text-neutral-600 hover:text-neutral-900 hover:bg-white/70"
+                  }`}
+                >
+                  {tab.tabLabel}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div className="px-6 pt-6 pb-6">
@@ -144,12 +141,8 @@ export const CapabilityIndexesSection: React.FC = () => {
                 <h3 className="font-serif text-[24px] text-neutral-900 tracking-tight leading-tight">
                   {index.title}
                 </h3>
-                <ArrowUpRight size={16} className="text-neutral-400 shrink-0" />
               </div>
-              <p className="text-[12.5px] text-neutral-500 mt-2 max-w-[640px] leading-relaxed">
-                {index.evaluations} <span className="text-neutral-400 px-0.5">·</span> Higher is
-                better
-              </p>
+              <p className="text-[14px] text-neutral-500 mt-2">Higher is better</p>
             </div>
 
             {/* Functional Filter & Provider Controls */}
@@ -158,18 +151,13 @@ export const CapabilityIndexesSection: React.FC = () => {
               selectedIds={selectedIds}
               onChangeSelection={handleSelectIds}
               totalCount={filterItems.length}
-              shownCount={activeModels.length}
               defaultIds={defaultIds}
               showProviderAction={true}
             />
           </div>
 
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-[12px] text-neutral-500">
-            <p aria-live="polite">
-              {measuredCount} of {BENCHMARK_MODELS.length} catalog models have a score recorded
-              {selectedIds.length > 0 && ` · ${activeModels.length} selected`}
-            </p>
-            {activeModels.length > 0 && (
+          {activeModels.length > 0 && (
+            <div className="mt-6 flex justify-end text-[12px] text-neutral-500">
               <div className="flex items-center gap-3">
                 <span>
                   Showing {currentPage * pageSize + 1}–
@@ -203,8 +191,8 @@ export const CapabilityIndexesSection: React.FC = () => {
                   </button>
                 </div>
               </div>
-            )}
-          </div>
+            </div>
+          )}
 
           {/* Bar Chart */}
           <div className="relative mt-4">
@@ -219,30 +207,36 @@ export const CapabilityIndexesSection: React.FC = () => {
                   : `No published ${index.tabLabel.toLowerCase()} measurements are available for the selected models.`}
               </div>
             ) : (
-              <div className="w-full pl-12 pr-3">
+              <div className="w-full">
                 <div
-                  className="relative flex items-end justify-between gap-3"
-                  style={{ height: `${CHART_HEIGHT}px` }}
+                  className="relative grid items-end gap-2 sm:gap-2.5 pt-4 pb-1"
+                  style={{
+                    height: `${CHART_HEIGHT}px`,
+                    gridTemplateColumns: `repeat(${chartModels.length}, minmax(0, 1fr))`,
+                  }}
                 >
-                  {chartModels.map((model) => {
+                  {chartModels.map((model, idx) => {
                     const barHeightPx = Math.max(
-                      30,
-                      Math.round((model.value / scaleMax) * (CHART_HEIGHT - 8))
+                      48,
+                      Math.round((model.value / scaleMax) * (CHART_HEIGHT - 48))
                     );
                     return (
                       <div
                         key={model.id}
-                        className="flex-1 h-full flex flex-col items-center justify-end"
+                        className="relative flex h-full flex-col items-center justify-end"
                       >
+                        <span className="mb-2 max-w-full truncate text-center font-mono text-[10.5px] font-medium leading-none text-neutral-600">
+                          {model.value}
+                        </span>
                         <div
-                          className="w-full max-w-[42px] rounded-t-[3px] flex justify-center pt-2.5 overflow-hidden select-none"
+                          className="w-full rounded-t-sm flex justify-center pt-1.5 overflow-hidden select-none"
                           style={{
                             height: `${barHeightPx}px`,
                             backgroundColor: model.color,
                           }}
                         >
-                          <span className="text-[12px] font-medium text-white/95 leading-none">
-                            {model.value}
+                          <span className="text-[10px] font-mono font-bold text-white/95 leading-none">
+                            {idx + 1}
                           </span>
                         </div>
                       </div>
@@ -251,37 +245,40 @@ export const CapabilityIndexesSection: React.FC = () => {
                 </div>
 
                 {/* Bottom baseline */}
-                <div className="w-full border-b border-neutral-200/60" />
+                <div className="w-full border-b border-neutral-200" />
 
                 {/* Creator Brand Logo Row */}
-                <div className="flex items-center justify-between gap-3 pt-3.5">
+                <div
+                  className="grid gap-2 sm:gap-2.5 pt-3.5"
+                  style={{ gridTemplateColumns: `repeat(${chartModels.length}, minmax(0, 1fr))` }}
+                >
                   {chartModels.map((model) => (
                     <div
                       key={`${model.id}-logo`}
-                      className="flex-1 flex justify-center items-center"
+                      className="flex justify-center items-center py-1"
                       title={`${model.name} (${model.creator})`}
                     >
-                      <div className="w-6 h-6 flex items-center justify-center">
-                        <CreatorLogo creator={model.creator} size={19} />
+                      <div className="w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center">
+                        <CreatorLogo creator={model.creator} size={18} />
                       </div>
                     </div>
                   ))}
                 </div>
 
-                {/* Angled Model Labels */}
-                <div className="flex justify-between gap-3 pt-1.5 h-[150px]">
+                {/* Centered model labels */}
+                <div
+                  className="grid gap-2 sm:gap-2.5 pt-2.5 pb-2"
+                  style={{ gridTemplateColumns: `repeat(${chartModels.length}, minmax(0, 1fr))` }}
+                >
                   {chartModels.map((model) => (
                     <div
                       key={`${model.id}-label`}
-                      className="flex-1 relative flex justify-center items-start"
+                      className="flex flex-col items-center px-1 text-center"
+                      title={model.name}
                     >
-                      <div
-                        className="absolute right-1/2 top-1 origin-top-right -rotate-45 text-right text-[11px] text-neutral-700 font-medium leading-[1.35] select-none"
-                        style={{ width: "84px" }}
-                        title={model.name}
-                      >
+                      <span className="w-full text-center text-[10px] leading-[1.3] text-neutral-700 font-medium select-none">
                         {model.name}
-                      </div>
+                      </span>
                     </div>
                   ))}
                 </div>

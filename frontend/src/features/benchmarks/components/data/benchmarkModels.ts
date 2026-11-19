@@ -480,14 +480,6 @@ function createGpt62Model(family: Gpt62Family, effort: Gpt62Effort): AIModelBenc
       cacheHitPricePer1M: data.cachePrice,
       costPerTaskUsd: data.costPerTask[effort],
     },
-    ...(family === "astra" && effort === "max"
-      ? {
-          intelligenceIndexTokenTotals: {
-            inputTokens: 2_160_000_000,
-            outputTokens: 65_800_000,
-          },
-        }
-      : {}),
     summary: `${name} scores ${intelligenceIndex} on the Sara Analysis Intelligence Index v5.0.1.`,
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: `https://artificialanalysis.ai/models/gpt-6-2-${family}`,
@@ -695,10 +687,6 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       timePerTaskMinutes: 41.1,
       reasoningDurationMedianSec: 121,
     },
-    intelligenceIndexTokenTotals: {
-      inputTokens: 28_300_000_000,
-      outputTokens: 275_000_000,
-    },
     pricing: {
       blendedPricePer1M: 16.0,
       inputPricePer1M: 8.0,
@@ -872,10 +860,6 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       endToEnd500TokensSec: 5.72,
       timePerTaskMinutes: 34.5,
       reasoningDurationMedianSec: 2.4,
-    },
-    intelligenceIndexTokenTotals: {
-      inputTokens: 7_620_000_000,
-      outputTokens: 205_000_000,
     },
     pricing: {
       blendedPricePer1M: 4.0,
@@ -16864,8 +16848,72 @@ for (const result of AA_ROBOTICS_V0_1_RESULTS) {
   }
 }
 
+// Published cumulative totals from Artificial Analysis model profiles, captured
+// 2026-11-19. Catalog entries are matched by configuration; unmatched AA rows are
+// listed separately for Token Use rather than being inferred from nearby models.
+export const AA_INTELLIGENCE_INDEX_TOKEN_TOTALS_BY_MODEL_ID: Record<
+  string,
+  NonNullable<AIModelBenchmark["intelligenceIndexTokenTotals"]>
+> = {
+  "mimo-v2-6-pro": { inputTokens: 7_473_440_440, outputTokens: 130_574_087 },
+  "claude-opus-5-5-max-with-fallback": {
+    inputTokens: 15_580_179_708,
+    outputTokens: 218_145_408,
+  },
+  "ling-3-1-flash": { inputTokens: 20_710_674_930, outputTokens: 239_670_564 },
+  "claude-fable-5-2-max-with-fallback": {
+    inputTokens: 28_327_054_901,
+    outputTokens: 274_763_289,
+  },
+  "grok-4-7-xhigh": { inputTokens: 7_226_768_001, outputTokens: 148_000_081 },
+  "kimi-k3-1-pro": { inputTokens: 7_010_897_686, outputTokens: 113_178_775 },
+  "beam-1-0": { inputTokens: 3_701_682_373, outputTokens: 53_737_350 },
+  "gpt-6-luna-max": { inputTokens: 6_011_307_698, outputTokens: 109_588_316 },
+  "gpt-6-2-astra-max": { inputTokens: 2_155_329_574, outputTokens: 65_751_056 },
+  "gemini-4-neon-xhigh": { inputTokens: 8_118_042_892, outputTokens: 282_710_380 },
+  "claude-haiku-5-5-max": { inputTokens: 14_601_345_433, outputTokens: 297_721_915 },
+  "gemini-4-carbon-high": { inputTokens: 7_622_675_256, outputTokens: 204_759_670 },
+  "gpt-6-2-sol-max": { inputTokens: 2_215_690_776, outputTokens: 60_895_957 },
+  "qwen3-8-27b-xhigh": { inputTokens: 9_864_565_565, outputTokens: 127_697_260 },
+  "gpt-6-1-terra-max": { inputTokens: 5_567_807_688, outputTokens: 99_386_052 },
+  "claude-sonnet-5-5-max-with-fallback": {
+    inputTokens: 30_617_883_701,
+    outputTokens: 335_221_511,
+  },
+  "k2-horizon-375b-a23b": { inputTokens: 4_743_322_159, outputTokens: 94_266_731 },
+  "glm-5-3-max": { inputTokens: 10_296_409_355, outputTokens: 135_067_089 },
+  "aa-tencent-hy4": { inputTokens: 6_082_823_692, outputTokens: 159_538_191 },
+  "aa-gemini-4-hydrogen-xhigh": { inputTokens: 11_271_944_505, outputTokens: 303_585_813 },
+  "aa-muse-ember-max": { inputTokens: 10_020_143_003, outputTokens: 114_909_074 },
+  "nemotron-3-5-super-vl": { inputTokens: 4_651_335_463, outputTokens: 119_398_188 },
+  "aa-inkling-2-small": { inputTokens: 18_068_482_463, outputTokens: 154_410_981 },
+  "muse-wonder-full-max": { inputTokens: 8_601_063_103, outputTokens: 111_539_103 },
+  "aa-mistral-large-4-high": { inputTokens: 7_471_723_649, outputTokens: 107_091_351 },
+  "deepseek-v4-1-flash-max": { inputTokens: 19_783_376_740, outputTokens: 174_355_958 },
+  "qwen4-max": { inputTokens: 9_901_229_682, outputTokens: 127_144_486 },
+  "muse-wonder-max": { inputTokens: 11_448_083_415, outputTokens: 113_389_708 },
+};
+
+export const AA_INTELLIGENCE_INDEX_TOKEN_MODELS_NOT_IN_CATALOG: Array<{
+  id: string;
+  name: string;
+  creator: CreatorId;
+}> = [
+  { id: "aa-tencent-hy4", name: "Tencent Hy4", creator: "tencent" },
+  {
+    id: "aa-gemini-4-hydrogen-xhigh",
+    name: "Gemini 4 Hydrogen (Xhigh)",
+    creator: "google",
+  },
+  { id: "aa-muse-ember-max", name: "Muse Ember (Max)", creator: "meta" },
+  { id: "aa-inkling-2-small", name: "Inkling 2 Small", creator: "thinkingmachines" },
+  { id: "aa-mistral-large-4-high", name: "Mistral Large 4 (High)", creator: "mistral" },
+];
+
 export const BENCHMARK_MODELS: AIModelBenchmark[] = CATALOG_BENCHMARK_MODELS.map((model) => ({
   ...model,
+  intelligenceIndexTokenTotals:
+    AA_INTELLIGENCE_INDEX_TOKEN_TOTALS_BY_MODEL_ID[model.id] ?? model.intelligenceIndexTokenTotals,
   quality: {
     ...model.quality,
     ...evaluationValuesByModelId.get(model.id),

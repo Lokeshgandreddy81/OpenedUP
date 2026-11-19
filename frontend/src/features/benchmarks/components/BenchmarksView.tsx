@@ -214,7 +214,7 @@ export const BenchmarksView: React.FC<BenchmarksViewProps> = ({
         {/* Center: Main Navigation Tabs (Desktop) */}
         <nav
           aria-label="Benchmark Views"
-          className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-1 rounded-full border border-neutral-200/70 bg-neutral-50/80 p-1 text-[12px] font-medium text-neutral-600 shadow-2xs lg:flex"
+          className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-1 rounded-full bg-neutral-50/80 p-1 text-[12px] font-medium text-neutral-600 lg:flex"
         >
           {/* Models */}
           <button

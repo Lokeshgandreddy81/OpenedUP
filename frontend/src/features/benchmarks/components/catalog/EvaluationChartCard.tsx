@@ -128,7 +128,6 @@ export const EvaluationChartCard: React.FC<EvaluationChartCardProps> = ({
           selectedIds={activeIds}
           onChangeSelection={setSelectedModelIds}
           totalCount={filterItems.length}
-          shownCount={ranked.length}
           unitLabel="models"
           defaultIds={defaultIds}
         />

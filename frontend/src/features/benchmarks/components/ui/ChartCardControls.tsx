@@ -48,11 +48,9 @@ export interface ModelsFilterControlProps<M extends FilterableModel> {
   onChangeSelection: (ids: string[]) => void;
   defaultIds: string[];
   swatchColorFor: (model: M) => string;
-  shownCount: number;
   selectedCatalogIds?: string[];
   onChangeCatalogSelection?: (ids: string[]) => void;
   catalogOptions?: BenchmarkFilterModelItem[];
-  catalogShownCount?: number;
 }
 
 export const BENCHMARK_CATALOG_FILTER_ITEMS: BenchmarkFilterModelItem[] = BENCHMARK_MODELS.map(
@@ -70,11 +68,9 @@ export const ModelsFilterControl = <M extends FilterableModel>({
   onChangeSelection,
   defaultIds,
   swatchColorFor,
-  shownCount,
   selectedCatalogIds,
   onChangeCatalogSelection,
   catalogOptions,
-  catalogShownCount,
 }: ModelsFilterControlProps<M>) => {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -117,6 +113,11 @@ export const ModelsFilterControl = <M extends FilterableModel>({
     );
   };
 
+  const isDefaultSelected =
+    selectedIds.length === defaultIds.length && defaultIds.every((id) => selectedIds.includes(id));
+  const isAllSelected =
+    !isDefaultSelected && models.length > 0 && models.every((model) => selectedIds.includes(model.id));
+
   return (
     <div className="flex flex-col items-end gap-2">
       {selectedCatalogIds && onChangeCatalogSelection && catalogOptions && (
@@ -125,7 +126,6 @@ export const ModelsFilterControl = <M extends FilterableModel>({
           selectedIds={selectedCatalogIds}
           onChangeSelection={onChangeCatalogSelection}
           totalCount={catalogOptions.length}
-          shownCount={catalogShownCount}
           unitLabel="catalog models"
         />
       )}
@@ -151,26 +151,27 @@ export const ModelsFilterControl = <M extends FilterableModel>({
           {isOpen && (
             <div className="absolute right-0 top-full mt-1.5 w-80 bg-white border border-neutral-200/80 rounded-xl shadow-xl z-50 p-3 flex flex-col gap-2 max-h-[360px] animate-in fade-in zoom-in-95 duration-100">
               <div className="flex items-center justify-between text-xs px-1 text-neutral-500 pb-1.5 border-b border-neutral-100">
-                <div className="flex flex-col">
-                  <span className="font-semibold text-neutral-800 text-[11.5px]">
-                    Filter coding-agent configurations ({selectedIds.length} selected)
-                  </span>
-                  <span className="text-[10px] text-neutral-400 tabular-nums">
-                    {shownCount} measured configurations shown
-                  </span>
-                </div>
+                <span className="font-semibold text-neutral-800 text-[11.5px]">
+                  Filter coding-agent configurations
+                </span>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => onChangeSelection(defaultIds)}
-                    className="text-[11.5px] text-blue-600 hover:underline cursor-pointer font-medium"
+                    aria-pressed={isDefaultSelected}
+                    className={`cursor-pointer text-[11.5px] font-medium hover:underline ${
+                      isDefaultSelected ? "text-blue-600" : "text-neutral-500"
+                    }`}
                   >
                     Default ({defaultIds.length})
                   </button>
                   <button
                     type="button"
                     onClick={() => onChangeSelection(models.map((m) => m.id))}
-                    className="text-[11.5px] text-neutral-500 hover:underline cursor-pointer"
+                    aria-pressed={isAllSelected}
+                    className={`cursor-pointer text-[11.5px] hover:underline ${
+                      isAllSelected ? "font-medium text-blue-600" : "text-neutral-500"
+                    }`}
                   >
                     All ({models.length})
                   </button>

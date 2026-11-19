@@ -1,12 +1,12 @@
-import React, { useState, useMemo, useRef } from "react";
-import { Info, Plus } from "lucide-react";
+import React, { useState, useMemo, useRef, useEffect } from "react";
+import { ChevronLeft, ChevronRight, Info, Plus } from "lucide-react";
 import {
   ALL_CODING_AGENT_MODELS,
   DEFAULT_CODING_AGENT_MODEL_IDS,
   resolveCodingAgentToModelIds,
   type CodingAgentModelItem,
 } from "../data/codingAgentBenchmarks";
-import { BENCHMARK_CATALOG_FILTER_ITEMS, ColorByControl } from "../ui/ChartCardControls";
+import { BENCHMARK_CATALOG_FILTER_ITEMS } from "../ui/ChartCardControls";
 import { BenchmarkModelsFilterDropdown } from "../ui/BenchmarkModelsFilterDropdown";
 import { SaraLogoMark } from "../ui/SaraLogoMark";
 
@@ -74,7 +74,6 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
 }) => {
   const isPerformance = variant === "performance";
   const [metricTab, setMetricTab] = useState<MetricTab>("index");
-  const [colorBy, setColorBy] = useState<"model" | "agent">("model");
   const [selectedCatalogIds, setSelectedCatalogIds] = useState<string[]>(() =>
     BENCHMARK_CATALOG_FILTER_ITEMS.map((model) => model.id)
   );
@@ -104,45 +103,37 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
       case "index":
         return {
           title: "Sara Analysis Coding Agent Index",
-          hasArrow: !isPerformance,
-          subtitle:
-            "Sara Analysis Coding Agent Index v1.5 incorporates 3 benchmarks: DeepSWE v1.1, Terminal-Bench 4.0, and SWE-Atlas-QnA · Higher is better",
+          subtitle: "Higher is better",
         };
       case "cost":
         return {
           title: "Coding Agent Index Cost per Task",
-          hasArrow: false,
           subtitle: "Average pay-per-token API cost per task (USD) · Lower is better",
         };
       case "time":
         return {
           title: "Time per Task",
-          hasArrow: false,
           subtitle: "Average agent wall time per task · Lower is better",
         };
       case "scoreByBenchmark":
         return {
           title: "Score by Benchmark",
-          hasArrow: false,
           subtitle:
             "Component benchmark scores across DeepSWE v1.1, Terminal-Bench 4.0, and SWE-Atlas-QnA · Higher is better",
         };
       case "deepSwe":
         return {
           title: "DeepSWE v1.1",
-          hasArrow: false,
           subtitle: "Long-horizon software engineering tasks, 113 tasks · Higher is better",
         };
       case "terminalBench":
         return {
           title: "Terminal-Bench 4.0",
-          hasArrow: false,
           subtitle: "Agentic terminal use, 66 tasks · Higher is better",
         };
       case "sweAtlas":
         return {
           title: "SWE-Atlas-QnA",
-          hasArrow: false,
           subtitle: "Repository Q&A, 124 tasks · Higher is better",
         };
     }
@@ -224,15 +215,28 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
   }, [metricTab]);
 
   // ── Scaled Geometry Constants ──
-  const SVG_TOTAL_WIDTH = Math.max(1140, activeModels.length * 76);
-  const SVG_HEIGHT = 265;
-  const BASELINE_Y = 175;
-  const MAX_BAR_HEIGHT = 145;
-  const slotWidth = SVG_TOTAL_WIDTH / Math.max(1, activeModels.length);
-  const barWidth = Math.min(52, Math.max(42, slotWidth - 22));
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(12);
+  const pageCount = Math.max(1, Math.ceil(activeModels.length / pageSize));
+  const safePage = Math.min(page, pageCount - 1);
+  const pageItems = activeModels.slice(safePage * pageSize, (safePage + 1) * pageSize);
+  const SVG_TOTAL_WIDTH = Math.max(1, pageItems.length * 76);
+  const SVG_HEIGHT = 245;
+  const BASELINE_Y = 158;
+  const MAX_BAR_HEIGHT = 130;
+  const slotWidth = SVG_TOTAL_WIDTH / Math.max(1, pageItems.length);
 
-  // ── Color-by control (Index card only) ──
-  const colorByControl = <ColorByControl value={colorBy} onChange={setColorBy} />;
+  useEffect(() => {
+    const updatePageSize = () => {
+      setPageSize(Math.max(3, Math.min(12, Math.floor((window.innerWidth - 96) / 96))));
+    };
+    updatePageSize();
+    window.addEventListener("resize", updatePageSize);
+    return () => window.removeEventListener("resize", updatePageSize);
+  }, []);
+
+  useEffect(() => setPage(0), [metricTab, selectedCatalogIds]);
+  const barWidth = Math.min(52, Math.max(42, slotWidth - 22));
 
   const modelsFilter = (
     <BenchmarkModelsFilterDropdown
@@ -240,8 +244,6 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
       selectedIds={selectedCatalogIds}
       onChangeSelection={setSelectedCatalogIds}
       totalCount={BENCHMARK_CATALOG_FILTER_ITEMS.length}
-      shownCount={activeModels.length}
-      shownLabel={`${activeModels.length} measured coding-agent configurations shown`}
       unitLabel="models"
       defaultIds={DEFAULT_CATALOG_MODEL_IDS}
       className="flex flex-col items-end gap-0 shrink-0 relative"
@@ -250,7 +252,7 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
   );
 
   return (
-    <div className="w-full max-w-[1560px] mx-auto flex flex-col gap-3.5 font-sans px-1">
+    <div className="w-full flex flex-col gap-3.5 font-sans">
       {/* ── Section heading (overview variant only) ── */}
       {!isPerformance && (
         <div className="flex items-center w-full">
@@ -264,7 +266,10 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
       )}
 
       {/* ── Main Card ── */}
-      <div ref={containerRef} className="w-full bg-white rounded-2xl relative select-none">
+      <div
+        ref={containerRef}
+        className={`w-full relative select-none ${isPerformance ? "rounded-2xl bg-white" : ""}`}
+      >
         {/* Performance variant: full-width tab bar at card top */}
         {isPerformance && (
           <div className="flex items-center gap-1 px-6 sm:px-8 pt-4 pb-3 border-b border-transparent">
@@ -288,10 +293,10 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
           </div>
         )}
 
-        <div className="p-6 sm:p-8">
+        <div className={isPerformance ? "p-6 sm:p-8" : ""}>
           {/* Overview variant: pill-style tab bar inside the card */}
           {!isPerformance && (
-            <div className="flex items-center mb-4">
+            <div className="mb-5 flex items-center justify-center">
               <div className="inline-flex p-1 bg-[#F1F3F5] rounded-xl gap-1 border-0">
                 {tabs.map((tab) => {
                   const isActive = metricTab === tab.id;
@@ -315,17 +320,16 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
           )}
 
           {/* ── Title, Subtitle & Action Controls Row ── */}
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-2">
-            <div className="flex flex-col max-w-2xl">
-              <div className="flex items-center gap-1.5">
-                <h3 className="font-serif text-[24px] sm:text-[26px] font-normal text-neutral-900 tracking-tight leading-tight">
-                  {header.title}
-                </h3>
-                {header.hasArrow && <span className="text-neutral-400 text-sm font-sans">↗</span>}
-              </div>
-              <p className="text-[12.5px] text-neutral-500 mt-1 leading-normal">
-                {header.subtitle}
-              </p>
+          <div className="mb-3 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div className="flex min-w-0 flex-col">
+              <h3 className="font-serif text-[24px] sm:text-[26px] font-normal text-neutral-900 tracking-tight leading-tight">
+                {header.title}
+              </h3>
+              {header.subtitle && (
+                <p className="mt-1 text-[12px] leading-normal text-neutral-500">
+                  {header.subtitle}
+                </p>
+              )}
             </div>
 
             {isPerformance ? (
@@ -345,32 +349,29 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
                       </span>
                     ))}
                   </div>
-                ) : (
-                  colorByControl
-                )}
+                ) : null}
 
                 {modelsFilter}
               </div>
             ) : (
               <div className="flex items-center gap-2.5 self-start sm:self-auto shrink-0">
-                {colorByControl}
                 {modelsFilter}
               </div>
             )}
           </div>
 
           {/* ── SVG Chart Area ── */}
-          <div className="w-full overflow-x-auto no-scrollbar">
+          <div className="w-full">
             <svg
               ref={svgRef}
               viewBox={`0 0 ${SVG_TOTAL_WIDTH} ${SVG_HEIGHT}`}
-              className="w-full h-auto overflow-visible select-none"
-              style={{ minWidth: `${SVG_TOTAL_WIDTH}px`, maxHeight: "310px" }}
+              className="block h-auto w-full overflow-visible select-none"
+              style={{ maxHeight: "245px" }}
             >
               {/* Clip path definitions for Devin Fusion diagonal split */}
               <defs>
-                {activeModels.map((item, idx) => {
-                  if (!item.splitColor || colorBy !== "model" || isGrouped) return null;
+                {pageItems.map((item, idx) => {
+                  if (!item.splitColor || isGrouped) return null;
                   const cx = idx * slotWidth + slotWidth / 2;
                   const bx = cx - barWidth / 2;
                   const val = metricValueFor(item, metricTab);
@@ -388,7 +389,7 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
               </defs>
 
               {/* Bars & Labels */}
-              {activeModels.map((item, idx) => {
+              {pageItems.map((item, idx) => {
                 const cx = idx * slotWidth + slotWidth / 2;
                 const bx = cx - barWidth / 2;
 
@@ -400,8 +401,8 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
                   Math.min(MAX_BAR_HEIGHT, (val / maxMetricValue) * MAX_BAR_HEIGHT)
                 );
                 const by = BASELINE_Y - bh;
-                const solidColor = colorBy === "model" ? item.modelColor : item.agentColor;
-                const isDevinSplit = colorBy === "model" && !!item.splitColor;
+                const solidColor = item.modelColor;
+                const isDevinSplit = !!item.splitColor;
 
                 return (
                   <g key={item.id} className="transition-opacity duration-150">
@@ -568,6 +569,37 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
                 );
               })}
             </svg>
+
+            <div className="mt-2 flex items-center justify-between gap-3 text-xs text-neutral-500">
+              <span className="tabular-nums">
+                Showing {activeModels.length === 0 ? 0 : safePage * pageSize + 1}–
+                {Math.min((safePage + 1) * pageSize, activeModels.length)} of {activeModels.length}{" "}
+                measured configurations
+              </span>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  aria-label="Previous coding agent results"
+                  disabled={safePage === 0}
+                  onClick={() => setPage(safePage - 1)}
+                  className="rounded-full p-1.5 text-neutral-700 hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-30"
+                >
+                  <ChevronLeft size={16} />
+                </button>
+                <span className="tabular-nums">
+                  {safePage + 1} / {pageCount}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Next coding agent results"
+                  disabled={safePage >= pageCount - 1}
+                  onClick={() => setPage(safePage + 1)}
+                  className="rounded-full p-1.5 text-neutral-700 hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-30"
+                >
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+            </div>
 
             {/* Interactive Tooltip Card */}
             {hoveredModel && tooltipPos && (

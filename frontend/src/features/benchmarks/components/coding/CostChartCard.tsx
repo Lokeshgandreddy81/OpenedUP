@@ -504,14 +504,9 @@ export const CostChartCard: React.FC = () => {
                 swatchColorFor={(model) =>
                   colorBy === "model" ? model.modelColor : model.agentColor
                 }
-                shownCount={chartModels.length}
                 selectedCatalogIds={selectedCatalogIds}
                 onChangeCatalogSelection={setSelectedCatalogIds}
                 catalogOptions={catalogOptions}
-                catalogShownCount={
-                  new Set(chartModels.flatMap((model) => resolveCodingAgentToModelIds(model.id)))
-                    .size
-                }
               />
             </div>
           </div>

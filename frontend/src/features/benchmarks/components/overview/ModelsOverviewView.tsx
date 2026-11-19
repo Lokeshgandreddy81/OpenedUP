@@ -1,9 +1,8 @@
-import React, { useState, useMemo, useEffect, useCallback } from "react";
-import { ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
+import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
+import { ChevronDown, ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
 import { CreatorLogo } from "../ui/CreatorLogo";
 import { getCreatorColor } from "../ui/creatorBranding";
 import { BENCHMARK_MODELS, CREATOR_METADATA } from "../data/benchmarkModels";
-import { AA_INTELLIGENCE_SNAPSHOT_NOTICE } from "../data/benchmarkProvenance";
 import { FrontierIntelligenceOverTimeChart } from "./FrontierIntelligenceOverTimeChart";
 import { CodingAgentIndexesFullChart } from "./CodingAgentIndexesFullChart";
 import { CapabilityIndexesSection } from "./CapabilityIndexesSection";
@@ -198,7 +197,7 @@ export const IntelligenceIndexFullChart: React.FC = () => {
     { id: "inputs", label: "Text Only / Multimodal Inputs" },
   ];
 
-  const CHART_HEIGHT = 250;
+  const CHART_HEIGHT = 245;
   useEffect(() => {
     const updatePageSize = () => {
       setPageSize(Math.max(3, Math.min(12, Math.floor((window.innerWidth - 96) / 96))));
@@ -222,21 +221,12 @@ export const IntelligenceIndexFullChart: React.FC = () => {
   const getHeaderInfo = () => {
     switch (filterTab) {
       case "weights":
-        return {
-          title: "Sara Analysis Intelligence Index by Open Weights / Proprietary",
-          subtitle: AA_INTELLIGENCE_SNAPSHOT_NOTICE,
-        };
+        return { title: "Sara Analysis Intelligence Index by Open Weights / Proprietary" };
       case "inputs":
-        return {
-          title: "Sara Analysis Intelligence Index by Input Modality",
-          subtitle: AA_INTELLIGENCE_SNAPSHOT_NOTICE,
-        };
+        return { title: "Sara Analysis Intelligence Index by Input Modality" };
       case "intelligence-index":
       default:
-        return {
-          title: "Sara Analysis Intelligence Index",
-          subtitle: AA_INTELLIGENCE_SNAPSHOT_NOTICE,
-        };
+        return { title: "Sara Analysis Intelligence Index" };
     }
   };
 
@@ -283,15 +273,9 @@ export const IntelligenceIndexFullChart: React.FC = () => {
 
       {/* Header Info Area */}
       <div>
-        <div className="flex items-center gap-2 mb-1">
-          <h2 className="font-serif text-[26px] sm:text-[28px] font-normal text-neutral-900 tracking-tight leading-tight">
-            {headerInfo.title}
-          </h2>
-          <span className="text-neutral-400 text-sm select-none">↗</span>
-        </div>
-        <p className="text-[12px] text-neutral-400 mt-0.5 max-w-2xl leading-relaxed">
-          {headerInfo.subtitle}
-        </p>
+        <h2 className="font-serif text-[26px] sm:text-[28px] font-normal text-neutral-900 tracking-tight leading-tight">
+          {headerInfo.title}
+        </h2>
       </div>
 
       {/* Legend & Watermark */}
@@ -343,7 +327,6 @@ export const IntelligenceIndexFullChart: React.FC = () => {
             setPage(0);
           }}
           totalCount={BENCHMARK_MODELS.length}
-          shownCount={INTELLIGENCE_INDEX_CHART_MODELS.length}
           unitLabel="models"
           defaultIds={DEFAULT_INTELLIGENCE_INDEX_IDS}
         />
@@ -557,7 +540,6 @@ export const BenchmarkBarCard: React.FC<{
             selectedIds={selectedIds}
             onChangeSelection={setSelectedIds}
             totalCount={modelOptions.length}
-            shownCount={items.length}
             defaultIds={config.items.map((item) => item.name)}
           />
         </div>
@@ -609,7 +591,6 @@ export const BenchmarkBarCard: React.FC<{
           selectedIds={selectedIds}
           onChangeSelection={setSelectedIds}
           totalCount={modelOptions.length}
-          shownCount={items.length}
           defaultIds={config.items.map((item) => item.name)}
         />
       </div>
@@ -746,8 +727,9 @@ export const BenchmarkBarCard: React.FC<{
           </div>
         </div>
       </div>
-      <details className="mt-5 rounded-xl border border-neutral-200 bg-white px-4 py-3">
-        <summary className="cursor-pointer text-[12px] font-medium text-neutral-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900">
+      <details className="group mt-5 rounded-none border border-neutral-200 bg-white px-4">
+        <summary className="flex h-10 cursor-pointer list-none items-center text-sm font-medium text-neutral-700 marker:hidden [&::-webkit-details-marker]:hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900">
+          <span className="mr-2 inline-block transition-transform group-open:rotate-90">▶</span>
           View all chart data ({items.length} models with data)
         </summary>
         <div className="mt-3 overflow-x-auto no-scrollbar">
@@ -929,6 +911,18 @@ const CREATOR_FILTER_OPTIONS = [
   { id: "meta", label: "Meta" },
 ] as const;
 
+const LANGUAGE_SECTION_LINKS = [
+  { id: "overview-intelligence-index", label: "Intelligence Index" },
+  { id: "overview-time-per-task", label: "Time per Task" },
+  { id: "overview-intelligence-over-time", label: "Intelligence Over Time" },
+  { id: "overview-coding-agent-indexes", label: "Coding Agent Indexes" },
+  { id: "overview-capability-indexes", label: "Capability Indexes" },
+  { id: "overview-token-use", label: "Token Use" },
+  { id: "overview-cost-per-task", label: "Cost per Task" },
+  { id: "overview-context-window", label: "Context Window" },
+  { id: "overview-response-time", label: "End-to-End Response Time" },
+] as const;
+
 export type OverviewTabId = "language" | "image" | "video" | "transcribe";
 
 const OVERVIEW_MODALITY_TABS: { id: OverviewTabId; label: string }[] = [
@@ -1008,7 +1002,6 @@ function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
             selectedIds={selectedIds}
             onChangeSelection={setSelectedIds}
             totalCount={tradeoffFilterItems.length}
-            shownCount={points.length}
           />
           <p role="status" aria-live="polite" className="text-[13px] text-neutral-600">
             No benchmark data is available for the selected models.
@@ -1092,7 +1085,6 @@ function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
             selectedIds={selectedIds}
             onChangeSelection={setSelectedIds}
             totalCount={tradeoffFilterItems.length}
-            shownCount={points.length}
           />
         </div>
       </div>
@@ -1248,8 +1240,9 @@ function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
             )}
           </svg>
         </div>
-        <details className="mt-5 rounded-xl border border-neutral-200 bg-white px-4 py-3">
-          <summary className="cursor-pointer text-[12px] font-medium text-neutral-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900">
+        <details className="group mt-5 rounded-none border border-neutral-200 bg-white px-4">
+          <summary className="flex h-10 cursor-pointer list-none items-center text-sm font-medium text-neutral-700 marker:hidden [&::-webkit-details-marker]:hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900">
+            <span className="mr-2 inline-block transition-transform group-open:rotate-90">▶</span>
             Browse all {points.length} plotted models
           </summary>
           <div className="mt-3 overflow-x-auto no-scrollbar">
@@ -1295,6 +1288,38 @@ function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
 export const ModelsOverviewView: React.FC = () => {
   const [activeModality, setActiveModality] = useState<OverviewTabId>(getInitialModality);
   const [creatorFilter, setCreatorFilter] = useState<string>("all");
+  const [activeSectionLink, setActiveSectionLink] = useState<string>(
+    LANGUAGE_SECTION_LINKS[0].id
+  );
+  const overviewRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (activeModality !== "language") return;
+
+    const scrollRoot = overviewRef.current?.closest("main") ?? null;
+    const targets = LANGUAGE_SECTION_LINKS.map((section) =>
+      document.getElementById(section.id)
+    ).filter((target): target is HTMLElement => target instanceof HTMLElement);
+    if (targets.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const topmostVisible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((left, right) => left.boundingClientRect.top - right.boundingClientRect.top)[0];
+        if (topmostVisible) setActiveSectionLink(topmostVisible.target.id);
+      },
+      { root: scrollRoot, rootMargin: "-24px 0px -68% 0px", threshold: 0 }
+    );
+
+    targets.forEach((target) => observer.observe(target));
+    return () => observer.disconnect();
+  }, [activeModality]);
+
+  const navigateToSection = (sectionId: string) => {
+    setActiveSectionLink(sectionId);
+    document.getElementById(sectionId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   useEffect(() => {
     try {
@@ -1378,7 +1403,10 @@ export const ModelsOverviewView: React.FC = () => {
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-[1560px] flex-col items-center gap-8 px-2 pb-16 animate-in fade-in duration-150 sm:gap-10 sm:px-6">
+    <div
+      ref={overviewRef}
+      className="mx-auto flex w-full max-w-[1560px] flex-col items-center gap-8 px-2 pb-16 animate-in fade-in duration-150 sm:gap-10 sm:px-6"
+    >
       {/* Top Segmented Modality Selector (Language, Image, Video, Transcribe & Speech) */}
       <div className="flex w-full justify-center">
         <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-neutral-100 p-1 no-scrollbar select-none">
@@ -1403,47 +1431,66 @@ export const ModelsOverviewView: React.FC = () => {
         </div>
       </div>
 
-      {/* Creator Filter Strip */}
-      <div className="flex w-full flex-wrap items-center justify-between gap-3 pb-4">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="shrink-0 text-[11px] font-medium text-neutral-500">
-            Filter by creator
-          </span>
-          <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-neutral-100 p-1 no-scrollbar select-none">
-            {CREATOR_FILTER_OPTIONS.map((opt) => {
-              const isActive = creatorFilter === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setCreatorFilter(opt.id)}
-                  aria-pressed={isActive}
-                  className={`whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-medium transition-colors duration-150 cursor-pointer border-0 ${
-                    isActive
-                      ? "bg-neutral-900 text-white"
-                      : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        {creatorFilter !== "all" && (
-          <button
-            type="button"
-            onClick={() => setCreatorFilter("all")}
-            className="px-2.5 py-1 rounded-full text-[11px] font-medium text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0"
+      {/* Creator Filter */}
+      <div className="flex w-full justify-end pb-4">
+        <label className="relative block w-full sm:w-56">
+          <span className="sr-only">Filter by creator</span>
+          <select
+            value={creatorFilter}
+            onChange={(event) => setCreatorFilter(event.target.value)}
+            aria-label="Filter by creator"
+            className="h-10 w-full appearance-none border border-neutral-200 bg-white px-3 pr-9 text-sm text-neutral-800 shadow-2xs transition-colors hover:bg-neutral-50 focus:border-neutral-400 focus:outline-hidden"
           >
-            Reset filter
-          </button>
-        )}
+            {CREATOR_FILTER_OPTIONS.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            size={16}
+            aria-hidden="true"
+            className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500"
+          />
+        </label>
       </div>
 
       <div className="flex w-full flex-col gap-8 sm:gap-10">
         {activeModality === "language" && (
-          <>
+          <div className="grid w-full grid-cols-1 gap-8 lg:grid-cols-[190px_minmax(0,1fr)] lg:gap-8">
+            <aside className="w-full lg:sticky lg:top-4 lg:self-start">
+              <nav
+                aria-label="Language model sections"
+                className="flex gap-1 overflow-x-auto no-scrollbar lg:flex-col"
+              >
+                {LANGUAGE_SECTION_LINKS.map((section) => {
+                  const isActive = activeSectionLink === section.id;
+                  return (
+                    <button
+                      key={section.id}
+                      type="button"
+                      onClick={() => navigateToSection(section.id)}
+                      aria-current={isActive ? "location" : undefined}
+                      className={`flex shrink-0 items-center gap-3 whitespace-nowrap rounded-full px-4 py-2.5 text-left text-sm transition-colors lg:w-full ${
+                        isActive
+                          ? "bg-neutral-100 text-neutral-900"
+                          : "text-neutral-500 hover:bg-neutral-50 hover:text-neutral-900"
+                      }`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`h-2 w-2 shrink-0 rounded-full ${
+                          isActive ? "bg-neutral-900" : "bg-neutral-300"
+                        }`}
+                      />
+                      <span>{section.label}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+            </aside>
+            <div className="flex w-full min-w-0 flex-col gap-8 sm:gap-10">
+            <>
             {/* Intelligence */}
             <div className="mx-auto w-full max-w-5xl">
               <BenchmarkBarCard config={filteredIntelligence} />
@@ -1470,66 +1517,80 @@ export const ModelsOverviewView: React.FC = () => {
             <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
 
             {/* 4. Sara Analysis Intelligence Index */}
-            <div className="w-full max-w-[1560px] mx-auto flex justify-center">
+            <div
+              id="overview-intelligence-index"
+              className="mx-auto w-full max-w-5xl scroll-mt-6"
+            >
               <IntelligenceIndexFullChart />
             </div>
 
             <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
 
             {/* 5. Task Metrics for the Intelligence Index: Down after intelligence */}
-            <div className="w-full max-w-[1560px] mx-auto flex justify-center">
+            <div id="overview-time-per-task" className="mx-auto w-full max-w-5xl scroll-mt-6">
               <TimePerTaskFullSection />
             </div>
 
             <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
 
             {/* 6. Frontier Language Model Intelligence, Over Time */}
-            <div className="w-full max-w-[1560px] mx-auto flex justify-center">
+            <div
+              id="overview-intelligence-over-time"
+              className="mx-auto w-full max-w-5xl scroll-mt-6"
+            >
               <FrontierIntelligenceOverTimeChart />
             </div>
 
             <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
 
             {/* 7. Sara Analysis Coding Agent Indexes */}
-            <div className="w-full max-w-[1560px] mx-auto flex justify-center">
+            <div
+              id="overview-coding-agent-indexes"
+              className="mx-auto w-full max-w-5xl scroll-mt-6"
+            >
               <CodingAgentIndexesFullChart />
             </div>
 
             <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
 
             {/* 8. Capability Indexes (Finance & Accounting, Strategy & Ops, Legal, Healthcare & Medical, Engineering, Economics) */}
-            <div className="w-full">
+            <div
+              id="overview-capability-indexes"
+              className="mx-auto w-full max-w-5xl scroll-mt-6"
+            >
               <CapabilityIndexesSection />
             </div>
 
             <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
 
             {/* 9. Token Use */}
-            <div className="w-full">
+            <div id="overview-token-use" className="mx-auto w-full max-w-5xl scroll-mt-6">
               <TokenUseFullSection />
             </div>
 
             <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
 
             {/* 10. Cost */}
-            <div className="w-full">
+            <div id="overview-cost-per-task" className="mx-auto w-full max-w-5xl scroll-mt-6">
               <CostFullSection />
             </div>
 
             <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
 
             {/* 11. Context Window */}
-            <div className="w-full">
+            <div id="overview-context-window" className="mx-auto w-full max-w-5xl scroll-mt-6">
               <ContextWindowFullSection />
             </div>
 
             <div aria-hidden="true" className="w-full border-t border-neutral-200/70" />
 
             {/* 12. End-to-End Response Time */}
-            <div className="w-full">
+            <div id="overview-response-time" className="mx-auto w-full max-w-5xl scroll-mt-6">
               <ResponseTimeFullSection />
             </div>
           </>
+            </div>
+          </div>
         )}
 
         {activeModality === "image" && (

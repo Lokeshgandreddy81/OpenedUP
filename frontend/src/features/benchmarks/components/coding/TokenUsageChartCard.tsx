@@ -94,13 +94,9 @@ export const TokenUsageChartCard: React.FC = () => {
                 onChangeSelection={setSelectedModelIds}
                 defaultIds={DEFAULT_CODING_AGENT_TOKEN_USAGE_MODEL_IDS}
                 swatchColorFor={(model) => model.modelColor}
-                shownCount={chartModels.length}
                 selectedCatalogIds={selectedCatalogIds}
                 onChangeCatalogSelection={setSelectedCatalogIds}
                 catalogOptions={catalogOptions}
-                catalogShownCount={
-                  new Set(chartModels.flatMap((model) => model.catalogModelIds)).size
-                }
               />
             </div>
           </div>

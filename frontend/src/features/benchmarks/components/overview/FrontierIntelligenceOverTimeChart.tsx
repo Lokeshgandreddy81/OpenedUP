@@ -1,6 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import { ChevronsUpDown, SlidersHorizontal, Check, Search } from "lucide-react";
-import { AA_INTELLIGENCE_SNAPSHOT_NOTICE } from "../data/benchmarkProvenance";
 
 const SVG_WIDTH = 1100;
 const SVG_HEIGHT = 430;
@@ -1637,10 +1636,6 @@ export const FrontierIntelligenceOverTimeChart: React.FC = () => {
               Frontier Language Model Intelligence, Over Time
             </h2>
           </div>
-
-          <p className="text-[11px] sm:text-[11.5px] text-neutral-500 mt-1 max-w-2xl leading-relaxed">
-            {AA_INTELLIGENCE_SNAPSHOT_NOTICE}
-          </p>
         </div>
 
         {/* Right: Controls (Creator Dropdown, Filter) */}

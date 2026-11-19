@@ -25,8 +25,6 @@ export interface BenchmarkModelsFilterDropdownProps {
   selectedIds: string[];
   onChangeSelection: (ids: string[]) => void;
   totalCount?: number;
-  shownCount?: number;
-  shownLabel?: string;
   unitLabel?: string;
   defaultIds?: string[];
   sortOrder?: "asc" | "desc" | "default";
@@ -93,8 +91,6 @@ export const BenchmarkModelsFilterDropdown: React.FC<BenchmarkModelsFilterDropdo
   selectedIds,
   onChangeSelection,
   totalCount,
-  shownCount,
-  shownLabel,
   unitLabel = "models",
   defaultIds,
   sortOrder,
@@ -113,6 +109,12 @@ export const BenchmarkModelsFilterDropdown: React.FC<BenchmarkModelsFilterDropdo
 
   const containerRef = useRef<HTMLDivElement>(null);
   const count = totalCount ?? items.length;
+  const isDefaultSelected =
+    defaultIds !== undefined &&
+    selectedIds.length === defaultIds.length &&
+    defaultIds.every((id) => selectedIds.includes(id));
+  const isAllSelected =
+    !isDefaultSelected && items.length > 0 && items.every((item) => selectedIds.includes(item.id));
 
   // Handle outside click to close popovers
   useEffect(() => {
@@ -219,25 +221,19 @@ export const BenchmarkModelsFilterDropdown: React.FC<BenchmarkModelsFilterDropdo
               >
                 {/* Header */}
                 <div className="flex items-center justify-between gap-2 border-b border-neutral-100 px-1 pb-2 text-xs text-neutral-500">
-                  <div className="flex flex-col">
-                    <span className="text-[12px] font-semibold text-neutral-800">
-                      {sidePanel
-                        ? `Select ${unitLabel}`
-                        : `Choose ${unitLabel} (${selectedIds.length} of ${count})`}
-                    </span>
-                    {shownCount !== undefined && (
-                      <span className="text-[10px] text-neutral-400">
-                        {shownLabel ?? `${shownCount} have data for this chart`}
-                      </span>
-                    )}
-                  </div>
+                  <span className="text-[12px] font-semibold text-neutral-800">
+                    {sidePanel ? `Select ${unitLabel}` : `Choose ${unitLabel}`}
+                  </span>
                   <div className="flex items-center gap-2">
                     {defaultIds && (
                       <>
                         <button
                           type="button"
                           onClick={handleResetDefault}
-                          className="text-[11.5px] text-blue-600 hover:underline cursor-pointer font-medium"
+                          aria-pressed={isDefaultSelected}
+                          className={`cursor-pointer text-[11.5px] font-medium hover:underline ${
+                            isDefaultSelected ? "text-blue-600" : "text-neutral-500"
+                          }`}
                         >
                           Default ({defaultIds.length})
                         </button>
@@ -247,7 +243,10 @@ export const BenchmarkModelsFilterDropdown: React.FC<BenchmarkModelsFilterDropdo
                     <button
                       type="button"
                       onClick={handleSelectAll}
-                      className="text-[11.5px] text-blue-600 hover:underline cursor-pointer font-medium"
+                      aria-pressed={isAllSelected}
+                      className={`cursor-pointer text-[11.5px] font-medium hover:underline ${
+                        isAllSelected ? "text-blue-600" : "text-neutral-500"
+                      }`}
                     >
                       All ({items.length})
                     </button>
@@ -255,7 +254,12 @@ export const BenchmarkModelsFilterDropdown: React.FC<BenchmarkModelsFilterDropdo
                     <button
                       type="button"
                       onClick={handleClearAll}
-                      className="text-[11.5px] text-neutral-500 hover:text-neutral-800 hover:underline cursor-pointer"
+                      aria-pressed={selectedIds.length === 0 && !isDefaultSelected}
+                      className={`cursor-pointer text-[11.5px] hover:underline ${
+                        selectedIds.length === 0 && !isDefaultSelected
+                          ? "font-medium text-blue-600"
+                          : "text-neutral-500 hover:text-neutral-800"
+                      }`}
                     >
                       Clear
                     </button>

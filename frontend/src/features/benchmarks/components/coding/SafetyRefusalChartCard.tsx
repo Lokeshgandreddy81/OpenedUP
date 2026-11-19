@@ -243,14 +243,9 @@ export const SafetyRefusalChartCard: React.FC<SafetyRefusalChartCardProps> = ({
                 onChangeSelection={setSelectedModelIds}
                 defaultIds={DEFAULT_CODING_AGENT_MODEL_IDS}
                 swatchColorFor={(model) => model.modelColor}
-                shownCount={metricRows.length}
                 selectedCatalogIds={selectedCatalogIds}
                 onChangeCatalogSelection={setSelectedCatalogIds}
                 catalogOptions={catalogOptions}
-                catalogShownCount={
-                  new Set(metricRows.flatMap(({ model }) => resolveCodingAgentToModelIds(model.id)))
-                    .size
-                }
               />
             </div>
           </div>
