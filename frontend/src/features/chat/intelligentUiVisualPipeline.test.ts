@@ -465,4 +465,21 @@ test("[audit #8] validateRenderedMermaidSvg accepts valid diagrams with <br/>, m
   const shortUnicodeSvg = `<svg viewBox="0 0 400 120"><text>UI</text><text>DB</text><text>設定</text></svg>`;
   const shortRes = validateRenderedMermaidSvg(shortUnicodeSvg, shortUnicodeSource, { minLabelCoverage: 1.0 });
   assert.equal(shortRes.valid, true, `Short/unicode labels must pass 100% coverage, got: ${shortRes.reason}`);
+
+  // Missing 2 of 5 labels (3/5 = 60% < 80% default threshold) MUST be rejected
+  const fiveNodeSource = `flowchart LR
+  A["Client App"] --> B["API Gateway"]
+  B --> C["Auth Service"]
+  C --> D["Redis Cache"]
+  D --> E["Postgres DB"]`;
+  const missingTwoSvg = `<svg viewBox="0 0 800 300">
+    <g class="node"><text>Client App</text></g>
+    <g class="node"><text>API Gateway</text></g>
+    <g class="node"><text>Auth Service</text></g>
+    <g class="node"></g>
+    <g class="node"></g>
+  </svg>`;
+  const missingTwoRes = validateRenderedMermaidSvg(missingTwoSvg, fiveNodeSource);
+  assert.equal(missingTwoRes.valid, false, "Diagram missing 2 of 5 labels (60%) must be rejected under 0.8 threshold");
+  assert.match(missingTwoRes.reason ?? "", /3\/5/);
 });

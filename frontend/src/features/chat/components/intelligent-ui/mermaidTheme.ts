@@ -357,7 +357,7 @@ export function validateRenderedMermaidSvg(
         }
       }
       const coverage = matched / expectedNodes.size;
-      const minCoverage = options?.minLabelCoverage ?? 0.5;
+      const minCoverage = options?.minLabelCoverage ?? 0.8;
       if (coverage < minCoverage) {
         return {
           valid: false,
