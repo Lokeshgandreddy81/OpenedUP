@@ -675,6 +675,16 @@ const TIMELINE_MODELS_DATA: TimelineModelPoint[] = [
     displayDate: "October 28, 2026",
     score: 60,
   },
+  {
+    id: "google-gemini-4-neon-13",
+    name: "Gemini 4 Neon (Xhigh)",
+    creatorId: "google",
+    creatorName: "Google",
+    color: "#34A853",
+    dateStr: "2026-11-18",
+    displayDate: "November 18, 2026",
+    score: 61,
+  },
 
   // ── SpaceXAI (#736cd3) ──
   {

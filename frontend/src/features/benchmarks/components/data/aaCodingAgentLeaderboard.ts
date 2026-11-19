@@ -1,5 +1,5 @@
-/** Exact public AA Coding Agent Index v2.1 snapshot, fetched November 18, 2026.
- * All 39 available leaderboard configurations; unavailable entries are excluded as AA does.
+/** Public AA Coding Agent Index v2.1 snapshot, checked November 19, 2026.
+ * All 40 available leaderboard configurations; unavailable entries are excluded as AA does.
  * Scores are stored as source fractions (0–1); costs, wall time, and tokens are source means.
  * Source: https://artificialanalysis.ai/agents/coding-agents
  */
@@ -14,6 +14,8 @@ export interface ArtificialAnalysisCodingAgentLeaderboardRow {
   costUsd: number;
   wallTimeSeconds: number;
   totalTokens: number;
+  /** Some source rows publish percentage scores only to whole-percent precision. */
+  scorePrecision?: "whole-percent";
 }
 
 export const ARTIFICIAL_ANALYSIS_CODING_AGENT_LEADERBOARD: ArtificialAnalysisCodingAgentLeaderboardRow[] =
@@ -65,6 +67,19 @@ export const ARTIFICIAL_ANALYSIS_CODING_AGENT_LEADERBOARD: ArtificialAnalysisCod
       costUsd: 9.750051288560172,
       wallTimeSeconds: 2015.47322678397,
       totalTokens: 15431286.6294939,
+    },
+    {
+      id: "antigravity-gemini-4-neon-xhigh",
+      agent: "Antigravity CLI",
+      label: "Antigravity CLI - Gemini 4 Neon (Xhigh)",
+      index: 0.59,
+      frontierCode: 0.43,
+      terminalBench: 0.65,
+      sweAtlas: 0.68,
+      costUsd: 6.86,
+      wallTimeSeconds: 1830,
+      totalTokens: 13_800_000,
+      scorePrecision: "whole-percent",
     },
     {
       id: "7989f86ae8d744efb7608655672ab296",

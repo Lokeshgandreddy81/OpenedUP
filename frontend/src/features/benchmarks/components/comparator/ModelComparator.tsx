@@ -80,8 +80,8 @@ const COMPARISON_PRESETS: ComparisonPreset[] = [
   {
     id: "frontier-flagships",
     label: "Current Frontier Leaders",
-    description: "Claude Fable 5.2 Max vs GPT-6.2 Astra Max vs Gemini 4 Carbon",
-    modelIds: ["claude-fable-5-2-max-with-fallback", "gpt-6-2-astra-max", "gemini-4-carbon-high"],
+    description: "Claude Fable 5.2 Max vs GPT-6.2 Astra Max vs Gemini 4 Neon Xhigh",
+    modelIds: ["claude-fable-5-2-max-with-fallback", "gpt-6-2-astra-max", "gemini-4-neon-xhigh"],
   },
   {
     id: "fable-max-vs-xhigh",
@@ -130,10 +130,10 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
       const found = models.find((m) => m.id === initialModelIds[0]);
       if (found) return found;
     }
-    // Default to Claude Fable 5.2, Gemini 4 Carbon, or highest intelligence model
+    // Default to Claude Fable 5.2, Gemini 4 Neon, or highest intelligence model
     return (
       models.find((m) => m.id === "claude-fable-5-2-max-with-fallback") ||
-      models.find((m) => m.id === "gemini-4-carbon-high") ||
+      models.find((m) => m.id === "gemini-4-neon-xhigh") ||
       models.find((m) => m.id === "claude-opus-5-5-max-with-fallback") ||
       models[0]
     );
@@ -144,8 +144,9 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
       const found = models.find((m) => m.id === initialModelIds[1]);
       if (found) return found;
     }
-    // Default to GPT-6.2 Astra, Gemini 4 Carbon, or Claude Fable 5.2 Xhigh
+    // Default to Gemini 4 Neon, GPT-6.2 Astra, or Claude Fable 5.2 Xhigh
     return (
+      models.find((m) => m.id === "gemini-4-neon-xhigh") ||
       models.find((m) => m.id === "gpt-6-2-astra-max") ||
       models.find((m) => m.id === "gemini-4-carbon-high") ||
       models.find((m) => m.id === "claude-fable-5-2-fast") ||

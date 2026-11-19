@@ -64,6 +64,27 @@ test("CAPABILITY_INDEXES: structural integrity and descending metric ordering", 
   }
 });
 
+test("CAPABILITY_INDEXES: Gemini 4 Neon matches published AA effort scores", () => {
+  const expected = {
+    financeAndAccounting: [65, 63, 60, 55],
+    strategyAndOps: [64, 62, 59, 55],
+    legal: [64, 63, 60, 55],
+    healthcareAndMedical: [60, 59, 56, 51],
+  };
+  const efforts = ["xhigh", "high", "medium", "low"];
+
+  for (const [indexId, scores] of Object.entries(expected)) {
+    const index = CAPABILITY_INDEXES.find((candidate) => candidate.id === indexId);
+    assert.ok(index, `Missing capability index ${indexId}`);
+    assert.deepEqual(
+      efforts.map(
+        (effort) => index.models.find((model) => model.name === `Gemini 4 Neon (${effort})`)?.value
+      ),
+      scores
+    );
+  }
+});
+
 test("ALL_CODING_AGENT_MODELS: data validation and unique IDs", () => {
   assert.ok(Array.isArray(ALL_CODING_AGENT_MODELS));
   assert.ok(ALL_CODING_AGENT_MODELS.length >= 10, "Expected at least 10 coding agent models");
@@ -127,9 +148,9 @@ test("coding-agent model filters map measured configs to catalog models and omit
   );
 });
 
-test("AA Coding Agent Index v2.1: 39 unique complete rows and equal-weight index scores", () => {
+test("AA Coding Agent Index v2.1: 40 unique complete rows and equal-weight index scores", () => {
   const rows = ARTIFICIAL_ANALYSIS_CODING_AGENT_LEADERBOARD;
-  assert.equal(rows.length, 39, "Expected all 39 available AA leaderboard configurations");
+  assert.equal(rows.length, 40, "Expected all 40 available AA leaderboard configurations");
 
   const seenIds = new Set<string>();
   for (const row of rows) {
@@ -153,15 +174,23 @@ test("AA Coding Agent Index v2.1: 39 unique complete rows and equal-weight index
     assert.ok(row.totalTokens > 0, `Row ${row.id} must have positive total-token usage`);
 
     const componentMean = (row.frontierCode + row.terminalBench + row.sweAtlas) / 3;
-    assert.ok(
-      Math.abs(row.index - componentMean) < 1e-12,
-      `Row ${row.id}: index ${row.index} does not equal the equal-weight mean ${componentMean}`
-    );
+    if (row.scorePrecision === "whole-percent") {
+      assert.equal(
+        Math.round(row.index * 100),
+        Math.round(componentMean * 100),
+        `Row ${row.id}: published whole-percent index should match its rounded component mean`
+      );
+    } else {
+      assert.ok(
+        Math.abs(row.index - componentMean) < 1e-12,
+        `Row ${row.id}: index ${row.index} does not equal the equal-weight mean ${componentMean}`
+      );
+    }
   }
 });
 
 test("coding-agent token usage maps the published source rows and filters by catalog models", () => {
-  assert.equal(CODING_AGENT_TOKEN_USAGE_MODELS.length, 39);
+  assert.equal(CODING_AGENT_TOKEN_USAGE_MODELS.length, 40);
   assert.equal(DEFAULT_CODING_AGENT_TOKEN_USAGE_MODEL_IDS.length, 18);
   assert.deepEqual(
     CODING_AGENT_TOKEN_USAGE_MODELS.map((model) => model.id),
@@ -173,6 +202,12 @@ test("coding-agent token usage maps the published source rows and filters by cat
       model.catalogModelIds.every((id) => BENCHMARK_MODELS.some((catalog) => catalog.id === id))
     );
   }
+
+  const neon = CODING_AGENT_TOKEN_USAGE_MODELS.find((model) =>
+    model.name.includes("Gemini 4 Neon")
+  );
+  assert.ok(neon, "Antigravity CLI Gemini 4 Neon coding-agent result must exist");
+  assert.deepEqual(neon.catalogModelIds, ["gemini-4-neon-xhigh"]);
 
   const devin = CODING_AGENT_TOKEN_USAGE_MODELS.find(
     (model) => model.agentName === "Devin Fusion CLI"
@@ -252,6 +287,22 @@ test("BENCHMARK_MODELS & CREATOR_METADATA: calibration, pricing, and metadata co
     }
   }
 
+  const neonEfforts = ["xhigh", "high", "medium", "low"].map((effort) =>
+    BENCHMARK_MODELS.find((model) => model.id === `gemini-4-neon-${effort}`)
+  );
+  assert.deepEqual(
+    neonEfforts.map((model) => model?.quality.intelligenceIndex),
+    [61, 60, 55, 44]
+  );
+  assert.deepEqual(
+    neonEfforts.map((model) => model?.quality.briefcaseV11),
+    [1699, 1632, 1518, 1297]
+  );
+  assert.deepEqual(
+    neonEfforts.map((model) => model?.quality.critPtV2HardSubset),
+    [60.5, 59, 61.5, 62]
+  );
+
   // Creator metadata checks
   const majorCreators = ["anthropic", "google", "openai", "meta", "deepseek"];
   for (const creatorKey of majorCreators) {
@@ -271,7 +322,7 @@ test("Muse Wonder Full does not report unpublished token pricing as free", () =>
 });
 
 test("Artificial Analysis evaluation snapshots preserve full published leaderboard coverage", () => {
-  assert.equal(CRITPT_V2_HARD_RESULTS.length, 29);
+  assert.equal(CRITPT_V2_HARD_RESULTS.length, 33);
   assert.equal(AA_3D_V1_RESULTS.length, 27);
   assert.equal(AA_ROBOTICS_V0_1_RESULTS.length, 8);
 
@@ -279,6 +330,10 @@ test("Artificial Analysis evaluation snapshots preserve full published leaderboa
   assert.equal(critPtScores.get("claude-fable-5-2"), 86.3);
   assert.equal(critPtScores.get("gpt-6-astra-medium"), 84.0);
   assert.equal(critPtScores.get("gpt-6-2-astra"), 83.7);
+  assert.deepEqual(
+    ["xhigh", "high", "medium", "low"].map((effort) => critPtScores.get(`gemini-4-neon-${effort}`)),
+    [60.5, 59, 61.5, 62]
+  );
 
   const catalogById = new Map(BENCHMARK_MODELS.map((model) => [model.id, model]));
   const catalogMetricKeys = [

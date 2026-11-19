@@ -2,7 +2,6 @@
  * Sara Analysis Curated AI Model Benchmark Dataset
  *
  * Curated static snapshot based on publicly available model data:
- * - 292 frontier and open-weights models
  * - Verified Quality Index (0-100 composite Sara Analysis Intelligence Index)
  * - Real API pricing ($/1M blended, input, output)
  * - Measured latency (TTFT seconds) and output throughput (tokens/sec)
@@ -501,38 +500,83 @@ const GEMINI_4_NEON_EFFORT_DATA: Record<
   Gemini4NeonEffort,
   {
     intelligence: number;
+    briefcase: number;
+    automationBench: number;
+    terminalBench: number;
+    frontierCode: number;
+    gdpPdf: number;
+    hleDiamond: number;
+    critPtHard: number;
+    terminalBenchScience: number;
     timePerTask: number;
     outputSpeed: number;
     firstAnswerToken: number;
+    endpointErrorRate: number;
     costPerTask: number;
   }
 > = {
   xhigh: {
     intelligence: 61,
+    briefcase: 1699,
+    automationBench: 79.3,
+    terminalBench: 63.6,
+    frontierCode: 44.4,
+    gdpPdf: 28,
+    hleDiamond: 71.3,
+    critPtHard: 60.5,
+    terminalBenchScience: 70,
     timePerTask: 21.5,
     outputSpeed: 110,
     firstAnswerToken: 56.51,
+    endpointErrorRate: 5.5,
     costPerTask: 6.44,
   },
   high: {
     intelligence: 60,
+    briefcase: 1632,
+    automationBench: 79.2,
+    terminalBench: 61.6,
+    frontierCode: 43.3,
+    gdpPdf: 33.4,
+    hleDiamond: 68.4,
+    critPtHard: 59,
+    terminalBenchScience: 65.7,
     timePerTask: 14.8,
     outputSpeed: 101,
     firstAnswerToken: 40.64,
+    endpointErrorRate: 10.3,
     costPerTask: 3.74,
   },
   medium: {
     intelligence: 55,
+    briefcase: 1518,
+    automationBench: 77.8,
+    terminalBench: 54.5,
+    frontierCode: 36.9,
+    gdpPdf: 32.8,
+    hleDiamond: 63.6,
+    critPtHard: 61.5,
+    terminalBenchScience: 54.8,
     timePerTask: 8.3,
     outputSpeed: 101,
     firstAnswerToken: 20.14,
+    endpointErrorRate: 5.1,
     costPerTask: 1.9,
   },
   low: {
     intelligence: 44,
+    briefcase: 1297,
+    automationBench: 76,
+    terminalBench: 32.8,
+    frontierCode: 26.9,
+    gdpPdf: 31.4,
+    hleDiamond: 54.2,
+    critPtHard: 62,
+    terminalBenchScience: 27.1,
     timePerTask: 3.7,
     outputSpeed: 97,
     firstAnswerToken: 13.93,
+    endpointErrorRate: 3.6,
     costPerTask: 0.75,
   },
 };
@@ -555,7 +599,7 @@ function createGemini4NeonModel(effort: Gemini4NeonEffort): AIModelBenchmark {
     modalities: ["text", "vision", "audio", "video"],
     quality: {
       intelligenceIndex: data.intelligence,
-      critPtV2HardSubset: null,
+      critPtV2HardSubset: data.critPtHard,
       aa3dElo: null,
       aaRobotics01: null,
       mmluPro: null,
@@ -566,17 +610,17 @@ function createGemini4NeonModel(effort: Gemini4NeonEffort): AIModelBenchmark {
       omniscienceAccuracy: null,
       omniscienceNonHallucination: null,
       math500: null,
-      briefcaseV11: null,
+      briefcaseV11: data.briefcase,
       gdpvalAa: null,
-      terminalBench40: null,
-      frontierCode20: null,
+      terminalBench40: data.terminalBench,
+      frontierCode20: data.frontierCode,
       analystAgentAa: null,
       itBenchAa: null,
-      automationBenchAa: null,
+      automationBenchAa: data.automationBench,
       harveyLabAa: null,
-      gdpPdfAllPass: null,
-      hleDiamond: null,
-      terminalBenchScience01: null,
+      gdpPdfAllPass: data.gdpPdf,
+      hleDiamond: data.hleDiamond,
+      terminalBenchScience01: data.terminalBenchScience,
     },
     performance: {
       outputSpeedTokensPerSec: { median: data.outputSpeed },
@@ -584,6 +628,7 @@ function createGemini4NeonModel(effort: Gemini4NeonEffort): AIModelBenchmark {
       timeToFirstAnswerTokenSeconds: data.firstAnswerToken,
       endToEnd500TokensSec: null,
       timePerTaskMinutes: data.timePerTask,
+      endpointErrorRatePercent: data.endpointErrorRate,
     },
     pricing: {
       blendedPricePer1M: 6,

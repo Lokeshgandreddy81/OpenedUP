@@ -21,10 +21,16 @@ const CATALOG_NAME_ALIASES: Record<string, string> = {
   "mistral large 4": "mistral large 4 preview",
 };
 
-const catalogIdsFor = (agent: string, modelNames: string[]) => {
+const catalogIdsFor = (agent: string, configuration: string, modelNames: string[]) => {
   if (agent === "Devin Fusion CLI") {
     return resolveCodingAgentToModelIds("devin-fusion-opus-luna");
   }
+
+  const normalizedConfiguration = normalizedModelName(configuration);
+  const exactMatches = BENCHMARK_MODELS.filter(
+    (model) => normalizedModelName(model.name) === normalizedConfiguration
+  ).map((model) => model.id);
+  if (exactMatches.length > 0) return exactMatches;
 
   const normalizedNames = new Set(
     modelNames.map((name) =>
@@ -65,7 +71,7 @@ export const CODING_AGENT_TOKEN_USAGE_MODELS: CodingAgentTokenUsageModel[] =
       modelLines: modelLinesFor(configuration, modelBase).slice(0, 3),
       providerDisplay: representative?.providerDisplay,
       totalTokens: row.totalTokens / 1_000_000,
-      catalogModelIds: catalogIdsFor(row.agent, modelNames),
+      catalogModelIds: catalogIdsFor(row.agent, configuration, modelNames),
     };
   });
 

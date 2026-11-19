@@ -354,7 +354,9 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
 
   // Filter states
   const [searchQuery, setSearchQuery] = useState(initialUrlState.query);
-  const [weightsFilter, setWeightsFilter] = useState<LeaderboardWeightsFilter>(initialUrlState.weights);
+  const [weightsFilter, setWeightsFilter] = useState<LeaderboardWeightsFilter>(
+    initialUrlState.weights
+  );
   const [sizeFilter, setSizeFilter] = useState<"all" | "frontier" | "large" | "medium" | "small">(
     initialUrlState.size
   );
@@ -1262,7 +1264,7 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
             },
             {
               q: "What are the top models on the LLM Leaderboard?",
-              a: "Leading scores include Claude Fable 5.2 (Max) (65), GPT-6.2 Astra (Max) (62), Claude Fable 5.2 (High and Xhigh) (62), Gemini 4 Carbon (High) (60), Claude Opus 5.5 (Max) (59), and GPT-6.2 Sol (Max) (57).",
+              a: "Leading scores include Claude Fable 5.2 (Max) (65), GPT-6.2 Astra (Max) (62), Claude Fable 5.2 (High and Xhigh) (62), Gemini 4 Neon (Xhigh) (61), Gemini 4 Carbon (High) (60), and Claude Opus 5.5 (Max) (59).",
             },
             {
               q: "Which AI model has the fastest output speed?",

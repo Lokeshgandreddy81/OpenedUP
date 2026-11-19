@@ -18,6 +18,17 @@ function rankModels(models: CapabilityIndexModel[]): CapabilityIndexModel[] {
   return [...models].sort((a, b) => b.value - a.value);
 }
 
+function gemini4NeonCapabilityModels(
+  values: readonly [number, number, number, number]
+): CapabilityIndexModel[] {
+  return (["xhigh", "high", "medium", "low"] as const).map((effort, index) => ({
+    name: `Gemini 4 Neon (${effort})`,
+    creator: "google",
+    color: "#34A853",
+    value: values[index]!,
+  }));
+}
+
 /**
  * Artificial Analysis Capability Indexes (extracted from artificialanalysis.ai /models)
  * Each index combines domain-specific evaluations; bars are sorted by weightedIndex descending.
@@ -31,6 +42,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
       "Incorporates 5 evaluations: AA-Briefcase v1.1, AA-Omniscience v1.1, HLE-Diamond, AutomationBench-AA, GDP.pdf",
     totalModels: 279,
     models: rankModels([
+      ...gemini4NeonCapabilityModels([65, 63, 60, 55]),
       {
         name: "Claude Fable 5.2 (max with fallback)",
         creator: "anthropic",
@@ -102,6 +114,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
       "Incorporates 4 evaluations: AutomationBench-AA, AA-Briefcase v1.1, AA-Omniscience v1.1, GDP.pdf",
     totalModels: 279,
     models: rankModels([
+      ...gemini4NeonCapabilityModels([64, 62, 59, 55]),
       {
         name: "Claude Fable 5.2 (max with fallback)",
         creator: "anthropic",
@@ -173,6 +186,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
       "Incorporates 5 evaluations: AA-Omniscience v1.1, AA-Briefcase v1.1, HLE-Diamond, GDP.pdf, AutomationBench-AA",
     totalModels: 279,
     models: rankModels([
+      ...gemini4NeonCapabilityModels([64, 63, 60, 55]),
       {
         name: "Claude Fable 5.2 (max with fallback)",
         creator: "anthropic",
@@ -244,6 +258,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
       "Incorporates 5 evaluations: AA-Omniscience v1.1, AA-Briefcase v1.1, MLCR-AA, AutomationBench-AA, HLE-Diamond",
     totalModels: 84,
     models: rankModels([
+      ...gemini4NeonCapabilityModels([60, 59, 56, 51]),
       {
         name: "Claude Mythos 5.2 (cyber-frontier)",
         creator: "anthropic",

@@ -342,35 +342,40 @@ export const CodingAgentsView: React.FC<CodingAgentsViewProps> = () => {
                     {[...ARTIFICIAL_ANALYSIS_CODING_AGENT_RESULTS]
                       .sort((a, b) => b.indexScore - a.indexScore)
                       .map((result) => (
-                      <tr key={result.id} className="hover:bg-neutral-50/70">
-                        <th
-                          scope="row"
-                          className="whitespace-nowrap px-4 py-3 font-medium text-neutral-900"
-                        >
-                          {result.model}{" "}
-                          <span className="font-normal capitalize text-neutral-500">
-                            ({result.effort})
-                          </span>
-                        </th>
-                        <td className="px-3 py-3 text-neutral-500">{result.agent}</td>
-                        <td className="px-3 py-3 text-right font-semibold">{result.indexScore}</td>
-                        <td className="px-3 py-3 text-right">{result.frontierCodeAa20}</td>
-                        <td className="px-3 py-3 text-right">{result.terminalBench41}</td>
-                        <td className="px-3 py-3 text-right">{result.sweAtlasQnaAa}</td>
-                        <td className="px-3 py-3 text-right">${result.costUsd.toFixed(2)}</td>
-                        <td className="px-3 py-3 text-right">{result.timeDisplay}</td>
-                        <td className="px-4 py-3 text-right">
-                          {result.tokensMillions < 1
-                            ? `${(result.tokensMillions * 1000).toFixed(0)}k`
-                            : `${result.tokensMillions.toFixed(2)}M`}
-                        </td>
-                      </tr>
+                        <tr key={result.id} className="hover:bg-neutral-50/70">
+                          <th
+                            scope="row"
+                            className="whitespace-nowrap px-4 py-3 font-medium text-neutral-900"
+                          >
+                            {result.model}{" "}
+                            <span className="font-normal capitalize text-neutral-500">
+                              ({result.effort})
+                            </span>
+                          </th>
+                          <td className="px-3 py-3 text-neutral-500">{result.agent}</td>
+                          <td className="px-3 py-3 text-right font-semibold">
+                            {result.indexScore}
+                          </td>
+                          <td className="px-3 py-3 text-right">{result.frontierCodeAa20}</td>
+                          <td className="px-3 py-3 text-right">{result.terminalBench41}</td>
+                          <td className="px-3 py-3 text-right">{result.sweAtlasQnaAa}</td>
+                          <td className="px-3 py-3 text-right">${result.costUsd.toFixed(2)}</td>
+                          <td className="px-3 py-3 text-right">{result.timeDisplay}</td>
+                          <td className="px-4 py-3 text-right">
+                            {result.tokensMillions < 1
+                              ? `${(result.tokensMillions * 1000).toFixed(0)}k`
+                              : `${result.tokensMillions.toFixed(2)}M`}
+                          </td>
+                        </tr>
                       ))}
                   </tbody>
                 </table>
               </div>
               <p className="border-t border-neutral-100 px-4 py-3 text-[11px] leading-relaxed text-neutral-500 sm:px-5">
-                This source snapshot combines FrontierCode-AA 2.0, Terminal-Bench 4.1, and SWE-Atlas-QnA-AA. These 25 rows cover the Claude Code and Codex comparison; the full 39-configuration source leaderboard follows below. Cost and runtime depend on the evaluated harness and should not be compared directly with Sara Analysis charts.
+                This source snapshot combines FrontierCode-AA 2.0, Terminal-Bench 4.1, and
+                SWE-Atlas-QnA-AA. These 25 rows cover the Claude Code and Codex comparison; the full
+                40-configuration source leaderboard follows below. Cost and runtime depend on the
+                evaluated harness and should not be compared directly with Sara Analysis charts.
               </p>
             </div>
 

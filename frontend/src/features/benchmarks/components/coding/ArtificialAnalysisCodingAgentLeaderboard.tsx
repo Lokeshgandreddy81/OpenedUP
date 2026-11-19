@@ -1,7 +1,8 @@
 import React from "react";
 import { ARTIFICIAL_ANALYSIS_CODING_AGENT_LEADERBOARD } from "../data/aaCodingAgentLeaderboard";
 
-const percent = (score: number) => `${(score * 100).toFixed(2)}%`;
+const percent = (score: number, precision: "whole-percent" | undefined) =>
+  `${(score * 100).toFixed(precision === "whole-percent" ? 0 : 2)}%`;
 const dollars = (cost: number) => (cost < 0.01 ? `$${cost.toFixed(3)}` : `$${cost.toFixed(2)}`);
 const minutes = (seconds: number) => `${(seconds / 60).toFixed(1)} min`;
 const tokens = (count: number) => `${(count / 1_000_000).toFixed(2)}M`;
@@ -17,8 +18,8 @@ export const ArtificialAnalysisCodingAgentLeaderboard: React.FC = () => {
             Sara Analysis Coding Agent Index v2.1 · Full source leaderboard
           </h3>
           <p className="mt-1 max-w-3xl text-xs leading-relaxed text-neutral-500">
-            All 39 available configurations, ranked by the published index. Source snapshot checked
-            November 18, 2026. Scores and task metrics below match the linked published source.
+            All 40 available configurations, ranked by the published index. Source snapshot checked
+            November 19, 2026. Scores and task metrics below match the linked published source.
           </p>
         </div>
         <a
@@ -40,7 +41,7 @@ export const ArtificialAnalysisCodingAgentLeaderboard: React.FC = () => {
       >
         <table className="w-full min-w-[1050px] text-left text-xs tabular-nums">
           <caption className="sr-only">
-            Sara Analysis Coding Agent Index v2.1, all 39 available source configurations.
+            Sara Analysis Coding Agent Index v2.1, all 40 available source configurations.
           </caption>
           <thead className="bg-neutral-50 text-[10px] uppercase tracking-wide text-neutral-500">
             <tr>
@@ -81,11 +82,17 @@ export const ArtificialAnalysisCodingAgentLeaderboard: React.FC = () => {
                   <span className="block">{row.label}</span>
                 </th>
                 <td className="px-3 py-3 text-right font-semibold text-neutral-900">
-                  {percent(row.index)}
+                  {percent(row.index, row.scorePrecision)}
                 </td>
-                <td className="px-3 py-3 text-right">{percent(row.frontierCode)}</td>
-                <td className="px-3 py-3 text-right">{percent(row.terminalBench)}</td>
-                <td className="px-3 py-3 text-right">{percent(row.sweAtlas)}</td>
+                <td className="px-3 py-3 text-right">
+                  {percent(row.frontierCode, row.scorePrecision)}
+                </td>
+                <td className="px-3 py-3 text-right">
+                  {percent(row.terminalBench, row.scorePrecision)}
+                </td>
+                <td className="px-3 py-3 text-right">
+                  {percent(row.sweAtlas, row.scorePrecision)}
+                </td>
                 <td className="px-3 py-3 text-right">{dollars(row.costUsd)}</td>
                 <td className="px-3 py-3 text-right">{minutes(row.wallTimeSeconds)}</td>
                 <td className="px-4 py-3 text-right">{tokens(row.totalTokens)}</td>
@@ -95,10 +102,10 @@ export const ArtificialAnalysisCodingAgentLeaderboard: React.FC = () => {
         </table>
       </div>
       <p className="border-t border-neutral-100 px-4 py-3 text-[11px] leading-relaxed text-neutral-500 sm:px-5">
-        The index is the equal-weight mean of the three benchmark scores. Percentages are displayed
-        to two decimal places from the source values; cost, wall time, and token usage are the source
-        per-task means. Figures can differ from the 25-row Claude Code vs Codex comparison because
-        this table covers the complete source leaderboard and includes other agents.
+        The index is the equal-weight mean of the three benchmark scores. Scores use the precision
+        published by Artificial Analysis; cost, wall time, and token usage are the source per-task
+        means. Figures can differ from the 25-row Claude Code vs Codex comparison because this table
+        covers the complete source leaderboard and includes other agents.
       </p>
     </section>
   );
