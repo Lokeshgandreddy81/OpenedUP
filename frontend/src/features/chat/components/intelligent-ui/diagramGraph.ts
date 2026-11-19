@@ -233,9 +233,18 @@ export function parseFlowchart(source: string): DiagramGraphResult {
       matchedEdge = true;
       const [, from, fromShape, , edgeLabel, to, toShape] = edgeMatch;
       if ((from && subgraphIds.has(from)) || (to && subgraphIds.has(to))) {
+        // Cluster-targeted edges (e.g. `Client --> Backend` where `Backend` is a subgraph)
+        // cannot be mapped safely to component flows without inventing synthetic edges:
+        // 1. Mermaid renders subgraphs as `g.cluster` containers wrapping child `g.node` elements,
+        //    not as leaf `g.node` components.
+        // 2. Without inventing synthetic `Backend -> innerNode` edges, `findDirectedPath` (Trace flow)
+        //    and `calculateWhatIfImpact` (What if?) would falsely report inner components as
+        //    unreachable/unaffected when tracing through or hiding `Backend`.
+        // 3. Binding clicks to a wrapping `g.cluster` overlaps child `g.node` hit targets.
         return {
           graph: null,
-          reason: "Edges targeting subgraph containers cannot be mapped safely to component flows.",
+          reason:
+            "Edges targeting subgraph containers cannot be mapped safely to component flows without inventing synthetic container-to-child edges.",
         };
       }
       addNode(from, fromShape);
