@@ -495,7 +495,114 @@ function createGpt62Model(family: Gpt62Family, effort: Gpt62Effort): AIModelBenc
   };
 }
 
+type Gemini4NeonEffort = "xhigh" | "high" | "medium" | "low";
+
+const GEMINI_4_NEON_EFFORT_DATA: Record<
+  Gemini4NeonEffort,
+  {
+    intelligence: number;
+    timePerTask: number;
+    outputSpeed: number;
+    firstAnswerToken: number;
+    costPerTask: number;
+  }
+> = {
+  xhigh: {
+    intelligence: 61,
+    timePerTask: 21.5,
+    outputSpeed: 110,
+    firstAnswerToken: 56.51,
+    costPerTask: 6.44,
+  },
+  high: {
+    intelligence: 60,
+    timePerTask: 14.8,
+    outputSpeed: 101,
+    firstAnswerToken: 40.64,
+    costPerTask: 3.74,
+  },
+  medium: {
+    intelligence: 55,
+    timePerTask: 8.3,
+    outputSpeed: 101,
+    firstAnswerToken: 20.14,
+    costPerTask: 1.9,
+  },
+  low: {
+    intelligence: 44,
+    timePerTask: 3.7,
+    outputSpeed: 97,
+    firstAnswerToken: 13.93,
+    costPerTask: 0.75,
+  },
+};
+
+function createGemini4NeonModel(effort: Gemini4NeonEffort): AIModelBenchmark {
+  const data = GEMINI_4_NEON_EFFORT_DATA[effort];
+  const name = `Gemini 4 Neon (${effort})`;
+
+  return {
+    id: `gemini-4-neon-${effort}`,
+    name,
+    creator: "google",
+    creatorDisplayName: "Google",
+    releaseDate: "2026-11-18",
+    weightsType: "proprietary",
+    contextWindowTokens: 1000000,
+    maxOutputTokens: null,
+    isReasoningModel: true,
+    reasoningType: "extended-thinking",
+    modalities: ["text", "vision", "audio", "video"],
+    quality: {
+      intelligenceIndex: data.intelligence,
+      critPtV2HardSubset: null,
+      aa3dElo: null,
+      aaRobotics01: null,
+      mmluPro: null,
+      gpqaDiamond: null,
+      sweBenchVerified: null,
+      humanitiesLastExam: null,
+      chatbotArenaElo: null,
+      omniscienceAccuracy: null,
+      omniscienceNonHallucination: null,
+      math500: null,
+      briefcaseV11: null,
+      gdpvalAa: null,
+      terminalBench40: null,
+      frontierCode20: null,
+      analystAgentAa: null,
+      itBenchAa: null,
+      automationBenchAa: null,
+      harveyLabAa: null,
+      gdpPdfAllPass: null,
+      hleDiamond: null,
+      terminalBenchScience01: null,
+    },
+    performance: {
+      outputSpeedTokensPerSec: { median: data.outputSpeed },
+      ttftSeconds: null,
+      timeToFirstAnswerTokenSeconds: data.firstAnswerToken,
+      endToEnd500TokensSec: null,
+      timePerTaskMinutes: data.timePerTask,
+    },
+    pricing: {
+      blendedPricePer1M: 6,
+      sourceBlendedPricePer1M: 2.21,
+      sourceBlendedPriceBasis: "7:2:1 cache-hit:input:output mix",
+      inputPricePer1M: 3,
+      outputPricePer1M: 15,
+      cacheHitPricePer1M: 0.15,
+      costPerTaskUsd: data.costPerTask,
+    },
+    summary: `${name} scores ${data.intelligence} on the Artificial Analysis Intelligence Index v5.0.1.`,
+    tags: ["reasoning", "frontier", "coding", "agentic", "multimodal"],
+    officialUrl:
+      "https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-neon/",
+  };
+}
+
 const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
+  ...(["xhigh", "high", "medium", "low"] as const).map(createGemini4NeonModel),
   {
     id: "claude-fable-5-2-max-with-fallback",
     name: "Claude Fable 5.2 (max with fallback)",
