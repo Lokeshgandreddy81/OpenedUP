@@ -307,3 +307,35 @@ test("[audit #11] renderer semantic helpers prevent Y-axis clipping, invented OS
   assert.ok(sortedBinary.effectiveSteps.length >= 2);
   assert.equal(sortedBinary.effectiveSteps.at(-1)?.action, "found");
 });
+
+test("[audit #14] extractArtifactDraftFromAssistantMessage normalizes 4-backtick, info-string, and compact Mermaid fences before saving", async () => {
+  const mod = (await import("../artifacts/utils/artifactFormats")) as Record<string, unknown>;
+  assert.equal(
+    typeof mod.extractArtifactDraftFromAssistantMessage,
+    "function",
+    "extractArtifactDraftFromAssistantMessage must be exported from artifactFormats"
+  );
+  const extract = mod.extractArtifactDraftFromAssistantMessage as (
+    rawContent: string,
+    previousUserMessage?: string
+  ) => { category: "Code" | "Documents"; language: string; content: string; title: string };
+
+  const fourTickMermaid = '````mermaid title="Auth"\nflowchart TD\n  A[Client] --> B[API]\n````';
+  const res1 = extract(fourTickMermaid, "Draw auth flow");
+  assert.equal(res1.category, "Code");
+  assert.equal(res1.language, "mermaid");
+  assert.equal(res1.content, "flowchart TD\n  A[Client] --> B[API]");
+
+  const compactMermaid = '```mermaid flowchart LR; A[Start] --> B[End]```';
+  const res2 = extract(compactMermaid, "Draw start to end");
+  assert.equal(res2.category, "Code");
+  assert.equal(res2.language, "mermaid");
+  assert.match(res2.content, /flowchart LR\nA\[Start\] --> B\[End\]/);
+
+  // Prose + diagram stays a Documents/markdown artifact with normalized fences
+  const mixed = `Here is the flow:\n\n${compactMermaid}`;
+  const res3 = extract(mixed, "Explain and draw");
+  assert.equal(res3.category, "Documents");
+  assert.equal(res3.language, "markdown");
+  assert.match(res3.content, /```mermaid\nflowchart LR\n/);
+});

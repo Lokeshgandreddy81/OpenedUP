@@ -1,4 +1,8 @@
-import { classifyVisualFence } from "@charan-interiors/contracts";
+import {
+  classifyVisualFence,
+  extractFencedBlocks,
+  normalizeVisualFences,
+} from "@charan-interiors/contracts";
 
 type ArtifactCategory = "Code" | "Documents";
 
@@ -117,4 +121,33 @@ export function formatArtifactSize(byteCount: number): string {
   if (byteCount < 1024) return `${byteCount} B`;
   if (byteCount < 1024 * 1024) return `${(byteCount / 1024).toFixed(1)} KB`;
   return `${(byteCount / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export function extractArtifactDraftFromAssistantMessage(
+  rawContent: string,
+  previousUserMessage?: string
+): {
+  category: ArtifactCategory;
+  language: string;
+  content: string;
+  title: string;
+} {
+  const normalized = normalizeVisualFences(rawContent);
+  const blocks = extractFencedBlocks(normalized).filter((block) => block.isClosed);
+  const singleBlock = blocks.length === 1 ? blocks[0] : undefined;
+  const singleBlockLang = singleBlock?.language.trim().split(/\s+/, 1)[0]?.toLowerCase() || "";
+  const outsideText = singleBlock
+    ? (normalized.slice(0, singleBlock.startIndex) + normalized.slice(singleBlock.endIndex)).trim()
+    : "";
+  const isSingleCodeArtifact =
+    Boolean(singleBlock) && outsideText.length === 0 && !singleBlockLang.startsWith("sara-ui");
+
+  const category: ArtifactCategory = isSingleCodeArtifact ? "Code" : "Documents";
+  const language = isSingleCodeArtifact ? singleBlockLang || "text" : "markdown";
+  const content = isSingleCodeArtifact ? (singleBlock?.body || "").trim() : normalized;
+  const heading = normalized.match(/^#{1,2}\s+(.+)$/m)?.[1]?.trim();
+  const promptTitle = previousUserMessage?.replace(/\s+/g, " ").trim();
+  const title = (heading || promptTitle || `${category} from chat`).slice(0, 100);
+
+  return { category, language, content, title };
 }
