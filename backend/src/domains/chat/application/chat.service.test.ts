@@ -113,3 +113,22 @@ test("executeSkills enforces instruction hierarchy and untrusted context isolati
   // 3. Executive directness formatting
   assert.match(result.instructions, /Lead with the answer/);
 });
+
+test("[audit #4] stripChatProgressMetadata removes <sara_plan> and <sara_task> tags for non-streaming chat", async () => {
+  const { stripChatProgressMetadata } = await import("./chatProgress.js");
+  const raw = [
+    '<sara_plan>{"tasks":[{"id":"intro","title":"Explain flow"},{"id":"diagram","title":"Draw diagram"}]}</sara_plan>',
+    '<sara_task>{"id":"intro","status":"in_progress"}</sara_task>',
+    "Here is the flow.",
+    '<sara_task>{"id":"intro","status":"completed"}</sara_task>',
+    "```mermaid",
+    "flowchart LR",
+    "  A[Start] --> B[End]",
+    "```",
+  ].join("\n");
+
+  const stripped = stripChatProgressMetadata(raw);
+  assert.doesNotMatch(stripped, /<sara_plan>|<sara_task>/);
+  assert.match(stripped, /Here is the flow\./);
+  assert.match(stripped, /flowchart LR/);
+});

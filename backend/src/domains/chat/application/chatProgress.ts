@@ -297,3 +297,11 @@ export function createChatProgressDeltaHandler(
     content: () => answer,
   };
 }
+
+/** Strips <sara_plan>, <sara_task>, <sara_clarify>, and legacy progress tags for non-streaming responses. */
+export function stripChatProgressMetadata(rawText: string): string {
+  const handler = createChatProgressDeltaHandler(() => undefined);
+  if (rawText) handler.push(rawText);
+  handler.finish();
+  return handler.content();
+}

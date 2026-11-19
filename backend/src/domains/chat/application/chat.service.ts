@@ -23,7 +23,10 @@ import { initSandbox } from "../../skills/application/sandboxManager.js";
 import { SANDBOX_TOOLS, executeSandboxTool } from "../../skills/application/sandboxTools.js";
 import { SKILL_TOOL_DEFINITION } from "../../skills/application/skillToolHandler.js";
 import type { SkillRecord } from "../../skills/repositories/skillRepository.js";
-import { createChatProgressDeltaHandler } from "./chatProgress.js";
+import {
+  createChatProgressDeltaHandler,
+  stripChatProgressMetadata,
+} from "./chatProgress.js";
 import {
   finalizePresentationResponse,
   PRESENTATION_REPAIR_SYSTEM,
@@ -56,7 +59,10 @@ Create 2–6 specific tasks for this exact request. Titles describe answer work,
 async function finalizeChatPresentation(
   draft: string,
   params: LlmGenerateParams,
-  finishReason?: string
+  options?: {
+    finishReason?: string | undefined;
+    onProgress?: ((event: ChatProgressEvent) => void) | undefined;
+  }
 ): Promise<string> {
   const request = [...params.messages].reverse().find((message) => message.role === "user")?.content ?? "";
   return finalizePresentationResponse(
@@ -66,8 +72,11 @@ async function finalizeChatPresentation(
       const issueSummary = context?.issues.length
         ? `\n\nValidation diagnostics to fix (attempt ${context.attempt}):\n- ${context.issues.join("\n- ")}`
         : "";
+      // Use repair's own timeout signal instead of inheriting an almost-expired generation timeout.
+      const { signal: _parentSignal, ...repairParams } = params;
       const repaired = await generateMultiProviderChat({
-        ...params,
+        ...repairParams,
+        ...(context?.signal ? { signal: context.signal } : {}),
         messages: [
           {
             role: "user",
@@ -78,7 +87,15 @@ async function finalizeChatPresentation(
       });
       return repaired.text;
     },
-    finishReason ? { finishReason } : undefined
+    {
+      ...(options?.finishReason ? { finishReason: options.finishReason } : {}),
+      ...(options?.onProgress
+        ? {
+            onStatus: (summary: string) =>
+              options.onProgress?.({ type: "status", summary, kind: "step" }),
+          }
+        : {}),
+    }
   );
 }
 
@@ -221,19 +238,23 @@ export async function processChat(
           options?.orgId
         ),
     });
-    const content = await finalizeChatPresentation(loopResult.finalText, {
-      messages,
-      modelId: model,
-      customModel,
-      customProvider,
-      systemInstruction,
-      effort,
-      images,
-      imagePages,
-      injectedApiKey: options?.injectedApiKey,
-      injectedBaseUrl: options?.injectedBaseUrl,
-      signal: options?.signal,
-    });
+    const content = await finalizeChatPresentation(
+      stripChatProgressMetadata(loopResult.finalText),
+      {
+        messages,
+        modelId: model,
+        customModel,
+        customProvider,
+        systemInstruction,
+        effort,
+        images,
+        imagePages,
+        injectedApiKey: options?.injectedApiKey,
+        injectedBaseUrl: options?.injectedBaseUrl,
+        signal: options?.signal,
+      },
+      { onProgress: options?.onProgress }
+    );
     const elapsedMs = Date.now() - startTime;
     const thinkingSeconds = Math.max(1, Math.round(elapsedMs / 1000));
     const modelUsed = customModel?.trim() || meta.upstreamModelId;
@@ -269,7 +290,7 @@ export async function processChat(
     signal: options?.signal,
   });
   const content = await finalizeChatPresentation(
-    text,
+    stripChatProgressMetadata(text),
     {
       messages,
       modelId: model,
@@ -283,7 +304,7 @@ export async function processChat(
       injectedBaseUrl: options?.injectedBaseUrl,
       signal: options?.signal,
     },
-    finishReason
+    { finishReason, onProgress: options?.onProgress }
   );
 
   const elapsedMs = Date.now() - startTime;
@@ -389,19 +410,23 @@ export async function processChatStream(
     const progressHandler = createChatProgressDeltaHandler(onDelta, options?.onProgress);
     if (loopResult.finalText) progressHandler.push(loopResult.finalText);
     progressHandler.finish();
-    const content = await finalizeChatPresentation(progressHandler.content(), {
-      messages,
-      modelId: model,
-      customModel,
-      customProvider,
-      systemInstruction,
-      effort,
-      images,
-      imagePages,
-      injectedApiKey: options.injectedApiKey,
-      injectedBaseUrl: options.injectedBaseUrl,
-      signal: options.signal,
-    });
+    const content = await finalizeChatPresentation(
+      progressHandler.content(),
+      {
+        messages,
+        modelId: model,
+        customModel,
+        customProvider,
+        systemInstruction,
+        effort,
+        images,
+        imagePages,
+        injectedApiKey: options.injectedApiKey,
+        injectedBaseUrl: options.injectedBaseUrl,
+        signal: options.signal,
+      },
+      { onProgress: options?.onProgress }
+    );
     const thinkingSeconds = Math.max(1, Math.round((Date.now() - startTime) / 1000));
     const modelUsed = customModel?.trim() || meta.upstreamModelId;
     return {
@@ -455,7 +480,7 @@ export async function processChatStream(
       injectedBaseUrl: options?.injectedBaseUrl,
       signal: options?.signal,
     },
-    generated.finishReason
+    { finishReason: generated.finishReason, onProgress: options?.onProgress }
   );
   const thinkingSeconds = Math.max(1, Math.round((Date.now() - startTime) / 1000));
   return {

@@ -173,3 +173,25 @@ test("[audit #3] triggers zero repair calls for valid normalized alias payloads"
     assert.ok(out.length > 0);
   }
 });
+
+test("[audit #4] slow repair times out on its own budget, emits status, and preserves original prose", async () => {
+  const statuses: string[] = [];
+  const draft = "Here is the explanation of TCP handshakes.\n\n```mermaid\nflowchart TD\n  A -->\n```";
+  const result = await finalizePresentationResponse(
+    "Draw a flowchart of TCP handshakes.",
+    draft,
+    async () => {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      return "```mermaid\nflowchart TD\n  A[SYN] --> B[SYN-ACK]\n```";
+    },
+    {
+      maxRepairAttempts: 1,
+      repairTimeoutMs: 25,
+      onStatus: (status) => statuses.push(status),
+    }
+  );
+
+  assert.ok(statuses.length >= 1, "Expected repair status event to be emitted");
+  assert.match(result, /Here is the explanation of TCP handshakes\./);
+  assert.match(result, /Visual could not be rendered/i);
+});
