@@ -438,3 +438,23 @@ test("[audit #6] classifyVisualRequest achieves high precision and recall across
   assert.equal(falsePositives.length, 0, `False positives (${falsePositives.length}):\n${falsePositives.join("\n")}`);
   assert.equal(falseNegatives.length, 0, `False negatives (${falseNegatives.length}):\n${falseNegatives.join("\n")}`);
 });
+
+test("[audit #11] ChartVisualPayloadSchema rejects all-zero pie and doughnut charts", () => {
+  const zeroPie = ChartVisualPayloadSchema.safeParse({
+    type: "chart",
+    chartType: "pie",
+    title: "Empty Share",
+    xAxisLabels: ["A", "B"],
+    series: [{ label: "Share", values: [0, 0] }],
+  });
+  assert.equal(zeroPie.success, false, "All-zero pie chart must be rejected at contract level");
+
+  const zeroDoughnut = ChartVisualPayloadSchema.safeParse({
+    type: "chart",
+    chartType: "doughnut",
+    title: "Empty Doughnut",
+    xAxisLabels: ["A", "B"],
+    series: [{ label: "Share", values: [0, 0] }],
+  });
+  assert.equal(zeroDoughnut.success, false, "All-zero doughnut chart must be rejected at contract level");
+});

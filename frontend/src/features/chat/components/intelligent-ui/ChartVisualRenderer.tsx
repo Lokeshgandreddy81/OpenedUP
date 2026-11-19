@@ -67,6 +67,11 @@ function makeAxisScale(values: number[], includeZero = true) {
 const formatAxisValue = (value: number) =>
   new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value);
 
+export function computePlotLeftMargin(ticks: number[]): number {
+  const maxLen = ticks.reduce((longest, tick) => Math.max(longest, formatAxisValue(tick).length), 0);
+  return Math.max(PLOT.left, Math.min(144, Math.ceil(maxLen * 7.2 + 22)));
+}
+
 // Catmull-Rom to Cubic Bezier smooth spline converter
 function createSmoothPath(points: Array<{ x: number; y: number }>): string {
   if (points.length === 0) return "";
@@ -483,13 +488,6 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
   const count = Math.max(0, ...series.map((entry) => entry.values.length));
   const labels = data.xAxisLabels ?? [];
   const xLabelInterval = Math.max(1, Math.ceil(labels.length / 10));
-  const labelCharacterLimit = Math.max(
-    8,
-    Math.min(
-      20,
-      Math.floor((WIDTH - PLOT.left - PLOT.right) / Math.min(labels.length || 1, 10) / 7)
-    )
-  );
   const chartTitle = data.title?.trim() || `${data.chartType} chart`;
   const values = series.flatMap((entry) => entry.values);
   const chartDescription = series
@@ -502,15 +500,23 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
 
   const isLineOrArea = data.chartType === "line" || data.chartType === "area";
   const yScale = makeAxisScale(values, !isLineOrArea);
+  const plotLeft = computePlotLeftMargin(yScale.ticks);
+  const labelCharacterLimit = Math.max(
+    8,
+    Math.min(
+      20,
+      Math.floor((WIDTH - plotLeft - PLOT.right) / Math.min(labels.length || 1, 10) / 7)
+    )
+  );
   const { min: minValue, max: maxValue } = yScale;
   const range = maxValue - minValue || 1;
-  const plotWidth = WIDTH - PLOT.left - PLOT.right;
+  const plotWidth = WIDTH - plotLeft - PLOT.right;
   const plotHeight = HEIGHT - PLOT.top - PLOT.bottom;
 
   const xForIndex = (index: number) =>
     data.chartType === "bar"
-      ? PLOT.left + ((index + 0.5) / Math.max(count, 1)) * plotWidth
-      : PLOT.left + (count <= 1 ? plotWidth / 2 : (index / (count - 1)) * plotWidth);
+      ? plotLeft + ((index + 0.5) / Math.max(count, 1)) * plotWidth
+      : plotLeft + (count <= 1 ? plotWidth / 2 : (index / (count - 1)) * plotWidth);
   const yForValue = (value: number) => PLOT.top + ((maxValue - value) / range) * plotHeight;
   const baseline = yForValue(Math.max(minValue, Math.min(maxValue, 0)));
   const barGroupWidth = plotWidth / Math.max(count, 1);
@@ -529,7 +535,7 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
   );
   const xScale = makeAxisScale(scatterXValues, false);
   const xForScatterValue = (value: number) =>
-    PLOT.left + ((value - xScale.min) / (xScale.max - xScale.min || 1)) * plotWidth;
+    plotLeft + ((value - xScale.min) / (xScale.max - xScale.min || 1)) * plotWidth;
 
   return (
     <div className="relative">
@@ -568,7 +574,7 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
           return (
             <g key={`y-${value}`}>
               <line
-                x1={PLOT.left}
+                x1={plotLeft}
                 x2={WIDTH - PLOT.right}
                 y1={y}
                 y2={y}
@@ -577,7 +583,7 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
                 strokeDasharray={value === 0 ? undefined : "4 5"}
               />
               <text
-                x={PLOT.left - 10}
+                x={plotLeft - 10}
                 y={y + 4}
                 textAnchor="end"
                 className="fill-neutral-500 text-[11px]"

@@ -385,6 +385,19 @@ export const ChartVisualPayloadSchema = z
         message: "Pie and doughnut charts cannot have negative values.",
       });
     }
+    if (chart.chartType === "pie" || chart.chartType === "doughnut") {
+      const total = chart.series.reduce(
+        (sum, series) => sum + series.values.reduce((acc, v) => acc + (v > 0 ? v : 0), 0),
+        0
+      );
+      if (total <= 0) {
+        context.addIssue({
+          code: "custom",
+          path: ["series"],
+          message: "Pie and doughnut charts must have at least one positive value.",
+        });
+      }
+    }
   });
 
 const PresentationTextBlockSchema = z.object({

@@ -111,29 +111,77 @@ function autoComputeBinarySearchSteps(
   };
 }
 
+function isSortedNumericArray(values: (number | string)[]): values is number[] {
+  if (values.length === 0) return false;
+  let prev = -Infinity;
+  for (const v of values) {
+    if (typeof v !== "number" || !Number.isFinite(v)) return false;
+    if (v < prev) return false;
+    prev = v;
+  }
+  return true;
+}
+
+export function resolveArraySteps(data: {
+  algorithm?: string;
+  array?: (number | string)[];
+  target?: number | string;
+  steps?: ArraySearchStep[];
+  result?: ArrayResultType;
+}): {
+  effectiveSteps: ArraySearchStep[];
+  effectiveResult: ArrayResultType | undefined;
+} {
+  const array = data.array ?? [];
+  if (data.steps && data.steps.length > 0) {
+    return {
+      effectiveSteps: data.steps,
+      effectiveResult: data.result,
+    };
+  }
+  const isBinarySearch = !data.algorithm || /binary\s*search/i.test(data.algorithm);
+  const hasNumericTarget = typeof data.target === "number" && Number.isFinite(data.target);
+  if (isBinarySearch && hasNumericTarget && isSortedNumericArray(array)) {
+    const { computedSteps, computedResult } = autoComputeBinarySearchSteps(array, data.target);
+    return {
+      effectiveSteps: computedSteps,
+      effectiveResult: data.result || computedResult,
+    };
+  }
+  return {
+    effectiveSteps: [
+      {
+        step: 1,
+        low: 0,
+        high: Math.max(0, array.length - 1),
+        action: "examine",
+        explanation: `Showing ${array.length} array ${array.length === 1 ? "element" : "elements"}.`,
+      },
+    ],
+    effectiveResult: data.result,
+  };
+}
+
 export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = ({ data }) => {
   const {
-    title = "Binary Search Visual Walkthrough",
+    title = "Array Visualization",
     target,
     array = [],
     steps: providedSteps = [],
     result: providedResult,
   } = data;
 
-  // Auto-generate steps if missing or empty
-  const { effectiveSteps, effectiveResult } = useMemo(() => {
-    if (providedSteps && providedSteps.length > 0) {
-      return {
-        effectiveSteps: providedSteps,
-        effectiveResult: providedResult,
-      };
-    }
-    const { computedSteps, computedResult } = autoComputeBinarySearchSteps(array, target);
-    return {
-      effectiveSteps: computedSteps,
-      effectiveResult: providedResult || computedResult,
-    };
-  }, [providedSteps, providedResult, array, target]);
+  const { effectiveSteps, effectiveResult } = useMemo(
+    () =>
+      resolveArraySteps({
+        algorithm: data.algorithm,
+        array,
+        target,
+        steps: providedSteps,
+        result: providedResult,
+      }),
+    [data.algorithm, providedSteps, providedResult, array, target]
+  );
 
   const [currentStepIndex, setCurrentStepIndex] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);

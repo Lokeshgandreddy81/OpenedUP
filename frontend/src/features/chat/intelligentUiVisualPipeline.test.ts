@@ -256,3 +256,54 @@ test("[audit #10] shared classifyVisualFence and artifactFormats achieve chat/ar
   assert.equal(isRenderableMarkup("Code", "json", jsonChart), true);
   assert.equal(isRenderableMarkup("Code", "json", '{"hello":"world"}'), false);
 });
+
+test("[audit #11] renderer semantic helpers prevent Y-axis clipping, invented OS transitions, and bogus binary search steps", async () => {
+  const chartMod = (await import("./components/intelligent-ui/ChartVisualRenderer")) as Record<string, unknown>;
+  assert.equal(typeof chartMod.computePlotLeftMargin, "function", "computePlotLeftMargin must be exported");
+  const computePlotLeftMargin = chartMod.computePlotLeftMargin as (ticks: number[]) => number;
+  assert.ok(
+    computePlotLeftMargin([0, 500_000_000, 1_000_000_000]) > 76,
+    "Large Y-axis tick values must expand left margin beyond 76px so labels do not clip"
+  );
+
+  const lifecycleMod = (await import("./components/intelligent-ui/ProcessLifecycleRenderer")) as Record<string, unknown>;
+  assert.equal(typeof lifecycleMod.resolveLifecycleEdges, "function", "resolveLifecycleEdges must be exported");
+  const resolveLifecycleEdges = lifecycleMod.resolveLifecycleEdges as (
+    states: Array<{ id: string; transitionsTo?: Array<{ targetStateId: string; eventLabel: string }> }>
+  ) => Array<{ from: string; to: string; event: string }>;
+  const emptyEdges = resolveLifecycleEdges([
+    { id: "draft", transitionsTo: [] },
+    { id: "published", transitionsTo: [] },
+  ]);
+  assert.equal(emptyEdges.length, 0, "Must never fabricate hardcoded OS transitions when transitionsTo is empty");
+
+  const arrayMod = (await import("./components/intelligent-ui/ArrayVisualizerRenderer")) as Record<string, unknown>;
+  assert.equal(typeof arrayMod.resolveArraySteps, "function", "resolveArraySteps must be exported");
+  const resolveArraySteps = arrayMod.resolveArraySteps as (data: {
+    algorithm?: string;
+    array: (number | string)[];
+    target?: number | string;
+    steps?: unknown[];
+  }) => { effectiveSteps: Array<{ action: string; explanation: string }>; effectiveResult?: unknown };
+
+  // Unsorted array must NOT fabricate binary search steps
+  const unsorted = resolveArraySteps({ algorithm: "Binary Search", array: [10, 2, 8, 1], target: 8, steps: [] });
+  assert.equal(unsorted.effectiveSteps.length, 1);
+  assert.equal(unsorted.effectiveSteps[0]?.action, "examine");
+  assert.equal(unsorted.effectiveResult, undefined);
+
+  // String array must NOT fabricate NaN binary search steps
+  const strings = resolveArraySteps({ algorithm: "Binary Search", array: ["apple", "banana", "cherry"], target: "banana", steps: [] });
+  assert.equal(strings.effectiveSteps.length, 1);
+  assert.doesNotMatch(strings.effectiveSteps[0]?.explanation ?? "", /NaN/);
+
+  // Non-binary-search algorithm (e.g. Quick Sort) must NOT run binary search
+  const nonBinary = resolveArraySteps({ algorithm: "Quick Sort", array: [1, 2, 3, 4], target: 3, steps: [] });
+  assert.equal(nonBinary.effectiveSteps.length, 1);
+  assert.equal(nonBinary.effectiveSteps[0]?.action, "examine");
+
+  // Sorted numeric array with Binary Search SHOULD compute real binary search steps
+  const sortedBinary = resolveArraySteps({ algorithm: "Binary Search", array: [1, 3, 5, 7, 9], target: 7, steps: [] });
+  assert.ok(sortedBinary.effectiveSteps.length >= 2);
+  assert.equal(sortedBinary.effectiveSteps.at(-1)?.action, "found");
+});

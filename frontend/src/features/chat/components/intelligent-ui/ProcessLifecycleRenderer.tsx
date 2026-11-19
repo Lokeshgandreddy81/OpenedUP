@@ -29,6 +29,24 @@ function normalizeStateId(value: unknown): string | undefined {
   return normalized || undefined;
 }
 
+export function resolveLifecycleEdges(
+  states: ReadonlyArray<{
+    id: string;
+    transitionsTo?: ReadonlyArray<{ targetStateId: string; eventLabel: string }>;
+  }>
+): Array<{ from: string; to: string; event: string }> {
+  const stateIds = new Set(states.map((state) => state.id.toLowerCase()));
+  return states.flatMap((state) => {
+    if (!Array.isArray(state.transitionsTo)) return [];
+    return state.transitionsTo.flatMap((transition) => {
+      if (!transition || typeof transition !== "object") return [];
+      const targetStateId = normalizeStateId(transition.targetStateId);
+      if (!targetStateId || !stateIds.has(targetStateId)) return [];
+      return [{ from: state.id, to: targetStateId, event: transition.eventLabel }];
+    });
+  });
+}
+
 export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> = ({ data }) => {
   const markerId = `lifecycle-arrow-${useId().replace(/:/g, "")}`;
   const {
@@ -52,27 +70,9 @@ export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> =
   const activeState = states.find((s) => s.id === selectedStateId) || states[0];
   const stateIds = new Set(states.map((state) => state.id));
 
-  const transitionEdges = states.flatMap((state) => {
-    if (!Array.isArray(state.transitionsTo)) return [];
-    return state.transitionsTo.flatMap((transition) => {
-      if (!transition || typeof transition !== "object") return [];
-      const targetStateId = normalizeStateId(transition.targetStateId);
-      if (!targetStateId || !stateIds.has(targetStateId)) return [];
-      return [{ from: state.id, to: targetStateId, event: transition.eventLabel }];
-    });
-  });
-  const hasDefinedTransitions = transitionEdges.length > 0;
-  const edges = hasDefinedTransitions
-    ? transitionEdges
-    : [
-        { from: "new", to: "ready", event: "Admitted" },
-        { from: "ready", to: "running", event: "Dispatched" },
-        { from: "running", to: "waiting", event: "I/O wait" },
-        { from: "waiting", to: "ready", event: "I/O complete" },
-        { from: "running", to: "ready", event: "Preempted" },
-        { from: "running", to: "terminated", event: "Exit" },
-      ];
-  const transitionsByState = new Map<string, typeof transitionEdges>();
+  // Render strictly the declared transitions; never invent hardcoded OS transitions.
+  const edges = resolveLifecycleEdges(states);
+  const transitionsByState = new Map<string, typeof edges>();
   edges.forEach((edge) => {
     const transitions = transitionsByState.get(edge.from) ?? [];
     transitions.push(edge);
