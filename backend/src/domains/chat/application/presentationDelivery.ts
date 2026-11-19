@@ -65,7 +65,7 @@ function recoverTrailingProseFromUnclosedFence(body: string): string {
     const trimmed = part.trim();
     if (!trimmed) return false;
     // Skip chunks that still look like JSON or Mermaid syntax
-    if (/^[\[{}"']/.test(trimmed)) return false;
+    if (/^[[{}"']/.test(trimmed)) return false;
     if (/(?:-->|==>|-\.->|->>|-->>)/.test(trimmed)) return false;
     if (/^(?:flowchart|graph|sequenceDiagram|classDiagram|stateDiagram|erDiagram|subgraph|end|style|classDef|class|%%)\b/i.test(trimmed)) {
       return false;
