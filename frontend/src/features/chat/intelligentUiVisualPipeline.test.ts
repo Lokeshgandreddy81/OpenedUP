@@ -210,3 +210,49 @@ test("[audit #8] validateRenderedMermaidSvg rejects Mermaid error SVGs, low labe
   assert.equal(isCollapsed({ width: 400, height: 0 }), true);
   assert.equal(isCollapsed({ width: 400, height: 220 }), false);
 });
+
+test("[audit #10] shared classifyVisualFence and artifactFormats achieve chat/artifact parity", async () => {
+  const contracts = (await import("@charan-interiors/contracts")) as Record<string, unknown>;
+  assert.equal(
+    typeof contracts.classifyVisualFence,
+    "function",
+    "classifyVisualFence must be exported from @charan-interiors/contracts"
+  );
+  const classify = contracts.classifyVisualFence as (
+    rawLanguage: string,
+    code: string,
+    isClosed?: boolean
+  ) => { kind: string; fenceType?: string; payload?: unknown; isTruncated?: boolean };
+
+  // Trailing comma JSON inside chart / pie / plain json fences
+  const trailingCommaPie = '{"chartType":"pie","title":"Share","data":[{"name":"A","value":70,},{"name":"B","value":30,},]}';
+  const pieRes = classify("pie", trailingCommaPie, true);
+  assert.equal(pieRes.kind, "intelligent-ui");
+  assert.equal(pieRes.fenceType, "pie");
+  assert.ok(pieRes.payload !== null, "Trailing-comma JSON must parse cleanly");
+
+  const jsonChart = '{"type":"chart","chartType":"bar","xAxisLabels":["Q1"],"series":[{"label":"Rev","values":[10]}],}';
+  const jsonRes = classify("json", jsonChart, true);
+  assert.equal(jsonRes.kind, "intelligent-ui");
+  assert.ok(jsonRes.payload !== null);
+
+  // Plain non-visual JSON stays code
+  const plainJsonRes = classify("json", '{"user":"alice","active":true}', true);
+  assert.equal(plainJsonRes.kind, "code");
+
+  // Unclosed visual fence flags truncation
+  const truncatedRes = classify("chart", '{"type":"chart","chartType":"bar"', false);
+  assert.equal(truncatedRes.kind, "intelligent-ui");
+  assert.equal(truncatedRes.isTruncated, true);
+
+  // Mermaid gantt vs JSON gantt
+  assert.equal(classify("gantt", "gantt\n  title Plan\n  section A\n  Task :a1, 2026-01-01, 5d", true).kind, "mermaid");
+  assert.equal(classify("gantt", '{"title":"FCFS","processes":[{"id":"P1","burst":4}]}', true).kind, "intelligent-ui");
+
+  // Artifact format parity
+  assert.equal(isRenderableMarkup("Code", "chart", jsonChart), true);
+  assert.equal(isRenderableMarkup("Code", "pie", trailingCommaPie), true);
+  assert.equal(isRenderableMarkup("Code", "gantt", '{"processes":[{"id":"P1","burst":4}]}'), true);
+  assert.equal(isRenderableMarkup("Code", "json", jsonChart), true);
+  assert.equal(isRenderableMarkup("Code", "json", '{"hello":"world"}'), false);
+});

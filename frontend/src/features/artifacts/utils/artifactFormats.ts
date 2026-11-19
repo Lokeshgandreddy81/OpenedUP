@@ -1,3 +1,5 @@
+import { classifyVisualFence } from "@charan-interiors/contracts";
+
 type ArtifactCategory = "Code" | "Documents";
 
 export function getArtifactFileInfo(fileName: string): {
@@ -95,15 +97,10 @@ export function normalizeArtifactLanguage(language?: string): string {
 export function isRenderableMarkup(category: ArtifactCategory, language?: string, content?: string): boolean {
   if (category !== "Code") return false;
   const lang = (language || "").trim().toLowerCase();
-  if (
-    lang === "html" ||
-    lang === "svg" ||
-    lang === "xml" ||
-    lang === "markup" ||
-    lang === "mermaid" ||
-    lang === "mmd" ||
-    lang.startsWith("sara-ui")
-  ) {
+  if (lang === "html" || lang === "svg" || lang === "xml" || lang === "markup") {
+    return true;
+  }
+  if (classifyVisualFence(lang, content || "", true).kind !== "code") {
     return true;
   }
   if (content) {

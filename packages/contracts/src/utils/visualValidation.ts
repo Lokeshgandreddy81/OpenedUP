@@ -419,17 +419,146 @@ export function classifyVisualRequest(request: string): VisualIntentKind {
   return "none";
 }
 
+export type VisualFenceClassification =
+  | { kind: "mermaid"; chart: string; title?: string; isTruncated: boolean }
+  | { kind: "intelligent-ui"; payload: unknown; fenceType?: string; isTruncated: boolean }
+  | { kind: "code" };
+
+const DIRECT_INTELLIGENT_UI_LANGS = new Set([
+  "gantt",
+  "chart",
+  "pie",
+  "doughnut",
+  "donut",
+  "barchart",
+  "linechart",
+  "areachart",
+  "presentation",
+  "slide",
+  "slides",
+  "infographic",
+]);
+
+function inferBrokenVisualTypeFromJson(code: string): string | undefined {
+  const declared = /"type"\s*:\s*"([a-zA-Z_-]+)"/i.exec(code)?.[1];
+  if (
+    declared &&
+    /chart|gantt|array|lifecycle|pipeline|comparison|table|mermaid|diagram|composite|presentation/i.test(
+      declared
+    )
+  ) {
+    return declared;
+  }
+  if (/"chartType"\s*:|"series"\s*:/i.test(code)) return "chart";
+  if (/"processes"\s*:|"averageWaitingTime"\s*:/i.test(code)) return "gantt";
+  if (/"targetStateId"\s*:|"states"\s*:/i.test(code)) return "lifecycle";
+  if (/"internalMechanism"\s*:|"stages"\s*:/i.test(code)) return "pipeline";
+  if (/"columns"\s*:|"headers"\s*:/i.test(code)) return "comparison_table";
+  if (/"array"\s*:|"target"\s*:/i.test(code)) return "array";
+  return undefined;
+}
+
 function tryParseJsonLoose(raw: string): unknown | null {
   try {
     return JSON.parse(raw);
   } catch {
     try {
-      const cleaned = raw.replace(/,\s*([\]}])/g, "$1").trim();
+      const cleaned = raw
+        .replace(/,\s*([\]}])/g, "$1")
+        .replace(/^\s*```(?:[a-zA-Z0-9_:-]+)?\s*\n?/, "")
+        .replace(/\n?```\s*$/, "")
+        .trim();
       return JSON.parse(cleaned);
     } catch {
       return null;
     }
   }
+}
+
+/**
+ * Single source of truth for classifying a fenced block in both Chat (`AssistantResponse`)
+ * and Artifacts (`ArtifactContentView` / `artifactFormats`).
+ */
+export function classifyVisualFence(
+  rawLanguage: string,
+  code: string,
+  isClosed = true
+): VisualFenceClassification {
+  const normLang = rawLanguage.trim().split(/\s+/, 1)[0]?.toLowerCase() ?? "";
+  const isTruncated = !isClosed;
+
+  if (normLang === "mermaid" || normLang === "mmd" || normLang.startsWith("mermaid:")) {
+    return { kind: "mermaid", chart: code, isTruncated };
+  }
+
+  if (normLang === "gantt" && /^\s*gantt\b/i.test(code)) {
+    return { kind: "mermaid", chart: code, title: "Gantt Timeline Diagram", isTruncated };
+  }
+
+  const isDirectSaraUi =
+    normLang === "sara-ui" ||
+    normLang.startsWith("sara-ui:") ||
+    normLang.startsWith("json:") ||
+    DIRECT_INTELLIGENT_UI_LANGS.has(normLang);
+
+  if (isDirectSaraUi) {
+    let fenceType: string | undefined;
+    if (normLang.startsWith("sara-ui:")) {
+      fenceType = normLang.slice("sara-ui:".length).trim();
+    } else if (normLang.startsWith("json:")) {
+      fenceType = normLang.slice("json:".length).trim();
+    } else if (DIRECT_INTELLIGENT_UI_LANGS.has(normLang)) {
+      fenceType =
+        normLang === "presentation" || normLang === "slide" || normLang === "slides" || normLang === "infographic"
+          ? "composite"
+          : normLang;
+    }
+    const payload = isTruncated ? null : tryParseJsonLoose(code);
+    return {
+      kind: "intelligent-ui",
+      payload,
+      ...(fenceType ? { fenceType } : {}),
+      isTruncated,
+    };
+  }
+
+  if (normLang === "json" && (code.trim().startsWith("{") || code.trim().startsWith("["))) {
+    if (isTruncated) {
+      const likelyType = inferBrokenVisualTypeFromJson(code);
+      if (likelyType) {
+        return { kind: "intelligent-ui", payload: null, fenceType: likelyType, isTruncated: true };
+      }
+      return { kind: "code" };
+    }
+    const parsed = tryParseJsonLoose(code);
+    if (parsed && typeof parsed === "object") {
+      const raw = (Array.isArray(parsed) ? {} : parsed) as Record<string, unknown>;
+      const hasVisualStructure =
+        Array.isArray(parsed) ||
+        (typeof raw.type === "string" &&
+          /chart|gantt|array|lifecycle|pipeline|comparison|table|mermaid|diagram|composite|presentation/i.test(
+            raw.type
+          )) ||
+        (Array.isArray(raw.array) && Array.isArray(raw.steps)) ||
+        Array.isArray(raw.processes) ||
+        Array.isArray(raw.states) ||
+        Array.isArray(raw.stages) ||
+        (Array.isArray(raw.columns) && Array.isArray(raw.rows)) ||
+        Array.isArray(raw.series) ||
+        Array.isArray(raw.blocks) ||
+        typeof raw.chart === "string";
+      if (hasVisualStructure) {
+        return { kind: "intelligent-ui", payload: parsed, isTruncated: false };
+      }
+    } else {
+      const likelyType = inferBrokenVisualTypeFromJson(code);
+      if (likelyType) {
+        return { kind: "intelligent-ui", payload: null, fenceType: likelyType, isTruncated: false };
+      }
+    }
+  }
+
+  return { kind: "code" };
 }
 
 function validateStructuredVisualObject(

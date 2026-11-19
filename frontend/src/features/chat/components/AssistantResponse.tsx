@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronUp, Copy } from "lucide-react";
-import { normalizeVisualFences } from "@charan-interiors/contracts";
+import { classifyVisualFence, normalizeVisualFences } from "@charan-interiors/contracts";
 import { renderToString as renderKatexToString } from "katex";
 import "katex/dist/katex.min.css";
 import Prism from "prismjs";
@@ -659,13 +659,10 @@ function renderVisualOrCodeBlock({
   lineReference: CodeLineReference | null;
   answerContext: string;
 }): React.ReactNode {
-  const normLang = rawLanguage.trim().toLowerCase();
-  const isMermaidLang =
-    normLang === "mermaid" || normLang === "mmd" || normLang.startsWith("mermaid:");
+  const classification = classifyVisualFence(rawLanguage, code, isFenceClosed);
 
-  // 1. Mermaid Diagrams
-  if (isMermaidLang) {
-    if (!isFenceClosed && !isStreaming) {
+  if (classification.kind === "mermaid") {
+    if (classification.isTruncated && !isStreaming) {
       return (
         <section
           key={`mermaid-truncated-${startIndex}`}
@@ -690,70 +687,15 @@ function renderVisualOrCodeBlock({
     return (
       <MermaidRenderer
         key={`mermaid-${startIndex}`}
-        chart={code}
+        chart={classification.chart}
+        title={classification.title}
         isStreaming={!isFenceClosed && isStreaming}
         answerContext={answerContext}
       />
     );
   }
 
-  // 2. Intelligent UI Direct Dispatch (sara-ui, sara-ui:*, json:*, gantt, chart, pie, etc.)
-  const isSaraUiBlock =
-    normLang === "sara-ui" ||
-    normLang.startsWith("sara-ui:") ||
-    normLang.startsWith("json:") ||
-    normLang === "gantt" ||
-    normLang === "chart" ||
-    normLang === "pie" ||
-    normLang === "doughnut" ||
-    normLang === "donut" ||
-    normLang === "barchart" ||
-    normLang === "linechart" ||
-    normLang === "areachart";
-
-  if (isSaraUiBlock) {
-    if (normLang === "gantt" && /^\s*gantt\b/i.test(code)) {
-      return (
-        <MermaidRenderer
-          key={`mermaid-gantt-${startIndex}`}
-          chart={code}
-          title="Gantt Timeline Diagram"
-          isStreaming={!isFenceClosed && isStreaming}
-          answerContext={answerContext}
-        />
-      );
-    }
-
-    let fenceType: string | undefined;
-    if (normLang.startsWith("sara-ui:")) {
-      fenceType = normLang.slice("sara-ui:".length).trim();
-    } else if (normLang.startsWith("json:")) {
-      fenceType = normLang.slice("json:".length).trim();
-    } else if (normLang === "gantt") {
-      fenceType = "gantt";
-    } else if (
-      ["chart", "pie", "doughnut", "donut", "barchart", "linechart", "areachart"].includes(normLang)
-    ) {
-      fenceType = normLang;
-    }
-
-    const tryParseJson = (raw: string): unknown => {
-      try {
-        return JSON.parse(raw);
-      } catch {
-        try {
-          const sanitized = raw
-            .replace(/,\s*([\]}])/g, "$1")
-            .replace(/^\s*```(?:[a-zA-Z0-9_:-]+)?\s*\n?/, "")
-            .replace(/\n?```\s*$/, "")
-            .trim();
-          return JSON.parse(sanitized);
-        } catch {
-          return null;
-        }
-      }
-    };
-
+  if (classification.kind === "intelligent-ui") {
     if (!isFenceClosed && isStreaming) {
       return (
         <div
@@ -767,8 +709,7 @@ function renderVisualOrCodeBlock({
         </div>
       );
     }
-
-    if (!isFenceClosed && !isStreaming) {
+    if (classification.isTruncated && !isStreaming) {
       return (
         <section
           key={`sara-ui-truncated-${startIndex}`}
@@ -790,27 +731,11 @@ function renderVisualOrCodeBlock({
         </section>
       );
     }
-
-    const parsed = tryParseJson(code);
-
-    if (parsed !== null) {
-      return (
-        <IntelligentUiDispatcher
-          key={`sara-ui-${startIndex}`}
-          payload={parsed}
-          fenceType={fenceType}
-          rawContent={code}
-          answerContext={answerContext}
-          isStreaming={false}
-        />
-      );
-    }
-
     return (
       <IntelligentUiDispatcher
-        key={`sara-ui-fallback-${startIndex}`}
-        payload={null}
-        fenceType={fenceType}
+        key={`sara-ui-${startIndex}`}
+        payload={classification.payload}
+        fenceType={classification.fenceType}
         rawContent={code}
         answerContext={answerContext}
         isStreaming={false}
@@ -818,62 +743,6 @@ function renderVisualOrCodeBlock({
     );
   }
 
-  // 3. JSON code block with embedded intelligent UI payload
-  if (
-    normLang === "json" &&
-    isCodeComplete &&
-    (code.trim().startsWith("{") || code.trim().startsWith("["))
-  ) {
-    try {
-      const sanitized = code.replace(/,\s*([\]}])/g, "$1").trim();
-      const parsed = JSON.parse(sanitized);
-      if (parsed && typeof parsed === "object") {
-        const raw = (Array.isArray(parsed) ? {} : parsed) as Record<string, unknown>;
-        const hasVisualStructure =
-          Array.isArray(parsed) ||
-          (typeof raw.type === "string" &&
-            /chart|gantt|array|lifecycle|pipeline|comparison|table|mermaid|diagram|composite|presentation/i.test(
-              raw.type
-            )) ||
-          (Array.isArray(raw.array) && Array.isArray(raw.steps)) ||
-          Array.isArray(raw.processes) ||
-          Array.isArray(raw.states) ||
-          Array.isArray(raw.stages) ||
-          (Array.isArray(raw.columns) && Array.isArray(raw.rows)) ||
-          Array.isArray(raw.series) ||
-          Array.isArray(raw.blocks) ||
-          typeof raw.chart === "string";
-
-        if (hasVisualStructure) {
-          return (
-            <IntelligentUiDispatcher
-              key={`sara-ui-json-${startIndex}`}
-              payload={parsed}
-              rawContent={code}
-              answerContext={answerContext}
-              isStreaming={false}
-            />
-          );
-        }
-      }
-    } catch {
-      const likelyVisualType = inferBrokenVisualType(code);
-      if (likelyVisualType) {
-        return (
-          <IntelligentUiDispatcher
-            key={`sara-ui-invalid-json-${startIndex}`}
-            payload={null}
-            fenceType={likelyVisualType}
-            rawContent={code}
-            answerContext={answerContext}
-            isStreaming={false}
-          />
-        );
-      }
-    }
-  }
-
-  // 4. Standard Prism code block
   return (
     <AssistantCodeBlock
       key={`code-${startIndex}`}
@@ -884,23 +753,6 @@ function renderVisualOrCodeBlock({
       lineReference={lineReference}
     />
   );
-}
-
-function inferBrokenVisualType(code: string): string | undefined {
-  const declared = /"type"\s*:\s*"([a-zA-Z_-]+)"/i.exec(code)?.[1];
-  if (
-    declared &&
-    /chart|gantt|array|lifecycle|pipeline|comparison|table|mermaid|diagram|composite|presentation/i.test(declared)
-  ) {
-    return declared;
-  }
-  if (/"chartType"\s*:|"series"\s*:/i.test(code)) return "chart";
-  if (/"processes"\s*:|"averageWaitingTime"\s*:/i.test(code)) return "gantt";
-  if (/"targetStateId"\s*:|"states"\s*:/i.test(code)) return "lifecycle";
-  if (/"internalMechanism"\s*:|"stages"\s*:/i.test(code)) return "pipeline";
-  if (/"columns"\s*:|"headers"\s*:/i.test(code)) return "comparison_table";
-  if (/"array"\s*:|"target"\s*:/i.test(code)) return "array";
-  return undefined;
 }
 
 const codeLanguageAliases: Record<string, string> = {

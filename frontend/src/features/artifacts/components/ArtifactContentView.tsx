@@ -1,6 +1,7 @@
-import React, { useState } from "react";
-import { Check, Code2, Copy, Eye } from "lucide-react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
+import { Check, Code2, Copy, Eye, Minus, Plus, X } from "lucide-react";
 import {
+  classifyVisualFence,
   normalizeVisualFences,
   sanitizeHtmlForPreview,
   sanitizeSvgMarkup,
@@ -16,12 +17,147 @@ import {
   IntelligentUiDispatcher,
   MermaidRenderer,
 } from "../../chat/components/intelligent-ui";
+import {
+  DiagramPreviewContext,
+  type DiagramPreview,
+} from "../../chat/components/intelligent-ui/DiagramPreviewContext";
+import { DiagramPreviewTools } from "../../chat/components/intelligent-ui/DiagramPreviewTools";
 
 interface ArtifactContentViewProps {
   category: "Code" | "Documents";
   content: string;
   language?: string;
 }
+
+const ArtifactDiagramPreviewHost: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [availableDiagrams, setAvailableDiagrams] = useState<DiagramPreview[]>([]);
+  const [activePreview, setActivePreview] = useState<DiagramPreview | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const panStateRef = useRef<{ x: number; y: number; scrollLeft: number; scrollTop: number } | null>(
+    null
+  );
+
+  const register = useCallback((preview: DiagramPreview) => {
+    setAvailableDiagrams((prev) => {
+      const idx = prev.findIndex((item) => item.id === preview.id);
+      if (idx === -1) return [...prev, preview];
+      if (prev[idx]?.svg === preview.svg && prev[idx]?.source === preview.source) return prev;
+      const next = [...prev];
+      next[idx] = preview;
+      return next;
+    });
+  }, []);
+
+  const open = useCallback((preview: DiagramPreview) => {
+    setActivePreview(preview);
+    setZoom(1);
+  }, []);
+
+  const close = useCallback(() => {
+    setActivePreview(null);
+  }, []);
+
+  const controller = useMemo(
+    () => ({
+      activeDiagramId: activePreview?.id ?? null,
+      availableDiagrams,
+      register,
+      open,
+      close,
+    }),
+    [activePreview?.id, availableDiagrams, close, open, register]
+  );
+
+  const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (zoom <= 1 || !viewportRef.current) return;
+    panStateRef.current = {
+      x: event.clientX,
+      y: event.clientY,
+      scrollLeft: viewportRef.current.scrollLeft,
+      scrollTop: viewportRef.current.scrollTop,
+    };
+  };
+
+  const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const pan = panStateRef.current;
+    if (!pan || !viewportRef.current) return;
+    viewportRef.current.scrollLeft = pan.scrollLeft - (event.clientX - pan.x);
+    viewportRef.current.scrollTop = pan.scrollTop - (event.clientY - pan.y);
+  };
+
+  const handlePointerEnd = () => {
+    panStateRef.current = null;
+  };
+
+  const handleSourceChange = async (source: string) => {
+    if (!activePreview) return;
+    const svg = await activePreview.renderSource(source);
+    setActivePreview((current) => (current ? { ...current, source, svg } : null));
+  };
+
+  return (
+    <DiagramPreviewContext.Provider value={controller}>
+      {children}
+      {activePreview && (
+        <div className="fixed inset-0 z-[100] grid place-items-center bg-neutral-950/35 p-3 sm:p-6">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label={activePreview.title || "Interactive diagram preview"}
+            className="flex h-[90dvh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+          >
+            <header className="flex shrink-0 items-center gap-3 border-b border-neutral-200/70 px-5 py-3">
+              <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-neutral-900">
+                {activePreview.title || "Diagram preview"}
+              </h2>
+              <div className="inline-flex items-center gap-1 rounded-full border border-neutral-200 bg-neutral-50 px-1.5 py-0.5">
+                <button
+                  type="button"
+                  aria-label="Zoom out"
+                  onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.25).toFixed(2))))}
+                  className="grid size-6 place-items-center rounded-full text-neutral-600 hover:bg-neutral-200"
+                >
+                  <Minus size={13} />
+                </button>
+                <span className="min-w-[3rem] text-center text-[11px] font-medium tabular-nums text-neutral-700">
+                  {Math.round(zoom * 100)}%
+                </span>
+                <button
+                  type="button"
+                  aria-label="Zoom in"
+                  onClick={() => setZoom((z) => Math.min(2.5, Number((z + 0.25).toFixed(2))))}
+                  className="grid size-6 place-items-center rounded-full text-neutral-600 hover:bg-neutral-200"
+                >
+                  <Plus size={13} />
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={close}
+                aria-label="Close diagram preview"
+                className="grid size-8 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-900"
+              >
+                <X size={16} />
+              </button>
+            </header>
+            <DiagramPreviewTools
+              preview={activePreview}
+              zoom={zoom}
+              viewportRef={viewportRef}
+              contentRef={contentRef}
+              onCanvasPointerDown={handlePointerDown}
+              onCanvasPointerMove={handlePointerMove}
+              onCanvasPointerEnd={handlePointerEnd}
+              onSourceChange={handleSourceChange}
+            />
+          </section>
+        </div>
+      )}
+    </DiagramPreviewContext.Provider>
+  );
+};
 
 export const ArtifactContentView: React.FC<ArtifactContentViewProps> = ({
   category,
@@ -46,7 +182,13 @@ export const ArtifactContentView: React.FC<ArtifactContentViewProps> = ({
     }
   };
 
-  if (category === "Documents") return <MarkdownDocument content={content} />;
+  if (category === "Documents") {
+    return (
+      <ArtifactDiagramPreviewHost>
+        <MarkdownDocument content={content} />
+      </ArtifactDiagramPreviewHost>
+    );
+  }
 
   if (!content.trim()) {
     return (
@@ -58,35 +200,30 @@ export const ArtifactContentView: React.FC<ArtifactContentViewProps> = ({
   }
 
   const normalizedLanguage = normalizeArtifactLanguage(language);
-  const rawLangLower = (language || "").trim().toLowerCase();
-  const isMermaidArtifact = rawLangLower === "mermaid" || rawLangLower === "mmd";
-  const isSaraUiArtifact = rawLangLower.startsWith("sara-ui");
+  const visualClassification = classifyVisualFence(language || "", content, true);
   const highlighted = tokenizeCode(content, normalizedLanguage);
   const lineCount = content.split("\n").length;
 
   const renderLiveVisualPreview = () => {
-    if (isMermaidArtifact) {
+    if (visualClassification.kind === "mermaid") {
       return (
-        <div className="min-h-0 flex-1 overflow-auto bg-white p-4">
-          <MermaidRenderer chart={content} isStreaming={false} />
-        </div>
+        <ArtifactDiagramPreviewHost>
+          <div className="min-h-0 flex-1 overflow-auto bg-white p-4">
+            <MermaidRenderer
+              chart={visualClassification.chart}
+              title={visualClassification.title}
+              isStreaming={false}
+            />
+          </div>
+        </ArtifactDiagramPreviewHost>
       );
     }
-    if (isSaraUiArtifact) {
-      const fenceType = rawLangLower.startsWith("sara-ui:")
-        ? rawLangLower.slice("sara-ui:".length).trim()
-        : undefined;
-      let parsed: unknown = null;
-      try {
-        parsed = JSON.parse(content);
-      } catch {
-        parsed = null;
-      }
+    if (visualClassification.kind === "intelligent-ui") {
       return (
         <div className="min-h-0 flex-1 overflow-auto bg-white p-4">
           <IntelligentUiDispatcher
-            payload={parsed}
-            fenceType={fenceType}
+            payload={visualClassification.payload}
+            fenceType={visualClassification.fenceType}
             rawContent={content}
             isStreaming={false}
           />
@@ -299,48 +436,73 @@ const MarkdownDocument: React.FC<{ content: string }> = ({ content }) => {
       index += 1;
       continue;
     }
-    const fence = line.match(/^\s*```\s*([\w+:-]*)\s*$/);
+    const fence = line.match(/^ {0,3}(`{3,})\s*([^\n`]*)$/);
     if (fence) {
       const codeLines: string[] = [];
-      const rawLanguage = fence[1]?.trim().toLowerCase() || "";
+      const fenceTicks = fence[1] ?? "```";
+      const rawLanguage = (fence[2] ?? "").trim();
+      const closeRe = new RegExp(`^\\s*\`{${fenceTicks.length},}\\s*$`);
       index += 1;
-      while (index < lines.length && !/^\s*```\s*$/.test(lines[index] ?? "")) {
+      while (index < lines.length && !closeRe.test(lines[index] ?? "")) {
         codeLines.push(lines[index] ?? "");
         index += 1;
       }
-      index += 1;
+      const isFenceClosed = index < lines.length;
+      if (isFenceClosed) index += 1;
       const codeContent = codeLines.join("\n");
+      const classification = classifyVisualFence(rawLanguage, codeContent, isFenceClosed);
 
-      // Render persisted Mermaid & Intelligent UI visuals inside saved document artifacts
-      if (rawLanguage === "mermaid" || rawLanguage === "mmd" || rawLanguage.startsWith("mermaid:")) {
-        blocks.push(
-          <MermaidRenderer key={`block-${blockId++}`} chart={codeContent} isStreaming={false} />
-        );
+      if (classification.kind === "mermaid") {
+        if (classification.isTruncated) {
+          blocks.push(
+            <section
+              key={`block-${blockId++}`}
+              className="my-4 w-full min-w-0 rounded-xl border border-amber-200/80 bg-amber-50/60 px-4 py-3 text-sm text-amber-950"
+              role="alert"
+              aria-label="Incomplete diagram"
+            >
+              <p className="text-[13px] font-semibold leading-5">
+                This diagram was cut off before completion and cannot be rendered as complete.
+              </p>
+            </section>
+          );
+        } else {
+          blocks.push(
+            <MermaidRenderer
+              key={`block-${blockId++}`}
+              chart={classification.chart}
+              title={classification.title}
+              isStreaming={false}
+            />
+          );
+        }
         continue;
       }
-      if (
-        rawLanguage === "sara-ui" ||
-        rawLanguage.startsWith("sara-ui:") ||
-        rawLanguage.startsWith("json:")
-      ) {
-        const fenceType = rawLanguage.includes(":")
-          ? rawLanguage.slice(rawLanguage.indexOf(":") + 1).trim()
-          : undefined;
-        let parsed: unknown = null;
-        try {
-          parsed = JSON.parse(codeContent);
-        } catch {
-          parsed = null;
+      if (classification.kind === "intelligent-ui") {
+        if (classification.isTruncated) {
+          blocks.push(
+            <section
+              key={`block-${blockId++}`}
+              className="my-4 w-full min-w-0 rounded-xl border border-amber-200/80 bg-amber-50/60 px-4 py-3 text-sm text-amber-950"
+              role="alert"
+              aria-label="Incomplete visual"
+            >
+              <p className="text-[13px] font-semibold leading-5">
+                This visual was cut off before completion and could not be rendered.
+              </p>
+            </section>
+          );
+        } else {
+          blocks.push(
+            <IntelligentUiDispatcher
+              key={`block-${blockId++}`}
+              payload={classification.payload}
+              fenceType={classification.fenceType}
+              rawContent={codeContent}
+              isStreaming={false}
+            />
+          );
         }
-        blocks.push(
-          <IntelligentUiDispatcher
-            key={`block-${blockId++}`}
-            payload={parsed}
-            fenceType={fenceType}
-            rawContent={codeContent}
-            isStreaming={false}
-          />
-        );
         continue;
       }
 
