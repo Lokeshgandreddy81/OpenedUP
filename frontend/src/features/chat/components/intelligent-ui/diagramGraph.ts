@@ -178,9 +178,32 @@ export function parseFlowchart(source: string): DiagramGraphResult {
   // presenting a partial graph as if it were authoritative.
   const bodyLines = source.split(/\r?\n/).slice(1).map((line) => line.replace(/%%.*$/, ""));
   if (bodyLines.some((line) =>
-    /\b(?:subgraph|click)\b|--[ox]|[ox]--|<--|<==|<-\.|~~~|&|--{2,}>|---(?!>)|===(?!>)/.test(line)
+    /\bclick\b|--[ox]|[ox]--|<--|<==|<-\.|~~~|&|--{2,}>|---(?!>)|===(?!>)/.test(line)
   )) {
     return { graph: null, reason: "This flowchart uses advanced Mermaid syntax; the preview remains available without interactive annotations." };
+  }
+
+  // Track balanced subgraph/end blocks and collect subgraph container IDs so we can
+  // flatten inner component flows safely without inventing edges or misbinding clusters.
+  const subgraphIds = new Set<string>();
+  let subgraphDepth = 0;
+  for (const line of bodyLines) {
+    const trimmed = line.trim();
+    const sgMatch = /^subgraph\s+([A-Za-z][A-Za-z0-9_]*)/i.exec(trimmed);
+    if (/^subgraph\b/i.test(trimmed)) {
+      subgraphDepth += 1;
+      if (sgMatch?.[1] && !RESERVED_IDS.has(sgMatch[1].toLowerCase())) {
+        subgraphIds.add(sgMatch[1]);
+      }
+    } else if (/^end\s*$/i.test(trimmed)) {
+      subgraphDepth -= 1;
+      if (subgraphDepth < 0) {
+        return { graph: null, reason: "This flowchart has unbalanced subgraph/end blocks." };
+      }
+    }
+  }
+  if (subgraphDepth !== 0) {
+    return { graph: null, reason: "This flowchart has unbalanced subgraph/end blocks." };
   }
 
   const direction = (header[1]?.toUpperCase() ?? "TD") as DiagramGraph["direction"];
@@ -190,7 +213,7 @@ export function parseFlowchart(source: string): DiagramGraphResult {
   const lines = source.split(/\r?\n/).map((line) => line.replace(/%%.*$/, ""));
 
   const addNode = (id: string | undefined, shape?: string) => {
-    if (!id || RESERVED_IDS.has(id.toLowerCase())) return;
+    if (!id || RESERVED_IDS.has(id.toLowerCase()) || subgraphIds.has(id)) return;
     const label = labelFromShape(shape, id);
     const existing = nodes.get(id);
     if (!existing || (existing.label === id && label !== id)) nodes.set(id, { id, label });
@@ -200,8 +223,7 @@ export function parseFlowchart(source: string): DiagramGraphResult {
     if (isUnsupportedLine(line)) continue;
     const trimmed = line.trim();
     if (/^(?:flowchart|graph|direction|subgraph|end|classDef|class|style|linkStyle|click)\b/i.test(trimmed)) {
-      const declarationStart = /^(?:subgraph|end|classDef|class|style|linkStyle|click)\b/i.test(trimmed);
-      if (declarationStart) continue;
+      continue;
     }
 
     let matchedEdge = false;
@@ -210,12 +232,18 @@ export function parseFlowchart(source: string): DiagramGraphResult {
     while ((edgeMatch = EDGE_RE.exec(line))) {
       matchedEdge = true;
       const [, from, fromShape, , edgeLabel, to, toShape] = edgeMatch;
+      if ((from && subgraphIds.has(from)) || (to && subgraphIds.has(to))) {
+        return {
+          graph: null,
+          reason: "Edges targeting subgraph containers cannot be mapped safely to component flows.",
+        };
+      }
       addNode(from, fromShape);
       addNode(to, toShape);
       edges.push({ id: `edge-${edges.length}`, from, to, label: (edgeLabel ?? "").trim() });
     }
 
-    if (!matchedEdge && !/^(?:flowchart|graph|direction)\b/i.test(trimmed)) {
+    if (!matchedEdge) {
       DECLARED_NODE_RE.lastIndex = 0;
       let nodeMatch: RegExpExecArray | null;
       while ((nodeMatch = DECLARED_NODE_RE.exec(line))) {

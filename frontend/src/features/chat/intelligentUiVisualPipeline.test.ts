@@ -134,12 +134,55 @@ test("[audit #1] parseFlowchart accepts flowcharts with style/classDef lines and
   subgraph Backend
     A[API] --> B[DB]
   end`;
-  assert.equal(parseFlowchart(subgraphFlow).graph, null, "subgraph must still be rejected");
+  const subgraphResult = parseFlowchart(subgraphFlow);
+  assert.ok(subgraphResult.graph, "valid node-to-node subgraph flowchart must parse");
+  assert.equal(subgraphResult.graph.nodes.length, 2);
+  assert.equal(subgraphResult.graph.edges.length, 1);
 
   const clickFlow = `flowchart LR
   A[API] --> B[DB]
   click A "https://example.com"`;
   assert.equal(parseFlowchart(clickFlow).graph, null, "click directive must still be rejected");
+});
+
+test("[audit #1] parseFlowchart flattens single and nested subgraphs without inventing edges and rejects cluster-targeted edges", () => {
+  const nestedSubgraph = `flowchart LR
+  Client["Web Client"] --> GW["API Gateway"]
+  subgraph Cloud ["Cloud Platform"]
+    direction TB
+    GW --> Auth["Auth Service"]
+    subgraph Data ["Data Tier"]
+      Auth --> Cache["Redis"]
+      Auth --> DB["Postgres"]
+    end
+  end`;
+
+  const parsed = parseFlowchart(nestedSubgraph);
+  assert.ok(parsed.graph, `Expected nested subgraph to parse, got reason: ${parsed.reason}`);
+  assert.deepEqual(
+    parsed.graph.nodes.map((n) => n.id).sort(),
+    ["Auth", "Cache", "Client", "DB", "GW"],
+    "Subgraph IDs (Cloud, Data) must never appear as nodes"
+  );
+  assert.equal(parsed.graph.edges.length, 4, "Must preserve exact 4 edges without inventing any");
+
+  // Cluster-targeted edge (Client --> Backend where Backend is a subgraph ID) must be rejected safely
+  const clusterEdge = `flowchart LR
+  Client["Client"] --> Backend
+  subgraph Backend
+    API["API"] --> DB["DB"]
+  end`;
+  assert.equal(
+    parseFlowchart(clusterEdge).graph,
+    null,
+    "Edges targeting a subgraph container ID must be rejected rather than misbinding SVG nodes"
+  );
+
+  // Unbalanced subgraph/end must be rejected
+  const unbalanced = `flowchart TD
+  subgraph OnlyOpen
+    A["One"] --> B["Two"]`;
+  assert.equal(parseFlowchart(unbalanced).graph, null, "Unbalanced subgraph must be rejected");
 });
 
 test("[audit #5] Mermaid white-text CSS is scoped to sara-dark-node and node extraction handles diamonds, quotes, and subgraphs", () => {
