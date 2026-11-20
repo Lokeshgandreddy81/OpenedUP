@@ -6,7 +6,7 @@ Status records the actual browser pass: FIXED means the route was rendered at 32
 |---|---|---|---|
 | `/` — marketing landing | `frontend/src/features/chapters/pages/LandingPage/LandingPage.tsx`, `frontend/src/features/chapters/components/LandingView.tsx` | FIXED | Round 1 layout changes; Round 2 audit rendered the landing view at all required widths. |
 | `/welcome` — post-chat landing variant | `frontend/src/App.tsx` (`HomeRoute`), landing page | BLOCKED | Authenticated visit redirects to `/chat`; no distinct onboarding flow is routed here. |
-| `/sign-in` — Google sign-in | `frontend/src/features/auth/pages/AuthPage.tsx` | FIXED | Google sign-in control is 48px high; footer links now have 44px touch areas and mobile copy uses 16px text. |
+| `/sign-in` — Google sign-in | `frontend/src/features/auth/pages/AuthPage.tsx` | FIXED | Google sign-in, mock sign-in, and sign-out were exercised at 375px and 320px; footer links now have 44px touch areas and mobile copy uses 16px text. |
 | `/auth/callback` — auth callback | `frontend/src/features/auth/pages/AuthCallbackPage.tsx` | BLOCKED | Callback/provider state not exercised by responsive scan. |
 | `/privacy` — privacy policy | `frontend/src/features/legal/pages/PrivacyPolicyPage.tsx` | BLOCKED | Long-form scroll container; rendered at all required widths. Inline content links remain compact. |
 | `/terms` — terms of service | `frontend/src/features/legal/pages/TermsOfServicePage.tsx` | BLOCKED | Long-form scroll container; rendered at all required widths. Inline content links remain compact. |

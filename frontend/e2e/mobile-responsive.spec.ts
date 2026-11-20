@@ -250,16 +250,27 @@ test.describe("Sara mobile responsive route audit", () => {
       localStorage.setItem("sara-e2e-signed-out", "true");
       localStorage.setItem("sara_welcome_screen_intro_v7_e2e-sara-mobile-user", "true");
     });
-    await page.goto("/sign-in");
-    await expect(page.getByRole("button", { name: /continue with google/i })).toBeVisible();
-    await page.getByRole("button", { name: /continue with google/i }).click();
-    await expect(page).toHaveURL(/\/chat$/);
-    const welcomeClose = page.getByRole("button", { name: "Close" });
-    if (await welcomeClose.isVisible().catch(() => false)) await welcomeClose.click();
-    await page.getByRole("button", { name: /account menu/i }).click();
-    const signOut = page.getByText(/sign out|log out/i).first();
-    await expect(signOut).toBeVisible();
-    await signOut.click();
-    await expect(page).toHaveURL(/\/sign-in/);
+    for (const width of [375, 320]) {
+      await page.setViewportSize({ width, height: portraitHeight });
+      await page.goto("/sign-in");
+      const signIn = page.getByRole("button", { name: /continue with google/i });
+      await expect(signIn).toBeVisible();
+      const signInBox = await signIn.boundingBox();
+      expect(signInBox?.width).toBeGreaterThanOrEqual(44);
+      expect(signInBox?.height).toBeGreaterThanOrEqual(44);
+      await signIn.click();
+      await expect(page).toHaveURL(/\/chat$/);
+      const welcomeClose = page.getByRole("button", { name: "Close" });
+      if (await welcomeClose.isVisible().catch(() => false)) await welcomeClose.click();
+      const accountMenu = page.getByRole("button", { name: /account menu/i });
+      if (!(await accountMenu.isVisible().catch(() => false))) {
+        await page.getByRole("button", { name: "Open sidebar" }).click();
+      }
+      await accountMenu.click();
+      const signOut = page.getByText(/sign out|log out/i).first();
+      await expect(signOut).toBeVisible();
+      await signOut.click();
+      await expect(page).toHaveURL(/\/sign-in/);
+    }
   });
 });
