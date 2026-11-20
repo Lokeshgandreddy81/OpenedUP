@@ -935,7 +935,7 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                 <div ref={imageContainerRef} className="relative inline-block">
                   {photo?.mimeType === "application/pdf" ||
                   Boolean(photo?.name?.toLowerCase().endsWith(".pdf")) ? (
-                    <div className="w-[340px] sm:w-[440px] h-[30vh] lg:h-[36vh] bg-white border border-slate-200 flex flex-col overflow-hidden">
+                    <div className="w-[340px] max-w-[calc(100vw-2rem)] sm:w-[440px] h-[30vh] lg:h-[36vh] bg-white border border-slate-200 flex flex-col overflow-hidden">
                       <div className="px-3 py-1.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2 text-[12px] text-slate-700 shrink-0">
                         <span className="font-mono-badge px-1.5 py-0.5 bg-slate-900 text-white text-[10px]">
                           DOCUMENT & CHAPTER VIEW

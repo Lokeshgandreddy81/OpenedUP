@@ -82,7 +82,9 @@ const recentChatsList = [
 export const HeroInteractiveMockup: React.FC = () => {
   const [activeTab, setActiveTab] = useState("New chat");
   const [activeRecent, setActiveRecent] = useState("Building an AI Agent");
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() =>
+    typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches
+  );
   const [promptText, setPromptText] = useState("");
   const [modelIndex, setModelIndex] = useState(0);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -294,15 +296,15 @@ export const HeroInteractiveMockup: React.FC = () => {
         <main className="relative flex flex-1 flex-col min-w-0 min-h-0 bg-neutral-50/20">
           {/* Topbar */}
           <header className="flex h-[39px] shrink-0 items-center justify-between px-[17px] text-[11px] text-neutral-600 border-b border-neutral-200/60">
-            <div className="flex items-center gap-[7px]">
+            <div className="flex min-w-0 flex-1 items-center gap-[7px]">
               <span>Sara</span>
               <span className="text-neutral-400">/</span>
-              <span className="text-neutral-500 truncate max-w-[220px]">
+              <span className="min-w-0 flex-1 text-neutral-500 truncate max-w-[220px]">
                 {activeTab === "New chat" && activeRecent ? activeRecent : activeTab}
               </span>
             </div>
 
-            <div className="flex items-center gap-[6px] text-[10px] text-neutral-500">
+            <div className="hidden sm:flex items-center gap-[6px] text-[10px] text-neutral-500">
               <svg
                 width="13"
                 height="13"

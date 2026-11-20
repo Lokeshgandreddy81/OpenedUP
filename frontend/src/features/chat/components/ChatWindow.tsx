@@ -1985,7 +1985,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       aria-modal="true"
       aria-label="Chat"
       tabIndex={-1}
-      className="fixed inset-0 z-50 bg-white flex font-sans select-none overflow-hidden text-neutral-900 animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 bg-white flex font-sans select-none overflow-hidden text-neutral-900 animate-in fade-in duration-150 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
     >
       {/* Left history and navigation drawer */}
       <ChatSidebar
@@ -2069,7 +2069,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           onClick={() => setIsSidebarOpen(true)}
           title="Open sidebar"
           aria-label="Open sidebar"
-          className="fixed top-2.5 left-3 sm:left-[64px] z-30 w-8 h-8 rounded-full flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0 bg-transparent shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+          className="fixed top-2.5 left-3 sm:left-[64px] z-30 h-11 w-11 md:h-8 md:w-8 rounded-full flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0 bg-transparent shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
         >
           <PanelLeft size={16} strokeWidth={1.75} />
         </button>
@@ -2090,7 +2090,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                   onClick={() => setIsSidebarOpen(true)}
                   title="Open sidebar"
                   aria-label="Open sidebar"
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                  className="h-11 w-11 md:h-8 md:w-8 rounded-full flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                 >
                   <PanelLeft size={16} strokeWidth={1.75} />
                 </button>
@@ -2125,7 +2125,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     : "Turn on temporary chat (history not saved)"
                 }
                 aria-label="Temporary chat"
-                className={`h-7 px-2.5 rounded-full flex items-center gap-1.5 text-[12px] font-medium transition-all duration-150 cursor-pointer border ${
+                className={`h-11 md:h-7 px-2.5 rounded-full flex items-center gap-1.5 text-[12px] font-medium transition-all duration-150 cursor-pointer border ${
                   isTemporaryChat
                     ? "bg-neutral-900 text-white border-neutral-900 shadow-2xs"
                     : "text-neutral-600 hover:text-neutral-950 hover:bg-neutral-100 border-neutral-200/80 bg-white"

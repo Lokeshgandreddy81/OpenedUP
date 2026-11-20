@@ -173,14 +173,14 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({
           <button
             type="button"
             onClick={() => navigate("/sign-in")}
-            className="inline-flex h-[38px] items-center justify-center rounded-full px-4 text-[13.5px] font-medium text-neutral-800 transition-colors hover:bg-black/5 cursor-pointer whitespace-nowrap"
+            className="inline-flex h-11 md:h-[38px] items-center justify-center rounded-full px-4 text-[13.5px] font-medium text-neutral-800 transition-colors hover:bg-black/5 cursor-pointer whitespace-nowrap"
           >
             Sign in
           </button>
           <button
             type="button"
             onClick={handleStart}
-            className="inline-flex h-[38px] items-center justify-center rounded-full bg-black hover:bg-neutral-850 px-5 text-[13.5px] font-medium text-white transition-colors cursor-pointer whitespace-nowrap shadow-sm"
+            className="inline-flex h-11 md:h-[38px] items-center justify-center rounded-full bg-black hover:bg-neutral-850 px-5 text-[13.5px] font-medium text-white transition-colors cursor-pointer whitespace-nowrap shadow-sm"
           >
             Get Started
           </button>
@@ -192,7 +192,7 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
           aria-expanded={mobileMenuOpen}
           aria-label="Toggle mobile menu"
-          className="flex h-10 w-10 items-center justify-center rounded-lg text-black md:hidden z-10"
+          className="flex h-11 w-11 items-center justify-center rounded-lg text-black md:hidden z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900"
         >
           {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
         </button>
@@ -207,7 +207,7 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({
                 key={link.label}
                 href={link.href}
                 onClick={(e) => handleNavClick(e, link.href)}
-                className="text-[14px] font-medium text-neutral-800 hover:text-black no-underline"
+                className="flex min-h-11 items-center text-[14px] font-medium text-neutral-800 hover:text-black no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900"
               >
                 {link.label}
               </a>
@@ -220,7 +220,7 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({
                 setMobileMenuOpen(false);
                 navigate("/sign-in");
               }}
-              className="flex h-10 w-full items-center justify-center rounded-full border border-neutral-200/80 text-[13px] font-medium text-neutral-800 transition-colors hover:bg-neutral-50"
+              className="flex h-11 w-full items-center justify-center rounded-full border border-neutral-200/80 text-[13px] font-medium text-neutral-800 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900"
             >
               Sign in
             </button>
@@ -230,7 +230,7 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({
                 setMobileMenuOpen(false);
                 handleStart();
               }}
-              className="flex h-10 w-full items-center justify-center rounded-full bg-neutral-900 hover:bg-black text-[13px] font-medium text-white shadow-2xs transition-colors"
+              className="flex h-11 w-full items-center justify-center rounded-full bg-neutral-900 hover:bg-black text-[13px] font-medium text-white shadow-2xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2"
             >
               Get Started
             </button>

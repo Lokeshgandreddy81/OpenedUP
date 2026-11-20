@@ -123,7 +123,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
                 />
               </div>
               <h1
-                className="text-[38px] sm:text-[54px] md:text-[64px] lg:text-[72px] font-medium tracking-[-0.03em] text-black leading-[1.08] sm:whitespace-nowrap"
+                className="text-[38px] sm:text-[54px] md:text-[64px] lg:text-[72px] font-medium tracking-[-0.03em] text-black leading-[1.08] lg:whitespace-nowrap"
                 style={{ fontWeight: 500 }}
               >
                 One place for every possibility
@@ -138,14 +138,14 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
                 <button
                   type="button"
                   onClick={handleStart}
-                  className="inline-flex h-[38px] sm:h-[42px] items-center justify-center rounded-full bg-black hover:bg-neutral-850 px-5 sm:px-6 text-[13.5px] sm:text-[14.5px] font-medium text-white transition-all shadow-xs hover:shadow-sm cursor-pointer whitespace-nowrap active:scale-[0.98]"
+                  className="inline-flex h-11 md:h-[42px] items-center justify-center rounded-full bg-black hover:bg-neutral-850 px-5 sm:px-6 text-[13.5px] sm:text-[14.5px] font-medium text-white transition-all shadow-xs hover:shadow-sm cursor-pointer whitespace-nowrap active:scale-[0.98]"
                 >
                   Get Started
                 </button>
                 <button
                   type="button"
                   onClick={() => navigate("/features")}
-                  className="inline-flex h-[38px] sm:h-[42px] items-center justify-center rounded-full border border-black/15 bg-white/45 px-5 sm:px-6 text-[13.5px] sm:text-[14.5px] font-medium text-black transition-colors hover:bg-white/75 cursor-pointer whitespace-nowrap"
+                  className="inline-flex h-11 md:h-[42px] items-center justify-center rounded-full border border-black/15 bg-white/45 px-5 sm:px-6 text-[13.5px] sm:text-[14.5px] font-medium text-black transition-colors hover:bg-white/75 cursor-pointer whitespace-nowrap"
                 >
                   Features
                 </button>
@@ -248,7 +248,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
               context and access it needs to take action across your apps and do more of the work
               for you.
             </p>
-            <div className="mt-16 sm:mt-20 flex items-center justify-center gap-14 sm:gap-20 lg:gap-28">
+            <div className="mt-16 sm:mt-20 grid grid-cols-4 items-center justify-items-center gap-8 sm:gap-20 lg:gap-28">
               {[
                 {
                   si: siGooglecalendar,
