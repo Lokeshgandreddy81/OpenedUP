@@ -570,8 +570,9 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       isThinking ||
       isReadingFiles ||
       isSendDisabled
-    )
+    ) {
       return;
+    }
     if (
       attachments.some((attachment) => Boolean(attachment.base64Data)) &&
       !selectedModelSupportsImages
@@ -906,7 +907,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             onKeyDown={handleKeyDown}
             placeholder={isDictating ? "Listening… speak now…" : placeholder}
             rows={1}
-            className="chat-composer-input w-full resize-none select-text bg-transparent px-1 py-0.5 text-[14.5px] font-normal leading-[1.5] tracking-normal text-neutral-900 text-left outline-none placeholder:font-normal placeholder:text-neutral-400 placeholder:text-[14px] focus:placeholder:text-neutral-300 min-h-[28px] max-h-[min(200px,35vh)] overflow-y-auto"
+            className="chat-composer-input w-full resize-none select-text bg-transparent px-1 py-0.5 text-base sm:text-[14.5px] font-normal leading-[1.5] tracking-normal text-neutral-900 text-left outline-none placeholder:font-normal placeholder:text-neutral-400 placeholder:text-base sm:placeholder:text-[14px] focus:placeholder:text-neutral-300 min-h-11 sm:min-h-[28px] max-h-[min(200px,35dvh)] overflow-y-auto"
           />
 
           {/* Bottom action row: Plus on left, Model selector + Stop/Send on right */}
@@ -945,7 +946,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   aria-label="Add context"
                   aria-expanded={isPlusMenuOpen}
                   disabled={visibleIsReadingFiles}
-                  className={`h-10 w-10 rounded-full transition-all duration-150 cursor-pointer flex items-center justify-center disabled:cursor-wait disabled:opacity-40 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                  className={`h-11 w-11 sm:h-10 sm:w-10 rounded-full transition-all duration-150 cursor-pointer flex items-center justify-center disabled:cursor-wait disabled:opacity-40 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
                     isPlusMenuOpen
                       ? "bg-neutral-100 text-neutral-900"
                       : landingMode
@@ -1122,7 +1123,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   className={`min-h-10 flex items-center gap-1.5 rounded-full border border-transparent px-2.5 py-1 text-[12px] font-medium text-neutral-700 transition-all duration-150 cursor-pointer hover:text-neutral-950 hover:bg-neutral-100/80 hover:border-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 sm:gap-2 ${
                     chapterContextLabel
                       ? "max-w-[min(56vw,360px)]"
-                      : "max-w-[min(44vw,360px)]"
+                    : "max-w-[min(44vw,360px)] max-sm:max-w-[32vw]"
                   } ${
                     isModelDropdownOpen
                       ? "bg-neutral-100 text-neutral-950 shadow-none"
@@ -1506,7 +1507,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 aria-label={isDictating ? "Stop dictation" : "Dictate (Speech to text)"}
                 aria-pressed={isDictating}
                 onClick={toggleDictation}
-                className={`relative h-8 w-8 flex items-center justify-center rounded-full transition-all duration-150 cursor-pointer active:scale-95 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                className={`relative h-11 w-11 sm:h-8 sm:w-8 flex items-center justify-center rounded-full transition-all duration-150 cursor-pointer active:scale-95 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
                   isDictating
                     ? "text-red-600 bg-red-50 ring-2 ring-red-500/30"
                     : landingMode
@@ -1531,7 +1532,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   onClick={() => onStopThinking?.()}
                   title="Stop generation"
                   aria-label="Stop generation"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-neutral-900 text-white shadow-xs transition-all hover:bg-black active:scale-95 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer"
+                  className="inline-flex h-11 w-11 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-neutral-900 text-white shadow-xs transition-all hover:bg-black active:scale-95 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer"
                 >
                   <Square size={12} fill="currentColor" strokeWidth={0} />
                 </button>
@@ -1557,7 +1558,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                           : "Send message"
                   }
                   aria-label={visibleIsReadingFiles ? "Reading files…" : "Send message"}
-                  className={`group h-10 w-10 rounded-full flex items-center justify-center transition-all duration-150 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                  className={`group h-11 w-11 sm:h-10 sm:w-10 rounded-full flex items-center justify-center transition-all duration-150 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
                     (Boolean(visibleText.trim()) || visibleAttachments.length > 0) &&
                     !isImageCapabilityBlocked
                       ? chapterContextLabel

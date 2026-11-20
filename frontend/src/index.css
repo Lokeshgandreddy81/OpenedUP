@@ -1230,6 +1230,12 @@ select:focus-visible,
   box-sizing: border-box;
 }
 
+@media (max-width: 639px) {
+  .chat-composer-column {
+    padding-inline: max(0.5rem, env(safe-area-inset-left));
+  }
+}
+
 .chat-visual-column {
   width: 100%;
   max-width: 100%;
@@ -2455,4 +2461,12 @@ select:focus-visible,
 .pdf-text-layer ::selection {
   background: rgba(0, 110, 255, 0.28) !important;
   color: transparent !important;
+}
+
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
 }

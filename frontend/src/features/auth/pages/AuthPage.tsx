@@ -87,7 +87,7 @@ export const AuthPage: React.FC = () => {
           <h1 className="mt-5 text-[24px] font-semibold tracking-[-0.03em] text-neutral-900">
             Welcome to Sara
           </h1>
-          <p className="mt-2 text-[14px] leading-5 text-neutral-500">
+          <p className="mt-2 text-[14px] leading-5 text-neutral-500 max-sm:text-base">
             Sign in or create an account with Google.
           </p>
         </div>
@@ -116,22 +116,22 @@ export const AuthPage: React.FC = () => {
           <span>Continue with Google</span>
         </button>
 
-        <p className="mt-4 text-[12px] leading-5 text-neutral-500">
+        <p className="mt-4 text-[12px] leading-5 text-neutral-500 max-sm:text-base">
           New to Sara? Continuing creates your account.
         </p>
 
-        <p className="mt-4 text-[11.5px] leading-relaxed text-neutral-400">
+        <p className="mt-4 text-[11.5px] leading-relaxed text-neutral-400 max-sm:text-base">
           By continuing, you agree to our{" "}
           <Link
             to="/terms"
-            className="text-neutral-600 underline hover:text-neutral-900 transition-colors"
+            className="inline-flex min-h-11 items-center px-1 text-neutral-600 underline hover:text-neutral-900 transition-colors"
           >
             Terms of Service
           </Link>{" "}
           and{" "}
           <Link
             to="/privacy"
-            className="text-neutral-600 underline hover:text-neutral-900 transition-colors"
+            className="inline-flex min-h-11 items-center px-1 text-neutral-600 underline hover:text-neutral-900 transition-colors"
           >
             Privacy Policy
           </Link>
