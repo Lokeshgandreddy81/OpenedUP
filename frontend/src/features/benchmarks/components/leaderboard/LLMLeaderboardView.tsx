@@ -11,6 +11,7 @@ import {
   Check,
   Copy,
   ChevronRight,
+  SlidersHorizontal,
 } from "lucide-react";
 import { AIModelBenchmark, ReasoningType } from "../types";
 import { CreatorLogo } from "../ui/CreatorLogo";
@@ -30,6 +31,8 @@ export type LLMSortField =
   | "contextWindow"
   | "creator"
   | "intelligenceIndex"
+  | "costPerTask"
+  | "timePerTask"
   | "blendedPrice"
   | "outputSpeed"
   | "ttftLatency"
@@ -61,6 +64,8 @@ function readLeaderboardParams() {
     "contextWindow",
     "creator",
     "intelligenceIndex",
+    "costPerTask",
+    "timePerTask",
     "blendedPrice",
     "outputSpeed",
     "ttftLatency",
@@ -126,25 +131,41 @@ function formatContextWindow(tokens: number): string {
 /**
  * Format blended price per 1M tokens ($X.XX or —)
  */
-function formatPrice(usd: number): string {
-  if (usd <= 0) return "—";
+function formatPrice(usd: number, hasPublishedZeroPrice = false): string {
+  if (usd < 0 || (usd === 0 && !hasPublishedZeroPrice)) return "—";
   if (usd < 0.1) return `$${usd.toFixed(3)}`;
   return `$${usd.toFixed(2)}`;
 }
 
-/**
- * Format latency TTFT into human readable format (e.g. 450 ms, 2.3 s, 9m 17s)
- */
-function formatLatency(ttftSec: number): string {
-  if (!ttftSec || ttftSec <= 0) return "—";
-  if (ttftSec < 1) {
-    return `${Math.round(ttftSec * 1000)} ms`;
+function formatTaskCost(usd: number | null): string {
+  if (usd == null || usd < 0) return "—";
+  if (usd === 0) return "$0.00";
+  return `$${usd < 0.1 ? usd.toFixed(4) : usd.toFixed(2)}`;
+}
+
+function formatTaskTime(minutes: number | undefined): string {
+  return minutes == null ? "—" : `${minutes.toFixed(1)} min`;
+}
+
+function getLatencySeconds(model: AIModelBenchmark): number | null {
+  return (
+    model.performance.timeToFirstAnswerTokenSeconds ??
+    model.performance.ttftSeconds?.median ??
+    null
+  );
+}
+
+/** Format latency in human-readable units (e.g. 450 ms, 2.3 s, 9m 17s). */
+function formatLatency(seconds: number): string {
+  if (!seconds || seconds <= 0) return "—";
+  if (seconds < 1) {
+    return `${Math.round(seconds * 1000)} ms`;
   }
-  if (ttftSec < 60) {
-    return `${ttftSec.toFixed(1)} s`;
+  if (seconds < 60) {
+    return `${seconds.toFixed(1)} s`;
   }
-  const min = Math.floor(ttftSec / 60);
-  const sec = Math.round(ttftSec % 60);
+  const min = Math.floor(seconds / 60);
+  const sec = Math.round(seconds % 60);
   return `${min}m ${sec}s`;
 }
 
@@ -286,7 +307,7 @@ function FilterSelect<T extends string>({
         aria-expanded={isOpen}
         onClick={() => (isOpen ? setIsOpen(false) : openAt())}
         onKeyDown={handleTriggerKeyDown}
-        className="relative h-10 min-h-[40px] pl-3.5 pr-8 text-xs font-semibold rounded-full bg-neutral-100 text-neutral-700 hover:bg-neutral-200/70 outline-none cursor-pointer whitespace-nowrap transition-colors flex items-center focus-visible:ring-2 focus-visible:ring-[#0047FF]/25"
+        className="relative h-10 min-h-[40px] pl-3.5 pr-8 text-xs font-semibold bg-neutral-100 text-neutral-700 hover:bg-neutral-200/70 outline-none cursor-pointer whitespace-nowrap transition-colors flex items-center focus-visible:ring-2 focus-visible:ring-[#0047FF]/25"
       >
         {selected.label}
         <ChevronDown
@@ -303,7 +324,7 @@ function FilterSelect<T extends string>({
           <div
             role="listbox"
             aria-label={ariaLabel}
-            className="absolute left-0 top-full mt-1.5 z-50 min-w-full bg-white border border-neutral-200 rounded-2xl shadow-[0_12px_32px_-8px_rgba(0,0,0,0.12)] py-1 overflow-hidden"
+            className="absolute left-0 top-full mt-1.5 z-50 min-w-full bg-white border border-neutral-200 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.12)] py-1 overflow-hidden"
           >
             {options.map((o, index) => (
               <button
@@ -367,13 +388,39 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
     initialUrlState.reasoning
   );
   const [statusFilter, setStatusFilter] = useState<"current" | "all">(initialUrlState.status);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   // Sorting state (default: Intelligence Index descending)
   const [sortField, setSortField] = useState<LLMSortField>(initialUrlState.sort);
   const [sortDirection, setSortDirection] = useState<SortDirection>(initialUrlState.direction);
   const [shareCopied, setShareCopied] = useState(false);
   const tableScrollRef = useRef<HTMLDivElement>(null);
+  const filtersPanelRef = useRef<HTMLDivElement>(null);
   const [canScrollTableRight, setCanScrollTableRight] = useState(false);
+
+  const activeFilterCount = [
+    weightsFilter !== "all",
+    sizeFilter !== "all",
+    priceFilter !== "all",
+    reasoningFilter !== "all",
+    statusFilter !== "current",
+  ].filter(Boolean).length;
+
+  useEffect(() => {
+    if (!filtersOpen) return;
+    const closeOnOutsideClick = (event: MouseEvent) => {
+      if (!filtersPanelRef.current?.contains(event.target as Node)) setFiltersOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setFiltersOpen(false);
+    };
+    document.addEventListener("mousedown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("mousedown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [filtersOpen]);
 
   // Interactive FAQ & Definitions Accordion states
   const [openDefinitions, setOpenDefinitions] = useState<Record<string, boolean>>({
@@ -534,6 +581,24 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
           valA = a.quality.intelligenceIndex ?? -1;
           valB = b.quality.intelligenceIndex ?? -1;
           break;
+        case "costPerTask":
+          {
+            const costA = a.pricing.costPerTaskUsd;
+            const costB = b.pricing.costPerTaskUsd;
+            if ((costA == null) !== (costB == null)) return costA == null ? 1 : -1;
+            valA = costA ?? 0;
+            valB = costB ?? 0;
+          }
+          break;
+        case "timePerTask":
+          {
+            const timeA = a.performance.timePerTaskMinutes;
+            const timeB = b.performance.timePerTaskMinutes;
+            if ((timeA == null) !== (timeB == null)) return timeA == null ? 1 : -1;
+            valA = timeA ?? 0;
+            valB = timeB ?? 0;
+          }
+          break;
         case "blendedPrice":
           valA = a.pricing.blendedPricePer1M;
           valB = b.pricing.blendedPricePer1M;
@@ -549,8 +614,8 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
           break;
         case "ttftLatency":
           {
-            const latencyA = a.performance.ttftSeconds?.median;
-            const latencyB = b.performance.ttftSeconds?.median;
+            const latencyA = getLatencySeconds(a);
+            const latencyB = getLatencySeconds(b);
             if ((latencyA == null) !== (latencyB == null)) return latencyA == null ? 1 : -1;
             valA = latencyA ?? 0;
             valB = latencyB ?? 0;
@@ -612,43 +677,31 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
       {/* ========================================================
           1. HEADER SECTION (Newsreader Serif)
           ======================================================== */}
-      <section className="w-full px-4 sm:px-6 lg:px-8 pt-10 sm:pt-12 pb-5 sm:pb-6">
-        {/* Centered Title & Subtitle */}
-        <div className="flex flex-col items-center text-center">
-          <span className="mb-3 rounded-full bg-neutral-100 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-500">
-            Sara model index
-          </span>
-          <h1 className="font-serif text-4xl sm:text-5xl font-normal text-neutral-950 tracking-tight leading-tight">
-            LLM Leaderboard
-          </h1>
-          <p className="mt-3 text-sm text-neutral-600 max-w-2xl leading-relaxed">
-            Compare model capability, speed, and cost in one view. The Sara Intelligence Index is
-            our composite score; reference measurements are attributed in each model profile.
-          </p>
-        </div>
+      <section className="w-full px-4 sm:px-6 lg:px-8 pt-5 sm:pt-7 pb-2">
+        <h1 className="font-serif text-3xl sm:text-4xl font-normal text-neutral-950 tracking-tight leading-tight">
+          LLM Leaderboard
+        </h1>
       </section>
 
       {/* ========================================================
           3. TABLE CONTROLS & FILTER BAR (All in the Same Level)
           ======================================================== */}
-      <section className="w-full px-4 sm:px-6 lg:px-8 pt-3 pb-4">
+      <section className="w-full px-4 sm:px-6 lg:px-8 pt-2 pb-3">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-          {/* Left / Middle Group: Search input + Filter Dropdowns */}
           <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
-            {/* 1. Search Bar */}
-            <div className="relative w-full sm:w-64 md:w-72 shrink-0">
+            <div className="relative w-full sm:w-48 shrink-0">
               <Search
                 size={16}
                 strokeWidth={1.75}
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none"
               />
               <input
                 ref={searchInputRef}
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Filter e.g. GPT, Meta"
-                className="w-full h-10 min-h-[40px] pl-10 pr-12 text-xs rounded-full bg-neutral-100 focus:bg-white focus:ring-2 focus:ring-[#0047FF]/15 text-neutral-900 placeholder:text-neutral-400 outline-none font-sans transition-all"
+                placeholder="Search models"
+                className="w-full h-10 min-h-[40px] pl-9 pr-10 text-xs border border-neutral-200 bg-white focus:border-neutral-400 focus:ring-2 focus:ring-neutral-900/10 text-neutral-900 placeholder:text-neutral-400 outline-none font-sans transition-colors"
               />
               {searchQuery && (
                 <button
@@ -658,7 +711,7 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
                     searchInputRef?.current?.focus();
                   }}
                   aria-label="Clear model search"
-                  className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-neutral-400 hover:text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0047FF]/35 cursor-pointer"
+                  className="absolute right-0 top-1/2 flex h-10 w-9 -translate-y-1/2 items-center justify-center text-neutral-400 hover:text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/35 cursor-pointer"
                   title="Clear model search"
                 >
                   <X size={14} strokeWidth={1.75} />
@@ -666,70 +719,81 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
               )}
             </div>
 
-            {/* 2. Filter Dropdowns */}
-            {/* Weights Filter */}
-            <FilterSelect<LeaderboardWeightsFilter>
-              value={weightsFilter}
-              ariaLabel="Filter by weights"
-              onChange={setWeightsFilter}
-              options={[
-                { value: "all", label: "Weights: All" },
-                { value: "proprietary", label: "Weights: Proprietary" },
-                { value: "open-weights", label: "Weights: Open Weights" },
-              ]}
-            />
+            <div className="relative" ref={filtersPanelRef}>
+              <button
+                type="button"
+                aria-expanded={filtersOpen}
+                aria-controls="leaderboard-filters-panel"
+                onClick={() => setFiltersOpen((open) => !open)}
+                className="inline-flex h-10 items-center gap-2 border border-neutral-200 bg-white px-3 text-xs font-medium text-neutral-700 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/20"
+              >
+                <SlidersHorizontal size={14} />
+                <span>Filters</span>
+                {activeFilterCount > 0 && (
+                  <span className="tabular-nums text-neutral-500">{activeFilterCount}</span>
+                )}
+              </button>
+              {filtersOpen && (
+                <div
+                  id="leaderboard-filters-panel"
+                  className="absolute left-0 top-full z-30 mt-2 grid w-[min(620px,calc(100vw-2rem))] grid-cols-1 gap-2 border border-neutral-200 bg-white p-3 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.12)] sm:grid-cols-2"
+                >
+                  <FilterSelect<LeaderboardWeightsFilter>
+                    value={weightsFilter}
+                    ariaLabel="Filter by weights"
+                    onChange={setWeightsFilter}
+                    options={[
+                      { value: "all", label: "Weights: All" },
+                      { value: "proprietary", label: "Weights: Proprietary" },
+                      { value: "open-weights", label: "Weights: Open Weights" },
+                    ]}
+                  />
+                  <FilterSelect<"all" | "frontier" | "large" | "medium" | "small">
+                    value={sizeFilter}
+                    ariaLabel="Filter by model size"
+                    onChange={setSizeFilter}
+                    options={[
+                      { value: "all", label: "Size: All" },
+                      { value: "frontier", label: "Size: Frontier / 100B+" },
+                      { value: "large", label: "Size: Large (70B)" },
+                      { value: "medium", label: "Size: Medium (14B–32B)" },
+                      { value: "small", label: "Size: Small (<10B)" },
+                    ]}
+                  />
+                  <FilterSelect<"all" | "low" | "medium" | "high">
+                    value={priceFilter}
+                    ariaLabel="Filter by blended price"
+                    onChange={setPriceFilter}
+                    options={[
+                      { value: "all", label: "Price: All" },
+                      { value: "low", label: "Price: Low (<$1.00)" },
+                      { value: "medium", label: "Price: Medium ($1.00–$5.00)" },
+                      { value: "high", label: "Price: Frontier (>$5.00)" },
+                    ]}
+                  />
+                  <FilterSelect<"all" | ReasoningType>
+                    value={reasoningFilter}
+                    ariaLabel="Filter by reasoning type"
+                    onChange={setReasoningFilter}
+                    options={[
+                      { value: "all", label: "Reasoning: All" },
+                      { value: "extended-thinking", label: "Reasoning: Thinking / CoT" },
+                      { value: "standard", label: "Reasoning: Standard" },
+                    ]}
+                  />
+                  <FilterSelect<"current" | "all">
+                    value={statusFilter}
+                    ariaLabel="Filter by model status"
+                    onChange={setStatusFilter}
+                    options={[
+                      { value: "current", label: "Status: Current" },
+                      { value: "all", label: "Status: All" },
+                    ]}
+                  />
+                </div>
+              )}
+            </div>
 
-            {/* Size Filter */}
-            <FilterSelect<"all" | "frontier" | "large" | "medium" | "small">
-              value={sizeFilter}
-              ariaLabel="Filter by model size"
-              onChange={setSizeFilter}
-              options={[
-                { value: "all", label: "Size: All" },
-                { value: "frontier", label: "Size: Frontier / 100B+" },
-                { value: "large", label: "Size: Large (70B)" },
-                { value: "medium", label: "Size: Medium (14B–32B)" },
-                { value: "small", label: "Size: Small (<10B)" },
-              ]}
-            />
-
-            {/* Price Filter */}
-            <FilterSelect<"all" | "low" | "medium" | "high">
-              value={priceFilter}
-              ariaLabel="Filter by blended price"
-              onChange={setPriceFilter}
-              options={[
-                { value: "all", label: "Price: All" },
-                { value: "low", label: "Price: Low (<$1.00)" },
-                { value: "medium", label: "Price: Medium ($1.00–$5.00)" },
-                { value: "high", label: "Price: Frontier (>$5.00)" },
-              ]}
-            />
-
-            {/* Reasoning Filter */}
-            <FilterSelect<"all" | ReasoningType>
-              value={reasoningFilter}
-              ariaLabel="Filter by reasoning type"
-              onChange={setReasoningFilter}
-              options={[
-                { value: "all", label: "Reasoning: All" },
-                { value: "extended-thinking", label: "Reasoning: Thinking / CoT" },
-                { value: "standard", label: "Reasoning: Standard" },
-              ]}
-            />
-
-            {/* Status Filter */}
-            <FilterSelect<"current" | "all">
-              value={statusFilter}
-              ariaLabel="Filter by model status"
-              onChange={setStatusFilter}
-              options={[
-                { value: "current", label: "Status: Current" },
-                { value: "all", label: "Status: All" },
-              ]}
-            />
-
-            {/* Live Count & Reset Filter Button */}
             <div className="flex items-center gap-2 pl-1">
               <span className="text-[11px] tabular-nums text-neutral-500 whitespace-nowrap">
                 {sortedModels.length} of {models.length} models
@@ -750,7 +814,7 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
                     setReasoningFilter("all");
                     setStatusFilter("current");
                   }}
-                  className="px-2.5 py-1 rounded-full text-[11px] font-medium text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0"
+                  className="px-2.5 py-1 text-[11px] font-medium text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0"
                 >
                   Reset filters
                 </button>
@@ -764,16 +828,16 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
               type="button"
               onClick={handleCopyShareLink}
               aria-label={shareCopied ? "Leaderboard link copied" : "Copy leaderboard link"}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-neutral-100 px-3 text-[11px] font-medium text-neutral-600 hover:bg-neutral-200/70 hover:text-neutral-900 transition-colors cursor-pointer"
+              className="inline-flex h-9 items-center gap-1.5 bg-neutral-100 px-3 text-[11px] font-medium text-neutral-600 hover:bg-neutral-200/70 hover:text-neutral-900 transition-colors cursor-pointer"
             >
               {shareCopied ? <Check size={13} /> : <Copy size={13} />}
               <span>{shareCopied ? "Copied" : "Share view"}</span>
             </button>
-            <div className="inline-flex items-center gap-1 bg-neutral-100 p-1 rounded-full select-none">
+            <div className="inline-flex items-center gap-1 bg-neutral-100 p-1 select-none">
               <button
                 type="button"
                 onClick={() => setActiveLeaderboardMode("all")}
-                className={`px-3 py-1 rounded-full text-[11px] font-medium flex items-center gap-1.5 cursor-pointer transition-colors duration-150 border-0 ${
+                className={`px-3 py-1 text-[11px] font-medium flex items-center gap-1.5 cursor-pointer transition-colors duration-150 border-0 ${
                   activeLeaderboardMode === "all"
                     ? "bg-neutral-900 text-white"
                     : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60"
@@ -781,7 +845,7 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
               >
                 <span>All Models</span>
                 <span
-                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-medium leading-none ${
+                  className={`px-1.5 py-0.5 text-[10px] font-medium leading-none ${
                     activeLeaderboardMode === "all"
                       ? "bg-white/20 text-white"
                       : "bg-neutral-200 text-neutral-700"
@@ -794,7 +858,7 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveLeaderboardMode("top10")}
-                className={`px-3 py-1 rounded-full text-[11px] font-medium flex items-center gap-1.5 cursor-pointer transition-colors duration-150 border-0 ${
+                className={`px-3 py-1 text-[11px] font-medium flex items-center gap-1.5 cursor-pointer transition-colors duration-150 border-0 ${
                   activeLeaderboardMode === "top10"
                     ? "bg-neutral-900 text-white"
                     : "text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60"
@@ -802,7 +866,7 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
               >
                 <span>Top 10</span>
                 <span
-                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-medium leading-none ${
+                  className={`px-1.5 py-0.5 text-[10px] font-medium leading-none ${
                     activeLeaderboardMode === "top10"
                       ? "bg-white/20 text-white"
                       : "bg-neutral-200 text-neutral-700"
@@ -829,7 +893,7 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
             const { scrollLeft, clientWidth, scrollWidth } = event.currentTarget;
             setCanScrollTableRight(scrollLeft + clientWidth < scrollWidth - 4);
           }}
-          className="w-full overflow-x-auto no-scrollbar rounded-2xl bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0047FF]/35"
+          className="w-full overflow-x-auto no-scrollbar bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0047FF]/35"
         >
           <table className="w-full border-collapse text-left text-sm tabular-nums">
             {/* Table Header */}
@@ -927,6 +991,50 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
                   </button>
                 </th>
 
+                {/* Cost per measured Artificial Analysis task */}
+                <th
+                  scope="col"
+                  className="py-4 px-4 min-w-[140px] text-right font-semibold text-neutral-800"
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleSort("costPerTask")}
+                    className="inline-flex flex-col items-end cursor-pointer"
+                  >
+                    <div className="flex items-center gap-1">
+                      <span>Cost per Task</span>
+                      {sortField === "costPerTask" ? (
+                        sortDirection === "asc" ? <ArrowUp size={12} /> : <ArrowDown size={12} />
+                      ) : (
+                        <ArrowUpDown size={11} className="text-neutral-400" />
+                      )}
+                    </div>
+                    <span className="text-[11px] font-normal text-neutral-400">USD</span>
+                  </button>
+                </th>
+
+                {/* Time per measured Artificial Analysis task */}
+                <th
+                  scope="col"
+                  className="py-4 px-4 min-w-[140px] text-right font-semibold text-neutral-800"
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleSort("timePerTask")}
+                    className="inline-flex flex-col items-end cursor-pointer"
+                  >
+                    <div className="flex items-center gap-1">
+                      <span>Time per Task</span>
+                      {sortField === "timePerTask" ? (
+                        sortDirection === "asc" ? <ArrowUp size={12} /> : <ArrowDown size={12} />
+                      ) : (
+                        <ArrowUpDown size={11} className="text-neutral-400" />
+                      )}
+                    </div>
+                    <span className="text-[11px] font-normal text-neutral-400">Minutes</span>
+                  </button>
+                </th>
+
                 {/* 5. Blended Price */}
                 <th
                   scope="col"
@@ -981,7 +1089,7 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
                   </button>
                 </th>
 
-                {/* 7. Latency TTFT */}
+                {/* 7. Time to first answer token */}
                 <th
                   scope="col"
                   className="py-4 px-4 min-w-[130px] text-right font-semibold text-neutral-800"
@@ -1003,7 +1111,9 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
                         <ArrowUpDown size={11} className="text-neutral-400" />
                       )}
                     </div>
-                    <span className="text-[11px] font-normal text-neutral-400">TTFT</span>
+                    <span className="text-[11px] font-normal text-neutral-400">
+                      First answer token (s)
+                    </span>
                   </button>
                 </th>
 
@@ -1070,7 +1180,7 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
                       <div className="flex items-center gap-3">
                         {/* Colored accent indicator matching creator */}
                         <span
-                          className="w-1 h-6 rounded-full shrink-0"
+                          className="w-1 h-6 shrink-0"
                           style={{ backgroundColor: accentColor }}
                         />
                         <span className="font-medium text-sm text-neutral-900 group-hover:text-[#0047FF] transition-colors">
@@ -1101,9 +1211,23 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
                       </span>
                     </td>
 
+                    {/* Artificial Analysis cost per task */}
+                    <td className="py-4 px-4 text-right font-mono tabular-nums text-sm text-neutral-800">
+                      {formatTaskCost(m.pricing.costPerTaskUsd)}
+                    </td>
+
+                    {/* Artificial Analysis time per task */}
+                    <td className="py-4 px-4 text-right font-mono tabular-nums text-sm text-neutral-800">
+                      {formatTaskTime(m.performance.timePerTaskMinutes)}
+                    </td>
+
                     {/* 5. Blended Price */}
                     <td className="py-4 px-4 text-right font-mono tabular-nums text-sm text-neutral-800">
-                      {formatPrice(m.pricing.blendedPricePer1M)}
+                      {formatPrice(
+                        m.pricing.blendedPricePer1M,
+                        m.pricing.sourceBlendedPricePer1M === 0 &&
+                          Boolean(m.pricing.sourceBlendedPriceBasis)
+                      )}
                     </td>
 
                     {/* 6. Output Speed */}
@@ -1114,10 +1238,10 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
                         : "—"}
                     </td>
 
-                    {/* 7. Latency TTFT */}
+                    {/* 7. Time to first answer token */}
                     <td className="py-4 px-4 text-right font-mono tabular-nums text-sm text-neutral-700">
-                      {m.performance.ttftSeconds?.median != null
-                        ? formatLatency(m.performance.ttftSeconds.median)
+                      {getLatencySeconds(m) != null
+                        ? formatLatency(getLatencySeconds(m)!)
                         : "—"}
                     </td>
 
@@ -1139,7 +1263,7 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
                               onSelectModel?.(m);
                             }
                           }}
-                          className="px-2.5 py-1 rounded-full text-[11px] font-medium text-neutral-600 bg-neutral-100 hover:bg-neutral-200 cursor-pointer flex items-center gap-0.5 transition-colors"
+                          className="px-2.5 py-1 text-[11px] font-medium text-neutral-600 bg-neutral-100 hover:bg-neutral-200 cursor-pointer flex items-center gap-0.5 transition-colors"
                         >
                           <span>Model</span>
                           <span className="text-[10px]">↗</span>
@@ -1152,7 +1276,7 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
                               e.stopPropagation();
                               onCompareSingle(m);
                             }}
-                            className="px-2.5 py-1 rounded-full text-[11px] font-medium text-neutral-600 bg-neutral-100 hover:bg-neutral-900 hover:text-white transition-colors cursor-pointer border-0"
+                            className="px-2.5 py-1 text-[11px] font-medium text-neutral-600 bg-neutral-100 hover:bg-neutral-900 hover:text-white transition-colors cursor-pointer border-0"
                             title="Compare in Head-to-Head Radar"
                           >
                             <span>Compare</span>
@@ -1169,7 +1293,7 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
         {canScrollTableRight && (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute right-4 top-0 bottom-12 z-10 flex w-9 items-start justify-end rounded-r-2xl bg-gradient-to-l from-white via-white/80 to-transparent pr-1.5 pt-3 text-neutral-400 sm:right-6 lg:right-8"
+            className="pointer-events-none absolute right-4 top-0 bottom-12 z-10 flex w-9 items-start justify-end bg-gradient-to-l from-white via-white/80 to-transparent pr-1.5 pt-3 text-neutral-400 sm:right-6 lg:right-8"
           >
             <ChevronRight size={16} strokeWidth={1.75} />
           </div>
@@ -1235,8 +1359,10 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
                   generated per second across 100+ concurrent requests.
                 </p>
                 <p>
-                  <strong className="text-neutral-900">Latency (TTFT):</strong> Time to first token
-                  in milliseconds from the receipt of the last input token.
+                  <strong className="text-neutral-900">Latency:</strong> Time to the first answer
+                  token in seconds. This includes reasoning time when the model uses extended
+                  thinking; legacy time-to-first-token measurements are shown where no answer-token
+                  measurement is available.
                 </p>
                 <p>
                   <strong className="text-neutral-900">Time to 500 Tokens:</strong> Total elapsed

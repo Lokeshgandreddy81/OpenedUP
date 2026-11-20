@@ -17026,6 +17026,41 @@ export const AA_INTELLIGENCE_INDEX_TOKEN_MODELS_NOT_IN_CATALOG: Array<{
   { id: "aa-mistral-large-4-high", name: "Mistral Large 4 (High)", creator: "mistral" },
 ];
 
+// Current values from Artificial Analysis' LLM leaderboard for catalog entries
+// whose measured task time was missing from the local snapshot.
+const AA_TIME_PER_TASK_MINUTES_BY_MODEL_ID: Record<string, number> = {
+  "claude-opus-5-5-max-with-fallback": 25.7,
+  "claude-sonnet-5-5-max-with-fallback": 32.9,
+  "kimi-k3-1-pro": 39.5,
+  "gemini-4-argon-high": 28.4,
+  "grok-4-7-xhigh": 25.4,
+  "glm-5-3-max": 27.1,
+  "claude-haiku-5-5-max": 15.0,
+  "gpt-6-1-terra-max": 16.1,
+  "muse-spark-open-xhigh": 6.8,
+  "gpt-6-luna-max": 12.4,
+  "qwen3-8-27b-xhigh": 37.0,
+  "inkling-xhigh": 8.4,
+  "muse-glimmer-high": 4.7,
+  "gpt-oss-120b-high": 5.7,
+  "mimo-v2-6-pro": 36.7,
+  "qwen3-8-flash-next": 33.4,
+  "step-5-preview": 13.3,
+  "glm-5-3-flash": 41.4,
+  "mimo-v2-6-flash": 47.9,
+  "minimax-m3": 18.2,
+  "k2-horizon-375b-a23b": 3.7,
+  "beam-1-0": 2.2,
+  "solar-pro-4": 70.6,
+  "nemotron-3-5-super-vl": 4.7,
+  "gemini-3-5-flash-lite": 1.6,
+  "command-a": 3.2,
+  "nemotron-3-5-lightning": 4.0,
+  "granite-4-2-8b": 8.9,
+  "mistral-medium-3-5": 4.6,
+  "north-mini-code": 2.5,
+};
+
 export const BENCHMARK_MODELS: AIModelBenchmark[] = CATALOG_BENCHMARK_MODELS.map((model) => ({
   ...model,
   intelligenceIndexTokenTotals:
@@ -17033,6 +17068,11 @@ export const BENCHMARK_MODELS: AIModelBenchmark[] = CATALOG_BENCHMARK_MODELS.map
   quality: {
     ...model.quality,
     ...evaluationValuesByModelId.get(model.id),
+  },
+  performance: {
+    ...model.performance,
+    timePerTaskMinutes:
+      AA_TIME_PER_TASK_MINUTES_BY_MODEL_ID[model.id] ?? model.performance.timePerTaskMinutes,
   },
 }));
 
