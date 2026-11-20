@@ -8,6 +8,20 @@ import {
 } from "../integrations/supabaseAuth";
 import { ChatAuthContext, type ChatIdentity } from "./chatAuthState";
 
+// A development-only identity for UI audits. Vite replaces DEV with false in
+// production builds, so this path cannot be enabled by production env values.
+const isMockAuthEnabled = import.meta.env.DEV && import.meta.env.VITE_E2E_MOCK_AUTH === "true";
+const mockIdentity: ChatIdentity = {
+  uid: "e2e-sara-mobile-user",
+  email: "mobile.audit@example.test",
+  displayName: "Alexandra Mobile Audit",
+  role: "user",
+};
+
+function isMockSignedOut(): boolean {
+  return isMockAuthEnabled && window.localStorage.getItem("sara-e2e-signed-out") === "true";
+}
+
 function toIdentity(user: User | null): ChatIdentity | null {
   return user
     ? {
@@ -25,20 +39,33 @@ function toIdentity(user: User | null): ChatIdentity | null {
 }
 
 export const ChatAuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<ChatIdentity | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState<ChatIdentity | null>(
+    isMockAuthEnabled && !isMockSignedOut() ? mockIdentity : null
+  );
+  const [loading, setLoading] = useState(!isMockAuthEnabled);
   const [signInError, setSignInError] = useState<string | null>(null);
 
   useEffect(
-    () =>
-      subscribeToChatAuth((supabaseUser) => {
+    () => {
+      if (isMockAuthEnabled) {
+        setUser(isMockSignedOut() ? null : mockIdentity);
+        setLoading(false);
+        return;
+      }
+      return subscribeToChatAuth((supabaseUser) => {
         setUser(toIdentity(supabaseUser));
         setLoading(false);
-      }),
+      });
+    },
     []
   );
 
   const signIn = useCallback(async () => {
+    if (isMockAuthEnabled) {
+      window.localStorage.removeItem("sara-e2e-signed-out");
+      setUser(mockIdentity);
+      return;
+    }
     try {
       setSignInError(null);
       await signInForChat();
@@ -49,6 +76,11 @@ export const ChatAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const signOut = useCallback(async () => {
     setSignInError(null);
+    if (isMockAuthEnabled) {
+      window.localStorage.setItem("sara-e2e-signed-out", "true");
+      setUser(null);
+      return;
+    }
     await logout();
   }, []);
 

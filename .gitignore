@@ -87,3 +87,4 @@ marketing/
 *.zip
 .vercel
 .env*
+/audit-screenshots/

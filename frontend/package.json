@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test --test-concurrency=2 'src/**/*.test.ts'",
-    "test:e2e": "playwright test e2e/visual-pipeline.spec.ts"
+    "test:e2e": "playwright test --config=playwright.config.ts e2e"
   },
   "dependencies": {
     "@charan-interiors/contracts": "*",
