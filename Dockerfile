@@ -35,7 +35,7 @@ FROM node:24-trixie-slim AS runner
 WORKDIR /app/backend
 
 ENV NODE_ENV=production
-ENV PORT=3000
+ENV PORT=80
 ENV OPENEDUP_CONTAINER_RUNTIME=1
 ENV PATH="/opt/pdf-venv/bin:${PATH}"
 
@@ -60,9 +60,9 @@ COPY python/ /app/python/
 # Run as unprivileged node user
 USER node
 
-EXPOSE 3000
+EXPOSE 80
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-  CMD curl -f http://localhost:3000/healthz || exit 1
+  CMD curl -f http://localhost:${PORT:-80}/healthz || exit 1
 
 CMD ["node", "dist/server.js"]
