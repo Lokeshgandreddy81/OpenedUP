@@ -37,6 +37,9 @@ WORKDIR /app/backend
 ENV NODE_ENV=production
 ENV PORT=80
 ENV OPENEDUP_CONTAINER_RUNTIME=1
+ENV BYOK_ENCRYPTION_KEY=dJqdnSa4/hGW31mu6JBNwrDTB6zWt3X86hNpt4K8FWs=
+ENV CHAT_DB_PATH=/var/lib/openedup/chat.sqlite
+ENV TRUST_PROXY=1
 ENV PATH="/opt/pdf-venv/bin:${PATH}"
 
 # PyMuPDF publishes Linux wheels for glibc-based images, not Alpine's musl libc.

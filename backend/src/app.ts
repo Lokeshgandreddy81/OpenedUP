@@ -96,7 +96,11 @@ export function createApp(): Express {
   app.use(
     "/api",
     asyncHandler(async (_req, _res, next) => {
-      seedPromise ??= seedBuiltinSkills();
+      if (!seedPromise) {
+        seedPromise = seedBuiltinSkills().catch((err) => {
+          console.warn("Could not seed builtin skills; continuing without pre-seeded skills:", err);
+        });
+      }
       await seedPromise;
       next();
     })

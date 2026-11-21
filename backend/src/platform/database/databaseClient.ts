@@ -150,7 +150,9 @@ export function getDatabaseClient(): DatabaseClient {
   if (client) return client;
 
   const isVercel = process.env["VERCEL"] === "1";
-  const requireDatabaseUrl = isVercel || process.env["REQUIRE_DATABASE_URL"] === "1";
+  const isVercelContainer = process.env["OPENEDUP_CONTAINER_RUNTIME"] === "1";
+  const requireDatabaseUrl =
+    (isVercel && !isVercelContainer) || process.env["REQUIRE_DATABASE_URL"] === "1";
   const databaseUrl = process.env["DATABASE_URL"]?.trim();
 
   if (databaseUrl) {
@@ -158,7 +160,7 @@ export function getDatabaseClient(): DatabaseClient {
     return client;
   }
 
-  // On Vercel or when REQUIRE_DATABASE_URL=1, DATABASE_URL is strictly required; no SQLite fallback is permitted.
+  // On Vercel serverless or when REQUIRE_DATABASE_URL=1, DATABASE_URL is strictly required; no SQLite fallback is permitted.
   if (requireDatabaseUrl) {
     throw new Error(
       isVercel
