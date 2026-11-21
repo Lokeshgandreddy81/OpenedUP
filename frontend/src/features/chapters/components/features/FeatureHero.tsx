@@ -64,7 +64,7 @@ export const FeatureHero: React.FC<FeatureHeroProps> = ({ onGetStarted }) => {
         }}
       />
 
-      <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8 max-md:overflow-x-clip">
         <Reveal className="mx-auto max-w-5xl text-center">
           <h1 className="text-[40px] font-bold leading-[1.03] tracking-[-0.045em] text-neutral-950 sm:text-[64px] md:text-[76px] lg:text-[84px]">
             <span className="block">Think faster.</span>
@@ -113,7 +113,7 @@ const HeroChatMockup: React.FC = () => (
     {/* Left Sidebar */}
     <aside
       aria-label="Sara Workspace Navigation"
-      className="hidden w-[220px] shrink-0 flex-col bg-[#fafbfc] py-3 select-none sm:flex md:w-[236px]"
+      className="hidden w-[220px] shrink-0 flex-col bg-[#fafbfc] py-3 select-none md:flex md:w-[236px]"
     >
       {/* Top action row: Back navigation + Collapse sidebar */}
       <div className="mb-1 flex items-center justify-between px-3 pb-2">
@@ -265,7 +265,10 @@ const HeroChatMockup: React.FC = () => (
               <Plus className="h-4 w-4" strokeWidth={2.2} />
             </button>
             <span className="min-w-0 flex-1 truncate text-[13px] text-neutral-400 sm:text-[13.5px]">
-              Ask Sara anything or type / for skills and commands...
+              <span className="lg:hidden">Ask anything…</span>
+              <span className="hidden lg:inline">
+                Ask Sara anything or type / for skills and commands...
+              </span>
             </span>
             <Mic className="h-4 w-4 text-neutral-400" />
             <span className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-950 text-white">

@@ -846,7 +846,7 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
               </button>
             )}
             <div className="flex items-center gap-1.5 min-w-0">
-              <h1 className="text-[13px] font-medium text-neutral-900 tracking-tight truncate">
+              <h1 className="text-[13px] font-medium text-neutral-900 tracking-tight max-lg:whitespace-normal max-lg:break-words lg:truncate">
                 Scheduled Tasks
               </h1>
               {tasks.length > 0 && (
@@ -1637,14 +1637,14 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                   {/* Text Content */}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-1">
-                      <h3 className="text-[13px] font-medium text-neutral-900 tracking-tight group-hover:text-neutral-950 truncate">
+                      <h3 className="max-lg:whitespace-normal max-lg:break-words text-[13px] font-medium text-neutral-900 tracking-tight group-hover:text-neutral-950 lg:truncate">
                         {tmpl.title}
                       </h3>
                       <span className="text-[10px] font-medium bg-neutral-200/70 text-neutral-700 px-2 py-0.5 rounded-full capitalize shrink-0 border-0">
                         {tmpl.suggestedFrequency}
                       </span>
                     </div>
-                    <p className="text-[11.5px] text-neutral-500 leading-snug mt-1 line-clamp-2">
+                    <p className="text-[11.5px] text-neutral-500 leading-snug mt-1 line-clamp-2 max-lg:line-clamp-none">
                       {tmpl.description}
                     </p>
                   </div>

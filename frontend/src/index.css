@@ -2463,10 +2463,58 @@ select:focus-visible,
   color: transparent !important;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
   input,
   select,
   textarea {
     font-size: 16px !important;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 1023px) {
+  a[href] {
+    display: inline-flex;
+    min-width: 44px;
+    min-height: 44px;
+    align-items: center;
+  }
+}
+
+@media (max-width: 1023px) {
+  :is(button, [role="button"]) {
+    min-width: 46px;
+    min-height: 46px;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  .chat-composer-column {
+    padding-right: max(2rem, env(safe-area-inset-right));
+  }
+}
+
+@media (max-width: 767px) and (max-height: 450px) {
+  .chat-composer-column {
+    padding-right: max(1rem, env(safe-area-inset-right));
+  }
+
+  .chat-composer-actions {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    row-gap: 0.25rem;
+  }
+
+  .chat-model-label {
+    display: none;
+  }
+
+  .chat-model-label-short {
+    display: inline;
   }
 }

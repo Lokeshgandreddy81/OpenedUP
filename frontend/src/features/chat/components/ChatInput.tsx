@@ -907,11 +907,11 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             onKeyDown={handleKeyDown}
             placeholder={isDictating ? "Listening… speak now…" : placeholder}
             rows={1}
-            className="chat-composer-input w-full resize-none select-text bg-transparent px-1 py-0.5 text-base sm:text-[14.5px] font-normal leading-[1.5] tracking-normal text-neutral-900 text-left outline-none placeholder:font-normal placeholder:text-neutral-400 placeholder:text-base sm:placeholder:text-[14px] focus:placeholder:text-neutral-300 min-h-11 sm:min-h-[28px] max-h-[min(200px,35dvh)] overflow-y-auto"
+            className="chat-composer-input w-full resize-none select-text bg-transparent px-1 py-0.5 text-base md:text-[14.5px] font-normal leading-[1.5] tracking-normal text-neutral-900 text-left outline-none placeholder:font-normal placeholder:text-neutral-400 placeholder:text-base md:placeholder:text-[14px] focus:placeholder:text-neutral-300 min-h-11 sm:min-h-[28px] max-h-[min(200px,35dvh)] overflow-y-auto"
           />
 
           {/* Bottom action row: Plus on left, Model selector + Stop/Send on right */}
-          <div className="flex min-h-7 items-center justify-between select-none pt-0">
+          <div className="chat-composer-actions flex min-h-7 items-center justify-between select-none pt-0">
             {/* Left: Add context / file plus icon with popover menu */}
             {chapterContextLabel ? (
               <div
@@ -1119,18 +1119,21 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                     }
                   }}
                   aria-expanded={isModelDropdownOpen}
+                  aria-label={`Select model. Current model: ${currentModelName}`}
                   title={currentModelName}
                   className={`min-h-10 flex items-center gap-1.5 rounded-full border border-transparent px-2.5 py-1 text-[12px] font-medium text-neutral-700 transition-all duration-150 cursor-pointer hover:text-neutral-950 hover:bg-neutral-100/80 hover:border-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 sm:gap-2 ${
                     chapterContextLabel
                       ? "max-w-[min(56vw,360px)]"
-                    : "max-w-[min(44vw,360px)] max-sm:max-w-[32vw]"
+                    : "max-w-[min(44vw,360px)] max-lg:max-w-[min(28vw,180px)] max-[340px]:max-w-[64px]"
                   } ${
                     isModelDropdownOpen
                       ? "bg-neutral-100 text-neutral-950 shadow-none"
                       : "bg-transparent shadow-none"
                   }`}
                 >
-                  <span className="truncate text-[12px]">{currentModelName}</span>
+                  <span className="hidden truncate text-[12px] lg:inline">{currentModelName}</span>
+                  <span className="chat-model-label hidden text-[12px] min-[361px]:inline lg:hidden">Model</span>
+                  <span className="chat-model-label-short text-[12px] min-[361px]:hidden lg:hidden">AI</span>
                   {supportsEffort && (
                     <span className="text-[11px] text-neutral-400 font-normal">
                       {selectedEffort}

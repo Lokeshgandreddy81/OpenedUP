@@ -18,12 +18,12 @@ export const InsightWorkflow: React.FC = () => (
       }}
     />
 
-    <div className="mx-auto grid w-full max-w-[1180px] items-center gap-12 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:gap-16">
-      <Reveal>
+    <div className="mx-auto grid w-full min-w-0 max-w-[1180px] items-center gap-8 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:gap-16">
+      <Reveal className="min-w-0">
         <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-neutral-500 sm:text-[12px]">
           Workflow
         </p>
-        <h2 className="mt-4 text-[32px] font-medium leading-[1.08] tracking-[-0.04em] text-neutral-950 sm:text-[44px] md:text-[50px]">
+        <h2 className="mt-4 break-words text-[32px] font-medium leading-[1.08] tracking-[-0.04em] text-neutral-950 sm:text-[44px] md:text-[50px]">
           Four choices, one screen.
         </h2>
         <p className="mt-4 max-w-md text-[14.5px] leading-relaxed text-neutral-600 sm:text-[16px]">
@@ -51,7 +51,7 @@ export const InsightWorkflow: React.FC = () => (
         </ol>
       </Reveal>
 
-      <Reveal delay={120}>
+      <Reveal delay={120} className="min-w-0">
         <div className="overflow-hidden rounded-[30px] bg-transparent p-7 shadow-[0_30px_70px_-28px_rgba(15,23,42,0.22)] sm:p-9">
           {/* Header */}
           <div className="flex items-center justify-between pb-5">
@@ -89,7 +89,7 @@ export const InsightWorkflow: React.FC = () => (
                   <FileText className="h-[18px] w-[18px]" />
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate text-[14px] font-medium text-neutral-900">
+                  <p className="min-w-0 text-[14px] font-medium text-neutral-900 max-sm:break-words sm:truncate">
                     Module 3 · Readings
                   </p>
                   <p className="text-[11.5px] text-neutral-500">PDF · 24 pages</p>
@@ -111,7 +111,7 @@ export const InsightWorkflow: React.FC = () => (
                 <Play className="h-[18px] w-[18px]" />
               </span>
               <div className="min-w-0">
-                <p className="truncate text-[14px] font-medium text-neutral-900">
+                <p className="min-w-0 text-[14px] font-medium text-neutral-900 max-sm:break-words sm:truncate">
                   Lecture · Data Structures
                 </p>
                 <p className="text-[11.5px] text-neutral-500">Video · 12 min</p>

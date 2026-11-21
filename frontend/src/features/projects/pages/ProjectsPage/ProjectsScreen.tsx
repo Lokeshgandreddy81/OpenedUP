@@ -29,6 +29,7 @@ import { applyProjectSessionUpdate } from "../../components/projectUpdates";
 import {
   isProjectDataReadyForIdentity,
   shouldPersistProjectsLocally,
+  shouldShowProjectsLoading,
 } from "../../components/projectIdentity";
 import { ProjectWorkspaceView } from "../../components/ProjectWorkspaceView";
 import { ProjectSessionView } from "../../components/ProjectSessionView";
@@ -714,9 +715,12 @@ export const ProjectsScreen: React.FC<{
     ) : null;
 
   if (
-    authLoading ||
-    loadingAccountProjects ||
-    !isProjectDataReadyForIdentity(user?.uid ?? null, loadedAccountUid)
+    shouldShowProjectsLoading({
+      authLoading,
+      accountProjectsLoading: loadingAccountProjects,
+      isReadyForIdentity: isProjectDataReadyForIdentity(user?.uid ?? null, loadedAccountUid),
+      syncError: projectSyncError,
+    })
   ) {
     return (
       <div
@@ -891,7 +895,7 @@ export const ProjectsScreen: React.FC<{
       {projectSyncNotice}
       <div className="w-full px-6 sm:px-8 md:px-10 lg:px-12 pt-7 md:pt-8 pb-12 flex flex-col min-h-full">
         {/* ── Top Header Bar ── */}
-        <header className="w-full flex items-center justify-between gap-4 shrink-0 border-b border-neutral-200/60 pb-4 md:pb-5">
+        <header className="w-full flex flex-col items-stretch justify-between gap-4 shrink-0 border-b border-neutral-200/60 pb-4 md:pb-5 sm:flex-row sm:items-center">
           {/* Left: Projects Title in Editorial Serif */}
           <div className="flex items-center gap-3">
             <div>
@@ -905,7 +909,7 @@ export const ProjectsScreen: React.FC<{
           </div>
 
           {/* Right: Search, Sort, New project button */}
-          <div className="flex items-center gap-2">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap">
             {/* Search Toggle / Input */}
             <div className="relative flex items-center">
               {isSearchOpen ? (
@@ -1133,11 +1137,11 @@ export const ProjectsScreen: React.FC<{
                       <div className="relative z-10 flex min-w-0 flex-1 flex-col justify-between pointer-events-none">
                         <div className="flex min-w-0 items-start justify-between gap-3 pb-3">
                           <div className="min-w-0">
-                            <h3 className="truncate font-serif text-[18px] sm:text-[19px] leading-snug font-normal text-neutral-900 transition-colors group-hover:text-neutral-950">
+                            <h3 className="max-sm:break-words max-sm:[overflow-wrap:anywhere] font-serif text-[18px] sm:text-[19px] leading-snug font-normal text-neutral-900 transition-colors group-hover:text-neutral-950 sm:truncate">
                               {project.name}
                             </h3>
                             {project.description && (
-                              <p className="mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-neutral-600">
+                              <p className="mt-1.5 line-clamp-2 max-sm:line-clamp-none text-[13px] leading-relaxed text-neutral-600">
                                 {project.description}
                               </p>
                             )}
@@ -1235,7 +1239,7 @@ export const ProjectsScreen: React.FC<{
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[570px] rounded-3xl border border-neutral-200/60 bg-white p-6 shadow-[0_24px_64px_rgba(15,23,42,0.12)] flex flex-col animate-in zoom-in-95 duration-150 select-none sm:p-7"
+            className="w-full max-w-[570px] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-3xl border border-neutral-200/60 bg-white p-6 shadow-[0_24px_64px_rgba(15,23,42,0.12)] flex flex-col animate-in zoom-in-95 duration-150 select-none sm:p-7"
           >
             {/* Modal Header */}
             <div className="flex items-center justify-between mb-6">
@@ -1262,6 +1266,7 @@ export const ProjectsScreen: React.FC<{
                 </label>
                 <input
                   type="text"
+                  autoComplete="off"
                   autoFocus
                   required
                   value={newName}

@@ -479,7 +479,7 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
 
   return (
     <div className="flex-1 w-full h-full min-w-0 bg-white flex flex-col font-sans select-none overflow-y-auto overflow-x-hidden">
-      <div className="w-full px-4 sm:px-8 md:px-10 lg:px-12 pt-6 sm:pt-7 md:pt-8 pb-12 flex flex-col min-w-0">
+      <div className="w-full px-4 sm:px-8 md:px-10 lg:px-12 max-md:px-4 pt-6 sm:pt-7 md:pt-8 pb-12 flex flex-col min-w-0">
         {/* Title in Editorial Serif font matching design */}
         <div className="flex items-center justify-between">
           <div className="min-w-0">
@@ -603,15 +603,22 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
 
           {/* Right: Search, Filter icon, + Add button */}
           {(activeCategory === "Providers" || activeCategory === "Skills") && (
-            <div className="flex items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-2.5 w-full max-md:w-full sm:w-auto">
               {/* Search Input */}
-              <div className="relative flex-1 sm:flex-initial flex items-center min-w-0">
+              <div className="relative flex-1 sm:flex-initial flex items-center min-w-0 max-md:flex-1">
                 <Search
                   size={14}
                   className="absolute left-2.5 text-neutral-400 pointer-events-none"
                 />
                 <input
-                  type="text"
+                  type="search"
+                  name="customize-search"
+                  autoComplete="off"
+                  aria-label={
+                    activeCategory === "Providers"
+                      ? "Search providers, models, or tags"
+                      : "Search skills by name, description, or capabilities"
+                  }
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={
@@ -621,7 +628,7 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
                         ? "Search skills by name, description, or capabilities"
                         : "Search"
                   }
-                  className="h-10 sm:h-9 pl-8 pr-7 w-full sm:w-56 md:w-72 text-[13px] text-neutral-900 placeholder-neutral-500 bg-neutral-50 rounded-xl outline-none focus:ring-2 focus:ring-neutral-900/40 transition-shadow"
+                  className="h-10 sm:h-9 pl-8 pr-7 w-full sm:w-56 md:w-72 max-md:!w-full text-[13px] text-neutral-900 placeholder-neutral-500 bg-neutral-50 rounded-xl outline-none focus:ring-2 focus:ring-neutral-900/40 transition-shadow"
                 />
                 {searchQuery && (
                   <button
@@ -1045,7 +1052,7 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
                           title={provider.name}
                         />
                         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-                          <span className="truncate text-[14px] font-medium text-neutral-900 sm:text-[14.5px]">
+                          <span className="min-w-0 text-[14px] font-medium text-neutral-900 max-lg:whitespace-normal max-lg:break-words lg:truncate sm:text-[14.5px]">
                             {provider.name}
                           </span>
                           {hasUnsavedDraft && (
@@ -1114,6 +1121,8 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
                               <div className="relative flex-1">
                                 <input
                                   id={`provider-key-${provider.id}`}
+                                  name={`provider-key-${provider.id}`}
+                                  autoComplete="new-password"
                                   type={isRevealed ? "text" : "password"}
                                   value={currentInput}
                                   onChange={(e) => {
@@ -1424,6 +1433,9 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
                                   </span>
                                   <input
                                     type="text"
+                                    name="custom-provider-model-id"
+                                    autoComplete="off"
+                                    aria-label="OpenRouter model ID"
                                     value={customModelId}
                                     onChange={(e) => setCustomModel(e.target.value)}
                                     placeholder="openai/gpt-4o-mini"
@@ -1508,6 +1520,8 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
 
                               <div className="pt-2 flex items-center gap-2">
                                 <input
+                                  name={`provider-endpoint-${provider.id}`}
+                                  autoComplete="url"
                                   type="url"
                                   value={currentUrl}
                                   onChange={(event) => {

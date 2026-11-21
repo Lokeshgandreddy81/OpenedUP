@@ -535,7 +535,7 @@ export const WorkspaceSyncModal: React.FC<WorkspaceSyncModalProps> = ({
         }`}
       >
         {/* TOP ARCHITECTURAL HEADER BLOCK (#006EFF) */}
-        <div className="bg-[#006EFF] text-white px-6 py-5 border-b border-white/25 shrink-0 flex items-start justify-between gap-4">
+        <div className="bg-[#006EFF] text-white px-6 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-5 border-b border-white/25 shrink-0 flex items-start justify-between gap-4 max-sm:px-4 max-sm:pt-[calc(0.5rem+env(safe-area-inset-top))] max-sm:pb-2 max-sm:gap-2">
           <div className="min-w-0">
             <div className="flex items-center gap-2.5">
               <span className="font-mono-badge px-2 py-0.5 bg-white text-[#006EFF]">
@@ -543,12 +543,18 @@ export const WorkspaceSyncModal: React.FC<WorkspaceSyncModalProps> = ({
               </span>
               <span className="font-mono-badge text-white/80">DRIVE &amp; GMAIL OAUTH 2.0</span>
             </div>
-            <h2 className="m-0 mt-2 text-[28px] md:text-[34px] tracking-[-0.02em] leading-[0.95]">
-              Sync Drive &amp; Gmail Receipts
+            <h2 className="m-0 mt-2 text-[28px] md:text-[34px] tracking-[-0.02em] leading-[0.95] max-sm:mt-1 max-sm:text-[20px] max-sm:leading-tight">
+              <span className="max-sm:hidden">Sync Drive &amp; Gmail Receipts</span>
+              <span className="hidden max-sm:inline">Sync Drive &amp; Gmail</span>
             </h2>
-            <p className="m-0 mt-1.5 text-[14.5px] text-white/85 leading-[1.35]">
-              Pull receipt photos from a shared Drive folder or billing emails from Gmail directly
-              into the Sara audit engine.
+            <p className="m-0 mt-1.5 text-[14.5px] text-white/85 leading-[1.35] max-sm:mt-1 max-sm:text-[16px]">
+              <span className="max-sm:hidden">
+                Pull receipt photos from a shared Drive folder or billing emails from Gmail directly
+                into the Sara audit engine.
+              </span>
+              <span className="hidden max-sm:inline">
+                Import receipts from both.
+              </span>
             </p>
           </div>
 
@@ -566,20 +572,21 @@ export const WorkspaceSyncModal: React.FC<WorkspaceSyncModalProps> = ({
         {/* SCROLLABLE BODY */}
         <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-[#006EFF]/25 no-native-scrollbar no-scrollbar">
           {/* STEP 1: GOOGLE ACCOUNT & SCOPE SELECTION */}
-          <section className="p-6 bg-[#F5F9FF]">
+          <section className="p-6 bg-[#F5F9FF] max-sm:p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <span className="font-mono-badge px-1.5 py-0.5 bg-[#006EFF] text-white">
                   STEP 01
                 </span>
                 <h3 className="m-0 text-[19px] tracking-[-0.01em]">
-                  Google Account &amp; Scope Selection
+                  <span className="max-sm:hidden">Google Account &amp; Scope Selection</span>
+                  <span className="hidden max-sm:inline">Choose Google account</span>
                 </h3>
               </div>
             </div>
 
             {/* Source Selection Checkboxes */}
-            <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3 max-sm:mt-3 max-sm:gap-2">
               <div
                 onClick={() => setScanDrive((v) => !v)}
                 role="checkbox"
@@ -591,7 +598,7 @@ export const WorkspaceSyncModal: React.FC<WorkspaceSyncModalProps> = ({
                     setScanDrive((v) => !v);
                   }
                 }}
-                className={`p-3.5 border cursor-pointer flex items-start gap-3 transition-colors ${
+                className={`p-3.5 max-sm:p-2 border cursor-pointer flex items-start gap-3 transition-colors ${
                   scanDrive
                     ? "bg-white border-[#006EFF]"
                     : "bg-white/60 border-[#006EFF]/35 hover:border-[#006EFF]"
@@ -611,8 +618,9 @@ export const WorkspaceSyncModal: React.FC<WorkspaceSyncModalProps> = ({
                     </span>
                     <span className="text-[15.5px]">Google Drive Folder</span>
                   </div>
-                  <p className="m-0 mt-1 text-[12.5px] text-[#006EFF]/75 leading-snug">
-                    Scan receipt images &amp; PDFs inside any Drive folder.
+                  <p className="m-0 mt-1 text-[12.5px] text-[#006EFF]/75 leading-snug max-sm:text-[14px]">
+                    <span className="max-sm:hidden">Scan receipt images &amp; PDFs inside any Drive folder.</span>
+                    <span className="hidden max-sm:inline">Scan receipt photos and PDFs.</span>
                   </p>
                 </div>
               </div>
@@ -628,7 +636,7 @@ export const WorkspaceSyncModal: React.FC<WorkspaceSyncModalProps> = ({
                     setScanGmail((v) => !v);
                   }
                 }}
-                className={`p-3.5 border cursor-pointer flex items-start gap-3 transition-colors ${
+                className={`p-3.5 max-sm:p-2 border cursor-pointer flex items-start gap-3 transition-colors ${
                   scanGmail
                     ? "bg-white border-[#006EFF]"
                     : "bg-white/60 border-[#006EFF]/35 hover:border-[#006EFF]"
@@ -646,10 +654,12 @@ export const WorkspaceSyncModal: React.FC<WorkspaceSyncModalProps> = ({
                     <span className="font-mono-badge px-1.5 py-0.5 bg-[#BEDBFF] text-[#006EFF]">
                       GMAIL
                     </span>
-                    <span className="text-[15.5px]">Gmail Receipts &amp; Invoices</span>
+                    <span className="text-[15.5px] max-sm:hidden">Gmail Receipts &amp; Invoices</span>
+                    <span className="hidden text-[15.5px] max-sm:inline">Gmail receipts</span>
                   </div>
-                  <p className="m-0 mt-1 text-[12.5px] text-[#006EFF]/75 leading-snug">
-                    Optional — pull receipt attachments &amp; HTML billing emails.
+                  <p className="m-0 mt-1 text-[12.5px] text-[#006EFF]/75 leading-snug max-sm:text-[14px]">
+                    <span className="max-sm:hidden">Optional — pull receipt attachments &amp; HTML billing emails.</span>
+                    <span className="hidden max-sm:inline">Find receipt attachments in billing emails.</span>
                   </p>
                 </div>
               </div>
@@ -746,7 +756,8 @@ export const WorkspaceSyncModal: React.FC<WorkspaceSyncModalProps> = ({
             <div className="flex items-center gap-2.5">
               <span className="font-mono-badge px-1.5 py-0.5 bg-[#006EFF] text-white">STEP 02</span>
               <h3 className="m-0 text-[19px] tracking-[-0.01em]">
-                Source Filters &amp; Cost Center Tagging
+                <span className="max-sm:hidden">Source Filters &amp; Cost Center Tagging</span>
+                <span className="hidden max-sm:inline">Sources &amp; cost center</span>
               </h3>
             </div>
 
@@ -785,9 +796,11 @@ export const WorkspaceSyncModal: React.FC<WorkspaceSyncModalProps> = ({
                   <label className="text-[13px] text-[#006EFF]/80">
                     Paste Google Drive Folder URL or Folder ID:
                   </label>
-                  <div className="flex items-stretch gap-2">
+                  <div className="flex min-w-0 items-stretch gap-2">
                     <input
                       type="text"
+                      name="drive-folder-url"
+                      autoComplete="url"
                       value={folderInput}
                       onChange={(e) => {
                         const val = e.target.value;
@@ -805,15 +818,16 @@ export const WorkspaceSyncModal: React.FC<WorkspaceSyncModalProps> = ({
                           void handleApplyFolderInput();
                         }
                       }}
-                      placeholder="https://drive.google.com/drive/folders/1a2b3c... or Folder ID"
-                      className="flex-1 bg-white text-[#006EFF] px-3 py-1.5 text-[14px] border border-[#006EFF] outline-none"
+                      placeholder="Folder URL or ID"
+                      className="w-full min-w-0 flex-1 bg-white text-[#006EFF] px-3 py-1.5 text-base border border-[#006EFF] outline-none max-sm:px-2"
                     />
                     <button
                       type="button"
                       onClick={() => void handleApplyFolderInput()}
-                      className="px-3.5 py-1.5 bg-[#006EFF] text-white font-mono-badge cursor-pointer hover:bg-[#3389FF] transition-colors shrink-0"
+                      className="px-3.5 py-1.5 max-sm:px-2 bg-[#006EFF] text-white font-mono-badge cursor-pointer hover:bg-[#3389FF] transition-colors shrink-0"
                     >
-                      USE FOLDER
+                      <span className="sm:hidden">Use</span>
+                      <span className="hidden sm:inline">USE FOLDER</span>
                     </button>
                   </div>
                   {folderResolveStatus && (
@@ -823,24 +837,31 @@ export const WorkspaceSyncModal: React.FC<WorkspaceSyncModalProps> = ({
 
                 {/* In-App Drive Folder Browser */}
                 <div className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[13px] text-[#006EFF]/80">
+                  <div className="flex items-center justify-between gap-2 max-sm:flex-col max-sm:items-stretch">
+                    <span className="text-[13px] text-[#006EFF]/80 max-sm:w-full">
                       Or pick a folder from your Google Drive:
                     </span>
                     <input
-                      type="text"
+                      type="search"
+                      name="drive-folder-search"
+                      autoComplete="off"
                       value={folderSearch}
                       onChange={(e) => setFolderSearch(e.target.value)}
-                      placeholder="Search folders (e.g. Sara Test Receipts)…"
-                      className="w-56 sm:w-64 bg-white text-[#006EFF] px-2.5 py-1 text-[13px] border border-[#006EFF]/50 focus:border-[#006EFF] outline-none"
+                      placeholder="Search folders…"
+                      className="w-56 sm:w-64 bg-white text-[#006EFF] px-2.5 py-1 text-[13px] border border-[#006EFF]/50 focus:border-[#006EFF] outline-none max-sm:w-full"
                     />
                   </div>
 
                   <div className="max-h-[144px] overflow-y-auto border border-[#006EFF]/30 bg-white divide-y divide-[#006EFF]/15 no-native-scrollbar no-scrollbar">
                     {!accessToken ? (
                       <div className="px-3 py-3 text-[13px] text-[#006EFF]/70">
-                        Connect your Google account in Step 01 to browse your Drive folders live, or
-                        paste a folder link above.
+                        <span className="max-sm:hidden">
+                          Connect your Google account in Step 01 to browse your Drive folders live, or
+                          paste a folder link above.
+                        </span>
+                        <span className="hidden max-sm:inline">
+                          Connect Google in Step 01 or paste a folder link above.
+                        </span>
                       </div>
                     ) : isLoadingFolders ? (
                       <div className="px-3 py-3 text-[13px] text-[#006EFF]/75">
@@ -929,6 +950,8 @@ export const WorkspaceSyncModal: React.FC<WorkspaceSyncModalProps> = ({
 
                 <input
                   type="text"
+                  name="gmail-search-query"
+                  autoComplete="off"
                   value={gmailQuery}
                   onChange={(e) => setGmailQuery(e.target.value)}
                   className="w-full bg-white text-[#006EFF] px-3 py-1.5 text-[13.5px] border border-[#006EFF] outline-none font-mono"
@@ -999,6 +1022,8 @@ export const WorkspaceSyncModal: React.FC<WorkspaceSyncModalProps> = ({
                   <label className="flex flex-col gap-1 text-[12.5px]">
                     <span>From date</span>
                     <input
+                      name="custom-start-date"
+                      autoComplete="off"
                       type="date"
                       value={customStartDate}
                       onChange={(e) => setCustomStartDate(e.target.value)}
@@ -1008,6 +1033,8 @@ export const WorkspaceSyncModal: React.FC<WorkspaceSyncModalProps> = ({
                   <label className="flex flex-col gap-1 text-[12.5px]">
                     <span>To date</span>
                     <input
+                      name="custom-end-date"
+                      autoComplete="off"
                       type="date"
                       value={customEndDate}
                       onChange={(e) => setCustomEndDate(e.target.value)}
@@ -1172,7 +1199,7 @@ export const WorkspaceSyncModal: React.FC<WorkspaceSyncModalProps> = ({
         </div>
 
         {/* BOTTOM STICKY INGESTION BAR */}
-        <div className="px-6 py-4 bg-[#BEDBFF] border-t border-[#006EFF] shrink-0 flex flex-col gap-2">
+        <div className="px-6 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] bg-[#BEDBFF] border-t border-[#006EFF] shrink-0 flex flex-col gap-2 max-sm:px-4 max-sm:pt-2 max-sm:pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
           {isDownloading && downloadProgress && (
             <div className="flex flex-col gap-1">
               <div className="flex items-center justify-between text-[13px] tabular-nums">
@@ -1191,16 +1218,19 @@ export const WorkspaceSyncModal: React.FC<WorkspaceSyncModalProps> = ({
             </div>
           )}
 
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center justify-between gap-4 max-sm:gap-2">
             <div className="flex flex-col min-w-0 gap-0.5">
-              <div className="text-[13.5px] text-[#006EFF] truncate">
+              <div className="text-[13.5px] text-[#006EFF] max-sm:flex max-sm:flex-wrap max-sm:gap-1">
                 Cost center:{" "}
                 <span className="font-mono-badge px-1.5 py-0.5 bg-white text-[#006EFF]">
                   {defaultCostCenter}
                 </span>
               </div>
-              <span className="text-[11.5px] text-[#006EFF]/80 truncate">
-                By ingesting, you consent to sending selected receipts to Gemini for extraction.
+              <span className="text-[11.5px] leading-4 text-[#006EFF]/80">
+                <span className="sm:hidden">Selected receipts are sent to Gemini for extraction.</span>
+                <span className="hidden sm:inline">
+                  By ingesting, you consent to sending selected receipts to Gemini for extraction.
+                </span>
               </span>
             </div>
 
@@ -1208,7 +1238,7 @@ export const WorkspaceSyncModal: React.FC<WorkspaceSyncModalProps> = ({
               type="button"
               disabled={selectedItems.length === 0 || isDownloading}
               onClick={() => void handleIngestSelected()}
-              className="shoebox-link text-[20px] md:text-[22px] text-[#006EFF] disabled:opacity-40 shrink-0"
+              className="shoebox-link text-[20px] md:text-[22px] text-[#006EFF] disabled:opacity-40 shrink-0 max-sm:text-[15px]"
             >
               {isDownloading ? (
                 <span>
@@ -1216,8 +1246,11 @@ export const WorkspaceSyncModal: React.FC<WorkspaceSyncModalProps> = ({
                 </span>
               ) : (
                 <span>
+                  <span className="sm:hidden">Ingest {selectedItems.length} files →</span>
+                  <span className="hidden sm:inline">
                   ingest &amp; audit <RollingNumber value={selectedItems.length} />{" "}
                   {selectedItems.length === 1 ? "file" : "files"} →
+                  </span>
                 </span>
               )}
             </button>

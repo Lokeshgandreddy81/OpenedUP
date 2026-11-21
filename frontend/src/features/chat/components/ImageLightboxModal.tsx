@@ -124,7 +124,7 @@ export const ImageLightboxModal: React.FC<ImageLightboxModalProps> = ({
           className={`rounded-xl shadow-2xl transition-all duration-200 object-contain cursor-zoom-in ${
             isZoomed
               ? "max-h-none max-w-none cursor-zoom-out scale-125 my-auto"
-              : "max-h-[82vh] max-w-[92vw]"
+              : "max-h-[82dvh] max-w-[92vw]"
           }`}
         />
       </div>

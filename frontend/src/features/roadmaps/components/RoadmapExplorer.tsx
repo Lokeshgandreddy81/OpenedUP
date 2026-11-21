@@ -305,6 +305,7 @@ export const RoadmapExplorer: React.FC<RoadmapExplorerProps> = ({ onBack, isEmbe
               <Search size={15} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
               <input
                 type="search"
+                autoComplete="off"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search roadmaps"

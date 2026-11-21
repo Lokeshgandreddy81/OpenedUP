@@ -553,7 +553,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
             aria-haspopup="menu"
             aria-expanded={accountMenuOpen}
             aria-label={`Account menu for ${accountLabel}`}
-            className="flex min-w-0 flex-1 items-center gap-2.5 text-left transition-colors border-0 cursor-pointer rounded-lg hover:bg-neutral-100/80 p-1 -m-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+            className="flex min-w-0 flex-1 items-center gap-2.5 text-left transition-colors border-0 cursor-pointer rounded-lg hover:bg-neutral-100/80 p-1 -m-1 max-[1023px]:m-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
           >
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#E03E3E] text-[12px] font-bold text-white tracking-wide">
               {accountInitial}
