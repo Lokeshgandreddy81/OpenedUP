@@ -1,6 +1,5 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { ChatGPTLogo } from "./LandingNavbar";
 
 interface FooterLinkItem {
   label: string;
@@ -15,19 +14,18 @@ const footerGroups: Array<{
   {
     title: "Product",
     items: [
-      { label: "Features", href: "/features" },
-      { label: "Agents", href: "/coding-agents" },
-      { label: "Workflows", href: "/#workflows" },
-      { label: "Plugins & Skills", href: "/docs" },
+      { label: "Product overview", href: "/features" },
+      { label: "Coding workflows", href: "/coding-agents" },
+      { label: "Projects", href: "/projects" },
+      { label: "Roadmaps", href: "/roadmap" },
     ],
   },
   {
-    title: "Capabilities",
+    title: "Explore Sara",
     items: [
-      { label: "Multi-Agent Orchestration", href: "/features" },
-      { label: "Contextual Code Review", href: "/features" },
-      { label: "Automated Bug Fixes", href: "/features" },
-      { label: "Live Browser Verification", href: "/features" },
+      { label: "Pricing", href: "/features#pricing" },
+      { label: "Model benchmarks", href: "/benchmarks" },
+      { label: "Documentation", href: "/docs" },
     ],
   },
   {
@@ -35,15 +33,13 @@ const footerGroups: Array<{
     items: [
       { label: "Documentation", href: "/docs" },
       { label: "API Reference", href: "/docs#reference" },
-      { label: "Changelog", href: "/roadmap" },
       { label: "GitHub", href: "https://github.com/Lokeshgandreddy81/OpenedUP", external: true },
-      { label: "Benchmarks", href: "/benchmarks" },
     ],
   },
   {
     title: "Company",
     items: [
-      { label: "About", href: "/#about" },
+      { label: "About Sara", href: "/#writing" },
       { label: "Careers", href: "mailto:careers@tosara.in", external: true },
       { label: "Privacy Policy", href: "/privacy" },
       { label: "Terms of Service", href: "/terms" },
@@ -55,15 +51,12 @@ const footerGroups: Array<{
 export const SaraFooter: React.FC = () => (
   <footer className="border-t border-neutral-200/80 bg-[#fafafa] text-neutral-600">
     <div className="mx-auto max-w-[1440px] px-6 py-16 sm:px-10 sm:py-20 lg:px-12">
-      <div className="grid grid-cols-2 gap-10 md:grid-cols-5 lg:gap-14">
+      <div className="grid grid-cols-2 gap-8 md:grid-cols-3 lg:gap-10">
         <div className="col-span-2 space-y-4 md:col-span-1">
-          <Link to="/" className="flex items-center gap-2.5 text-neutral-950 no-underline">
-            <ChatGPTLogo className="h-5 w-5 text-neutral-950" />
+          <Link to="/" aria-label="Sara Home" className="flex items-center gap-2.5 text-neutral-950 no-underline">
+            <img src="/logos/brand-logo.png" alt="" className="h-5 w-5 object-contain" />
             <span className="text-[17px] font-semibold tracking-tight">Sara</span>
           </Link>
-          <p className="max-w-[240px] text-[13px] leading-relaxed text-neutral-500">
-            The AI coding agent built to drive real engineering work across your entire stack.
-          </p>
         </div>
 
         {footerGroups.map((group) => (

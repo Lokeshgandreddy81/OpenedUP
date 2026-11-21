@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { LandingNavbar } from "../components/landing/LandingNavbar";
 import { SaraFooter } from "../components/landing/SaraFooter";
 import { FeatureHero } from "../components/features/FeatureHero";
@@ -10,11 +10,17 @@ import { FeatureCta } from "../components/features/FeatureCta";
 
 export const FeaturesPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     containerRef.current?.scrollTo({ top: 0 });
-  }, []);
+    if (location.hash === "#pricing") {
+      requestAnimationFrame(() => {
+        containerRef.current?.querySelector<HTMLElement>("#pricing")?.scrollIntoView({ behavior: "smooth" });
+      });
+    }
+  }, [location.hash]);
 
   const handleStart = () => {
     navigate("/chat");

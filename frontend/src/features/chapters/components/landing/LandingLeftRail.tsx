@@ -4,13 +4,11 @@ import { useNavigate } from "react-router-dom";
 export interface LandingLeftRailProps {
   activeSection: string;
   onSectionClick: (sectionId: string) => void;
-  onGetStarted: () => void;
 }
 
 export const LandingLeftRail: React.FC<LandingLeftRailProps> = ({
   activeSection,
   onSectionClick,
-  onGetStarted,
 }) => {
   const navigate = useNavigate();
 
@@ -20,12 +18,11 @@ export const LandingLeftRail: React.FC<LandingLeftRailProps> = ({
     { id: "production", label: "In production" },
     { id: "questions", label: "Questions" },
     { id: "writing", label: "Writing" },
-    { id: "careers", label: "Careers" },
   ];
 
   return (
     <aside className="rail rail-toc hidden lg:flex w-[208px] shrink-0 sticky top-0 flex-col pt-16 pb-12 select-none">
-      {/* Brand Logo & Wordmark matching supermemory.ai .brand */}
+      {/* Sara brand */}
       <a
         href="#top"
         onClick={(e) => {
@@ -40,15 +37,14 @@ export const LandingLeftRail: React.FC<LandingLeftRailProps> = ({
           alt="Sara"
           className="h-6 w-6 object-contain shrink-0"
         />
-        <span
-          className="text-[23px] font-bold tracking-[-0.04em] text-[#0b1015] leading-none"
-          style={{ fontFamily: '"Geist", "Geist Fallback", sans-serif' }}
-        >
-          sara
-        </span>
+        <img
+          src="/logos/sara.png"
+          alt="SARA"
+          className="h-[18px] w-auto object-contain brightness-0"
+        />
       </a>
 
-      {/* Human / Agent Format Switcher matching supermemory.ai .format-switch */}
+      {/* Human / Agent format switcher */}
       <div className="mt-5 inline-flex w-fit items-center rounded-[7px] border border-[#0b10151a] bg-[#f4f4f6] p-[3px] gap-[2px] text-[11px] font-medium leading-[16px]">
         <button
           type="button"
@@ -66,7 +62,7 @@ export const LandingLeftRail: React.FC<LandingLeftRailProps> = ({
         </button>
       </div>
 
-      {/* Main Site Navigation matching supermemory.ai .nav (.rail .nav:first-of-type mt-10, gap-4, text-[15px]) */}
+      {/* Primary site navigation */}
       <nav className="mt-10 relative flex flex-col items-start gap-4 text-[15px] leading-[1.4] tracking-[-0.006em] font-normal text-[#0b1015ad]">
         {/* Active blue square indicator (.nav-mark) positioned in gutter at left: -16px */}
         <span
@@ -90,31 +86,10 @@ export const LandingLeftRail: React.FC<LandingLeftRailProps> = ({
         </button>
         <button
           type="button"
-          onClick={() => navigate("/blog")}
-          className="text-[#0b1015ad] hover:text-[#0b1015] transition-colors text-left cursor-pointer"
-        >
-          Blog
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate("/changelog")}
-          className="text-[#0b1015ad] hover:text-[#0b1015] transition-colors text-left cursor-pointer"
-        >
-          Changelog
-        </button>
-        <button
-          type="button"
-          onClick={() => onSectionClick("writing")}
+          onClick={() => navigate("/features#pricing")}
           className="text-[#0b1015ad] hover:text-[#0b1015] transition-colors text-left cursor-pointer"
         >
           Pricing
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate("/insights")}
-          className="text-[#0b1015ad] hover:text-[#0b1015] transition-colors text-left cursor-pointer"
-        >
-          Research
         </button>
         <button
           type="button"
@@ -124,17 +99,9 @@ export const LandingLeftRail: React.FC<LandingLeftRailProps> = ({
           <span>Docs</span>
           <span className="text-[12px] opacity-60">↗</span>
         </button>
-        <button
-          type="button"
-          onClick={onGetStarted}
-          className="inline-flex items-center gap-1.5 text-[#0b1015ad] hover:text-[#0b1015] transition-colors text-left cursor-pointer"
-        >
-          <span>Console</span>
-          <span className="text-[12px] opacity-60">↗</span>
-        </button>
       </nav>
 
-      {/* Dashed Rule matching supermemory.ai .rail-rule (my-6, 1px) */}
+      {/* Divider before page sections */}
       <div
         className="my-6 h-px w-full"
         style={{
@@ -142,7 +109,7 @@ export const LandingLeftRail: React.FC<LandingLeftRailProps> = ({
         }}
       />
 
-      {/* ON THIS PAGE Scrollspy with Millimeter Ruler Scale matching supermemory.ai .nav-here */}
+      {/* On-page section navigation */}
       <div className="relative flex flex-col items-start w-full">
         <span className="font-mono text-[11px] font-medium tracking-[0.06em] uppercase text-[#0b101599] leading-[14px] mb-4">
           On this page
