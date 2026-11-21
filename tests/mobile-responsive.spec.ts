@@ -1,9 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const auditScreenshotsDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../audit-screenshots");
 
 const matrix = [
   { name: "landing", path: "/" },
+  { name: "catch-all", path: "/unmatched-mobile-route" },
   { name: "welcome", path: "/welcome" },
   { name: "sign-in", path: "/sign-in" },
   { name: "auth-callback", path: "/auth/callback" },
@@ -38,6 +42,7 @@ const matrix = [
 const widths = [320, 375, 414, 768, 1024, 1440];
 const portraitHeight = 900;
 const findings: Array<Record<string, unknown>> = [];
+const violations: Array<{ route: string; width: number; checks: string[] }> = [];
 let fixtureMode: "empty" | "large" | "error" = "empty";
 
 async function installFixtures(page: Page) {
@@ -78,6 +83,7 @@ async function installFixtures(page: Page) {
       })) : []
     };
     else if (pathname === "/api/credentials") body = { providers: [] };
+    else if (pathname === "/api/artifacts") body = { artifacts: [] };
     else if (pathname.includes("directory/categories")) body = { categories: [] };
     else if (pathname.includes("directory/skills") || pathname === "/api/skills") body = { skills: [] };
     else if (pathname.includes("scheduled-tasks")) body = { tasks: [], task: null, runs: [] };
@@ -95,14 +101,69 @@ async function inspect(page: Page, name: string, width: number, viewport: "portr
       const style = getComputedStyle(element);
       return rect.width > 0 && rect.height > 0 && style.visibility !== "hidden" && style.display !== "none";
     };
-    const interactive = Array.from(document.querySelectorAll("button, a[href], input, select, textarea, [role=button], [tabindex]:not([tabindex='-1'])"))
+    const interactiveSelector = "button, a[href], input, select, textarea, [role=button], [role=checkbox], [role=switch], [role=tab], [role=menuitem], [role=option], [role=slider]";
+    const interactive = Array.from(document.querySelectorAll(interactiveSelector))
       .filter(visible)
       .map((element) => {
         const rect = element.getBoundingClientRect();
         return { tag: element.tagName, label: (element.getAttribute("aria-label") || element.textContent || "").trim().slice(0, 80), width: Math.round(rect.width), height: Math.round(rect.height) };
       });
+    const innerOverflow = Array.from(document.querySelectorAll("body *"))
+      .filter(visible)
+      .filter((element) => !element.closest(".sr-only"))
+      .filter((element) => {
+        const style = getComputedStyle(element);
+        const intentionalHorizontalScroll = ["auto", "scroll"].includes(style.overflowX);
+        const intentionalClip = ["hidden", "clip"].includes(style.overflowX);
+        const isSvgGeometry = element.namespaceURI === "http://www.w3.org/2000/svg";
+        const containsIntentionalHorizontalScroll = Boolean(
+          element.querySelector("[data-mobile-horizontal-scroll='intentional']")
+        );
+        let insideIntentionalScroll = false;
+        for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+          if (["auto", "scroll"].includes(getComputedStyle(parent).overflowX)) {
+            insideIntentionalScroll = true;
+            break;
+          }
+        }
+        return !intentionalHorizontalScroll && !intentionalClip && !isSvgGeometry && !insideIntentionalScroll && !containsIntentionalHorizontalScroll && element.scrollWidth > element.clientWidth;
+      })
+      .slice(0, 40)
+      .map((element) => {
+        const rect = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        return { tag: element.tagName, className: String((element as HTMLElement).className).slice(0, 100), scrollWidth: element.scrollWidth, clientWidth: element.clientWidth, overflowX: style.overflowX, left: Math.round(rect.left), right: Math.round(rect.right) };
+      });
+    const offscreenInteractive = Array.from(document.querySelectorAll(interactiveSelector))
+      .filter(visible)
+      .filter((element) => {
+        const topDialog = Array.from(document.querySelectorAll('[role="dialog"][aria-modal="true"]')).find(visible);
+        if (topDialog && !topDialog.contains(element)) return false;
+        const rect = element.getBoundingClientRect();
+        const sampleX = Math.min(innerWidth - 1, Math.max(0, Math.min(rect.right - 1, rect.left + rect.width / 2)));
+        const sampleY = Math.min(innerHeight - 1, Math.max(0, Math.min(rect.bottom - 1, rect.top + rect.height / 2)));
+        const topAtSample = document.elementFromPoint(sampleX, sampleY);
+        if (topAtSample && element !== topAtSample && !element.contains(topAtSample) && !topAtSample.contains(element)) return false;
+        if (rect.left >= -1 && rect.right <= innerWidth + 1) return false;
+        for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+          const overflowX = getComputedStyle(parent).overflowX;
+          if (["auto", "scroll"].includes(overflowX)) return false;
+          if (["hidden", "clip"].includes(overflowX)) {
+            const parentRect = parent.getBoundingClientRect();
+            if (rect.left < parentRect.left || rect.right > parentRect.right) return false;
+          }
+        }
+        return true;
+      })
+      .slice(0, 40)
+      .map((element) => ({ tag: element.tagName, label: (element.getAttribute("aria-label") || element.textContent || "").trim().slice(0, 70), box: (() => { const rect = element.getBoundingClientRect(); return [Math.round(rect.left), Math.round(rect.right), Math.round(rect.width), Math.round(rect.height)]; })() }));
+    const missingInputMetadata = Array.from(document.querySelectorAll("input"))
+      .filter(visible)
+      .filter((input) => !input.getAttribute("type") || !input.getAttribute("autocomplete"))
+      .map((input) => ({ type: input.getAttribute("type"), autocomplete: input.getAttribute("autocomplete"), name: input.getAttribute("name"), label: input.getAttribute("aria-label") }));
     const clippedText = Array.from(document.querySelectorAll("body *"))
       .filter(visible)
+      .filter((element) => !element.closest(".sr-only"))
       .filter((element) => {
         const style = getComputedStyle(element);
         return (style.overflowX === "hidden" || style.overflowY === "hidden" || style.textOverflow === "ellipsis") &&
@@ -135,19 +196,35 @@ async function inspect(page: Page, name: string, width: number, viewport: "portr
       visibleTextCharacters: document.body.innerText.trim().length,
       visibleInteractiveCount: interactive.length,
       smallTargets: interactive.filter((item) => item.width < 44 || item.height < 44),
+      offscreenInteractive,
+      innerOverflow,
       clippedText,
       smallInputs,
+      missingInputMetadata,
       fixedElements,
       unboundedImages,
     };
   });
   findings.push({ route: name, width, viewport, ...result });
-  const output = path.resolve(process.cwd(), "../audit-screenshots");
+  const output = auditScreenshotsDirectory;
   await mkdir(output, { recursive: true });
   await page.screenshot({ path: path.join(output, `${name}-${width}${viewport === "landscape" ? "-landscape" : ""}.png`), fullPage: false, animations: "disabled" });
-  expect(result.documentWidth, `${name} at ${width}px must not have document horizontal overflow`).toBeLessThanOrEqual(result.viewportWidth);
-  expect(result.bodyWidth, `${name} at ${width}px must not have body horizontal overflow`).toBeLessThanOrEqual(result.viewportWidth);
-  expect(result.visibleTextCharacters, `${name} at ${width}px must render screen content`).toBeGreaterThan(0);
+  const failedChecks: string[] = [];
+  if (result.documentWidth > result.viewportWidth) failedChecks.push("document horizontal overflow");
+  if (result.bodyWidth > result.viewportWidth) failedChecks.push("body horizontal overflow");
+  if (result.offscreenInteractive.length) failedChecks.push("interactive controls outside viewport");
+  if (width <= 1023) {
+    if (result.smallTargets.length) failedChecks.push("interactive target below 44x44px");
+  }
+  if (width <= 767) {
+    if (result.smallInputs.length) failedChecks.push("input text below 16px");
+    if (result.missingInputMetadata.length) failedChecks.push("input missing type or autocomplete");
+    if (result.innerOverflow.length) failedChecks.push("non-scroll-container inner horizontal overflow");
+    if (result.clippedText.length) failedChecks.push("clipped visible text");
+  }
+  if (result.visibleTextCharacters === 0) failedChecks.push("empty rendered screen");
+  if (result.unboundedImages.length) failedChecks.push("visible image lacks responsive bounds or intrinsic dimensions");
+  if (failedChecks.length) violations.push({ route: name, width, checks: failedChecks });
 }
 
 test.describe("Sara mobile responsive route audit", () => {
@@ -156,30 +233,43 @@ test.describe("Sara mobile responsive route audit", () => {
 
   test("render every route and embedded workspace screen at all required viewports", async ({ browser }) => {
     fixtureMode = "empty";
-    const lanes = Array.from({ length: 4 }, async (_, laneIndex) => {
+    const lanes = Array.from({ length: 6 }, async (_, laneIndex) => {
       const page = await browser.newPage();
       await installFixtures(page);
-      for (const route of matrix.filter((_, index) => index % 4 === laneIndex)) {
+      for (const route of matrix.filter((_, index) => index % 6 === laneIndex)) {
         for (const width of widths) {
           await page.setViewportSize({ width, height: portraitHeight });
           await page.goto(route.path, { waitUntil: "domcontentloaded" });
+          if (route.path === "/image-arena") await page.waitForURL(/\/benchmarks(?:$|\?)/, { timeout: 15_000 });
           await page.waitForFunction(() => (document.querySelector("#root")?.textContent || "").trim().length > 0, null, { timeout: 15_000 });
+          if (route.path === "/benchmarks" || route.path === "/image-arena") {
+            await page.waitForFunction(() =>
+              !document.querySelector('[aria-label="Loading benchmarks"]') &&
+              !document.body.innerText.toLowerCase().includes("loading benchmarks"), null, { timeout: 15_000 });
+          }
           await page.waitForTimeout(180);
           await inspect(page, route.name, width, "portrait");
         }
         await page.setViewportSize({ width: 667, height: 375 });
         await page.goto(route.path, { waitUntil: "domcontentloaded" });
+        if (route.path === "/image-arena") await page.waitForURL(/\/benchmarks(?:$|\?)/, { timeout: 15_000 });
         await page.waitForFunction(() => (document.querySelector("#root")?.textContent || "").trim().length > 0, null, { timeout: 15_000 });
+        if (route.path === "/benchmarks" || route.path === "/image-arena") {
+          await page.waitForFunction(() =>
+            !document.querySelector('[aria-label="Loading benchmarks"]') &&
+            !document.body.innerText.toLowerCase().includes("loading benchmarks"), null, { timeout: 15_000 });
+        }
         await page.waitForTimeout(180);
         await inspect(page, route.name, 667, "landscape");
       }
       await page.close();
     });
     await Promise.all(lanes);
-    const report = path.resolve(process.cwd(), "../audit-screenshots/mobile-audit-findings.json");
+    const report = path.join(auditScreenshotsDirectory, "mobile-audit-findings.json");
     await mkdir(path.dirname(report), { recursive: true });
     const { writeFile } = await import("node:fs/promises");
     await writeFile(report, JSON.stringify(findings, null, 2));
+    expect(violations, "Responsive checks failed; see audit-screenshots/mobile-audit-findings.json").toEqual([]);
   });
 
   test("catch-all and reset password routes resolve to their documented destinations", async ({ page }) => {
@@ -196,11 +286,28 @@ test.describe("Sara mobile responsive route audit", () => {
       await page.waitForFunction(() => (document.querySelector("#root")?.textContent || "").includes("Ask a question or drop in a file"), null, { timeout: 15_000 });
       await inspect(page, "catch-all", width, viewport);
     }
-    const report = path.resolve(process.cwd(), "../audit-screenshots/mobile-audit-findings.json");
+    const report = path.join(auditScreenshotsDirectory, "mobile-audit-findings.json");
     const { readFile, writeFile } = await import("node:fs/promises");
     const previous = JSON.parse(await readFile(report, "utf8")) as Array<Record<string, unknown>>;
     const combined = [...previous.filter((item) => item.route !== "catch-all"), ...findings.filter((item) => item.route === "catch-all")];
     await writeFile(report, JSON.stringify(combined, null, 2));
+  });
+
+  test("workspace sync dialog opens, fits, and closes across the viewport set", async ({ page }) => {
+    await installFixtures(page);
+    for (const width of [...widths, 667]) {
+      const viewport = width === 667 ? "landscape" : "portrait";
+      await page.setViewportSize({ width, height: viewport === "landscape" ? 375 : portraitHeight });
+      await page.goto("/chat", { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => Boolean(window.__SHOBOX_APP_CONTEXT_VALUE__));
+      await page.evaluate(() => window.__SHOBOX_APP_CONTEXT_VALUE__?.setIsWorkspaceModalOpen(true));
+      const dialog = page.getByRole("dialog", { name: "Google Workspace Live Sync" });
+      await expect(dialog).toBeVisible();
+      await page.waitForTimeout(500);
+      await inspect(page, "workspace-sync-dialog", width, viewport);
+      await page.getByRole("button", { name: "Close sync modal" }).click();
+      await expect(dialog).toHaveCount(0);
+    }
   });
 
   test("provider settings inputs retain 16px mobile text", async ({ page }) => {
@@ -214,17 +321,57 @@ test.describe("Sara mobile responsive route audit", () => {
 
   test("large list and API error fixtures remain inspectable at phone width", async ({ page }) => {
     await installFixtures(page);
-    fixtureMode = "large";
     await page.setViewportSize({ width: 320, height: portraitHeight });
+    fixtureMode = "empty";
     await page.goto("/projects", { waitUntil: "domcontentloaded" });
-    await page.waitForTimeout(500);
+    await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+    await expect(page.getByText("Loading projects…")).toHaveCount(0);
+    await inspect(page, "projects-empty-fixture", 320, "portrait");
+
+    fixtureMode = "large";
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.getByText("Showing 32 of 32 projects")).toBeVisible();
+    await expect(page.getByText("Alexandra's extraordinarily long mobile project name that should wrap or truncate cleanly")).toBeVisible();
     await inspect(page, "projects-large-fixture", 320, "portrait");
 
     fixtureMode = "error";
     await page.reload({ waitUntil: "domcontentloaded" });
-    await page.waitForTimeout(400);
+    await expect(page.getByText("Could not load projects from your account.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
     await inspect(page, "projects-error-fixture", 320, "portrait");
     fixtureMode = "empty";
+  });
+
+  test("project creation dialog is reachable and scrollable at phone width", async ({ page }) => {
+    await installFixtures(page);
+    await page.setViewportSize({ width: 320, height: portraitHeight });
+    await page.goto("/projects", { waitUntil: "domcontentloaded" });
+    const createProject = page.getByRole("main").getByRole("button", { name: "New project" });
+    await expect(createProject).toBeVisible();
+    const createBox = await createProject.boundingBox();
+    expect(createBox?.x).toBeGreaterThanOrEqual(0);
+    expect((createBox?.x ?? 0) + (createBox?.width ?? 0)).toBeLessThanOrEqual(320);
+    await createProject.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("heading", { name: "Create a project" })).toBeVisible();
+    const projectName = dialog.locator('input[type="text"]');
+    await expect(projectName).toBeVisible();
+    expect(await projectName.evaluate((input) => getComputedStyle(input).fontSize)).toBe("16px");
+    await inspect(page, "project-create-dialog", 320, "portrait");
+    await dialog.getByRole("button", { name: "Close dialog" }).click();
+    await expect(dialog).toHaveCount(0);
+  });
+
+  test("landing mobile menu opens and closes by touch", async ({ page }) => {
+    await installFixtures(page);
+    await page.setViewportSize({ width: 320, height: portraitHeight });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    const menu = page.getByRole("button", { name: "Toggle mobile menu" });
+    await menu.click();
+    await expect(menu).toHaveAttribute("aria-expanded", "true");
+    await inspect(page, "landing-mobile-menu", 320, "portrait");
+    await menu.click();
+    await expect(menu).toHaveAttribute("aria-expanded", "false");
   });
 
   test("chat composer accepts a task at 375px and 320px", async ({ page }) => {
@@ -242,14 +389,52 @@ test.describe("Sara mobile responsive route audit", () => {
       expect(box?.width).toBeGreaterThanOrEqual(44);
       expect(box?.height).toBeGreaterThanOrEqual(44);
       expect(await message.inputValue()).toBe("Summarize the mobile task fixture");
+      const streamRequest = page.waitForRequest((request) => new URL(request.url()).pathname === "/api/chat/stream");
+      await send.click();
+      const request = await streamRequest;
+      expect(request.method()).toBe("POST");
+      await expect(page.getByText("Mobile audit task completed successfully.", { exact: true })).toBeVisible();
     }
   });
 
+  test("chat composer remains inside the viewport at tablet width", async ({ page }) => {
+    await installFixtures(page);
+    await page.setViewportSize({ width: 768, height: portraitHeight });
+    await page.goto("/chat", { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => (document.querySelector("#root")?.textContent || "").includes("Ask a question or drop in a file"), null, { timeout: 15_000 });
+    await inspect(page, "chat-composer-tablet", 768, "portrait");
+  });
+
+  test("chat composer and sync dialog remain reachable when the mobile keyboard reduces height", async ({ page }) => {
+    await installFixtures(page);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/chat", { waitUntil: "domcontentloaded" });
+    const composer = page.locator('textarea[aria-label="Message"]');
+    await expect(composer).toBeVisible();
+    await composer.focus();
+    await page.setViewportSize({ width: 375, height: 375 });
+    const send = page.getByRole("button", { name: "Send message" });
+    await expect(send).toBeVisible();
+    const sendBox = await send.boundingBox();
+    expect(sendBox).not.toBeNull();
+    expect(sendBox!.y + sendBox!.height).toBeLessThanOrEqual(375);
+
+    await page.evaluate(() => window.__SHOBOX_APP_CONTEXT_VALUE__?.setIsWorkspaceModalOpen(true));
+    const dialog = page.getByRole("dialog", { name: "Google Workspace Live Sync" });
+    await expect(dialog).toBeVisible();
+    const scrollBody = dialog.locator(".overflow-y-auto").first();
+    await scrollBody.evaluate((element) => element.scrollTop = element.scrollHeight);
+    const close = dialog.getByRole("button", { name: "Close sync modal" });
+    await expect(close).toBeVisible();
+    const closeBox = await close.boundingBox();
+    expect(closeBox).not.toBeNull();
+    expect(closeBox!.y).toBeGreaterThanOrEqual(0);
+    expect(closeBox!.y + closeBox!.height).toBeLessThanOrEqual(375);
+    await inspect(page, "keyboard-safe-sync-dialog", 375, "portrait");
+  });
+
   test("mock sign-in and sign-out work without production auth", async ({ page }) => {
-    await page.addInitScript(() => {
-      localStorage.setItem("sara-e2e-signed-out", "true");
-      localStorage.setItem("sara_welcome_screen_intro_v7_e2e-sara-mobile-user", "true");
-    });
+    await installFixtures(page);
     for (const width of [375, 320]) {
       await page.setViewportSize({ width, height: portraitHeight });
       await page.goto("/sign-in");
