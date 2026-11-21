@@ -667,14 +667,18 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
                 images: await Promise.all(
                   imageAttachments.map(async ({ name, mimeType, base64Data }) => {
                     if (!requestUserId) return { name, mimeType, base64Data };
-                    const storagePath = await uploadBlobForProcessing(
-                      base64ToBlob(base64Data, mimeType),
-                      name,
-                      "image",
-                      requestUserId,
-                      controller.signal
-                    );
-                    return { name, mimeType, storagePath };
+                    try {
+                      const storagePath = await uploadBlobForProcessing(
+                        base64ToBlob(base64Data, mimeType),
+                        name,
+                        "image",
+                        requestUserId,
+                        controller.signal
+                      );
+                      return { name, mimeType, storagePath };
+                    } catch {
+                      return { name, mimeType, base64Data };
+                    }
                   })
                 ),
               }
@@ -684,17 +688,21 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
                 imagePages: await Promise.all(
                   imagePages.map(async (image) => {
                     if (!requestUserId) return image;
-                    const storagePath = await uploadBlobForProcessing(
-                      base64ToBlob(image.base64Data, image.mimeType),
-                      `chapter-page-${image.pageNumber}.jpg`,
-                      "image",
-                      requestUserId
-                    );
-                    return {
-                      pageNumber: image.pageNumber,
-                      mimeType: image.mimeType,
-                      storagePath,
-                    };
+                    try {
+                      const storagePath = await uploadBlobForProcessing(
+                        base64ToBlob(image.base64Data, image.mimeType),
+                        `chapter-page-${image.pageNumber}.jpg`,
+                        "image",
+                        requestUserId
+                      );
+                      return {
+                        pageNumber: image.pageNumber,
+                        mimeType: image.mimeType,
+                        storagePath,
+                      };
+                    } catch {
+                      return image;
+                    }
                   })
                 ),
               }

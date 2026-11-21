@@ -25,6 +25,7 @@ import {
   isPdfFile,
   isSupportedImageFile,
   processPhotoInBrowser,
+  readBlobAsBase64,
   stripFileExtension,
 } from "../services/imageProcessor";
 import { type IngestedWorkspaceFile } from "../../../app/integrations/workspaceLiveSync";
@@ -128,17 +129,27 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
         const mimeType = photo.mimeType || "image/jpeg";
         const fileBlob = photo.base64Data ? base64ToBlob(photo.base64Data, mimeType) : photo.file;
         if (!fileBlob) throw new Error(`Could not load ${photo.name} for upload.`);
-        const storagePath = await uploadBlobForProcessing(
-          fileBlob,
-          photo.name,
-          "image",
-          accountUserId ?? undefined
-        );
+        let storagePath: string | undefined;
+        if (accountUserId) {
+          try {
+            storagePath = await uploadBlobForProcessing(
+              fileBlob,
+              photo.name,
+              "image",
+              accountUserId
+            );
+          } catch (storageErr) {
+            console.warn("Storage upload failed for image, falling back to base64:", storageErr);
+          }
+        }
+        const base64Data = storagePath
+          ? undefined
+          : photo.base64Data || (await readBlobAsBase64(fileBlob));
         return {
           globalIndex: photo.globalIndex,
           totalPhotos: totalPhotosCount,
           mimeType,
-          storagePath,
+          ...(storagePath ? { storagePath } : { base64Data }),
         };
       })
     );
@@ -157,8 +168,8 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     if (idToken && !accountUserId) {
       throw new Error("The signed-in account changed. Retry this receipt batch.");
     }
-    const res = idToken
-      ? await authenticatedChatFetch("/api/read-receipts", requestInit, accountUserId ?? undefined)
+    const res = (idToken && accountUserId)
+      ? await authenticatedChatFetch("/api/read-receipts", requestInit, accountUserId)
       : await fetch("/api/read-receipts", requestInit);
     if (!res.ok) {
       const errData = await res.json().catch(() => ({}));
@@ -176,19 +187,41 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     const pdfBlob =
       photo.file || (photo.base64Data ? base64ToBlob(photo.base64Data, "application/pdf") : null);
     if (!pdfBlob) throw new Error(`Could not load ${photo.name} for upload.`);
-    const storagePath = await uploadBlobForProcessing(
-      pdfBlob,
-      photo.name,
-      "pdf",
-      accountUserId ?? undefined
-    );
-    const payload = {
-      mimeType: "application/pdf",
-      storagePath,
-      fileName: photo.name,
-      model: receiptModel,
-      ...providerConfig.customModelFields,
-    };
+
+    let storagePath: string | undefined;
+    if (accountUserId) {
+      try {
+        storagePath = await uploadBlobForProcessing(
+          pdfBlob,
+          photo.name,
+          "pdf",
+          accountUserId
+        );
+      } catch (storageErr) {
+        console.warn("Storage upload failed, falling back to base64 PDF payload:", storageErr);
+      }
+    }
+
+    const base64Data = storagePath
+      ? undefined
+      : photo.base64Data || (await readBlobAsBase64(pdfBlob));
+
+    const payload = storagePath
+      ? {
+          mimeType: "application/pdf",
+          storagePath,
+          fileName: photo.name,
+          model: receiptModel,
+          ...providerConfig.customModelFields,
+        }
+      : {
+          mimeType: "application/pdf",
+          base64Data,
+          fileName: photo.name,
+          model: receiptModel,
+          ...providerConfig.customModelFields,
+        };
+
     const requestInit: RequestInit = {
       method: "POST",
       headers: providerConfig.headers,
@@ -198,11 +231,11 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     if (idToken && !accountUserId) {
       throw new Error("The signed-in account changed. Retry this PDF.");
     }
-    const response = idToken
+    const response = (idToken && accountUserId)
       ? await authenticatedChatFetch(
           "/api/parse-pdf-chapters",
           requestInit,
-          accountUserId ?? undefined
+          accountUserId
         )
       : await fetch("/api/parse-pdf-chapters", requestInit);
 
