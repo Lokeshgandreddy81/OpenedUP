@@ -27,6 +27,23 @@
   animation: feature-rise 420ms var(--ease-out) both;
 }
 
+@keyframes landing-mode-reveal {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0);
+  }
+}
+
+.landing-mode-reveal {
+  animation: landing-mode-reveal 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 @keyframes landing-hero-enter {
   0% {
     opacity: 0;
@@ -160,6 +177,10 @@
   .animate-landing-pill {
     animation: none !important;
   }
+
+  .landing-mode-reveal {
+    animation: none !important;
+  }
 }
 
 @media (min-width: 640px) {
@@ -250,6 +271,72 @@
 .font-serif {
   font-family:
     "Newsreader", "Tiempos Headline", "Copernicus", "Georgia", "Cambria", serif !important;
+}
+
+@font-face {
+  font-family: 'Geist';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/Geist-var.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Geist';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/Geist-var.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Geist';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/Geist-var.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Geist';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/Geist-var.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Geist Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/GeistMono-var.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Geist Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/GeistMono-var.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Geist Mono';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/GeistMono-var.woff2') format('woff2');
+}
+
+.openedup-home {
+  font-family: "Geist", "Geist Fallback", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.openedup-home *:not(.font-serif):not(.font-mono):not(code):not(pre):not(kbd) {
+  font-family: inherit;
 }
 
 .explore-screen .font-medium,

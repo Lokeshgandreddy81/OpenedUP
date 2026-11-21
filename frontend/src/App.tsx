@@ -34,6 +34,11 @@ const FeaturesPage = lazyWithRetry(() =>
     default: FeaturesPage,
   }))
 );
+const PricingPage = lazyWithRetry(() =>
+  import("./features/chapters/pages/publicApi").then(({ PricingPage }) => ({
+    default: PricingPage,
+  }))
+);
 const InsightsPage = lazyWithRetry(() =>
   import("./features/chapters/pages/publicApi").then(({ InsightsPage }) => ({
     default: InsightsPage,
@@ -195,28 +200,36 @@ export const AppShell: React.FC = () => {
         <Route path="/terms-of-service" element={<Navigate to="/terms" replace />} />
         <Route path="/" element={<HomeRoute />} />
         <Route path="/welcome" element={<HomeRoute allowChatClose />} />
+        <Route
+          path="/features"
+          element={
+            <PageRoute name="Product" fallback={<LandingPageSkeleton />}>
+              <FeaturesPage />
+            </PageRoute>
+          }
+        />
+        <Route
+          path="/pricing"
+          element={
+            <PageRoute name="Pricing" fallback={<LandingPageSkeleton />}>
+              <PricingPage />
+            </PageRoute>
+          }
+        />
+        <Route
+          path="/docs"
+          element={
+            <PageRoute name="Docs" fallback={<LandingPageSkeleton />}>
+              <DocsPage />
+            </PageRoute>
+          }
+        />
         <Route element={<RequireAuth />}>
-          <Route
-            path="/features"
-            element={
-              <PageRoute name="Features" fallback={<LandingPageSkeleton />}>
-                <FeaturesPage />
-              </PageRoute>
-            }
-          />
           <Route
             path="/insights"
             element={
               <PageRoute name="Insights" fallback={<LandingPageSkeleton />}>
                 <InsightsPage />
-              </PageRoute>
-            }
-          />
-          <Route
-            path="/docs"
-            element={
-              <PageRoute name="Docs" fallback={<LandingPageSkeleton />}>
-                <DocsPage />
               </PageRoute>
             }
           />

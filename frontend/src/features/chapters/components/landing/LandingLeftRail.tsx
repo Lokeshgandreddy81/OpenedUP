@@ -1,27 +1,69 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 export interface LandingLeftRailProps {
   activeSection: string;
   onSectionClick: (sectionId: string) => void;
+  activePage?: "home" | "product" | "pricing";
+  viewMode?: "human" | "agent";
+  onViewModeChange?: (mode: "human" | "agent") => void;
+  sections?: Array<{ id: string; label: string }>;
 }
 
 export const LandingLeftRail: React.FC<LandingLeftRailProps> = ({
   activeSection,
   onSectionClick,
+  activePage = "home",
+  viewMode = "human",
+  onViewModeChange,
+  sections: sectionLinks,
 }) => {
   const navigate = useNavigate();
 
-  const sections = [
+  const defaultSections = [
     { id: "top", label: "Mission" },
     { id: "what", label: "What we do" },
     { id: "production", label: "In production" },
     { id: "questions", label: "Questions" },
     { id: "writing", label: "Writing" },
   ];
+  const sections = sectionLinks ?? defaultSections;
+  const primaryLinks = [
+    { label: "Home", current: activePage === "home", onClick: () => (activePage === "home" ? onSectionClick("top") : navigate("/")) },
+    { label: "Product", current: activePage === "product", onClick: () => navigate("/features") },
+    { label: "Pricing", current: activePage === "pricing", onClick: () => navigate("/pricing") },
+  ];
+  const activeLinkIndex = primaryLinks.findIndex(({ current }) => current);
+  const [indicatorIndex, setIndicatorIndex] = useState(() => {
+    try {
+      const previousIndex = Number(window.sessionStorage.getItem("sara:landing-nav-origin-v2"));
+      return Number.isInteger(previousIndex) && previousIndex >= 0 && previousIndex < primaryLinks.length
+        ? previousIndex
+        : activeLinkIndex;
+    } catch {
+      return activeLinkIndex;
+    }
+  });
+
+  useEffect(() => {
+    if (indicatorIndex === activeLinkIndex) return;
+    let frame = 0;
+    const firstFrame = window.requestAnimationFrame(() => {
+      frame = window.requestAnimationFrame(() => setIndicatorIndex(activeLinkIndex));
+    });
+    try {
+      window.sessionStorage.removeItem("sara:landing-nav-origin-v2");
+    } catch {
+      // The transition still works when storage is unavailable within the page.
+    }
+    return () => {
+      window.cancelAnimationFrame(firstFrame);
+      window.cancelAnimationFrame(frame);
+    };
+  }, [activeLinkIndex, indicatorIndex]);
 
   return (
-    <aside className="rail rail-toc hidden lg:flex w-[208px] shrink-0 sticky top-0 flex-col pt-16 pb-12 select-none">
+    <aside className="rail rail-toc hidden lg:flex w-[208px] shrink-0 sticky top-0 flex-col pt-14 pb-12 select-none">
       {/* Sara brand */}
       <a
         href="#top"
@@ -29,7 +71,7 @@ export const LandingLeftRail: React.FC<LandingLeftRailProps> = ({
           e.preventDefault();
           onSectionClick("top");
         }}
-        className="group inline-flex items-center gap-2.5 text-[#0b1015] no-underline transition select-none"
+        className="group inline-flex w-fit items-center gap-2 text-[#0b1015] no-underline transition select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0562ef]"
         aria-label="Sara Home"
       >
         <img
@@ -38,72 +80,74 @@ export const LandingLeftRail: React.FC<LandingLeftRailProps> = ({
           className="h-6 w-6 object-contain shrink-0"
         />
         <img
-          src="/logos/sara.png"
+          src="/logos/sara-wordmark.svg"
           alt="SARA"
-          className="h-[18px] w-auto object-contain brightness-0"
+          className="h-4 w-auto object-contain"
         />
       </a>
 
       {/* Human / Agent format switcher */}
-      <div className="mt-5 inline-flex w-fit items-center rounded-[7px] border border-[#0b10151a] bg-[#f4f4f6] p-[3px] gap-[2px] text-[11px] font-medium leading-[16px]">
+      <div role="group" aria-label="Choose Sara experience" className="mt-7 inline-flex w-fit items-center border border-[#d8dadd] bg-[#f3f4f5] p-[3px] gap-[2px] text-[12px] font-medium leading-[16px]">
         <button
           type="button"
-          className="h-7 rounded-[4px] bg-white px-[11px] text-[#0b1015] font-semibold shadow-[0_1px_3px_#0b10151f] cursor-default transition-all flex items-center justify-center"
+          onClick={() => onViewModeChange?.("human")}
+          aria-pressed={viewMode === "human"}
+          className={`h-8 min-w-[62px] px-3 transition-all duration-200 flex items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0562ef] ${viewMode === "human" ? "bg-white text-[#0b1015] font-semibold shadow-[0_1px_3px_#0b10151f]" : "text-[#555b62] hover:bg-white/70"} ${onViewModeChange ? "cursor-pointer" : "cursor-default"}`}
         >
           Human
         </button>
         <button
           type="button"
-          onClick={() => navigate("/docs")}
-          className="h-7 rounded-[4px] px-[11px] text-[#0b1015ad] hover:bg-[#0562ef1c] hover:text-[#0562ef] transition-colors cursor-pointer flex items-center justify-center"
-          title="View Agent and API documentation"
+          onClick={() => onViewModeChange ? onViewModeChange("agent") : navigate("/docs")}
+          aria-pressed={viewMode === "agent"}
+          className={`h-8 min-w-[62px] px-3 transition-all duration-200 flex items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0562ef] ${viewMode === "agent" ? "bg-[#0562ef] text-white font-semibold shadow-[0_1px_3px_#0b10151f]" : "text-[#555b62] hover:bg-[#0562ef12] hover:text-[#0562ef]"} cursor-pointer`}
+          title={onViewModeChange ? "Preview Agent mode" : "View Agent and API documentation"}
         >
           Agent
         </button>
       </div>
 
       {/* Primary site navigation */}
-      <nav className="mt-10 relative flex flex-col items-start gap-4 text-[15px] leading-[1.4] tracking-[-0.006em] font-normal text-[#0b1015ad]">
-        {/* Active blue square indicator (.nav-mark) positioned in gutter at left: -16px */}
-        <span
-          aria-hidden="true"
-          className="absolute -left-4 top-[7px] h-1.5 w-1.5 rounded-[1px] bg-[#0562ef] pointer-events-none"
-        />
-
-        <button
-          type="button"
-          onClick={() => onSectionClick("top")}
-          className="text-[#0b1015] font-medium transition-colors text-left cursor-pointer"
-        >
-          Home
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate("/features")}
-          className="text-[#0b1015ad] hover:text-[#0b1015] transition-colors text-left cursor-pointer"
-        >
-          Product
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate("/features#pricing")}
-          className="text-[#0b1015ad] hover:text-[#0b1015] transition-colors text-left cursor-pointer"
-        >
-          Pricing
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate("/docs")}
-          className="inline-flex items-center gap-1.5 text-[#0b1015ad] hover:text-[#0b1015] transition-colors text-left cursor-pointer"
+      <nav aria-label="Main navigation" className="relative mt-10 flex flex-col items-stretch gap-1 text-[15px] leading-5 tracking-[-0.01em] font-normal">
+        {activeLinkIndex >= 0 && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-10 bg-[#0562ef]/[0.055] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+            style={{ transform: `translateY(${indicatorIndex * 44}px)` }}
+          />
+        )}
+        {primaryLinks.map((item) => (
+          <button
+            key={item.label}
+            type="button"
+            onClick={() => {
+              if (!item.current) {
+                try {
+                  window.sessionStorage.setItem("sara:landing-nav-origin-v2", String(activeLinkIndex));
+                } catch {
+                  // Navigation remains available when storage is unavailable.
+                }
+              }
+              item.onClick();
+            }}
+            aria-current={item.current ? "page" : undefined}
+            className={`relative z-10 flex min-h-10 w-full items-center gap-3 px-3 text-left transition-colors duration-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0562ef] motion-reduce:transition-none ${item.current ? "text-[#0b1015] font-medium" : "text-[#555b62] hover:text-[#0b1015]"}`}
+          >
+            {item.label}
+          </button>
+        ))}
+        <a
+          href="/docs"
+          className="group flex min-h-10 w-full items-center gap-2 px-3 text-[15px] text-[#555b62] no-underline transition-colors hover:bg-[#0b101505] hover:text-[#0b1015] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0562ef]"
         >
           <span>Docs</span>
-          <span className="text-[12px] opacity-60">↗</span>
-        </button>
+          <span aria-hidden="true" className="text-[13px] text-[#858b92] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">↗</span>
+        </a>
       </nav>
 
       {/* Divider before page sections */}
       <div
-        className="my-6 h-px w-full"
+        className="my-7 h-px w-full"
         style={{
           background: "repeating-linear-gradient(90deg, #0b10151a 0 4px, transparent 4px 8px)",
         }}
@@ -111,11 +155,11 @@ export const LandingLeftRail: React.FC<LandingLeftRailProps> = ({
 
       {/* On-page section navigation */}
       <div className="relative flex flex-col items-start w-full">
-        <span className="font-mono text-[11px] font-medium tracking-[0.06em] uppercase text-[#0b101599] leading-[14px] mb-4">
+        <span className="font-mono text-[10px] font-medium tracking-[0.12em] uppercase text-[#737981] leading-[14px] mb-4">
           On this page
         </span>
 
-        <div className="relative flex flex-col w-full gap-4">
+        <div className="relative flex flex-col w-full border-l border-[#d9dcdf]">
           {sections.map((sec, idx) => {
             const isActive = activeSection === sec.id;
             return (
@@ -123,49 +167,11 @@ export const LandingLeftRail: React.FC<LandingLeftRailProps> = ({
                 <button
                   type="button"
                   onClick={() => onSectionClick(sec.id)}
-                  className="group relative flex items-center w-full text-[14px] leading-5 transition-colors cursor-pointer text-left pl-[37px]"
+                  aria-current={isActive ? "location" : undefined}
+                  className={`group relative -ml-px flex min-h-10 w-[calc(100%+1px)] items-center border-l-2 pl-4 pr-2 text-[13px] leading-5 transition-colors duration-150 cursor-pointer text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0562ef] ${isActive ? "border-[#0562ef] text-[#111418] font-medium" : "border-transparent text-[#697078] hover:border-[#9ca3aa] hover:text-[#111418]"}`}
                 >
-                  {/* Primary Item Tick: Active is 24px solid blue, Inactive is 12px subtle gray */}
-                  {isActive ? (
-                    <span
-                      aria-hidden="true"
-                      className="absolute left-0 top-[9px] h-[2px] w-[24px] rounded-[1px] bg-[#0562ef] transition-all"
-                    />
-                  ) : (
-                    <span
-                      aria-hidden="true"
-                      className="absolute left-0 top-[9.5px] h-[1.5px] w-[12px] rounded-[1px] bg-[#0b101538] group-hover:bg-[#0b101580] transition-all"
-                    />
-                  )}
-
-                  <span
-                    className={`transition-colors ${
-                      isActive
-                        ? "text-[#0b1015] font-medium"
-                        : "text-[#0b1015ad] group-hover:text-[#0b1015] font-normal"
-                    }`}
-                  >
-                    {sec.label}
-                  </span>
+                  {sec.label}
                 </button>
-
-                {/* Micro ruler ticks (4 equidistant ticks between consecutive items) */}
-                {idx < sections.length - 1 && (
-                  <div className="pointer-events-none" aria-hidden="true">
-                    <span
-                      className="absolute left-0 top-[17px] h-[1px] w-[6px] rounded-[0.5px] bg-[#0b101524]"
-                    />
-                    <span
-                      className="absolute left-0 top-[24px] h-[1px] w-[6px] rounded-[0.5px] bg-[#0b101524]"
-                    />
-                    <span
-                      className="absolute left-0 top-[31px] h-[1px] w-[6px] rounded-[0.5px] bg-[#0b101524]"
-                    />
-                    <span
-                      className="absolute left-0 top-[38px] h-[1px] w-[6px] rounded-[0.5px] bg-[#0b101524]"
-                    />
-                  </div>
-                )}
               </div>
             );
           })}

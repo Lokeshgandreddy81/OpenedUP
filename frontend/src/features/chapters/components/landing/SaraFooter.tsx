@@ -23,7 +23,7 @@ const footerGroups: Array<{
   {
     title: "Explore Sara",
     items: [
-      { label: "Pricing", href: "/features#pricing" },
+      { label: "Pricing", href: "/pricing" },
       { label: "Model benchmarks", href: "/benchmarks" },
       { label: "Documentation", href: "/docs" },
     ],
@@ -40,7 +40,7 @@ const footerGroups: Array<{
     title: "Company",
     items: [
       { label: "About Sara", href: "/#writing" },
-      { label: "Careers", href: "mailto:careers@tosara.in", external: true },
+      { label: "Careers", href: "/#careers" },
       { label: "Privacy Policy", href: "/privacy" },
       { label: "Terms of Service", href: "/terms" },
       { label: "Security", href: "/docs#security" },

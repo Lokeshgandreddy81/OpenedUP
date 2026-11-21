@@ -80,63 +80,78 @@ export const AuthPage: React.FC = () => {
   };
 
   return (
-    <main className="flex min-h-screen w-full items-center justify-center bg-white px-5 py-10 text-neutral-900 sm:px-6">
-      <section className="feature-rise w-full max-w-[380px] text-center">
-        <div className="mb-6 flex flex-col items-center">
-          <Brand />
-          <h1 className="mt-5 text-[24px] font-semibold tracking-[-0.03em] text-neutral-900">
-            Welcome to Sara
-          </h1>
-          <p className="mt-2 text-[14px] leading-5 text-neutral-500 max-sm:text-base">
-            Sign in or create an account with Google.
+    <main className="grid min-h-screen w-full bg-white text-neutral-900 lg:min-h-dvh lg:grid-cols-[1.08fr_0.92fr]">
+      <section
+        aria-label="Discover Sara"
+        className="group relative isolate flex min-h-[230px] flex-col justify-end overflow-hidden bg-neutral-950 px-7 py-8 sm:min-h-[280px] sm:px-10 sm:py-10 lg:min-h-dvh lg:px-14 lg:py-14 xl:px-20 xl:py-16"
+      >
+        <video
+          aria-hidden="true"
+          autoPlay
+          loop
+          muted
+          playsInline
+          poster="/videos/hero-poster.jpg"
+          className="absolute inset-0 -z-20 h-full w-full object-cover"
+        >
+          <source src="/videos/hero-bg.mp4" type="video/mp4" />
+        </video>
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 -z-10 bg-gradient-to-t from-black/75 via-black/35 to-black/25"
+        />
+        <div className="mx-auto w-full max-w-[520px] text-center text-white lg:my-auto lg:text-left">
+          <h2 className="m-0 max-w-[500px] text-[28px] font-normal leading-[1.08] tracking-[-0.035em] sm:text-[36px] lg:text-[42px] xl:text-[48px]">
+            Learn, build, and become.
+          </h2>
+        </div>
+      </section>
+
+      <section className="feature-rise flex min-h-[520px] items-center justify-center px-6 py-12 sm:px-10 lg:min-h-dvh lg:px-12 xl:px-16">
+        <div className="w-full max-w-[420px] text-left">
+          <div className="mb-9 flex flex-col items-start">
+            <Brand />
+            <h1 className="mt-9 text-[28px] font-medium tracking-[-0.04em] text-neutral-950 sm:text-[32px]">
+              Continue to Sara
+            </h1>
+          </div>
+
+          {signInError && (
+            <p
+              role="alert"
+              className="mb-5 rounded-md border border-red-200 bg-red-50 px-3.5 py-3 text-left text-[13px] leading-5 text-red-800"
+            >
+              {signInErrorMessage(signInError)}
+            </p>
+          )}
+
+          <button
+            type="button"
+            onClick={handleGoogle}
+            disabled={googleSubmitting || loading}
+            aria-busy={googleSubmitting}
+            className="group flex h-14 w-full items-center justify-center gap-3 rounded-lg border border-neutral-300 bg-white text-[15px] font-medium text-neutral-900 shadow-[0_1px_2px_rgba(15,23,42,0.08)] transition-[background-color,box-shadow,transform,border-color] duration-150 hover:border-neutral-400 hover:bg-neutral-50 hover:shadow-[0_2px_5px_rgba(15,23,42,0.1)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 active:translate-y-px active:shadow-none disabled:cursor-wait disabled:opacity-60"
+          >
+            {googleSubmitting ? (
+              <LoaderCircle size={16} className="animate-spin text-neutral-500" />
+            ) : (
+              <GoogleMark />
+            )}
+            <span>Continue with Google</span>
+          </button>
+
+          <p className="mt-5 max-w-[390px] text-[12px] leading-[1.6] text-neutral-500">
+            By continuing, you agree to our{" "}
+            <Link to="/terms" className="text-neutral-700 underline transition-colors hover:text-neutral-950">
+              Terms of Service
+            </Link>{" "}
+            and{" "}
+            <Link to="/privacy" className="text-neutral-700 underline transition-colors hover:text-neutral-950">
+              Privacy Policy
+            </Link>
+            .
           </p>
         </div>
-
-        {signInError && (
-          <p
-            role="alert"
-            className="mb-4 rounded-xl border-0 bg-neutral-100 px-3.5 py-2.5 text-left text-[12px] leading-5 text-neutral-800"
-          >
-            {signInErrorMessage(signInError)}
-          </p>
-        )}
-
-        <button
-          type="button"
-          onClick={handleGoogle}
-          disabled={googleSubmitting || loading}
-          aria-busy={googleSubmitting}
-          className="group flex h-12 w-full items-center justify-center gap-2.5 rounded-2xl border-0 bg-neutral-100 hover:bg-neutral-200 text-[13.5px] font-medium text-neutral-900 transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 active:scale-[0.99] disabled:cursor-wait disabled:opacity-60"
-        >
-          {googleSubmitting ? (
-            <LoaderCircle size={16} className="animate-spin text-neutral-500" />
-          ) : (
-            <GoogleMark />
-          )}
-          <span>Continue with Google</span>
-        </button>
-
-        <p className="mt-4 text-[12px] leading-5 text-neutral-500 max-sm:text-base">
-          New to Sara? Continuing creates your account.
-        </p>
-
-        <p className="mt-4 text-[11.5px] leading-relaxed text-neutral-400 max-sm:text-base">
-          By continuing, you agree to our{" "}
-          <Link
-            to="/terms"
-            className="inline-flex min-h-11 items-center px-1 text-neutral-600 underline hover:text-neutral-900 transition-colors"
-          >
-            Terms of Service
-          </Link>{" "}
-          and{" "}
-          <Link
-            to="/privacy"
-            className="inline-flex min-h-11 items-center px-1 text-neutral-600 underline hover:text-neutral-900 transition-colors"
-          >
-            Privacy Policy
-          </Link>
-          .
-        </p>
       </section>
     </main>
   );

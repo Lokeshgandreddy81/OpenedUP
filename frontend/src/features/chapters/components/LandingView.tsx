@@ -9,6 +9,109 @@ export interface LandingViewProps {
   onGetStarted?: () => void;
 }
 
+const agentSections = [
+  { id: "top", label: "Vision" },
+  { id: "agent-capabilities", label: "What it can do" },
+  { id: "agent-principles", label: "How we’re building it" },
+];
+
+const AgentPreview: React.FC<{ reducedMotion: boolean }> = ({ reducedMotion }) => {
+  const [videoStarted, setVideoStarted] = useState(false);
+
+  return (
+  <div className="w-full">
+    <section id="top" className="scroll-mt-16 border-b border-neutral-200 pb-9 sm:pb-10">
+      <div className="mb-6 flex flex-wrap items-center gap-3 font-mono text-[10px] font-medium uppercase tracking-[0.13em]">
+        <span className="inline-flex items-center gap-2 text-[#0562ef]">Sara Agent</span>
+        <span aria-hidden="true" className="h-3 w-px bg-neutral-300" />
+        <span className="text-[#737981]">Coming soon</span>
+      </div>
+      <h1 className="m-0 max-w-[15ch] text-[36px] font-normal leading-[1.08] tracking-[-0.04em] text-[#0b1015] sm:text-[44px]">
+        An agent built for how students learn, solve, and create.
+      </h1>
+      <p className="mb-0 mt-5 max-w-[34em] text-[17px] leading-[1.6] tracking-[-0.008em] text-[#5f6368] sm:text-[18px]">
+        From a difficult concept to working code, a visual explanation, or a finished project, Sara Agent is being designed to carry the work forward—with clear steps and the student in control.
+      </p>
+      <figure className="mt-8 w-full overflow-hidden border border-[#0562ef]/25 bg-[#071b3f]">
+        <div
+          className="relative aspect-[16/9] w-full overflow-hidden bg-[#071b3f] bg-cover bg-center"
+          style={{ backgroundImage: 'url("/videos/hero-poster.jpg")' }}
+        >
+          <video
+            aria-label="Sara Agent vision video"
+            autoPlay={!reducedMotion}
+            controls={reducedMotion}
+            loop={!reducedMotion}
+            muted
+            playsInline
+            preload="auto"
+            poster="/videos/hero-poster.jpg"
+            onPlaying={() => setVideoStarted(true)}
+            className={`h-full w-full object-cover transition-opacity duration-700 ease-out motion-reduce:transition-none ${reducedMotion || videoStarted ? "opacity-100" : "opacity-0"}`}
+          >
+            <source src="/videos/agent-preview.mov" type="video/quicktime" />
+          </video>
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 border-[5px] border-[#0562ef]/10" />
+        </div>
+      </figure>
+    </section>
+
+    <section id="agent-capabilities" className="scroll-mt-16 border-b border-neutral-200 py-10 sm:py-12" aria-labelledby="agent-capabilities-heading">
+      <p className="mb-2 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[#0562ef]">What it can do</p>
+      <h2 id="agent-capabilities-heading" className="m-0 max-w-[25ch] text-[25px] font-normal leading-[1.2] tracking-[-0.025em] text-[#111418] sm:text-[28px]">
+        One task, carried from question to result.
+      </h2>
+      <p className="mb-0 mt-3 max-w-[34em] text-[15px] leading-[1.6] text-[#5f6368] sm:text-[16px]">
+        The vision is an agent that adapts to what you’re trying to learn or make, instead of forcing every task into the same chat.
+      </p>
+      <div className="mt-7 grid grid-cols-1 gap-0 border-y border-neutral-200 sm:grid-cols-2 sm:gap-x-8">
+        {[
+          { number: "01", title: "Learn with context", description: "Explore a difficult chapter, connect ideas across material, and trace answers back to their sources." },
+          { number: "02", title: "Build with code", description: "Plan a change, work with project files, and understand what changed before you keep it." },
+          { number: "03", title: "Create in new forms", description: "Shape an idea into writing, images, diagrams, or an interface that makes it easier to understand." },
+          { number: "04", title: "Review before you rely", description: "See what informed an answer, where uncertainty remains, and which actions need your approval." },
+        ].map(({ number, title, description }) => (
+          <article key={title} className="grid grid-cols-[32px_minmax(0,1fr)] gap-x-3 border-b border-neutral-200 py-5 last:border-b-0 sm:gap-x-4 sm:py-6 [&:nth-last-child(-n+2)]:sm:border-b-0">
+            <span className="pt-0.5 font-mono text-[10px] tracking-[0.08em] text-[#8a9097]">{number}</span>
+            <div>
+              <h3 className="m-0 text-[15px] font-medium tracking-[-0.01em] text-[#111418]">{title}</h3>
+              <p className="mb-0 mt-2 text-[14px] leading-[1.6] text-[#5f6368]">{description}</p>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section id="agent-principles" className="scroll-mt-16 py-10 sm:py-12" aria-labelledby="agent-principles-heading">
+      <p className="mb-2 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[#0562ef]">How we’re building it</p>
+      <h2 id="agent-principles-heading" className="m-0 max-w-[25ch] text-[25px] font-normal leading-[1.2] tracking-[-0.025em] text-[#111418] sm:text-[28px]">
+        Student agency comes first.
+      </h2>
+      <p className="mb-0 mt-3 max-w-[34em] text-[15px] leading-[1.6] text-[#5f6368] sm:text-[16px]">
+        We want Sara Agent to help students grow into stronger learners and makers—not simply do more on their behalf.
+      </p>
+      <div className="mt-7 grid grid-cols-1 border-y border-neutral-200 sm:grid-cols-2 sm:gap-x-8">
+        {[
+          ["Learning first", "Make the steps understandable so students can build skill, not just collect answers."],
+          ["Connected work", "Keep sources, plans, projects, and finished artifacts close to the task."],
+          ["Student control", "Make actions visible and results reviewable, with the student deciding what happens next."],
+          ["Privacy by design", "Build toward no data retention and clear control over what Sara can access."],
+        ].map(([title, description]) => (
+          <article key={title} className="border-b border-neutral-200 py-5 last:border-b-0 sm:py-6 [&:nth-last-child(2)]:sm:border-b-0">
+            <h3 className="m-0 text-[15px] font-medium text-[#111418]">{title}</h3>
+            <p className="mb-0 mt-2 text-[14px] leading-[1.6] text-[#5f6368]">{description}</p>
+          </article>
+        ))}
+      </div>
+      <div className="mt-6 flex items-start gap-3 border-l-2 border-[#0562ef] bg-[#f5f8ff] px-4 py-3 text-[13px] leading-[1.6] text-[#374151]">
+        <span aria-hidden="true" className="mt-[7px] h-1.5 w-1.5 shrink-0 bg-[#0562ef]" />
+        <p className="m-0"><span className="font-medium text-[#111418]">Sara Agent is coming soon.</span> These are the principles and capabilities we’re working toward, not features available today.</p>
+      </div>
+    </section>
+  </div>
+  );
+};
+
 export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
   const navigate = useNavigate();
   const reducedMotion = usePrefersReducedMotion();
@@ -16,15 +119,15 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isScrolled, setIsScrolled] = useState(false);
   const [activeSection, setActiveSection] = useState("top");
-  const [isCopied, setIsCopied] = useState(false);
+  const [viewMode, setViewMode] = useState<"human" | "agent">("human");
 
   useEffect(() => {
-    if (videoRef.current) {
+    if (videoRef.current && !reducedMotion) {
       videoRef.current.muted = true;
       videoRef.current.defaultMuted = true;
       videoRef.current.play().catch(() => {});
     }
-  }, []);
+  }, [reducedMotion]);
 
   const scrollToSection = useCallback(
     (id: string) => {
@@ -48,7 +151,9 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
     const container = containerRef.current;
     if (!container) return;
 
-    const sectionIds = ["top", "what", "production", "questions", "writing"];
+    const sectionIds = viewMode === "agent"
+      ? agentSections.map(({ id }) => id)
+      : ["top", "what", "production", "questions", "writing"];
     const handleScrollSpy = () => {
       const scrollPos = container.scrollTop + 160;
       for (let i = sectionIds.length - 1; i >= 0; i--) {
@@ -67,7 +172,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
     container.addEventListener("scroll", handleScrollSpy, { passive: true });
     handleScrollSpy();
     return () => container.removeEventListener("scroll", handleScrollSpy);
-  }, []);
+  }, [viewMode]);
 
   // Hash link resolver
   useEffect(() => {
@@ -90,39 +195,6 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
     }
   }, [navigate, onGetStarted]);
 
-  const handleCopyPrompt = useCallback(() => {
-    const prompt = "Summarize this document and answer my question using page citations.";
-
-    const fallbackCopy = (text: string) => {
-      const textArea = document.createElement("textarea");
-      textArea.value = text;
-      textArea.style.position = "fixed";
-      textArea.style.opacity = "0";
-      document.body.appendChild(textArea);
-      textArea.focus();
-      textArea.select();
-      try {
-        document.execCommand("copy");
-      } catch {
-        // Fallback catch
-      }
-      document.body.removeChild(textArea);
-    };
-
-    if (navigator?.clipboard?.writeText) {
-      navigator.clipboard.writeText(prompt).catch(() => {
-        fallbackCopy(prompt);
-      });
-    } else {
-      fallbackCopy(prompt);
-    }
-
-    setIsCopied(true);
-    setTimeout(() => {
-      setIsCopied(false);
-    }, 2400);
-  }, []);
-
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
     setIsScrolled(e.currentTarget.scrollTop > 20);
   };
@@ -131,8 +203,11 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
     <div
       ref={containerRef}
       onScroll={handleScroll}
-      className="openedup-home h-dvh w-full overflow-y-auto overflow-x-hidden bg-white text-neutral-900 selection:bg-neutral-900 selection:text-white"
-      style={{ scrollBehavior: reducedMotion ? "auto" : "smooth" }}
+      className="openedup-home h-dvh w-full overflow-y-auto overflow-x-hidden bg-white font-sans text-neutral-900 selection:bg-neutral-900 selection:text-white"
+      style={{
+        scrollBehavior: reducedMotion ? "auto" : "smooth",
+        fontFamily: 'Inter, "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+      }}
     >
       {/* Mobile Top Navbar (visible on mobile / tablet, hidden on desktop where left rail is present) */}
       <div className="lg:hidden">
@@ -151,41 +226,39 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
         <LandingLeftRail
           activeSection={activeSection}
           onSectionClick={scrollToSection}
+          viewMode={viewMode}
+          onViewModeChange={(mode) => {
+            setViewMode(mode);
+            setActiveSection(mode === "agent" ? "top" : "top");
+            containerRef.current?.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
+          }}
+          sections={viewMode === "agent" ? agentSections : undefined}
         />
 
         {/* Home content */}
         <main id="top" className="w-full max-w-[640px] pt-16 pb-24 select-none pointer-events-auto">
+          <div key={viewMode} className={reducedMotion ? undefined : "landing-mode-reveal"}>
+          {viewMode === "agent" ? <AgentPreview reducedMotion={reducedMotion} /> : (
+          <>
           {/* Hero Section */}
           <section className="relative w-full">
             <div className="flex flex-col items-start text-left">
-              {/* Short product descriptor and route to the product details. */}
-              <div className="mb-[36px] inline-flex items-center rounded-none bg-[#f4f4f6] py-[3px] pr-[3px] pl-[14px] gap-[14px] text-[13.5px] leading-[1.5]">
-                <div className="flex items-center gap-2.5">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#0562ef] shrink-0" />
-                  <span className="text-[#0b1015]/75 font-normal">AI for documents, decisions, and code</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => navigate("/features")}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-none border border-[#dfdfdf] bg-white px-3 text-[13px] font-medium text-[#0b1015] hover:bg-neutral-50 transition-colors cursor-pointer"
-                >
-                  <span>Explore Sara</span>
-                  <span className="text-[12px] text-[#0b1015]/60">↗</span>
-                </button>
-              </div>
+              <p className="mb-5 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#0562ef]">
+                A workspace for students
+              </p>
 
               <h1
-                className="text-[36px] sm:text-[42px] lg:text-[43px] font-normal tracking-[-0.03em] text-[#0b1015] leading-[1.12] antialiased [text-wrap:balance]"
+                className="text-[36px] sm:text-[40px] lg:text-[40px] font-normal tracking-[-0.035em] text-[#0b1015] leading-[1.12] antialiased [text-wrap:balance]"
                 style={{ fontWeight: 400 }}
               >
-                AI gives you answers. The rest of the work is still scattered.
+                AI can answer a question. Learning takes a place to keep going.
               </h1>
 
               <p
-                className="mt-[24px] text-[17px] sm:text-[19px] text-[#0b1015ad] tracking-[-0.008em] leading-[1.6] max-w-[32em] font-normal antialiased"
+                className="mt-[24px] text-[17px] sm:text-[18px] text-[#5f6368] tracking-[-0.008em] leading-[1.55] max-w-[32em] font-normal antialiased"
                 style={{ fontWeight: 400 }}
               >
-                Sources in PDFs. Ideas in chats. Plans in roadmaps. Outputs in files. Sara brings those pieces into one workspace, then helps you explore, organize, and continue the work.
+                Sara brings class materials, questions, and projects into one workspace—so students can understand the source, develop skills, and carry ideas through to work of their own.
               </p>
 
               <div className="mt-[32px] flex flex-wrap items-center gap-3.5">
@@ -198,7 +271,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
                   <span className="flex h-[40px] w-[40px] shrink-0 items-center justify-center bg-white text-[#0562ef]">
                     <img src="/logos/brand-logo.png" alt="Sara" className="h-4 w-4 object-contain" />
                   </span>
-                  <span className="flex-1 text-center font-medium">TRY SARA</span>
+                  <span className="flex-1 text-center font-medium">START WITH SARA</span>
                 </button>
                 <button
                   type="button"
@@ -206,44 +279,20 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
                   className="relative inline-flex h-[46px] items-center justify-center gap-3 rounded-none bg-[#0562ef12] px-[14px] py-[1px] text-[12.5px] font-medium uppercase tracking-[0.06em] text-[#0b1015] hover:bg-[#0562ef1c] transition-colors cursor-pointer select-none"
                   style={{ fontFamily: 'var(--font-mono, "Geist Mono", monospace)' }}
                 >
-                  <span>SEE WHAT SARA DOES</span>
+                  <span>EXPLORE THE PRODUCT</span>
                 </button>
               </div>
 
-              {/* Monospace Prompt Setup Bar */}
-              <button
-                type="button"
-                onClick={handleCopyPrompt}
-                title="Click to copy quickstart prompt for Sara"
-                aria-label="Copy a prompt to summarize a document with source citations"
-                className={`mt-[16px] flex h-[36px] w-full max-w-[460px] items-center justify-between rounded-none px-3.5 text-[11.5px] font-medium uppercase tracking-[0.06em] select-none cursor-pointer border-none transition-all duration-150 ${
-                  isCopied
-                    ? "bg-[#0b1015] text-white"
-                    : "bg-[#f4f4f6] text-[#0b1015ad] hover:bg-[#ececf0] active:scale-[0.99]"
-                }`}
-                style={{ fontFamily: 'var(--font-mono, "Geist Mono", monospace)' }}
-              >
-                <span className="flex items-center gap-2">
-                  <span className={isCopied ? "text-[#00c763]" : "text-[#0562ef]"}>
-                    {isCopied ? "✓" : "›"}
-                  </span>
-                  <span>{isCopied ? "PROMPT COPIED TO CLIPBOARD" : "TRY A DOCUMENT QUESTION"}</span>
-                </span>
-                <span className={`text-[10.5px] ${isCopied ? "text-neutral-300 font-semibold" : "text-[#0b101566]"}`}>
-                  {isCopied ? "PASTE IN CHAT" : "WITH PAGE CITATIONS"}
-                </span>
-              </button>
-
-              <p className="mt-6 text-[13px] leading-6 text-[#0b1015ad]">
-                Use a supported model provider with your own key. Saved keys are encrypted at rest and decrypted only for outbound requests.
+              <p className="mt-4 text-[12px] leading-5 text-[#737981]">
+                Bring a supported provider key. Provider usage may cost extra.
               </p>
 
               {/* Product video */}
-              <figure className="mt-[56px] mb-[48px] overflow-hidden rounded-none bg-[#0562ef] aspect-[16/9] sm:aspect-[2.4] w-full relative" style={{ outline: '1px solid rgba(0,0,0,0.1)', outlineOffset: '-1px' }}>
+              <figure className="mt-8 mb-12 overflow-hidden rounded-none bg-[#0562ef] aspect-[2/1] w-full relative" style={{ outline: '1px solid rgba(0,0,0,0.1)', outlineOffset: '-1px' }}>
                 <video
                   ref={videoRef}
-                  autoPlay
-                  loop
+                  autoPlay={!reducedMotion}
+                  loop={!reducedMotion}
                   muted
                   playsInline
                   poster="/videos/hero-poster.jpg"
@@ -252,43 +301,69 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
                   <source src="/videos/hero-bg.mp4" type="video/mp4" />
                 </video>
                 {/* Brand tint */}
-                <div className="absolute inset-0 bg-[#0562ef] mix-blend-multiply opacity-55 pointer-events-none" />
+                <div className="absolute inset-0 bg-neutral-950/10 pointer-events-none" />
               </figure>
 
               {/* Sara's problem statement and product promise. */}
-              <div className="mt-2 mb-10 text-left">
-                <p className="text-[17px] sm:text-[18px] leading-[1.65] text-[#0b1015ad] tracking-[-0.006em] max-w-[34em]">
-                  We’re building Sara for the whole arc after the first answer: understanding long material, seeing the shape of an idea, making a plan, testing work, and returning to it later. Our aim is a workspace that feels clear at every step, adapts to the work in front of you, and keeps the sources and context close as the work takes shape.
+              <div className="mb-12 border-y border-neutral-200 py-7 text-left">
+                <p className="mb-2 font-mono text-[11px] uppercase tracking-[0.08em] text-neutral-500">Our mission</p>
+                <h2 className="m-0 text-[23px] font-normal leading-[1.25] tracking-[-0.02em] text-[#111418]">
+                  Put a place to learn, grow, and create in every student’s hands.
+                </h2>
+                <p className="mb-0 mt-3 max-w-[38em] text-[15px] leading-[1.65] text-[#5f6368] sm:text-[16px]">
+                  Students deserve AI that helps them become more capable, not just faster at finding answers. Sara brings learning and making together so students can study deeply, build real skills, and turn ideas into work of their own—with control over their learning and personal information.
                 </p>
               </div>
 
               <section id="what" className="w-full mb-12 scroll-mt-16" aria-labelledby="what-heading">
                 <div className="mb-7">
                   <p className="mb-2 font-mono text-[11px] uppercase tracking-[0.08em] text-neutral-500">What Sara does</p>
-                  <h2 id="what-heading" className="m-0 text-[30px] sm:text-[36px] font-medium tracking-[-0.035em] leading-[1.12] text-neutral-950">
+                  <h2 id="what-heading" className="m-0 text-[24px] sm:text-[24px] font-normal tracking-[-0.02em] leading-[1.25] text-[#111418]">
                     Keep the work and its context together.
                   </h2>
-                  <p className="mt-3 max-w-[560px] text-[15px] leading-[1.65] text-neutral-600">
+                  <p className="mt-3 max-w-[560px] text-[16px] leading-[1.55] text-[#5f6368]">
                     Move from a question to a source-grounded answer, a reviewed expense, or a code change in the same workspace.
                   </p>
                 </div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="divide-y divide-neutral-200 border-y border-neutral-200">
                   {[
-                    { title: "Model chat", description: "Switch between supported providers while keeping each conversation, its files, and its sources together." },
-                    { title: "Chapters for long documents", description: "Break PDFs into searchable chapters, ask questions in context, and follow answers back to source pages." },
-                    { title: "Receipt review", description: "Extract receipt details, compare expenses, and flag likely duplicates with links to the source receipts." },
-                    { title: "Intelligent UI", description: "Turn suitable answers into diagrams, charts, tables, timelines, and other structured views you can inspect." },
-                    { title: "Projects", description: "Keep project instructions, working files, and multiple chat sessions together around the same work." },
-                    { title: "Artifacts", description: "Create and refine reusable code or document outputs, keep versions, and bring them back into chat." },
-                    { title: "Roadmaps", description: "Explore role and skill paths, or turn a document into a learning route with topics and progress checkpoints." },
-                    { title: "Scheduled tasks", description: "Set recurring prompts, choose when they run, and review their run history." },
-                    { title: "Benchmarks", description: "Compare models and coding agents against a curated snapshot of published evaluations and their sources." },
-                    { title: "Skills and plugins", description: "Extend Sara with specialized skills and plugins for the work you need to do." },
-                  ].map((capability) => (
-                    <article key={capability.title} className="border border-neutral-200 px-5 py-5">
-                      <h3 className="m-0 text-[16px] font-medium tracking-[-0.02em] text-neutral-950">{capability.title}</h3>
-                      <p className="mb-0 mt-2 text-[13.5px] leading-[1.65] text-neutral-600">{capability.description}</p>
-                    </article>
+                    {
+                      title: "Understand",
+                      items: [
+                        ["Long documents", "Read PDFs by chapter, ask questions in context, and trace answers to their source pages."],
+                        ["Receipts", "Extract expense details, compare totals, and review likely duplicates against the original files."],
+                        ["Intelligent UI", "Explore suitable answers as diagrams, charts, tables, or timelines."],
+                      ],
+                    },
+                    {
+                      title: "Create",
+                      items: [
+                        ["Projects & artifacts", "Keep files and conversations together; create, refine, and revisit useful work."],
+                        ["Coding workflows", "Inspect and edit code in an isolated workspace, then review the changes."],
+                      ],
+                    },
+                    {
+                      title: "Grow",
+                      items: [
+                        ["Learning roadmaps", "Build skill paths from topics and checkpoints, then return to your progress."],
+                        ["Scheduled work", "Set recurring prompts and review their run history."],
+                        ["Benchmarks", "Compare models and coding agents with evaluation details and sources."],
+                      ],
+                    },
+                  ].map((group, groupIndex) => (
+                    <div key={group.title} className="grid gap-3 py-5 sm:grid-cols-[112px_minmax(0,1fr)] sm:gap-6 sm:py-6">
+                      <h3 className="m-0 font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-[#737981]">
+                        <span className="mr-2 text-[#0562ef]">0{groupIndex + 1}</span>{group.title}
+                      </h3>
+                      <div className="divide-y divide-neutral-100">
+                        {group.items.map(([title, description]) => (
+                          <article key={title} className="grid gap-1 py-3 first:pt-0 last:pb-0 sm:grid-cols-[minmax(120px,0.75fr)_minmax(0,1.25fr)] sm:gap-5">
+                            <h4 className="m-0 text-[14px] font-medium tracking-[-0.01em] text-[#111418]">{title}</h4>
+                            <p className="m-0 text-[13px] leading-[1.55] text-[#5f6368] sm:text-[14px]">{description}</p>
+                          </article>
+                        ))}
+                      </div>
+                    </div>
                   ))}
                 </div>
               </section>
@@ -297,41 +372,44 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
 
           <section id="production" className="scroll-mt-16 w-full border-y border-neutral-200 py-12" aria-labelledby="production-heading">
             <p className="mb-2 font-mono text-[11px] uppercase tracking-[0.08em] text-neutral-500">In production</p>
-            <h2 id="production-heading" className="m-0 text-[28px] sm:text-[34px] font-medium tracking-[-0.035em] leading-[1.12] text-neutral-950">
-              Work from the source. See the structure. Keep going.
+            <h2 id="production-heading" className="m-0 text-[24px] sm:text-[24px] font-normal tracking-[-0.02em] leading-[1.25] text-[#111418]">
+              From source to something you can use.
             </h2>
-            <p className="mb-0 mt-3 max-w-[560px] text-[15px] leading-[1.65] text-neutral-600">
-              In Sara today, a long PDF can become a source-linked conversation, a suitable answer can become an interactive diagram or comparison, and the work can continue in a project or a scheduled task. Each view is shaped around what you are trying to understand or do next.
+            <p className="mb-0 mt-3 max-w-[560px] text-[16px] leading-[1.55] text-[#5f6368]">
+              Sara keeps the steps of a task connected: understand the material, shape a useful result, and continue the work in context.
             </p>
-            <div className="mt-6 grid gap-5 sm:grid-cols-3">
+            <ol className="mt-7 grid list-none gap-0 border-y border-neutral-200 p-0 sm:grid-cols-3 sm:divide-x sm:divide-neutral-200">
               {[
                 { title: "Read the source", description: "Open a long PDF, explore it by chapter, and follow answers back to their source pages." },
                 { title: "See the structure", description: "Turn suitable answers into diagrams, charts, timelines, or comparison tables you can inspect." },
                 { title: "Keep the thread", description: "Bring files and sessions into a project, return to that work, or schedule a prompt and review its runs." },
-              ].map((workflow) => (
-                <article key={workflow.title} className="border-t border-neutral-300 pt-4">
-                  <h3 className="m-0 text-[14px] font-medium text-neutral-950">{workflow.title}</h3>
-                  <p className="mb-0 mt-2 text-[13px] leading-[1.65] text-neutral-600">{workflow.description}</p>
-                </article>
+              ].map((workflow, index) => (
+                <li key={workflow.title} className="grid grid-cols-[28px_minmax(0,1fr)] gap-x-3 border-b border-neutral-200 py-5 last:border-b-0 sm:border-b-0 sm:px-5 sm:first:pl-0 sm:last:pr-0">
+                  <span className="pt-0.5 font-mono text-[10px] text-[#0562ef]">0{index + 1}</span>
+                  <div>
+                    <h3 className="m-0 text-[14px] font-medium text-[#111418]">{workflow.title}</h3>
+                    <p className="mb-0 mt-2 text-[13px] leading-[1.55] text-[#5f6368]">{workflow.description}</p>
+                  </div>
+                </li>
               ))}
-            </div>
+            </ol>
           </section>
 
           <section id="questions" className="scroll-mt-16 bg-white py-16 w-full" aria-labelledby="questions-heading">
             <div className="flex flex-col items-start text-left">
               <p className="mb-2 font-mono text-[11px] uppercase tracking-[0.08em] text-neutral-500">Questions</p>
-              <h2 id="questions-heading" className="m-0 text-[30px] sm:text-[36px] font-medium tracking-[-0.035em] leading-[1.12] text-neutral-950">
+              <h2 id="questions-heading" className="m-0 text-[24px] sm:text-[24px] font-normal tracking-[-0.02em] leading-[1.25] text-[#111418]">
                 Clear answers about how Sara works.
               </h2>
               <div className="mt-7 w-full divide-y divide-neutral-200 border-y border-neutral-200">
                 {[
-                  { question: "What can I use Sara for?", answer: "Chat across models; work from long PDFs and receipts; explore visual answers, projects, artifacts, roadmaps, scheduled tasks, benchmarks, and coding workflows." },
                   { question: "Can I use my own model keys?", answer: "Yes. Saved provider keys are encrypted at rest and decrypted only for outbound requests." },
                   { question: "How does Sara handle documents?", answer: "Text PDFs are parsed locally when possible. Scanned pages may be sent to your selected vision provider. Sara does not use uploaded documents to train foundation models." },
+                  { question: "Does Sara retain my documents?", answer: "Sara does not use uploaded documents to train foundation models. Some workflows send content to your selected model provider, whose data-handling terms also apply. We are building toward a no-retention model." },
                 ].map((item) => (
                   <article key={item.question} className="py-5">
-                    <h3 className="m-0 text-[15px] font-medium text-neutral-950">{item.question}</h3>
-                    <p className="mb-0 mt-2 text-[13.5px] leading-[1.65] text-neutral-600">{item.answer}</p>
+                    <h3 className="m-0 text-[16px] font-medium text-[#111418]">{item.question}</h3>
+                    <p className="mb-0 mt-2 text-[15px] leading-[1.55] text-[#5f6368]">{item.answer}</p>
                   </article>
                 ))}
               </div>
@@ -341,18 +419,28 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
           <section id="writing" className="scroll-mt-16 bg-white py-16 w-full" aria-labelledby="story-heading">
             <div className="flex flex-col items-start text-left">
               <p className="mb-2 font-mono text-[11px] uppercase tracking-[0.08em] text-neutral-500">Writing</p>
-              <h2 id="story-heading" className="m-0 text-[30px] sm:text-[36px] font-medium tracking-[-0.035em] leading-[1.12] text-neutral-950">
+              <h2 id="story-heading" className="m-0 text-[24px] sm:text-[24px] font-normal tracking-[-0.02em] leading-[1.25] text-[#111418]">
                 Sara began with a simple question: how do you find the right thing to learn?
               </h2>
-              <p className="mt-4 max-w-[560px] text-[15px] leading-[1.7] text-neutral-600">
+              <p className="mt-4 max-w-[560px] text-[16px] leading-[1.55] text-[#5f6368]">
                 The first Sara helped students find the right reading for a subject and module. That grew into a larger idea: give people a place to bring the material they work with, ask better questions of it, and keep useful context close as they learn and build.
               </p>
             </div>
           </section>
 
+          <section id="careers" className="scroll-mt-16 border-t border-neutral-200 py-16" aria-labelledby="careers-heading">
+            <h2 id="careers-heading" className="m-0 text-[24px] sm:text-[24px] font-normal tracking-[-0.02em] leading-[1.25] text-[#111418]">Careers</h2>
+            <p className="mt-5 max-w-[640px] text-[17px] sm:text-[18px] leading-[1.55] text-[#111418]">
+              We’re a small team in Hyderabad, building Sara to put an all-round learning and creation workspace in students’ hands. We want to help students learn deeply, develop skills, explore ideas, and make things of their own—all in one thoughtful place. If that is a problem you want to work on, we’d like to hear from you.
+            </p>
+            <a href="mailto:saraversion4@gmail.com?subject=Careers%20at%20Sara%20(Hyderabad)" className="mt-7 inline-flex items-center gap-2 text-[16px] font-medium text-neutral-950 hover:underline">
+              Get in touch <span aria-hidden="true" className="text-neutral-500">↗</span>
+            </a>
+          </section>
+
           {/* Bottom Call to Action Section */}
           <section
-            className="relative isolate overflow-hidden rounded-2xl border border-neutral-200/80 bg-neutral-900 text-white min-h-[320px] flex flex-col items-center justify-center px-6 py-16 text-center select-none my-12"
+            className="relative isolate overflow-hidden rounded-none border border-neutral-200/80 bg-neutral-900 text-white min-h-[300px] flex flex-col items-center justify-center px-6 py-14 text-center select-none my-12"
           >
             <video
               aria-hidden="true"
@@ -367,7 +455,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
             </video>
             <div aria-hidden="true" className="absolute inset-0 bg-black/65" />
             <div className="relative z-10 flex flex-col items-center justify-center max-w-lg mx-auto">
-              <h2 className="m-0 text-[32px] sm:text-[40px] font-medium tracking-[-0.035em] text-white leading-[1.12]">
+              <h2 className="m-0 text-[32px] sm:text-[36px] font-normal tracking-[-0.02em] text-white leading-[1.12]">
                 Start building with Sara
               </h2>
               <div className="mt-6 flex items-center justify-center">
@@ -385,6 +473,9 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
           {/* Footer Component */}
           <div className="mt-16 border-t border-neutral-200/80 pt-8">
             <SaraFooter />
+          </div>
+          </>
+          )}
           </div>
         </main>
       </div>

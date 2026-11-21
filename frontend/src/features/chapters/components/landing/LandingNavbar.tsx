@@ -119,7 +119,7 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({
   const navLinks = [
     { label: "Home", href: "#top" },
     { label: "Product", href: "/features" },
-    { label: "Pricing", href: "/features#pricing" },
+    { label: "Pricing", href: "/pricing" },
     { label: "Docs", href: "/docs" },
   ];
 

@@ -77,7 +77,7 @@ export const PrivacyPolicyPage: React.FC = () => {
         </div>
 
         {/* Policy Content Sections */}
-        <div className="space-y-12">
+        <div className="space-y-12 max-sm:[overflow-wrap:anywhere]">
           {/* Section: Introduction */}
           <section className="space-y-3">
             <h2 className="text-2xl font-light tracking-tight text-white">Your Privacy Matters</h2>

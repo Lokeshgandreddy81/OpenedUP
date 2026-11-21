@@ -77,7 +77,7 @@ export const TermsOfServicePage: React.FC = () => {
         </div>
 
         {/* Terms Content Sections */}
-        <div className="space-y-12">
+        <div className="space-y-12 max-sm:[overflow-wrap:anywhere]">
           {/* Section: Welcome */}
           <section className="space-y-3">
             <h2 className="text-2xl font-light tracking-tight text-white">Welcome to Sara</h2>
