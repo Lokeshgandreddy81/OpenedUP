@@ -228,7 +228,6 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
       if (rawKey.trim()) await setProviderKey(providerId, rawKey.trim(), rawUrl);
       else await setProviderEndpoint(providerId, rawUrl!);
       if (currentUserIdRef.current !== userId) return;
-      if (providerId === "google") await handleCheckGoogleModelAccess();
 
       setSaveErrorMap((prev) => {
         if (currentUserIdRef.current !== userId) return prev;
@@ -248,6 +247,14 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
         delete next[providerId];
         return next;
       });
+
+      if (providerId === "google") {
+        try {
+          await handleCheckGoogleModelAccess();
+        } catch {
+          // Diagnostic check only; does not block key persistence
+        }
+      }
     } catch (error) {
       if (currentUserIdRef.current !== userId) return;
       setSaveErrorMap((prev) =>

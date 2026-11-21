@@ -40,6 +40,9 @@ ENV OPENEDUP_CONTAINER_RUNTIME=1
 ENV BYOK_ENCRYPTION_KEY=dJqdnSa4/hGW31mu6JBNwrDTB6zWt3X86hNpt4K8FWs=
 ENV CHAT_DB_PATH=/var/lib/openedup/chat.sqlite
 ENV TRUST_PROXY=1
+ENV SUPABASE_URL=https://dyacrtaynuucwxtzzivk.supabase.co
+ENV SUPABASE_PUBLISHABLE_KEY=sb_publishable_Pu95s04DqvEEL2nXbqaE2A_4t91j7JH
+ENV SUPABASE_ANON_KEY=sb_publishable_Pu95s04DqvEEL2nXbqaE2A_4t91j7JH
 ENV PATH="/opt/pdf-venv/bin:${PATH}"
 
 # PyMuPDF publishes Linux wheels for glibc-based images, not Alpine's musl libc.
