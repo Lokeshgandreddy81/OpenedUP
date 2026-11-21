@@ -24,7 +24,17 @@ const agentImages = [
   { src: "/img/agent-carousel/cobalt-flower.jpg", alt: "A cobalt flower against a soft blue background" },
 ];
 
-const AgentPreview: React.FC<{ reducedMotion: boolean }> = ({ reducedMotion }) => {
+interface SaraImageCarouselProps {
+  ariaLabel: string;
+  aspectClassName: string;
+  reducedMotion: boolean;
+}
+
+const SaraImageCarousel: React.FC<SaraImageCarouselProps> = ({
+  ariaLabel,
+  aspectClassName,
+  reducedMotion,
+}) => {
   const [activeImage, setActiveImage] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
 
@@ -46,6 +56,76 @@ const AgentPreview: React.FC<{ reducedMotion: boolean }> = ({ reducedMotion }) =
   };
 
   return (
+    <div
+      className={`group relative w-full ${aspectClassName} overflow-hidden bg-[#071b3f]`}
+      style={{
+        backgroundImage: 'url("/img/agent-carousel/forest-mist.jpg")',
+        backgroundPosition: "center",
+        backgroundSize: "cover",
+      }}
+      role="region"
+      aria-label={ariaLabel}
+      aria-roledescription="carousel"
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
+      onFocus={() => setIsPaused(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsPaused(false);
+      }}
+    >
+      {agentImages.map((image, index) => (
+        <img
+          key={image.src}
+          src={image.src}
+          alt={image.alt}
+          aria-hidden={index !== activeImage}
+          loading={index === 0 ? "eager" : "lazy"}
+          fetchPriority={index === activeImage ? "high" : "auto"}
+          decoding="async"
+          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-in-out motion-reduce:transition-none ${index === activeImage ? `agent-slide-motion agent-slide-motion-${index + 1} opacity-100` : "pointer-events-none opacity-0"}`}
+        />
+      ))}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#06142b]/55 via-transparent to-transparent" />
+      <button
+        type="button"
+        aria-label="Show previous image"
+        onClick={() => showImage(activeImage - 1)}
+        className="absolute left-3 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center border border-white/35 bg-[#06142b]/45 text-white opacity-0 backdrop-blur-sm transition-opacity hover:bg-[#06142b]/70 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-white group-hover:opacity-100"
+      >
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="m15 18-6-6 6-6" /></svg>
+      </button>
+      <button
+        type="button"
+        aria-label="Show next image"
+        onClick={() => showImage(activeImage + 1)}
+        className="absolute right-3 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center border border-white/35 bg-[#06142b]/45 text-white opacity-0 backdrop-blur-sm transition-opacity hover:bg-[#06142b]/70 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-white group-hover:opacity-100"
+      >
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="m9 18 6-6-6-6" /></svg>
+      </button>
+      <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 px-4 pb-4 pt-12 sm:px-5 sm:pb-5">
+        <span className="font-mono text-[10px] tracking-[0.12em] text-white/85" aria-live="polite">
+          {String(activeImage + 1).padStart(2, "0")} <span className="text-white/45">/</span> {String(agentImages.length).padStart(2, "0")}
+        </span>
+        <div className="flex items-center gap-1.5" aria-label="Choose preview image">
+          {agentImages.map((image, index) => (
+            <button
+              key={image.src}
+              type="button"
+              aria-label={`Show image ${index + 1}: ${image.alt}`}
+              aria-current={index === activeImage ? "true" : undefined}
+              onClick={() => showImage(index)}
+              className={`h-1 border-0 p-0 transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${index === activeImage ? "w-7 bg-white" : "w-3 bg-white/45 hover:bg-white/75"}`}
+            />
+          ))}
+        </div>
+      </div>
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 border-[5px] border-[#0562ef]/10" />
+    </div>
+  );
+};
+
+const AgentPreview: React.FC<{ reducedMotion: boolean }> = ({ reducedMotion }) => {
+  return (
   <div className="w-full">
     <section id="top" className="scroll-mt-16 border-b border-neutral-200 pb-9 sm:pb-10">
       <div className="mb-6 flex flex-wrap items-center gap-3 font-mono text-[10px] font-medium uppercase tracking-[0.13em]">
@@ -60,71 +140,11 @@ const AgentPreview: React.FC<{ reducedMotion: boolean }> = ({ reducedMotion }) =
         From a difficult concept to working code, a visual explanation, or a finished project, Sara Agent is being designed to carry the work forward—with clear steps and the student in control.
       </p>
       <figure className="mt-8 w-full overflow-hidden border border-[#0562ef]/25 bg-[#071b3f]">
-        <div
-          className="group relative aspect-[16/9] w-full overflow-hidden bg-[#071b3f]"
-          style={{
-            backgroundImage: 'url("/img/agent-carousel/forest-mist.jpg")',
-            backgroundPosition: "center",
-            backgroundSize: "cover",
-          }}
-          role="region"
-          aria-label="Sara Agent visual preview"
-          aria-roledescription="carousel"
-          onMouseEnter={() => setIsPaused(true)}
-          onMouseLeave={() => setIsPaused(false)}
-          onFocus={() => setIsPaused(true)}
-          onBlur={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsPaused(false);
-          }}
-        >
-          {agentImages.map((image, index) => (
-            <img
-              key={image.src}
-              src={image.src}
-              alt={image.alt}
-              aria-hidden={index !== activeImage}
-              loading={index === 0 ? "eager" : "lazy"}
-              fetchPriority={index === activeImage ? "high" : "auto"}
-              decoding="async"
-              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-in-out motion-reduce:transition-none ${index === activeImage ? `agent-slide-motion agent-slide-motion-${index + 1} opacity-100` : "pointer-events-none opacity-0"}`}
-            />
-          ))}
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#06142b]/55 via-transparent to-transparent" />
-          <button
-            type="button"
-            aria-label="Show previous image"
-            onClick={() => showImage(activeImage - 1)}
-            className="absolute left-3 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center border border-white/35 bg-[#06142b]/45 text-white opacity-0 backdrop-blur-sm transition-opacity hover:bg-[#06142b]/70 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-white group-hover:opacity-100"
-          >
-            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="m15 18-6-6 6-6" /></svg>
-          </button>
-          <button
-            type="button"
-            aria-label="Show next image"
-            onClick={() => showImage(activeImage + 1)}
-            className="absolute right-3 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center border border-white/35 bg-[#06142b]/45 text-white opacity-0 backdrop-blur-sm transition-opacity hover:bg-[#06142b]/70 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-white group-hover:opacity-100"
-          >
-            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="m9 18 6-6-6-6" /></svg>
-          </button>
-          <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 px-4 pb-4 pt-12 sm:px-5 sm:pb-5">
-            <span className="font-mono text-[10px] tracking-[0.12em] text-white/85" aria-live="polite">
-              {String(activeImage + 1).padStart(2, "0")} <span className="text-white/45">/</span> {String(agentImages.length).padStart(2, "0")}
-            </span>
-            <div className="flex items-center gap-1.5" aria-label="Choose preview image">
-              {agentImages.map((image, index) => (
-                <button
-                  key={image.src}
-                  type="button"
-                  aria-label={`Show image ${index + 1}: ${image.alt}`}
-                  aria-current={index === activeImage ? "true" : undefined}
-                  onClick={() => showImage(index)}
-                  className={`h-1 border-0 p-0 transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${index === activeImage ? "w-7 bg-white" : "w-3 bg-white/45 hover:bg-white/75"}`}
-                />
-              ))}
-            </div>
-          </div>
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 border-[5px] border-[#0562ef]/10" />
-        </div>
+        <SaraImageCarousel
+          ariaLabel="Sara Agent visual preview"
+          aspectClassName="aspect-[16/9]"
+          reducedMotion={reducedMotion}
+        />
       </figure>
     </section>
 
@@ -187,19 +207,10 @@ const AgentPreview: React.FC<{ reducedMotion: boolean }> = ({ reducedMotion }) =
 export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
   const navigate = useNavigate();
   const reducedMotion = usePrefersReducedMotion();
-  const videoRef = useRef<HTMLVideoElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [isScrolled, setIsScrolled] = useState(false);
   const [activeSection, setActiveSection] = useState("top");
   const [viewMode, setViewMode] = useState<"human" | "agent">("human");
-
-  useEffect(() => {
-    if (videoRef.current && !reducedMotion) {
-      videoRef.current.muted = true;
-      videoRef.current.defaultMuted = true;
-      videoRef.current.play().catch(() => {});
-    }
-  }, [reducedMotion]);
 
   const scrollToSection = useCallback(
     (id: string) => {
@@ -359,21 +370,13 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
                 Bring a supported provider key. Provider usage may cost extra.
               </p>
 
-              {/* Product video */}
-              <figure className="mt-8 mb-12 overflow-hidden rounded-none bg-[#0562ef] aspect-[2/1] w-full relative" style={{ outline: '1px solid rgba(0,0,0,0.1)', outlineOffset: '-1px' }}>
-                <video
-                  ref={videoRef}
-                  autoPlay={!reducedMotion}
-                  loop={!reducedMotion}
-                  muted
-                  playsInline
-                  poster="/videos/hero-poster.jpg"
-                  className="h-full w-full object-cover"
-                >
-                  <source src="/videos/hero-bg.mp4" type="video/mp4" />
-                </video>
-                {/* Brand tint */}
-                <div className="absolute inset-0 bg-neutral-950/10 pointer-events-none" />
+              {/* Sara image carousel */}
+              <figure className="mt-8 mb-12 w-full overflow-hidden rounded-none bg-[#0562ef]" style={{ outline: '1px solid rgba(0,0,0,0.1)', outlineOffset: '-1px' }}>
+                <SaraImageCarousel
+                  ariaLabel="Sara visual preview"
+                  aspectClassName="aspect-[2/1]"
+                  reducedMotion={reducedMotion}
+                />
               </figure>
 
               {/* Sara's problem statement and product promise. */}
