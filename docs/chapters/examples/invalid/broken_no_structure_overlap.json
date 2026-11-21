@@ -1,0 +1,63 @@
+{
+  "expected_rule": "spatial_order_no_overlap",
+  "schema_version": "1.0.0",
+  "pipeline_version": "2.0.0-phase1",
+  "document_title": "Broken: Unstructured Document with Spatial Overlap",
+  "total_pages": 10,
+  "total_words": 2000,
+  "status": "no_structure",
+  "confidence": 0.4,
+  "thresholds": {
+    "auto_accept": 0.85,
+    "review": 0.5
+  },
+  "flags": [
+    "UNSTRUCTURED_DOCUMENT"
+  ],
+  "signals_used": [
+    "typography_heading"
+  ],
+  "timings": {
+    "total_ms": 120.0
+  },
+  "segments": [
+    {
+      "id": "slide_001",
+      "title": "Slide 1: Intro",
+      "segment_type": "other",
+      "display_number": null,
+      "sort_order": 1.0,
+      "start_boundary": {
+        "page_index": 0,
+        "y": 0.1
+      },
+      "end_boundary": {
+        "page_index": 3,
+        "y": 0.8
+      },
+      "start_page": 1,
+      "end_page": 4,
+      "word_count": 500,
+      "confidence": 0.6
+    },
+    {
+      "id": "slide_002",
+      "title": "Slide 2: Overlapping Start",
+      "segment_type": "other",
+      "display_number": null,
+      "sort_order": 2.0,
+      "start_boundary": {
+        "page_index": 2,
+        "y": 0.2
+      },
+      "end_boundary": {
+        "page_index": 5,
+        "y": 0.9
+      },
+      "start_page": 3,
+      "end_page": 6,
+      "word_count": 600,
+      "confidence": 0.6
+    }
+  ]
+}

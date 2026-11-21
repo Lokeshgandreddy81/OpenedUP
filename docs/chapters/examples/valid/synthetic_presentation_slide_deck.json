@@ -1,0 +1,129 @@
+{
+  "schema_version": "1.0.0",
+  "pipeline_version": "2.0.0-phase1",
+  "document_title": "[Synthetic] Enterprise Cloud Migration Strategy (Executive Presentation Deck)",
+  "total_pages": 10,
+  "total_words": 3400,
+  "status": "no_structure",
+  "confidence": 0.38,
+  "thresholds": {
+    "auto_accept": 0.85,
+    "review": 0.5
+  },
+  "flags": [
+    "NO_CHAPTER_HEADINGS_DETECTED",
+    "SLIDE_DECK_LAYOUT"
+  ],
+  "signals_used": [
+    "visual_layout",
+    "typography_heading"
+  ],
+  "timings": {
+    "total_ms": 290.0,
+    "stages": {
+      "visual_block_detection": 140.0,
+      "classification": 150.0
+    }
+  },
+  "llm_usage": null,
+  "error": null,
+  "uncertain_boundaries": [],
+  "segments": [
+    {
+      "id": "slide_001",
+      "title": "Executive Summary & Objectives",
+      "segment_type": "other",
+      "display_number": null,
+      "sort_order": 1.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 0,
+        "y": 0.15
+      },
+      "end_boundary": {
+        "page_index": 0,
+        "y": 0.85
+      },
+      "start_page": 1,
+      "end_page": 1,
+      "word_count": 320,
+      "content": "Strategic roadmap for enterprise cloud migration over 18 months...",
+      "summary": "Executive briefing on cloud transition milestones.",
+      "key_topics": ["Executive Summary", "Cloud Migration"],
+      "evidence": [
+        {
+          "signal": "typography_heading",
+          "raw_text": "Executive Summary & Objectives",
+          "page_index": 0,
+          "y": 0.15,
+          "confidence": 0.85
+        }
+      ],
+      "confidence": 0.6
+    },
+    {
+      "id": "slide_004",
+      "title": "Target Architecture & Microservices Topology",
+      "segment_type": "other",
+      "display_number": null,
+      "sort_order": 2.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 3,
+        "y": 0.12
+      },
+      "end_boundary": {
+        "page_index": 3,
+        "y": 0.88
+      },
+      "start_page": 4,
+      "end_page": 4,
+      "word_count": 410,
+      "content": "Containerized service mesh, API gateway, and hybrid cloud interconnects...",
+      "summary": "System architecture diagram breakdown.",
+      "key_topics": ["Service Mesh", "Microservices", "Topology"],
+      "evidence": [
+        {
+          "signal": "typography_heading",
+          "raw_text": "Target Architecture & Microservices Topology",
+          "page_index": 3,
+          "y": 0.12,
+          "confidence": 0.88
+        }
+      ],
+      "confidence": 0.65
+    },
+    {
+      "id": "slide_008",
+      "title": "Cost Analysis & Phased Implementation Timeline",
+      "segment_type": "other",
+      "display_number": null,
+      "sort_order": 3.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 7,
+        "y": 0.18
+      },
+      "end_boundary": {
+        "page_index": 7,
+        "y": 0.85
+      },
+      "start_page": 8,
+      "end_page": 8,
+      "word_count": 380,
+      "content": "Capital expenditures vs operating expenses projection across 3 fiscal years...",
+      "summary": "Financial model and phased rollout plan.",
+      "key_topics": ["TCO", "CapEx vs OpEx", "Timeline"],
+      "evidence": [
+        {
+          "signal": "typography_heading",
+          "raw_text": "Cost Analysis & Phased Implementation Timeline",
+          "page_index": 7,
+          "y": 0.18,
+          "confidence": 0.82
+        }
+      ],
+      "confidence": 0.6
+    }
+  ]
+}

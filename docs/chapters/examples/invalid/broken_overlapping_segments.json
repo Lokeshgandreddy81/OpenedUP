@@ -1,0 +1,60 @@
+{
+  "expected_rule": "spatial_order_no_overlap",
+  "schema_version": "1.0.0",
+  "pipeline_version": "2.0.0-phase1",
+  "document_title": "Broken: Overlapping Segments",
+  "total_pages": 100,
+  "total_words": 25000,
+  "status": "auto_accepted",
+  "confidence": 0.95,
+  "signals_used": [
+    "outline_bookmark"
+  ],
+  "timings": {
+    "total_ms": 150.0
+  },
+  "segments": [
+    {
+      "id": "seg_001",
+      "title": "Chapter 1: Foundations",
+      "segment_type": "chapter",
+      "display_number": "1",
+      "sort_order": 1.0,
+      "start_boundary": {
+        "page_index": 0,
+        "y": 0.0
+      },
+      "end_boundary": {
+        "page_index": 15,
+        "y": 0.8
+      },
+      "start_page": 1,
+      "end_page": 16,
+      "word_count": 4000,
+      "confidence": 0.95
+    },
+    {
+      "id": "seg_002",
+      "title": "Chapter 2: Overlapping Intrusion",
+      "segment_type": "chapter",
+      "display_number": "2",
+      "sort_order": 2.0,
+      "start_boundary": {
+        "page_index": 12,
+        "y": 0.2
+      },
+      "end_boundary": {
+        "page_index": 99,
+        "y": 1.0
+      },
+      "start_page": 13,
+      "end_page": 100,
+      "word_count": 4200,
+      "confidence": 0.95
+    }
+  ],
+  "thresholds": {
+    "auto_accept": 0.85,
+    "review": 0.5
+  }
+}

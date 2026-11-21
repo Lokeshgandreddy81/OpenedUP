@@ -1,0 +1,44 @@
+{
+  "expected_rule": "no_structure_confidence_cap",
+  "schema_version": "1.0.0",
+  "pipeline_version": "2.0.0-phase1",
+  "document_title": "Broken: No Structure with High Confidence At or Above Auto Accept",
+  "total_pages": 10,
+  "total_words": 2000,
+  "status": "no_structure",
+  "confidence": 0.9,
+  "thresholds": {
+    "auto_accept": 0.85,
+    "review": 0.5
+  },
+  "flags": [
+    "UNSTRUCTURED_DOCUMENT"
+  ],
+  "signals_used": [
+    "typography_heading"
+  ],
+  "timings": {
+    "total_ms": 120.0
+  },
+  "segments": [
+    {
+      "id": "slide_001",
+      "title": "Slide 1: High Confidence Slide",
+      "segment_type": "other",
+      "display_number": null,
+      "sort_order": 1.0,
+      "start_boundary": {
+        "page_index": 0,
+        "y": 0.1
+      },
+      "end_boundary": {
+        "page_index": 2,
+        "y": 0.8
+      },
+      "start_page": 1,
+      "end_page": 3,
+      "word_count": 500,
+      "confidence": 0.9
+    }
+  ]
+}

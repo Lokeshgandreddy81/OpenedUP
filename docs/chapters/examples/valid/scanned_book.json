@@ -1,0 +1,157 @@
+{
+  "schema_version": "1.0.0",
+  "pipeline_version": "2.0.0-phase1",
+  "document_title": "Historical Principles of Civil Engineering (Scanned 1924 Edition)",
+  "total_pages": 86,
+  "total_words": 38200,
+  "status": "needs_review",
+  "confidence": 0.72,
+  "thresholds": {
+    "auto_accept": 0.85,
+    "review": 0.5
+  },
+  "signals_used": [
+    "visual_layout",
+    "regex_pattern",
+    "typography_heading"
+  ],
+  "timings": {
+    "total_ms": 3100.0,
+    "stages": {
+      "ocr_preprocessing": 1850.0,
+      "visual_layout_detection": 750.0,
+      "boundary_reconcile": 500.0
+    }
+  },
+  "llm_usage": null,
+  "error": null,
+  "uncertain_boundaries": [
+    {
+      "boundary": {
+        "page_index": 48,
+        "y": 0.45
+      },
+      "reason": "Low OCR character confidence and ambiguous heading font size",
+      "candidate_alternatives": [
+        {
+          "candidate_id": "cand_ocr_048",
+          "title": "CHAPTER IV. ARCHES AND BUTTRESSES",
+          "raw_heading": "CHAPTER IV. ARCHES AND BUTTRESSES",
+          "candidate_page_index": 48,
+          "y": 0.45,
+          "detected_level": 1,
+          "font_size": 14.5,
+          "relative_font_scale": 1.45,
+          "signals": [
+            {
+              "signal": "visual_layout",
+              "raw_text": "CHAPTER IV. ARCHES AND BUTTRESSES",
+              "page_index": 48,
+              "y": 0.45,
+              "confidence": 0.7
+            }
+          ],
+          "confidence": 0.7
+        }
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "id": "seg_scan_001",
+      "title": "CHAPTER I. MATERIALS OF ANTIQUITY",
+      "segment_type": "chapter",
+      "display_number": "I",
+      "sort_order": 1.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 0,
+        "y": 0.0
+      },
+      "end_boundary": {
+        "page_index": 23,
+        "y": 0.12
+      },
+      "start_page": 1,
+      "end_page": 23,
+      "word_count": 6800,
+      "content": "The stone and lime mortars utilized in early Roman masonry...",
+      "summary": "Exploration of early building materials.",
+      "key_topics": ["Materials", "Masonry"],
+      "evidence": [
+        {
+          "signal": "visual_layout",
+          "raw_text": "CHAPTER I. MATERIALS OF ANTIQUITY",
+          "page_index": 3,
+          "y": 0.15,
+          "confidence": 0.76
+        }
+      ],
+      "confidence": 0.76
+    },
+    {
+      "id": "seg_scan_002",
+      "title": "CHAPTER II. TIMBER AND FRAMING",
+      "segment_type": "chapter",
+      "display_number": "II",
+      "sort_order": 2.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 23,
+        "y": 0.12
+      },
+      "end_boundary": {
+        "page_index": 48,
+        "y": 0.45
+      },
+      "start_page": 24,
+      "end_page": 48,
+      "word_count": 7900,
+      "content": "Timber framing methods practiced across medieval Europe...",
+      "summary": "Survey of timber joinery and structural frames.",
+      "key_topics": ["Timber", "Framing"],
+      "evidence": [
+        {
+          "signal": "visual_layout",
+          "raw_text": "CHAPTER II. TIMBER AND FRAMING",
+          "page_index": 23,
+          "y": 0.12,
+          "confidence": 0.74
+        }
+      ],
+      "confidence": 0.74
+    },
+    {
+      "id": "seg_scan_003",
+      "title": "CHAPTER IV. ARCHES AND BUTTRESSES",
+      "segment_type": "chapter",
+      "display_number": "IV",
+      "sort_order": 3.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 48,
+        "y": 0.45
+      },
+      "end_boundary": {
+        "page_index": 85,
+        "y": 1.0
+      },
+      "start_page": 49,
+      "end_page": 86,
+      "word_count": 9200,
+      "content": "Arched structures distribute thrust along predictable vectors...",
+      "summary": "Mechanics of vaulted arches and stone buttresses.",
+      "key_topics": ["Arches", "Buttresses"],
+      "evidence": [
+        {
+          "signal": "visual_layout",
+          "raw_text": "CHAPTER IV. ARCHES AND BUTTRESSES",
+          "page_index": 48,
+          "y": 0.45,
+          "confidence": 0.7
+        }
+      ],
+      "confidence": 0.7
+    }
+  ]
+}

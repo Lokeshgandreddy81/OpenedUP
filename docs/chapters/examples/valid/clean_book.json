@@ -1,0 +1,160 @@
+{
+  "schema_version": "1.0.0",
+  "pipeline_version": "2.0.0-phase1",
+  "document_title": "The Pragmatic Architect: Patterns and Anti-Patterns",
+  "total_pages": 53,
+  "total_words": 84500,
+  "status": "auto_accepted",
+  "confidence": 0.96,
+  "thresholds": {
+    "auto_accept": 0.85,
+    "review": 0.5
+  },
+  "signals_used": [
+    "outline_bookmark",
+    "printed_toc",
+    "typography_heading"
+  ],
+  "timings": {
+    "total_ms": 1420.5,
+    "stages": {
+      "bookmark_parse": 45.2,
+      "toc_detect": 120.1,
+      "boundary_reconcile": 210.4,
+      "text_slice": 1044.8
+    }
+  },
+  "llm_usage": null,
+  "error": null,
+  "uncertain_boundaries": [],
+  "segments": [
+    {
+      "id": "seg_front_001",
+      "title": "Preface",
+      "segment_type": "front_matter",
+      "display_number": null,
+      "sort_order": 1.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 0,
+        "y": 0.0
+      },
+      "end_boundary": {
+        "page_index": 7,
+        "y": 0.1
+      },
+      "start_page": 1,
+      "end_page": 7,
+      "word_count": 1450,
+      "content": "Software engineering architectures continue to evolve...",
+      "summary": "Introduction to the philosophy of pragmatic software architecture.",
+      "key_topics": ["Architecture", "Methodology"],
+      "evidence": [
+        {
+          "signal": "outline_bookmark",
+          "raw_text": "Preface",
+          "page_index": 0,
+          "y": 0.0,
+          "confidence": 0.98
+        }
+      ],
+      "confidence": 0.95
+    },
+    {
+      "id": "seg_ch_001",
+      "title": "Architectural Foundations",
+      "segment_type": "chapter",
+      "display_number": "1",
+      "sort_order": 2.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 7,
+        "y": 0.1
+      },
+      "end_boundary": {
+        "page_index": 25,
+        "y": 0.1
+      },
+      "start_page": 8,
+      "end_page": 25,
+      "word_count": 5200,
+      "content": "Every resilient distributed system begins with sound foundations...",
+      "summary": "Core foundational patterns for scalable architectures.",
+      "key_topics": ["Foundations", "Scalability"],
+      "evidence": [
+        {
+          "signal": "outline_bookmark",
+          "raw_text": "Chapter 1: Architectural Foundations",
+          "page_index": 7,
+          "y": 0.1,
+          "confidence": 0.98
+        }
+      ],
+      "confidence": 0.97
+    },
+    {
+      "id": "seg_ch_002",
+      "title": "Decomposition and Boundary Isolation",
+      "segment_type": "chapter",
+      "display_number": "2",
+      "sort_order": 3.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 25,
+        "y": 0.1
+      },
+      "end_boundary": {
+        "page_index": 46,
+        "y": 0.08
+      },
+      "start_page": 26,
+      "end_page": 46,
+      "word_count": 6100,
+      "content": "Decomposition requires strict bounding contexts and clear APIs...",
+      "summary": "Techniques for isolating domains and preventing regression drift.",
+      "key_topics": ["Decomposition", "Microservices", "Bounded Contexts"],
+      "evidence": [
+        {
+          "signal": "outline_bookmark",
+          "raw_text": "Chapter 2: Decomposition and Boundary Isolation",
+          "page_index": 25,
+          "y": 0.1,
+          "confidence": 0.98
+        }
+      ],
+      "confidence": 0.96
+    },
+    {
+      "id": "seg_back_001",
+      "title": "Index",
+      "segment_type": "back_matter",
+      "display_number": null,
+      "sort_order": 4.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 46,
+        "y": 0.08
+      },
+      "end_boundary": {
+        "page_index": 52,
+        "y": 1.0
+      },
+      "start_page": 47,
+      "end_page": 53,
+      "word_count": 2200,
+      "content": "A: Abstraction 12, API Gateway 34...",
+      "summary": "Alphabetical index of topics and terms.",
+      "key_topics": ["Index"],
+      "evidence": [
+        {
+          "signal": "outline_bookmark",
+          "raw_text": "Index",
+          "page_index": 46,
+          "y": 0.08,
+          "confidence": 0.95
+        }
+      ],
+      "confidence": 0.94
+    }
+  ]
+}

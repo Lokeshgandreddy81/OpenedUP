@@ -1,0 +1,125 @@
+{
+  "schema_version": "1.0.0",
+  "pipeline_version": "2.0.0-phase1",
+  "document_title": "[Synthetic] Attention Is All You Need (Academic Paper Without Chapters)",
+  "total_pages": 3,
+  "total_words": 6200,
+  "status": "no_structure",
+  "confidence": 0.45,
+  "thresholds": {
+    "auto_accept": 0.85,
+    "review": 0.5
+  },
+  "signals_used": [
+    "typography_heading",
+    "regex_pattern"
+  ],
+  "timings": {
+    "total_ms": 320.4,
+    "stages": {
+      "heading_analysis": 110.2,
+      "structure_classification": 210.2
+    }
+  },
+  "llm_usage": null,
+  "error": null,
+  "uncertain_boundaries": [],
+  "segments": [
+    {
+      "id": "seg_paper_001",
+      "title": "Abstract",
+      "segment_type": "other",
+      "display_number": null,
+      "sort_order": 1.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 0,
+        "y": 0.0
+      },
+      "end_boundary": {
+        "page_index": 0,
+        "y": 0.5
+      },
+      "start_page": 1,
+      "end_page": 1,
+      "word_count": 220,
+      "content": "The dominant sequence transduction models are based on complex recurrent or convolutional neural networks...",
+      "summary": "Introduction of the Transformer architecture based solely on attention mechanisms.",
+      "key_topics": ["Attention", "Transformer", "Sequence Modeling"],
+      "evidence": [
+        {
+          "signal": "typography_heading",
+          "raw_text": "Abstract",
+          "page_index": 0,
+          "y": 0.28,
+          "confidence": 0.9
+        }
+      ],
+      "confidence": 0.65
+    },
+    {
+      "id": "seg_paper_002",
+      "title": "1 Introduction",
+      "segment_type": "other",
+      "display_number": "1",
+      "sort_order": 2.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 0,
+        "y": 0.5
+      },
+      "end_boundary": {
+        "page_index": 1,
+        "y": 0.86
+      },
+      "start_page": 1,
+      "end_page": 2,
+      "word_count": 890,
+      "content": "Recurrent neural networks, long short-term memory and gated recurrent neural networks have been firmly established...",
+      "summary": "Background on sequential computation constraints.",
+      "key_topics": ["RNN", "LSTM", "Parallelization"],
+      "evidence": [
+        {
+          "signal": "typography_heading",
+          "raw_text": "1 Introduction",
+          "page_index": 0,
+          "y": 0.5,
+          "confidence": 0.85
+        }
+      ],
+      "confidence": 0.65
+    },
+    {
+      "id": "seg_paper_003",
+      "title": "2 Background",
+      "segment_type": "other",
+      "display_number": "2",
+      "sort_order": 3.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 1,
+        "y": 0.86
+      },
+      "end_boundary": {
+        "page_index": 2,
+        "y": 1.0
+      },
+      "start_page": 2,
+      "end_page": 3,
+      "word_count": 540,
+      "content": "The goal of reducing sequential computation also forms the foundation of the Extended Neural GPU...",
+      "summary": "Prior approaches reducing sequential computation.",
+      "key_topics": ["ByteNet", "ConvS2S"],
+      "evidence": [
+        {
+          "signal": "typography_heading",
+          "raw_text": "2 Background",
+          "page_index": 1,
+          "y": 0.86,
+          "confidence": 0.85
+        }
+      ],
+      "confidence": 0.65
+    }
+  ]
+}

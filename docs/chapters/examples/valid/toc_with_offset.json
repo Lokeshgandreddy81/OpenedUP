@@ -1,0 +1,124 @@
+{
+  "schema_version": "1.0.0",
+  "pipeline_version": "2.0.0-phase1",
+  "document_title": "Modern Distributed Databases",
+  "total_pages": 56,
+  "total_words": 128000,
+  "status": "auto_accepted",
+  "confidence": 0.92,
+  "thresholds": {
+    "auto_accept": 0.85,
+    "review": 0.5
+  },
+  "signals_used": [
+    "printed_toc",
+    "typography_heading",
+    "regex_pattern"
+  ],
+  "timings": {
+    "total_ms": 1850.2,
+    "stages": {
+      "toc_parsing": 420.1,
+      "offset_calibration": 150.0,
+      "boundary_reconcile": 280.1,
+      "text_slice": 1000.0
+    }
+  },
+  "llm_usage": null,
+  "error": null,
+  "uncertain_boundaries": [],
+  "segments": [
+    {
+      "id": "seg_toc_001",
+      "title": "Introduction to Storage Engines",
+      "segment_type": "chapter",
+      "display_number": "1",
+      "sort_order": 1.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 0,
+        "y": 0.0
+      },
+      "end_boundary": {
+        "page_index": 28,
+        "y": 0.1
+      },
+      "start_page": 1,
+      "end_page": 28,
+      "word_count": 7800,
+      "content": "Storage engines form the bedrock of database persistence...",
+      "summary": "Overview of LSM-trees, B-trees, and append-only storage engines.",
+      "key_topics": ["LSM-tree", "B-tree", "WAL"],
+      "evidence": [
+        {
+          "signal": "printed_toc",
+          "raw_text": "1. Introduction to Storage Engines ......... 1",
+          "page_index": 4,
+          "y": 0.22,
+          "confidence": 0.94,
+          "details": {
+            "printed_page": 1,
+            "calibrated_page_offset": 8,
+            "resolved_physical_page": 9
+          }
+        },
+        {
+          "signal": "typography_heading",
+          "raw_text": "Chapter 1: Introduction to Storage Engines",
+          "page_index": 8,
+          "y": 0.12,
+          "font_size": 22.0,
+          "is_bold": true,
+          "confidence": 0.96
+        }
+      ],
+      "confidence": 0.95
+    },
+    {
+      "id": "seg_toc_002",
+      "title": "B-Tree Internals and Concurrency",
+      "segment_type": "chapter",
+      "display_number": "2",
+      "sort_order": 2.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 28,
+        "y": 0.1
+      },
+      "end_boundary": {
+        "page_index": 55,
+        "y": 1.0
+      },
+      "start_page": 29,
+      "end_page": 56,
+      "word_count": 9400,
+      "content": "B-trees provide balanced logarithmic lookup performance...",
+      "summary": "Deep dive into B-tree node splits, latches, and page cache management.",
+      "key_topics": ["B-Tree", "Latch Crabbing", "Buffer Pool"],
+      "evidence": [
+        {
+          "signal": "printed_toc",
+          "raw_text": "2. B-Tree Internals and Concurrency ........ 21",
+          "page_index": 4,
+          "y": 0.26,
+          "confidence": 0.94,
+          "details": {
+            "printed_page": 21,
+            "calibrated_page_offset": 8,
+            "resolved_physical_page": 29
+          }
+        },
+        {
+          "signal": "typography_heading",
+          "raw_text": "Chapter 2: B-Tree Internals and Concurrency",
+          "page_index": 28,
+          "y": 0.1,
+          "font_size": 22.0,
+          "is_bold": true,
+          "confidence": 0.95
+        }
+      ],
+      "confidence": 0.94
+    }
+  ]
+}

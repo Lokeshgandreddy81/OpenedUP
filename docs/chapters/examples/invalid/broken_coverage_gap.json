@@ -1,0 +1,41 @@
+{
+  "expected_rule": "contiguity",
+  "schema_version": "1.0.0",
+  "pipeline_version": "2.0.0-phase1",
+  "document_title": "Broken: Coverage Gap Between Segments",
+  "total_pages": 100,
+  "total_words": 25000,
+  "status": "auto_accepted",
+  "confidence": 0.95,
+  "thresholds": { "auto_accept": 0.85, "review": 0.50 },
+  "signals_used": ["outline_bookmark"],
+  "timings": { "total_ms": 150.0 },
+  "segments": [
+    {
+      "id": "seg_001",
+      "title": "Chapter 1: Foundations",
+      "segment_type": "chapter",
+      "display_number": "1",
+      "sort_order": 1.0,
+      "start_boundary": { "page_index": 0, "y": 0.0 },
+      "end_boundary": { "page_index": 10, "y": 0.9 },
+      "start_page": 1,
+      "end_page": 11,
+      "word_count": 3500,
+      "confidence": 0.95
+    },
+    {
+      "id": "seg_002",
+      "title": "Chapter 2: Advanced Topics",
+      "segment_type": "chapter",
+      "display_number": "2",
+      "sort_order": 2.0,
+      "start_boundary": { "page_index": 50, "y": 0.1 },
+      "end_boundary": { "page_index": 99, "y": 1.0 },
+      "start_page": 51,
+      "end_page": 100,
+      "word_count": 4200,
+      "confidence": 0.95
+    }
+  ]
+}
