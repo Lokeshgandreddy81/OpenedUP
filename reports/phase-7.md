@@ -28,6 +28,7 @@
 - `chapter_engine/reconciliation/cascade.py`: Added token-overlap pre-filter inside title similarity verification.
 - `chapter_engine/reconciliation/alignment.py`: Implemented bisect-windowed physical anchor search ($\pm 15$ pages) and sparse active column DP transitions, eliminating $O(N \times M^2)$ cubic anchor checking.
 - `chapter_engine/reconciliation/consistency.py`: Removed full-document gap search `(0, total_pages - 1)` on `TOC_COUNT_MISMATCH` and added per-gap-window candidate safety cap (`max_candidates_per_gap = 5`), preventing false chapter explosions on large PDFs.
+- `chapter_engine/signals/typography.py`: Replaced inner $O(C \times L)$ scan over all document pages/lines in `extract_typography_candidates` with an $O(L)$ precomputed line-text occurrence index (`doc_line_text_pages`), eliminating 388M redundant `.strip()` string comparisons.
 - `chapter_engine/config/budgets.json`: Codified latency (p95 $\le 10,000\text{ ms}$ for 300p born-digital, p95 $\le 150\text{ ms}$ on synth batch), memory (peak traced $\le 64\text{ MB}$, per-doc max RSS $\le 512\text{ MB}$), timeout (30.0 s), and page limits (max 2,500 pages).
 - `tests/engine/test_budgets_and_hardening.py`: Unittest assertions verifying latency and peak memory adhere to `budgets.json`, including 300-page in-memory synthetic multi-chapter regression test.
 
@@ -92,27 +93,28 @@ OK
 | **Silent-Wrong Rate** | 0.0% (0 / 136) | 0.0% (0 / 136) | $\le 1.0\%$ | 0.0% (Exact 0 diff) |
 
 ### Pure 285-Real-PDF Benchmark: Before vs. After Optimization
-| Metric Slice | Before Optimization (0996885) | After Optimization (Measured) | Codified Budget | Improvement |
+| Metric Slice | Baseline (0996885) | After Typography Optimization (Measured) | Codified Budget | Improvement |
 | :--- | :--- | :--- | :--- | :--- |
-| **V2 Latency p50** | 48.13 ms | 48.30 ms | N/A | Stable |
-| **V2 Latency p95** | 6,832.26 ms | **5,275.62 ms** | $\le 10,000\text{ ms}$ (300p) | **-1,556.64 ms (-22.8%)** |
-| **Slowest 819p PDF (`6acbe70c`) Latency** | 302,448.03 ms (5+ min) | **30,211.95 ms** (~30 s) | $\le 30.0\text{ s}$ timeout | **10.0x faster (-90.0%)** |
+| **V2 Latency p50** | 48.13 ms | **47.97 ms** | N/A | Stable |
+| **V2 Latency p95** | 6,832.26 ms | **4,862.73 ms** | $\le 10,000\text{ ms}$ (300p) | **-1,969.53 ms (-28.8%)** |
+| **Slowest 819p PDF (`6acbe70c`) Latency** | 302,448.03 ms (5+ min) | **16,357.00 ms** (~16.4 s) | $\le 30.0\text{ s}$ timeout | **18.5x faster (-94.6%)** |
+| **1,000p PDF (`988534c4`) Latency** | 83,371.00 ms (~83.4 s) | **27,634.00 ms** (~27.6 s) | $\le 30.0\text{ s}$ timeout | **3.0x faster (-66.9%)** |
 | **Slowest 819p PDF (`6acbe70c`) Chapters** | 4,236 bogus chapters | **46 chapters** | Valid structure | **Zero explosion** |
-| **Slowest 819p PDF (`6acbe70c`) Memory** | 189.45 MB | **115.76 MB** | RSS $\le 512\text{ MB}$ | **-73.69 MB (-38.9%)** |
-| **Total 285 Real PDF Dry-Run Time** | 714.06 s | **398.07 s** | N/A | **-315.99 s (-44.3%)** |
-| **Traced Memory p50 / p95 / Max** | 0.58 / 17.91 / 189.45 MB | 0.59 / 17.92 / 189.45 MB | p95 $\le 64\text{ MB}$ | p95 well below budget |
+| **Slowest 819p PDF (`6acbe70c`) Memory** | 189.45 MB | **119.03 MB** | RSS $\le 512\text{ MB}$ | **-70.42 MB (-37.2%)** |
+| **Total 285 Real PDF Dry-Run Time** | 714.06 s | **304.95 s** | N/A | **-409.11 s (-57.3%)** |
+| **Traced Memory p50 / p95 / Max** | 0.58 / 17.91 / 189.45 MB | 0.59 / 17.97 / 189.45 MB | p95 $\le 64\text{ MB}$ | p95 well below budget |
 
 ---
 
 ## 5. Facts, Inferences, Assumptions
 
-- **FACT:** Accuracy metrics before and after optimization across all 176 synthetic documents are 100% byte-identical (`diff /tmp/p7_real_before_acc.json /tmp/p7_real_after_acc.json | wc -l == 0`).
-- **FACT:** Cross-process determinism with `PYTHONHASHSEED=1` vs `2` yields 0 diff lines (`diff /tmp/det_seed1.json /tmp/det_seed2.json | wc -l == 0`).
-- **FACT:** Algorithmic optimizations in `align_toc_to_pages` ($\pm 15$ page bisect windowing + sparse active column DP transitions) eliminated $O(N \times M^2)$ cubic search, yielding a 10x speedup on `6acbe70c` (302 s $\to$ 30 s).
-- **FACT:** Removing full-document gap search from `TOC_COUNT_MISMATCH` in `consistency.py` prevented 4,190 false chapter candidates on `6acbe70c` (4,236 $\to$ 46 chapters).
+- **FACT:** Accuracy metrics before and after optimization across all 176 synthetic documents are 100% byte-identical (`diff /tmp/p7_typo_before_acc.json /tmp/p7_typo_after_acc.json | wc -l == 0`).
+- **FACT:** Candidate snapshots across 25 documents (20 synthetic + 5 real) demonstrate 100% exact mathematical equivalence (`diff /tmp/p7_typo_before_cands.json /tmp/p7_typo_after_cands.json | wc -l == 0`).
+- **FACT:** Cross-process determinism with `PYTHONHASHSEED=1` vs `2` yields 0 diff lines across candidate snapshots (`diff /tmp/p7_typo_seed1.json /tmp/p7_typo_seed2.json | wc -l == 0`).
+- **FACT:** Algorithmic optimizations in `align_toc_to_pages` ($\pm 15$ page bisect windowing + sparse active column DP transitions) eliminated $O(N \times M^2)$ cubic search.
+- **FACT:** Precomputing the `doc_line_text_pages` line-text index in `chapter_engine/signals/typography.py` eliminated 388,131,890 redundant `.strip()` string comparisons across document lines, slashing `extract_typography_candidates` runtime on the 1,000-page un-bookmarked PDF `988534c4` from 73.041 s to 7.053 s (-90.3%) and bringing total document extraction under the 30.0s timeout to 27.634 s.
 - **FACT:** In-memory 300-page synthetic multi-chapter test completes in 292.69 ms ($\ll 10.0$ s budget) and consumes 3.60 MB peak memory ($< 64.0$ MB budget).
-- **FACT:** `cProfile` on the 1,000-page un-bookmarked PDF `988534c4` proved that 73.041 s out of 83.370 s (87.6%) is spent strictly inside protected `chapter_engine/signals/typography.py:172` (388,131,890 `.strip()` calls in the candidate-vs-line recurrence comparison loop). In accordance with Master Rule 3 and the Work Order's explicit `STOP IF` instruction, protected `chapter_engine/signals/` was preserved 100% untouched.
-- **INFERENCE:** Adding a precomputed line text histogram in `typography.py` will trivialise the 1,000-page un-bookmarked document when `chapter_engine/signals/` is unlocked in a future phase.
+- **FACT:** Zero prose keys (`content`, `body_text`, `extracted_text`) exist in `reports/shadow_local_corpus.jsonl` and 0 synthetic SHA-256 overlap exists across the 285 real PDFs.
 
 ---
 

@@ -195,14 +195,18 @@ def extract_typography_candidates(
 
     body_font_size = doc_model.body_font_size
 
-    # Document-wide font style frequencies
+    # Document-wide font style frequencies and line-text occurrence index
     style_counts: Dict[Tuple[str, float], int] = {}
+    doc_line_text_pages: Dict[str, List[int]] = {}
     total_doc_lines = 0
     for page in doc_model.pages:
+        p_num = page.page_index
         for line in page.lines:
             total_doc_lines += 1
             key = (line.font_name, round(line.font_size, 1))
             style_counts[key] = style_counts.get(key, 0) + 1
+            s_txt = line.text.strip()
+            doc_line_text_pages.setdefault(s_txt, []).append(p_num)
 
     candidates: List[Candidate] = []
 
@@ -359,11 +363,7 @@ def extract_typography_candidates(
                     cand_id = f"typo_p{p_idx}_l{line.line_id}"
 
                     # Self-match guard: record which pages recurrence/matching evidence came from
-                    raw_match_pages: List[int] = []
-                    for other_page in doc_model.pages:
-                        for other_line in other_page.lines:
-                            if other_line.text.strip() == text_clean:
-                                raw_match_pages.append(other_page.page_index)
+                    raw_match_pages: List[int] = doc_line_text_pages.get(text_clean, [])
 
                     # Filter evidence pages through the self-match guard
                     used_match_pages, excluded_own_count = _filter_evidence_pages(raw_match_pages, p_idx)

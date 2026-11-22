@@ -17,10 +17,10 @@
   - `no_structure`: 8 (2.8%)
   - `failed`: 0 (0.0%)
 - **Observed Extraction Latency (Across all 285 real PDFs):**
-  - Legacy Extractor: p50 = 14.73 ms, p95 = 333.85 ms, max = 13,377.63 ms
-  - Hardened V2 Engine: p50 = 48.30 ms, p95 = 5,275.62 ms, max = 87,269.68 ms
+  - Legacy Extractor: p50 = 14.93 ms, p95 = 318.80 ms, max = 13,190.59 ms
+  - Hardened V2 Engine: p50 = 47.97 ms, p95 = 4,862.73 ms, max = 20,706.99 ms
 - **Observed Peak Traced Memory (Across all 285 real PDFs via tracemalloc):**
-  - Hardened V2 Engine: p50 = 0.59 MB, p95 = 17.92 MB, max = 189.45 MB
+  - Hardened V2 Engine: p50 = 0.59 MB, p95 = 17.97 MB, max = 189.45 MB
 
 ## 2. 50-Disagreement Audit Table
 
