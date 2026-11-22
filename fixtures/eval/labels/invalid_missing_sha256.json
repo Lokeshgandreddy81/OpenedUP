@@ -1,0 +1,14 @@
+{
+  "pdf_sha256": "not_a_valid_sha256_hash",
+  "source": "example.org",
+  "license": "CC-BY-4.0",
+  "doc_type": "book",
+  "scanned": false,
+  "language": "en",
+  "script": "Latin",
+  "page_count": 10,
+  "label_quality": "gold",
+  "annotator": "tester",
+  "date": "2026-11-22",
+  "segments": []
+}

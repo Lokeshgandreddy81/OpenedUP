@@ -1,0 +1,75 @@
+{
+  "pdf_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "source": "loki/PDF Library/04_Context_Engineering/clean_book.pdf",
+  "license": "CC-BY-4.0",
+  "doc_type": "book",
+  "scanned": false,
+  "language": "en",
+  "script": "Latin",
+  "page_count": 45,
+  "label_quality": "gold",
+  "annotator": "human_reviewer_01",
+  "date": "2026-11-22",
+  "segments": [
+    {
+      "id": "seg_01",
+      "title": "Preface",
+      "segment_type": "front_matter",
+      "display_number": null,
+      "sort_order": 1.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 0,
+        "y": 0.0
+      },
+      "end_boundary": {
+        "page_index": 4,
+        "y": 0.8
+      },
+      "start_page": 1,
+      "end_page": 5,
+      "word_count": 1200,
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_02",
+      "title": "Chapter 1: Foundations",
+      "segment_type": "chapter",
+      "display_number": "1",
+      "sort_order": 2.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 4,
+        "y": 0.8
+      },
+      "end_boundary": {
+        "page_index": 24,
+        "y": 0.5
+      },
+      "start_page": 5,
+      "end_page": 25,
+      "word_count": 8500,
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_03",
+      "title": "Chapter 2: Core Patterns",
+      "segment_type": "chapter",
+      "display_number": "2",
+      "sort_order": 3.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 24,
+        "y": 0.5
+      },
+      "end_boundary": {
+        "page_index": 44,
+        "y": 1.0
+      },
+      "start_page": 25,
+      "end_page": 45,
+      "word_count": 9200,
+      "confidence": 1.0
+    }
+  ]
+}
