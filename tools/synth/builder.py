@@ -20,11 +20,11 @@ from tools.synth.patterns import ALL_PATTERNS
 
 def build_synthetic_corpus(
     seed: int = 42,
-    count: int = 168,
+    count: int = 176,
     out_dir: Optional[str] = None,
     labels_dir: Optional[str] = None,
 ) -> Tuple[List[Dict[str, Any]], Dict[str, int]]:
-    """Builds synthetic dataset across all 21 layout patterns.
+    """Builds synthetic dataset across all 22 layout patterns.
 
     PDFs are saved to <out_dir>/pdfs/{sha256}.pdf.
     Labels are saved to <labels_dir>/{sha256}.json.

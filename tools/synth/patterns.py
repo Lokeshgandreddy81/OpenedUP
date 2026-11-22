@@ -1,6 +1,6 @@
 """tools/synth/patterns.py
 
-Catalog and configuration presets for all 21 synthetic document layout patterns.
+Catalog and configuration presets for all 22 synthetic document layout patterns.
 Each pattern represents a specific real-world layout trap or structural challenge.
 """
 
@@ -186,6 +186,14 @@ ALL_PATTERNS: List[PatternSpec] = [
         category="status",
         description="Non-book document (academic paper or slide deck) whose gold label is a single 'other' segment",
         doc_type="paper",
+        language="en",
+        script="Latin",
+    ),
+    PatternSpec(
+        name="toc_folio_mismatch",
+        category="navigation",
+        description="Printed Table of Contents numbers disagree with printed page folios (adversarial stress)",
+        doc_type="book",
         language="en",
         script="Latin",
     ),

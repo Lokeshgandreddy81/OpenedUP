@@ -6,7 +6,7 @@
   "language": "en",
   "license": "CC0-1.0",
   "page_count": 17,
-  "pdf_sha256": "5fe19b92ed66ad487330ffe7d0b6c6afefe76e10fb172683684c5b70241d240c",
+  "pdf_sha256": "bd07b53b01593e43e2352c765f7894cd8cd634e892b938d50026e138f711a149",
   "scanned": false,
   "script": "Latin",
   "segments": [
@@ -167,5 +167,5 @@
       "word_count": 1650
     }
   ],
-  "source": "synth:offset_page_numbers"
+  "source": "synth:toc_folio_mismatch"
 }

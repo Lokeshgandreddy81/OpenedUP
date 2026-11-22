@@ -34,8 +34,8 @@ def main():
     build_parser.add_argument(
         "--count",
         type=int,
-        default=168,
-        help="Total minimum variants to generate (default: 168, >= 150)",
+        default=176,
+        help="Total minimum variants to generate (default: 176, >= 150)",
     )
     build_parser.add_argument(
         "--out-dir",

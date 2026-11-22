@@ -155,7 +155,7 @@ def generate_synthetic_variant(
     else:
         # Determine front-matter pages (Cover, Preface, or TOC)
         has_front_matter = True
-        fm_pages = 2 if pattern_name in ("offset_page_numbers", "roman_numeral_front_matter", "toc_with_offset", "front_matter_mimic", "list_of_figures") else 1
+        fm_pages = 2 if pattern_name in ("offset_page_numbers", "roman_numeral_front_matter", "toc_with_offset", "front_matter_mimic", "list_of_figures", "toc_folio_mismatch") else 1
         if pattern_name == "no_toc":
             fm_pages = 1
 
@@ -178,12 +178,23 @@ def generate_synthetic_variant(
                 for fig_idx in range(1, 6):
                     fig_line = f"Figure {fig_idx}.1 Structural Topology Diagram ................................. {fig_idx * 2}"
                     p_fm.insert_text(fitz.Point(72, 130 + fig_idx * 25), fig_line, fontsize=10, fontname="times-roman")
+            elif pattern_name == "offset_page_numbers":
+                p_fm.insert_text(fitz.Point(72, 90), "Table of Contents", fontsize=16, fontname="hebo")
+                for ch_i in range(num_chapters):
+                    t_line = f"Chapter {ch_i+1}: {SAMPLE_TOPICS[ch_i % len(SAMPLE_TOPICS)]} .................... {ch_i * pages_per_ch + 1}"
+                    p_fm.insert_text(fitz.Point(72, 130 + ch_i * 25), t_line, fontsize=10, fontname="times-roman")
             elif pattern_name == "toc_with_offset":
                 p_fm.insert_text(fitz.Point(72, 90), "Table of Contents", fontsize=16, fontname="hebo")
-                # Printed TOC lists page numbers that start at 1 (offset from physical pages)
+                # Printed TOC lists page numbers matching target page folios (physical + 1)
                 for ch_i in range(num_chapters):
-                    printed_num = ch_i * pages_per_ch + 1
+                    printed_num = ch_i * pages_per_ch + fm_pages + 1
                     t_line = f"Chapter {ch_i+1}: {SAMPLE_TOPICS[ch_i % len(SAMPLE_TOPICS)]} .................... {printed_num}"
+                    p_fm.insert_text(fitz.Point(72, 130 + ch_i * 25), t_line, fontsize=10, fontname="times-roman")
+            elif pattern_name == "toc_folio_mismatch":
+                p_fm.insert_text(fitz.Point(72, 90), "Table of Contents", fontsize=16, fontname="hebo")
+                # Intentionally mismatch: TOC lists ch_i * pages_per_ch + 1, but body folios are p_phys + 1 = ch_i * pages_per_ch + 3
+                for ch_i in range(num_chapters):
+                    t_line = f"Chapter {ch_i+1}: {SAMPLE_TOPICS[ch_i % len(SAMPLE_TOPICS)]} .................... {ch_i * pages_per_ch + 1}"
                     p_fm.insert_text(fitz.Point(72, 130 + ch_i * 25), t_line, fontsize=10, fontname="times-roman")
             elif pattern_name == "roman_numeral_front_matter":
                 p_fm.insert_text(fitz.Point(72, 90), "Table of Contents", fontsize=16, fontname="hebo")

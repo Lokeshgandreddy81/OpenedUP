@@ -12,7 +12,7 @@ The synthetic PDF stress suite is an offline, deterministic evaluation corpus co
 
 ## 2. Layout Pattern Taxonomy
 
-The suite comprises **21 distinct structural patterns** ($8$ seeded variants per pattern, totaling $168$ variants), addressing real-world layout edge cases:
+The suite comprises **22 distinct structural patterns** ($8$ seeded variants per pattern, totaling $176$ variants), addressing real-world layout edge cases:
 
 | Pattern Name | Category | Real-World Phenomenon / Trap Modeled | Failure Mechanism Stressed |
 |:---|:---:|:---|:---|
@@ -37,6 +37,7 @@ The suite comprises **21 distinct structural patterns** ($8$ seeded variants per
 | `front_matter_mimic` | Structure | "Preface", "Foreword", or "Acknowledgements" styled identically to chapter openers. | Extractors misclassify front matter as numbered chapters. |
 | `list_of_figures` | Navigation | "List of Figures" formatted with dot leaders mimicking a chapter TOC. | TOC parsers confuse figure catalogs with structural chapter listings. |
 | `no_structure` | Status | Academic research papers or slide decks with zero book chapters. | Over-eager extractors hallucinate boundaries instead of routing to `no_structure`. |
+| `toc_folio_mismatch` | Navigation | Printed Table of Contents numbers disagree with printed page folios ($-2$). | Adversarial stress testing pipelines against mismatched TOC folios. |
 
 ---
 
@@ -65,14 +66,14 @@ In accordance with SPEC v1.0.0 §4.1 and Decision 1 (Phase 4A), structural bound
 
 ## 5. How to Rebuild the Synthetic Corpus
 
-To regenerate the entire 168-variant benchmark:
+To regenerate the entire 176-variant benchmark:
 
 ```bash
 # Set external corpus storage path (outside git)
 export CHAPTER_CORPUS_DIR=~/chapter-corpus
 
-# Rebuild all 168 variants (seed=42)
-.venv/bin/python -m tools.synth build --seed 42 --count 168
+# Rebuild all 176 variants (seed=42)
+.venv/bin/python -m tools.synth build --seed 42 --count 176
 
 # Verify byte-identical reproducibility
 .venv/bin/python -m tools.synth verify --seed 42

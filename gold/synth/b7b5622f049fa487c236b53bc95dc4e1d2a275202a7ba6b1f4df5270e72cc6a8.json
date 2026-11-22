@@ -5,8 +5,8 @@
   "label_quality": "synthetic",
   "language": "en",
   "license": "CC0-1.0",
-  "page_count": 10,
-  "pdf_sha256": "d1eed1d6c1518df9df78d7b910c117fbfa7e3db8c4852540834d94f23c4d7639",
+  "page_count": 11,
+  "pdf_sha256": "b7b5622f049fa487c236b53bc95dc4e1d2a275202a7ba6b1f4df5270e72cc6a8",
   "scanned": false,
   "script": "Latin",
   "segments": [
@@ -42,10 +42,10 @@
       "display_number": null,
       "end_boundary": {
         "line_id": null,
-        "page_index": 4,
+        "page_index": 5,
         "y": 0.0747
       },
-      "end_page": 5,
+      "end_page": 6,
       "evidence": [],
       "id": "seg_ch_1",
       "key_topics": [],
@@ -60,33 +60,7 @@
       "start_page": 3,
       "summary": null,
       "title": "Chapter 1: Algorithmic Foundations",
-      "word_count": 1650
-    },
-    {
-      "confidence": 1.0,
-      "content": "",
-      "display_number": null,
-      "end_boundary": {
-        "line_id": null,
-        "page_index": 6,
-        "y": 0.0747
-      },
-      "end_page": 7,
-      "evidence": [],
-      "id": "seg_ch_2",
-      "key_topics": [],
-      "parent_part_id": null,
-      "segment_type": "chapter",
-      "sort_order": 3.0,
-      "start_boundary": {
-        "line_id": null,
-        "page_index": 4,
-        "y": 0.0747
-      },
-      "start_page": 5,
-      "summary": null,
-      "title": "Chapter 2: Distributed State Machines",
-      "word_count": 1650
+      "word_count": 2200
     },
     {
       "confidence": 1.0,
@@ -99,20 +73,20 @@
       },
       "end_page": 9,
       "evidence": [],
-      "id": "seg_ch_3",
+      "id": "seg_ch_2",
       "key_topics": [],
       "parent_part_id": null,
       "segment_type": "chapter",
-      "sort_order": 4.0,
+      "sort_order": 3.0,
       "start_boundary": {
         "line_id": null,
-        "page_index": 6,
+        "page_index": 5,
         "y": 0.0747
       },
-      "start_page": 7,
+      "start_page": 6,
       "summary": null,
-      "title": "Chapter 3: Concurrency Controls",
-      "word_count": 1650
+      "title": "Chapter 2: Distributed State Machines",
+      "word_count": 2200
     },
     {
       "confidence": 1.0,
@@ -120,16 +94,16 @@
       "display_number": null,
       "end_boundary": {
         "line_id": null,
-        "page_index": 9,
+        "page_index": 10,
         "y": 1.0
       },
-      "end_page": 10,
+      "end_page": 11,
       "evidence": [],
-      "id": "seg_ch_4",
+      "id": "seg_ch_3",
       "key_topics": [],
       "parent_part_id": null,
       "segment_type": "chapter",
-      "sort_order": 5.0,
+      "sort_order": 4.0,
       "start_boundary": {
         "line_id": null,
         "page_index": 8,
@@ -137,8 +111,8 @@
       },
       "start_page": 9,
       "summary": null,
-      "title": "Chapter 4: Memory Topologies",
-      "word_count": 1100
+      "title": "Chapter 3: Concurrency Controls",
+      "word_count": 1650
     }
   ],
   "source": "synth:toc_with_offset"

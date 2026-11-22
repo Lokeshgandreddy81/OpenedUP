@@ -50,9 +50,9 @@ class TestSyntheticSubsystem(unittest.TestCase):
         is_identical, mismatches = verify_reproducibility(seed=42, count_per_pattern=2, hash_seeds=(1, 2))
         self.assertTrue(is_identical, f"Cross-process reproducibility failure across PYTHONHASHSEED: {mismatches}")
 
-    def test_all_21_patterns_schema_invariants(self):
+    def test_all_22_patterns_schema_invariants(self):
         """Every pattern must produce a schema-valid GoldDocumentLabel satisfying SPEC framing and contiguity."""
-        self.assertEqual(len(ALL_PATTERNS), 21, "Must define exactly 21 layout patterns")
+        self.assertEqual(len(ALL_PATTERNS), 22, "Must define exactly 22 layout patterns")
 
         for pat in ALL_PATTERNS:
             pdf_bytes, label, params = generate_synthetic_variant(pat.name, variant_idx=0, seed=100)
@@ -153,6 +153,35 @@ class TestSyntheticSubsystem(unittest.TestCase):
         self.assertEqual(pat_stat["document_exact_rate"], 1.0)
         self.assertEqual(pat_stat["boundary_f1_t0_title"], 1.0)
         self.assertEqual(pat_stat["silent_wrong_rate"], 0.0)
+
+    def test_toc_page_folio_alignment_and_mismatch(self):
+        """Phase 2B-4: Verify TOC page labels match target folios in offset_page_numbers and toc_with_offset,
+        and differ in toc_folio_mismatch."""
+        import fitz
+
+        # 1. offset_page_numbers: TOC label == printed folio on target page
+        pdf_bytes, label, _ = generate_synthetic_variant("offset_page_numbers", 0, 42)
+        doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+        toc_text = doc[1].get_text()
+        self.assertIn("Chapter 1: Algorithmic Foundations .................... 1", toc_text)
+        self.assertIn("\n1\n", doc[2].get_text())
+        doc.close()
+
+        # 2. toc_with_offset: TOC label == printed folio on target page
+        pdf_bytes, label, _ = generate_synthetic_variant("toc_with_offset", 0, 42)
+        doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+        toc_text = doc[1].get_text()
+        self.assertIn("Chapter 1: Algorithmic Foundations .................... 3", toc_text)
+        self.assertIn("\n3\n", doc[2].get_text())
+        doc.close()
+
+        # 3. toc_folio_mismatch: TOC label != printed folio on target page
+        pdf_bytes, label, _ = generate_synthetic_variant("toc_folio_mismatch", 0, 42)
+        doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+        toc_text = doc[1].get_text()
+        self.assertIn("Chapter 1: Algorithmic Foundations .................... 1", toc_text)
+        self.assertIn("\n3\n", doc[2].get_text())
+        doc.close()
 
 
 if __name__ == "__main__":
