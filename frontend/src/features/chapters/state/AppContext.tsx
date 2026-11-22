@@ -544,6 +544,13 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
               const parsedPdf = await requestParsePdf(pdfPhoto, accountUserId);
               if (!isCurrentIdentity()) return;
 
+              pdfPhoto.extractionResult = parsedPdf;
+              pdfPhoto.documentHash = parsedPdf.document_hash;
+              pdfPhoto.pipelineVersion = parsedPdf.pipeline_version;
+              pdfPhoto.extractionStatus = parsedPdf.status;
+              pdfPhoto.extractionConfidence = parsedPdf.confidence;
+              pdfPhoto.uncertainBoundaries = parsedPdf.uncertain_boundaries;
+
               const rawChapters = parsedPdf.chapters || [];
               const chaptersWithDoc = rawChapters.map((ch) => ({
                 ...ch,
@@ -616,6 +623,11 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
                   is_explicit_chapter: ch.is_explicit_chapter,
                   is_scanned:
                     ch.is_scanned ?? (parsedPdf.is_scanned_pdf && (ch.word_count ?? 0) === 0),
+                  extraction_status: parsedPdf.status,
+                  uncertain_boundaries: parsedPdf.uncertain_boundaries,
+                  pipeline_version: parsedPdf.pipeline_version,
+                  document_hash: parsedPdf.document_hash,
+                  extraction_confidence: parsedPdf.confidence,
                 };
               });
             } else {

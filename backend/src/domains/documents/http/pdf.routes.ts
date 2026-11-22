@@ -1,6 +1,9 @@
 import { Router } from "express";
-import { ParsePdfChaptersRequestSchema } from "@charan-interiors/contracts";
-import { handleParsePdfChapters } from "./pdf.controller.js";
+import {
+  ParsePdfChaptersRequestSchema,
+  SaveChapterCorrectionRequestSchema,
+} from "@charan-interiors/contracts";
+import { handleParsePdfChapters, handleSaveChapterCorrection } from "./pdf.controller.js";
 import { validateBody } from "../../../platform/http/middleware/validate.js";
 import { asyncHandler } from "../../../platform/http/middleware/asyncHandler.js";
 
@@ -10,4 +13,10 @@ pdfRouter.post(
   "/parse-pdf-chapters",
   validateBody(ParsePdfChaptersRequestSchema),
   asyncHandler(handleParsePdfChapters)
+);
+
+pdfRouter.post(
+  "/chapter-corrections",
+  validateBody(SaveChapterCorrectionRequestSchema),
+  asyncHandler(handleSaveChapterCorrection)
 );

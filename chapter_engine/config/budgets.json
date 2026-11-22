@@ -1,0 +1,23 @@
+{
+  "version": "1.0.0",
+  "latency": {
+    "p95_born_digital_300p_no_llm_ms": 10000.0,
+    "p95_synth_corpus_ms": 150.0,
+    "per_document_timeout_sec": 30.0
+  },
+  "memory": {
+    "peak_traced_mb_synth_batch": 64.0,
+    "per_document_max_rss_mb": 512.0
+  },
+  "limits": {
+    "max_pages": 2500,
+    "max_pdf_bytes": 209715200,
+    "max_page_dimension_pt": 20000.0,
+    "max_lines_per_page": 2000
+  },
+  "llm": {
+    "max_avg_calls_per_document": 1.5,
+    "max_packets_per_document": 8,
+    "max_tokens_per_packet": 3000
+  }
+}

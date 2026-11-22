@@ -1,0 +1,14 @@
+{
+  "2:Chapter 1: Foundations": {
+    "decision": "confirm",
+    "page": 2,
+    "title_line_id": "p2_l0",
+    "reason": "Heading line p2_l0 matches Chapter 1 Foundations at page top."
+  },
+  "5:Chapter 2: Missing": {
+    "decision": "cannot_tell",
+    "page": null,
+    "title_line_id": null,
+    "reason": "No matching chapter heading appears on the offered pages."
+  }
+}

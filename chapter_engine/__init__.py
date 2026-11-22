@@ -29,6 +29,10 @@ from chapter_engine.page_map import (
     PageMapResult,
     PrintedPageEntry,
 )
+from chapter_engine.reconciliation import (
+    extract_chapters,
+    reconcile_signals,
+)
 
 __all__ = [
     "PARSER_VERSION",
@@ -48,4 +52,6 @@ __all__ = [
     "PageMapModel",
     "PageMapResult",
     "PrintedPageEntry",
+    "extract_chapters",
+    "reconcile_signals",
 ]

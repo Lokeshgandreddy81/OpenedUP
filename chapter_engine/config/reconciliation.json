@@ -1,0 +1,106 @@
+{
+  "version": "1.0.0",
+  "pipeline_version": "5a.1.0",
+  "schema_version": "1.0.0",
+  "thresholds": {
+    "auto_accept": 0.85,
+    "review": 0.50
+  },
+  "cascade": {
+    "verify_page_window": 1,
+    "min_title_similarity_verify": 0.55,
+    "min_bookmark_verify_rate": 0.85,
+    "min_toc_verify_rate": 0.85,
+    "min_heading_scale_verify": 1.05
+  },
+  "alignment": {
+    "title_similarity_weight": 0.45,
+    "heading_strength_weight": 0.30,
+    "offset_consistency_weight": 0.25,
+    "unmatched_toc_penalty": 0.35,
+    "page_gap_penalty_per_excess_page": 0.002,
+    "max_expected_chapter_pages": 80,
+    "max_page_search_radius": 3,
+    "min_match_score": 0.28,
+    "unpaginated_min_title_similarity": 0.65
+  },
+  "level_resolution": {
+    "part_keywords": [
+      "part", "parte", "partie", "teil", "band", "volume", "vol.", "vol",
+      "book", "buch", "livre", "libro", "tomo", "tome", "division",
+      "часть", "том", "книга", "部", "篇", "卷"
+    ],
+    "front_matter_keywords": [
+      "preface", "foreword", "prologue", "dedication", "acknowledgments",
+      "acknowledgements", "contents", "table of contents", "toc",
+      "list of figures", "list of tables", "list of illustrations",
+      "about the author", "about the authors", "copyright", "title page",
+      "epigraph", "abstract", "vorwort", "préface", "prefacio", "prólogo",
+      "предисловие", "前言", "序", "序言"
+    ],
+    "back_matter_keywords": [
+      "appendix", "appendices", "bibliography", "references", "index",
+      "author index", "subject index", "glossary", "afterword", "epilogue",
+      "colophon", "notes", "endnotes", "further reading", "works cited",
+      "anhang", "annexe", "apéndice", "apendice", "bibliographie",
+      "приложение", "библиография", "указатель", "附录", "参考文献", "索引", "后记"
+    ],
+    "introduction_keywords": [
+      "introduction", "einleitung", "introducción", "introducao", "введение", "引言", "导论"
+    ],
+    "chapter_keywords": [
+      "chapter", "kapitel", "chapitre", "capitulo", "capítulo", "capitolo",
+      "glava", "rozdział", "глава", "章"
+    ]
+  },
+  "consistency": {
+    "min_pages_for_length_outlier": 6,
+    "max_length_median_multiplier": 4.0,
+    "min_length_median_multiplier": 0.20,
+    "max_first_chapter_page_ratio": 0.35,
+    "min_pages_for_late_first_chapter": 15,
+    "min_pages_for_short_chapter_flag": 10,
+    "toc_count_mismatch_tolerance": 0,
+    "front_matter_heading_min_scale": 1.35,
+    "gap_search_min_confidence": 0.30
+  },
+  "confidence": {
+    "base_single_signal": 0.55,
+    "unverified_base": 0.40,
+    "unverified_ceiling": 0.40,
+    "signal_agreement_boost": 0.14,
+    "verified_heading_boost": 0.15,
+    "title_similarity_weight": 0.12,
+    "page_shape_boost": 0.08,
+    "sequence_continuity_boost": 0.06,
+    "document_flag_penalty": 0.05,
+    "flag_penalties": {
+      "NUMBERING_GAP": 0.15,
+      "NUMBERING_DUPLICATE": 0.15,
+      "CHAPTER_LENGTH_OUTLIER": 0.08,
+      "TOC_COUNT_MISMATCH": 0.15,
+      "NON_MONOTONIC_PAGES": 0.25,
+      "ZERO_OR_ONE_PAGE_CHAPTER": 0.08,
+      "DUPLICATE_TITLES": 0.12,
+      "IMPLAUSIBLE_FIRST_CHAPTER": 0.15,
+      "FRONT_MATTER_CHAPTER_HEADING": 0.12,
+      "LEVEL_AMBIGUITY": 0.15,
+      "UNMATCHED_TOC_ENTRY": 0.18,
+      "UNVERIFIED_BOUNDARY": 0.20
+    },
+    "blocking_flags": [
+      "NON_MONOTONIC_PAGES",
+      "NUMBERING_GAP",
+      "NUMBERING_DUPLICATE",
+      "TOC_COUNT_MISMATCH",
+      "LEVEL_AMBIGUITY",
+      "UNMATCHED_TOC_ENTRY",
+      "UNVERIFIED_BOUNDARY"
+    ]
+  },
+  "no_structure": {
+    "min_pages_for_book": 4,
+    "min_structured_boundaries": 2,
+    "default_confidence": 0.35
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "version": "1.0.0",
+  "enabled": false,
+  "model": "gemini-2.5-flash",
+  "secondary_model": null,
+  "temperature": 0.0,
+  "page_window": 2,
+  "first_lines_per_page": 12,
+  "prev_page_tail_lines": 4,
+  "max_tokens_per_packet": 3000,
+  "max_packets_per_document": 8,
+  "max_batch_size": 4,
+  "max_reason_words": 25,
+  "min_cited_line_title_similarity": 0.55,
+  "witness_signal_weight": 0.25,
+  "require_order_swap_agreement": true,
+  "scan_detection": {
+    "min_needs_ocr_ratio": 0.50,
+    "low_ocr_confidence_threshold": 0.65,
+    "stamp_dpi": 96
+  }
+}

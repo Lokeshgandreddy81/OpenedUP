@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -6,11 +7,17 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { z } from "zod";
 import { PDFDocument } from "pdf-lib";
-import type { ParsedPdfResult, ProviderId } from "@charan-interiors/contracts";
+import {
+  ExtractionResultSchema,
+  type ParsedPdfResult,
+  type ProviderId,
+} from "@charan-interiors/contracts";
 import { generateMultiProviderChat } from "../../chat/providers/llm.service.js";
 import { validateAndRepairChapters } from "../../receipts/application/chapterRepair.js";
 import { AppError } from "../../../platform/errors/errors.js";
 import { logEvent } from "../../../platform/observability/logger.js";
+import { getDatabaseClient } from "../../../platform/database/databaseClient.js";
+import { recordAutoAcceptedRun } from "./chapterCorrections.service.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -175,6 +182,153 @@ export async function renderPdfPagesForOcr(pdfBuffer: Buffer): Promise<RenderedP
   }
 }
 
+export function shouldUseChapterEngineV2(
+  documentHash: string,
+  env: NodeJS.ProcessEnv = process.env
+): { enabled: boolean; reason: string; bucket: number } {
+  const hashPrefix = documentHash.slice(0, 8);
+  const parsedInt = parseInt(hashPrefix, 16);
+  const bucket = Number.isFinite(parsedInt) ? Math.abs(parsedInt) % 100 : 0;
+
+  if (env["CHAPTER_ENGINE_V2_ENABLED"] === "true") {
+    return { enabled: true, reason: "flag_enabled", bucket };
+  }
+
+  const rawPct = env["CHAPTER_ENGINE_V2_ROLLOUT_PCT"];
+  if (rawPct !== undefined && rawPct !== "") {
+    const parsedPct = parseInt(rawPct, 10);
+    const clampedPct = Math.max(0, Math.min(100, Number.isFinite(parsedPct) ? parsedPct : 0));
+    if (clampedPct > 0 && bucket < clampedPct) {
+      return { enabled: true, reason: "rollout_bucket", bucket };
+    }
+  }
+
+  return { enabled: false, reason: "flag_disabled", bucket };
+}
+
+async function runShadowComparison(params: {
+  pdfBuffer: Buffer;
+  documentHash: string;
+  accurateTitle?: string | undefined;
+  fileName?: string | undefined;
+  legacyResult: ParsedPdfResult;
+  legacyMs: number;
+  pythonBinary: string;
+  v2CliPath: string;
+}): Promise<void> {
+  const v2Start = Date.now();
+  const tempId = `shadow_${Date.now()}_${Math.random().toString(36).substring(2, 9)}.pdf`;
+  const tempFilePath = path.join(os.tmpdir(), tempId);
+  const release = await pdfSubprocessSemaphore.acquire();
+  try {
+    await fs.promises.writeFile(tempFilePath, params.pdfBuffer);
+    const { stdout } = await execFileAsync(
+      params.pythonBinary,
+      [params.v2CliPath, tempFilePath, params.accurateTitle || params.fileName || "Document"],
+      { maxBuffer: 64 * 1024 * 1024, timeout: 60_000 }
+    );
+    const v2Ms = Date.now() - v2Start;
+    if (!stdout || !stdout.trim()) return;
+    const v2Output = JSON.parse(stdout.trim());
+    if (!v2Output || typeof v2Output !== "object") return;
+
+    const legacyChapters = params.legacyResult.chapters || [];
+    const v2Chapters = Array.isArray(v2Output["chapters"]) ? v2Output["chapters"] : [];
+    const legacyCount = legacyChapters.length;
+    const v2Count = v2Chapters.length;
+    const v2Status = (v2Output["status"] as string) || "unknown";
+    const v2Confidence = typeof v2Output["confidence"] === "number" ? v2Output["confidence"] : 0.0;
+    const pipelineVersion = (v2Output["pipeline_version"] as string) || "5a.1.0";
+
+    const boundaryDiffs: Array<{
+      chapter_index: number;
+      legacy_start?: number | undefined;
+      v2_start?: number | undefined;
+    }> = [];
+    const maxLen = Math.max(legacyCount, v2Count);
+    for (let i = 0; i < maxLen; i++) {
+      const leg = legacyChapters[i];
+      const v2c = v2Chapters[i];
+      if (!leg || !v2c || leg.start_page !== v2c.start_page || leg.end_page !== v2c.end_page) {
+        boundaryDiffs.push({
+          chapter_index: i + 1,
+          legacy_start: leg?.start_page,
+          v2_start: v2c?.start_page,
+        });
+      }
+    }
+
+    const hasDisagreement = legacyCount !== v2Count || boundaryDiffs.length > 0;
+    if (hasDisagreement) {
+      logEvent("TELEMETRY chapter_shadow_disagreement", {
+        document_hash: params.documentHash,
+        pipeline_version: pipelineVersion,
+        legacy_count: legacyCount,
+        v2_count: v2Count,
+        v2_status: v2Status,
+        v2_confidence: v2Confidence,
+        boundary_diffs: boundaryDiffs.length,
+        legacy_ms: params.legacyMs,
+        v2_ms: v2Ms,
+      });
+
+      const shadowLogPath = process.env["CHAPTER_SHADOW_LOG_PATH"];
+      if (shadowLogPath) {
+        const record = {
+          timestamp: new Date().toISOString(),
+          document_hash: params.documentHash,
+          document_title: params.legacyResult.document_title,
+          total_pages: params.legacyResult.total_pages,
+          pipeline_version: pipelineVersion,
+          legacy: {
+            chapter_count: legacyCount,
+            chapters: legacyChapters.map((c) => ({
+              chapter_number: c.chapter_number,
+              title: c.title,
+              start_page: c.start_page,
+              end_page: c.end_page,
+            })),
+            latency_ms: params.legacyMs,
+          },
+          v2: {
+            chapter_count: v2Count,
+            status: v2Status,
+            confidence: v2Confidence,
+            chapters: v2Chapters.map((c: any) => ({
+              chapter_number: c.chapter_number,
+              title: c.title,
+              start_page: c.start_page,
+              end_page: c.end_page,
+            })),
+            latency_ms: v2Ms,
+          },
+          boundary_diffs: boundaryDiffs,
+        };
+        try {
+          await fs.promises.appendFile(shadowLogPath, JSON.stringify(record) + "\n", "utf8");
+        } catch (logErr) {
+          logEvent("WARN shadow log append error", {
+            errorType: logErr instanceof Error ? logErr.name : "LogWriteError",
+          });
+        }
+      }
+    }
+  } catch (shadowErr) {
+    logEvent("WARN chapter_shadow execution failed", {
+      errorType: shadowErr instanceof Error ? shadowErr.name : "ShadowError",
+    });
+  } finally {
+    release();
+    try {
+      if (fs.existsSync(tempFilePath)) {
+        await fs.promises.unlink(tempFilePath);
+      }
+    } catch {
+      // ignore cleanup
+    }
+  }
+}
+
 export async function parsePdfChapters(
   params: { mimeType?: string; base64Data?: string; pdfBuffer?: Buffer; fileName?: string } & ParsePdfModelOptions
 ): Promise<ParsedPdfResult> {
@@ -236,6 +390,162 @@ export async function parsePdfChapters(
     logEvent("WARN pdf-lib pre-check notice", {
       errorType: preErr instanceof Error ? preErr.name : "UnknownError",
     });
+  }
+
+  const documentHash = createHash("sha256").update(pdfBuffer).digest("hex");
+  const rolloutDecision = shouldUseChapterEngineV2(documentHash, process.env);
+  const isEngineV2Enabled = rolloutDecision.enabled;
+
+  // Locate python binary (prefer repo venv if available)
+  const pythonBinaryCandidates = [
+    path.join(process.cwd(), ".venv", "bin", "python"),
+    path.join(process.cwd(), "..", ".venv", "bin", "python"),
+    path.join(os.homedir(), "Desktop", "journal", ".venv", "bin", "python"),
+  ];
+  const pythonBinary = pythonBinaryCandidates.find((c) => fs.existsSync(c)) || "python3";
+
+  // When V2 engine flag is enabled, invoke chapter_engine/cli.py
+  if (isEngineV2Enabled) {
+    const v2CliCandidates = [
+      path.join(process.cwd(), "chapter_engine", "cli.py"),
+      path.join(process.cwd(), "..", "chapter_engine", "cli.py"),
+      fileURLToPath(new URL("../../../../../chapter_engine/cli.py", import.meta.url)),
+      path.join(os.homedir(), "Desktop", "journal", "chapter_engine", "cli.py"),
+    ];
+    const v2CliPath = v2CliCandidates.find((cand) => fs.existsSync(cand));
+
+    if (v2CliPath) {
+      const tempId = `shoebox_v2_${Date.now()}_${Math.random().toString(36).substring(2, 9)}.pdf`;
+      const tempFilePath = path.join(os.tmpdir(), tempId);
+      let v2Output: Record<string, unknown> | null = null;
+      const release = await pdfSubprocessSemaphore.acquire();
+      try {
+        await fs.promises.writeFile(tempFilePath, pdfBuffer);
+        const { stdout } = await execFileAsync(
+          pythonBinary,
+          [v2CliPath, tempFilePath, accurateTitle || fileName || "Document"],
+          { maxBuffer: 64 * 1024 * 1024, timeout: 60_000 }
+        );
+        if (stdout && stdout.trim()) {
+          v2Output = JSON.parse(stdout.trim());
+        }
+      } catch (v2Err: unknown) {
+        logEvent("WARN chapter_engine_v2 execution failed", {
+          errorType: v2Err instanceof Error ? v2Err.name : "UnknownError",
+        });
+      } finally {
+        release();
+        try {
+          if (fs.existsSync(tempFilePath)) {
+            await fs.promises.unlink(tempFilePath);
+          }
+        } catch {
+          // ignore cleanup error
+        }
+      }
+
+      if (v2Output && typeof v2Output === "object") {
+        const rawExtraction = v2Output["extraction_result"];
+        let validatedExtraction = undefined;
+        if (rawExtraction && typeof rawExtraction === "object") {
+          try {
+            const cleanForZod = (obj: unknown): unknown => {
+              if (Array.isArray(obj)) return obj.map(cleanForZod);
+              if (obj && typeof obj === "object") {
+                const out: Record<string, unknown> = {};
+                for (const [k, v] of Object.entries(obj as Record<string, unknown>)) {
+                  if (v === null) {
+                    if (["display_number", "parent_part_id", "secondary_model"].includes(k)) {
+                      out[k] = null;
+                    }
+                    continue;
+                  }
+                  out[k] = cleanForZod(v);
+                }
+                return out;
+              }
+              return obj;
+            };
+            validatedExtraction = ExtractionResultSchema.parse(cleanForZod(rawExtraction));
+          } catch (schemaErr) {
+            logEvent("WARN v2 extraction_result schema validation warning", {
+              errorType: schemaErr instanceof Error ? schemaErr.message : "SchemaError",
+            });
+          }
+        }
+
+        const rawChapters = Array.isArray(v2Output["chapters"]) ? v2Output["chapters"] : [];
+        const reportedPages = Math.max(accuratePageCount, Number(v2Output["total_pages"]) || 1);
+        const { chapters: normalizedChapters, totalPages: calculatedTotal } = validateAndRepairChapters(
+          rawChapters,
+          reportedPages,
+          accurateTitle || fileName || "Document"
+        );
+
+        const v2Result: ParsedPdfResult = {
+          document_title:
+            (v2Output["document_title"] as string) || accurateTitle || fileName || "Untitled Document",
+          total_pages: calculatedTotal,
+          total_chapters: normalizedChapters.length,
+          has_explicit_structure: Boolean(v2Output["has_explicit_structure"] ?? true),
+          is_scanned_pdf: Boolean(v2Output["is_scanned_pdf"]),
+          ocr_recommended: Boolean(v2Output["ocr_recommended"]),
+          total_words: typeof v2Output["total_words"] === "number" ? v2Output["total_words"] : undefined,
+          chapters: normalizedChapters,
+          document_hash: documentHash,
+          pipeline_version: (v2Output["pipeline_version"] as string) || "5a.1.0",
+          status: v2Output["status"] as ParsedPdfResult["status"],
+          confidence: typeof v2Output["confidence"] === "number" ? v2Output["confidence"] : undefined,
+          uncertain_boundaries: v2Output["uncertain_boundaries"] as ParsedPdfResult["uncertain_boundaries"],
+          flags: Array.isArray(v2Output["flags"]) ? (v2Output["flags"] as string[]) : undefined,
+          extraction_result: validatedExtraction,
+        };
+
+        const elapsedMs = Date.now() - startTime;
+        logEvent("TELEMETRY chapter_extraction", {
+          document_hash: documentHash,
+          pipeline_version: v2Result.pipeline_version,
+          status: v2Result.status,
+          confidence: v2Result.confidence,
+          latency_ms: elapsedMs,
+          llm_usage: validatedExtraction?.llm_usage ?? null,
+        });
+
+        if (v2Result.status === "auto_accepted") {
+          recordAutoAcceptedRun(documentHash);
+        }
+
+        // Best-effort run persistence
+        try {
+          const db = getDatabaseClient();
+          await db
+            .prepare(
+              `INSERT INTO chapter_extraction_runs (
+                id, user_id, document_hash, pipeline_version, schema_version, status, confidence, uncertain_boundaries, flags, signals_used, timings, llm_usage, created_at
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            )
+            .run(
+              `run_${Date.now()}_${documentHash.substring(0, 8)}`,
+              "system",
+              documentHash,
+              v2Result.pipeline_version,
+              (v2Output["schema_version"] as string) || "1.0.0",
+              v2Result.status || "no_structure",
+              v2Result.confidence ?? 0.0,
+              JSON.stringify(v2Result.uncertain_boundaries || []),
+              JSON.stringify(v2Result.flags || []),
+              JSON.stringify(validatedExtraction?.signals_used || []),
+              JSON.stringify(validatedExtraction?.timings || {}),
+              validatedExtraction?.llm_usage ? JSON.stringify(validatedExtraction.llm_usage) : null,
+              Date.now()
+            );
+        } catch {
+          // Ignore persistence errors in test environments
+        }
+
+        return v2Result;
+      }
+    }
   }
 
   // Find python script
@@ -322,6 +632,28 @@ export async function parsePdfChapters(
       totalPages: result.total_pages,
       elapsedMs,
     });
+
+    if (process.env["CHAPTER_ENGINE_V2_SHADOW"] === "true") {
+      const v2CliCandidates = [
+        path.join(process.cwd(), "chapter_engine", "cli.py"),
+        path.join(process.cwd(), "..", "chapter_engine", "cli.py"),
+        fileURLToPath(new URL("../../../../../chapter_engine/cli.py", import.meta.url)),
+        path.join(os.homedir(), "Desktop", "journal", "chapter_engine", "cli.py"),
+      ];
+      const v2CliPath = v2CliCandidates.find((cand) => fs.existsSync(cand));
+      if (v2CliPath) {
+        await runShadowComparison({
+          pdfBuffer,
+          documentHash,
+          accurateTitle,
+          fileName,
+          legacyResult: result,
+          legacyMs: elapsedMs,
+          pythonBinary,
+          v2CliPath,
+        });
+      }
+    }
 
     return result;
   }
