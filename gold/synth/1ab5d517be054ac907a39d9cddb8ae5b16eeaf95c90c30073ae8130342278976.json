@@ -17,7 +17,7 @@
       "end_boundary": {
         "line_id": null,
         "page_index": 2,
-        "y": 0.0
+        "y": 0.0747
       },
       "end_page": 3,
       "evidence": [],
@@ -43,7 +43,7 @@
       "end_boundary": {
         "line_id": null,
         "page_index": 5,
-        "y": 0.0
+        "y": 0.0747
       },
       "end_page": 6,
       "evidence": [],
@@ -55,7 +55,7 @@
       "start_boundary": {
         "line_id": null,
         "page_index": 2,
-        "y": 0.0
+        "y": 0.0747
       },
       "start_page": 3,
       "summary": null,
@@ -69,7 +69,7 @@
       "end_boundary": {
         "line_id": null,
         "page_index": 8,
-        "y": 0.0
+        "y": 0.0747
       },
       "end_page": 9,
       "evidence": [],
@@ -81,7 +81,7 @@
       "start_boundary": {
         "line_id": null,
         "page_index": 5,
-        "y": 0.0
+        "y": 0.0747
       },
       "start_page": 6,
       "summary": null,
@@ -95,7 +95,7 @@
       "end_boundary": {
         "line_id": null,
         "page_index": 11,
-        "y": 0.0
+        "y": 0.0747
       },
       "end_page": 12,
       "evidence": [],
@@ -107,7 +107,7 @@
       "start_boundary": {
         "line_id": null,
         "page_index": 8,
-        "y": 0.0
+        "y": 0.0747
       },
       "start_page": 9,
       "summary": null,
@@ -133,7 +133,7 @@
       "start_boundary": {
         "line_id": null,
         "page_index": 11,
-        "y": 0.0
+        "y": 0.0747
       },
       "start_page": 12,
       "summary": null,

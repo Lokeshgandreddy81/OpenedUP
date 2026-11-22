@@ -74,6 +74,28 @@ class TestSyntheticSubsystem(unittest.TestCase):
                 self.assertEqual(cur_end.page_index, nxt_start.page_index, f"Contiguity break in {pat.name} at seg {i}")
                 self.assertAlmostEqual(cur_end.y, nxt_start.y, places=4, msg=f"Contiguity break in {pat.name} at seg {i}")
 
+    def test_boundary_y_matches_heading_line_top(self):
+        """Verifies boundary y values reflect the top of the heading line bounding box rather than 0.0 or baseline."""
+        # 1. Standard whole-page chapter opener (should be ~0.0747)
+        _, label_std, _ = generate_synthetic_variant("offset_page_numbers", 0, 42)
+        ch1_std = label_std.segments[1]
+        self.assertAlmostEqual(ch1_std.start_boundary.y, 0.0747, delta=0.001)
+
+        # 2. Sunken chapter opener (should be ~0.2997)
+        _, label_sunken, _ = generate_synthetic_variant("sunken_chapter_opener", 0, 42)
+        ch1_sunken = label_sunken.segments[1]
+        self.assertAlmostEqual(ch1_sunken.start_boundary.y, 0.2997, delta=0.001)
+
+        # 3. Mid-page chapter opener (ch 2 should be ~0.4297)
+        _, label_mid, _ = generate_synthetic_variant("mid_page_chapter_start", 0, 42)
+        ch2_mid = label_mid.segments[2]
+        self.assertAlmostEqual(ch2_mid.start_boundary.y, 0.4297, delta=0.001)
+
+        # 4. Multilingual CJK heading (should be ~0.0760)
+        _, label_cjk, _ = generate_synthetic_variant("multilingual_headings", 0, 42)
+        ch1_cjk = label_cjk.segments[1]
+        self.assertAlmostEqual(ch1_cjk.start_boundary.y, 0.0760, delta=0.001)
+
     def test_split_refusal_for_synthetic_in_gold_test(self):
         """Synthetic labels must NEVER be accepted in gold/test directory."""
         test_dir = os.path.join(self.tmp_dir, "gold", "test")

@@ -236,7 +236,24 @@ def generate_synthetic_variant(
             elif pattern_name == "sunken_chapter_opener":
                 ch_start_y = 0.32  # sunken down 32% of page height
 
-            chapter_starts.append((ch_start_page, ch_start_y, full_title, ch_num if pattern_name != "unnumbered_chapters" else None))
+            # Compute boundary y as the top of the heading line's bounding box as a page fraction (SPEC §4.1).
+            # PyMuPDF insert_text Point(x, y) is the font baseline; top of bbox is baseline - (ascender * fontsize).
+            if pattern_name == "mid_page_chapter_start" and ch_idx > 0:
+                heading_baseline_y = page_h * 0.45
+                line_top_pt = heading_baseline_y - (1.07 * 16.0)
+            elif pattern_name == "sunken_chapter_opener":
+                heading_baseline_y = page_h * 0.32
+                line_top_pt = heading_baseline_y - (1.07 * 16.0)
+            elif pattern_name == "multilingual_headings":
+                heading_baseline_y = 80.0
+                line_top_pt = heading_baseline_y - 16.0
+            else:
+                heading_baseline_y = 80.0
+                line_top_pt = heading_baseline_y - (1.07 * 16.0)
+
+            ch_boundary_y = round(line_top_pt / page_h, 4)
+
+            chapter_starts.append((ch_start_page, ch_boundary_y, full_title, ch_num if pattern_name != "unnumbered_chapters" else None))
 
             # Render chapter pages
             for p_in_ch in range(pages_per_ch):

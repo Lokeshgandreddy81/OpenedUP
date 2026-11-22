@@ -53,7 +53,17 @@ Rebuilding the synthetic dataset with the same random seed produces **byte-ident
 
 ---
 
-## 4. How to Rebuild the Synthetic Corpus
+## 4. Boundary Coordinate Representation & Vertical Calibration
+
+In accordance with SPEC v1.0.0 §4.1 and Decision 1 (Phase 4A), structural boundary vertical coordinates ($y$) in `gold/synth` represent the **top of the heading line's bounding box** as a normalized page fraction ($y \in [0.0, 1.0]$):
+- **Whole-page chapter starts:** Rendered at font baseline $y=80.0\text{ pt}$ ($16\text{ pt}$ Helvetica-Bold, ascent $1.07$). The heading line bounding box top sits at $80.0 - 17.12 = 62.88\text{ pt}$, yielding normalized $y = 62.88 / 842.0 = \mathbf{0.0747}$ (or $\mathbf{0.0760}$ for CJK CID fonts).
+- **Sunken chapter openers:** Rendered at font baseline $y = 842.0 \times 0.32 = 269.44\text{ pt}$. Heading line bounding box top sits at $269.44 - 17.12 = 252.32\text{ pt}$, yielding normalized $y = 252.32 / 842.0 = \mathbf{0.2997}$.
+- **Mid-page chapter starts:** Rendered at font baseline $y = 842.0 \times 0.45 = 378.9\text{ pt}$. Heading line bounding box top sits at $378.9 - 17.12 = 361.78\text{ pt}$, yielding normalized $y = 361.78 / 842.0 = \mathbf{0.4297}$.
+- **Document Edges:** The leading boundary is pinned to $(0, 0.0)$ and the trailing boundary to $(\text{last\_page}, 1.0)$ to satisfy universal document edge framing and contiguity ($start_{i+1} == end_i$).
+
+---
+
+## 5. How to Rebuild the Synthetic Corpus
 
 To regenerate the entire 168-variant benchmark:
 
