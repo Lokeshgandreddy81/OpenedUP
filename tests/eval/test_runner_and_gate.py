@@ -202,7 +202,51 @@ class TestRunnerAndGate(unittest.TestCase):
         self.assertEqual(stats["total_documents"], 3)
         self.assertEqual(stats["breakdown"].get("agent_draft_unreviewed"), 3)
         self.assertEqual(stats["reviewed_documents"], 0)
+        self.assertEqual(stats["gold_documents"], 0)
+        self.assertEqual(stats["silver_documents"], 0)
+        self.assertEqual(stats["synthetic_documents"], 0)
+        self.assertEqual(stats["agent_draft_documents"], 3)
         self.assertFalse(stats["gate_met"])
+
+    def test_synthetic_label_in_test_split_raises(self):
+        """Synthetic labels must NEVER be accepted in gold/test."""
+        from eval.runner import find_labels_for_split
+        test_dir = os.path.join(self.tmp_dir, "gold", "test")
+        os.makedirs(test_dir, exist_ok=True)
+
+        fake_label = {
+            "pdf_sha256": "0" * 64,
+            "source": "synth:offset_page_numbers",
+            "license": "synthetic",
+            "doc_type": "book",
+            "scanned": False,
+            "language": "en",
+            "script": "Latin",
+            "page_count": 5,
+            "segments": [
+                {
+                    "id": "seg_0",
+                    "title": "Intro",
+                    "segment_type": "chapter",
+                    "sort_order": 1.0,
+                    "start_boundary": {"page_index": 0, "y": 0.0},
+                    "end_boundary": {"page_index": 4, "y": 1.0},
+                    "start_page": 1,
+                    "end_page": 5,
+                    "word_count": 100,
+                    "confidence": 1.0,
+                }
+            ],
+            "label_quality": "synthetic",
+            "annotator": "synth_gen",
+            "date": "2026-11-22",
+        }
+        with open(os.path.join(test_dir, "synth_sample.json"), "w", encoding="utf-8") as f:
+            json.dump(fake_label, f)
+
+        with self.assertRaises(ValueError) as ctx:
+            find_labels_for_split(split="test", custom_dir=test_dir)
+        self.assertIn("Synthetic documents are strictly prohibited from entering gold/test/", str(ctx.exception))
 
     def test_resolve_pdf_path(self):
         """resolve_pdf_path resolves via index.json, standard direct pdfs/, source_hint, and raises on missing."""
@@ -254,6 +298,30 @@ class TestRunnerAndGate(unittest.TestCase):
         self.assertEqual(res.returncode, 0)
         self.assertIn("eval/FROZEN.sha256 does not exist", res.stdout)
         self.assertIn("not yet frozen", res.stdout)
+
+        # Case 2: When eval/FROZEN.sha256 was committed in HEAD but deleted in working tree
+        git_test_repo = os.path.join(self.tmp_dir, "test_repo")
+        os.makedirs(os.path.join(git_test_repo, "eval"), exist_ok=True)
+        os.makedirs(os.path.join(git_test_repo, "scripts"), exist_ok=True)
+        shutil.copy(script_path, os.path.join(git_test_repo, "scripts", "check-eval-frozen.sh"))
+        
+        subprocess.run(["git", "init"], cwd=git_test_repo, capture_output=True, check=True)
+        subprocess.run(["git", "config", "user.email", "test@test.com"], cwd=git_test_repo, capture_output=True, check=True)
+        subprocess.run(["git", "config", "user.name", "Tester"], cwd=git_test_repo, capture_output=True, check=True)
+        
+        # Commit eval/FROZEN.sha256
+        with open(os.path.join(git_test_repo, "eval", "FROZEN.sha256"), "w") as f:
+            f.write("dummy-checksum  eval/runner.py\n")
+        subprocess.run(["git", "add", "."], cwd=git_test_repo, capture_output=True, check=True)
+        subprocess.run(["git", "commit", "-m", "Initial freeze"], cwd=git_test_repo, capture_output=True, check=True)
+
+        # Delete from working tree
+        os.remove(os.path.join(git_test_repo, "eval", "FROZEN.sha256"))
+        
+        # Run guard in the repo
+        res_del = subprocess.run(["bash", "scripts/check-eval-frozen.sh"], cwd=git_test_repo, capture_output=True, text=True)
+        self.assertEqual(res_del.returncode, 1)
+        self.assertIn("committed in git HEAD but is missing from working tree", res_del.stdout)
 
 
 if __name__ == "__main__":
