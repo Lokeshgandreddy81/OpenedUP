@@ -214,9 +214,9 @@ class TestTypographySignal(unittest.TestCase):
         pdf_bytes, _, _ = generate_synthetic_variant("offset_page_numbers", 0, 42)
         model = DocModel.from_pdf(pdf_bytes)
         cands = extract_typography_candidates(model)
-        # Page 1 is the TOC page
-        toc_page_cands = [c for c in cands if c.candidate_page_index == 1]
-        self.assertEqual(len(toc_page_cands), 0, f"TOC page lines emitted as chapter openers: {[c.title for c in toc_page_cands]}")
+        # Page 1 is the TOC page: entry lines with dot leaders must not be emitted
+        entry_cands = [c for c in cands if c.candidate_page_index == 1 and c.title != "Table of Contents"]
+        self.assertEqual(len(entry_cands), 0, f"TOC page entry lines emitted as chapter openers: {[c.title for c in entry_cands]}")
 
     def test_keyword_free_unnumbered_heading_positive(self):
         """Language independence: unnumbered heading with zero keywords must still be detected via typography."""
@@ -299,11 +299,12 @@ class TestTypographySignal(unittest.TestCase):
         hf = HeaderFooterModel.analyze(model)
         cands = extract_typography_candidates(model, hf)
         # The printed TOC is on page 1 of offset_page_numbers
-        toc_page_cands = [c for c in cands if c.candidate_page_index == 1]
+        # TOC entry lines must not be emitted
+        entry_cands = [c for c in cands if c.candidate_page_index == 1 and c.title != "Table of Contents"]
         self.assertEqual(
-            len(toc_page_cands),
+            len(entry_cands),
             0,
-            f"Expected 0 candidates emitted on TOC page (page 1), found {len(toc_page_cands)}: {[c.title for c in toc_page_cands]}",
+            f"Expected 0 entry candidates emitted on TOC page (page 1), found {len(entry_cands)}: {[c.title for c in entry_cands]}",
         )
 
 

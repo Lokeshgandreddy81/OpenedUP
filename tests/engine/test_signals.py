@@ -515,6 +515,173 @@ class TestPrintedTocSignal(unittest.TestCase):
         for c in fig_cands:
             self.assertEqual(c.detected_level, 99)
 
+    def test_roman_numeral_strict_validation_and_rejections(self):
+        """Strict validation rejects English words ('mix', 'civil', 'did') and accepts canonical Roman ('iv', 'XII')."""
+        from chapter_engine.signals.printed_toc import _validate_page_label, is_canonical_roman
+        # English words must fail canonical Roman check or page bounds check
+        self.assertFalse(is_canonical_roman("civil"))
+        self.assertFalse(is_canonical_roman("did"))
+        self.assertFalse(is_canonical_roman("word"))
+        # Canonical Roman numerals must pass
+        self.assertTrue(is_canonical_roman("iv"))
+        self.assertTrue(is_canonical_roman("XII"))
+        self.assertTrue(is_canonical_roman("ix"))
+        self.assertTrue(is_canonical_roman("xiv"))
+
+        # _validate_page_label behavior: rejects out-of-bounds numerals ('mix' = 1009) and non-numerals
+        self.assertEqual(_validate_page_label("mix", 50), (None, None))
+        self.assertEqual(_validate_page_label("civil", 50), (None, None))
+        self.assertEqual(_validate_page_label("did", 50), (None, None))
+        self.assertEqual(_validate_page_label("iv", 50), ("iv", "roman"))
+        self.assertEqual(_validate_page_label("XII", 50), ("XII", "roman"))
+        self.assertEqual(_validate_page_label("12", 50), ("12", "arabic"))
+
+        # In TOC text: leaderless entry ending in English word is not treated as a page entry
+        doc = fitz.open()
+        p0 = doc.new_page()
+        p0.insert_text((72, 80), "Contents", fontsize=18)
+        p0.insert_text((72, 120), "What the Civil War did", fontsize=11)
+        p0.insert_text((72, 150), "Chapter 1: Reconstruction ............................. 2", fontsize=11)
+        p1 = doc.new_page()
+        p1.insert_text((72, 100), "Chapter 1: Reconstruction", fontsize=16)
+        p1.insert_text((72, 720), "2", fontsize=10)
+
+        model = DocModel.from_pdf(doc.tobytes())
+        hf = HeaderFooterModel.analyze(model)
+        pm = PageMapModel.build(model, hf)
+        cands = extract_printed_toc(model, pm)
+
+        # 'What the Civil War did' should NOT be extracted as a candidate pointing to page 'did'
+        self.assertEqual(len(cands), 1)
+        self.assertEqual(cands[0].title, "Chapter 1: Reconstruction")
+
+    def test_style_consistency_drops_subsequent_roman_after_arabic(self):
+        """Style consistency: allows at most one roman -> arabic switch, drops subsequent roman numerals."""
+        doc = fitz.open()
+        p0 = doc.new_page()
+        p0.insert_text((72, 80), "Contents", fontsize=18)
+        p0.insert_text((72, 120), "Foreword .............................................. iii", fontsize=11)
+        p0.insert_text((72, 140), "Introduction .......................................... v", fontsize=11)
+        p0.insert_text((72, 160), "Chapter 1: Foundations ................................ 1", fontsize=11)
+        p0.insert_text((72, 180), "Spurious Entry ........................................ iv", fontsize=11)
+        p0.insert_text((72, 200), "Chapter 2: Methods .................................... 15", fontsize=11)
+
+        p1 = doc.new_page()
+        p1.insert_text((72, 100), "Foreword", fontsize=16)
+        p1.insert_text((72, 720), "iii", fontsize=10)
+        p2 = doc.new_page()
+        p2.insert_text((72, 100), "Introduction", fontsize=16)
+        p2.insert_text((72, 720), "v", fontsize=10)
+        p3 = doc.new_page()
+        p3.insert_text((72, 100), "Chapter 1: Foundations", fontsize=16)
+        p3.insert_text((72, 720), "1", fontsize=10)
+        p4 = doc.new_page()
+        p4.insert_text((72, 100), "Chapter 2: Methods", fontsize=16)
+        p4.insert_text((72, 720), "15", fontsize=10)
+
+        model = DocModel.from_pdf(doc.tobytes())
+        hf = HeaderFooterModel.analyze(model)
+        pm = PageMapModel.build(model, hf)
+        cands = extract_printed_toc(model, pm)
+
+        titles = [c.title for c in cands]
+        self.assertIn("Foreword", titles)
+        self.assertIn("Introduction", titles)
+        self.assertIn("Chapter 1: Foundations", titles)
+        self.assertIn("Chapter 2: Methods", titles)
+        self.assertNotIn("Spurious Entry", titles)
+
+    def test_two_column_toc_page_level_detection(self):
+        """Two-column TOC page where right-column entries get same detected_level as left-column entries."""
+        doc = fitz.open()
+        p0 = doc.new_page(width=612, height=792)
+        p0.insert_text((72, 60), "Table of Contents", fontsize=18)
+        # Column 0: Left column (base x ~ 72, indented x ~ 95)
+        p0.insert_text((72, 120), "Part I: Foundations ................................... 1", fontsize=10)
+        p0.insert_text((95, 140), "Chapter 1: Basic Principles ........................... 2", fontsize=10)
+        p0.insert_text((72, 160), "Part II: Core Architecture ............................ 5", fontsize=10)
+        # Column 1: Right column (base x ~ 320, indented x ~ 345)
+        p0.insert_text((320, 120), "Part III: Distributed Systems ......................... 10", fontsize=10)
+        p0.insert_text((345, 140), "Chapter 5: Distributed Core ........................... 12", fontsize=10)
+        p0.insert_text((320, 160), "Part IV: Verification ................................. 20", fontsize=10)
+
+        # Target pages
+        for p_num in [1, 2, 5, 10, 12, 20]:
+            p = doc.new_page(width=612, height=792)
+            p.insert_text((72, 100), f"Page for {p_num}", fontsize=14)
+            p.insert_text((72, 720), str(p_num), fontsize=10)
+
+        model = DocModel.from_pdf(doc.tobytes())
+        hf = HeaderFooterModel.analyze(model)
+        pm = PageMapModel.build(model, hf)
+        cands = extract_printed_toc(model, pm)
+
+        cand_map = {c.title: c for c in cands}
+        # Left column
+        self.assertEqual(cand_map["Part I: Foundations"].detected_level, 1)
+        self.assertEqual(cand_map["Chapter 1: Basic Principles"].detected_level, 2)
+        # Right column: unindented should be level 1, indented should be level 2!
+        self.assertEqual(cand_map["Part III: Distributed Systems"].detected_level, 1)
+        self.assertEqual(cand_map["Chapter 5: Distributed Core"].detected_level, 2)
+
+    def test_printed_toc_self_match_guard_invariant(self):
+        """Self-match guard invariant: candidate evidence never matches lines on candidate's own TOC page."""
+        doc = fitz.open()
+        p0 = doc.new_page(width=612, height=792)
+        p0.insert_text((72, 60), "Table of Contents", fontsize=18)
+        p0.insert_text((72, 120), "Table of Contents ..................................... 1", fontsize=10)
+        p0.insert_text((72, 150), "Chapter 1: Actual Content ............................. 2", fontsize=10)
+
+        p1 = doc.new_page(width=612, height=792)
+        p1.insert_text((72, 100), "Chapter 1: Actual Content", fontsize=16)
+        p1.insert_text((72, 720), "2", fontsize=10)
+
+        model = DocModel.from_pdf(doc.tobytes())
+        hf = HeaderFooterModel.analyze(model)
+        pm = PageMapModel.build(model, hf)
+        cands = extract_printed_toc(model, pm)
+
+        # For all candidates, self_matched must be False
+        for c in cands:
+            details = c.signals[0].details
+            self.assertFalse(details["self_matched"])
+            # If candidate points to page 0 (TOC page itself), heading line on page 0 must have been excluded
+            if c.candidate_page_index == 0:
+                self.assertGreaterEqual(details["self_page_matches_excluded"], 1)
+                self.assertIsNone(details["matched_heading_line_id"])
+
+    def test_printed_toc_self_match_guard_mutation_fails_when_bypassed(self):
+        """Mutation test: bypassing _filter_target_heading_lines causes self_matched check to fail with AssertionError."""
+        doc = fitz.open()
+        p0 = doc.new_page(width=612, height=792)
+        p0.insert_text((72, 60), "Table of Contents", fontsize=18)
+        p0.insert_text((72, 120), "Table of Contents ..................................... 1", fontsize=10)
+        p0.insert_text((72, 150), "Chapter 1: Actual Content ............................. 2", fontsize=10)
+
+        p1 = doc.new_page(width=612, height=792)
+        p1.insert_text((72, 100), "Chapter 1: Actual Content", fontsize=16)
+        p1.insert_text((72, 720), "2", fontsize=10)
+
+        model = DocModel.from_pdf(doc.tobytes())
+        hf = HeaderFooterModel.analyze(model)
+        pm = PageMapModel.build(model, hf)
+
+        import chapter_engine.signals.printed_toc as pt_mod
+        orig_filter = pt_mod._filter_target_heading_lines
+        try:
+            # Bypass guard filter
+            pt_mod._filter_target_heading_lines = lambda lines, own_toc_page: (lines, 0)
+            cands_mutant = extract_printed_toc(model, pm)
+            # Find the candidate that pointed to page 0
+            cand_p0 = next((c for c in cands_mutant if c.candidate_page_index == 0), None)
+            self.assertIsNotNone(cand_p0)
+            details = cand_p0.signals[0].details
+            # Under the mutant, self_matched is True, so asserting False raises AssertionError
+            with self.assertRaises(AssertionError):
+                assert details["self_matched"] is False
+        finally:
+            pt_mod._filter_target_heading_lines = orig_filter
+
 
 class TestSafetyAndDeterminism(unittest.TestCase):
     """Determinism, single-open guarantee, and network safety tests."""
@@ -580,6 +747,14 @@ class TestSafetyAndDeterminism(unittest.TestCase):
                     for term in disallowed:
                         self.assertNotIn(f"import {term}", content, f"Disallowed import {term} in {file}")
                         self.assertNotIn(f"from {term}", content, f"Disallowed import from {term} in {file}")
+
+    def test_caption_regex_table_of_contents_not_caption(self):
+        """Fix for defect N1: 'Table 3', 'Table 3.1' and 'Table A-2' are captions; 'Table of Contents' is not."""
+        from chapter_engine.signals.typography import _is_caption
+        self.assertTrue(_is_caption("Table 3"))
+        self.assertTrue(_is_caption("Table 3.1"))
+        self.assertTrue(_is_caption("Table A-2"))
+        self.assertFalse(_is_caption("Table of Contents"))
 
 
 if __name__ == "__main__":

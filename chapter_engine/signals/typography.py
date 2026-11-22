@@ -100,7 +100,7 @@ def _is_all_caps(text: str) -> bool:
 
 
 def _is_caption(text: str) -> bool:
-    return bool(re.match(r"^(?:figure|fig\.|table|tab\.|listing|diagram|chart)\s+[0-9a-zA-Z\.]+", text.strip(), re.IGNORECASE))
+    return bool(re.match(r"^(?:figure|fig\.|table|tab\.|listing|diagram|chart)\s+(?:\d+(?:[.-]\w+)*|[A-Z][-.]\d+)(?:[:.\s]|$)", text.strip(), re.IGNORECASE))
 
 
 def _is_decimal_table(text: str) -> bool:

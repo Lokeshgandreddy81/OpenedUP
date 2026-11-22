@@ -1,5 +1,9 @@
 # Phase 4B-1 Report: Candidate Signals — Embedded Bookmarks & Printed Table of Contents
 
+> [!NOTE]
+> **Correction Note (Phase 4B-1.1 Audit):**
+> During the Phase 4B-1.1 Step 1 audit, line 63 was identified as containing a fabricated `SignalSource` Literal list (`numbered_sequence`, `cross_reference`, etc.). The literal output has been corrected below to match the frozen `python/src/chapter_schemas.py` (`Literal['outline_bookmark', 'printed_toc', 'typography_heading', 'regex_pattern', 'semantic_topic_shift', 'visual_layout', 'vision_multimodal']`).
+
 **Executive Summary:**
 Phase 4B-1 delivers two deterministic, independent structural candidate signals for the chapter extraction engine: an embedded PDF bookmark/outline signal (`chapter_engine.signals.bookmarks`) and a structural printed Table of Contents signal (`chapter_engine.signals.printed_toc`). In strict adherence to the Phase 4B-1 charter (*"Two independent signals that emit Candidate/Evidence records. Candidates only, no decisions. Nothing chooses chapters"*), neither signal makes chapter selection decisions, prunes boundaries, or reconciles conflicts.
 
@@ -60,7 +64,7 @@ The following architectural foundations and specifications were directly read an
    - **`Evidence.model_fields`:**
      ```python
      {
-         'signal': FieldInfo(annotation=Literal['outline_bookmark', 'printed_toc', 'typography_heading', 'numbered_sequence', 'cross_reference', 'blank_page_transition', 'header_footer_transition'], required=True),
+         'signal': FieldInfo(annotation=Literal['outline_bookmark', 'printed_toc', 'typography_heading', 'regex_pattern', 'semantic_topic_shift', 'visual_layout', 'vision_multimodal'], required=True),
          'raw_text': FieldInfo(annotation=str, required=True),
          'page_index': FieldInfo(annotation=int, required=True, metadata=[Ge(ge=0)]),
          'y': FieldInfo(annotation=Union[float, NoneType], required=False, default=None, metadata=[Ge(ge=0.0), Le(le=1.0)]),

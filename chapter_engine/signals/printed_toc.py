@@ -40,8 +40,61 @@ SIGNALS_PATH = CONFIG_DIR / "signals.json"
 # Regex patterns for TOC entries
 DOT_LEADER_PATTERN = re.compile(r"(\.{2,}|(?:\.\s*){3,}|_{3,}|-{3,})")
 # Trailing page numbers must be separated from text by whitespace or dot leaders/dashes/underscores (rejects decimal fractions like 1.0 or 1.1)
-TRAILING_NUM_PATTERN = re.compile(r"(?:(?:\s+[\._\-]*)|(?:\.{2,})|(?:_{2,})|(?:-{2,}))\s*(?:p\.?\s*)?([0-9]+|[ivxlcdmIVXLCDM]+)\s*$")
-ROMAN_PATTERN = re.compile(r"^(?:[ivxlcdm]+|[IVXLCDM]+)$")
+TRAILING_NUM_PATTERN = re.compile(r"(?:(?:\s+[\._\-]*)|(?:\.{2,})|(?:_{2,})|(?:-{2,}))\s*(?:p\.?\s*)?([0-9]+|[a-zA-Z]+)\s*$")
+
+# Strict canonical Roman numeral patterns (single case, non-empty)
+CANONICAL_ROMAN_LOWER = re.compile(r"^m{0,3}(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})$")
+CANONICAL_ROMAN_UPPER = re.compile(r"^M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$")
+
+
+def is_canonical_roman(s: str) -> bool:
+    """Checks whether s is a valid non-empty canonical Roman numeral in single case."""
+    if not s:
+        return False
+    if s.islower():
+        return bool(CANONICAL_ROMAN_LOWER.match(s))
+    elif s.isupper():
+        return bool(CANONICAL_ROMAN_UPPER.match(s))
+    return False
+
+
+def _validate_page_label(token: str, total_pages: int) -> Tuple[Optional[str], Optional[str]]:
+    """
+    Validates a trailing page label token.
+    Must be either:
+    1. Arabic digits (positive integer <= total_pages + 100)
+    2. Canonical Roman numeral (single case), value 1 <= val <= total_pages.
+    Returns (page_str, style) or (None, None).
+    """
+    token_clean = token.strip()
+    if not token_clean:
+        return None, None
+
+    if token_clean.isdigit():
+        val = int(token_clean)
+        if 1 <= val <= total_pages + 100:
+            return token_clean, "arabic"
+        return None, None
+
+    if is_canonical_roman(token_clean):
+        val = roman_to_int(token_clean)
+        if val is not None and 1 <= val <= max(total_pages + 50, 100):
+            return token_clean, "roman"
+
+    return None, None
+
+
+def _filter_target_heading_lines(
+    candidate_lines: List[Tuple[EngineLine, int]],
+    own_toc_page: int,
+) -> Tuple[List[Tuple[EngineLine, int]], int]:
+    """
+    Self-match guard filter: drops candidate evidence lines that reside on candidate's own TOC page.
+    Returns (filtered_lines, excluded_own_page_count).
+    """
+    filtered = [(line, p) for line, p in candidate_lines if p != own_toc_page]
+    excluded = len(candidate_lines) - len(filtered)
+    return filtered, excluded
 
 
 def _load_keywords() -> Dict[str, Any]:
@@ -119,6 +172,7 @@ class ParsedTocLine:
         page_str: Optional[str],
         has_dot_leaders: bool,
         is_continuation: bool = False,
+        page_style: Optional[str] = None,
     ):
         self.line = line
         self.page_index = page_index
@@ -127,6 +181,7 @@ class ParsedTocLine:
         self.page_str = page_str
         self.has_dot_leaders = has_dot_leaders
         self.is_continuation = is_continuation
+        self.page_style = page_style
 
 
 def extract_printed_toc(
@@ -169,18 +224,28 @@ def extract_printed_toc(
         is_figure_list = toc_info["is_figure_list"]
         is_table_list = toc_info["is_table_list"]
 
-        parsed_entries = _parse_page_entries(page, keywords, is_figure_list, is_table_list)
+        parsed_entries = _parse_page_entries(
+            page, keywords, is_figure_list, is_table_list, total_pages=doc_model.total_pages
+        )
+
+        # Compute per-column base x0 (indent measured from entry's own column margin)
+        col_base_x0: Dict[int, float] = {}
+        for entry in parsed_entries:
+            c_idx = entry.get("column_index", 0)
+            if c_idx not in col_base_x0 or entry["x0"] < col_base_x0[c_idx]:
+                col_base_x0[c_idx] = entry["x0"]
 
         for entry in parsed_entries:
             title = entry["title"]
             page_str = entry["page_str"]
             raw_text = entry["raw_text"]
             x0 = entry["x0"]
+            c_idx = entry.get("column_index", 0)
             has_leaders = entry["has_leaders"]
             kind = entry["kind"]
 
-            # Structural level determination from indentation
-            base_x0 = toc_info.get("min_entry_x0", 0.10)
+            # Structural level determination from indentation relative to own column base margin
+            base_x0 = col_base_x0.get(c_idx, toc_info.get("min_entry_x0", 0.10))
             indent_delta = max(0.0, x0 - base_x0)
             if indent_delta >= 0.06:
                 detected_level = 3
@@ -200,11 +265,12 @@ def extract_printed_toc(
                 toc_page_index=page_idx,
             )
 
-            # Search target page for matching heading line to get refined y and font_size
-            target_y, target_font_size, line_id = _find_target_heading_geometry(
+            # Search target page for matching heading line to get refined y and font_size, enforcing self-match guard
+            target_y, target_font_size, line_id, excluded_self_count, self_matched = _find_target_heading_geometry(
                 doc_model=doc_model,
                 page_index=resolved_page,
                 title=title,
+                own_toc_page=page_idx,
             )
 
             # Compute confidence score
@@ -232,7 +298,10 @@ def extract_printed_toc(
                 "resolution_method": res_method,
                 "has_dot_leaders": has_leaders,
                 "indentation_x0": round(x0, 4),
+                "column_index": c_idx,
                 "matched_heading_line_id": line_id,
+                "self_page_matches_excluded": excluded_self_count,
+                "self_matched": self_matched,
             }
 
             evidence = Evidence(
@@ -329,7 +398,12 @@ def _detect_toc_pages(
                 continue
 
             has_leaders = bool(DOT_LEADER_PATTERN.search(txt))
-            trailing_num = bool(TRAILING_NUM_PATTERN.search(txt))
+            trailing_num = False
+            num_match = TRAILING_NUM_PATTERN.search(txt)
+            if num_match:
+                lbl, _ = _validate_page_label(num_match.group(1), doc_model.total_pages)
+                if lbl is not None:
+                    trailing_num = True
 
             if has_leaders or trailing_num:
                 trailing_number_lines += 1
@@ -386,9 +460,11 @@ def _parse_page_entries(
     keywords: Dict[str, Any],
     is_figure_list: bool,
     is_table_list: bool,
+    total_pages: int = 1000,
 ) -> List[Dict[str, Any]]:
     """
     Parses individual TOC entries on a detected TOC page, handling wrapped titles.
+    Enforces strict Roman numeral validation and style consistency (single roman -> arabic switch).
     """
     fig_prefixes = tuple(p.lower() for p in keywords.get("figure_entry_prefixes", []))
     tab_prefixes = tuple(p.lower() for p in keywords.get("table_entry_prefixes", []))
@@ -420,14 +496,12 @@ def _parse_page_entries(
         if leader_match:
             title_part = txt[:leader_match.start()].strip()
             page_part = txt[leader_match.end():].strip()
-            # Extract trailing numbers from page_part
+            page_str, page_style = None, None
             num_match = TRAILING_NUM_PATTERN.search(page_part)
             if num_match:
-                page_str = num_match.group(1)
-            elif page_part.isdigit() or ROMAN_PATTERN.match(page_part):
-                page_str = page_part
-            else:
-                page_str = None
+                page_str, page_style = _validate_page_label(num_match.group(1), total_pages)
+            elif page_part:
+                page_str, page_style = _validate_page_label(page_part, total_pages)
 
             parsed_lines.append(
                 ParsedTocLine(
@@ -437,24 +511,40 @@ def _parse_page_entries(
                     title=title_part,
                     page_str=page_str,
                     has_dot_leaders=True,
+                    page_style=page_style,
                 )
             )
         else:
             # Check trailing number
             num_match = TRAILING_NUM_PATTERN.search(txt)
             if num_match:
-                title_part = txt[:num_match.start()].strip()
-                page_str = num_match.group(1)
-                parsed_lines.append(
-                    ParsedTocLine(
-                        line=line,
-                        page_index=page.page_index,
-                        raw_text=txt,
-                        title=title_part,
-                        page_str=page_str,
-                        has_dot_leaders=False,
+                cand_str, cand_style = _validate_page_label(num_match.group(1), total_pages)
+                if cand_str is not None:
+                    title_part = txt[:num_match.start()].strip()
+                    parsed_lines.append(
+                        ParsedTocLine(
+                            line=line,
+                            page_index=page.page_index,
+                            raw_text=txt,
+                            title=title_part,
+                            page_str=cand_str,
+                            has_dot_leaders=False,
+                            page_style=cand_style,
+                        )
                     )
-                )
+                else:
+                    # Trailing token was not a valid page number (e.g. English word), treat as continuation line
+                    parsed_lines.append(
+                        ParsedTocLine(
+                            line=line,
+                            page_index=page.page_index,
+                            raw_text=txt,
+                            title=txt,
+                            page_str=None,
+                            has_dot_leaders=False,
+                            is_continuation=True,
+                        )
+                    )
             else:
                 # Potential wrapped title line (no trailing number)
                 parsed_lines.append(
@@ -469,13 +559,21 @@ def _parse_page_entries(
                     )
                 )
 
-    # Step 2: Merge wrapped multi-line titles
+    # Step 2: Merge wrapped multi-line titles & enforce style consistency
     merged_entries: List[Dict[str, Any]] = []
+    seen_arabic = False
     i = 0
     while i < len(parsed_lines):
         cur = parsed_lines[i]
 
         if cur.page_str is not None:
+            # Style consistency check: allow at most one roman -> arabic switch, drop subsequent roman numerals
+            if cur.page_style == "roman" and seen_arabic:
+                i += 1
+                continue
+            if cur.page_style == "arabic":
+                seen_arabic = True
+
             # Line already has a page number
             if cur.title:
                 kind = "chapter"
@@ -488,8 +586,10 @@ def _parse_page_entries(
                 merged_entries.append({
                     "title": cur.title,
                     "page_str": cur.page_str,
+                    "page_style": cur.page_style,
                     "raw_text": cur.raw_text,
                     "x0": cur.line.bbox.x0,
+                    "column_index": cur.line.column_index,
                     "has_leaders": cur.has_dot_leaders,
                     "kind": kind,
                 })
@@ -501,8 +601,15 @@ def _parse_page_entries(
                 i + 1 < len(parsed_lines)
                 and parsed_lines[i + 1].page_str is not None
                 and (parsed_lines[i + 1].line.bbox.y0 - cur.line.bbox.y1 <= 0.04)
+                and not re.match(r"^(?:chapter|part|section|appendix|book|unit|\d+[\.:\s])\b", parsed_lines[i + 1].title, re.IGNORECASE)
             ):
                 next_l = parsed_lines[i + 1]
+                if next_l.page_style == "roman" and seen_arabic:
+                    i += 2
+                    continue
+                if next_l.page_style == "arabic":
+                    seen_arabic = True
+
                 combined_title = f"{cur.title} {next_l.title}".strip()
                 combined_raw = f"{cur.raw_text} {next_l.raw_text}"
 
@@ -516,8 +623,10 @@ def _parse_page_entries(
                 merged_entries.append({
                     "title": combined_title,
                     "page_str": next_l.page_str,
+                    "page_style": next_l.page_style,
                     "raw_text": combined_raw,
                     "x0": cur.line.bbox.x0,
+                    "column_index": cur.line.column_index,
                     "has_leaders": next_l.has_dot_leaders,
                     "kind": kind,
                 })
@@ -594,13 +703,17 @@ def _find_target_heading_geometry(
     doc_model: DocModel,
     page_index: int,
     title: str,
-) -> Tuple[float, Optional[float], Optional[str]]:
+    own_toc_page: int = -1,
+) -> Tuple[float, Optional[float], Optional[str], int, bool]:
     """
     Searches the target candidate page for a heading line matching the TOC title.
-    Returns (y, font_size, line_id).
+    Enforces self-match guard: any line on own_toc_page cannot be used as target heading evidence.
+
+    Returns:
+        (y, font_size, line_id, excluded_self_count, self_matched)
     """
     if page_index < 0 or page_index >= len(doc_model.pages):
-        return 0.0, None, None
+        return 0.0, None, None, 0, False
 
     page = doc_model.pages[page_index]
     norm_title = title.lower().strip()
@@ -608,11 +721,10 @@ def _find_target_heading_geometry(
     # Normalize punctuation and whitespace for fuzzy matching
     clean_title_words = re.findall(r"\w+", norm_title)
     if not clean_title_words:
-        return 0.0, None, None
+        return 0.0, None, None, 0, False
 
-    best_match: Optional[EngineLine] = None
-    best_overlap = 0
-
+    # Collect matching candidate lines from target page with their page index
+    raw_matches: List[Tuple[EngineLine, int]] = []
     for line in page.lines:
         if line.is_header or line.is_footer:
             continue
@@ -623,11 +735,25 @@ def _find_target_heading_geometry(
 
         # Check word overlap
         overlap = sum(1 for w in clean_title_words if w in line_words)
-        if overlap > best_overlap and overlap >= min(2, len(clean_title_words)):
+        if overlap >= min(2, len(clean_title_words)):
+            raw_matches.append((line, page_index))
+
+    # Self-match guard check
+    filtered_matches, excluded_count = _filter_target_heading_lines(raw_matches, own_toc_page)
+    self_matched = any(p == own_toc_page for _, p in filtered_matches)
+
+    best_match: Optional[EngineLine] = None
+    best_overlap = 0
+
+    for line, _ in filtered_matches:
+        line_norm = line.text.lower()
+        line_words = re.findall(r"\w+", line_norm)
+        overlap = sum(1 for w in clean_title_words if w in line_words)
+        if overlap > best_overlap:
             best_overlap = overlap
             best_match = line
 
     if best_match is not None:
-        return round(best_match.bbox.y0, 6), best_match.font_size, best_match.line_id
+        return round(best_match.bbox.y0, 6), best_match.font_size, best_match.line_id, excluded_count, self_matched
 
-    return 0.0, None, None
+    return 0.0, None, None, excluded_count, self_matched
