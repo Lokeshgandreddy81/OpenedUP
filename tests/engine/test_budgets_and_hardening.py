@@ -14,6 +14,7 @@ import json
 import random
 import sys
 import tempfile
+import time
 import tracemalloc
 import unittest
 from pathlib import Path
@@ -181,6 +182,44 @@ class TestPhase7BudgetsAndPhase9Hardening(unittest.TestCase):
         res = extract_chapters_hardened(pdf_bytes, isolate_process=True, timeout_sec=15.0)
         ExtractionResult.model_validate(res.model_dump())
         self.assertIn(res.status, ("auto_accepted", "needs_review"))
+
+    def test_300_page_multi_chapter_pdf_budget(self) -> None:
+        """
+        Regression test: In-memory synthetic 300-page multi-chapter PDF
+        asserting wall time << 10.0s (p95_born_digital_300p_no_llm_ms)
+        and peak traced memory < 64.0 MB.
+        """
+        doc = fitz.open()
+        toc = []
+        for p in range(300):
+            page = doc.new_page(width=595.0, height=842.0)
+            if p % 15 == 0:
+                chap_num = (p // 15) + 1
+                title = f"Chapter {chap_num}: System Architecture and Design Part {chap_num}"
+                page.insert_text((50, 80), title, fontsize=18)
+                toc.append([1, title, p + 1])
+            else:
+                page.insert_text((50, 80), f"Body paragraph on page {p+1}. " * 10, fontsize=11)
+                page.insert_text((50, 150), f"Further details and technical specifications on page {p+1}. " * 10, fontsize=11)
+        doc.set_toc(toc)
+        pdf_bytes = doc.tobytes()
+        doc.close()
+
+        tracemalloc.start()
+        t0 = time.perf_counter()
+        res = extract_chapters_hardened(pdf_bytes, isolate_process=False)
+        elapsed_sec = time.perf_counter() - t0
+        _, peak_bytes = tracemalloc.get_traced_memory()
+        tracemalloc.stop()
+
+        peak_mb = peak_bytes / (1024 * 1024)
+        ExtractionResult.model_validate(res.model_dump())
+
+        # Assert wall time << 10.0s and memory < 64.0 MB
+        self.assertLess(elapsed_sec, 5.0, f"300p wall time {elapsed_sec:.3f}s exceeded 5.0s (budget 10.0s)")
+        self.assertLess(peak_mb, 64.0, f"300p peak memory {peak_mb:.2f}MB exceeded 64.0MB budget")
+        self.assertIn(res.status, ("auto_accepted", "needs_review"))
+        self.assertGreaterEqual(len(res.segments), 20)
 
 
 if __name__ == "__main__":

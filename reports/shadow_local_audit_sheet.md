@@ -17,10 +17,10 @@
   - `no_structure`: 8 (2.8%)
   - `failed`: 0 (0.0%)
 - **Observed Extraction Latency (Across all 285 real PDFs):**
-  - Legacy Extractor: p50 = 14.67 ms, p95 = 320.42 ms, max = 13,259.95 ms
-  - Hardened V2 Engine: p50 = 48.13 ms, p95 = 6,832.26 ms, max = 302,448.03 ms
+  - Legacy Extractor: p50 = 14.73 ms, p95 = 333.85 ms, max = 13,377.63 ms
+  - Hardened V2 Engine: p50 = 48.30 ms, p95 = 5,275.62 ms, max = 87,269.68 ms
 - **Observed Peak Traced Memory (Across all 285 real PDFs via tracemalloc):**
-  - Hardened V2 Engine: p50 = 0.58 MB, p95 = 17.91 MB, max = 189.45 MB
+  - Hardened V2 Engine: p50 = 0.59 MB, p95 = 17.92 MB, max = 189.45 MB
 
 ## 2. 50-Disagreement Audit Table
 
@@ -49,7 +49,7 @@
 |  21 | 563272d74783f1a4 |    10 |        200 |      19 | needs_review |    0.50 |        198 | [ ] v2 / [ ] leg / [ ] tie |
 |  22 | 59d0385e059c5ec4 |    99 |         41 |      42 | needs_review |    0.56 |         41 | [ ] v2 / [ ] leg / [ ] tie |
 |  23 | 5a13cfdd74d11037 |    14 |          6 |       5 | auto_accepted |    0.88 |          6 | [ ] v2 / [ ] leg / [ ] tie |
-|  24 | 6acbe70c3a9ccf96 |   819 |        154 |    4236 | needs_review |    0.50 |       4236 | [ ] v2 / [ ] leg / [ ] tie |
+|  24 | 6acbe70c3a9ccf96 |   819 |        154 |      46 | needs_review |    0.50 |        154 | [ ] v2 / [ ] leg / [ ] tie |
 |  25 | 6eb3b92dd1c72738 |    23 |         17 |      91 | needs_review |    0.50 |         91 | [ ] v2 / [ ] leg / [ ] tie |
 |  26 | 731052d5af0213de |    68 |         66 |     309 | needs_review |    0.50 |        308 | [ ] v2 / [ ] leg / [ ] tie |
 |  27 | 7786dc59e3201bc4 |    67 |         37 |      40 | needs_review |    0.54 |         39 | [ ] v2 / [ ] leg / [ ] tie |
@@ -516,27 +516,27 @@
 
 ### Item 24: `6acbe70c3a9ccf96...` — A2A PROTOCOL ENGINEERING
 - **Document Hash:** `6acbe70c3a9ccf96b9edeb825b87b96233fd1106e6d4a7572aa8d13fe394d974`
-- **Pages:** 819 | **Legacy Chapters:** 154 | **V2 Chapters:** 4236 | **V2 Status:** `needs_review` (Conf: 0.5)
-- **Boundary Diffs:** 4236
+- **Pages:** 819 | **Legacy Chapters:** 154 | **V2 Chapters:** 46 | **V2 Status:** `needs_review` (Conf: 0.5)
+- **Boundary Diffs:** 154
 - **Comparison:**
   | Chapter | Legacy Start–End | Legacy Title | V2 Start–End | V2 Title |
   |:-------:|:----------------:|:-------------|:------------:|:---------|
   | 1 | p.1-31 | Cover & Overview | p.1-1 | Front Matter |
   | 2 | p.32-74 | APPENDIX | p.1-1 | ATTEMPTED_FIXES: - step: |
-  | 3 | p.75-76 | APPENDIX | p.1-2 | result: <outcome or new e... |
-  | 4 | p.77-78 | Preface | p.3-3 | SUCCESS_CRITERIA: |
-  | 5 | p.79-80 | Chapter 1: The Mental Mod... | p.3-3 | command: npx eslint src/p... |
-  | 6 | p.81-82 | Chapter 2: Installation a... | p.3-3 | command: npx jest --testP... |
-  | 7 | p.83-84 | Chapter 3: CLAUDE.md: You... | p.3-3 | PRIORITY: P1 |
-  | 8 | p.85-86 | Chapter 4: Director Mode:... | p.3-3 | TIMEOUT_SECONDS: 300 |
-  | 9 | p.87-88 | Chapter 5: Slash Commands... | p.3-3 | DEPENDS_ON: |
-  | 10 | p.89-90 | Chapter 6: Model Selectio... | p.3-3 | - PROJ-1040 |
-  | 11 | p.91-92 | Chapter 7: Context Manage... | p.3-3 | INJECTED_CONTEXT: | |
-  | 12 | p.93-94 | Chapter 8: Hooks: Automat... | p.3-3 | <Paste relevant excerpt f... |
-  | 13 | p.95-96 | Chapter 9: Plan Mode: Sep... | p.4-4 | FAILURE REPORTING |
-  | 14 | p.97-98 | Chapter 10: MCP: The Univ... | p.4-4 | .agent-templates / BLOCKE... |
-  | 15 | p.99-100 | Chapter 11: The Agent Loo... | p.4-4 | I Schema Fields |
-  | ... | ... | *(+4221 additional chapters)* | ... | *(+4221 additional chapters)* |
+  | 3 | p.75-76 | APPENDIX | p.1-1 | result: <outcome or new e... |
+  | 4 | p.77-78 | Preface | p.2-3 | .claudeignore — The Free ... |
+  | 5 | p.79-80 | Chapter 1: The Mental Mod... | p.3-3 | ORCH |
+  | 6 | p.81-82 | Chapter 2: Installation a... | p.3-3 | ORCH |
+  | 7 | p.83-84 | Chapter 3: CLAUDE.md: You... | p.3-3 | # Launch each agent in it... |
+  | 8 | p.85-86 | Chapter 4: Director Mode:... | p.3-3 | cd # Terminal |
+  | 9 | p.87-88 | Chapter 5: Slash Commands... | p.3-3 | cd # Terminal |
+  | 10 | p.89-90 | Chapter 6: Model Selectio... | p.3-3 | Model MODEL |
+  | 11 | p.91-92 | Chapter 7: Context Manage... | p.3-3 | Stocks & Flows MODEL |
+  | 12 | p.93-94 | Chapter 8: Hooks: Automat... | p.3-3 | Feedback Loops MODEL |
+  | 13 | p.95-96 | Chapter 9: Plan Mode: Sep... | p.4-4 | Prompt Caching FIX |
+  | 14 | p.97-98 | Chapter 10: MCP: The Univ... | p.4-4 | Emergence MODEL |
+  | 15 | p.99-100 | Chapter 11: The Agent Loo... | p.4-4 | Leverage Points MODEL |
+  | ... | ... | *(+139 additional chapters)* | ... | *(+139 additional chapters)* |
 - **Verdict:** `[ ] v2_better` | `[ ] legacy_better` | `[ ] tie`
 
 ### Item 25: `6eb3b92dd1c72738...` — INSTRUCTION ENGINEERING: ADVANCED STRATEGIES

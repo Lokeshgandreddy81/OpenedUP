@@ -188,7 +188,6 @@ def check_boundary_consistency(
                     reason=f"Detected {detected_non_part} boundaries vs {expected_toc_count} TOC entries",
                 )
             )
-            gap_windows.append((0, max(0, total_pages - 1)))
 
     # 5. Chapter length outliers & zero/one-page chapters
     chap_lengths: List[Tuple[int, int, ResolvedEntry]] = []
@@ -330,6 +329,7 @@ def targeted_gap_search(
         return []
     cfg = (config or load_reconciliation_config()).get("consistency", {})
     min_conf = float(cfg.get("gap_search_min_confidence", 0.30))
+    max_per_gap = int(cfg.get("max_candidates_per_gap", 5))
     body_fs = max(doc_model.body_font_size, 1.0)
 
     found: List[AlignedEntry] = []
@@ -337,7 +337,10 @@ def targeted_gap_search(
 
     # First check relaxed typography candidates inside the gap window
     for lo, hi in gap_windows:
+        gap_count = 0
         for c in typography_candidates or []:
+            if gap_count >= max_per_gap:
+                break
             p = c.candidate_page_index
             if not (lo < p < hi):
                 continue
@@ -354,6 +357,7 @@ def targeted_gap_search(
                 continue
             if lid:
                 seen_lines.add(lid)
+            gap_count += 1
             found.append(
                 AlignedEntry(
                     toc_entry_index=-1,
@@ -375,9 +379,12 @@ def targeted_gap_search(
             )
 
         # Fallback: direct scan for numbered heading lines in the gap window
-        for p in range(max(0, lo + 1), min(doc_model.total_pages, hi)):
-            if p in existing_pages or p in toc_pages:
-                continue
+        if gap_count < max_per_gap:
+            for p in range(max(0, lo + 1), min(doc_model.total_pages, hi)):
+                if gap_count >= max_per_gap:
+                    break
+                if p in existing_pages or p in toc_pages:
+                    continue
             for ln in get_body_lines(doc_model.pages[p])[:5]:
                 if ln.line_id in seen_lines:
                     continue

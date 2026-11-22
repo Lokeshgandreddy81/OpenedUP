@@ -16,6 +16,7 @@ Key guarantees:
 
 from __future__ import annotations
 
+import bisect
 import math
 from statistics import median
 from typing import Any, Dict, List, Optional, Set, Tuple
@@ -259,33 +260,51 @@ def align_toc_to_pages(
             for i, c in enumerate(chapter_toc)
         ]
 
-    # Precompute pair match scores S[i][j] = (score, sim, heading_strength)
-    pair_sim: List[List[float]] = [[0.0] * m for _ in range(n)]
-    pair_score: List[List[float]] = [[-1e9] * m for _ in range(n)]
+    # Precompute anchor page indices for fast window search
+    anchor_pages = [a.page_index for a in anchors]
+
+    # Precompute pair match scores - only over plausible anchors
+    pair_sim: Dict[Tuple[int, int], float] = {}
+    pair_score: Dict[Tuple[int, int], float] = {}
+    valid_j_per_i: List[List[int]] = [[] for _ in range(n)]
 
     for i, c in enumerate(chapter_toc):
         exp_p = expected_pages[i]
         paginated = has_printed_label[i]
-        for j, a in enumerate(anchors):
+
+        if paginated:
+            # Search within generous window [exp_p - 15, exp_p + 15]
+            # using bisect on anchor_pages
+            j_start = bisect.bisect_left(anchor_pages, exp_p - 15)
+            j_end = bisect.bisect_right(anchor_pages, exp_p + 15)
+            search_indices = range(j_start, j_end)
+        else:
+            search_indices = range(m)
+
+        for j in search_indices:
+            a = anchors[j]
+            dist = abs(a.page_index - exp_p) if paginated else 0
+            if paginated and dist > 15:
+                continue
+
             sim = title_similarity(c.title, a.text)
-            pair_sim[i][j] = sim
+            pair_sim[(i, j)] = sim
+
             if not paginated and sim < unpaginated_min_sim:
                 continue
             if paginated:
-                dist = abs(a.page_index - exp_p)
                 offset_score = math.exp(-dist / 4.0)
                 if sim < 0.35 and dist > 2:
                     continue
             else:
                 offset_score = 0.50
+
             sc = w_title * sim + w_head * a.heading_strength + w_offset * offset_score
             if sc >= min_match_score:
-                pair_score[i][j] = sc
+                pair_score[(i, j)] = sc
+                valid_j_per_i[i].append(j)
 
-    # Monotonic DP with unmatched-entry skip transition.
-    # State for each TOC entry i:
-    #   dp_match[i][j] = best score aligning entry i to anchor j
-    #   dp_skip[i][j]  = best score after entry i is skipped, with last used anchor index <= j (j = -1 means none used)
+    # Monotonic DP with sparse active states
     NEG_INF = -1e12
     # Shift anchor index by +1 so state col 0 represents "no anchor matched yet" (-1), col j+1 represents anchor j.
     cols = m + 1
@@ -293,18 +312,23 @@ def align_toc_to_pages(
     parent: List[List[Optional[Tuple[int, int, bool]]]] = [[None] * cols for _ in range(n + 1)]
     dp[0][0] = 0.0
 
-    for i in range(1, n + 1):
-        # Transition A: skip TOC entry i-1 (unmatched)
-        for col in range(cols):
-            if dp[i - 1][col] > NEG_INF / 2:
-                cand_val = dp[i - 1][col] - unmatched_penalty
-                if cand_val > dp[i][col]:
-                    dp[i][col] = cand_val
-                    parent[i][col] = (i - 1, col, False)
+    active_cols_per_row: List[List[int]] = [[0]]
 
-        # Transition B: match TOC entry i-1 to anchor j (col = j + 1)
-        for j in range(m):
-            sc = pair_score[i - 1][j]
+    for i in range(1, n + 1):
+        prev_active = active_cols_per_row[i - 1]
+
+        # Transition A: skip TOC entry i-1 (unmatched)
+        for col in prev_active:
+            prev_val = dp[i - 1][col]
+            cand_val = prev_val - unmatched_penalty
+            if cand_val > dp[i][col]:
+                dp[i][col] = cand_val
+                parent[i][col] = (i - 1, col, False)
+
+        # Transition B: match TOC entry i-1 to valid anchors j (col = j + 1)
+        valid_j = valid_j_per_i[i - 1]
+        for j in valid_j:
+            sc = pair_score.get((i - 1, j), NEG_INF)
             if sc <= -1e8:
                 continue
             cur_a = anchors[j]
@@ -317,12 +341,13 @@ def align_toc_to_pages(
                 best_prev_col = 0
 
             # Option B2: previous matched anchor k
-            k_limit = j if enforce_monotonic else m
-            for k in range(k_limit):
-                prev_col = k + 1
-                prev_val = dp[i - 1][prev_col]
-                if prev_val <= NEG_INF / 2:
+            for prev_col in prev_active:
+                if prev_col == 0:
                     continue
+                k = prev_col - 1
+                if enforce_monotonic and k >= j:
+                    continue
+                prev_val = dp[i - 1][prev_col]
                 prev_a = anchors[k]
                 if enforce_monotonic and not _is_strictly_after(prev_a, cur_a):
                     continue
@@ -353,6 +378,9 @@ def align_toc_to_pages(
                 dp[i][j + 1] = best_prev_val
                 parent[i][j + 1] = (i - 1, best_prev_col, True)
 
+        # Track active cols for next row
+        active_cols_per_row.append([c for c in range(cols) if dp[i][c] > NEG_INF / 2])
+
     # Backtrack from best ending column at row n
     best_end_col = max(range(cols), key=lambda col: dp[n][col])
     choices: List[Optional[int]] = [None] * n
@@ -378,7 +406,7 @@ def align_toc_to_pages(
         a_idx = choices[i]
         if a_idx is not None:
             a = anchors[a_idx]
-            sim = pair_sim[i][a_idx]
+            sim = pair_sim.get((i, a_idx), 0.0)
             loc_off = (a.page_index - printed_nums[i]) if printed_nums[i] is not None else med_offset
             aligned.append(
                 AlignedEntry(
@@ -392,7 +420,7 @@ def align_toc_to_pages(
                     matched_line_id=a.line_id,
                     title_similarity=round(sim, 4),
                     heading_strength=a.heading_strength,
-                    alignment_score=round(max(0.0, min(1.0, pair_score[i][a_idx])), 4),
+                    alignment_score=round(max(0.0, min(1.0, pair_score.get((i, a_idx), 0.0))), 4),
                     local_offset=loc_off,
                     is_matched=True,
                     is_verified=(sim >= 0.45 and a.line_id is not None),
