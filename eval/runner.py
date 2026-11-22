@@ -95,7 +95,7 @@ PIPELINES: Dict[str, PipelineCallable] = {
 
 
 def find_labels_for_split(split: str, custom_dir: Optional[str] = None) -> List[Tuple[str, GoldDocumentLabel]]:
-    """Loads all GoldDocumentLabel files for a given split (dev or test)."""
+    """Loads all GoldDocumentLabel files for a given split (dev, test, or synth)."""
     search_dirs = []
     if custom_dir:
         search_dirs.append(custom_dir)
@@ -107,7 +107,7 @@ def find_labels_for_split(split: str, custom_dir: Optional[str] = None) -> List[
     label_files: List[str] = []
     for d in search_dirs:
         if os.path.exists(d):
-            found = glob.glob(os.path.join(d, "*.json"))
+            found = [f for f in glob.glob(os.path.join(d, "*.json")) if not os.path.basename(f).startswith("manifest")]
             if found:
                 label_files = found
                 break
@@ -123,6 +123,15 @@ def find_labels_for_split(split: str, custom_dir: Optional[str] = None) -> List[
         with open(fpath, "r", encoding="utf-8") as f:
             data = json.load(f)
         label = GoldDocumentLabel.model_validate(data)
+
+        # STRICT GATE: Synthetic labels must NEVER be accepted in gold/test/
+        if ("gold/test" in fpath or fpath.startswith(os.path.join("gold", "test"))) or (split == "test" and not custom_dir and "fixtures" not in fpath):
+            if label.label_quality == "synthetic" or label.source.startswith("synth:") or label.source == "synthetic":
+                raise ValueError(
+                    f"CRITICAL TEST-SPLIT VIOLATION: Synthetic label found in gold/test: {fpath} ({label.pdf_sha256}). "
+                    "Synthetic documents are strictly prohibited from entering gold/test/."
+                )
+
         loaded.append((fpath, label))
 
     return loaded
@@ -221,7 +230,51 @@ def serialize_summary_to_dict(summary: CorpusEvaluationSummary) -> Dict[str, Any
     }
 
 
-def format_markdown_summary(summary: CorpusEvaluationSummary) -> str:
+def compute_pattern_breakdown(
+    labels: List[Tuple[str, GoldDocumentLabel]],
+    doc_evals: List[SingleDocEvaluation],
+) -> Dict[str, Dict[str, Any]]:
+    """Groups evaluations by layout pattern and computes document-exact and boundary F1 per pattern."""
+    pattern_groups: Dict[str, List[Tuple[GoldDocumentLabel, SingleDocEvaluation]]] = {}
+    for (_, label), evaluation in zip(labels, doc_evals):
+        if label.source.startswith("synth:"):
+            pat = label.source.split("synth:", 1)[1]
+        else:
+            pat = label.doc_type
+        pattern_groups.setdefault(pat, []).append((label, evaluation))
+
+    breakdown: Dict[str, Dict[str, Any]] = {}
+    for pat, pairs in sorted(pattern_groups.items()):
+        n = len(pairs)
+        exact_count = sum(1 for _, ev in pairs if ev.document_exact)
+        auto_accept_count = sum(1 for _, ev in pairs if ev.status == "auto_accepted")
+        silent_wrong_count = sum(1 for _, ev in pairs if ev.silent_wrong)
+
+        # Micro F1 at t=0 with title
+        tp = sum(ev.metrics.t0_with_title.tp for _, ev in pairs)
+        fp = sum(ev.metrics.t0_with_title.fp for _, ev in pairs)
+        fn = sum(ev.metrics.t0_with_title.fn for _, ev in pairs)
+        if tp + fp + fn == 0:
+            f1 = 1.0
+        else:
+            denom = 2 * tp + fp + fn
+            f1 = (2.0 * tp) / denom if denom > 0 else 0.0
+
+        breakdown[pat] = {
+            "pattern": pat,
+            "n_docs": n,
+            "boundary_f1_t0_title": round(f1, 4),
+            "document_exact_rate": round(exact_count / n, 4) if n > 0 else 0.0,
+            "auto_accept_rate": round(auto_accept_count / n, 4) if n > 0 else 0.0,
+            "silent_wrong_rate": round(silent_wrong_count / auto_accept_count, 4) if auto_accept_count > 0 else 0.0,
+        }
+    return breakdown
+
+
+def format_markdown_summary(
+    summary: CorpusEvaluationSummary,
+    pattern_breakdown: Optional[Dict[str, Dict[str, Any]]] = None,
+) -> str:
     """Renders comprehensive Markdown report conforming to the Playbook reporting specification."""
     lines: List[str] = []
     lines.append(f"# Chapter Extraction Evaluation Report: `{summary.pipeline_name}` on `{summary.split}` split\n")
@@ -297,6 +350,18 @@ def format_markdown_summary(summary: CorpusEvaluationSummary) -> str:
     for k, s in sorted(summary.by_language.items()):
         lines.append(f"| `lang={k}` | {s.n_docs} | {s.f1_t0_title.value:.4f} | {s.document_exact_rate.value * 100:.1f}% | {s.silent_wrong_rate.value * 100:.1f}% |")
 
+    # Synthetic pattern performance table
+    if pattern_breakdown:
+        lines.append("\n## 2b. Synthetic Pattern Performance Breakdown\n")
+        lines.append("| Pattern | Documents ($n$) | Boundary F1 ($t=0$, title) | Document-Exact Rate | Auto-Accept Rate | Silent-Wrong Rate |")
+        lines.append("|:---|:---:|:---:|:---:|:---:|:---:|")
+        for pat, pdata in sorted(pattern_breakdown.items()):
+            lines.append(
+                f"| `{pat}` | {pdata['n_docs']} | {pdata['boundary_f1_t0_title']:.4f} | "
+                f"{pdata['document_exact_rate'] * 100:.1f}% | {pdata['auto_accept_rate'] * 100:.1f}% | "
+                f"{pdata['silent_wrong_rate'] * 100:.1f}% |"
+            )
+
     # Reliability / Calibration Table
     lines.append("\n## 3. Reliability & Calibration Table\n")
     lines.append("| Confidence Decile | Documents ($n$) | Mean Confidence | Observed Exact Rate | Mean Boundary F1 | Error Count |")
@@ -323,6 +388,7 @@ def run_eval(
     final_run_flag: bool = False,
     custom_labels_dir: Optional[str] = None,
     min_quality: str = "reviewed",
+    include_synthetic: bool = False,
 ) -> CorpusEvaluationSummary:
     """Top-level entry point executing pipeline evaluation over a split."""
     # Split gate: test split requires explicit confirmation
@@ -348,6 +414,15 @@ def run_eval(
     labels = find_labels_for_split(split, custom_dir=custom_labels_dir)
     print(f"Loaded {len(labels)} label file(s) for split '{split}'")
 
+    # Synthetic document gate: excluded from headline metrics by default
+    if split == "synth":
+        if not include_synthetic:
+            print("Notice: Synthetic documents are excluded from headline metrics by default.")
+            print("Pass --include-synthetic to evaluate the 'synth' split.")
+            labels = []
+        else:
+            print(f"Including {len(labels)} synthetic document(s) in evaluation.")
+
     # Quality filter: agent_draft_unreviewed excluded by default from headline metrics
     if min_quality == "reviewed":
         filtered = [(fpath, label) for fpath, label in labels if label.label_quality != "agent_draft_unreviewed"]
@@ -372,8 +447,16 @@ def run_eval(
     # Aggregate
     summary = evaluate_corpus(pipeline_name, split, doc_evals)
 
+    # Compute per-pattern breakdown for synthetic stress analysis
+    pattern_breakdown = None
+    if split == "synth" or any(l.label_quality == "synthetic" for _, l in labels):
+        pattern_breakdown = compute_pattern_breakdown(labels, doc_evals)
+
     # Save JSON report
     data_dict = serialize_summary_to_dict(summary)
+    if pattern_breakdown:
+        data_dict["by_pattern"] = pattern_breakdown
+
     os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
     with open(output_path, "w", encoding="utf-8") as f:
         json.dump(data_dict, f, indent=2, sort_keys=True)
@@ -381,7 +464,7 @@ def run_eval(
 
     # Save Markdown report
     md_path = output_path.replace(".json", ".md") if output_path.endswith(".json") else output_path + ".md"
-    md_content = format_markdown_summary(summary)
+    md_content = format_markdown_summary(summary, pattern_breakdown=pattern_breakdown)
     with open(md_path, "w", encoding="utf-8") as f:
         f.write(md_content)
     print(f"Saved evaluation Markdown: {md_path}")
@@ -397,20 +480,31 @@ def count_corpus(split: str, custom_dir: Optional[str] = None) -> Dict[str, Any]
         q = label.label_quality or "unknown"
         breakdown[q] = breakdown.get(q, 0) + 1
 
-    reviewed_count = breakdown.get("gold", 0) + breakdown.get("silver", 0)
+    gold_count = breakdown.get("gold", 0)
+    silver_count = breakdown.get("silver", 0)
+    synthetic_count = breakdown.get("synthetic", 0)
+    unreviewed_count = breakdown.get("agent_draft_unreviewed", 0)
+    reviewed_count = gold_count + silver_count
     total_count = len(labels)
-    gate_met = reviewed_count >= 50
+
+    # Phase 3 gate rule: at least 50 reviewed dev documents (gold plus silver), of which at least 25 are gold
+    gate_met = (reviewed_count >= 50) and (gold_count >= 25)
 
     print("=" * 80)
     print(f"Corpus Count Summary: '{split}' split ({total_count} total documents)")
     print("=" * 80)
+    print(f"  - {'gold':26s}: {gold_count:4d}")
+    print(f"  - {'silver':26s}: {silver_count:4d}")
+    print(f"  - {'synthetic':26s}: {synthetic_count:4d}")
+    print(f"  - {'agent_draft_unreviewed':26s}: {unreviewed_count:4d}")
     for q, count in sorted(breakdown.items()):
-        print(f"  - {q:26s}: {count:4d}")
+        if q not in ("gold", "silver", "synthetic", "agent_draft_unreviewed"):
+            print(f"  - {q:26s}: {count:4d}")
     print("-" * 80)
-    print(f"Total Reviewed Real Documents (gold + silver): {reviewed_count}")
-    print(f"Phase 3 Gate Requirement: >= 50 reviewed real documents")
-    status_str = "MET" if gate_met else f"NOT MET ({reviewed_count}/50)"
-    print(f"Gate Status: {status_str}")
+    print(f"Total Reviewed Real Documents (gold + silver): {reviewed_count} (target: >= 50)")
+    print(f"Human Gold Documents: {gold_count} (target: >= 25)")
+    status_str = "MET" if gate_met else f"NOT MET ({reviewed_count}/50 reviewed, {gold_count}/25 gold)"
+    print(f"Phase 3 Gate Status: {status_str}")
     print("=" * 80)
 
     return {
@@ -418,5 +512,9 @@ def count_corpus(split: str, custom_dir: Optional[str] = None) -> Dict[str, Any]
         "total_documents": total_count,
         "breakdown": breakdown,
         "reviewed_documents": reviewed_count,
+        "gold_documents": gold_count,
+        "silver_documents": silver_count,
+        "synthetic_documents": synthetic_count,
+        "agent_draft_documents": unreviewed_count,
         "gate_met": gate_met,
     }

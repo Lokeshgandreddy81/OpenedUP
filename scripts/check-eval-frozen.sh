@@ -10,9 +10,23 @@ UNFREEZE_TOKEN="UNFREEZE-EVAL"
 
 echo "=== Chapter Extraction Eval Freeze Guard ==="
 
-# If eval/FROZEN.sha256 does not exist, the evaluation suite is not yet frozen.
-# Modifications during initial development (prior to freeze) are permitted.
-if [ ! -f "eval/FROZEN.sha256" ]; then
+# Check whether evaluation suite was frozen in git HEAD or working tree
+FROZEN_IN_HEAD=0
+if git rev-parse --verify HEAD:eval/FROZEN.sha256 >/dev/null 2>&1; then
+    FROZEN_IN_HEAD=1
+fi
+
+# If eval/FROZEN.sha256 was committed to HEAD but removed from working tree, refuse loudly.
+if [ "$FROZEN_IN_HEAD" -eq 1 ] && [ ! -f "eval/FROZEN.sha256" ]; then
+    echo "================================================================================"
+    echo "ERROR: eval/FROZEN.sha256 was committed in git HEAD but is missing from working tree!"
+    echo "The freeze guard cannot be bypassed by deleting eval/FROZEN.sha256."
+    echo "================================================================================"
+    exit 1
+fi
+
+# If neither git HEAD nor working tree has eval/FROZEN.sha256, suite is not yet frozen.
+if [ "$FROZEN_IN_HEAD" -eq 0 ] && [ ! -f "eval/FROZEN.sha256" ]; then
     echo "Notice: eval/FROZEN.sha256 does not exist; evaluation suite is not yet frozen."
     echo "Modifications to eval/ and gold/test/ permitted during initial development."
     exit 0

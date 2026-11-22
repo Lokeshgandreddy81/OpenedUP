@@ -1,0 +1,171 @@
+{
+  "annotator": "tools.synth.generator",
+  "date": "2026-11-22",
+  "doc_type": "manual",
+  "label_quality": "synthetic",
+  "language": "en",
+  "license": "CC0-1.0",
+  "page_count": 12,
+  "pdf_sha256": "eebe8cc2a9351378131f38b588deac8f960f5a2a41377f4e6f5a1f9cd3abc694",
+  "scanned": false,
+  "script": "Latin",
+  "segments": [
+    {
+      "confidence": 1.0,
+      "content": "",
+      "display_number": null,
+      "end_boundary": {
+        "line_id": null,
+        "page_index": 2,
+        "y": 0.0
+      },
+      "end_page": 3,
+      "evidence": [],
+      "id": "seg_front_matter",
+      "key_topics": [],
+      "parent_part_id": null,
+      "segment_type": "front_matter",
+      "sort_order": 1.0,
+      "start_boundary": {
+        "line_id": null,
+        "page_index": 0,
+        "y": 0.0
+      },
+      "start_page": 1,
+      "summary": null,
+      "title": "Front Matter",
+      "word_count": 400
+    },
+    {
+      "confidence": 1.0,
+      "content": "",
+      "display_number": null,
+      "end_boundary": {
+        "line_id": null,
+        "page_index": 4,
+        "y": 0.0
+      },
+      "end_page": 5,
+      "evidence": [],
+      "id": "seg_ch_1",
+      "key_topics": [],
+      "parent_part_id": null,
+      "segment_type": "chapter",
+      "sort_order": 2.0,
+      "start_boundary": {
+        "line_id": null,
+        "page_index": 2,
+        "y": 0.0
+      },
+      "start_page": 3,
+      "summary": null,
+      "title": "Chapter 1: Algorithmic Foundations",
+      "word_count": 1650
+    },
+    {
+      "confidence": 1.0,
+      "content": "",
+      "display_number": null,
+      "end_boundary": {
+        "line_id": null,
+        "page_index": 6,
+        "y": 0.0
+      },
+      "end_page": 7,
+      "evidence": [],
+      "id": "seg_ch_2",
+      "key_topics": [],
+      "parent_part_id": null,
+      "segment_type": "chapter",
+      "sort_order": 3.0,
+      "start_boundary": {
+        "line_id": null,
+        "page_index": 4,
+        "y": 0.0
+      },
+      "start_page": 5,
+      "summary": null,
+      "title": "Chapter 2: Distributed State Machines",
+      "word_count": 1650
+    },
+    {
+      "confidence": 1.0,
+      "content": "",
+      "display_number": null,
+      "end_boundary": {
+        "line_id": null,
+        "page_index": 8,
+        "y": 0.0
+      },
+      "end_page": 9,
+      "evidence": [],
+      "id": "seg_ch_3",
+      "key_topics": [],
+      "parent_part_id": null,
+      "segment_type": "chapter",
+      "sort_order": 4.0,
+      "start_boundary": {
+        "line_id": null,
+        "page_index": 6,
+        "y": 0.0
+      },
+      "start_page": 7,
+      "summary": null,
+      "title": "Chapter 3: Concurrency Controls",
+      "word_count": 1650
+    },
+    {
+      "confidence": 1.0,
+      "content": "",
+      "display_number": null,
+      "end_boundary": {
+        "line_id": null,
+        "page_index": 10,
+        "y": 0.0
+      },
+      "end_page": 11,
+      "evidence": [],
+      "id": "seg_ch_4",
+      "key_topics": [],
+      "parent_part_id": null,
+      "segment_type": "chapter",
+      "sort_order": 5.0,
+      "start_boundary": {
+        "line_id": null,
+        "page_index": 8,
+        "y": 0.0
+      },
+      "start_page": 9,
+      "summary": null,
+      "title": "Chapter 4: Memory Topologies",
+      "word_count": 1650
+    },
+    {
+      "confidence": 1.0,
+      "content": "",
+      "display_number": null,
+      "end_boundary": {
+        "line_id": null,
+        "page_index": 11,
+        "y": 1.0
+      },
+      "end_page": 12,
+      "evidence": [],
+      "id": "seg_ch_5",
+      "key_topics": [],
+      "parent_part_id": null,
+      "segment_type": "chapter",
+      "sort_order": 6.0,
+      "start_boundary": {
+        "line_id": null,
+        "page_index": 10,
+        "y": 0.0
+      },
+      "start_page": 11,
+      "summary": null,
+      "title": "Chapter 5: Cache Invalidation Protocols",
+      "word_count": 1100
+    }
+  ],
+  "source": "synth:list_of_figures"
+}

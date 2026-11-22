@@ -27,9 +27,9 @@ def main():
     run_parser = subparsers.add_parser("run", help="Run pipeline evaluation on a corpus split")
     run_parser.add_argument(
         "--split",
-        choices=["dev", "test"],
+        choices=["dev", "test", "synth"],
         required=True,
-        help="Corpus split to evaluate (dev or test)",
+        help="Corpus split to evaluate (dev, test, or synth)",
     )
     run_parser.add_argument(
         "--pipeline",
@@ -54,6 +54,12 @@ def main():
         help="Minimum label quality to include in headline metrics (default: reviewed)",
     )
     run_parser.add_argument(
+        "--include-synthetic",
+        action="store_true",
+        default=False,
+        help="Include synthetic documents in evaluation (required for synth split)",
+    )
+    run_parser.add_argument(
         "--i-know-this-is-the-final-run",
         action="store_true",
         default=False,
@@ -64,9 +70,9 @@ def main():
     count_parser = subparsers.add_parser("count", help="Count documents and check label quality breakdown")
     count_parser.add_argument(
         "--split",
-        choices=["dev", "test"],
+        choices=["dev", "test", "synth"],
         required=True,
-        help="Corpus split to inspect (dev or test)",
+        help="Corpus split to inspect (dev, test, or synth)",
     )
     count_parser.add_argument(
         "--dir",
@@ -100,6 +106,7 @@ def main():
             final_run_flag=args.i_know_this_is_the_final_run,
             custom_labels_dir=args.labels_dir,
             min_quality=args.min_quality,
+            include_synthetic=args.include_synthetic,
         )
     elif args.command == "count":
         count_corpus(

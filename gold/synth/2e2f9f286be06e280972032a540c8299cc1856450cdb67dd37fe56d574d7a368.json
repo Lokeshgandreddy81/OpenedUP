@@ -1,0 +1,41 @@
+{
+  "annotator": "tools.synth.generator",
+  "date": "2026-11-22",
+  "doc_type": "paper",
+  "label_quality": "synthetic",
+  "language": "en",
+  "license": "CC0-1.0",
+  "page_count": 8,
+  "pdf_sha256": "2e2f9f286be06e280972032a540c8299cc1856450cdb67dd37fe56d574d7a368",
+  "scanned": false,
+  "script": "Latin",
+  "segments": [
+    {
+      "confidence": 1.0,
+      "content": "",
+      "display_number": null,
+      "end_boundary": {
+        "line_id": null,
+        "page_index": 7,
+        "y": 1.0
+      },
+      "end_page": 8,
+      "evidence": [],
+      "id": "seg_full",
+      "key_topics": [],
+      "parent_part_id": null,
+      "segment_type": "other",
+      "sort_order": 1.0,
+      "start_boundary": {
+        "line_id": null,
+        "page_index": 0,
+        "y": 0.0
+      },
+      "start_page": 1,
+      "summary": null,
+      "title": "Full Document",
+      "word_count": 3600
+    }
+  ],
+  "source": "synth:no_structure"
+}
