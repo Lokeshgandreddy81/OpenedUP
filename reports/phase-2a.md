@@ -233,7 +233,7 @@ Status: ALL TESTS PASSED (100%)
 ```
 
 ### 4.9 Legacy Adapter Parser Provenance & Production Default Match
-The legacy adapter executes `parse_with_pymupdf` with fallback to `parse_with_pypdf`. In Phase 0 (`reports/phase-0.md` lines 35–50 and `reports/commands.md` lines 141–164), the production backend (`backend/src/domains/chat/application/pdf.service.ts`) uses `parse_with_pymupdf` as the primary engine for born-digital PDFs. For all three dev smoke test documents (`lokesh_resume.pdf`, `02_The_Task_Decomposition_Bible.pdf`, `01_The_RAG_Masterclass.pdf`), `parse_with_pymupdf` was successfully executed and recorded in `timings.stages={'pymupdf': elapsed_ms}` and `flags=['legacy_parser:pymupdf']`. **This path strictly equals the production default execution path.**
+The legacy adapter executes `parse_with_pymupdf` with fallback to `parse_with_pypdf`. In Phase 0 (`reports/phase-0.md` lines 35–50 and `reports/commands.md` lines 141–164), the production backend (`backend/src/domains/documents/application/pdf.service.ts`) uses `parse_with_pymupdf` as the primary engine for born-digital PDFs. For all three dev smoke test documents (`lokesh_resume.pdf`, `02_The_Task_Decomposition_Bible.pdf`, `01_The_RAG_Masterclass.pdf`), `parse_with_pymupdf` was successfully executed and recorded in `timings.stages={'pymupdf': elapsed_ms}` and `flags=['legacy_parser:pymupdf']`. **This path strictly equals the production default execution path.**
 
 ---
 

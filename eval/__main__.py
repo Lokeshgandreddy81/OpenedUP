@@ -13,7 +13,7 @@ import argparse
 import sys
 
 from eval.freeze import execute_check_frozen, execute_freeze
-from eval.runner import PIPELINES, run_eval
+from eval.runner import PIPELINES, count_corpus, run_eval
 
 
 def main():
@@ -48,13 +48,33 @@ def main():
         help="Optional custom directory path to find label JSON files",
     )
     run_parser.add_argument(
+        "--min-quality",
+        choices=["reviewed", "all"],
+        default="reviewed",
+        help="Minimum label quality to include in headline metrics (default: reviewed)",
+    )
+    run_parser.add_argument(
         "--i-know-this-is-the-final-run",
         action="store_true",
         default=False,
         help="Mandatory safety confirmation flag required to run on the locked test split",
     )
 
-    # 2. freeze command
+    # 2. count command
+    count_parser = subparsers.add_parser("count", help="Count documents and check label quality breakdown")
+    count_parser.add_argument(
+        "--split",
+        choices=["dev", "test"],
+        required=True,
+        help="Corpus split to inspect (dev or test)",
+    )
+    count_parser.add_argument(
+        "--dir",
+        default=None,
+        help="Optional custom directory path to find label JSON files",
+    )
+
+    # 3. freeze command
     freeze_parser = subparsers.add_parser("freeze", help="Freeze eval/ and gold/test/ checksums")
     freeze_parser.add_argument(
         "--out",
@@ -79,6 +99,12 @@ def main():
             output_path=args.out,
             final_run_flag=args.i_know_this_is_the_final_run,
             custom_labels_dir=args.labels_dir,
+            min_quality=args.min_quality,
+        )
+    elif args.command == "count":
+        count_corpus(
+            split=args.split,
+            custom_dir=args.dir,
         )
     elif args.command == "freeze":
         code = execute_freeze(args.out)

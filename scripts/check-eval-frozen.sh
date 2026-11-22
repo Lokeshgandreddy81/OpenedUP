@@ -10,6 +10,14 @@ UNFREEZE_TOKEN="UNFREEZE-EVAL"
 
 echo "=== Chapter Extraction Eval Freeze Guard ==="
 
+# If eval/FROZEN.sha256 does not exist, the evaluation suite is not yet frozen.
+# Modifications during initial development (prior to freeze) are permitted.
+if [ ! -f "eval/FROZEN.sha256" ]; then
+    echo "Notice: eval/FROZEN.sha256 does not exist; evaluation suite is not yet frozen."
+    echo "Modifications to eval/ and gold/test/ permitted during initial development."
+    exit 0
+fi
+
 # Check commit message parameter (e.g. from git commit-msg hook) or env var or recent commit
 COMMIT_MSG=""
 if [ -n "${1:-}" ] && [ -f "$1" ]; then

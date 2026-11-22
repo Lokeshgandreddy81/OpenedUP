@@ -12,7 +12,7 @@ import unittest
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "python", "src")))
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
-from chapter_schemas import Boundary, ExtractionResult
+from chapter_schemas import Boundary, ExtractionResult, Segment
 from eval.adapters.legacy import map_legacy_to_extraction_result, run_legacy_pipeline
 from eval.runner import legacy_pipeline_wrapper
 from eval.schema import GoldDocumentLabel
@@ -137,7 +137,22 @@ class TestLegacyAdapter(unittest.TestCase):
             label_quality="gold",
             annotator="tester",
             date="2026-11-22",
-            segments=[],
+            segments=[
+                Segment(
+                    id="seg_01",
+                    title="Chapter 1",
+                    segment_type="chapter",
+                    display_number="1",
+                    sort_order=1.0,
+                    parent_part_id=None,
+                    start_boundary=Boundary(page_index=0, y=0.0),
+                    end_boundary=Boundary(page_index=9, y=1.0),
+                    start_page=1,
+                    end_page=10,
+                    word_count=500,
+                    confidence=1.0,
+                )
+            ],
         )
         with self.assertRaises(FileNotFoundError) as cm:
             legacy_pipeline_wrapper(fake_gold)

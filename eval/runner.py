@@ -31,19 +31,61 @@ from eval.schema import GoldDocumentLabel
 PipelineCallable = Callable[[GoldDocumentLabel], ExtractionResult]
 
 
+def resolve_pdf_path(
+    sha256: str,
+    source_hint: Optional[str] = None,
+    corpus_dir: Optional[str] = None,
+) -> str:
+    """Resolves the absolute path to a PDF from its SHA-256 or source hint.
+
+    1. Checks corpus index (<CHAPTER_CORPUS_DIR>/index.json) for relative_path.
+    2. Checks direct standard path (<CHAPTER_CORPUS_DIR>/pdfs/{sha256}.pdf).
+    3. Falls back to source_hint if source_hint exists on disk.
+    4. Fails loudly with FileNotFoundError if the PDF cannot be located.
+    """
+    corpus_root = os.path.abspath(corpus_dir or os.environ.get("CHAPTER_CORPUS_DIR", "./corpus"))
+    index_path = os.path.join(corpus_root, "index.json")
+
+    # 1. Corpus index lookup
+    if os.path.exists(index_path):
+        try:
+            with open(index_path, "r", encoding="utf-8") as f:
+                index = json.load(f)
+            if isinstance(index, dict) and sha256 in index:
+                rel = index[sha256].get("relative_path")
+                if rel:
+                    cand = os.path.abspath(os.path.join(corpus_root, rel))
+                    if os.path.exists(cand):
+                        return cand
+        except Exception:
+            pass
+
+    # 2. Direct standard corpus location
+    cand_direct = os.path.join(corpus_root, "pdfs", f"{sha256}.pdf")
+    if os.path.exists(cand_direct):
+        return os.path.abspath(cand_direct)
+
+    # 3. Fallback to source_hint if provided and exists
+    if source_hint and os.path.exists(source_hint):
+        return os.path.abspath(source_hint)
+
+    # 4. Loud failure
+    raise FileNotFoundError(
+        f"PDF file not found: SHA-256 '{sha256}' not found in corpus at '{corpus_root}' "
+        f"and source hint '{source_hint}' is missing or invalid. "
+        "Real PDF binary is required; no fallback to gold or synthetic data permitted."
+    )
+
+
 def legacy_pipeline_wrapper(gold: GoldDocumentLabel) -> ExtractionResult:
-    """Invokes legacy pipeline on the PDF pointed to by gold.source.
+    """Invokes legacy pipeline on the PDF resolved from gold.pdf_sha256 / gold.source.
 
     Must run the actual Phase 0 legacy extractor on an existing PDF.
     Fails loudly if the PDF does not exist or the extractor fails.
     Never falls back to gold or synthetic data.
     """
-    if not os.path.exists(gold.source):
-        raise FileNotFoundError(
-            f"PDF file not found for legacy extractor at '{gold.source}'. "
-            "The legacy pipeline requires an actual PDF file and never falls back to gold data."
-        )
-    return run_legacy_pipeline(gold.source)
+    pdf_path = resolve_pdf_path(gold.pdf_sha256, source_hint=gold.source)
+    return run_legacy_pipeline(pdf_path)
 
 
 PIPELINES: Dict[str, PipelineCallable] = {
@@ -280,6 +322,7 @@ def run_eval(
     output_path: str,
     final_run_flag: bool = False,
     custom_labels_dir: Optional[str] = None,
+    min_quality: str = "reviewed",
 ) -> CorpusEvaluationSummary:
     """Top-level entry point executing pipeline evaluation over a split."""
     # Split gate: test split requires explicit confirmation
@@ -304,6 +347,17 @@ def run_eval(
     # Load labels
     labels = find_labels_for_split(split, custom_dir=custom_labels_dir)
     print(f"Loaded {len(labels)} label file(s) for split '{split}'")
+
+    # Quality filter: agent_draft_unreviewed excluded by default from headline metrics
+    if min_quality == "reviewed":
+        filtered = [(fpath, label) for fpath, label in labels if label.label_quality != "agent_draft_unreviewed"]
+        excluded = len(labels) - len(filtered)
+        if excluded > 0:
+            print(
+                f"Label-quality filter: excluded {excluded} unreviewed document(s) "
+                "(label_quality='agent_draft_unreviewed') from headline metrics."
+            )
+        labels = filtered
 
     doc_evals: List[SingleDocEvaluation] = []
     for fpath, label in labels:
@@ -333,3 +387,36 @@ def run_eval(
     print(f"Saved evaluation Markdown: {md_path}")
 
     return summary
+
+
+def count_corpus(split: str, custom_dir: Optional[str] = None) -> Dict[str, Any]:
+    """Counts documents in split grouped by label_quality and checks Phase 3 gate."""
+    labels = find_labels_for_split(split, custom_dir=custom_dir)
+    breakdown: Dict[str, int] = {}
+    for _, label in labels:
+        q = label.label_quality or "unknown"
+        breakdown[q] = breakdown.get(q, 0) + 1
+
+    reviewed_count = breakdown.get("gold", 0) + breakdown.get("silver", 0)
+    total_count = len(labels)
+    gate_met = reviewed_count >= 50
+
+    print("=" * 80)
+    print(f"Corpus Count Summary: '{split}' split ({total_count} total documents)")
+    print("=" * 80)
+    for q, count in sorted(breakdown.items()):
+        print(f"  - {q:26s}: {count:4d}")
+    print("-" * 80)
+    print(f"Total Reviewed Real Documents (gold + silver): {reviewed_count}")
+    print(f"Phase 3 Gate Requirement: >= 50 reviewed real documents")
+    status_str = "MET" if gate_met else f"NOT MET ({reviewed_count}/50)"
+    print(f"Gate Status: {status_str}")
+    print("=" * 80)
+
+    return {
+        "split": split,
+        "total_documents": total_count,
+        "breakdown": breakdown,
+        "reviewed_documents": reviewed_count,
+        "gate_met": gate_met,
+    }

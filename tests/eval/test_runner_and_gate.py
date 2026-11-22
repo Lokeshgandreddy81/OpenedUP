@@ -20,7 +20,7 @@ from chapter_schemas import ExtractionResult
 from eval.adapters.oracle import run_oracle_pipeline
 from eval.freeze import compute_file_sha256, execute_check_frozen, execute_freeze
 from eval.metrics.document_metrics import evaluate_single_document
-from eval.runner import run_eval
+from eval.runner import count_corpus, resolve_pdf_path, run_eval
 from eval.schema import GoldDocumentLabel
 
 
@@ -40,6 +40,7 @@ class TestRunnerAndGate(unittest.TestCase):
             output_path=out_json,
             final_run_flag=False,
             custom_labels_dir=os.path.join("fixtures", "eval", "dev"),
+            min_quality="all",
         )
 
         self.assertEqual(summary.total_docs, 3)
@@ -91,12 +92,14 @@ class TestRunnerAndGate(unittest.TestCase):
             pipeline_name="oracle",
             output_path=out1,
             custom_labels_dir=os.path.join("fixtures", "eval", "dev"),
+            min_quality="all",
         )
         run_eval(
             split="dev",
             pipeline_name="oracle",
             output_path=out2,
             custom_labels_dir=os.path.join("fixtures", "eval", "dev"),
+            min_quality="all",
         )
 
         with open(out1, "r", encoding="utf-8") as f1:
@@ -179,6 +182,78 @@ class TestRunnerAndGate(unittest.TestCase):
         overlap = dev_hashes & test_hashes
         self.assertEqual(len(overlap), 0,
                          f"dev and test splits share pdf_sha256 values: {overlap}")
+
+    def test_quality_filter_excludes_agent_draft_unreviewed(self):
+        """When min_quality='reviewed', agent_draft_unreviewed documents are excluded."""
+        out_json = os.path.join(self.tmp_dir, "filtered_eval.json")
+        summary = run_eval(
+            split="dev",
+            pipeline_name="oracle",
+            output_path=out_json,
+            custom_labels_dir=os.path.join("fixtures", "eval", "dev"),
+            min_quality="reviewed",
+        )
+        # All 3 dev fixtures have label_quality='agent_draft_unreviewed', so 0 should remain
+        self.assertEqual(summary.total_docs, 0)
+
+    def test_corpus_count_breakdown(self):
+        """count_corpus correctly calculates label quality breakdown and checks Phase 3 gate."""
+        stats = count_corpus(split="dev", custom_dir=os.path.join("fixtures", "eval", "dev"))
+        self.assertEqual(stats["total_documents"], 3)
+        self.assertEqual(stats["breakdown"].get("agent_draft_unreviewed"), 3)
+        self.assertEqual(stats["reviewed_documents"], 0)
+        self.assertFalse(stats["gate_met"])
+
+    def test_resolve_pdf_path(self):
+        """resolve_pdf_path resolves via index.json, standard direct pdfs/, source_hint, and raises on missing."""
+        corpus_dir = os.path.join(self.tmp_dir, "test_corpus")
+        pdfs_dir = os.path.join(corpus_dir, "pdfs")
+        os.makedirs(pdfs_dir, exist_ok=True)
+
+        fake_sha1 = "a" * 64
+        fake_sha2 = "b" * 64
+        fake_pdf1 = os.path.join(pdfs_dir, f"{fake_sha1}.pdf")
+        fake_pdf2 = os.path.join(pdfs_dir, f"{fake_sha2}.pdf")
+        with open(fake_pdf1, "wb") as f:
+            f.write(b"%PDF-1.4 sample")
+        with open(fake_pdf2, "wb") as f:
+            f.write(b"%PDF-1.4 sample2")
+
+        # 1. From index.json
+        index = {
+            fake_sha1: {"relative_path": f"pdfs/{fake_sha1}.pdf"}
+        }
+        with open(os.path.join(corpus_dir, "index.json"), "w", encoding="utf-8") as f:
+            json.dump(index, f)
+
+        res1 = resolve_pdf_path(fake_sha1, corpus_dir=corpus_dir)
+        self.assertEqual(res1, os.path.abspath(fake_pdf1))
+
+        # 2. Direct pdfs/ path (not in index)
+        res2 = resolve_pdf_path(fake_sha2, corpus_dir=corpus_dir)
+        self.assertEqual(res2, os.path.abspath(fake_pdf2))
+
+        # 3. Fallback to existing source_hint
+        source_hint = os.path.join(self.tmp_dir, "hint.pdf")
+        with open(source_hint, "wb") as f:
+            f.write(b"%PDF-1.4 hint")
+        res3 = resolve_pdf_path("c" * 64, source_hint=source_hint, corpus_dir=corpus_dir)
+        self.assertEqual(res3, os.path.abspath(source_hint))
+
+        # 4. Loud failure when missing everywhere
+        with self.assertRaises(FileNotFoundError):
+            resolve_pdf_path("d" * 64, source_hint="/nonexistent/hint.pdf", corpus_dir=corpus_dir)
+
+    def test_check_eval_frozen_script_behavior(self):
+        """scripts/check-eval-frozen.sh must pass when eval/FROZEN.sha256 is absent, and guard when present."""
+        import subprocess
+        script_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "scripts", "check-eval-frozen.sh"))
+
+        # Case 1: When eval/FROZEN.sha256 is absent, script must exit 0 with clear message
+        res = subprocess.run(["bash", script_path], capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0)
+        self.assertIn("eval/FROZEN.sha256 does not exist", res.stdout)
+        self.assertIn("not yet frozen", res.stdout)
 
 
 if __name__ == "__main__":

@@ -5,123 +5,3313 @@
   "doc_type": "book",
   "scanned": false,
   "language": "en",
-  "script": "Latin",
+  "script": "latin",
   "page_count": 100,
-  "label_quality": "agent_draft_unreviewed",
-  "annotator": "human_phase2a",
-  "date": "2026-11-22",
   "segments": [
     {
-      "id": "seg_cover",
+      "id": "seg_001",
       "title": "Cover & Overview",
       "segment_type": "front_matter",
       "display_number": null,
       "sort_order": 1.0,
       "parent_part_id": null,
-      "start_boundary": { "page_index": 0, "y": 0.0 },
-      "end_boundary": { "page_index": 1, "y": 0.0 },
+      "start_boundary": {
+        "page_index": 0,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 1,
+        "y": 0.0,
+        "line_id": null
+      },
       "start_page": 1,
       "end_page": 1,
-      "word_count": 48,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
       "confidence": 1.0
     },
     {
-      "id": "seg_how_to_use",
+      "id": "seg_002",
       "title": "How to Use This Book",
       "segment_type": "front_matter",
       "display_number": null,
       "sort_order": 2.0,
       "parent_part_id": null,
-      "start_boundary": { "page_index": 1, "y": 0.0 },
-      "end_boundary": { "page_index": 2, "y": 0.0 },
+      "start_boundary": {
+        "page_index": 1,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 2,
+        "y": 0.0163,
+        "line_id": null
+      },
       "start_page": 2,
-      "end_page": 2,
-      "word_count": 282,
+      "end_page": 3,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
       "confidence": 1.0
     },
     {
-      "id": "seg_part1",
-      "title": "Part I: Foundations",
+      "id": "seg_003",
+      "title": "Part I: FOUNDATIONS",
       "segment_type": "part",
-      "display_number": "I",
+      "display_number": null,
       "sort_order": 3.0,
       "parent_part_id": null,
-      "start_boundary": { "page_index": 2, "y": 0.0 },
-      "end_boundary": { "page_index": 5, "y": 0.0 },
+      "start_boundary": {
+        "page_index": 2,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 2,
+        "y": 0.0694,
+        "line_id": null
+      },
       "start_page": 3,
-      "end_page": 5,
-      "word_count": 1850,
+      "end_page": 3,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
       "confidence": 1.0
     },
     {
-      "id": "seg_part2",
-      "title": "Part II: Retrieval Quality",
-      "segment_type": "part",
-      "display_number": "II",
+      "id": "seg_004",
+      "title": "Chapter 1: What RAG Actually Is",
+      "segment_type": "chapter",
+      "display_number": null,
       "sort_order": 4.0,
       "parent_part_id": null,
-      "start_boundary": { "page_index": 5, "y": 0.0 },
-      "end_boundary": { "page_index": 11, "y": 0.0 },
-      "start_page": 6,
-      "end_page": 11,
-      "word_count": 3400,
+      "start_boundary": {
+        "page_index": 2,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 3,
+        "y": 0.4479,
+        "line_id": null
+      },
+      "start_page": 3,
+      "end_page": 4,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
       "confidence": 1.0
     },
     {
-      "id": "seg_part3",
-      "title": "Part III: Advanced RAG Architectures",
-      "segment_type": "part",
-      "display_number": "III",
+      "id": "seg_005",
+      "title": "Chapter 2: Anatomy of the RAG Pipeline",
+      "segment_type": "chapter",
+      "display_number": null,
       "sort_order": 5.0,
       "parent_part_id": null,
-      "start_boundary": { "page_index": 11, "y": 0.0 },
-      "end_boundary": { "page_index": 17, "y": 0.0 },
-      "start_page": 12,
-      "end_page": 17,
-      "word_count": 3200,
+      "start_boundary": {
+        "page_index": 3,
+        "y": 0.4479,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 4,
+        "y": 0.2658,
+        "line_id": null
+      },
+      "start_page": 4,
+      "end_page": 5,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
       "confidence": 1.0
     },
     {
-      "id": "seg_part4",
-      "title": "Part IV: Trustworthiness",
-      "segment_type": "part",
-      "display_number": "IV",
+      "id": "seg_006",
+      "title": "Chapter 3: Naive RAG and Its Failure Modes",
+      "segment_type": "chapter",
+      "display_number": null,
       "sort_order": 6.0,
       "parent_part_id": null,
-      "start_boundary": { "page_index": 17, "y": 0.0 },
-      "end_boundary": { "page_index": 22, "y": 0.0 },
-      "start_page": 18,
-      "end_page": 22,
-      "word_count": 2900,
+      "start_boundary": {
+        "page_index": 4,
+        "y": 0.2658,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 5,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "start_page": 5,
+      "end_page": 6,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
       "confidence": 1.0
     },
     {
-      "id": "seg_part5",
-      "title": "Part V: Evaluation & Production",
+      "id": "seg_007",
+      "title": "Part Ii: RETRIEVAL QUALITY",
       "segment_type": "part",
-      "display_number": "V",
+      "display_number": null,
       "sort_order": 7.0,
       "parent_part_id": null,
-      "start_boundary": { "page_index": 22, "y": 0.0 },
-      "end_boundary": { "page_index": 28, "y": 0.0 },
-      "start_page": 23,
-      "end_page": 28,
-      "word_count": 3100,
+      "start_boundary": {
+        "page_index": 5,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 5,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "start_page": 6,
+      "end_page": 6,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
       "confidence": 1.0
     },
     {
-      "id": "seg_part6_plus",
-      "title": "Parts VI through XIX: Reference & Appendices",
-      "segment_type": "back_matter",
-      "display_number": "VI",
+      "id": "seg_008",
+      "title": "Chapter 4: Chunking Strategies",
+      "segment_type": "chapter",
+      "display_number": null,
       "sort_order": 8.0,
       "parent_part_id": null,
-      "start_boundary": { "page_index": 28, "y": 0.0 },
-      "end_boundary": { "page_index": 99, "y": 1.0 },
+      "start_boundary": {
+        "page_index": 5,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 6,
+        "y": 0.441,
+        "line_id": null
+      },
+      "start_page": 6,
+      "end_page": 7,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_009",
+      "title": "Chapter 5: Embedding Models",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 9.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 6,
+        "y": 0.441,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 7,
+        "y": 0.185,
+        "line_id": null
+      },
+      "start_page": 7,
+      "end_page": 8,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_010",
+      "title": "Chapter 6: Indexing and Vector Stores",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 10.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 7,
+        "y": 0.185,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 7,
+        "y": 0.8202,
+        "line_id": null
+      },
+      "start_page": 8,
+      "end_page": 8,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_011",
+      "title": "Chapter 7: Hybrid Search",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 11.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 7,
+        "y": 0.8202,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 8,
+        "y": 0.5635,
+        "line_id": null
+      },
+      "start_page": 8,
+      "end_page": 9,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_012",
+      "title": "Chapter 8: Query Transformation",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 12.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 8,
+        "y": 0.5635,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 9,
+        "y": 0.5478,
+        "line_id": null
+      },
+      "start_page": 9,
+      "end_page": 10,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_013",
+      "title": "Chapter 9: Reranking",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 13.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 9,
+        "y": 0.5478,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 10,
+        "y": 0.337,
+        "line_id": null
+      },
+      "start_page": 10,
+      "end_page": 11,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_014",
+      "title": "Chapter 10: Metadata Filtering and Structured Retrieval",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 14.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 10,
+        "y": 0.337,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 11,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "start_page": 11,
+      "end_page": 12,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_015",
+      "title": "Part Iii: ADVANCED RAG ARCHITECTURES",
+      "segment_type": "part",
+      "display_number": null,
+      "sort_order": 15.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 11,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 11,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "start_page": 12,
+      "end_page": 12,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_016",
+      "title": "Chapter 11: Modular RAG",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 16.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 11,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 11,
+        "y": 0.5841,
+        "line_id": null
+      },
+      "start_page": 12,
+      "end_page": 12,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_017",
+      "title": "Chapter 12: Self-RAG",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 17.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 11,
+        "y": 0.5841,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 12,
+        "y": 0.3151,
+        "line_id": null
+      },
+      "start_page": 12,
+      "end_page": 13,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_018",
+      "title": "Chapter 13: Corrective RAG (CRAG)",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 18.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 12,
+        "y": 0.3151,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 12,
+        "y": 0.8558,
+        "line_id": null
+      },
+      "start_page": 13,
+      "end_page": 13,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_019",
+      "title": "Chapter 14: Adaptive RAG",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 19.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 12,
+        "y": 0.8558,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 13,
+        "y": 0.4082,
+        "line_id": null
+      },
+      "start_page": 13,
+      "end_page": 14,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_020",
+      "title": "Chapter 15: Agentic RAG",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 20.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 13,
+        "y": 0.4082,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 14,
+        "y": 0.1125,
+        "line_id": null
+      },
+      "start_page": 14,
+      "end_page": 15,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_021",
+      "title": "Chapter 16: GraphRAG",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 21.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 14,
+        "y": 0.1125,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 14,
+        "y": 0.734,
+        "line_id": null
+      },
+      "start_page": 15,
+      "end_page": 15,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_022",
+      "title": "Chapter 17: RAPTOR \u2014 Recursive Abstractive Processing",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 22.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 14,
+        "y": 0.734,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 15,
+        "y": 0.2056,
+        "line_id": null
+      },
+      "start_page": 15,
+      "end_page": 16,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_023",
+      "title": "Chapter 18: FLARE \u2014 Forward-Looking Active Retrieval",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 23.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 15,
+        "y": 0.2056,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 15,
+        "y": 0.6285,
+        "line_id": null
+      },
+      "start_page": 16,
+      "end_page": 16,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_024",
+      "title": "Chapter 19: Multi-Hop and Iterative Retrieval",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 24.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 15,
+        "y": 0.6285,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 16,
+        "y": 0.1919,
+        "line_id": null
+      },
+      "start_page": 16,
+      "end_page": 17,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_025",
+      "title": "Chapter 20: RAG-Fusion",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 25.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 16,
+        "y": 0.1919,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 17,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "start_page": 17,
+      "end_page": 18,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_026",
+      "title": "Part Iv: TRUSTWORTHINESS",
+      "segment_type": "part",
+      "display_number": null,
+      "sort_order": 26.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 17,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 17,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "start_page": 18,
+      "end_page": 18,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_027",
+      "title": "Chapter 21: Hallucination Reduction",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 27.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 17,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 17,
+        "y": 0.8784,
+        "line_id": null
+      },
+      "start_page": 18,
+      "end_page": 18,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_028",
+      "title": "Chapter 22: Answer Verification and Grounding Checks",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 28.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 17,
+        "y": 0.8784,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 18,
+        "y": 0.7641,
+        "line_id": null
+      },
+      "start_page": 18,
+      "end_page": 19,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_029",
+      "title": "Chapter 23: Citation and Source Attribution",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 29.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 18,
+        "y": 0.7641,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 19,
+        "y": 0.3999,
+        "line_id": null
+      },
+      "start_page": 19,
+      "end_page": 20,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_030",
+      "title": "Chapter 24: Confidence Estimation and Abstention",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 30.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 19,
+        "y": 0.3999,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 20,
+        "y": 0.0153,
+        "line_id": null
+      },
+      "start_page": 20,
+      "end_page": 21,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_031",
+      "title": "Chapter 25: Handling Vague and Ambiguous Questions",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 31.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 20,
+        "y": 0.0153,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 20,
+        "y": 0.7736,
+        "line_id": null
+      },
+      "start_page": 21,
+      "end_page": 21,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_032",
+      "title": "Chapter 26: Multi-Turn Conversational RAG",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 32.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 20,
+        "y": 0.7736,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 22,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "start_page": 21,
+      "end_page": 23,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_033",
+      "title": "Part V: EVALUATION & PRODUCTION",
+      "segment_type": "part",
+      "display_number": null,
+      "sort_order": 33.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 22,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 22,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "start_page": 23,
+      "end_page": 23,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_034",
+      "title": "Chapter 27: Evaluation Metrics and Frameworks",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 34.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 22,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 23,
+        "y": 0.1536,
+        "line_id": null
+      },
+      "start_page": 23,
+      "end_page": 24,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_035",
+      "title": "Chapter 28: Building an Evaluation Harness",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 35.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 23,
+        "y": 0.1536,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 23,
+        "y": 0.7805,
+        "line_id": null
+      },
+      "start_page": 24,
+      "end_page": 24,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_036",
+      "title": "Chapter 29: Production Architecture, Latency, and Cost",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 36.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 23,
+        "y": 0.7805,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 24,
+        "y": 0.7155,
+        "line_id": null
+      },
+      "start_page": 24,
+      "end_page": 25,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_037",
+      "title": "Chapter 30: Security Considerations",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 37.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 24,
+        "y": 0.7155,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 25,
+        "y": 0.3548,
+        "line_id": null
+      },
+      "start_page": 25,
+      "end_page": 26,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_038",
+      "title": "Chapter 31: End-to-End Case Study",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 38.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 25,
+        "y": 0.3548,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 26,
+        "y": 0.2234,
+        "line_id": null
+      },
+      "start_page": 26,
+      "end_page": 27,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_039",
+      "title": "Chapter 32: Quick-Reference Appendix",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 39.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 26,
+        "y": 0.2234,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 28,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "start_page": 27,
+      "end_page": 29,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_040",
+      "title": "Part Vi: TEMPLATE LIBRARY AND REFERENCE",
+      "segment_type": "part",
+      "display_number": null,
+      "sort_order": 40.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 28,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 28,
+        "y": 0.1002,
+        "line_id": null
+      },
       "start_page": 29,
+      "end_page": 29,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_041",
+      "title": "Chapter 33: Prompt Template Library",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 41.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 28,
+        "y": 0.1002,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 31,
+        "y": 0.9612,
+        "line_id": null
+      },
+      "start_page": 29,
+      "end_page": 32,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_042",
+      "title": "Chapter 34: Reference Implementation Walkthrough",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 42.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 31,
+        "y": 0.9612,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 34,
+        "y": 0.4362,
+        "line_id": null
+      },
+      "start_page": 32,
+      "end_page": 35,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_043",
+      "title": "Chapter 35: Glossary",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 43.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 34,
+        "y": 0.4362,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 37,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "start_page": 35,
+      "end_page": 38,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_044",
+      "title": "Part Vii: WORKED EXAMPLES, PLAYBOOKS, AND OPERATIONS",
+      "segment_type": "part",
+      "display_number": null,
+      "sort_order": 44.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 37,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 37,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "start_page": 38,
+      "end_page": 38,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_045",
+      "title": "Chapter 36: Worked Examples Across Architectures",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 45.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 37,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 38,
+        "y": 0.6901,
+        "line_id": null
+      },
+      "start_page": 38,
+      "end_page": 39,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_046",
+      "title": "Chapter 37: Domain Playbooks",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 46.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 38,
+        "y": 0.6901,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 40,
+        "y": 0.4205,
+        "line_id": null
+      },
+      "start_page": 39,
+      "end_page": 41,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_047",
+      "title": "Chapter 38: Common Pitfalls and Debugging Recipes",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 47.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 40,
+        "y": 0.4205,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 41,
+        "y": 0.9201,
+        "line_id": null
+      },
+      "start_page": 41,
+      "end_page": 42,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_048",
+      "title": "Chapter 39: Cost and Latency Optimization Playbook",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 48.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 41,
+        "y": 0.9201,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 42,
+        "y": 0.8428,
+        "line_id": null
+      },
+      "start_page": 42,
+      "end_page": 43,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_049",
+      "title": "Chapter 40: Migration, Versioning, and Change Management",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 49.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 42,
+        "y": 0.8428,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 43,
+        "y": 0.6888,
+        "line_id": null
+      },
+      "start_page": 43,
+      "end_page": 44,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_050",
+      "title": "Chapter 41: Frequently Asked Questions",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 50.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 43,
+        "y": 0.6888,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 45,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "start_page": 44,
+      "end_page": 46,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_051",
+      "title": "Part Viii: SPECIALIZED TOPICS",
+      "segment_type": "part",
+      "display_number": null,
+      "sort_order": 51.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 45,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 45,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "start_page": 46,
+      "end_page": 46,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_052",
+      "title": "Chapter 42: Multimodal RAG",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 52.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 45,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 45,
+        "y": 0.9263,
+        "line_id": null
+      },
+      "start_page": 46,
+      "end_page": 46,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_053",
+      "title": "Chapter 43: Streaming and Real-Time RAG",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 53.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 45,
+        "y": 0.9263,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 46,
+        "y": 0.5464,
+        "line_id": null
+      },
+      "start_page": 46,
+      "end_page": 47,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_054",
+      "title": "Chapter 44: RAG for Long, Structured Documents",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 54.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 46,
+        "y": 0.5464,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 47,
+        "y": 0.1727,
+        "line_id": null
+      },
+      "start_page": 47,
+      "end_page": 48,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_055",
+      "title": "Chapter 45: Benchmarking Vector Databases",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 55.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 47,
+        "y": 0.1727,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 48,
+        "y": 0.0906,
+        "line_id": null
+      },
+      "start_page": 48,
+      "end_page": 49,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_056",
+      "title": "Chapter 46: Anti-Patterns Catalog",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 56.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 48,
+        "y": 0.0906,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 49,
+        "y": 0.1344,
+        "line_id": null
+      },
+      "start_page": 49,
+      "end_page": 50,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_057",
+      "title": "Chapter 47: Design Patterns Catalog",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 57.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 49,
+        "y": 0.1344,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 51,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "start_page": 50,
+      "end_page": 52,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_058",
+      "title": "Part Ix: TEAM, PROCESS, AND STRATEGIC CONTEXT",
+      "segment_type": "part",
+      "display_number": null,
+      "sort_order": 58.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 51,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 51,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "start_page": 52,
+      "end_page": 52,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_059",
+      "title": "Chapter 48: Building and Structuring a RAG Team",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 59.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 51,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 51,
+        "y": 0.7565,
+        "line_id": null
+      },
+      "start_page": 52,
+      "end_page": 52,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_060",
+      "title": "Chapter 49: Testing Strategy for RAG Systems",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 60.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 51,
+        "y": 0.7565,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 52,
+        "y": 0.6765,
+        "line_id": null
+      },
+      "start_page": 52,
+      "end_page": 53,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_061",
+      "title": "Chapter 50: Monitoring and Observability in Production",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 61.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 52,
+        "y": 0.6765,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 53,
+        "y": 0.378,
+        "line_id": null
+      },
+      "start_page": 53,
+      "end_page": 54,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_062",
+      "title": "Chapter 51: RAG vs. Alternative Architectures, Revisited",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 62.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 53,
+        "y": 0.378,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 54,
+        "y": 0.0153,
+        "line_id": null
+      },
+      "start_page": 54,
+      "end_page": 55,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_063",
+      "title": "Chapter 52: Multilingual and Cross-Lingual RAG",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 63.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 54,
+        "y": 0.0153,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 54,
+        "y": 0.5902,
+        "line_id": null
+      },
+      "start_page": 55,
+      "end_page": 55,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_064",
+      "title": "Chapter 53: Enterprise Integration Patterns",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 64.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 54,
+        "y": 0.5902,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 56,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "start_page": 55,
+      "end_page": 57,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_065",
+      "title": "Part X: CLOSING REFERENCE",
+      "segment_type": "part",
+      "display_number": null,
+      "sort_order": 65.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 56,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 56,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "start_page": 57,
+      "end_page": 57,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_066",
+      "title": "Chapter 54: Further Reading and Research Landmarks",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 66.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 56,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 56,
+        "y": 0.7011,
+        "line_id": null
+      },
+      "start_page": 57,
+      "end_page": 57,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_067",
+      "title": "Chapter 55: Capstone Pre-Launch Checklist",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 67.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 56,
+        "y": 0.7011,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 57,
+        "y": 0.4958,
+        "line_id": null
+      },
+      "start_page": 57,
+      "end_page": 58,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_068",
+      "title": "Chapter 56: Closing Notes",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 68.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 57,
+        "y": 0.4958,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 58,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "start_page": 58,
+      "end_page": 59,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_069",
+      "title": "Part Xi: DEEPER DIVES AND CASE MATERIAL",
+      "segment_type": "part",
+      "display_number": null,
+      "sort_order": 69.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 58,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 58,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "start_page": 59,
+      "end_page": 59,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_070",
+      "title": "Chapter 57: Chunking Strategies Illustrated",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 70.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 58,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 58,
+        "y": 0.7901,
+        "line_id": null
+      },
+      "start_page": 59,
+      "end_page": 59,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_071",
+      "title": "Chapter 58: Production Case Studies",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 71.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 58,
+        "y": 0.7901,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 59,
+        "y": 0.7572,
+        "line_id": null
+      },
+      "start_page": 59,
+      "end_page": 60,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_072",
+      "title": "Chapter 59: Cost Modeling Walkthrough",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 72.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 59,
+        "y": 0.7572,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 60,
+        "y": 0.6525,
+        "line_id": null
+      },
+      "start_page": 60,
+      "end_page": 61,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_073",
+      "title": "Chapter 60: A Worked Debugging Session",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 73.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 60,
+        "y": 0.6525,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 61,
+        "y": 0.4383,
+        "line_id": null
+      },
+      "start_page": 61,
+      "end_page": 62,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_074",
+      "title": "Chapter 61: Building a Custom Reranker",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 74.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 61,
+        "y": 0.4383,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 62,
+        "y": 0.1098,
+        "line_id": null
+      },
+      "start_page": 62,
+      "end_page": 63,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_075",
+      "title": "Chapter 62: RAG in Regulated Industries",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 75.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 62,
+        "y": 0.1098,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 62,
+        "y": 0.7422,
+        "line_id": null
+      },
+      "start_page": 63,
+      "end_page": 63,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_076",
+      "title": "Chapter 63: Handling Personally Identifiable Information",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 76.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 62,
+        "y": 0.7422,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 64,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "start_page": 63,
+      "end_page": 65,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_077",
+      "title": "Part Xii: ADVANCED IMPLEMENTATION TOPICS",
+      "segment_type": "part",
+      "display_number": null,
+      "sort_order": 77.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 64,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 64,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "start_page": 65,
+      "end_page": 65,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_078",
+      "title": "Chapter 64: Advanced Query Understanding",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 78.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 64,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 64,
+        "y": 0.8537,
+        "line_id": null
+      },
+      "start_page": 65,
+      "end_page": 65,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_079",
+      "title": "Chapter 65: Data Quality and Preprocessing",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 79.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 64,
+        "y": 0.8537,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 65,
+        "y": 0.6559,
+        "line_id": null
+      },
+      "start_page": 65,
+      "end_page": 66,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_080",
+      "title": "Chapter 66: Synthetic Data for Evaluation and Fine-Tuning",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 80.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 65,
+        "y": 0.6559,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 66,
+        "y": 0.4889,
+        "line_id": null
+      },
+      "start_page": 66,
+      "end_page": 67,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_081",
+      "title": "Chapter 67: Numerical and Tabular Reasoning",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 81.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 66,
+        "y": 0.4889,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 67,
+        "y": 0.1919,
+        "line_id": null
+      },
+      "start_page": 67,
+      "end_page": 68,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_082",
+      "title": "Chapter 68: Reference Architectures by Scale",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 82.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 67,
+        "y": 0.1919,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 67,
+        "y": 0.9201,
+        "line_id": null
+      },
+      "start_page": 68,
+      "end_page": 68,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_083",
+      "title": "Chapter 69: Open-Source vs. Managed Stack Trade-offs",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 83.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 67,
+        "y": 0.9201,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 69,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "start_page": 68,
+      "end_page": 70,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_084",
+      "title": "Part Xiii: STAKEHOLDERS, HIRING, AND FUTURE DIRECTIONS",
+      "segment_type": "part",
+      "display_number": null,
+      "sort_order": 84.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 69,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 69,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "start_page": 70,
+      "end_page": 70,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_085",
+      "title": "Chapter 70: Reconciling Conflicting Stakeholder Requirements",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 85.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 69,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 69,
+        "y": 0.7976,
+        "line_id": null
+      },
+      "start_page": 70,
+      "end_page": 70,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_086",
+      "title": "Chapter 71: RAG for Internal Developer Tools",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 86.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 69,
+        "y": 0.7976,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 70,
+        "y": 0.5273,
+        "line_id": null
+      },
+      "start_page": 70,
+      "end_page": 71,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_087",
+      "title": "Chapter 72: Model Selection Across Pipeline Stages",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 87.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 70,
+        "y": 0.5273,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 71,
+        "y": 0.2042,
+        "line_id": null
+      },
+      "start_page": 71,
+      "end_page": 72,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_088",
+      "title": "Chapter 73: RAG Engineering Interview and Self-Assessment Questions",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 88.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 71,
+        "y": 0.2042,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 72,
+        "y": 0.1919,
+        "line_id": null
+      },
+      "start_page": 72,
+      "end_page": 73,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_089",
+      "title": "Chapter 74: Metrics Cheat Sheet with Worked Formulas",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 89.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 72,
+        "y": 0.1919,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 72,
+        "y": 0.8558,
+        "line_id": null
+      },
+      "start_page": 73,
+      "end_page": 73,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_090",
+      "title": "Chapter 75: Vendor and Platform Evaluation Checklist",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 90.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 72,
+        "y": 0.8558,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 73,
+        "y": 0.4574,
+        "line_id": null
+      },
+      "start_page": 73,
+      "end_page": 74,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_091",
+      "title": "Chapter 76: Where RAG Is Heading",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 91.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 73,
+        "y": 0.4574,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 75,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "start_page": 74,
+      "end_page": 76,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_092",
+      "title": "Part Xiv: APPENDICES",
+      "segment_type": "part",
+      "display_number": null,
+      "sort_order": 92.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 75,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 75,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "start_page": 76,
+      "end_page": 76,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_093",
+      "title": "Chapter 77: A Complete Sample Prompt Set for One System",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 93.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 75,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 76,
+        "y": 0.4718,
+        "line_id": null
+      },
+      "start_page": 76,
+      "end_page": 77,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_094",
+      "title": "Chapter 78: Query Reformulation Examples",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 94.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 76,
+        "y": 0.4718,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 77,
+        "y": 0.0714,
+        "line_id": null
+      },
+      "start_page": 77,
+      "end_page": 78,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_095",
+      "title": "Chapter 79: Retrieval Failure Pattern Gallery",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 95.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 77,
+        "y": 0.0714,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 77,
+        "y": 0.8743,
+        "line_id": null
+      },
+      "start_page": 78,
+      "end_page": 78,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_096",
+      "title": "Chapter 80: A Style Guide for RAG-Generated Answers",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 96.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 77,
+        "y": 0.8743,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 78,
+        "y": 0.6395,
+        "line_id": null
+      },
+      "start_page": 78,
+      "end_page": 79,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_097",
+      "title": "Chapter 81: Sample Golden Evaluation Set Entries",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 97.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 78,
+        "y": 0.6395,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 79,
+        "y": 0.3999,
+        "line_id": null
+      },
+      "start_page": 79,
+      "end_page": 80,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_098",
+      "title": "Chapter 82: Consolidated Technique Summary Tables",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 98.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 79,
+        "y": 0.3999,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 81,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "start_page": 80,
+      "end_page": 82,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_099",
+      "title": "Part Xv: ADDITIONAL DEPTH",
+      "segment_type": "part",
+      "display_number": null,
+      "sort_order": 99.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 81,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 81,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "start_page": 82,
+      "end_page": 82,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_100",
+      "title": "Chapter 83: Why Long Contexts Lose Information \u2014 and What to Do About It",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 100.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 81,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 81,
+        "y": 0.7209,
+        "line_id": null
+      },
+      "start_page": 82,
+      "end_page": 82,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_101",
+      "title": "Chapter 84: Temporal Reasoning and Time-Sensitive Queries",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 101.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 81,
+        "y": 0.7209,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 82,
+        "y": 0.3753,
+        "line_id": null
+      },
+      "start_page": 82,
+      "end_page": 83,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_102",
+      "title": "Chapter 85: Explainability and Trust UI Patterns",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 102.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 82,
+        "y": 0.3753,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 83,
+        "y": 0.0153,
+        "line_id": null
+      },
+      "start_page": 83,
+      "end_page": 84,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_103",
+      "title": "Chapter 86: Scaling Ingestion Pipelines",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 103.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 83,
+        "y": 0.0153,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 83,
+        "y": 0.6477,
+        "line_id": null
+      },
+      "start_page": 84,
+      "end_page": 84,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_104",
+      "title": "Chapter 87: Metrics Pitfalls and Goodhart\u2019s Law",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 104.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 83,
+        "y": 0.6477,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 84,
+        "y": 0.2617,
+        "line_id": null
+      },
+      "start_page": 84,
+      "end_page": 85,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_105",
+      "title": "Chapter 88: Index of Templates, Checklists, and Tables",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 105.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 84,
+        "y": 0.2617,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 85,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "start_page": 85,
+      "end_page": 86,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_106",
+      "title": "Part Xvi: FINAL TOPICS",
+      "segment_type": "part",
+      "display_number": null,
+      "sort_order": 106.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 85,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 85,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "start_page": 86,
+      "end_page": 86,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_107",
+      "title": "Chapter 89: Retrieval Over Structured Knowledge Bases",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 107.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 85,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 85,
+        "y": 0.5307,
+        "line_id": null
+      },
+      "start_page": 86,
+      "end_page": 86,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_108",
+      "title": "Chapter 90: Determinism and Reproducibility",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 108.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 85,
+        "y": 0.5307,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 86,
+        "y": 0.0714,
+        "line_id": null
+      },
+      "start_page": 86,
+      "end_page": 87,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_109",
+      "title": "Chapter 91: Cold-Start Strategies",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 109.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 86,
+        "y": 0.0714,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 86,
+        "y": 0.6162,
+        "line_id": null
+      },
+      "start_page": 87,
+      "end_page": 87,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_110",
+      "title": "Chapter 92: Building Stakeholder Confidence During Rollout",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 110.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 86,
+        "y": 0.6162,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 87,
+        "y": 0.1536,
+        "line_id": null
+      },
+      "start_page": 87,
+      "end_page": 88,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_111",
+      "title": "Chapter 93: A Post-Incident Review Template",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 111.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 87,
+        "y": 0.1536,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 87,
+        "y": 0.6881,
+        "line_id": null
+      },
+      "start_page": 88,
+      "end_page": 88,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_112",
+      "title": "Chapter 94: Book Summary and Final Checklist Recap",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 112.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 87,
+        "y": 0.6881,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 89,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "start_page": 88,
+      "end_page": 90,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_113",
+      "title": "Part Xvii: SUPPLEMENTARY MATERIAL",
+      "segment_type": "part",
+      "display_number": null,
+      "sort_order": 113.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 89,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 89,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "start_page": 90,
+      "end_page": 90,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_114",
+      "title": "Chapter 95: Embedding Fine-Tuning Data Pipelines in Depth",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 114.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 89,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 89,
+        "y": 0.6443,
+        "line_id": null
+      },
+      "start_page": 90,
+      "end_page": 90,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_115",
+      "title": "Chapter 96: Multi-Tenant SaaS RAG Deployments",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 115.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 89,
+        "y": 0.6443,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 90,
+        "y": 0.4136,
+        "line_id": null
+      },
+      "start_page": 90,
+      "end_page": 91,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_116",
+      "title": "Chapter 97: Formatting Answers for Different Output Channels",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 116.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 90,
+        "y": 0.4136,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 91,
+        "y": 0.1536,
+        "line_id": null
+      },
+      "start_page": 91,
+      "end_page": 92,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_117",
+      "title": "Chapter 98: A Final Word on Innovation and Reliability",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 117.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 91,
+        "y": 0.1536,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 92,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "start_page": 92,
+      "end_page": 93,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_118",
+      "title": "Part Xviii: CONFIGURATION REFERENCE AND OBJECTIONS",
+      "segment_type": "part",
+      "display_number": null,
+      "sort_order": 118.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 92,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 92,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "start_page": 93,
+      "end_page": 93,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_119",
+      "title": "Chapter 99: A Worked System Configuration Reference",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 119.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 92,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 93,
+        "y": 0.0153,
+        "line_id": null
+      },
+      "start_page": 93,
+      "end_page": 94,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_120",
+      "title": "Chapter 100: Common Objections to RAG, Addressed",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 120.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 93,
+        "y": 0.0153,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 93,
+        "y": 0.7114,
+        "line_id": null
+      },
+      "start_page": 94,
+      "end_page": 94,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_121",
+      "title": "Chapter 101: Advanced Architectures at a Glance",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 121.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 93,
+        "y": 0.7114,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 95,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "start_page": 94,
+      "end_page": 96,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_122",
+      "title": "Part Xix: CLOSING APPENDIX",
+      "segment_type": "part",
+      "display_number": null,
+      "sort_order": 122.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 95,
+        "y": 0.0163,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 95,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "start_page": 96,
+      "end_page": 96,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_123",
+      "title": "Chapter 102: A Consolidated Troubleshooting Flow",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 123.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 95,
+        "y": 0.0694,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 96,
+        "y": 0.1152,
+        "line_id": null
+      },
+      "start_page": 96,
+      "end_page": 97,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_124",
+      "title": "Chapter 103: One More Worked Scenario \u2014 From Zero to Production",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 124.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 96,
+        "y": 0.1152,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 97,
+        "y": 0.1344,
+        "line_id": null
+      },
+      "start_page": 97,
+      "end_page": 98,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_125",
+      "title": "Chapter 104: Acknowledgment of Scope and Limits",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 125.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 97,
+        "y": 0.1344,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 97,
+        "y": 0.7155,
+        "line_id": null
+      },
+      "start_page": 98,
+      "end_page": 98,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_126",
+      "title": "Chapter 105: A Final Combined Reference Card",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 126.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 97,
+        "y": 0.7155,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 98,
+        "y": 0.2603,
+        "line_id": null
+      },
+      "start_page": 98,
+      "end_page": 99,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_127",
+      "title": "Chapter 106: Closing",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 127.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 98,
+        "y": 0.2603,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 99,
+        "y": 1.0,
+        "line_id": null
+      },
+      "start_page": 99,
       "end_page": 100,
-      "word_count": 30373,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
       "confidence": 1.0
     }
-  ]
+  ],
+  "label_quality": "agent_draft_unreviewed",
+  "annotator": "human_curated_toc",
+  "date": "2026-11-22"
 }
