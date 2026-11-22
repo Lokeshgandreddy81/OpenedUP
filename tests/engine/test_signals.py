@@ -15,6 +15,7 @@ import os
 import subprocess
 import sys
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import fitz
@@ -650,6 +651,25 @@ class TestPrintedTocSignal(unittest.TestCase):
                 self.assertGreaterEqual(details["self_page_matches_excluded"], 1)
                 self.assertIsNone(details["matched_heading_line_id"])
 
+        # Also verify on a real synthetic list-of-figures PDF (synth_153..160)
+        manifest_path = Path("gold/synth/manifest.json")
+        if manifest_path.exists():
+            with open(manifest_path, "r", encoding="utf-8") as f:
+                manifest = json.load(f)
+            item = next((m for m in manifest if m["pattern"] == "list_of_figures"), None)
+            if item and os.path.exists(item["pdf_path"]):
+                m_lof = DocModel.from_pdf(item["pdf_path"])
+                hf_lof = HeaderFooterModel.analyze(m_lof)
+                pm_lof = PageMapModel.build(m_lof, hf_lof)
+                cands_lof = extract_printed_toc(m_lof, pm_lof)
+                for c in cands_lof:
+                    dt = c.signals[0].details
+                    self.assertFalse(dt["self_matched"])
+                    self.assertNotEqual(dt.get("matched_heading_line_id"), "p1_l1")
+                    if c.candidate_page_index == 1:
+                        self.assertGreaterEqual(dt.get("self_page_matches_excluded", 0), 1)
+                        self.assertIsNone(dt.get("matched_heading_line_id"))
+
     def test_printed_toc_self_match_guard_mutation_fails_when_bypassed(self):
         """Mutation test: bypassing _filter_target_heading_lines causes self_matched check to fail with AssertionError."""
         doc = fitz.open()
@@ -749,12 +769,31 @@ class TestSafetyAndDeterminism(unittest.TestCase):
                         self.assertNotIn(f"from {term}", content, f"Disallowed import from {term} in {file}")
 
     def test_caption_regex_table_of_contents_not_caption(self):
-        """Fix for defect N1: 'Table 3', 'Table 3.1' and 'Table A-2' are captions; 'Table of Contents' is not."""
+        """Fix for defect N1 and regression: caption regex correctly matches captions and rejects TOC/words."""
         from chapter_engine.signals.typography import _is_caption
+        # Positives
         self.assertTrue(_is_caption("Table 3"))
         self.assertTrue(_is_caption("Table 3.1"))
         self.assertTrue(_is_caption("Table A-2"))
+        self.assertTrue(_is_caption("Table 3.1 Results"))
+        self.assertTrue(_is_caption("Table II"))
+        self.assertTrue(_is_caption("TABLE IV: Results"))
+        self.assertTrue(_is_caption("Figure IV"))
+        self.assertTrue(_is_caption("Fig. 3a"))
+        self.assertTrue(_is_caption("Figure 12a Layout"))
+        self.assertTrue(_is_caption("Table A1"))
+        self.assertTrue(_is_caption("Table B2 Summary"))
+        self.assertTrue(_is_caption("Figure 1:"))
+        self.assertTrue(_is_caption("Listing 4"))
+        self.assertTrue(_is_caption("Chart 2"))
+        self.assertTrue(_is_caption("Table 1-2"))
+        # Negatives
         self.assertFalse(_is_caption("Table of Contents"))
+        self.assertFalse(_is_caption("Table of Figures"))
+        self.assertFalse(_is_caption("Tables and Figures"))
+        self.assertFalse(_is_caption("Table Mix"))
+        self.assertFalse(_is_caption("Table Did"))
+        self.assertFalse(_is_caption("Figure Did"))
 
 
 if __name__ == "__main__":

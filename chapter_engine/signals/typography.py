@@ -99,8 +99,23 @@ def _is_all_caps(text: str) -> bool:
     return len(alphas) >= 3 and all(c.isupper() for c in alphas)
 
 
+_ROMAN_UPPER_PAT = r"(?=[MDCLXVI])M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})"
+_NUMERIC_ID_PAT = r"(?:\d+(?:[.-]\d+)*[a-zA-Z]?|[A-Z][.-]?\d+(?:[.-]\d+)*[a-zA-Z]?)"
+
+
 def _is_caption(text: str) -> bool:
-    return bool(re.match(r"^(?:figure|fig\.|table|tab\.|listing|diagram|chart)\s+(?:\d+(?:[.-]\w+)*|[A-Z][-.]\d+)(?:[:.\s]|$)", text.strip(), re.IGNORECASE))
+    s = text.strip()
+    m = re.match(r"^(?:figure|fig\.|table|tab\.|listing|diagram|chart)\s+", s, re.IGNORECASE)
+    if not m:
+        return False
+    rest = s[m.end():]
+    # 1. Numeric / letter-prefix identifier (case-insensitive)
+    if re.match(r"^" + _NUMERIC_ID_PAT + r"(?:[:.\s]|$)", rest, re.IGNORECASE):
+        return True
+    # 2. Roman numeral identifier (case-sensitive: must be uppercase)
+    if re.match(r"^" + _ROMAN_UPPER_PAT + r"(?:[:.\s]|$)", rest):
+        return True
+    return False
 
 
 def _is_decimal_table(text: str) -> bool:

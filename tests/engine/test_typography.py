@@ -209,14 +209,19 @@ class TestTypographySignal(unittest.TestCase):
         self.assertEqual(len(cands), 0, f"Dot leader lines erroneously emitted as chapter openers: {[c.title for c in cands]}")
 
     def test_negative_synthetic_toc_page_entry_lines(self):
-        """The TOC page of a synthetic PDF must NOT have its entry lines emitted as chapter openers."""
+        """The TOC page of a synthetic PDF must emit exactly one 'Table of Contents' candidate and zero entry lines."""
         from tools.synth.generator import generate_synthetic_variant
         pdf_bytes, _, _ = generate_synthetic_variant("offset_page_numbers", 0, 42)
         model = DocModel.from_pdf(pdf_bytes)
         cands = extract_typography_candidates(model)
-        # Page 1 is the TOC page: entry lines with dot leaders must not be emitted
-        entry_cands = [c for c in cands if c.candidate_page_index == 1 and c.title != "Table of Contents"]
-        self.assertEqual(len(entry_cands), 0, f"TOC page entry lines emitted as chapter openers: {[c.title for c in entry_cands]}")
+        # Page 1 is the TOC page: must emit exactly one 'Table of Contents' candidate and zero other candidates
+        toc_page_cands = [c for c in cands if c.candidate_page_index == 1]
+        self.assertEqual(
+            len(toc_page_cands),
+            1,
+            f"Expected exactly 1 candidate on TOC page (page 1), found {len(toc_page_cands)}: {[c.title for c in toc_page_cands]}",
+        )
+        self.assertEqual(toc_page_cands[0].title, "Table of Contents")
 
     def test_keyword_free_unnumbered_heading_positive(self):
         """Language independence: unnumbered heading with zero keywords must still be detected via typography."""
@@ -285,7 +290,7 @@ class TestTypographySignal(unittest.TestCase):
             typo_mod._filter_evidence_pages = orig_filter
 
     def test_negative_toc_page_offset_page_numbers(self):
-        """Negative test (d): TOC page of an offset_page_numbers synthetic PDF emits 0 candidates."""
+        """Negative test (d): TOC page of an offset_page_numbers synthetic PDF emits exactly one 'Table of Contents' candidate."""
         manifest_path = Path("gold/synth/manifest.json")
         if not manifest_path.exists():
             self.skipTest("Synthetic manifest not found")
@@ -299,13 +304,76 @@ class TestTypographySignal(unittest.TestCase):
         hf = HeaderFooterModel.analyze(model)
         cands = extract_typography_candidates(model, hf)
         # The printed TOC is on page 1 of offset_page_numbers
-        # TOC entry lines must not be emitted
-        entry_cands = [c for c in cands if c.candidate_page_index == 1 and c.title != "Table of Contents"]
+        # Must emit exactly one 'Table of Contents' candidate and zero entry lines
+        toc_page_cands = [c for c in cands if c.candidate_page_index == 1]
         self.assertEqual(
-            len(entry_cands),
-            0,
-            f"Expected 0 entry candidates emitted on TOC page (page 1), found {len(entry_cands)}: {[c.title for c in entry_cands]}",
+            len(toc_page_cands),
+            1,
+            f"Expected exactly 1 candidate on TOC page (page 1), found {len(toc_page_cands)}: {[c.title for c in toc_page_cands]}",
         )
+        self.assertEqual(toc_page_cands[0].title, "Table of Contents")
+
+    def test_is_caption_comprehensive_parameterized(self):
+        """Parameterized verification of _is_caption across all required positive and negative cases."""
+        from chapter_engine.signals.typography import _is_caption
+
+        cases = [
+            # Required True cases
+            ("Table 3", True),
+            ("Table 3.1", True),
+            ("Table A-2", True),
+            ("Table 3.1 Results", True),
+            ("Table II", True),
+            ("TABLE IV: Results", True),
+            ("Figure IV", True),
+            ("Fig. 3a", True),
+            ("Figure 12a Layout", True),
+            ("Table A1", True),
+            ("Table B2 Summary", True),
+            ("Figure 1:", True),
+            ("Listing 4", True),
+            ("Chart 2", True),
+            ("Table 1-2", True),
+            # Required False cases
+            ("Table of Contents", False),
+            ("Table of Figures", False),
+            ("Tables and Figures", False),
+            # Additional Negative Cases (words that look like Roman numerals but are title-case/words)
+            ("Table Mix", False),
+            ("Table Did", False),
+            ("Figure Did", False),
+            ("Table Civil", False),
+            ("Table Overview", False),
+        ]
+
+        for text, expected in cases:
+            with self.subTest(text=text, expected=expected):
+                self.assertEqual(
+                    _is_caption(text),
+                    expected,
+                    f"Expected _is_caption({text!r}) == {expected}, got {not expected}",
+                )
+
+    def test_roman_numeral_caption_property_1_to_399(self):
+        """Property test: for every n in 1..399, 'Table <roman(n)>' and 'TABLE <roman(n)>:' are captions."""
+        from chapter_engine.signals.typography import _is_caption
+
+        def int_to_roman(num: int) -> str:
+            val = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1]
+            syb = ["M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"]
+            res = ""
+            for v, s in zip(val, syb):
+                while num >= v:
+                    res += s
+                    num -= v
+            return res
+
+        for n in range(1, 400):
+            r = int_to_roman(n)
+            t1 = f"Table {r}"
+            t2 = f"TABLE {r}:"
+            self.assertTrue(_is_caption(t1), f"_is_caption({t1!r}) returned False for n={n}")
+            self.assertTrue(_is_caption(t2), f"_is_caption({t2!r}) returned False for n={n}")
 
 
 if __name__ == "__main__":
