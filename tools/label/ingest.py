@@ -18,10 +18,7 @@ import shutil
 import sys
 from typing import Any, Dict, Optional
 
-try:
-    import fitz  # PyMuPDF
-except ImportError:
-    fitz = None
+import pypdfium2 as pdfium
 
 
 def compute_sha256(filepath: str, chunk_size: int = 65536) -> str:
@@ -37,16 +34,31 @@ def compute_sha256(filepath: str, chunk_size: int = 65536) -> str:
 
 
 def get_pdf_page_count(filepath: str) -> int:
-    """Determines total pages of a PDF using PyMuPDF."""
-    if fitz is None:
-        raise ImportError("PyMuPDF (fitz) is required to inspect PDF page counts.")
+    """Determines total pages using PDFium and always releases the document handle."""
     try:
-        doc = fitz.open(filepath)
-        page_count = len(doc)
-        doc.close()
-        return page_count
+        doc = pdfium.PdfDocument(filepath)
     except Exception as e:
-        raise ValueError(f"Failed to read PDF '{filepath}': {e}") from e
+        error_message = str(e)
+        if "password" in error_message.lower() or "encrypted" in error_message.lower():
+            raise ValueError(f"PDF document '{filepath}' is password protected.") from e
+        raise ValueError(f"Failed to read PDF '{filepath}': {error_message}") from e
+
+    try:
+        page_count = len(doc)
+    except Exception as e:
+        error_message = str(e)
+        if "password" in error_message.lower() or "encrypted" in error_message.lower():
+            raise ValueError(f"PDF document '{filepath}' is password protected.") from e
+        raise ValueError(f"Failed to read PDF '{filepath}': {error_message}") from e
+    finally:
+        try:
+            doc.close()
+        except Exception:
+            pass
+
+    if page_count < 1:
+        raise ValueError(f"PDF document '{filepath}' has no pages.")
+    return page_count
 
 
 def get_corpus_dir(custom_corpus_dir: Optional[str] = None) -> str:
