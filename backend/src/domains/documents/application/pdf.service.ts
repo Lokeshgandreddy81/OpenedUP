@@ -21,6 +21,15 @@ import { recordAutoAcceptedRun } from "./chapterCorrections.service.js";
 
 const execFileAsync = promisify(execFile);
 
+function resolvePythonBinary(): string {
+  const candidates = [
+    path.join(process.cwd(), ".venv", "bin", "python"),
+    path.join(process.cwd(), "..", ".venv", "bin", "python"),
+    path.join(os.homedir(), "Desktop", "journal", ".venv", "bin", "python"),
+  ];
+  return candidates.find((candidate) => fs.existsSync(candidate)) || "python3";
+}
+
 const PDF_PARSE_SYSTEM_INSTRUCTION = `You are an expert document structuring engine. Your task is to analyze an entire PDF document and extract clean, sequential chapter and section boundaries.
 
 Guiding Principles:
@@ -124,10 +133,11 @@ export async function renderPdfPagesForOcr(pdfBuffer: Buffer): Promise<RenderedP
     let stdout: string;
     const release = await pdfSubprocessSemaphore.acquire();
     try {
-      ({ stdout } = await execFileAsync("python3", [rendererPath, sourcePath, outputDirectory], {
-        maxBuffer: 1_000_000,
-        timeout: 20_000,
-      }));
+      ({ stdout } = await execFileAsync(
+        resolvePythonBinary(),
+        [rendererPath, sourcePath, outputDirectory],
+        { maxBuffer: 1_000_000, timeout: 20_000 }
+      ));
     } catch (error) {
       const details =
         error && typeof error === "object" ? (error as { stderr?: unknown; stdout?: unknown }) : {};
@@ -406,13 +416,7 @@ export async function parsePdfChapters(
   const rolloutDecision = shouldUseChapterEngineV2(documentHash, process.env);
   const isEngineV2Enabled = rolloutDecision.enabled;
 
-  // Locate python binary (prefer repo venv if available)
-  const pythonBinaryCandidates = [
-    path.join(process.cwd(), ".venv", "bin", "python"),
-    path.join(process.cwd(), "..", ".venv", "bin", "python"),
-    path.join(os.homedir(), "Desktop", "journal", ".venv", "bin", "python"),
-  ];
-  const pythonBinary = pythonBinaryCandidates.find((c) => fs.existsSync(c)) || "python3";
+  const pythonBinary = resolvePythonBinary();
 
   // When V2 engine flag is enabled, invoke chapter_engine/cli.py
   if (isEngineV2Enabled) {
