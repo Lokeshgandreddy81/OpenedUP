@@ -19,6 +19,7 @@ import html
 import io
 import json
 import os
+import re
 import sys
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from typing import Any, Dict, List, Optional
@@ -334,10 +335,21 @@ body {{ font-family: system-ui, sans-serif; margin: 0; padding: 20px; }}
                 }, status=400)
                 return
 
-        # Set annotator metadata
-        data.setdefault("annotator", "human_labeler")
+        # Missing quality metadata must stay out of reviewed evaluation sets.
+        label_quality = data.get("label_quality") or "agent_draft_unreviewed"
+        supplied_annotator = data.get("annotator")
+        has_explicit_annotator = isinstance(supplied_annotator, str) and bool(supplied_annotator.strip())
+        if label_quality == "gold" and not has_explicit_annotator:
+            self._json_response({"error": "Gold labels require an explicit annotator."}, status=400)
+            return
+        data["label_quality"] = label_quality
+        data["annotator"] = supplied_annotator.strip() if has_explicit_annotator else "agent_unattributed"
         data.setdefault("date", datetime.now(timezone.utc).strftime("%Y-%m-%d"))
-        data.setdefault("label_quality", "gold")
+        annotator = data.get("annotator")
+        if data["label_quality"] == "gold":
+            if re.match(r"^(?:agent|model|pipeline|bot)(?:[-_ ]|$)", annotator.strip(), re.IGNORECASE):
+                self._json_response({"error": "Automated annotations cannot be saved as gold labels."}, status=400)
+                return
 
         # Support raw_segments auto-derivation
         if "raw_segments" in data and "segments" not in data:
@@ -354,7 +366,7 @@ body {{ font-family: system-ui, sans-serif; margin: 0; padding: 20px; }}
             return
 
         sha = label.pdf_sha256
-        out_path = os.path.join(self.server.labels_dir, f"{sha[:16]}_gold.json")
+        out_path = os.path.join(self.server.labels_dir, f"{sha[:16]}_{label.label_quality}.json")
         os.makedirs(self.server.labels_dir, exist_ok=True)
         with open(out_path, "w", encoding="utf-8") as f:
             json.dump(label.model_dump(), f, indent=2)
