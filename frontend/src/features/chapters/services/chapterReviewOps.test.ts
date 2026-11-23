@@ -7,6 +7,7 @@ import {
   renameSegment,
   setStartPageOrLine,
   shouldShowChapterReview,
+  submitChapterCorrection,
   splitSegment,
 } from "./chapterReviewOps.js";
 
@@ -95,4 +96,54 @@ test("splitSegment: splits target segment at midpoint", () => {
   assert.equal(split[2]?.title, "Chapter 1B: The Middle");
   assert.equal(split[2]?.start_page, 7);
   assert.equal(split[2]?.end_page, 10);
+});
+
+test("submitChapterCorrection: sends the signed-in Supabase bearer token", async () => {
+  let requestHeaders: Headers | undefined;
+  const result = await submitChapterCorrection(
+    {
+      documentHash: "document-hash",
+      pipelineVersion: "5a.3.0",
+      version: 1,
+      machineSegments: sampleSegments,
+      userSegments: sampleSegments,
+      wasAutoAccepted: false,
+    },
+    async () => "fresh-access-token",
+    async (_input, init) => {
+      requestHeaders = new Headers(init?.headers);
+      return new Response(
+        JSON.stringify({ success: true, correction_id: "correction-1", version: 1, created_at: 1 }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+  );
+
+  assert.equal(requestHeaders?.get("Authorization"), "Bearer fresh-access-token");
+  assert.equal(result.correction_id, "correction-1");
+});
+
+test("submitChapterCorrection: rejects before sending when no signed-in session exists", async () => {
+  let requestSent = false;
+
+  await assert.rejects(
+    submitChapterCorrection(
+      {
+        documentHash: "document-hash",
+        pipelineVersion: "5a.3.0",
+        version: 1,
+        machineSegments: sampleSegments,
+        userSegments: sampleSegments,
+        wasAutoAccepted: false,
+      },
+      async () => null,
+      async () => {
+        requestSent = true;
+        return new Response(null, { status: 200 });
+      }
+    ),
+    /Sign in to save chapter corrections\./
+  );
+
+  assert.equal(requestSent, false);
 });
