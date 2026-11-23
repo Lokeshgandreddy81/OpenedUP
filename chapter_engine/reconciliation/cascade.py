@@ -250,6 +250,32 @@ def verify_candidate_at_target_page(
     return best
 
 
+def _invalidate_duplicate_verified_lines(
+    candidates: List[Candidate],
+    verifications: Dict[str, VerificationMatch],
+) -> None:
+    """Reject ambiguous source entries that all claim the same physical line."""
+    candidates_by_line: Dict[str, List[str]] = {}
+    for candidate in candidates:
+        match = verifications.get(candidate.candidate_id)
+        if match is not None and match.is_verified and match.matched_line_id is not None:
+            candidates_by_line.setdefault(match.matched_line_id, []).append(candidate.candidate_id)
+
+    for candidate_ids in candidates_by_line.values():
+        if len(candidate_ids) < 2:
+            continue
+        for candidate_id in candidate_ids:
+            match = verifications[candidate_id]
+            verifications[candidate_id] = match.model_copy(
+                update={
+                    "is_verified": False,
+                    "matched_line_id": None,
+                    "matched_y": 0.0,
+                    "matched_text": None,
+                }
+            )
+
+
 class CascadeOutput(BaseModel):
     doc_model: DocModel
     header_footer_result: HeaderFooterResult
@@ -444,8 +470,10 @@ def run_verification_cascade(
         for c in bookmarks:
             vm = verify_candidate_at_target_page(c, doc_model, page_window=page_window, min_title_sim=min_sim)
             verifications[c.candidate_id] = vm
-            if vm.is_verified:
-                bm_verified_count += 1
+        _invalidate_duplicate_verified_lines(bookmarks, verifications)
+        bm_verified_count = sum(
+            1 for c in bookmarks if verifications[c.candidate_id].is_verified
+        )
 
     bm_verify_rate = (bm_verified_count / len(bookmarks)) if bookmarks else 0.0
     bm_clean = (
@@ -493,8 +521,10 @@ def run_verification_cascade(
                 exclude_pages=toc_pages,
             )
             verifications[c.candidate_id] = vm
-            if vm.is_verified:
-                toc_verified_count += 1
+        _invalidate_duplicate_verified_lines(chapter_toc, verifications)
+        toc_verified_count = sum(
+            1 for c in chapter_toc if verifications[c.candidate_id].is_verified
+        )
 
     toc_verify_rate = (toc_verified_count / len(chapter_toc)) if chapter_toc else 0.0
     toc_clean = len(chapter_toc) >= 2 and toc_verify_rate >= min_toc_rate

@@ -65,6 +65,66 @@ def _make_pdf_bytes(pages_spec, toc=None) -> bytes:
 
 
 class TestPhase5AReconciliation(unittest.TestCase):
+    def test_part_container_boundary_encloses_all_child_chapters(self) -> None:
+        pdf_bytes = _make_pdf_bytes(
+            [
+                [
+                    ("Part I: Foundations", 20, 120),
+                    ("The part introduction frames the following material with historical context and an overview of the central ideas.", 11, 180),
+                    ("This section introduces the core themes and terminology that readers need before they explore the chapters.", 11, 220),
+                    ("It provides context for the following material and explains how the ideas connect across this part.", 11, 260),
+                    ("These concepts continue through the complete part and prepare readers for the detailed technical discussions.", 11, 300),
+                ],
+                [("Chapter 1: Core Systems", 18, 100), ("Core systems content explains the foundation.", 11, 150)],
+                [("Chapter 2: Distributed Systems", 18, 100), ("Distributed systems content extends the foundation.", 11, 150)],
+                [("Chapter 3: Operations", 18, 100), ("Operations content concludes the part.", 11, 150)],
+                [("Appendix A: Reference", 18, 100), ("Reference material follows the part.", 11, 150)],
+            ],
+            toc=[
+                [1, "Part I: Foundations", 1],
+                [2, "Chapter 1: Core Systems", 2],
+                [2, "Chapter 2: Distributed Systems", 3],
+                [2, "Chapter 3: Operations", 4],
+                [1, "Appendix A: Reference", 5],
+            ],
+        )
+
+        result = extract_chapters(pdf_bytes)
+        part = next(segment for segment in result.segments if segment.segment_type == "part")
+        children = [segment for segment in result.segments if segment.parent_part_id == part.id]
+        appendix = next(segment for segment in result.segments if segment.title.startswith("Appendix A"))
+
+        self.assertEqual(len(children), 3)
+        self.assertEqual(part.start_boundary.page_index, 0)
+        self.assertEqual(part.end_boundary.page_index, appendix.start_boundary.page_index)
+        self.assertAlmostEqual(part.end_boundary.y, appendix.start_boundary.y, places=4)
+
+    def test_part_divider_boundary_is_isolated_to_its_page(self) -> None:
+        pdf_bytes = _make_pdf_bytes(
+            [
+                [("Chapter 1: Opening", 18, 100), ("Opening chapter content fills the page.", 11, 150)],
+                [("Part II: Advanced Topics", 22, 400)],
+                [("Chapter 2: Advanced Systems", 18, 100), ("Advanced chapter content follows the divider.", 11, 150)],
+                [("Chapter 3: Closing", 18, 100), ("Closing chapter content concludes the book.", 11, 150)],
+            ],
+            toc=[
+                [1, "Chapter 1: Opening", 1],
+                [1, "Part II: Advanced Topics", 2],
+                [2, "Chapter 2: Advanced Systems", 3],
+                [1, "Chapter 3: Closing", 4],
+            ],
+        )
+
+        result = extract_chapters(pdf_bytes)
+        part = next(segment for segment in result.segments if segment.segment_type == "part")
+        child = next(segment for segment in result.segments if segment.parent_part_id == part.id)
+
+        self.assertEqual(part.start_boundary.page_index, 1)
+        self.assertAlmostEqual(part.start_boundary.y, 0.0, places=4)
+        self.assertEqual(part.end_boundary.page_index, 1)
+        self.assertAlmostEqual(part.end_boundary.y, 1.0, places=4)
+        self.assertEqual(child.start_boundary.page_index, 2)
+
     def test_short_technical_gate_report_is_not_misclassified_as_chapters(self) -> None:
         doc = fitz.open()
         page_one = doc.new_page(width=612, height=792)
@@ -115,8 +175,8 @@ class TestPhase5AReconciliation(unittest.TestCase):
             f"status={result.status} flags={result.flags} signals={result.signals_used} "
             f"segments={[(s.title, s.segment_type, s.start_page) for s in result.segments]} error={result.error}",
         )
-        self.assertTrue(result.segments)
-        self.assertTrue(all(segment.segment_type == "other" for segment in result.segments))
+        self.assertEqual(result.segments, [])
+        self.assertTrue(result.uncertain_boundaries or "UNVERIFIED_BOUNDARY" in result.flags)
         self.assertLess(result.confidence, result.thresholds.auto_accept)
 
     def test_explicit_chapter_labels_preserve_short_book_structure_despite_numbering_gap(self) -> None:
