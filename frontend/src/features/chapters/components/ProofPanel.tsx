@@ -806,7 +806,7 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
             <div className="relative flex min-h-0 min-w-0 flex-1 basis-[46%] flex-col lg:basis-[60.5%]">
               <div
                 aria-label="Reading breadcrumb"
-                className="relative z-20 grid h-[52px] min-h-[52px] shrink-0 grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-3 select-none bg-white border-b border-neutral-200/70 px-4"
+                className="relative z-20 grid h-[52px] min-h-[52px] shrink-0 grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-2 select-none border-b border-neutral-200/70 bg-white px-3 sm:gap-3 sm:px-4"
               >
                 <div className="flex h-8 w-8 items-center justify-center">
                   {!isSidebarOpen && onOpenSidebar && (
@@ -833,14 +833,14 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                     </button>
                   )}
                 </div>
-                <div className="pointer-events-none flex min-w-0 items-center justify-center gap-2 text-center text-[13px] tracking-normal">
-                  <span className="hidden min-w-0 max-w-[min(34vw,460px)] truncate font-medium text-neutral-400 sm:inline">
+                <div className="pointer-events-none flex min-w-0 items-center justify-center gap-1.5 text-center text-[13px] tracking-normal sm:gap-2">
+                  <span className="hidden min-w-0 max-w-[min(28vw,400px)] truncate font-medium text-neutral-400 sm:inline">
                     {breadcrumbDoc}
                   </span>
                   <span className="hidden select-none px-0.5 font-normal text-neutral-300 sm:inline">
                     ›
                   </span>
-                  <span className="min-w-0 max-w-full truncate font-serif text-[15px] font-medium tracking-tight tabular-nums text-neutral-900 sm:text-[16px]">
+                  <span className="min-w-0 max-w-[min(36vw,500px)] truncate font-serif text-[15px] font-medium tracking-tight tabular-nums text-neutral-900 sm:text-[16px]">
                     {breadcrumbChapter}
                   </span>
                 </div>
@@ -852,9 +852,9 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                       title={isReviewOpen ? "Hide chapter review" : "Open chapter review"}
                       aria-label={isReviewOpen ? "Hide chapter review" : "Open chapter review"}
                       aria-pressed={isReviewOpen}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border-0 bg-neutral-800 text-white transition-colors hover:bg-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700 focus-visible:ring-offset-2 cursor-pointer"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-lg border-0 bg-neutral-800 text-white transition-colors hover:bg-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700 focus-visible:ring-offset-2 cursor-pointer"
                     >
-                      <BookOpenCheck size={18} strokeWidth={1.9} aria-hidden="true" />
+                      <BookOpenCheck size={16} strokeWidth={1.9} aria-hidden="true" />
                     </button>
                   )}
                   <div

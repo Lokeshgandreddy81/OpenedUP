@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
+  ArrowDown,
+  ArrowUp,
   Check,
   ChevronDown,
   ChevronRight,
@@ -65,6 +67,7 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const actionsMenuRef = useRef<HTMLDivElement | null>(null);
   const actionTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const contentScrollRef = useRef<HTMLDivElement | null>(null);
   const hasEdits = JSON.stringify(segments) !== JSON.stringify(baselineSegments);
 
   useEffect(() => {
@@ -222,7 +225,7 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
 
   return (
     <div
-      className="flex h-full w-full flex-col overflow-hidden bg-white text-neutral-900"
+      className="relative flex h-full w-full flex-col overflow-hidden bg-white text-neutral-900"
       aria-busy={isLoadingSavedCorrection}
     >
       {/* Header */}
@@ -287,7 +290,7 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
       )}
 
       {/* Content Area */}
-      <div className="flex-1 space-y-4 overflow-y-auto px-4 py-2">
+      <div ref={contentScrollRef} className="flex-1 space-y-4 overflow-y-auto px-4 py-2">
         {/* Uncertain Boundaries Section */}
         {uncertainBoundaries.length > 0 && (
           <section className="space-y-1">
@@ -528,6 +531,29 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
             })}
           </div>
         </section>
+      </div>
+      <div className="absolute bottom-4 right-4 z-30 flex flex-col gap-1">
+        <button
+          type="button"
+          onClick={() => contentScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" })}
+          aria-label="Scroll review to start"
+          title="Back to start"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-white text-neutral-600 shadow-sm ring-1 ring-neutral-200 transition-colors hover:bg-neutral-100 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700"
+        >
+          <ArrowUp className="h-4 w-4" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            const content = contentScrollRef.current;
+            content?.scrollTo({ top: content.scrollHeight, behavior: "smooth" });
+          }}
+          aria-label="Scroll review to end"
+          title="Go to end"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-white text-neutral-600 shadow-sm ring-1 ring-neutral-200 transition-colors hover:bg-neutral-100 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700"
+        >
+          <ArrowDown className="h-4 w-4" aria-hidden="true" />
+        </button>
       </div>
     </div>
   );
