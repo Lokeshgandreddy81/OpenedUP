@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Award, Search } from "lucide-react";
 import type { AIModelBenchmark, QualityMetrics } from "../types";
+import { getCreatorColor } from "../ui/creatorBranding";
 
 type ComparisonSlot = { slot: string; model: AIModelBenchmark };
 type MetricField = keyof QualityMetrics;
@@ -264,11 +265,11 @@ export const EvaluationComparisonSection: React.FC<{ slots: ComparisonSlot[] }> 
               }}
             >
               <div>Intelligence &amp; Quality</div>
-              {slots.map(({ slot, model }, index) => (
+              {slots.map(({ slot, model }) => (
                 <div key={slot} className="min-w-0 text-center" title={model.name}>
                   <span
                     className="block truncate border border-neutral-200 px-2 py-1.5 text-xs font-semibold normal-case tracking-normal text-white"
-                    style={{ backgroundColor: ["#171717", "#2563eb", "#0f9f83", "#cc785c", "#7568d8"][index % 5] }}
+                    style={{ backgroundColor: getCreatorColor(model.creator) }}
                   >
                     {model.name}
                   </span>

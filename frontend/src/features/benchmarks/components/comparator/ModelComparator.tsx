@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { AIModelBenchmark } from "../types";
 import { CreatorLogo } from "../ui/CreatorLogo";
+import { getCreatorColor } from "../ui/creatorBranding";
 import { CAPABILITY_INDEXES } from "../data/capabilityIndexes";
 import { ComparisonTradeoffChart } from "./ComparisonTradeoffChart";
 import { EvaluationComparisonSection } from "./EvaluationComparisonSection";
@@ -742,7 +743,7 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                 <div key={slot} className="flex items-center justify-center gap-2">
                   <span
                     className="max-w-full truncate rounded-none border border-transparent px-2.5 py-1.5 text-xs font-semibold text-white shadow-none"
-                    style={{ backgroundColor: ["#171717", "#2563eb", "#0f9f83", "#cc785c", "#7568d8"][SLOT_LABELS.indexOf(slot)] }}
+                    style={{ backgroundColor: getCreatorColor(model.creator) }}
                     title={model.name}
                   >
                     {model.name}
