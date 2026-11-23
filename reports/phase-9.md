@@ -246,6 +246,7 @@ This follow-up records additional hardening fixes and corrects earlier overclaim
 
 ### Known issues and release blockers
 
+- The main-branch integration workspace test run has one unrelated existing failure: `Sara System Prompt Overhaul: Word count reduction and size constraint` reports 3,204 words against its 3,200-word ceiling. No chat prompt files are part of the chapter change set.
 - **RSS is sampled, not hard-capped by the OS.** The 512 MB worker limit is checked every 50 ms and over-budget jobs are killed; a brief peak between samples can exceed the threshold. A strict per-job cap still requires OS cgroup/container isolation. Earlier traced-memory measurements do not establish a hard RSS guarantee.
 - **Native x86 OCR remains unverified.** The production image builds for amd64 and synthetic born-digital extraction succeeds under Rosetta, but OCR of the synthetic scanned PDF exceeded the 512 MB sampled worker watchdog under Rosetta. A native x86 run is needed to determine whether this is specific to emulation or a real deployment constraint; DPI was not reduced because the lower-resolution probe degraded OCR text.
 - **OCR accuracy at the memory-safe resolution is unproven on real scans.** The 72 DPI configuration passes synthetic OCR fixtures under the existing sampled 512 MB watchdog; reviewed real scan labels are needed before claiming real-world quality.

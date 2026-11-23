@@ -205,10 +205,9 @@ export function shouldUseChapterEngineV2(
   }
 
   const rawPct = env["CHAPTER_ENGINE_V2_ROLLOUT_PCT"];
-  if (rawPct !== undefined && rawPct !== "") {
-    const parsedPct = parseInt(rawPct, 10);
-    const clampedPct = Math.max(0, Math.min(100, Number.isFinite(parsedPct) ? parsedPct : 0));
-    if (clampedPct > 0 && bucket < clampedPct) {
+  if (rawPct !== undefined && /^\d+$/.test(rawPct)) {
+    const parsedPct = Number(rawPct);
+    if (Number.isInteger(parsedPct) && parsedPct > 0 && parsedPct <= 100 && bucket < parsedPct) {
       return { enabled: true, reason: "rollout_bucket", bucket };
     }
   }
@@ -298,14 +297,12 @@ async function runShadowComparison(params: {
         const record = {
           timestamp: new Date().toISOString(),
           document_hash: params.documentHash,
-          document_title: params.legacyResult.document_title,
           total_pages: params.legacyResult.total_pages,
           pipeline_version: pipelineVersion,
           legacy: {
             chapter_count: legacyCount,
             chapters: legacyChapters.map((c) => ({
               chapter_number: c.chapter_number,
-              title: c.title,
               start_page: c.start_page,
               end_page: c.end_page,
             })),
@@ -317,7 +314,6 @@ async function runShadowComparison(params: {
             confidence: v2Confidence,
             chapters: v2Chapters.map((c: any) => ({
               chapter_number: c.chapter_number,
-              title: c.title,
               start_page: c.start_page,
               end_page: c.end_page,
             })),
