@@ -190,14 +190,14 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
   return (
     <>
       {/* ─── PERMANENT PRIMARY RAIL (56px) — Always visible on desktop across all views ─── */}
-      <div className="hidden sm:flex h-full w-14 shrink-0 flex-col items-center gap-2 border-r border-neutral-200/80 bg-white py-3 select-none z-30">
+      <div className="hidden md:flex h-full w-14 shrink-0 flex-col items-center gap-2 border-r border-neutral-200/80 bg-white py-3 select-none z-30">
         {/* Scheduled */}
         <button
           type="button"
           onClick={onOpenScheduledTasks}
-          title="Scheduled tasks"
           aria-label="Scheduled tasks"
-          className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
+          data-tooltip="Scheduled tasks"
+          className={`group relative w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 after:pointer-events-none after:absolute after:left-full after:top-1/2 after:z-50 after:ml-2 after:-translate-y-1/2 after:whitespace-nowrap after:border after:border-neutral-200 after:bg-white after:px-2.5 after:py-1.5 after:text-xs after:font-medium after:text-neutral-900 after:shadow-sm after:content-[attr(data-tooltip)] after:opacity-0 after:transition-opacity hover:after:opacity-100 focus-visible:after:opacity-100 ${
             activeView === "scheduled"
               ? "bg-neutral-100 text-neutral-950 font-medium"
               : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
@@ -210,9 +210,9 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
         <button
           type="button"
           onClick={() => onSelectView?.("benchmarks")}
-          title="Benchmarks"
           aria-label="Benchmarks"
-          className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
+          data-tooltip="Benchmarks"
+          className={`group relative w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 after:pointer-events-none after:absolute after:left-full after:top-1/2 after:z-50 after:ml-2 after:-translate-y-1/2 after:whitespace-nowrap after:border after:border-neutral-200 after:bg-white after:px-2.5 after:py-1.5 after:text-xs after:font-medium after:text-neutral-900 after:shadow-sm after:content-[attr(data-tooltip)] after:opacity-0 after:transition-opacity hover:after:opacity-100 focus-visible:after:opacity-100 ${
             activeView === "benchmarks"
               ? "bg-neutral-100 text-neutral-950 font-medium"
               : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
@@ -225,9 +225,9 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
         <button
           type="button"
           onClick={() => onSelectView?.("roadmaps")}
-          title="Roadmaps"
           aria-label="Roadmaps"
-          className={`w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
+          data-tooltip="Roadmaps"
+          className={`group relative w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 after:pointer-events-none after:absolute after:left-full after:top-1/2 after:z-50 after:ml-2 after:-translate-y-1/2 after:whitespace-nowrap after:border after:border-neutral-200 after:bg-white after:px-2.5 after:py-1.5 after:text-xs after:font-medium after:text-neutral-900 after:shadow-sm after:content-[attr(data-tooltip)] after:opacity-0 after:transition-opacity hover:after:opacity-100 focus-visible:after:opacity-100 ${
             activeView === "roadmaps"
               ? "bg-neutral-100 text-neutral-950 font-medium"
               : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
@@ -242,7 +242,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
         <aside
           ref={sidebarRef}
           aria-label="Chat history"
-          className="absolute inset-y-0 left-0 z-40 flex h-full w-[272px] min-w-[272px] max-w-[272px] shrink-0 flex-col border-r border-neutral-200/80 bg-white py-3 select-none shadow-[12px_0_36px_-28px_rgba(0,0,0,0.12)] transition-all duration-150 sm:static sm:w-[272px] sm:shadow-none"
+          className="absolute inset-y-0 left-0 z-40 flex h-full w-[272px] min-w-[272px] max-w-[272px] shrink-0 flex-col border-r border-neutral-200/80 bg-white py-3 select-none shadow-[12px_0_36px_-28px_rgba(0,0,0,0.12)] transition-all duration-150 md:static md:w-[272px] md:shadow-none"
         >
           {/* Top action row: Sara brand + Search + Collapse sidebar matching screenshot */}
           <div className="flex items-center justify-between px-3.5 pb-2.5 mb-1">
@@ -472,7 +472,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
 
                       {/* Three dots (...) and Pin actions */}
                       <div
-                        className={`flex items-center gap-0.5 ${
+                        className={`chat-sidebar-conversation-actions flex items-center gap-0.5 ${
                           isActive || isMenuOpen || conv.isPinned
                             ? "opacity-100"
                             : "opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
