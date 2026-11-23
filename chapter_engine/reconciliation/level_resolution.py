@@ -16,7 +16,6 @@ from pydantic import BaseModel, Field
 from chapter_engine.page_map import PageMapResult
 from chapter_engine.reconciliation.alignment import AlignedEntry
 from chapter_engine.reconciliation.cascade import load_reconciliation_config, normalize_heading_text
-from chapter_engine.signals.page_shape import PageShapeModel
 from chapter_engine.signals.sequence import extract_number_from_heading
 
 try:
@@ -107,7 +106,6 @@ def _extract_display_number(title: str, seg_type: SegmentType) -> Optional[str]:
 def resolve_structural_levels(
     entries: List[AlignedEntry],
     page_map: Optional[PageMapResult] = None,
-    page_shape: Optional[PageShapeModel] = None,
     total_pages: int = 1,
     config: Optional[Dict[str, Any]] = None,
 ) -> LevelResolutionResult:
@@ -138,13 +136,7 @@ def resolve_structural_levels(
         is_part_kw = (not is_chap_kw) and (
             _matches_any_keyword(norm, part_kws) or bool(_CJK_PART_RE.match(e.title))
         )
-        is_divider = bool(
-            page_shape is not None
-            and e.target_page_index in page_shape.pages
-            and page_shape.pages[e.target_page_index].is_part_divider
-            and not is_chap_kw
-        )
-        if is_part_kw or is_divider:
+        if is_part_kw:
             has_explicit_part = True
             break
 
@@ -227,12 +219,6 @@ def resolve_structural_levels(
             _matches_any_keyword(norm, part_kws) or bool(_CJK_PART_RE.match(e.title))
         )
         is_intro_kw = _matches_any_keyword(norm, intro_kws)
-        is_divider = bool(
-            page_shape is not None
-            and e.target_page_index in page_shape.pages
-            and page_shape.pages[e.target_page_index].is_part_divider
-        )
-
         # Sub-chapter sections dropped per SPEC Ruling 3
         if is_sub_num or (e.detected_level > chapter_level and not is_chap_kw and not is_back_kw):
             dropped_sections.append(e)
@@ -244,7 +230,7 @@ def resolve_structural_levels(
             in_roman_front = page_map.mapping[e.target_page_index].style == "roman"
 
         seg_type: SegmentType
-        if is_part_kw or (is_divider and not is_chap_kw and not is_front_kw and not is_back_kw):
+        if is_part_kw:
             seg_type = "part"
         elif is_back_kw and (last_chapter_pos is None or idx >= first_chapter_pos if first_chapter_pos is not None else True):
             seg_type = "back_matter"

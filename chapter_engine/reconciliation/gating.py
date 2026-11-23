@@ -41,7 +41,7 @@ from chapter_engine.reconciliation.level_resolution import (
     ResolvedEntry,
     resolve_structural_levels,
 )
-from chapter_engine.signals.page_shape import PageShapeModel
+from chapter_engine.signals.page_shape import PageShapeModel, analyze_page_shape
 from chapter_engine.signals.sequence import SequenceAnalysisResult
 
 try:
@@ -316,6 +316,10 @@ def build_extraction_result(
     short_document_max_pages = int(ns_cfg.get("short_document_max_pages", 25))
     ns_default_conf = float(ns_cfg.get("default_confidence", 0.35))
     blocking_flags = set(cfg.get("confidence", {}).get("blocking_flags", []))
+    sequence_has_gaps = bool(
+        cascade.sequence_analysis
+        and any(group.has_gaps for group in cascade.sequence_analysis.sequences)
+    )
 
     doc_model = cascade.doc_model
     total_pages = doc_model.total_pages
@@ -365,8 +369,7 @@ def build_extraction_result(
             explicit_chapter_count += 1
     short_unstructured_numbering = (
         0 < total_pages < short_document_max_pages
-        and cascade.primary_source in ("bookmarks", "printed_toc")
-        and "NUMBERING_GAP" in flags
+        and ("NUMBERING_GAP" in flags or sequence_has_gaps)
         and explicit_chapter_count < min_structured
     )
     has_unresolved_trusted_candidates = (
@@ -400,12 +403,14 @@ def build_extraction_result(
         # Build non-overlapping 'other' segments (SPEC Ruling 8: relaxed leading/contiguity/trailing)
         deduped = _deduplicate_monotonic_entries(verified_resolved)
         segments: List[Segment] = []
-        for idx, r in enumerate(deduped):
+        # Contradictory numbering is not enough evidence to publish section spans.
+        reviewable_entries = [] if short_unstructured_numbering else deduped
+        for idx, r in enumerate(reviewable_entries):
             p_s = max(0, min(total_pages - 1, r.entry.target_page_index))
             y_s = max(0.0, min(1.0 - 2 * Y_TOLERANCE, r.entry.target_y))
-            if idx + 1 < len(deduped):
-                p_e = max(p_s, min(total_pages - 1, deduped[idx + 1].entry.target_page_index))
-                y_e = deduped[idx + 1].entry.target_y
+            if idx + 1 < len(reviewable_entries):
+                p_e = max(p_s, min(total_pages - 1, reviewable_entries[idx + 1].entry.target_page_index))
+                y_e = reviewable_entries[idx + 1].entry.target_y
                 if p_e == p_s and y_e - y_s <= Y_TOLERANCE:
                     y_e = 1.0
             else:
@@ -453,6 +458,9 @@ def build_extraction_result(
 
     # Structured document: frame contiguous segments with Leading (0, 0.0) and Trailing (total_pages-1, 1.0)
     deduped = _deduplicate_monotonic_entries(verified_resolved)
+    page_shape = cascade.page_shape
+    if page_shape is None and any(r.segment_type == "part" for r in deduped):
+        page_shape = analyze_page_shape(doc_model, cascade.header_footer_result)
 
     # Check if we need an implicit leading front_matter segment before the first boundary
     first_entry = deduped[0].entry
@@ -521,36 +529,57 @@ def build_extraction_result(
     # Build contiguous Segment list
     segments_out: List[Segment] = []
     n_framed = len(framed)
+
+    def _entry_start(entry: ResolvedEntry) -> Tuple[int, float]:
+        page_index = max(0, min(total_pages - 1, entry.entry.target_page_index))
+        if entry.segment_type == "part" and page_shape is not None:
+            features = page_shape.pages.get(page_index)
+            if features is not None and features.is_part_divider:
+                return page_index, 0.0
+        return page_index, max(0.0, min(1.0, entry.entry.target_y))
+
     for i, (r, seg_conf, seg_id, parent_pid) in enumerate(framed):
-        p_s = 0 if i == 0 else max(0, min(total_pages - 1, r.entry.target_page_index))
-        y_s = 0.0 if i == 0 else max(0.0, min(1.0 - 2 * Y_TOLERANCE, r.entry.target_y))
+        entry_page, entry_y = _entry_start(r)
+        p_s = 0 if i == 0 else entry_page
+        y_s = 0.0 if i == 0 else min(1.0 - 2 * Y_TOLERANCE, entry_y)
         lid_s = r.entry.matched_line_id
 
-        # If this is a 'part' whose next segment is its child chapter (parent_part_id == seg_id),
-        # SPEC Ruling 11 & schema lines 284, 316 allow the part segment to span to its divider end
-        # or enclosing range while child starts at its own boundary.
+        page_features = page_shape.pages.get(p_s) if r.segment_type == "part" and page_shape is not None else None
+        is_part_divider = bool(page_features and page_features.is_part_divider)
+
         is_part_container = (
             r.segment_type == "part"
             and i + 1 < n_framed
             and framed[i + 1][3] == seg_id
+            and not is_part_divider
         )
 
-        if is_part_container:
-            # Find last child belonging to this part so part container spans all its children,
-            # OR if divider page, span the divider page [p_s, y_s] -> [next_start]
-            next_r = framed[i + 1][0]
-            p_e = max(p_s, min(total_pages - 1, next_r.entry.target_page_index))
-            y_e = next_r.entry.target_y
+        if is_part_divider:
+            # Ruling 11 isolates a single-leaf part divider to its physical page.
+            p_e = p_s
+            y_e = 1.0
+        elif is_part_container:
+            # A part container encloses every child chapter up to the next peer
+            # segment (or the document edge when the part is last).
+            child_indices = [
+                child_index
+                for child_index in range(i + 1, n_framed)
+                if framed[child_index][3] == seg_id
+            ]
+            last_child_index = child_indices[-1]
+            if last_child_index + 1 < n_framed:
+                next_peer = framed[last_child_index + 1][0]
+                p_e, y_e = _entry_start(next_peer)
+                p_e = max(p_s, p_e)
+            else:
+                p_e = total_pages - 1
+                y_e = 1.0
             if p_e == p_s and (y_e - y_s) <= Y_TOLERANCE:
-                if p_s + 1 < total_pages:
-                    p_e = p_s
-                    y_e = 1.0
-                else:
-                    y_e = 1.0
+                y_e = min(1.0, y_s + 0.01)
         elif i + 1 < n_framed:
             next_r = framed[i + 1][0]
-            p_e = max(p_s, min(total_pages - 1, next_r.entry.target_page_index))
-            y_e = max(0.0, min(1.0, next_r.entry.target_y))
+            p_e, y_e = _entry_start(next_r)
+            p_e = max(p_s, p_e)
             if p_e == p_s and (y_e - y_s) <= Y_TOLERANCE:
                 # Guarantee strict within-page monotonicity
                 y_e = min(1.0, y_s + 0.01)
@@ -704,7 +733,6 @@ def reconcile_signals(
     lvl_res = resolve_structural_levels(
         aligned,
         page_map=cascade.page_map,
-        page_shape=cascade.page_shape,
         total_pages=cascade.doc_model.total_pages,
         config=cfg,
     )
@@ -741,7 +769,6 @@ def reconcile_signals(
             lvl_res = resolve_structural_levels(
                 combined_aligned,
                 page_map=cascade.page_map,
-                page_shape=cascade.page_shape,
                 total_pages=cascade.doc_model.total_pages,
                 config=cfg,
             )
