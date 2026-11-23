@@ -86,10 +86,15 @@ def _build_aligned_from_bookmarks(cascade: CascadeOutput) -> List[AlignedEntry]:
     for idx, c in enumerate(cascade.bookmarks):
         vm = cascade.verifications.get(c.candidate_id)
         if vm is not None:
-            p = max(0, min(cascade.doc_model.total_pages - 1, vm.verified_page_index))
-            y = vm.matched_y if vm.is_verified else 0.0
-            lid = vm.matched_line_id if vm.is_verified else None
-            is_ver = bool(vm.is_verified and lid is not None)
+            is_ver = bool(vm.is_verified and vm.matched_line_id is not None)
+            if is_ver:
+                p = max(0, min(cascade.doc_model.total_pages - 1, vm.verified_page_index))
+                y = vm.matched_y
+                lid = vm.matched_line_id
+            else:
+                p = max(0, min(cascade.doc_model.total_pages - 1, c.candidate_page_index))
+                y = 0.0
+                lid = None
             sim = vm.title_sim
             h_str = vm.heading_strength
         else:
@@ -317,21 +322,42 @@ def build_extraction_result(
     total_words = _compute_total_words(doc_model)
     header_y = cascade.header_footer_result.header_band_y
     footer_y = cascade.header_footer_result.footer_band_y
+    conf_by_cid = {
+        r.entry.candidate_id: boundary_confidences[idx]
+        for idx, r in enumerate(resolved)
+        if idx < len(boundary_confidences)
+    }
+
+    verified_indices = [
+        idx
+        for idx, r in enumerate(resolved)
+        if r.entry.is_verified and r.entry.matched_line_id is not None
+    ]
+    verified_index_map = {old_idx: new_idx for new_idx, old_idx in enumerate(verified_indices)}
+    verified_resolved = [
+        resolved[old_idx].model_copy(
+            update={
+                "parent_part_index": verified_index_map.get(resolved[old_idx].parent_part_index)
+                if resolved[old_idx].parent_part_index is not None
+                else None
+            }
+        )
+        for old_idx in verified_indices
+    ]
 
     if timings is None:
         timings = ExtractionTimings(total_ms=0.0, stages={})
 
-    # Determine whether credible macro-structure exists. Numbered bookmark labels
-    # with gaps are common in technical documents (for example, source line
-    # references); on short documents they are not sufficient evidence of chapters
-    # unless at least the configured minimum explicitly identify chapters.
-    credible_count = sum(1 for r in resolved if r.segment_type in ("chapter", "part"))
+    # Only line-backed entries count as macro-structure. Numbered bookmark labels
+    # with gaps on short documents remain weak evidence unless the configured
+    # minimum of verified headings explicitly identifies chapters.
+    credible_count = sum(1 for r in verified_resolved if r.segment_type in ("chapter", "part"))
     chapter_keywords = [
         normalize_heading_text(str(keyword), strip_prefix=False)
         for keyword in cfg.get("level_resolution", {}).get("chapter_keywords", [])
     ]
     explicit_chapter_count = 0
-    for r in resolved:
+    for r in verified_resolved:
         if r.segment_type != "chapter":
             continue
         normalized_title = normalize_heading_text(r.entry.title, strip_prefix=False)
@@ -343,13 +369,36 @@ def build_extraction_result(
         and "NUMBERING_GAP" in flags
         and explicit_chapter_count < min_structured
     )
-    is_no_structure = len(resolved) == 0 or (
-        credible_count < min_structured and cascade.primary_source not in ("bookmarks", "printed_toc")
-    ) or short_unstructured_numbering
+    has_unresolved_trusted_candidates = (
+        len(resolved) > 0
+        and len(verified_resolved) == 0
+        and cascade.primary_source in ("bookmarks", "printed_toc")
+    )
+    if has_unresolved_trusted_candidates and not short_unstructured_numbering:
+        review_flags = sorted(set(flags + ["UNVERIFIED_SOURCE_CANDIDATES"]))
+        doc_conf = compute_document_confidence(boundary_confidences, review_flags, cfg)
+        doc_conf = max(review_t, min(auto_t - 0.01, doc_conf))
+        return ExtractionResult(
+            schema_version=str(cfg.get("schema_version", "1.0.0")),
+            pipeline_version=str(cfg.get("pipeline_version", "5a.3.0")),
+            document_title=cascade.document_title,
+            total_pages=total_pages,
+            total_words=total_words,
+            status="needs_review",
+            thresholds=thresholds,
+            flags=review_flags,
+            segments=[],
+            uncertain_boundaries=list(uncertain_boundaries),
+            signals_used=list(cascade.signals_used),
+            confidence=round(doc_conf, 4),
+            timings=timings,
+        )
+
+    is_no_structure = len(verified_resolved) == 0 or credible_count < min_structured or short_unstructured_numbering
 
     if is_no_structure:
         # Build non-overlapping 'other' segments (SPEC Ruling 8: relaxed leading/contiguity/trailing)
-        deduped = _deduplicate_monotonic_entries(resolved)
+        deduped = _deduplicate_monotonic_entries(verified_resolved)
         segments: List[Segment] = []
         for idx, r in enumerate(deduped):
             p_s = max(0, min(total_pages - 1, r.entry.target_page_index))
@@ -365,7 +414,7 @@ def build_extraction_result(
             start_b = Boundary(page_index=p_s, y=y_s, line_id=r.entry.matched_line_id)
             end_b = Boundary(page_index=p_e, y=y_e, line_id=None)
             content, wc, ep = _slice_segment_content(doc_model, start_b, end_b, header_y, footer_y)
-            seg_conf = boundary_confidences[idx] if idx < len(boundary_confidences) else ns_default_conf
+            seg_conf = conf_by_cid.get(r.entry.candidate_id, ns_default_conf)
             segments.append(
                 Segment(
                     id=f"sec_{idx + 1}",
@@ -396,16 +445,14 @@ def build_extraction_result(
             thresholds=thresholds,
             flags=ns_flags,
             segments=segments,
-            uncertain_boundaries=[],
+            uncertain_boundaries=list(uncertain_boundaries),
             signals_used=list(cascade.signals_used),
             confidence=round(doc_conf, 4),
             timings=timings,
         )
 
     # Structured document: frame contiguous segments with Leading (0, 0.0) and Trailing (total_pages-1, 1.0)
-    deduped = _deduplicate_monotonic_entries(resolved)
-    # Align confidences to deduped list
-    conf_by_cid = {r.entry.candidate_id: boundary_confidences[i] for i, r in enumerate(resolved) if i < len(boundary_confidences)}
+    deduped = _deduplicate_monotonic_entries(verified_resolved)
 
     # Check if we need an implicit leading front_matter segment before the first boundary
     first_entry = deduped[0].entry
@@ -446,7 +493,7 @@ def build_extraction_result(
 
     # Map original resolved objects to assigned part ids
     orig_id_to_part_id: Dict[int, str] = {}
-    for orig_idx, r in enumerate(resolved):
+    for orig_idx, r in enumerate(verified_resolved):
         if r.segment_type == "part":
             part_counter += 1
             orig_id_to_part_id[orig_idx] = f"part_{part_counter}"

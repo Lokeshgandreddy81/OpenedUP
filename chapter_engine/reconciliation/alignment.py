@@ -210,6 +210,9 @@ def align_toc_to_pages(
     max_expected_pages = int(cfg.get("max_expected_chapter_pages", 80))
     min_match_score = float(cfg.get("min_match_score", 0.28))
     unpaginated_min_sim = float(cfg.get("unpaginated_min_title_similarity", 0.65))
+    min_match_similarity = float(
+        (config or {}).get("cascade", {}).get("min_title_similarity_verify", 0.55)
+    )
 
     toc_pages: Set[int] = set(toc_page_indices or set())
     for c in toc_candidates:
@@ -290,6 +293,8 @@ def align_toc_to_pages(
             sim = title_similarity(c.title, a.text)
             pair_sim[(i, j)] = sim
 
+            if sim < min_match_similarity:
+                continue
             if not paginated and sim < unpaginated_min_sim:
                 continue
             if paginated:

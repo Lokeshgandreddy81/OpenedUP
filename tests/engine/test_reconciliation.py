@@ -38,6 +38,12 @@ from chapter_engine.reconciliation import (
     run_verification_cascade,
     targeted_gap_search,
 )
+from chapter_engine.reconciliation.cascade import (
+    CascadeOutput,
+    VerificationMatch,
+    verify_candidate_at_target_page,
+)
+from chapter_engine.reconciliation.gating import _build_aligned_from_bookmarks
 from python.src.chapter_schemas import Candidate, Evidence, ExtractionResult, Y_TOLERANCE
 
 
@@ -179,6 +185,90 @@ class TestPhase5AReconciliation(unittest.TestCase):
         ExtractionResult.model_validate(result.model_dump())
         self.assertIn(result.status, ("auto_accepted", "needs_review"))
 
+    def test_extracted_chapter_boundaries_match_their_heading_lines(self) -> None:
+        pdf_bytes = _make_pdf_bytes(
+            [
+                [("A Verified Book", 22, 120)],
+                [
+                    ("Chapter 1: Foundations", 18, 100),
+                    ("Foundational content explains the central idea of the chapter.", 11, 160),
+                    ("Additional prose develops the supporting concepts and examples.", 11, 190),
+                    ("A further paragraph connects the ideas to the wider subject.", 11, 220),
+                ],
+                [
+                    ("Chapter 2: Systems", 18, 100),
+                    ("Systems content explains how the components work together.", 11, 160),
+                    ("Additional prose develops the interactions and constraints.", 11, 190),
+                    ("A further paragraph describes the resulting behavior.", 11, 220),
+                ],
+                [
+                    ("Chapter 3: Conclusions", 18, 100),
+                    ("Conclusion content summarizes the argument and findings.", 11, 160),
+                    ("Additional prose reviews the evidence and implications.", 11, 190),
+                    ("A final paragraph states the broader conclusion.", 11, 220),
+                ],
+            ],
+            toc=[
+                [1, "Chapter 1: Foundations", 2],
+                [1, "Chapter 2: Systems", 3],
+                [1, "Chapter 3: Conclusions", 4],
+            ],
+        )
+
+        result = extract_chapters(pdf_bytes)
+        doc_model = DocModel.from_pdf(pdf_bytes, force_reparse=True)
+
+        chapter_segments = [segment for segment in result.segments if segment.segment_type == "chapter"]
+        self.assertEqual([segment.title for segment in chapter_segments], [
+            "Chapter 1: Foundations",
+            "Chapter 2: Systems",
+            "Chapter 3: Conclusions",
+        ])
+        for segment in chapter_segments:
+            boundary = segment.start_boundary
+            self.assertIsNotNone(boundary.line_id, segment.title)
+            lines = doc_model.pages[boundary.page_index].lines
+            heading = next(line for line in lines if line.line_id == boundary.line_id)
+            self.assertEqual(
+                heading.text.strip(),
+                segment.title,
+                f"boundary={boundary.model_dump()} page_lines={[line.text for line in lines]}",
+            )
+            self.assertAlmostEqual(boundary.y, heading.bbox.y0, delta=Y_TOLERANCE)
+
+    def test_unverified_toc_entry_is_reviewed_but_not_used_as_a_segment_boundary(self) -> None:
+        pdf_bytes = _make_pdf_bytes(
+            [
+                [("A Verified Book", 22, 120)],
+                [
+                    ("Chapter 1: Foundations", 18, 100),
+                    ("Foundational content explains the central idea.", 11, 160),
+                    ("Additional prose supports the first chapter.", 11, 190),
+                ],
+                [("Unrelated appendix material.", 11, 100), ("More unrelated text.", 11, 130)],
+                [
+                    ("Chapter 3: Conclusions", 18, 100),
+                    ("Conclusion content summarizes the findings.", 11, 160),
+                    ("Additional prose supports the final chapter.", 11, 190),
+                ],
+                [("Closing notes.", 11, 100)],
+            ],
+            toc=[
+                [1, "Chapter 1: Foundations", 2],
+                [1, "Chapter 2: Intergalactic Saturn", 3],
+                [1, "Chapter 3: Conclusions", 4],
+            ],
+        )
+
+        result = extract_chapters(pdf_bytes)
+
+        self.assertEqual(result.status, "needs_review")
+        self.assertEqual(
+            [segment.title for segment in result.segments if segment.segment_type == "chapter"],
+            ["Chapter 1: Foundations", "Chapter 3: Conclusions"],
+        )
+        self.assertTrue(any("Intergalactic Saturn" in boundary.reason for boundary in result.uncertain_boundaries))
+
     def test_monotonic_alignment_invariant(self) -> None:
         """
         Production invariant: align_toc_to_pages must produce strictly monotonic
@@ -229,6 +319,118 @@ class TestPhase5AReconciliation(unittest.TestCase):
                 f"Non-monotonic alignment: {a} -> {b}",
             )
 
+    def test_low_similarity_toc_candidate_does_not_claim_a_heading_line(self) -> None:
+        pdf_bytes = _make_pdf_bytes(
+            [
+                [("Table of Contents", 18, 80), ("95 return ........ 2", 11, 130)],
+                [("Run Tests || Exit", 16, 100), ("The tests validate the release.", 11, 150)],
+                [("Additional body text.", 11, 100)],
+            ]
+        )
+        doc_model = DocModel.from_pdf(pdf_bytes, force_reparse=True)
+        candidate = Candidate(
+            candidate_id="toc_false_boundary",
+            title="95 return",
+            raw_heading="95 return",
+            candidate_page_index=1,
+            y=0.0,
+            detected_level=1,
+            signals=[
+                Evidence(
+                    signal="printed_toc",
+                    raw_text="95 return ........ 2",
+                    page_index=0,
+                    confidence=0.85,
+                    details={"toc_page_index": 0, "printed_page_label": "2"},
+                )
+            ],
+            confidence=0.85,
+        )
+
+        aligned = align_toc_to_pages([candidate], doc_model, toc_page_indices={0})[0]
+
+        self.assertFalse(aligned.is_matched)
+        self.assertFalse(aligned.is_verified)
+        self.assertIsNone(aligned.matched_line_id)
+        self.assertEqual(aligned.target_page_index, 1)
+        self.assertEqual(aligned.target_y, 0.0)
+
+    def test_bookmark_verification_rejects_partial_body_text_as_heading(self) -> None:
+        doc_model = DocModel.from_pdf(
+            _make_pdf_bytes(
+                [
+                    [("A Verified Book", 22, 120)],
+                    [("Chapter 1: Foundations", 18, 100), ("Foundational content.", 11, 160)],
+                    [("Chapter 2: Systems", 18, 100), ("Systems content.", 11, 160)],
+                    [("Chapter 3: Conclusions", 18, 100), ("Conclusion content.", 11, 160)],
+                ]
+            ),
+            force_reparse=True,
+        )
+        HeaderFooterModel.analyze(doc_model)
+        candidate = Candidate(
+            candidate_id="chapter_one_bookmark",
+            title="Chapter 1: Foundations",
+            raw_heading="Chapter 1: Foundations",
+            candidate_page_index=1,
+            y=0.0,
+            detected_level=1,
+            signals=[
+                Evidence(
+                    signal="outline_bookmark",
+                    raw_text="Chapter 1: Foundations",
+                    page_index=1,
+                    confidence=0.8,
+                )
+            ],
+            confidence=0.8,
+        )
+
+        verified = verify_candidate_at_target_page(candidate, doc_model, page_window=0)
+
+        self.assertFalse(verified.is_verified)
+        self.assertIsNone(verified.matched_line_id)
+
+    def test_unverified_bookmark_keeps_its_declared_page_instead_of_best_guess(self) -> None:
+        doc_model = DocModel.from_pdf(
+            _make_pdf_bytes([[("Unrelated page one", 11, 100)], [("Unrelated page two", 11, 100)]]),
+            force_reparse=True,
+        )
+        header_footer = HeaderFooterModel.analyze(doc_model)
+        page_map = PageMapModel.build(doc_model, header_footer)
+        candidate = Candidate(
+            candidate_id="unverified_bookmark",
+            title="Chapter 95: Missing Heading",
+            raw_heading="Chapter 95: Missing Heading",
+            candidate_page_index=0,
+            y=0.0,
+            detected_level=1,
+            signals=[Evidence(signal="outline_bookmark", raw_text="Chapter 95: Missing Heading", page_index=0, confidence=0.8)],
+            confidence=0.8,
+        )
+        cascade = CascadeOutput(
+            doc_model=doc_model,
+            header_footer_result=header_footer,
+            page_map=page_map,
+            bookmarks=[candidate],
+            primary_source="bookmarks",
+            verifications={
+                candidate.candidate_id: VerificationMatch(
+                    is_verified=False,
+                    verified_page_index=1,
+                    matched_line_id=None,
+                    matched_y=0.0,
+                )
+            },
+        )
+
+        aligned = _build_aligned_from_bookmarks(cascade)[0]
+
+        self.assertFalse(aligned.is_verified)
+        self.assertIsNone(aligned.matched_line_id)
+        self.assertEqual(aligned.target_page_index, candidate.candidate_page_index)
+        self.assertEqual(aligned.target_y, 0.0)
+
     def test_unverified_candidate_cannot_auto_accept_invariant(self) -> None:
         """
         Production invariant: any candidate with matched_line_id=None or is_verified=False
@@ -247,7 +449,10 @@ class TestPhase5AReconciliation(unittest.TestCase):
         )
         result = extract_chapters(pdf_bytes)
         ExtractionResult.model_validate(result.model_dump())
-        self.assertNotEqual(result.status, "auto_accepted")
+        self.assertEqual(result.status, "needs_review")
+        self.assertEqual(result.segments, [])
+        self.assertFalse(any(segment.segment_type == "chapter" for segment in result.segments))
+        self.assertTrue(any("no verified heading line" in boundary.reason for boundary in result.uncertain_boundaries))
 
         # Direct confidence cap check
         unver_entry = AlignedEntry(
@@ -370,6 +575,57 @@ class TestPhase5AReconciliation(unittest.TestCase):
         doc_c = compute_document_confidence([0.10], ["A", "B", "C", "D", "E", "F"])
         self.assertGreaterEqual(doc_c, 0.0)
         self.assertLessEqual(doc_c, 1.0)
+
+    def test_unverified_numbered_boundaries_do_not_create_numbering_gap_warning(self) -> None:
+        entries = [
+            ResolvedEntry(
+                entry=AlignedEntry(
+                    toc_entry_index=index,
+                    candidate_id=f"unverified_{number}",
+                    title=f"{number} return",
+                    raw_heading=f"{number} return",
+                    target_page_index=index,
+                    target_y=0.0,
+                    is_matched=False,
+                    is_verified=False,
+                ),
+                segment_type="chapter",
+                display_number=str(number),
+            )
+            for index, number in enumerate((95, 104))
+        ]
+
+        result = check_boundary_consistency(entries, total_pages=2)
+
+        self.assertIn("UNVERIFIED_BOUNDARY", result.flags)
+        self.assertNotIn("NUMBERING_GAP", result.flags)
+        self.assertEqual(result.gap_windows, [])
+
+    def test_non_adjacent_verified_duplicate_chapter_numbers_are_still_flagged(self) -> None:
+        entries = [
+            ResolvedEntry(
+                entry=AlignedEntry(
+                    toc_entry_index=index,
+                    candidate_id=f"verified_{index}",
+                    title=title,
+                    raw_heading=title,
+                    target_page_index=index,
+                    target_y=0.0,
+                    matched_line_id=f"p{index}_l0",
+                    is_matched=True,
+                    is_verified=True,
+                ),
+                segment_type="chapter",
+                display_number=number,
+            )
+            for index, (title, number) in enumerate(
+                (("Chapter 1: Start", "1"), ("Chapter 2: Middle", "2"), ("Chapter 1: Restart", "1"))
+            )
+        ]
+
+        result = check_boundary_consistency(entries, total_pages=3)
+
+        self.assertIn("NUMBERING_DUPLICATE", result.flags)
 
     def test_corrupt_pdf_returns_failed_status(self) -> None:
         res = extract_chapters(b"%PDF-corrupt-garbage-bytes")

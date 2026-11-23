@@ -224,9 +224,9 @@ def verify_candidate_at_target_page(
 
             if combined > best_score:
                 best_score = combined
-                is_ver = (sim >= min_title_sim) and (
-                    heading_strength >= 0.20 or scale >= 1.05 or line.is_bold or idx <= 3
-                )
+                strong_styling = scale >= 1.15 or line.is_bold
+                near_exact_title = sim >= max(min_title_sim, 0.80)
+                is_ver = sim >= min_title_sim and (strong_styling or near_exact_title)
                 best = VerificationMatch(
                     is_verified=is_ver,
                     verified_page_index=p,

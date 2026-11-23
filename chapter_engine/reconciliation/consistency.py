@@ -139,25 +139,33 @@ def check_boundary_consistency(
             by_part.setdefault(r.parent_part_index, []).append((idx, parsed[0], r))
 
     for part_key, seq in by_part.items():
-        seen_nums: Dict[int, int] = {}
+        seen_verified_nums: Set[int] = set()
         for pos, (idx, num, r) in enumerate(seq):
-            if num in seen_nums:
-                _add_flag(flags_set, boundary_flags, idx, "NUMBERING_DUPLICATE")
-                uncertain.append(
-                    UncertainBoundary(
-                        boundary=Boundary(
-                            page_index=r.entry.target_page_index,
-                            y=r.entry.target_y,
-                            line_id=r.entry.matched_line_id,
-                        ),
-                        reason=f"Duplicate chapter number {num} within same part scope",
+            current_is_verified = r.entry.is_verified and r.entry.matched_line_id is not None
+            if current_is_verified:
+                if num in seen_verified_nums:
+                    _add_flag(flags_set, boundary_flags, idx, "NUMBERING_DUPLICATE")
+                    uncertain.append(
+                        UncertainBoundary(
+                            boundary=Boundary(
+                                page_index=r.entry.target_page_index,
+                                y=r.entry.target_y,
+                                line_id=r.entry.matched_line_id,
+                            ),
+                            reason=f"Duplicate chapter number {num} within same part scope",
+                        )
                     )
-                )
-            else:
-                seen_nums[num] = idx
+                seen_verified_nums.add(num)
 
             if pos > 0:
                 prev_idx, prev_num, prev_r = seq[pos - 1]
+                pair_is_verified = all(
+                    entry.entry.is_verified and entry.entry.matched_line_id is not None
+                    for entry in (prev_r, r)
+                )
+                if not pair_is_verified:
+                    continue
+
                 if num > prev_num + 1:
                     _add_flag(flags_set, boundary_flags, idx, "NUMBERING_GAP")
                     gap_windows.append((prev_r.entry.target_page_index, r.entry.target_page_index))
