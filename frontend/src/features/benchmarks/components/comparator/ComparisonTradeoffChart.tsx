@@ -17,7 +17,7 @@ const SLOT_COLORS = ["#171717", "#2563eb", "#0f9f83", "#cc785c", "#7568d8"];
 const CHART = {
   width: 760,
   height: 336,
-  left: 66,
+  left: 104,
   right: 22,
   top: 22,
   bottom: 62,
@@ -182,7 +182,7 @@ export const ComparisonTradeoffChart: React.FC<ComparisonTradeoffChartProps> = (
                 Intelligence Index · higher is better
               </text>
               <text
-                transform={`translate(15 ${CHART.top + plotHeight / 2}) rotate(-90)`}
+                transform={`translate(22 ${CHART.top + plotHeight / 2}) rotate(-90)`}
                 textAnchor="middle"
                 className="fill-neutral-700"
                 fontSize="13"
@@ -210,9 +210,6 @@ export const ComparisonTradeoffChart: React.FC<ComparisonTradeoffChartProps> = (
                       onBlur={() => setHoveredModelId(null)}
                       aria-label={`${point.slot}: ${point.model.name}; Intelligence Index ${point.intelligence}; ${metric === "cost" ? "cost" : "time per task"} ${numberLabel(point.value, metric)}`}
                     >
-                      <title>
-                        {`${point.slot} · ${point.model.name}: Index ${point.intelligence}, ${numberLabel(point.value, metric)}`}
-                      </title>
                     </circle>
                     <text
                       x={pointX + 10}

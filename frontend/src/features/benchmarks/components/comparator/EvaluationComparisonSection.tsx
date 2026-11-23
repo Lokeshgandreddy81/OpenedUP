@@ -264,10 +264,11 @@ export const EvaluationComparisonSection: React.FC<{ slots: ComparisonSlot[] }> 
               }}
             >
               <div>Intelligence &amp; Quality</div>
-              {slots.map(({ slot, model }) => (
+              {slots.map(({ slot, model }, index) => (
                 <div key={slot} className="min-w-0 text-center" title={model.name}>
                   <span
-                    className="block truncate border border-neutral-200 bg-white px-2 py-1.5 text-xs font-medium normal-case tracking-normal text-neutral-900"
+                    className="block truncate border border-neutral-200 px-2 py-1.5 text-xs font-semibold normal-case tracking-normal text-white"
+                    style={{ backgroundColor: ["#171717", "#2563eb", "#0f9f83", "#cc785c", "#7568d8"][index % 5] }}
                   >
                     {model.name}
                   </span>
