@@ -208,6 +208,7 @@ This follow-up records additional hardening fixes and corrects earlier overclaim
 - Inventory of `reports/draft_labels_for_human_review/` found 50 candidates; all are marked `agent_prefill`, `agent_draft_unreviewed`, and `unreviewed_candidate`. The configured default corpus directory is absent and none of the matching PDFs is available under `./corpus/pdfs`, so these files cannot be visually reviewed or counted toward the real-data gates.
 - The backend OCR page renderer now uses pypdfium2 instead of PyMuPDF and retains its page, dimension, encoded-image, and aggregate budgets. It closes PDFium/PIL handles and delays file writes until all rendered pages satisfy the budgets. The 5 focused renderer tests pass; the legacy chapter extractor still uses PyMuPDF.
 - Corpus ingestion now uses pypdfium2 for PDF page counts, always closes the document handle, and reports invalid, encrypted, and empty PDFs as bounded errors. Six ingestion tests cover page count, malformed/encrypted inputs, and cleanup.
+- The chapter review panel now follows the established neutral and blue brand palette, serif section title, pill controls, clear focus rings, and higher-contrast mobile metadata. A 460 px rendered review view was checked for clipping and readability; an independent visual critique found no concrete defects.
 
 ### Commands and results
 
@@ -223,6 +224,9 @@ This follow-up records additional hardening fixes and corrects earlier overclaim
 - `npm run typecheck --workspaces --if-present` — contracts, backend, and frontend typechecks passed.
 - `npm run test --workspaces --if-present` — contracts, backend, and frontend workspace suites passed; frontend reported 176/176.
 - `npm run build` — contracts, backend, and frontend builds succeeded; Vite completed in 1.91 seconds.
+- `npm run typecheck --workspaces --if-present` — contracts, backend, and frontend typechecks passed after the chapter review-panel restyle.
+- `npm run test --workspaces --if-present` — contracts, backend, and frontend workspace suites passed after the chapter review-panel restyle; frontend reported 176/176.
+- `npm run build` — contracts, backend, and frontend builds succeeded after the chapter review-panel restyle; Vite completed in 1.75 seconds.
 - Independent `codex review` of the chapter-scoped diff — no blocking, diff-introduced code findings; the reviewer confirmed the listed release blockers are corpus, licensing, rollout, or image-verification gates.
 - `npx tsx --test backend/src/domains/documents/application/pdf.service.test.ts backend/src/domains/documents/application/chapterIntegration.test.ts` — 17/17 chapter and PDF service tests passed with the new pipeline version.
 - `npm run typecheck --workspace=@charan-interiors/frontend && npm run build --workspace=@charan-interiors/frontend` — passed after the chapter landing and docs accessibility refinements; Vite completed in 1.61 seconds.
