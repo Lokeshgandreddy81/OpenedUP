@@ -423,6 +423,15 @@ test("Phase 9 Gate: Deterministic staged rollout bucketing (shouldUseChapterEngi
     );
   }
 
+  // Malformed and out-of-range percentages must fail closed instead of being partially parsed or clamped.
+  for (const invalidPct of ["50junk", "-1", "101", "1.5", " 50", ""]) {
+    assert.equal(
+      shouldUseChapterEngineV2(hashA, { CHAPTER_ENGINE_V2_ROLLOUT_PCT: invalidPct }).enabled,
+      false,
+      `invalid rollout percentage ${JSON.stringify(invalidPct)} must not enable V2`
+    );
+  }
+
   // 5. CHAPTER_ENGINE_V2_ENABLED=true overrides percentage
   const rOverride = shouldUseChapterEngineV2(hashC, {
     CHAPTER_ENGINE_V2_ENABLED: "true",
