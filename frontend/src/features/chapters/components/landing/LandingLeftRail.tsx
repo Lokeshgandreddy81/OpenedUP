@@ -98,10 +98,10 @@ export const LandingLeftRail: React.FC<LandingLeftRailProps> = ({
         </button>
         <button
           type="button"
-          onClick={() => onViewModeChange ? onViewModeChange("agent") : navigate("/docs")}
+          onClick={() => onViewModeChange?.("agent")}
           aria-pressed={viewMode === "agent"}
           className={`h-8 min-w-[62px] px-3 transition-all duration-200 flex items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0562ef] ${viewMode === "agent" ? "bg-[#0562ef] text-white font-semibold shadow-[0_1px_3px_#0b10151f]" : "text-[#555b62] hover:bg-[#0562ef12] hover:text-[#0562ef]"} cursor-pointer`}
-          title={onViewModeChange ? "Preview Agent mode" : "View Agent and API documentation"}
+          title="Preview Agent mode"
         >
           Agent
         </button>

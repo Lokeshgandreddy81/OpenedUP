@@ -370,13 +370,12 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
                 Bring a supported provider key. Provider usage may cost extra.
               </p>
 
-              {/* Sara image carousel */}
-              <figure className="mt-8 mb-12 w-full overflow-hidden rounded-none bg-[#0562ef]" style={{ outline: '1px solid rgba(0,0,0,0.1)', outlineOffset: '-1px' }}>
-                <SaraImageCarousel
-                  ariaLabel="Sara visual preview"
-                  aspectClassName="aspect-[2/1]"
-                  reducedMotion={reducedMotion}
-                />
+              {/* Human experience keeps the original cinematic product video. */}
+              <figure className="mt-8 mb-12 overflow-hidden rounded-none bg-[#0562ef] aspect-[2/1] w-full relative" style={{ outline: '1px solid rgba(0,0,0,0.1)', outlineOffset: '-1px' }}>
+                <video autoPlay={!reducedMotion} loop={!reducedMotion} muted playsInline poster="/videos/hero-poster.jpg" className="h-full w-full object-cover">
+                  <source src="/videos/hero-bg.mp4" type="video/mp4" />
+                </video>
+                <div className="absolute inset-0 bg-neutral-950/10 pointer-events-none" />
               </figure>
 
               {/* Sara's problem statement and product promise. */}
