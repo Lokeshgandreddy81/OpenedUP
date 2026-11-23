@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Award, Search } from "lucide-react";
 import type { AIModelBenchmark, QualityMetrics } from "../types";
-import { getCreatorColor } from "../ui/creatorBranding";
 
 type ComparisonSlot = { slot: string; model: AIModelBenchmark };
 type MetricField = keyof QualityMetrics;
@@ -193,7 +192,7 @@ export const EvaluationComparisonSection: React.FC<{ slots: ComparisonSlot[] }> 
 
   return (
     <section
-      className="w-full overflow-hidden rounded-2xl bg-white"
+      className="w-full overflow-hidden rounded-none bg-white"
       aria-labelledby="evaluation-comparison-heading"
     >
       <div className="flex flex-col gap-4 border-b border-neutral-200/80 bg-neutral-50/80 p-4 sm:flex-row sm:items-end sm:justify-between sm:p-5">
@@ -204,7 +203,7 @@ export const EvaluationComparisonSection: React.FC<{ slots: ComparisonSlot[] }> 
           >
             More Benchmark Results
           </h3>
-          <p className="mt-1 text-[11px] text-neutral-500">
+          <p className="mt-1 text-[11px] text-neutral-600">
             Published evaluation values in the local catalog. Missing results stay blank.
           </p>
         </div>
@@ -212,7 +211,7 @@ export const EvaluationComparisonSection: React.FC<{ slots: ComparisonSlot[] }> 
           <Search
             aria-hidden="true"
             size={14}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400"
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-600"
           />
           <span className="sr-only">Search evaluations</span>
           <input
@@ -220,7 +219,7 @@ export const EvaluationComparisonSection: React.FC<{ slots: ComparisonSlot[] }> 
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search evaluations…"
-            className="h-9 w-full rounded-full bg-white pl-9 pr-3 text-xs text-neutral-800 outline-none ring-1 ring-neutral-200 placeholder:text-neutral-400 focus-visible:ring-2 focus-visible:ring-neutral-400"
+            className="h-9 w-full rounded-none bg-white pl-9 pr-3 text-xs text-neutral-800 outline-none ring-1 ring-neutral-200 placeholder:text-neutral-600 focus-visible:ring-2 focus-visible:ring-neutral-400"
           />
         </label>
       </div>
@@ -239,7 +238,7 @@ export const EvaluationComparisonSection: React.FC<{ slots: ComparisonSlot[] }> 
               role="tab"
               aria-selected={active}
               onClick={() => setCategory(item)}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] transition-colors ${
+              className={`shrink-0 rounded-none px-3 py-1.5 text-[11px] transition-colors ${
                 active
                   ? "bg-neutral-900 text-white"
                   : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
@@ -252,24 +251,23 @@ export const EvaluationComparisonSection: React.FC<{ slots: ComparisonSlot[] }> 
       </div>
 
       {metrics.length === 0 ? (
-        <div className="px-4 py-8 text-center text-xs text-neutral-500" role="status">
+        <div className="px-4 py-8 text-center text-xs text-neutral-600" role="status">
           No evaluations match this filter.
         </div>
       ) : (
         <div className="overflow-x-auto no-scrollbar">
-          <div className="min-w-[640px]">
+          <div className="min-w-[760px]">
             <div
-              className="grid items-center gap-2 bg-white px-4 py-3 text-[10px] font-semibold uppercase tracking-wide text-neutral-500 sm:px-5"
+              className="grid items-center gap-4 bg-white px-4 py-4 text-xs font-semibold uppercase tracking-wide text-neutral-600 sm:px-5"
               style={{
-                gridTemplateColumns: `minmax(180px,1.5fr) repeat(${slots.length}, minmax(100px,1fr))`,
+                gridTemplateColumns: `minmax(210px,1.5fr) repeat(${slots.length}, minmax(120px,1fr))`,
               }}
             >
               <div>Intelligence &amp; Quality</div>
               {slots.map(({ slot, model }) => (
                 <div key={slot} className="min-w-0 text-center" title={model.name}>
                   <span
-                    className="block truncate rounded-full px-2 py-1 text-[10px] normal-case tracking-normal text-white"
-                    style={{ backgroundColor: getCreatorColor(model.creator) }}
+                    className="block truncate border border-neutral-200 bg-white px-2 py-1.5 text-xs font-medium normal-case tracking-normal text-neutral-900"
                   >
                     {model.name}
                   </span>
@@ -282,20 +280,20 @@ export const EvaluationComparisonSection: React.FC<{ slots: ComparisonSlot[] }> 
                 return (
                   <div
                     key={metric.field}
-                    className="grid items-center gap-2 px-4 py-3 transition-colors hover:bg-neutral-50/70 sm:px-5"
+                    className="grid items-center gap-4 px-4 py-4 transition-colors hover:bg-neutral-50/70 sm:px-5"
                     style={{
-                      gridTemplateColumns: `minmax(180px,1.5fr) repeat(${slots.length}, minmax(100px,1fr))`,
+                      gridTemplateColumns: `minmax(210px,1.5fr) repeat(${slots.length}, minmax(120px,1fr))`,
                     }}
                   >
                     <div className="min-w-0">
                       <div
-                        className="truncate text-[12px] font-semibold text-neutral-800"
+                        className="truncate text-sm font-semibold text-neutral-900"
                         title={metric.label}
                       >
                         {metric.label}
                       </div>
                       <div
-                        className="mt-0.5 truncate text-[10px] text-neutral-400"
+                        className="mt-0.5 truncate text-xs text-neutral-600"
                         title={metric.description}
                       >
                         {metric.description} · {measuredCount(metric)}/{slots.length} measured
@@ -315,7 +313,7 @@ export const EvaluationComparisonSection: React.FC<{ slots: ComparisonSlot[] }> 
                             {formatValue(value, metric.unit)}
                           </span>
                           {isWinner && winner.delta && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-800">
+                            <span className="inline-flex items-center gap-1 rounded-none bg-emerald-50 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-800">
                               <Award size={10} /> {winner.delta}
                             </span>
                           )}
@@ -329,7 +327,7 @@ export const EvaluationComparisonSection: React.FC<{ slots: ComparisonSlot[] }> 
           </div>
         </div>
       )}
-      <p className="px-4 py-3 text-[10px] text-neutral-400 sm:px-5">
+      <p className="px-4 py-3 text-[10px] text-neutral-600 sm:px-5">
         Scores use each evaluation’s published scale; compare values within the same row only.
       </p>
     </section>

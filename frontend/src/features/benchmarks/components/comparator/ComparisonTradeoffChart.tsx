@@ -29,6 +29,7 @@ function numberLabel(value: number, metric: TradeoffMetric): string {
 
 export const ComparisonTradeoffChart: React.FC<ComparisonTradeoffChartProps> = ({ models }) => {
   const [metric, setMetric] = useState<TradeoffMetric>("cost");
+  const [hoveredModelId, setHoveredModelId] = useState<string | null>(null);
   const data = useMemo(
     () =>
       models.flatMap(({ slot, model }, index) => {
@@ -64,7 +65,7 @@ export const ComparisonTradeoffChart: React.FC<ComparisonTradeoffChartProps> = (
   const ticks = [0, 0.25, 0.5, 0.75, 1];
 
   return (
-    <section className="rounded-2xl bg-white" aria-labelledby="comparison-tradeoff-heading">
+    <section className="rounded-none bg-white" aria-labelledby="comparison-tradeoff-heading">
       <div className="flex flex-col gap-3 px-4 pt-4 sm:flex-row sm:items-end sm:justify-between sm:px-5">
         <div>
           <h3
@@ -73,13 +74,9 @@ export const ComparisonTradeoffChart: React.FC<ComparisonTradeoffChartProps> = (
           >
             Quality and efficiency
           </h3>
-          <p className="mt-1 text-[11px] text-neutral-500">
-            Compare Intelligence Index with per-task {metric === "cost" ? "cost" : "time"}. Lower
-            values sit toward the bottom; higher index scores sit farther right.
-          </p>
         </div>
         <div
-          className="inline-flex w-fit items-center gap-1 rounded-full bg-neutral-100 p-1"
+          className="inline-flex w-fit items-center gap-1 rounded-none bg-neutral-100 p-1"
           role="group"
           aria-label="Choose efficiency metric"
         >
@@ -89,7 +86,7 @@ export const ComparisonTradeoffChart: React.FC<ComparisonTradeoffChartProps> = (
               type="button"
               aria-pressed={metric === option}
               onClick={() => setMetric(option)}
-              className={`rounded-full px-3 py-1.5 text-[11px] transition-colors ${
+              className={`rounded-none px-3 py-1.5 text-[11px] transition-colors ${
                 metric === option
                   ? "bg-white text-neutral-900 shadow-sm"
                   : "text-neutral-600 hover:text-neutral-900"
@@ -102,12 +99,12 @@ export const ComparisonTradeoffChart: React.FC<ComparisonTradeoffChartProps> = (
       </div>
 
       {data.length === 0 ? (
-        <div className="mx-4 my-4 rounded-xl bg-neutral-50 px-4 py-8 text-center text-sm text-neutral-500 sm:mx-5">
+        <div className="mx-4 my-4 rounded-none bg-neutral-50 px-4 py-8 text-center text-sm text-neutral-600 sm:mx-5">
           No selected models have both an Intelligence Index score and{" "}
           {metric === "cost" ? "task cost" : "task time"}.
         </div>
       ) : (
-        <div className="px-2 pb-2 pt-3 sm:px-4">
+        <div className="px-3 pb-5 pt-4 sm:px-5">
           <div className="w-full overflow-hidden">
             <svg
               viewBox={`0 0 ${CHART.width} ${CHART.height}`}
@@ -143,7 +140,7 @@ export const ComparisonTradeoffChart: React.FC<ComparisonTradeoffChartProps> = (
                       y={gridY + 4}
                       textAnchor="end"
                       className="fill-neutral-500"
-                      fontSize="10"
+                      fontSize="12"
                     >
                       {numberLabel(value, metric)}
                     </text>
@@ -167,7 +164,7 @@ export const ComparisonTradeoffChart: React.FC<ComparisonTradeoffChartProps> = (
                       y={CHART.height - CHART.bottom + 18}
                       textAnchor="middle"
                       className="fill-neutral-500"
-                      fontSize="10"
+                      fontSize="12"
                     >
                       {Math.round(maxX * fraction)}
                     </text>
@@ -180,7 +177,7 @@ export const ComparisonTradeoffChart: React.FC<ComparisonTradeoffChartProps> = (
                 y={CHART.height - 9}
                 textAnchor="middle"
                 className="fill-neutral-700"
-                fontSize="11"
+                fontSize="13"
               >
                 Intelligence Index · higher is better
               </text>
@@ -188,7 +185,7 @@ export const ComparisonTradeoffChart: React.FC<ComparisonTradeoffChartProps> = (
                 transform={`translate(15 ${CHART.top + plotHeight / 2}) rotate(-90)`}
                 textAnchor="middle"
                 className="fill-neutral-700"
-                fontSize="11"
+                fontSize="13"
               >
                 {metric === "cost" ? "Cost per task (USD)" : "Time per task (minutes)"}
               </text>
@@ -202,11 +199,15 @@ export const ComparisonTradeoffChart: React.FC<ComparisonTradeoffChartProps> = (
                     <circle
                       cx={pointX}
                       cy={pointY}
-                      r="7"
+                      r={hoveredModelId === point.model.id ? 9 : 7}
                       fill={color}
                       stroke="white"
                       strokeWidth="2"
                       tabIndex={0}
+                      onMouseEnter={() => setHoveredModelId(point.model.id)}
+                      onMouseLeave={() => setHoveredModelId(null)}
+                      onFocus={() => setHoveredModelId(point.model.id)}
+                      onBlur={() => setHoveredModelId(null)}
                       aria-label={`${point.slot}: ${point.model.name}; Intelligence Index ${point.intelligence}; ${metric === "cost" ? "cost" : "time per task"} ${numberLabel(point.value, metric)}`}
                     >
                       <title>
@@ -217,7 +218,7 @@ export const ComparisonTradeoffChart: React.FC<ComparisonTradeoffChartProps> = (
                       x={pointX + 10}
                       y={pointY - 8}
                       className="fill-neutral-700"
-                      fontSize="10"
+                      fontSize="11"
                       pointerEvents="none"
                     >
                       {point.slot}
@@ -225,27 +226,59 @@ export const ComparisonTradeoffChart: React.FC<ComparisonTradeoffChartProps> = (
                   </g>
                 );
               })}
+
+              {(() => {
+                const point = data.find((item) => item.model.id === hoveredModelId);
+                if (!point) return null;
+
+                const tooltipWidth = 194;
+                const tooltipHeight = 56;
+                const pointX = x(point.intelligence);
+                const pointY = y(point.value);
+                const tooltipX = Math.max(
+                  CHART.left,
+                  Math.min(pointX + 12, CHART.width - CHART.right - tooltipWidth)
+                );
+                const tooltipY = Math.max(
+                  CHART.top,
+                  Math.min(
+                    pointY - tooltipHeight - 12 < CHART.top
+                      ? pointY + 12
+                      : pointY - tooltipHeight - 12,
+                    CHART.height - tooltipHeight - 6
+                  )
+                );
+                const modelName =
+                  point.model.name.length > 24
+                    ? `${point.model.name.slice(0, 21)}…`
+                    : point.model.name;
+
+                return (
+                  <g pointerEvents="none" aria-hidden="true">
+                    <rect
+                      x={tooltipX}
+                      y={tooltipY}
+                      width={tooltipWidth}
+                      height={tooltipHeight}
+                      fill="#171717"
+                    />
+                    <text
+                      x={tooltipX + 10}
+                      y={tooltipY + 16}
+                      fill="white"
+                      fontSize="11"
+                      fontWeight="600"
+                    >
+                      {point.slot} · {modelName}
+                    </text>
+                    <text x={tooltipX + 10} y={tooltipY + 39} fill="#e5e5e5" fontSize="10">
+                      Index {point.intelligence} · {metric === "cost" ? "Cost" : "Time"} {numberLabel(point.value, metric)}
+                    </text>
+                  </g>
+                );
+              })()}
             </svg>
           </div>
-
-          <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 px-2 text-[10px] text-neutral-600">
-            {data.map((point) => (
-              <li key={point.model.id} className="inline-flex items-center gap-1.5">
-                <span
-                  className="inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-semibold text-white"
-                  style={{ backgroundColor: SLOT_COLORS[point.index % SLOT_COLORS.length] }}
-                >
-                  {point.slot}
-                </span>
-                <span className="max-w-44 truncate" title={point.model.name}>
-                  {point.model.name}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 px-2 text-[10px] text-neutral-400">
-            Showing {data.length} of {models.length} selected models with both values.
-          </p>
         </div>
       )}
     </section>
