@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Minus, PanelLeftOpen, Plus } from "lucide-react";
+import { Minus, PanelLeftOpen, Plus, Search } from "lucide-react";
 import { PDFDocument } from "pdf-lib";
 import type {
   ComputedRow,
@@ -125,8 +125,21 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
   confidence,
 }) => {
   const reducedMotion = usePrefersReducedMotion();
-  const [isReviewDismissed, setIsReviewDismissed] = useState(false);
-  const showReview = shouldShowChapterReview(extractionStatus) && !isReviewDismissed;
+  const reviewDocumentIdentity = documentHash || photo?.id || "document";
+  const [reviewVisibility, setReviewVisibility] = useState({
+    documentIdentity: reviewDocumentIdentity,
+    isOpen: true,
+  });
+  useEffect(() => {
+    setReviewVisibility({ documentIdentity: reviewDocumentIdentity, isOpen: true });
+  }, [reviewDocumentIdentity]);
+  const isReviewOpen =
+    reviewVisibility.documentIdentity !== reviewDocumentIdentity || reviewVisibility.isOpen;
+  const canReviewChapters = shouldShowChapterReview(extractionStatus);
+  const showReview = canReviewChapters && isReviewOpen;
+  const toggleChapterReview = () => {
+    setReviewVisibility({ documentIdentity: reviewDocumentIdentity, isOpen: !isReviewOpen });
+  };
 
   const reviewInitialSegments: SegmentCorrectionMetadata[] = useMemo(() => {
     const rows = navigableRows && navigableRows.length > 0 ? navigableRows : allRowsInPhoto;
@@ -769,7 +782,7 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
             <div className="relative flex min-h-0 min-w-0 flex-1 basis-[46%] flex-col lg:basis-[60.5%]">
               <div
                 aria-label="Reading breadcrumb"
-                className="relative z-20 grid h-[52px] min-h-[52px] shrink-0 grid-cols-[36px_minmax(0,1fr)_108px] items-center gap-3 select-none bg-white border-b border-neutral-200/70 px-4"
+                className="relative z-20 grid h-[52px] min-h-[52px] shrink-0 grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-3 select-none bg-white border-b border-neutral-200/70 px-4"
               >
                 <div className="flex h-8 w-8 items-center justify-center">
                   {!isSidebarOpen && onOpenSidebar && (
@@ -807,49 +820,63 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                     {breadcrumbChapter}
                   </span>
                 </div>
-                <div
-                  role="group"
-                  aria-label="PDF zoom controls"
-                  className="inline-flex h-9 items-center justify-self-end gap-0.5 rounded-full bg-neutral-100/90 px-1"
-                >
-                  <button
-                    type="button"
-                    aria-label="Zoom out"
-                    title="Zoom out"
-                    disabled={chapterZoom <= 0.8}
-                    onClick={() => {
-                      hasManualChapterZoomRef.current = true;
-                      setChapterZoom((zoom) => Math.max(0.8, Number((zoom - 0.1).toFixed(1))));
-                    }}
-                    className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-600 hover:bg-neutral-200/70 hover:text-neutral-900 disabled:text-neutral-300 transition-colors border-0 cursor-pointer"
+                <div className="flex items-center justify-self-end gap-2">
+                  {canReviewChapters && (
+                    <button
+                      type="button"
+                      onClick={toggleChapterReview}
+                      title={isReviewOpen ? "Hide chapter review" : "Open chapter review"}
+                      aria-label={isReviewOpen ? "Hide chapter review" : "Open chapter review"}
+                      aria-pressed={isReviewOpen}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border-0 bg-neutral-950 text-white transition-colors hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700 focus-visible:ring-offset-2 cursor-pointer"
+                    >
+                      <Search size={16} strokeWidth={1.8} aria-hidden="true" />
+                    </button>
+                  )}
+                  <div
+                    role="group"
+                    aria-label="PDF zoom controls"
+                    className="inline-flex h-9 items-center justify-self-end gap-0.5 rounded-full bg-neutral-100/90 px-1"
                   >
-                    <Minus size={14} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Reset PDF zoom"
-                    title="Reset zoom"
-                    onClick={() => {
-                      hasManualChapterZoomRef.current = true;
-                      setChapterZoom(1);
-                    }}
-                    className="min-w-9 rounded-full px-1 text-center font-mono text-[11px] font-medium tabular-nums text-neutral-700 hover:bg-neutral-200/70 transition-colors border-0 cursor-pointer"
-                  >
-                    {Math.round(chapterZoom * 100)}%
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Zoom in"
-                    title="Zoom in"
-                    disabled={chapterZoom >= 1.8}
-                    onClick={() => {
-                      hasManualChapterZoomRef.current = true;
-                      setChapterZoom((zoom) => Math.min(1.8, Number((zoom + 0.1).toFixed(1))));
-                    }}
-                    className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-600 hover:bg-neutral-200/70 hover:text-neutral-900 disabled:text-neutral-300 transition-colors border-0 cursor-pointer"
-                  >
-                    <Plus size={14} aria-hidden="true" />
-                  </button>
+                    <button
+                      type="button"
+                      aria-label="Zoom out"
+                      title="Zoom out"
+                      disabled={chapterZoom <= 0.8}
+                      onClick={() => {
+                        hasManualChapterZoomRef.current = true;
+                        setChapterZoom((zoom) => Math.max(0.8, Number((zoom - 0.1).toFixed(1))));
+                      }}
+                      className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-600 hover:bg-neutral-200/70 hover:text-neutral-900 disabled:text-neutral-300 transition-colors border-0 cursor-pointer"
+                    >
+                      <Minus size={14} aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Reset PDF zoom"
+                      title="Reset zoom"
+                      onClick={() => {
+                        hasManualChapterZoomRef.current = true;
+                        setChapterZoom(1);
+                      }}
+                      className="min-w-9 rounded-full px-1 text-center font-mono text-[11px] font-medium tabular-nums text-neutral-700 hover:bg-neutral-200/70 transition-colors border-0 cursor-pointer"
+                    >
+                      {Math.round(chapterZoom * 100)}%
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Zoom in"
+                      title="Zoom in"
+                      disabled={chapterZoom >= 1.8}
+                      onClick={() => {
+                        hasManualChapterZoomRef.current = true;
+                        setChapterZoom((zoom) => Math.min(1.8, Number((zoom + 0.1).toFixed(1))));
+                      }}
+                      className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-600 hover:bg-neutral-200/70 hover:text-neutral-900 disabled:text-neutral-300 transition-colors border-0 cursor-pointer"
+                    >
+                      <Plus size={14} aria-hidden="true" />
+                    </button>
+                  </div>
                 </div>
               </div>
               <div
@@ -909,18 +936,21 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                 )}
               </div>
             </div>
-            <div className="flex min-h-0 min-w-0 flex-1 basis-[54%] lg:basis-[39.5%] border-l border-neutral-200">
+            <div className="flex min-h-0 min-w-0 flex-1 basis-[54%] lg:basis-[39.5%]">
               {showReview ? (
                 <ChapterReviewPanel
-                  documentHash={documentHash || photo?.id || "document"}
+                  documentHash={documentHash || ""}
                   pipelineVersion={pipelineVersion || "5a.1.0"}
                   uncertainBoundaries={uncertainBoundaries || []}
                   initialSegments={reviewInitialSegments}
+                  totalPages={totalDocPages}
                   onPageSelect={(pageNumber) => {
                     setCitationPage(pageNumber);
                     setCitationRequestId((current) => current + 1);
                   }}
-                  onDismissReview={() => setIsReviewDismissed(true)}
+                  onDismissReview={() =>
+                    setReviewVisibility({ documentIdentity: reviewDocumentIdentity, isOpen: false })
+                  }
                 />
               ) : (
                 <ChapterChatPanel

@@ -41,6 +41,49 @@ export function setStartPageOrLine(
 }
 
 /**
+ * Updates a segment's inclusive page range and keeps its spatial boundaries aligned.
+ */
+export function setSegmentPageRange(
+  segments: SegmentCorrectionMetadata[],
+  segmentId: string,
+  startPage: number,
+  endPage: number,
+  totalPages?: number
+): SegmentCorrectionMetadata[] {
+  if (!Number.isFinite(startPage) || !Number.isFinite(endPage)) return segments;
+  const maximum =
+    totalPages !== undefined && Number.isFinite(totalPages)
+      ? Math.max(1, Math.floor(totalPages))
+      : Number.MAX_SAFE_INTEGER;
+
+  return segments.map((seg) => {
+    if (seg.id !== segmentId) return seg;
+    const nextStart = Math.min(maximum, Math.max(1, Math.floor(startPage)));
+    const nextEnd = Math.min(maximum, Math.max(nextStart, Math.floor(endPage)));
+    const movedStart = nextStart !== seg.start_page;
+    const movedEnd = nextEnd !== seg.end_page;
+
+    return {
+      ...seg,
+      start_page: nextStart,
+      end_page: nextEnd,
+      start_line_id: movedStart ? undefined : seg.start_line_id,
+      end_line_id: movedEnd ? undefined : seg.end_line_id,
+      start_boundary: {
+        page_index: nextStart - 1,
+        y: movedStart ? 0.0 : (seg.start_boundary?.y ?? 0.0),
+        line_id: movedStart ? undefined : (seg.start_boundary?.line_id ?? seg.start_line_id),
+      },
+      end_boundary: {
+        page_index: nextEnd - 1,
+        y: movedEnd ? 1.0 : (seg.end_boundary?.y ?? 1.0),
+        line_id: movedEnd ? undefined : (seg.end_boundary?.line_id ?? seg.end_line_id),
+      },
+    };
+  });
+}
+
+/**
  * Changes the structural classification of a segment.
  */
 export function changeSegmentType(
@@ -59,9 +102,7 @@ export function renameSegment(
   segmentId: string,
   newTitle: string
 ): SegmentCorrectionMetadata[] {
-  const trimmed = newTitle.trim();
-  if (!trimmed) return segments;
-  return segments.map((seg) => (seg.id === segmentId ? { ...seg, title: trimmed } : seg));
+  return segments.map((seg) => (seg.id === segmentId ? { ...seg, title: newTitle } : seg));
 }
 
 /**
@@ -122,8 +163,16 @@ export function splitSegment(
   };
 
   const title2 = splitTitle?.trim() || `${target.title} (Part 2)`;
+  const splitIdBase = `${target.id}_split_${splitPage}`;
+  const existingIds = new Set(segments.map((segment) => segment.id));
+  let splitId = splitIdBase;
+  let suffix = 2;
+  while (existingIds.has(splitId)) {
+    splitId = `${splitIdBase}_${suffix}`;
+    suffix += 1;
+  }
   const part2: SegmentCorrectionMetadata = {
-    id: `${target.id}_split_${Date.now()}`,
+    id: splitId,
     title: title2,
     segment_type: target.segment_type,
     start_page: splitPage,
