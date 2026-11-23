@@ -44,14 +44,19 @@ ENV SUPABASE_URL=https://dyacrtaynuucwxtzzivk.supabase.co
 ENV SUPABASE_PUBLISHABLE_KEY=sb_publishable_Pu95s04DqvEEL2nXbqaE2A_4t91j7JH
 ENV SUPABASE_ANON_KEY=sb_publishable_Pu95s04DqvEEL2nXbqaE2A_4t91j7JH
 ENV PATH="/opt/pdf-venv/bin:${PATH}"
+ENV PYTHONPATH="/app"
+ENV CHAPTER_ENGINE_V2_ENABLED=true
+ENV CHAPTER_ENGINE_V2_ROLLOUT_PCT=100
+ENV CHAPTER_ENGINE_OCR_ENABLED=false
 
-# PyMuPDF publishes Linux wheels for glibc-based images, not Alpine's musl libc.
+# Install Python virtual environment and chapter engine dependencies.
 # Keep Python packages isolated from Debian's system Python environment.
+COPY python/requirements.txt /tmp/requirements.txt
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends ca-certificates curl docker-cli libstdc++6 python3 python3-venv \
+  && apt-get install -y --no-install-recommends ca-certificates curl docker-cli libstdc++6 libgomp1 libglib2.0-0 python3 python3-venv \
   && python3 -m venv /opt/pdf-venv \
-  && /opt/pdf-venv/bin/python -m pip install --no-cache-dir --only-binary=:all: pymupdf pypdf \
-  && rm -rf /var/lib/apt/lists/* \
+  && /opt/pdf-venv/bin/python -m pip install --no-cache-dir -r /tmp/requirements.txt \
+  && rm -rf /var/lib/apt/lists/* /tmp/requirements.txt \
   && mkdir -p /var/lib/openedup/skills /var/lib/openedup/sandboxes \
   && chown -R node:node /var/lib/openedup
 
@@ -62,6 +67,7 @@ COPY --from=builder /app/backend/dist ./dist
 COPY --from=builder /app/backend/package.json ./package.json
 COPY --from=builder /app/backend/node_modules ./node_modules
 COPY python/ /app/python/
+COPY chapter_engine/ /app/chapter_engine/
 
 # Run as unprivileged node user
 USER node

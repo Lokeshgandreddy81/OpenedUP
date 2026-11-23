@@ -467,105 +467,115 @@ export async function parsePdfChapters(
       }
 
       if (v2Output && typeof v2Output === "object") {
-        const rawExtraction = v2Output["extraction_result"];
-        let validatedExtraction = undefined;
-        if (rawExtraction && typeof rawExtraction === "object") {
-          try {
-            const cleanForZod = (obj: unknown): unknown => {
-              if (Array.isArray(obj)) return obj.map(cleanForZod);
-              if (obj && typeof obj === "object") {
-                const out: Record<string, unknown> = {};
-                for (const [k, v] of Object.entries(obj as Record<string, unknown>)) {
-                  if (v === null) {
-                    if (["display_number", "parent_part_id", "secondary_model"].includes(k)) {
-                      out[k] = null;
+        if (v2Output["status"] === "failed") {
+          logEvent("WARN chapter_engine_v2 reported status=failed, falling back to legacy", {
+            documentHash,
+            error:
+              typeof v2Output["error"] === "string"
+                ? v2Output["error"]
+                : "Engine returned status=failed",
+          });
+        } else {
+          const rawExtraction = v2Output["extraction_result"];
+          let validatedExtraction = undefined;
+          if (rawExtraction && typeof rawExtraction === "object") {
+            try {
+              const cleanForZod = (obj: unknown): unknown => {
+                if (Array.isArray(obj)) return obj.map(cleanForZod);
+                if (obj && typeof obj === "object") {
+                  const out: Record<string, unknown> = {};
+                  for (const [k, v] of Object.entries(obj as Record<string, unknown>)) {
+                    if (v === null) {
+                      if (["display_number", "parent_part_id", "secondary_model"].includes(k)) {
+                        out[k] = null;
+                      }
+                      continue;
                     }
-                    continue;
+                    out[k] = cleanForZod(v);
                   }
-                  out[k] = cleanForZod(v);
+                  return out;
                 }
-                return out;
-              }
-              return obj;
-            };
-            validatedExtraction = ExtractionResultSchema.parse(cleanForZod(rawExtraction));
-          } catch (schemaErr) {
-            logEvent("WARN v2 extraction_result schema validation warning", {
-              errorType: schemaErr instanceof Error ? schemaErr.message : "SchemaError",
-            });
+                return obj;
+              };
+              validatedExtraction = ExtractionResultSchema.parse(cleanForZod(rawExtraction));
+            } catch (schemaErr) {
+              logEvent("WARN v2 extraction_result schema validation warning", {
+                errorType: schemaErr instanceof Error ? schemaErr.message : "SchemaError",
+              });
+            }
           }
+
+          const rawChapters = Array.isArray(v2Output["chapters"]) ? v2Output["chapters"] : [];
+          const reportedPages = Math.max(accuratePageCount, Number(v2Output["total_pages"]) || 1);
+          const { chapters: normalizedChapters, totalPages: calculatedTotal } = validateAndRepairChapters(
+            rawChapters,
+            reportedPages,
+            accurateTitle || fileName || "Document"
+          );
+
+          const v2Result: ParsedPdfResult = {
+            document_title:
+              (v2Output["document_title"] as string) || accurateTitle || fileName || "Untitled Document",
+            total_pages: calculatedTotal,
+            total_chapters: normalizedChapters.length,
+            has_explicit_structure: Boolean(v2Output["has_explicit_structure"] ?? true),
+            is_scanned_pdf: Boolean(v2Output["is_scanned_pdf"]),
+            ocr_recommended: Boolean(v2Output["ocr_recommended"]),
+            total_words: typeof v2Output["total_words"] === "number" ? v2Output["total_words"] : undefined,
+            chapters: normalizedChapters,
+            document_hash: documentHash,
+            pipeline_version: (v2Output["pipeline_version"] as string) || "5a.1.0",
+            status: v2Output["status"] as ParsedPdfResult["status"],
+            confidence: typeof v2Output["confidence"] === "number" ? v2Output["confidence"] : undefined,
+            uncertain_boundaries: v2Output["uncertain_boundaries"] as ParsedPdfResult["uncertain_boundaries"],
+            flags: Array.isArray(v2Output["flags"]) ? (v2Output["flags"] as string[]) : undefined,
+            extraction_result: validatedExtraction,
+          };
+
+          const elapsedMs = Date.now() - startTime;
+          logEvent("TELEMETRY chapter_extraction", {
+            document_hash: documentHash,
+            pipeline_version: v2Result.pipeline_version,
+            status: v2Result.status,
+            confidence: v2Result.confidence,
+            latency_ms: elapsedMs,
+            llm_usage: validatedExtraction?.llm_usage ?? null,
+          });
+
+          if (v2Result.status === "auto_accepted") {
+            recordAutoAcceptedRun(documentHash);
+          }
+
+          // Best-effort run persistence
+          try {
+            const db = getDatabaseClient();
+            await db
+              .prepare(
+                `INSERT INTO chapter_extraction_runs (
+                  id, user_id, document_hash, pipeline_version, schema_version, status, confidence, uncertain_boundaries, flags, signals_used, timings, llm_usage, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+              )
+              .run(
+                `run_${Date.now()}_${documentHash.substring(0, 8)}`,
+                "system",
+                documentHash,
+                v2Result.pipeline_version,
+                (v2Output["schema_version"] as string) || "1.0.0",
+                v2Result.status || "no_structure",
+                v2Result.confidence ?? 0.0,
+                JSON.stringify(v2Result.uncertain_boundaries || []),
+                JSON.stringify(v2Result.flags || []),
+                JSON.stringify(validatedExtraction?.signals_used || []),
+                JSON.stringify(validatedExtraction?.timings || {}),
+                validatedExtraction?.llm_usage ? JSON.stringify(validatedExtraction.llm_usage) : null,
+                Date.now()
+              );
+          } catch {
+            // Ignore persistence errors in test environments
+          }
+
+          return v2Result;
         }
-
-        const rawChapters = Array.isArray(v2Output["chapters"]) ? v2Output["chapters"] : [];
-        const reportedPages = Math.max(accuratePageCount, Number(v2Output["total_pages"]) || 1);
-        const { chapters: normalizedChapters, totalPages: calculatedTotal } = validateAndRepairChapters(
-          rawChapters,
-          reportedPages,
-          accurateTitle || fileName || "Document"
-        );
-
-        const v2Result: ParsedPdfResult = {
-          document_title:
-            (v2Output["document_title"] as string) || accurateTitle || fileName || "Untitled Document",
-          total_pages: calculatedTotal,
-          total_chapters: normalizedChapters.length,
-          has_explicit_structure: Boolean(v2Output["has_explicit_structure"] ?? true),
-          is_scanned_pdf: Boolean(v2Output["is_scanned_pdf"]),
-          ocr_recommended: Boolean(v2Output["ocr_recommended"]),
-          total_words: typeof v2Output["total_words"] === "number" ? v2Output["total_words"] : undefined,
-          chapters: normalizedChapters,
-          document_hash: documentHash,
-          pipeline_version: (v2Output["pipeline_version"] as string) || "5a.1.0",
-          status: v2Output["status"] as ParsedPdfResult["status"],
-          confidence: typeof v2Output["confidence"] === "number" ? v2Output["confidence"] : undefined,
-          uncertain_boundaries: v2Output["uncertain_boundaries"] as ParsedPdfResult["uncertain_boundaries"],
-          flags: Array.isArray(v2Output["flags"]) ? (v2Output["flags"] as string[]) : undefined,
-          extraction_result: validatedExtraction,
-        };
-
-        const elapsedMs = Date.now() - startTime;
-        logEvent("TELEMETRY chapter_extraction", {
-          document_hash: documentHash,
-          pipeline_version: v2Result.pipeline_version,
-          status: v2Result.status,
-          confidence: v2Result.confidence,
-          latency_ms: elapsedMs,
-          llm_usage: validatedExtraction?.llm_usage ?? null,
-        });
-
-        if (v2Result.status === "auto_accepted") {
-          recordAutoAcceptedRun(documentHash);
-        }
-
-        // Best-effort run persistence
-        try {
-          const db = getDatabaseClient();
-          await db
-            .prepare(
-              `INSERT INTO chapter_extraction_runs (
-                id, user_id, document_hash, pipeline_version, schema_version, status, confidence, uncertain_boundaries, flags, signals_used, timings, llm_usage, created_at
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-            )
-            .run(
-              `run_${Date.now()}_${documentHash.substring(0, 8)}`,
-              "system",
-              documentHash,
-              v2Result.pipeline_version,
-              (v2Output["schema_version"] as string) || "1.0.0",
-              v2Result.status || "no_structure",
-              v2Result.confidence ?? 0.0,
-              JSON.stringify(v2Result.uncertain_boundaries || []),
-              JSON.stringify(v2Result.flags || []),
-              JSON.stringify(validatedExtraction?.signals_used || []),
-              JSON.stringify(validatedExtraction?.timings || {}),
-              validatedExtraction?.llm_usage ? JSON.stringify(validatedExtraction.llm_usage) : null,
-              Date.now()
-            );
-        } catch {
-          // Ignore persistence errors in test environments
-        }
-
-        return v2Result;
       }
     }
   }

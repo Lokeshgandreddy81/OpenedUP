@@ -423,3 +423,31 @@ test("Phase 9/Permissive Gate: CHAPTER_ENGINE_OCR_ENABLED forwards OCR configura
     process.env["CHAPTER_ENGINE_OCR_ENABLED"] = origOcr;
   }
 });
+
+test("Production Gate: when V2 engine returns status='failed', pdf.service falls back to legacy extraction without returning HTTP 500", async () => {
+  const origV2 = process.env["CHAPTER_ENGINE_V2_ENABLED"];
+  process.env["CHAPTER_ENGINE_V2_ENABLED"] = "true";
+
+  try {
+    // Construct a PDF with an oversized page box (> 20,000pt limit) to cleanly trigger preflight rejection
+    // causing extract_chapters_hardened to output status="failed".
+    const doc = await PDFDocument.create();
+    doc.addPage([25000, 25000]);
+    const pdfBuffer = Buffer.from(await doc.save());
+
+    const result = await parsePdfChapters({
+      pdfBuffer,
+      fileName: "HostilePageBox.pdf",
+      modelId: "gemini-3.8-flash",
+    });
+
+    // Proves graceful legacy fallback: returns valid result object, not throwing HTTP 500
+    assert.ok(result);
+    assert.ok(Array.isArray(result.chapters));
+    assert.equal(result.total_pages, 1);
+    // Legacy extractor path does not attach v2 extraction_result schema
+    assert.equal(result.extraction_result, undefined);
+  } finally {
+    process.env["CHAPTER_ENGINE_V2_ENABLED"] = origV2;
+  }
+});
