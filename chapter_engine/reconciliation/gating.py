@@ -308,6 +308,7 @@ def build_extraction_result(
 
     ns_cfg = cfg.get("no_structure", {})
     min_structured = int(ns_cfg.get("min_structured_boundaries", 2))
+    short_document_max_pages = int(ns_cfg.get("short_document_max_pages", 25))
     ns_default_conf = float(ns_cfg.get("default_confidence", 0.35))
     blocking_flags = set(cfg.get("confidence", {}).get("blocking_flags", []))
 
@@ -320,11 +321,31 @@ def build_extraction_result(
     if timings is None:
         timings = ExtractionTimings(total_ms=0.0, stages={})
 
-    # Determine whether credible macro-structure exists
+    # Determine whether credible macro-structure exists. Numbered bookmark labels
+    # with gaps are common in technical documents (for example, source line
+    # references); on short documents they are not sufficient evidence of chapters
+    # unless at least the configured minimum explicitly identify chapters.
     credible_count = sum(1 for r in resolved if r.segment_type in ("chapter", "part"))
+    chapter_keywords = [
+        normalize_heading_text(str(keyword), strip_prefix=False)
+        for keyword in cfg.get("level_resolution", {}).get("chapter_keywords", [])
+    ]
+    explicit_chapter_count = 0
+    for r in resolved:
+        if r.segment_type != "chapter":
+            continue
+        normalized_title = normalize_heading_text(r.entry.title, strip_prefix=False)
+        if set(normalized_title.split()).intersection(chapter_keywords) or "章" in normalized_title:
+            explicit_chapter_count += 1
+    short_unstructured_numbering = (
+        0 < total_pages < short_document_max_pages
+        and cascade.primary_source in ("bookmarks", "printed_toc")
+        and "NUMBERING_GAP" in flags
+        and explicit_chapter_count < min_structured
+    )
     is_no_structure = len(resolved) == 0 or (
         credible_count < min_structured and cascade.primary_source not in ("bookmarks", "printed_toc")
-    )
+    ) or short_unstructured_numbering
 
     if is_no_structure:
         # Build non-overlapping 'other' segments (SPEC Ruling 8: relaxed leading/contiguity/trailing)

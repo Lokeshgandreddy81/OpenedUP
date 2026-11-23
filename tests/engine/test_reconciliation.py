@@ -36,6 +36,7 @@ from chapter_engine.reconciliation import (
     reconcile_signals,
     resolve_structural_levels,
     run_verification_cascade,
+    targeted_gap_search,
 )
 from python.src.chapter_schemas import Candidate, Evidence, ExtractionResult, Y_TOLERANCE
 
@@ -58,6 +59,97 @@ def _make_pdf_bytes(pages_spec, toc=None) -> bytes:
 
 
 class TestPhase5AReconciliation(unittest.TestCase):
+    def test_short_technical_gate_report_is_not_misclassified_as_chapters(self) -> None:
+        doc = fitz.open()
+        page_one = doc.new_page(width=612, height=792)
+        page_one.insert_text((72, 90), "Evaluator Gate Phase 4", fontsize=22, fontname="hebo")
+        page_one.insert_text((72, 145), "CRITIC LOOP — EXECUTION ARCHITECTURE", fontsize=17, fontname="hebo")
+        for index, title in enumerate(
+            [
+                "1 INVOCATION",
+                "2 ENVIRONMENT CHECK",
+                "3 LINT GATE",
+                "4 TYPE-CHECK GATE",
+                "5 TEST GATE",
+                "6 BRANCH DECISION",
+            ]
+        ):
+            page_one.insert_text((72, 205 + index * 70), title, fontsize=15, fontname="hebo")
+        page_one.insert_text((72, 650), "95 return", fontsize=11)
+        page_one.insert_text((72, 670), "104 return", fontsize=11)
+
+        page_two = doc.new_page(width=612, height=792)
+        page_two.insert_text((72, 100), "EXIT CONTRACT", fontsize=17, fontname="hebo")
+        page_two.insert_text((72, 145), "Run Lint || Exit", fontsize=13)
+        page_two.insert_text((72, 180), "Run Typecheck || Exit", fontsize=13)
+        page_two.insert_text((72, 215), "Run Tests || Exit", fontsize=13)
+        for _ in range(6):
+            doc.new_page(width=612, height=792)
+        doc.set_toc(
+            [
+                [1, "95 return", 1],
+                [1, "104 return", 1],
+                [1, "113 return", 1],
+                [1, "128 return", 1],
+                [1, "152 return", 1],
+                [1, "161 return", 2],
+                [1, "168 Run Lint || Exit", 2],
+                [1, "169 Run Typecheck || Exit", 2],
+                [1, "170 Run Tests || Exit", 2],
+            ]
+        )
+        pdf_bytes = doc.tobytes()
+        doc.close()
+
+        result = extract_chapters(pdf_bytes)
+
+        self.assertEqual(
+            result.status,
+            "no_structure",
+            f"status={result.status} flags={result.flags} signals={result.signals_used} "
+            f"segments={[(s.title, s.segment_type, s.start_page) for s in result.segments]} error={result.error}",
+        )
+        self.assertTrue(result.segments)
+        self.assertTrue(all(segment.segment_type == "other" for segment in result.segments))
+        self.assertLess(result.confidence, result.thresholds.auto_accept)
+
+    def test_explicit_chapter_labels_preserve_short_book_structure_despite_numbering_gap(self) -> None:
+        pdf_bytes = _make_pdf_bytes(
+            [
+                [("A Short Book", 22, 120)],
+                [("Chapter 95: Opening", 18, 100), ("Chapter body text.", 11, 160)],
+                [("Chapter content continues.", 11, 120)],
+                [("Chapter 104: Continuation", 18, 100), ("More chapter body text.", 11, 160)],
+            ],
+            toc=[
+                [1, "Chapter 95: Opening", 2],
+                [1, "Chapter 104: Continuation", 4],
+            ],
+        )
+
+        result = extract_chapters(pdf_bytes)
+
+        self.assertNotEqual(result.status, "no_structure", result.flags)
+        self.assertTrue(any(segment.segment_type == "chapter" for segment in result.segments))
+
+    def test_targeted_gap_search_respects_per_gap_candidate_limit(self) -> None:
+        pages = [
+            [(f"{page_number} Candidate Heading", 16, 100), ("Body text for this page.", 11, 150)]
+            for page_number in range(1, 7)
+        ]
+        doc_model = DocModel.from_pdf(_make_pdf_bytes(pages), force_reparse=True)
+
+        found = targeted_gap_search(
+            doc_model,
+            gap_windows=[(0, doc_model.total_pages)],
+            existing_pages=set(),
+            toc_pages=set(),
+            config={"consistency": {"max_candidates_per_gap": 3}},
+        )
+
+        self.assertEqual(len(found), 3)
+        self.assertEqual([entry.target_page_index for entry in found], [1, 2, 3])
+
     def test_single_parse_invariant_on_extract_chapters(self) -> None:
         pdf_bytes = _make_pdf_bytes(
             [

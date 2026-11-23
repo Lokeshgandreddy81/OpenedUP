@@ -385,42 +385,43 @@ def targeted_gap_search(
                     break
                 if p in existing_pages or p in toc_pages:
                     continue
-            for ln in get_body_lines(doc_model.pages[p])[:5]:
-                if ln.line_id in seen_lines:
-                    continue
-                if ln.font_size / body_fs < 1.15 and not ln.is_bold:
-                    continue
-                if extract_number_from_heading(ln.text) is not None and len(ln.text.strip()) <= 100:
-                    seen_lines.add(ln.line_id)
-                    ev = Evidence(
-                        signal="typography_heading",
-                        raw_text=ln.text.strip(),
-                        page_index=p,
-                        y=max(0.0, min(1.0, ln.bbox.y0)),
-                        font_size=ln.font_size if ln.font_size > 0 else None,
-                        is_bold=ln.is_bold,
-                        confidence=0.60,
-                        details={"line_id": ln.line_id, "source": "targeted_gap_search"},
-                    )
-                    found.append(
-                        AlignedEntry(
-                            toc_entry_index=-1,
-                            candidate_id=f"gap_line_{ln.line_id}",
-                            title=ln.text.strip(),
-                            raw_heading=ln.text.strip(),
-                            detected_level=1,
-                            target_page_index=p,
-                            target_y=max(0.0, min(1.0, ln.bbox.y0)),
-                            matched_line_id=ln.line_id,
-                            title_similarity=1.0,
-                            heading_strength=0.60,
-                            alignment_score=0.60,
-                            is_matched=True,
-                            is_verified=True,
-                            source_signal="typography_heading",
-                            signals=[ev],
+                for ln in get_body_lines(doc_model.pages[p])[:5]:
+                    if ln.line_id in seen_lines:
+                        continue
+                    if ln.font_size / body_fs < 1.15 and not ln.is_bold:
+                        continue
+                    if extract_number_from_heading(ln.text) is not None and len(ln.text.strip()) <= 100:
+                        seen_lines.add(ln.line_id)
+                        ev = Evidence(
+                            signal="typography_heading",
+                            raw_text=ln.text.strip(),
+                            page_index=p,
+                            y=max(0.0, min(1.0, ln.bbox.y0)),
+                            font_size=ln.font_size if ln.font_size > 0 else None,
+                            is_bold=ln.is_bold,
+                            confidence=0.60,
+                            details={"line_id": ln.line_id, "source": "targeted_gap_search"},
                         )
-                    )
-                    break
+                        found.append(
+                            AlignedEntry(
+                                toc_entry_index=-1,
+                                candidate_id=f"gap_line_{ln.line_id}",
+                                title=ln.text.strip(),
+                                raw_heading=ln.text.strip(),
+                                detected_level=1,
+                                target_page_index=p,
+                                target_y=max(0.0, min(1.0, ln.bbox.y0)),
+                                matched_line_id=ln.line_id,
+                                title_similarity=1.0,
+                                heading_strength=0.60,
+                                alignment_score=0.60,
+                                is_matched=True,
+                                is_verified=True,
+                                source_signal="typography_heading",
+                                signals=[ev],
+                            )
+                        )
+                        gap_count += 1
+                        break
 
     return found

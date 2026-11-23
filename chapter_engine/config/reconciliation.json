@@ -101,6 +101,7 @@
   "no_structure": {
     "min_pages_for_book": 4,
     "min_structured_boundaries": 2,
+    "short_document_max_pages": 25,
     "default_confidence": 0.35
   }
 }
