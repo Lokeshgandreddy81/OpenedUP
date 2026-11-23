@@ -1,17 +1,6 @@
 import React, { useState } from "react";
-import {
-  AlertTriangle,
-  Check,
-  ChevronRight,
-  GitMerge,
-  Scissors,
-  Save,
-  X,
-} from "lucide-react";
-import type {
-  SegmentCorrectionMetadata,
-  UncertainBoundary,
-} from "@charan-interiors/contracts";
+import { AlertTriangle, Check, ChevronRight, GitMerge, Scissors, Save, X } from "lucide-react";
+import type { SegmentCorrectionMetadata, UncertainBoundary } from "@charan-interiors/contracts";
 import {
   changeSegmentType,
   mergeAdjacentSegments,
@@ -105,32 +94,35 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
   ];
 
   return (
-    <div className="flex flex-col h-full bg-zinc-950 text-zinc-100 border-l border-zinc-800 w-full overflow-hidden">
+    <div className="flex h-full w-full flex-col overflow-hidden border-l border-neutral-200 bg-white text-neutral-900">
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800 bg-zinc-900/60">
-        <div className="flex items-center gap-2">
-          <div className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-          <h2 className="text-sm font-semibold tracking-wide text-zinc-200">Review Chapters</h2>
-          <span className="px-2 py-0.5 text-xs font-medium rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">
-            {uncertainBoundaries.length} uncertain {uncertainBoundaries.length === 1 ? "boundary" : "boundaries"}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 bg-neutral-50/80 px-4 py-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <div className="h-2 w-2 rounded-full bg-brand-purple" />
+          <h2 className="font-serif text-base font-normal tracking-tight text-neutral-950">
+            Review Chapters
+          </h2>
+          <span className="rounded-full border border-brand-purple/20 bg-brand-blue-light px-2.5 py-1 text-xs font-medium text-brand-purple tabular-nums">
+            {uncertainBoundaries.length} uncertain{" "}
+            {uncertainBoundaries.length === 1 ? "boundary" : "boundaries"}
           </span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={handleLooksRight}
             disabled={isSubmitting}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition-colors cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-3 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple focus-visible:ring-offset-2 cursor-pointer disabled:opacity-50"
             title="Approve extraction as-is without manual adjustments"
           >
-            <Check className="w-3.5 h-3.5 text-emerald-400" />
+            <Check className="w-3.5 h-3.5 text-emerald-600" />
             <span>Looks right</span>
           </button>
           <button
             type="button"
             onClick={handleSaveCorrections}
             disabled={isSubmitting}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm transition-colors cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-full bg-brand-purple px-3.5 py-1.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-brand-purple-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple focus-visible:ring-offset-2 cursor-pointer disabled:opacity-50"
           >
             <Save className="w-3.5 h-3.5" />
             <span>Save edits</span>
@@ -138,7 +130,7 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
           <button
             type="button"
             onClick={onDismissReview}
-            className="p-1 rounded-md text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors cursor-pointer"
+            className="rounded-full p-1.5 text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple focus-visible:ring-offset-2 cursor-pointer"
             aria-label="Close review panel"
           >
             <X className="w-4 h-4" />
@@ -148,14 +140,20 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
 
       {/* Messages */}
       {submissionError && (
-        <div className="px-4 py-2 bg-red-950/60 border-b border-red-800/50 text-red-300 text-xs flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4 shrink-0 text-red-400" />
+        <div
+          role="alert"
+          className="flex items-center gap-2 border-b border-red-200 bg-red-50 px-4 py-2 text-xs text-red-800"
+        >
+          <AlertTriangle className="h-4 w-4 shrink-0 text-red-600" />
           <span>{submissionError}</span>
         </div>
       )}
       {successMessage && (
-        <div className="px-4 py-2 bg-emerald-950/60 border-b border-emerald-800/50 text-emerald-300 text-xs flex items-center gap-2">
-          <Check className="w-4 h-4 shrink-0 text-emerald-400" />
+        <div
+          role="status"
+          className="flex items-center gap-2 border-b border-emerald-200 bg-emerald-50 px-4 py-2 text-xs text-emerald-800"
+        >
+          <Check className="h-4 w-4 shrink-0 text-emerald-600" />
           <span>{successMessage}</span>
         </div>
       )}
@@ -165,7 +163,7 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
         {/* Uncertain Boundaries Section */}
         {uncertainBoundaries.length > 0 && (
           <div className="space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
               Flagged Uncertainties
             </h3>
             <div className="space-y-2">
@@ -174,30 +172,30 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
                 return (
                   <div
                     key={`ub_${idx}`}
-                    className="p-3 rounded-lg border border-amber-500/20 bg-amber-500/5 space-y-2"
+                    className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/70 p-3"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                        <span className="text-xs font-medium text-amber-300">
-                          {ub.reason}
-                        </span>
+                        <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-700" />
+                        <span className="text-xs font-medium text-amber-900">{ub.reason}</span>
                       </div>
                       <button
                         type="button"
                         onClick={() => onPageSelect && onPageSelect(pageNumber)}
-                        className="flex items-center gap-1 text-xs font-mono text-zinc-300 hover:text-white bg-zinc-800 px-2 py-0.5 rounded cursor-pointer transition-colors shrink-0"
+                        className="flex shrink-0 items-center gap-1 rounded-full border border-neutral-200 bg-white px-2.5 py-1 font-mono text-xs text-neutral-700 transition-colors hover:border-brand-purple/30 hover:text-brand-purple tabular-nums cursor-pointer"
                       >
                         <span>Page {pageNumber}</span>
                         <ChevronRight className="w-3 h-3" />
                       </button>
                     </div>
 
-                    <div className="text-[11px] font-mono text-zinc-400 flex flex-wrap gap-x-3 gap-y-1">
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-xs text-neutral-600 tabular-nums">
                       <span>y: {ub.boundary.y.toFixed(3)}</span>
                       {ub.boundary.line_id && <span>line: {ub.boundary.line_id}</span>}
                       {ub.candidate_alternatives?.length > 0 && (
-                        <span>candidates: {ub.candidate_alternatives.map((c) => c.title).join(", ")}</span>
+                        <span>
+                          candidates: {ub.candidate_alternatives.map((c) => c.title).join(", ")}
+                        </span>
                       )}
                     </div>
                   </div>
@@ -210,7 +208,7 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
         {/* Segments Editorial Controls */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
               Segment Boundaries ({segments.length})
             </h3>
           </div>
@@ -221,17 +219,17 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
               return (
                 <div
                   key={seg.id}
-                  className="p-3 rounded-lg border border-zinc-800 bg-zinc-900/50 space-y-2 hover:border-zinc-700 transition-colors"
+                  className="space-y-2 rounded-xl border border-neutral-200 bg-white p-3 transition-colors hover:border-neutral-300"
                 >
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-mono text-zinc-500 w-5 text-right tabular-nums">
+                    <span className="w-5 text-right font-mono text-xs text-neutral-500 tabular-nums">
                       {idx + 1}.
                     </span>
                     <input
                       type="text"
                       value={seg.title}
                       onChange={(e) => setSegments(renameSegment(segments, seg.id, e.target.value))}
-                      className="flex-1 bg-zinc-950 border border-zinc-800 rounded px-2 py-1 text-xs text-zinc-100 focus:outline-none focus:border-indigo-500 font-medium"
+                      className="min-w-0 flex-1 rounded-lg border border-neutral-200 bg-white px-2 py-1 text-xs font-medium text-neutral-900 focus:outline-none focus:ring-2 focus:ring-brand-purple/30 focus:border-brand-purple"
                       placeholder="Segment title"
                     />
                     <select
@@ -245,7 +243,7 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
                           )
                         )
                       }
-                      className="bg-zinc-950 border border-zinc-800 rounded px-2 py-1 text-xs text-zinc-300 focus:outline-none focus:border-indigo-500"
+                      className="max-w-[42%] rounded-lg border border-neutral-200 bg-white px-2 py-1 text-xs text-neutral-700 focus:outline-none focus:ring-2 focus:ring-brand-purple/30 focus:border-brand-purple"
                     >
                       {SEGMENT_TYPES.map((t) => (
                         <option key={t} value={t}>
@@ -256,9 +254,9 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
                   </div>
 
                   {/* Page Controls & Boundary Actions */}
-                  <div className="flex items-center justify-between text-xs pt-1 border-t border-zinc-800/60">
-                    <div className="flex items-center gap-2">
-                      <span className="text-zinc-500 text-[11px]">Pages:</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-100 pt-2 text-xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs text-neutral-600">Pages:</span>
                       <input
                         type="number"
                         min={1}
@@ -269,14 +267,16 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
                             setSegments(setStartPageOrLine(segments, seg.id, val));
                           }
                         }}
-                        className="w-12 bg-zinc-950 border border-zinc-800 rounded px-1.5 py-0.5 text-[11px] font-mono text-center text-zinc-200"
+                        className="w-12 rounded-md border border-neutral-200 bg-white px-1.5 py-0.5 text-center font-mono text-[11px] text-neutral-800 focus:outline-none focus:ring-2 focus:ring-brand-purple/30 focus:border-brand-purple tabular-nums"
                       />
-                      <span className="text-zinc-600">–</span>
-                      <span className="text-[11px] font-mono text-zinc-400">{seg.end_page}</span>
+                      <span className="text-neutral-400">–</span>
+                      <span className="font-mono text-[11px] text-neutral-600 tabular-nums">
+                        {seg.end_page}
+                      </span>
                       <button
                         type="button"
                         onClick={() => onPageSelect && onPageSelect(seg.start_page)}
-                        className="text-[10px] text-indigo-400 hover:text-indigo-300 underline cursor-pointer ml-1"
+                        className="ml-1 text-[11px] text-brand-purple underline underline-offset-2 hover:text-brand-purple-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple cursor-pointer"
                       >
                         view p.{seg.start_page}
                       </button>
@@ -287,7 +287,7 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
                         <button
                           type="button"
                           onClick={() => setSegments(mergeAdjacentSegments(segments, seg.id))}
-                          className="flex items-center gap-1 px-2 py-0.5 text-[11px] rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors cursor-pointer"
+                          className="flex items-center gap-1 rounded-full border border-neutral-200 bg-white px-2.5 py-1 text-[11px] text-neutral-700 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple cursor-pointer"
                           title="Merge with following section"
                         >
                           <GitMerge className="w-3 h-3" />
@@ -301,7 +301,7 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
                             const splitAt = Math.floor((seg.start_page + seg.end_page) / 2);
                             setSegments(splitSegment(segments, seg.id, splitAt));
                           }}
-                          className="flex items-center gap-1 px-2 py-0.5 text-[11px] rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors cursor-pointer"
+                          className="flex items-center gap-1 rounded-full border border-neutral-200 bg-white px-2.5 py-1 text-[11px] text-neutral-700 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple cursor-pointer"
                           title="Split section at midpoint page"
                         >
                           <Scissors className="w-3 h-3" />
