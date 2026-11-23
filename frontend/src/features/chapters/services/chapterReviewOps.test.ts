@@ -5,6 +5,7 @@ import {
   changeSegmentType,
   mergeAdjacentSegments,
   renameSegment,
+  setSegmentPageRange,
   setStartPageOrLine,
   shouldShowChapterReview,
   submitChapterCorrection,
@@ -56,6 +57,23 @@ test("setStartPageOrLine: updates start page and clamps end page cleanly", () =>
   assert.equal(target.start_boundary?.page_index, 4);
 });
 
+test("setSegmentPageRange: updates inclusive endpoints and boundary coordinates", () => {
+  const updated = setSegmentPageRange(sampleSegments, "seg_2", 6, 12, 18);
+  const target = updated.find((segment) => segment.id === "seg_2");
+  assert.ok(target);
+  assert.equal(target.start_page, 6);
+  assert.equal(target.end_page, 12);
+  assert.deepEqual(target.start_boundary, { page_index: 5, y: 0, line_id: undefined });
+  assert.deepEqual(target.end_boundary, { page_index: 11, y: 1, line_id: undefined });
+
+  const clamped = setSegmentPageRange(updated, "seg_2", 20, 3, 18).find(
+    (segment) => segment.id === "seg_2"
+  );
+  assert.ok(clamped);
+  assert.equal(clamped.start_page, 18);
+  assert.equal(clamped.end_page, 18);
+});
+
 test("changeSegmentType: modifies segment classification cleanly", () => {
   const updated = changeSegmentType(sampleSegments, "seg_1", "chapter");
   assert.equal(updated[0]?.segment_type, "chapter");
@@ -64,13 +82,12 @@ test("changeSegmentType: modifies segment classification cleanly", () => {
   assert.equal(reverted[0]?.segment_type, "front_matter");
 });
 
-test("renameSegment: updates title when non-empty", () => {
+test("renameSegment: preserves typed text so the input can be cleared and replaced", () => {
   const updated = renameSegment(sampleSegments, "seg_2", "Chapter 1: Revised Title");
   assert.equal(updated[1]?.title, "Chapter 1: Revised Title");
 
-  // Empty rename is ignored safely
-  const ignored = renameSegment(sampleSegments, "seg_2", "   ");
-  assert.equal(ignored[1]?.title, "Chapter 1: The Beginning");
+  const cleared = renameSegment(updated, "seg_2", "");
+  assert.equal(cleared[1]?.title, "");
 });
 
 test("mergeAdjacentSegments: merges segment with successor and preserves bounds", () => {
@@ -96,6 +113,14 @@ test("splitSegment: splits target segment at midpoint", () => {
   assert.equal(split[2]?.title, "Chapter 1B: The Middle");
   assert.equal(split[2]?.start_page, 7);
   assert.equal(split[2]?.end_page, 10);
+});
+
+test("splitSegment: avoids an existing generated segment ID", () => {
+  const existingCollision = [...sampleSegments, { ...sampleSegments[0]!, id: "seg_2_split_7" }];
+  const split = splitSegment(existingCollision, "seg_2", 7);
+  const splitIds = split.map((segment) => segment.id);
+  assert.equal(new Set(splitIds).size, splitIds.length);
+  assert.ok(splitIds.includes("seg_2_split_7_2"));
 });
 
 test("submitChapterCorrection: sends the signed-in Supabase bearer token", async () => {
