@@ -222,10 +222,21 @@ async function runShadowComparison(params: {
   const release = await pdfSubprocessSemaphore.acquire();
   try {
     await fs.promises.writeFile(tempFilePath, params.pdfBuffer);
+    const isOcrEnabled = process.env["CHAPTER_ENGINE_OCR_ENABLED"] === "true";
+    const v2Args = [params.v2CliPath, tempFilePath, params.accurateTitle || params.fileName || "Document"];
+    if (isOcrEnabled) {
+      v2Args.push("--ocr");
+    }
     const { stdout } = await execFileAsync(
       params.pythonBinary,
-      [params.v2CliPath, tempFilePath, params.accurateTitle || params.fileName || "Document"],
-      { maxBuffer: 64 * 1024 * 1024, timeout: 60_000 }
+      v2Args,
+      {
+        maxBuffer: 64 * 1024 * 1024,
+        timeout: 60_000,
+        env: isOcrEnabled
+          ? { ...process.env, CHAPTER_ENGINE_OCR_ENABLED: "true" }
+          : process.env,
+      }
     );
     const v2Ms = Date.now() - v2Start;
     if (!stdout || !stdout.trim()) return;
@@ -421,10 +432,21 @@ export async function parsePdfChapters(
       const release = await pdfSubprocessSemaphore.acquire();
       try {
         await fs.promises.writeFile(tempFilePath, pdfBuffer);
+        const isOcrEnabled = process.env["CHAPTER_ENGINE_OCR_ENABLED"] === "true";
+        const v2Args = [v2CliPath, tempFilePath, accurateTitle || fileName || "Document"];
+        if (isOcrEnabled) {
+          v2Args.push("--ocr");
+        }
         const { stdout } = await execFileAsync(
           pythonBinary,
-          [v2CliPath, tempFilePath, accurateTitle || fileName || "Document"],
-          { maxBuffer: 64 * 1024 * 1024, timeout: 60_000 }
+          v2Args,
+          {
+            maxBuffer: 64 * 1024 * 1024,
+            timeout: 60_000,
+            env: isOcrEnabled
+              ? { ...process.env, CHAPTER_ENGINE_OCR_ENABLED: "true" }
+              : process.env,
+          }
         );
         if (stdout && stdout.trim()) {
           v2Output = JSON.parse(stdout.trim());

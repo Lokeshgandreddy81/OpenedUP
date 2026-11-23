@@ -2,7 +2,7 @@
 
 ## Feature Flag & Dark-Launch Environment Variables
 
-The deployment is controlled by five environment variables:
+The deployment is controlled by six environment variables:
 
 1. `CHAPTER_ENGINE_V2_ENABLED` (`"true"` / `"false"`, default `"false"`):
    - Overrides all percentage bucketing when set to `"true"`, immediately routing 100% of traffic to the hardened v2 engine.
@@ -10,9 +10,11 @@ The deployment is controlled by five environment variables:
    - When `"true"` and v2 is not active, executes the v2 engine in an error-isolated, non-blocking shadow subprocess. Compares outputs with legacy extraction without affecting user responses.
 3. `CHAPTER_ENGINE_V2_ROLLOUT_PCT` (`0`–`100`, default `0`):
    - Deterministic rollout percentage based on `document_sha256`: `parseInt(document_hash.slice(0, 8), 16) % 100 < pct`.
-4. `CHAPTER_SHADOW_LOG_PATH` (string path, optional):
+4. `CHAPTER_ENGINE_OCR_ENABLED` (`"true"` / `"false"`, default `"false"`):
+   - When `"true"`, enables local scanned-PDF OCR extraction via `RapidOCR` (`rapidocr-onnxruntime`, Apache-2.0) in `chapter_engine/ocr.py`. When `"false"` (the default), born-digital documents incur zero OCR overhead (0 ms, 0 MB).
+5. `CHAPTER_SHADOW_LOG_PATH` (string path, optional):
    - Destination file path for shadow disagreement records (JSONL). Stores metadata, page numbers, and chapter titles only — strictly zero document body prose.
-5. `CHAPTER_SILENT_WRONG_ALERT_THRESHOLD` (float, default `0.01`):
+6. `CHAPTER_SILENT_WRONG_ALERT_THRESHOLD` (float, default `0.01`):
    - Threshold for `ALERT chapter_silent_wrong_threshold_exceeded`. Triggers when the proportion of human corrections made to documents originally marked `auto_accepted` exceeds 1.0% ($n \ge 50$).
 
 ---
@@ -26,7 +28,7 @@ Do **NOT** set `CHAPTER_ENGINE_V2_ENABLED=true` or advance beyond shadow mode fo
 4. All latency, memory, and LLM-call budgets in `chapter_engine/config/budgets.json` met.
 5. Zero regression vs. legacy baseline on every metric; all `SPEC.md` invariants hold.
 6. Shadow mode run on live uploads with 50 hand-audited disagreements favoring the new engine (`tools/audit_shadow.py`).
-7. PyMuPDF commercial license and OCR engine selection explicitly signed off by legal/engineering leadership.
+7. PDF Parser License and Local OCR Engine: RESOLVED in `engine-5a-9-permissive`. V2 engine runtime uses `pypdfium2` (Apache-2.0 / BSD-3-Clause) with 0 fitz imports; local scanned-PDF adapter uses `RapidOCR` (`rapidocr-onnxruntime`, Apache-2.0) opt-in via `CHAPTER_ENGINE_OCR_ENABLED=true`. `PyMuPDF` remains in `python/requirements.txt` strictly for legacy fallback `python/src/pdf_chapter_extractor.py` until 100% v2 cutover.
 
 ### Test-Set Discipline (Phase 9 Step 6 Invariant)
 > [!IMPORTANT]

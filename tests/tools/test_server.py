@@ -263,6 +263,100 @@ class TestLabelingServer(unittest.TestCase):
             self.assertEqual(data["proposals"], [])
             self.assertIn("blind labeling mode", data["message"])
 
+    def test_backward_compatible_documents_without_split(self):
+        """Documents without a 'split' field in index.json are served under any split."""
+        dev_url = f"http://127.0.0.1:{self.dev_port}/api/documents"
+        with urllib.request.urlopen(dev_url) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            shas = [d["sha256"] for d in data]
+            self.assertIn(self.sha1, shas)
+            self.assertIn(self.sha2, shas)
+
+    def test_split_isolation_filtering_and_save_rejection(self):
+        """When entries specify 'split', GET /api/documents isolates splits and POST /api/save-label rejects mismatches."""
+        from tools.label.ingest import load_corpus_index, save_corpus_index
+        index = load_corpus_index(self.corpus_dir)
+        dev_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        test_sha = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        index[dev_sha] = {
+            "sha256": dev_sha,
+            "relative_path": "pdfs/dev_dummy.pdf",
+            "original_filename": "dev_doc.pdf",
+            "split": "dev",
+            "page_count": 5,
+        }
+        index[test_sha] = {
+            "sha256": test_sha,
+            "relative_path": "pdfs/test_dummy.pdf",
+            "original_filename": "test_doc.pdf",
+            "split": "test",
+            "page_count": 10,
+        }
+        save_corpus_index(self.corpus_dir, index)
+
+        try:
+            # 1. Verify --split dev server includes dev_sha and excludes test_sha
+            with urllib.request.urlopen(f"http://127.0.0.1:{self.dev_port}/api/documents") as resp:
+                dev_docs = json.loads(resp.read().decode("utf-8"))
+                dev_doc_shas = [d["sha256"] for d in dev_docs]
+                self.assertIn(dev_sha, dev_doc_shas)
+                self.assertNotIn(test_sha, dev_doc_shas)
+
+            # 2. Verify --split test server includes test_sha and excludes dev_sha
+            with urllib.request.urlopen(f"http://127.0.0.1:{self.test_port}/api/documents") as resp:
+                test_docs = json.loads(resp.read().decode("utf-8"))
+                test_doc_shas = [d["sha256"] for d in test_docs]
+                self.assertIn(test_sha, test_doc_shas)
+                self.assertNotIn(dev_sha, test_doc_shas)
+
+            # 3. Verify POST /api/save-label on dev server rejects test-split document with HTTP 400
+            cross_save_payload = {
+                "pdf_sha256": test_sha,
+                "source": "pure_real:test",
+                "license": "unknown",
+                "doc_type": "book",
+                "scanned": False,
+                "language": "en",
+                "script": "latin",
+                "page_count": 10,
+                "label_quality": "gold",
+                "annotator": "cross_test",
+                "date": "2026-11-23",
+                "segments": [
+                    {
+                        "id": "seg1",
+                        "title": "Ch 1",
+                        "segment_type": "chapter",
+                        "start_page": 1,
+                        "end_page": 10,
+                        "sort_order": 1.0,
+                        "start_boundary": {"page_index": 0, "page_label": "1"},
+                        "end_boundary": {"page_index": 9, "page_label": "10"},
+                        "word_count": 50,
+                        "confidence": 1.0,
+                    }
+                ],
+            }
+            req = urllib.request.Request(
+                f"http://127.0.0.1:{self.dev_port}/api/save-label",
+                data=json.dumps(cross_save_payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            try:
+                urllib.request.urlopen(req)
+                self.fail("Expected HTTP 400 Bad Request when saving test-split doc on dev server.")
+            except urllib.error.HTTPError as err:
+                self.assertEqual(err.code, 400)
+                err_body = json.loads(err.read().decode("utf-8"))
+                self.assertIn("Split mismatch", err_body["error"])
+
+        finally:
+            index = load_corpus_index(self.corpus_dir)
+            index.pop(dev_sha, None)
+            index.pop(test_sha, None)
+            save_corpus_index(self.corpus_dir, index)
+
 
 if __name__ == "__main__":
     unittest.main()

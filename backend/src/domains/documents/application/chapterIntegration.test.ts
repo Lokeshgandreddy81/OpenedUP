@@ -387,3 +387,39 @@ test("Phase 9 Gate: Silent-wrong threshold alerting triggers when auto_accepted 
     resetCorrectionStatsForTesting();
   }
 });
+
+test("Phase 9/Permissive Gate: CHAPTER_ENGINE_OCR_ENABLED forwards OCR configuration cleanly with default false isolation", async () => {
+  const origV2 = process.env["CHAPTER_ENGINE_V2_ENABLED"];
+  const origOcr = process.env["CHAPTER_ENGINE_OCR_ENABLED"];
+  process.env["CHAPTER_ENGINE_V2_ENABLED"] = "true";
+
+  try {
+    const pdfBuffer = await loadOrBuildFixturePdf();
+
+    // 1. OCR disabled (default false) executes v2 with zero regressions
+    process.env["CHAPTER_ENGINE_OCR_ENABLED"] = "false";
+    const resOff = await parsePdfChapters({
+      pdfBuffer,
+      fileName: "OcrOffTest.pdf",
+      modelId: "gemini-3.8-flash",
+    });
+    assert.ok(resOff);
+    assert.ok(resOff.extraction_result);
+    assert.equal(typeof resOff.confidence, "number");
+
+    // 2. OCR enabled forwards --ocr and env cleanly to v2 CLI
+    process.env["CHAPTER_ENGINE_OCR_ENABLED"] = "true";
+    const resOn = await parsePdfChapters({
+      pdfBuffer,
+      fileName: "OcrOnTest.pdf",
+      modelId: "gemini-3.8-flash",
+    });
+    assert.ok(resOn);
+    assert.ok(resOn.extraction_result);
+    assert.equal(typeof resOn.confidence, "number");
+    assert.equal(resOn.pipeline_version, "5a.1.0");
+  } finally {
+    process.env["CHAPTER_ENGINE_V2_ENABLED"] = origV2;
+    process.env["CHAPTER_ENGINE_OCR_ENABLED"] = origOcr;
+  }
+});

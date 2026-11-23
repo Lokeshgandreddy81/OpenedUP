@@ -127,12 +127,16 @@ body {{ font-family: system-ui, sans-serif; margin: 0; padding: 20px; }}
         index = load_corpus_index(self.server.corpus_dir)
         docs = []
         for sha, entry in sorted(index.items()):
+            entry_split = entry.get("split")
+            if entry_split and entry_split != self.server.split:
+                continue
             docs.append({
                 "sha256": sha,
                 "original_filename": entry.get("original_filename", ""),
                 "page_count": entry.get("page_count", 0),
                 "doc_type": entry.get("doc_type", ""),
                 "source": entry.get("source", ""),
+                "split": entry_split or self.server.split,
             })
         self._json_response(docs)
 
@@ -319,6 +323,16 @@ body {{ font-family: system-ui, sans-serif; margin: 0; padding: 20px; }}
         except Exception as e:
             self._json_response({"error": f"Invalid JSON: {e}"}, status=400)
             return
+
+        target_sha = data.get("pdf_sha256")
+        if target_sha:
+            index = load_corpus_index(self.server.corpus_dir)
+            entry = index.get(target_sha)
+            if entry and entry.get("split") and entry.get("split") != self.server.split:
+                self._json_response({
+                    "error": f"Split mismatch: document {target_sha[:16]} belongs to '{entry['split']}' split, cannot save in '{self.server.split}' server."
+                }, status=400)
+                return
 
         # Set annotator metadata
         data.setdefault("annotator", "human_labeler")
