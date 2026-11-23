@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Final
 
 # Parser version: Invalidation key for cached DocModel representations.
-PARSER_VERSION: Final[str] = "1.0.0"
+PARSER_VERSION: Final[str] = "2.0.0"
 
 # Default local cache directory for parsed DocModels
 DEFAULT_CACHE_DIR: Final[Path] = Path(".cache/chapter_engine")

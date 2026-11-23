@@ -304,26 +304,27 @@ def align_toc_to_pages(
                 pair_score[(i, j)] = sc
                 valid_j_per_i[i].append(j)
 
-    # Monotonic DP with sparse active states
+    # Monotonic DP stores only reachable columns. Most candidate pairs are
+    # filtered above, so allocating an (n + 1) x (m + 1) dense matrix wastes
+    # memory on states that cannot be reached.
     NEG_INF = -1e12
     # Shift anchor index by +1 so state col 0 represents "no anchor matched yet" (-1), col j+1 represents anchor j.
-    cols = m + 1
-    dp: List[List[float]] = [[NEG_INF] * cols for _ in range(n + 1)]
-    parent: List[List[Optional[Tuple[int, int, bool]]]] = [[None] * cols for _ in range(n + 1)]
-    dp[0][0] = 0.0
-
-    active_cols_per_row: List[List[int]] = [[0]]
+    dp_rows: List[Dict[int, float]] = [{0: 0.0}]
+    parent_rows: List[Dict[int, Tuple[int, bool]]] = [{}]
 
     for i in range(1, n + 1):
-        prev_active = active_cols_per_row[i - 1]
+        prev_row = dp_rows[i - 1]
+        prev_active = sorted(prev_row)
+        current_row: Dict[int, float] = {}
+        current_parent: Dict[int, Tuple[int, bool]] = {}
 
         # Transition A: skip TOC entry i-1 (unmatched)
         for col in prev_active:
-            prev_val = dp[i - 1][col]
+            prev_val = prev_row[col]
             cand_val = prev_val - unmatched_penalty
-            if cand_val > dp[i][col]:
-                dp[i][col] = cand_val
-                parent[i][col] = (i - 1, col, False)
+            if cand_val > current_row.get(col, NEG_INF):
+                current_row[col] = cand_val
+                current_parent[col] = (col, False)
 
         # Transition B: match TOC entry i-1 to valid anchors j (col = j + 1)
         valid_j = valid_j_per_i[i - 1]
@@ -336,8 +337,8 @@ def align_toc_to_pages(
             best_prev_col = -1
 
             # Option B1: first match (prev_col == 0)
-            if dp[i - 1][0] > NEG_INF / 2:
-                best_prev_val = dp[i - 1][0] + sc
+            if 0 in prev_row:
+                best_prev_val = prev_row[0] + sc
                 best_prev_col = 0
 
             # Option B2: previous matched anchor k
@@ -347,7 +348,7 @@ def align_toc_to_pages(
                 k = prev_col - 1
                 if enforce_monotonic and k >= j:
                     continue
-                prev_val = dp[i - 1][prev_col]
+                prev_val = prev_row[prev_col]
                 prev_a = anchors[k]
                 if enforce_monotonic and not _is_strictly_after(prev_a, cur_a):
                     continue
@@ -374,25 +375,26 @@ def align_toc_to_pages(
                     best_prev_val = val
                     best_prev_col = prev_col
 
-            if best_prev_col >= 0 and best_prev_val > dp[i][j + 1]:
-                dp[i][j + 1] = best_prev_val
-                parent[i][j + 1] = (i - 1, best_prev_col, True)
+            target_col = j + 1
+            if best_prev_col >= 0 and best_prev_val > current_row.get(target_col, NEG_INF):
+                current_row[target_col] = best_prev_val
+                current_parent[target_col] = (best_prev_col, True)
 
-        # Track active cols for next row
-        active_cols_per_row.append([c for c in range(cols) if dp[i][c] > NEG_INF / 2])
+        dp_rows.append(current_row)
+        parent_rows.append(current_parent)
 
     # Backtrack from best ending column at row n
-    best_end_col = max(range(cols), key=lambda col: dp[n][col])
+    best_end_col = max(dp_rows[n], key=dp_rows[n].get)
     choices: List[Optional[int]] = [None] * n
     cur_i, cur_col = n, best_end_col
     while cur_i > 0:
-        pinfo = parent[cur_i][cur_col]
+        pinfo = parent_rows[cur_i].get(cur_col)
         if pinfo is None:
             break
-        prev_i, prev_col, matched = pinfo
+        prev_col, matched = pinfo
         if matched and cur_col > 0:
             choices[cur_i - 1] = cur_col - 1
-        cur_i, cur_col = prev_i, prev_col
+        cur_i, cur_col = cur_i - 1, prev_col
 
     # Compute running median local offset for reporting
     offsets: List[int] = []

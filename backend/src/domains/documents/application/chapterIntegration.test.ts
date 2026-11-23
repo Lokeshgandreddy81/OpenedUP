@@ -71,7 +71,7 @@ test("Phase 8 Gate: CHAPTER_ENGINE_V2_ENABLED=true executes v2 engine end-to-end
     assert.ok(result);
     assert.ok(result.document_hash, "document_hash must be populated");
     assert.equal(result.document_hash.length, 64);
-    assert.equal(result.pipeline_version, "5a.1.0");
+    assert.equal(result.pipeline_version, "5a.3.0");
     assert.ok(["auto_accepted", "needs_review", "no_structure"].includes(result.status || ""));
     assert.equal(typeof result.confidence, "number");
     assert.ok(Array.isArray(result.uncertain_boundaries));
@@ -81,10 +81,59 @@ test("Phase 8 Gate: CHAPTER_ENGINE_V2_ENABLED=true executes v2 engine end-to-end
     // Validate full SPEC schema
     assert.ok(result.extraction_result);
     const parsedSchema = ExtractionResultSchema.parse(result.extraction_result);
-    assert.equal(parsedSchema.pipeline_version, "5a.1.0");
+    assert.equal(parsedSchema.pipeline_version, "5a.3.0");
     assert.equal(parsedSchema.schema_version, "1.0.0");
   } finally {
     process.env["CHAPTER_ENGINE_V2_ENABLED"] = origEnv;
+  }
+});
+
+test("Chapter Engine V2 status=failed falls back to the legacy extractor", async () => {
+  const originalCwd = process.cwd();
+  const originalPath = process.env["PATH"];
+  const originalV2Flag = process.env["CHAPTER_ENGINE_V2_ENABLED"];
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "chapter-v2-fallback-"));
+  const v2Cli = path.join(root, "chapter_engine", "cli.py");
+  const fakePython = path.join(root, "bin", "python3");
+  const venvPython = path.join(root, ".venv", "bin", "python");
+  fs.mkdirSync(path.dirname(v2Cli), { recursive: true });
+  fs.mkdirSync(path.dirname(fakePython), { recursive: true });
+  fs.mkdirSync(path.dirname(venvPython), { recursive: true });
+  fs.writeFileSync(v2Cli, "# test CLI selected by pdf.service\n");
+  const fakePythonScript = `#!/bin/sh
+case "$1" in
+  */chapter_engine/cli.py)
+    printf '%s\\n' '{"status":"failed","document_title":"failed V2 sentinel","total_pages":1,"chapters":[]}'
+    ;;
+  *)
+    printf '%s\\n' '{"document_title":"legacy fallback sentinel","total_pages":1,"chapters":[{"chapter_number":1,"title":"Legacy chapter","start_page":1,"end_page":1,"content":"Legacy extraction","summary":"Legacy","key_topics":[],"word_count":2,"is_explicit_chapter":true}]}'
+    ;;
+esac
+`;
+  fs.writeFileSync(fakePython, fakePythonScript, { mode: 0o755 });
+  fs.writeFileSync(venvPython, fakePythonScript, { mode: 0o755 });
+
+  try {
+    process.chdir(root);
+    process.env["PATH"] = `${path.dirname(fakePython)}:${originalPath || ""}`;
+    process.env["CHAPTER_ENGINE_V2_ENABLED"] = "true";
+    const pdf = await PDFDocument.create();
+    pdf.addPage([612, 792]);
+    const result = await parsePdfChapters({
+      pdfBuffer: Buffer.from(await pdf.save()),
+      fileName: "fallback.pdf",
+      modelId: "gemini-3.8-flash",
+    });
+
+    assert.equal(result.document_title, "legacy fallback sentinel");
+    assert.equal(result.chapters[0]?.title, "Legacy chapter");
+  } finally {
+    process.chdir(originalCwd);
+    if (originalPath === undefined) delete process.env["PATH"];
+    else process.env["PATH"] = originalPath;
+    if (originalV2Flag === undefined) delete process.env["CHAPTER_ENGINE_V2_ENABLED"];
+    else process.env["CHAPTER_ENGINE_V2_ENABLED"] = originalV2Flag;
+    fs.rmSync(root, { recursive: true, force: true });
   }
 });
 
@@ -291,6 +340,15 @@ test("Phase 9 Gate: Deterministic staged rollout bucketing (shouldUseChapterEngi
   // 4. 100% rollout enables everything
   assert.equal(shouldUseChapterEngineV2(hashC, { CHAPTER_ENGINE_V2_ROLLOUT_PCT: "100" }).enabled, true);
 
+  // Malformed and out-of-range percentages must fail closed instead of being partially parsed or clamped.
+  for (const invalidPct of ["50junk", "-1", "101", "1.5", " 50", ""]) {
+    assert.equal(
+      shouldUseChapterEngineV2(hashA, { CHAPTER_ENGINE_V2_ROLLOUT_PCT: invalidPct }).enabled,
+      false,
+      `invalid rollout percentage ${JSON.stringify(invalidPct)} must not enable V2`
+    );
+  }
+
   // 5. CHAPTER_ENGINE_V2_ENABLED=true overrides percentage
   const rOverride = shouldUseChapterEngineV2(hashC, {
     CHAPTER_ENGINE_V2_ENABLED: "true",
@@ -332,7 +390,11 @@ test("Phase 9 Gate: Shadow mode execution logs disagreement and writes shadow lo
         assert.ok(line.document_hash);
         assert.ok(line.legacy);
         assert.ok(line.v2);
-        // Privacy invariant: zero body text in shadow log
+        // Shadow telemetry contains structural positions, never PDF-sourced text.
+        assert.equal(line.document_title, undefined);
+        for (const entry of [...line.legacy.chapters, ...line.v2.chapters]) {
+          assert.equal(entry.title, undefined);
+        }
         assert.equal((line as any).content, undefined);
         assert.equal((line.legacy as any).content, undefined);
         assert.equal((line.v2 as any).content, undefined);
@@ -417,7 +479,7 @@ test("Phase 9/Permissive Gate: CHAPTER_ENGINE_OCR_ENABLED forwards OCR configura
     assert.ok(resOn);
     assert.ok(resOn.extraction_result);
     assert.equal(typeof resOn.confidence, "number");
-    assert.equal(resOn.pipeline_version, "5a.1.0");
+    assert.equal(resOn.pipeline_version, "5a.3.0");
   } finally {
     process.env["CHAPTER_ENGINE_V2_ENABLED"] = origV2;
     process.env["CHAPTER_ENGINE_OCR_ENABLED"] = origOcr;

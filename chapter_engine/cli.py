@@ -72,7 +72,7 @@ def run_cli() -> int:
 
     try:
         # Run production-hardened extraction
-        res = extract_chapters_hardened(pdf_path)
+        res = extract_chapters_hardened(pdf_path, isolate_process=True)
         res_dict = _clean_for_zod(res.model_dump())
 
         doc_title = res.document_title or fallback_title or Path(pdf_path).stem or "Untitled Document"

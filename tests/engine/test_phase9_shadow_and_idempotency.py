@@ -189,6 +189,7 @@ class TestPhase9AuditShadowTool(unittest.TestCase):
 
         template_data = json.loads(template_out.read_text(encoding="utf-8"))
         self.assertEqual(len(template_data), 4)
+        self.assertTrue(all("document_title" not in item for item in template_data))
 
 
 if __name__ == "__main__":

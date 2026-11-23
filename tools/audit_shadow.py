@@ -150,7 +150,6 @@ def audit_shadow(
         template_items.append(
             {
                 "document_hash": doc_hash,
-                "document_title": rec.get("document_title", ""),
                 "legacy_count": leg_cnt,
                 "v2_count": v2_cnt,
                 "v2_status": v2_stat,

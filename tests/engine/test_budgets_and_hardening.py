@@ -11,6 +11,7 @@ Phase 7 budget enforcement tests & Phase 9 hardening gates:
 from __future__ import annotations
 
 import json
+import os
 import random
 import sys
 import tempfile
@@ -30,6 +31,7 @@ from chapter_engine.hardening import (
     extract_chapters_hardened,
     load_budgets_config,
 )
+import chapter_engine.hardening as hardening_module
 from chapter_engine.reconciliation import extract_chapters, load_reconciliation_config
 from python.src.chapter_schemas import ExtractionResult
 
@@ -51,13 +53,18 @@ def _build_valid_pdf(num_pages: int = 4, width: float = 612.0, height: float = 7
     return data
 
 
+def _crash_isolated_worker(pdf_source, config, out_queue) -> None:
+    os._exit(7)
+
+
 class TestPhase7BudgetsAndPhase9Hardening(unittest.TestCase):
     def test_latency_and_memory_budgets_on_synth_sample(self) -> None:
         budgets = load_budgets_config()
         manifest_path = REPO_ROOT / "gold" / "synth" / "manifest.json"
         if not manifest_path.exists():
             self.skipTest("gold/synth/manifest.json missing")
-        items = sorted(json.load(open(manifest_path)), key=lambda x: x["variant_id"])[:25]
+        with manifest_path.open(encoding="utf-8") as manifest_file:
+            items = sorted(json.load(manifest_file), key=lambda x: x["variant_id"])[:25]
 
         latencies = []
         tracemalloc.start()
@@ -119,6 +126,72 @@ class TestPhase7BudgetsAndPhase9Hardening(unittest.TestCase):
         ExtractionResult.model_validate(r_1p.model_dump())
         self.assertEqual(r_1p.status, "no_structure")
 
+    def test_hostile_page_box_in_middle_of_long_pdf_fails_preflight(self) -> None:
+        doc = fitz.open()
+        for page_index in range(100):
+            width = 30000.0 if page_index == 60 else 612.0
+            doc.new_page(width=width, height=792.0)
+        pdf_bytes = doc.tobytes()
+        doc.close()
+
+        result = extract_chapters_hardened(pdf_bytes)
+
+        self.assertEqual(result.status, "failed")
+        self.assertIn("HostilePageBoxError: page 60", result.error or "")
+
+    def test_configured_line_limit_fails_without_partial_extraction(self) -> None:
+        budgets = load_budgets_config()
+        budgets["limits"]["max_lines_per_page"] = 1
+        result = extract_chapters_hardened(_build_valid_pdf(3), budgets=budgets)
+
+        self.assertEqual(result.status, "failed")
+        self.assertEqual(result.segments, [])
+        self.assertIn("LimitExceededError: page 1", result.error or "")
+
+    def test_cache_does_not_bypass_tighter_extraction_limits(self) -> None:
+        pdf_bytes = _build_valid_pdf(3)
+        cache = VersionedResultCache()
+        accepted = extract_chapters_hardened(pdf_bytes, cache=cache)
+        self.assertNotEqual(accepted.status, "failed")
+
+        budgets = load_budgets_config()
+        budgets["limits"]["max_lines_per_page"] = 1
+        limited = extract_chapters_hardened(pdf_bytes, budgets=budgets, cache=cache)
+
+        self.assertEqual(limited.status, "failed")
+        self.assertIn("LimitExceededError: page 1", limited.error or "")
+
+    def test_corrupt_persistent_result_cache_is_recomputed(self) -> None:
+        pdf_bytes = _build_valid_pdf(3)
+        with tempfile.TemporaryDirectory() as tmpdir:
+            cache_dir = Path(tmpdir)
+            first = extract_chapters_hardened(pdf_bytes, cache=VersionedResultCache(cache_dir))
+            self.assertNotEqual(first.status, "failed")
+
+            cache_path = next(cache_dir.glob("*.json"))
+            cache_path.write_text("{corrupt", encoding="utf-8")
+
+            recomputed = extract_chapters_hardened(pdf_bytes, cache=VersionedResultCache(cache_dir))
+
+            self.assertNotEqual(recomputed.status, "failed")
+            self.assertEqual(json.loads(cache_path.read_text(encoding="utf-8")), recomputed.model_dump())
+
+    def test_in_process_extraction_exception_returns_structured_failure(self) -> None:
+        original_extract = hardening_module.extract_chapters
+
+        def raise_extraction_error(*args, **kwargs):
+            raise RuntimeError("injected extraction failure")
+
+        hardening_module.extract_chapters = raise_extraction_error
+        try:
+            result = extract_chapters_hardened(_build_valid_pdf(1), isolate_process=False)
+        finally:
+            hardening_module.extract_chapters = original_extract
+
+        self.assertEqual(result.status, "failed")
+        self.assertEqual(result.segments, [])
+        self.assertIn("injected extraction failure", result.error or "")
+
     def test_fuzz_200_mutated_pdfs_zero_crashes(self) -> None:
         """
         Phase 9 GATE: Fuzz with 200 mutated PDFs (truncations, random byte flips,
@@ -173,15 +246,38 @@ class TestPhase7BudgetsAndPhase9Hardening(unittest.TestCase):
 
             # Bumped pipeline_version must miss cache and return new version
             cfg_v2 = load_reconciliation_config()
-            cfg_v2["pipeline_version"] = "5a.2.0"
+            cfg_v2["pipeline_version"] = "5a.3.0"
             r2 = extract_chapters_hardened(pdf_bytes, config=cfg_v2, cache=cache)
-            self.assertEqual(r2.pipeline_version, "5a.2.0")
+            self.assertEqual(r2.pipeline_version, "5a.3.0")
 
     def test_isolated_subprocess_execution(self) -> None:
         pdf_bytes = _build_valid_pdf(4)
         res = extract_chapters_hardened(pdf_bytes, isolate_process=True, timeout_sec=15.0)
         ExtractionResult.model_validate(res.model_dump())
         self.assertIn(res.status, ("auto_accepted", "needs_review"))
+
+    def test_isolated_worker_over_rss_budget_fails_cleanly(self) -> None:
+        budgets = load_budgets_config()
+        budgets["memory"]["per_document_max_rss_mb"] = 1.0
+        res = extract_chapters_hardened(
+            _build_valid_pdf(4), isolate_process=True, budgets=budgets, timeout_sec=15.0
+        )
+        ExtractionResult.model_validate(res.model_dump())
+        self.assertEqual(res.status, "failed")
+        self.assertEqual(res.segments, [])
+        self.assertIn("MemoryLimitError", res.error or "")
+
+    def test_isolated_worker_crash_returns_structured_failure(self) -> None:
+        original_worker = hardening_module._worker_extract
+        hardening_module._worker_extract = _crash_isolated_worker
+        try:
+            result = extract_chapters_hardened(_build_valid_pdf(2), isolate_process=True)
+        finally:
+            hardening_module._worker_extract = original_worker
+
+        self.assertEqual(result.status, "failed")
+        self.assertEqual(result.segments, [])
+        self.assertIn("WorkerCrashError", result.error or "")
 
     def test_300_page_multi_chapter_pdf_budget(self) -> None:
         """

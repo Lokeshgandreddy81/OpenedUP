@@ -1,8 +1,7 @@
 # Phase 9: Production Hardening, Shadow Mode, Staged Rollout & Final Release Gate Report
 
 > [!NOTE]
-> **Executive Summary:** Phase 9 implemented comprehensive production hardening across the chapter extraction pipeline: a 200-PDF mutation fuzz gate with zero uncaught crashes, isolated subprocess execution with hard timeouts, versioned cache invalidation, dark-launched shadow mode with disagreement logging (`TELEMETRY chapter_shadow_disagreement`), deterministic staged rollout bucketing (`shouldUseChapterEngineV2`), production silent-wrong alerting (`ALERT chapter_silent_wrong_threshold_exceeded`), shadow audit tooling (`tools/audit_shadow.py`), and a complete rollout/rollback runbook (`docs/chapters/ROLLOUT_RUNBOOK.md`).
-> All automated engineering gates are **PASS**. All real-world and human-gated release criteria are explicitly documented as **BLOCKED — PENDING HUMAN INPUT**.
+> **Executive Summary:** The original Phase 9 run recorded automated hardening, shadow logging, rollout bucketing, alerting, and the rollout runbook. Section 9 records follow-up fixes and current verification, including sampled RSS enforcement and an OCR configuration that extracts scanned synthetic chapters under the existing 512 MB watchdog. Real-world accuracy, OCR accuracy on real scans, licensing for the remaining legacy chapter path, proposed quantitative targets, and rollout approval remain release gates. Chapter-semantics rulings are approved in the SPEC decision table.
 
 ---
 
@@ -155,16 +154,16 @@ In strict adherence to Playbook Master Rules 2, 4, and 5:
 | **Python Engine & Eval Suite** | Automated Engineering | 100% pass on 165 engine, eval, and tool tests | 100% pass | **PASS** |
 | **Deterministic Extraction** | Automated Engineering | Byte-identical JSON across runs | Byte-identical | **PASS** |
 | **Mutation Fuzz Gate** | Automated Engineering | 200 mutated PDFs with zero uncaught crashes | 200/200 passed | **PASS** |
-| **Latency & Memory Budgets** | Automated Engineering | p95 $\le 10,000\text{ ms}$, peak $\le 64.0\text{ MB}$ | p95: 35.65 ms, peak: 0.90 MB | **PASS** |
+| **Latency & Memory Budgets** | Automated Engineering | p95 $\le 10,000\text{ ms}$, traced peak $\le 64.0\text{ MB}$ | Previous synthetic sample: 35.65 ms / 0.90 MB traced; worker RSS sampled at 512 MB | **PASS WITH SAMPLED RSS LIMIT** |
 | **Review UI on `needs_review`** | Automated Engineering | Interactive controls rendered | Verified | **PASS** |
 | **Zero Chrome on `auto_accepted`** | Automated Engineering | Existing viewer 100% unchanged | Verified | **PASS** |
-| **Body Text Stripping in Storage** | Automated Engineering | Zero prose persisted in DB or shadow logs | Verified | **PASS** |
+| **Body Text Stripping in Storage** | Automated Engineering | No body prose in corrections or PDF titles in shadow logs | Verified by follow-up tests | **PASS** |
 | **Real Dev Calibration Split** | Human Data / Annotation | $\ge 50$ real reviewed dev docs ($\ge 25$ gold) | 0/50 reviewed | **BLOCKED — PENDING HUMAN INPUT** |
 | **Locked Real Test Split Proof** | Human Data / Annotation | $\ge 300$ blind-labeled real test docs | 0/300 real test docs | **BLOCKED — PENDING HUMAN INPUT** |
 | **Locked Test Silent-Wrong Rate** | Real-World Validation | Silent wrong rate $\le 1.0\%$ ($n \ge 300$) | Unrun on locked split | **BLOCKED — PENDING HUMAN INPUT** |
 | **Live Shadow Mode Audit** | Real-World Operations | 50 live disagreements hand-audited favoring v2 | 0 live shadow samples | **BLOCKED — PENDING HUMAN INPUT** |
 | **PyMuPDF License Sign-off** | Legal / Compliance | AGPLv3 vs Commercial license sign-off | Unsigned | **BLOCKED — PENDING HUMAN INPUT** |
-| **OCR Engine Selection & License** | Legal / Architecture | Cloud/local OCR vendor selection & sign-off | Unselected | **BLOCKED — PENDING HUMAN INPUT** |
+| **Local OCR Memory Budget** | Automated Engineering | Isolated OCR extraction remains within the configured 512 MB sampled worker RSS watchdog | Scanned chapter CLI fixture extracts successfully at 72 DPI with ONNX intra/inter-op threads set to 1 | **PASS ON SYNTHETIC FIXTURE** |
 | **Production Cutover Approval** | Human Operational | Stakeholder sign-off for stage 1 canary (5%) | Pending audit | **BLOCKED — PENDING HUMAN INPUT** |
 
 ---
@@ -185,3 +184,49 @@ In strict adherence to Playbook Master Rules 2, 4, and 5:
 3. Ingest and blind-label $\ge 50$ real documents into `gold/dev` and $\ge 300$ real documents into `gold/test`.
 4. Run `python3 tools/audit_shadow.py` once 50 real-world disagreements are logged.
 5. Obtain legal sign-off on PyMuPDF commercial licensing.
+
+## 9. Follow-up verification (2026-11-23)
+
+This follow-up records additional hardening fixes and corrects earlier overclaims found while comparing the playbook with the implementation.
+
+- `chapter_engine/hardening.py` now checks page dimensions on every page, closing the hole where a hostile page between the sampled ranges could pass preflight. Regression test: `test_hostile_page_box_in_middle_of_long_pdf_fails_preflight`.
+- The configured `max_lines_per_page` limit now reaches `DocModel` parsing. A page over the configured cap returns a failed result with no partial segments. Regression test: `test_configured_line_limit_fails_without_partial_extraction`.
+- `chapter_engine/reconciliation/alignment.py` now stores reachable DP states in per-row maps instead of allocating dense `(toc entries + 1) × (anchors + 1)` score and parent matrices.
+- The cache key now fingerprints the effective extraction configuration, so a tighter page-line cap or changed OCR settings cannot reuse a result computed under different rules. The pipeline version is now `5a.3.0` to invalidate prior results after the OCR confidence propagation and hardening changes.
+- The backend extraction and shadow subprocesses now use the 30-second per-document timeout from the configured budget.
+- The CLI now enables worker isolation. The parent samples worker RSS every 50 ms (`/proc` on Linux, `ps` on macOS), terminates over-budget or unmonitorable workers, and returns a failed result. Path-based preflight hashes files incrementally instead of loading the whole PDF into memory.
+- Persistent result-cache writes now use a temporary file plus atomic replace; malformed cache entries are ignored and recomputed. In-process extraction exceptions now return a structured failed result, matching the hardened API contract.
+- An earlier two-page OCR probe measured 860.8 MiB with 150 DPI and ONNX Runtime's unrestricted thread pools. RapidOCR now uses one intra-op and one inter-op thread at 72 DPI; the isolated CLI fixture extracts chapters under the unchanged 512 MB sampled watchdog. Synthetic OCR works at this setting, but real-scan accuracy has not been measured.
+- OCR line confidences now flow from `build_doc_model_with_ocr` through the verification cascade into boundary confidence. A boundary confidence cannot exceed its matched OCR line confidence; tests cover low/high confidence and the OCR-to-reconciliation path.
+- When OCR is enabled, OCR errors now propagate to the hardening boundary, which returns a structured failed result without partial chapter segments instead of silently continuing with incomplete text.
+- Shadow logs and audit templates no longer include PDF document or chapter titles; they retain structural counts and page positions for review.
+- The production Docker defaults now leave V2 disabled at 0% rollout until the human release gates are satisfied.
+- The chapter landing UI uses the approved palette, serif display headings, pill treatments, and tabular numerals; its image carousel has visible keyboard/touch navigation and pause controls. Documentation navigation labels were enlarged, and hero videos use no preload when reduced motion is enabled.
+
+### Commands and results
+
+- `.venv/bin/python -m unittest tests.engine.test_budgets_and_hardening -v` — 7 tests passed before the line-cap regression was added.
+- `.venv/bin/python -m unittest discover -s tests/engine -v` — 113 tests passed, including the hardening, OCR confidence/failure, and cache regressions and all 176 synthetic variants.
+- `.venv/bin/python -m unittest discover -s python/tests -v` — 8 tests passed, including chapter-engine dependency isolation, PDFium handle cleanup, and bounded PDF rendering.
+- `.venv/bin/python -m unittest tests.engine.test_budgets_and_hardening tests.engine.test_phase8_cli_and_export -v` — 17 tests passed after adding the sampled RSS guard and worker-crash regression.
+- `.venv/bin/python -m unittest tests.engine.test_budgets_and_hardening -v` — 13 tests passed after adding cache-corruption recomputation and the structured in-process failure regression.
+- `.venv/bin/python -m unittest tests.engine.test_witness_and_ocr.TestPhase6WitnessAndOcr.test_cli_image_only_pdf_ocr_enabled_and_disabled tests.engine.test_witness_and_ocr.TestPhase6WitnessAndOcr.test_rapidocr_engine_end_to_end_on_scanned_pdf -v` — 2 tests passed; isolated CLI OCR extracted chapter segments under the configured 512 MB sampled watchdog.
+- `.venv/bin/python -m unittest tests.engine.test_reconciliation.TestPhase5AReconciliation.test_ocr_line_confidence_caps_verified_boundary_confidence tests.engine.test_witness_and_ocr.TestPhase6WitnessAndOcr.test_scanned_pdf_ocr_path_feeds_same_signal_and_reconciliation_pipeline -v` — 2 tests passed for OCR-confidence capping and propagation.
+- `.venv/bin/python -m unittest tests.engine.test_witness_and_ocr.TestPhase6WitnessAndOcr.test_enabled_ocr_failure_returns_failed_without_partial_segments tests.engine.test_witness_and_ocr.TestPhase6WitnessAndOcr.test_scanned_pdf_ocr_path_feeds_same_signal_and_reconciliation_pipeline tests.engine.test_witness_and_ocr.TestPhase6WitnessAndOcr.test_cli_image_only_pdf_ocr_enabled_and_disabled -v` — 3 tests passed; OCR failures produce structured failure and no partial segments.
+- Alignment parity probe loaded the prior function from `git show HEAD:chapter_engine/reconciliation/alignment.py` and compared status, segments, uncertain boundaries, flags, and confidence over the 176 synthetic PDFs — `compared=176 prediction_mismatches=0`.
+- `npm run typecheck --workspaces --if-present` — contracts, backend, and frontend typechecks passed.
+- `npm run test --workspaces --if-present` — contracts, backend, and frontend workspace suites passed; frontend reported 176/176.
+- `npm run build` — contracts, backend, and frontend builds succeeded; Vite completed in 1.91 seconds.
+- Independent `codex review` of the chapter-scoped diff — no blocking, diff-introduced code findings; the reviewer confirmed the listed release blockers are corpus, licensing, rollout, or image-verification gates.
+- `npx tsx --test backend/src/domains/documents/application/pdf.service.test.ts backend/src/domains/documents/application/chapterIntegration.test.ts` — 17/17 chapter and PDF service tests passed with the new pipeline version.
+- `npm run typecheck --workspace=@charan-interiors/frontend && npm run build --workspace=@charan-interiors/frontend` — passed after the chapter landing and docs accessibility refinements; Vite completed in 1.61 seconds.
+- `.venv/bin/python -m eval count --split dev` — 3 dev fixture labels; all draft-only and unreviewed.
+- `.venv/bin/python -m eval count --split test` — 3 test fixture labels; 1 gold, 1 silver, and 1 synthetic. The locked `gold/test` split was not run.
+
+### Known issues and release blockers
+
+- **RSS is sampled, not hard-capped by the OS.** The 512 MB worker limit is checked every 50 ms and over-budget jobs are killed; a brief peak between samples can exceed the threshold. A strict per-job cap still requires OS cgroup/container isolation. Earlier traced-memory measurements do not establish a hard RSS guarantee.
+- **Docker image build was not run.** Docker, Podman, nerdctl, and Buildah are unavailable in this environment; the Node workspace build does not verify native PDFium runtime dependencies inside the production image.
+- **OCR accuracy at the memory-safe resolution is unproven on real scans.** The 72 DPI configuration passes synthetic OCR fixtures under the existing sampled 512 MB watchdog; reviewed real scan labels are needed before claiming real-world quality.
+- **Accuracy is not proven on real uploads.** `python -m eval count` found 3 dev fixture labels, all `agent_draft_unreviewed`, and 3 test fixture labels (1 gold, 1 silver, 1 synthetic). `gold/dev` and `gold/test` themselves contain no reviewed corpus labels, and no test evaluation was run. This is far below the playbook's 50 reviewed real dev / 300 blind real test requirements, so the 1% silent-wrong claim and production cutover remain blocked.
+- **Human gates remain open:** blind corpus labeling, live shadow audit, PyMuPDF licensing review for the legacy chapter extractor still included in the production Python requirements, confirmation of quantitative targets marked PROPOSED in the SPEC, and rollout approval. The chapter semantics rulings listed in SPEC Section 6 are marked APPROVED; they are not an open gate.

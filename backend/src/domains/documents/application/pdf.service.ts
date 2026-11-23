@@ -196,9 +196,11 @@ export function shouldUseChapterEngineV2(
 
   const rawPct = env["CHAPTER_ENGINE_V2_ROLLOUT_PCT"];
   if (rawPct !== undefined && rawPct !== "") {
-    const parsedPct = parseInt(rawPct, 10);
-    const clampedPct = Math.max(0, Math.min(100, Number.isFinite(parsedPct) ? parsedPct : 0));
-    if (clampedPct > 0 && bucket < clampedPct) {
+    if (!/^(?:100|[1-9]?\d)$/.test(rawPct)) {
+      return { enabled: false, reason: "flag_disabled", bucket };
+    }
+    const rolloutPct = Number(rawPct);
+    if (rolloutPct > 0 && bucket < rolloutPct) {
       return { enabled: true, reason: "rollout_bucket", bucket };
     }
   }
@@ -232,7 +234,7 @@ async function runShadowComparison(params: {
       v2Args,
       {
         maxBuffer: 64 * 1024 * 1024,
-        timeout: 60_000,
+        timeout: 30_000,
         env: isOcrEnabled
           ? { ...process.env, CHAPTER_ENGINE_OCR_ENABLED: "true" }
           : process.env,
@@ -249,7 +251,7 @@ async function runShadowComparison(params: {
     const v2Count = v2Chapters.length;
     const v2Status = (v2Output["status"] as string) || "unknown";
     const v2Confidence = typeof v2Output["confidence"] === "number" ? v2Output["confidence"] : 0.0;
-    const pipelineVersion = (v2Output["pipeline_version"] as string) || "5a.1.0";
+    const pipelineVersion = (v2Output["pipeline_version"] as string) || "5a.3.0";
 
     const boundaryDiffs: Array<{
       chapter_index: number;
@@ -288,14 +290,12 @@ async function runShadowComparison(params: {
         const record = {
           timestamp: new Date().toISOString(),
           document_hash: params.documentHash,
-          document_title: params.legacyResult.document_title,
           total_pages: params.legacyResult.total_pages,
           pipeline_version: pipelineVersion,
           legacy: {
             chapter_count: legacyCount,
             chapters: legacyChapters.map((c) => ({
               chapter_number: c.chapter_number,
-              title: c.title,
               start_page: c.start_page,
               end_page: c.end_page,
             })),
@@ -307,7 +307,6 @@ async function runShadowComparison(params: {
             confidence: v2Confidence,
             chapters: v2Chapters.map((c: any) => ({
               chapter_number: c.chapter_number,
-              title: c.title,
               start_page: c.start_page,
               end_page: c.end_page,
             })),
@@ -442,7 +441,7 @@ export async function parsePdfChapters(
           v2Args,
           {
             maxBuffer: 64 * 1024 * 1024,
-            timeout: 60_000,
+            timeout: 30_000,
             env: isOcrEnabled
               ? { ...process.env, CHAPTER_ENGINE_OCR_ENABLED: "true" }
               : process.env,
@@ -466,7 +465,14 @@ export async function parsePdfChapters(
         }
       }
 
-      if (v2Output && typeof v2Output === "object") {
+      if (v2Output && typeof v2Output === "object" && v2Output["status"] === "failed") {
+        logEvent("WARN chapter_engine_v2 reported status=failed; using legacy extraction", {
+          documentHash,
+          error: typeof v2Output["error"] === "string" ? v2Output["error"] : "Engine returned status=failed",
+        });
+      }
+
+      if (v2Output && typeof v2Output === "object" && v2Output["status"] !== "failed") {
         const rawExtraction = v2Output["extraction_result"];
         let validatedExtraction = undefined;
         if (rawExtraction && typeof rawExtraction === "object") {
@@ -515,7 +521,7 @@ export async function parsePdfChapters(
           total_words: typeof v2Output["total_words"] === "number" ? v2Output["total_words"] : undefined,
           chapters: normalizedChapters,
           document_hash: documentHash,
-          pipeline_version: (v2Output["pipeline_version"] as string) || "5a.1.0",
+          pipeline_version: (v2Output["pipeline_version"] as string) || "5a.3.0",
           status: v2Output["status"] as ParsedPdfResult["status"],
           confidence: typeof v2Output["confidence"] === "number" ? v2Output["confidence"] : undefined,
           uncertain_boundaries: v2Output["uncertain_boundaries"] as ParsedPdfResult["uncertain_boundaries"],

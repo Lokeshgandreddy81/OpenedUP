@@ -29,7 +29,7 @@ export function recordAutoAcceptedRun(_documentHash?: string): void {
   autoAcceptedRunsCount += 1;
 }
 
-export function checkAndEmitSilentWrongAlert(pipelineVersion: string = "5a.1.0"): boolean {
+export function checkAndEmitSilentWrongAlert(pipelineVersion: string = "5a.3.0"): boolean {
   const threshold = process.env["CHAPTER_SILENT_WRONG_ALERT_THRESHOLD"]
     ? parseFloat(process.env["CHAPTER_SILENT_WRONG_ALERT_THRESHOLD"])
     : 0.01;

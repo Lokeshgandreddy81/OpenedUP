@@ -367,7 +367,7 @@ def build_extraction_result(
         doc_conf = min(auto_t - 0.01, max(0.0, min(ns_default_conf, compute_document_confidence(boundary_confidences, ns_flags, cfg) if boundary_confidences else ns_default_conf)))
         return ExtractionResult(
             schema_version=str(cfg.get("schema_version", "1.0.0")),
-            pipeline_version=str(cfg.get("pipeline_version", "5a.1.0")),
+            pipeline_version=str(cfg.get("pipeline_version", "5a.3.0")),
             document_title=cascade.document_title,
             total_pages=total_pages,
             total_words=total_words,
@@ -576,7 +576,7 @@ def build_extraction_result(
 
     return ExtractionResult(
         schema_version=str(cfg.get("schema_version", "1.0.0")),
-        pipeline_version=str(cfg.get("pipeline_version", "5a.1.0")),
+        pipeline_version=str(cfg.get("pipeline_version", "5a.3.0")),
         document_title=cascade.document_title,
         total_pages=total_pages,
         total_words=total_words,
@@ -712,6 +712,11 @@ def reconcile_signals(
             page_shape=cascade.page_shape,
             in_clean_sequence=(r.entry.candidate_id in clean_seq_cids),
             boundary_flags=b_flags,
+            ocr_confidence=(
+                cascade.ocr_line_confidences.get(r.entry.matched_line_id)
+                if r.entry.matched_line_id is not None
+                else None
+            ),
             config=cfg,
         )
         boundary_confidences.append(cres.confidence)
@@ -759,7 +764,7 @@ def extract_chapters(
         total_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         return ExtractionResult(
             schema_version=str(cfg.get("schema_version", "1.0.0")),
-            pipeline_version=str(cfg.get("pipeline_version", "5a.1.0")),
+            pipeline_version=str(cfg.get("pipeline_version", "5a.3.0")),
             document_title=title or "Failed Document",
             total_pages=1,
             total_words=0,

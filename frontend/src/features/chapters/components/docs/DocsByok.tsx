@@ -5,7 +5,7 @@ export const DocsByok: React.FC = () => {
   return (
     <section id="security" className="scroll-mt-28 border-t border-neutral-200/80 py-9">
       <span id="keys-byok" className="scroll-mt-28" />
-      <h2 className="text-[23px] font-semibold leading-tight tracking-[-0.025em] text-neutral-950">
+      <h2 className="font-serif text-[23px] font-normal leading-tight tracking-[-0.02em] text-neutral-950">
         Keys &amp; privacy
       </h2>
       <p className="mt-3 text-[14px] leading-6 text-neutral-600">

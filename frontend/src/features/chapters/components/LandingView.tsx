@@ -37,27 +37,25 @@ const SaraImageCarousel: React.FC<SaraImageCarouselProps> = ({
 }) => {
   const [activeImage, setActiveImage] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
 
   useEffect(() => {
-    if (reducedMotion || isPaused) return;
+    if (reducedMotion || isPaused || isHovered || isFocused) return;
     const timer = window.setInterval(() => {
       setActiveImage((current) => (current + 1) % agentImages.length);
     }, 6000);
     return () => window.clearInterval(timer);
-  }, [isPaused, reducedMotion]);
+  }, [isFocused, isHovered, isPaused, reducedMotion]);
 
   useEffect(() => {
     const nextImage = new Image();
     nextImage.src = agentImages[(activeImage + 1) % agentImages.length].src;
   }, [activeImage]);
 
-  const showImage = (index: number) => {
-    setActiveImage((index + agentImages.length) % agentImages.length);
-  };
-
   return (
     <div
-      className={`group relative w-full ${aspectClassName} overflow-hidden bg-[#071b3f]`}
+      className={`relative w-full ${aspectClassName} overflow-hidden bg-[#071b3f]`}
       style={{
         backgroundImage: 'url("/img/agent-carousel/forest-mist.jpg")',
         backgroundPosition: "center",
@@ -66,11 +64,11 @@ const SaraImageCarousel: React.FC<SaraImageCarouselProps> = ({
       role="region"
       aria-label={ariaLabel}
       aria-roledescription="carousel"
-      onMouseEnter={() => setIsPaused(true)}
-      onMouseLeave={() => setIsPaused(false)}
-      onFocus={() => setIsPaused(true)}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      onFocus={() => setIsFocused(true)}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsPaused(false);
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsFocused(false);
       }}
     >
       {agentImages.map((image, index) => (
@@ -86,40 +84,50 @@ const SaraImageCarousel: React.FC<SaraImageCarouselProps> = ({
         />
       ))}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#06142b]/55 via-transparent to-transparent" />
-      <button
-        type="button"
-        aria-label="Show previous image"
-        onClick={() => showImage(activeImage - 1)}
-        className="absolute left-3 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center border border-white/35 bg-[#06142b]/45 text-white opacity-0 backdrop-blur-sm transition-opacity hover:bg-[#06142b]/70 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-white group-hover:opacity-100"
-      >
-        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="m15 18-6-6 6-6" /></svg>
-      </button>
-      <button
-        type="button"
-        aria-label="Show next image"
-        onClick={() => showImage(activeImage + 1)}
-        className="absolute right-3 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center border border-white/35 bg-[#06142b]/45 text-white opacity-0 backdrop-blur-sm transition-opacity hover:bg-[#06142b]/70 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-white group-hover:opacity-100"
-      >
-        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="m9 18 6-6-6-6" /></svg>
-      </button>
-      <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 px-4 pb-4 pt-12 sm:px-5 sm:pb-5">
-        <span className="font-mono text-[10px] tracking-[0.12em] text-white/85" aria-live="polite">
-          {String(activeImage + 1).padStart(2, "0")} <span className="text-white/45">/</span> {String(agentImages.length).padStart(2, "0")}
-        </span>
-        <div className="flex items-center gap-1.5" aria-label="Choose preview image">
+      <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 px-3 pb-3 pt-12 sm:flex-row sm:justify-between sm:px-5 sm:pb-5">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            aria-label="Show previous image"
+            onClick={() => setActiveImage((current) => (current + agentImages.length - 1) % agentImages.length)}
+            className="grid h-10 w-10 place-items-center rounded-full border border-white/45 bg-[#06142b]/60 text-white backdrop-blur-sm transition-colors hover:bg-[#06142b]/85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="m15 18-6-6 6-6" /></svg>
+          </button>
+          <button
+            type="button"
+            aria-label={reducedMotion ? "Image rotation disabled by reduced motion preference" : isPaused ? "Resume image rotation" : "Pause image rotation"}
+            disabled={reducedMotion}
+            onClick={() => setIsPaused((paused) => !paused)}
+            className="min-h-10 rounded-full border border-white/45 bg-[#06142b]/60 px-4 font-mono text-[10px] uppercase tracking-[0.08em] text-white backdrop-blur-sm transition-colors hover:bg-[#06142b]/85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-75"
+          >
+            {reducedMotion ? "Paused" : isPaused ? "Play" : "Pause"}
+          </button>
+          <button
+            type="button"
+            aria-label="Show next image"
+            onClick={() => setActiveImage((current) => (current + 1) % agentImages.length)}
+            className="grid h-10 w-10 place-items-center rounded-full border border-white/45 bg-[#06142b]/60 text-white backdrop-blur-sm transition-colors hover:bg-[#06142b]/85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="m9 18 6-6-6-6" /></svg>
+          </button>
+        </div>
+        <div className="flex items-center gap-1 rounded-full border border-white/40 bg-[#06142b]/75 px-1 py-0.5 shadow-sm backdrop-blur-sm sm:gap-2" role="group" aria-label="Choose preview image">
           {agentImages.map((image, index) => (
             <button
               key={image.src}
               type="button"
               aria-label={`Show image ${index + 1}: ${image.alt}`}
               aria-current={index === activeImage ? "true" : undefined}
-              onClick={() => showImage(index)}
-              className={`h-1 border-0 p-0 transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${index === activeImage ? "w-7 bg-white" : "w-3 bg-white/45 hover:bg-white/75"}`}
-            />
+              onClick={() => setActiveImage(index)}
+              className="grid h-7 w-7 place-items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white sm:h-8 sm:w-8"
+            >
+              <span aria-hidden="true" className={`rounded-full border border-white transition-all ${index === activeImage ? "h-3.5 w-3.5 bg-white shadow-[0_0_0_2px_rgba(255,255,255,0.35)]" : "h-2.5 w-2.5 bg-white/80"}`} />
+            </button>
           ))}
         </div>
       </div>
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 border-[5px] border-[#0562ef]/10" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 border-[5px] border-brand-purple/10" />
     </div>
   );
 };
@@ -128,18 +136,17 @@ const AgentPreview: React.FC<{ reducedMotion: boolean }> = ({ reducedMotion }) =
   return (
   <div className="w-full">
     <section id="top" className="scroll-mt-16 border-b border-neutral-200 pb-9 sm:pb-10">
-      <div className="mb-6 flex flex-wrap items-center gap-3 font-mono text-[10px] font-medium uppercase tracking-[0.13em]">
-        <span className="inline-flex items-center gap-2 text-[#0562ef]">Sara Agent</span>
-        <span aria-hidden="true" className="h-3 w-px bg-neutral-300" />
-        <span className="text-[#737981]">Coming soon</span>
+      <div className="mb-6 flex flex-wrap items-center gap-2 font-mono text-[10px] font-medium uppercase tracking-[0.13em]">
+        <span className="inline-flex items-center rounded-full border border-brand-purple/15 bg-brand-blue-light px-3 py-1 text-brand-purple">Sara Agent</span>
+        <span className="inline-flex items-center rounded-full border border-neutral-200 px-3 py-1 text-neutral-500">Coming soon</span>
       </div>
-      <h1 className="m-0 max-w-[15ch] text-[36px] font-normal leading-[1.08] tracking-[-0.04em] text-[#0b1015] sm:text-[44px]">
+      <h1 className="m-0 max-w-[15ch] font-serif text-[36px] font-normal leading-[1.08] tracking-[-0.035em] text-neutral-950 sm:text-[44px]">
         An agent built for how students learn, solve, and create.
       </h1>
       <p className="mb-0 mt-5 max-w-[34em] text-[17px] leading-[1.6] tracking-[-0.008em] text-[#5f6368] sm:text-[18px]">
         From a difficult concept to working code, a visual explanation, or a finished project, Sara Agent is being designed to carry the work forward—with clear steps and the student in control.
       </p>
-      <figure className="mt-8 w-full overflow-hidden border border-[#0562ef]/25 bg-[#071b3f]">
+      <figure className="mt-8 w-full overflow-hidden border border-brand-purple/20 bg-[#071b3f]">
         <SaraImageCarousel
           ariaLabel="Sara Agent visual preview"
           aspectClassName="aspect-[16/9]"
@@ -149,8 +156,8 @@ const AgentPreview: React.FC<{ reducedMotion: boolean }> = ({ reducedMotion }) =
     </section>
 
     <section id="agent-capabilities" className="scroll-mt-16 border-b border-neutral-200 py-10 sm:py-12" aria-labelledby="agent-capabilities-heading">
-      <p className="mb-2 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[#0562ef]">What it can do</p>
-      <h2 id="agent-capabilities-heading" className="m-0 max-w-[25ch] text-[25px] font-normal leading-[1.2] tracking-[-0.025em] text-[#111418] sm:text-[28px]">
+      <p className="mb-2 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-brand-purple">What it can do</p>
+      <h2 id="agent-capabilities-heading" className="m-0 max-w-[25ch] font-serif text-[25px] font-normal leading-[1.2] tracking-[-0.02em] text-neutral-950 sm:text-[28px]">
         One task, carried from question to result.
       </h2>
       <p className="mb-0 mt-3 max-w-[34em] text-[15px] leading-[1.6] text-[#5f6368] sm:text-[16px]">
@@ -164,7 +171,7 @@ const AgentPreview: React.FC<{ reducedMotion: boolean }> = ({ reducedMotion }) =
           { number: "04", title: "Review before you rely", description: "See what informed an answer, where uncertainty remains, and which actions need your approval." },
         ].map(({ number, title, description }) => (
           <article key={title} className="grid grid-cols-[32px_minmax(0,1fr)] gap-x-3 border-b border-neutral-200 py-5 last:border-b-0 sm:gap-x-4 sm:py-6 [&:nth-last-child(-n+2)]:sm:border-b-0">
-            <span className="pt-0.5 font-mono text-[10px] tracking-[0.08em] text-[#8a9097]">{number}</span>
+            <span className="pt-0.5 font-mono text-[10px] tracking-[0.08em] tabular-nums text-neutral-500">{number}</span>
             <div>
               <h3 className="m-0 text-[15px] font-medium tracking-[-0.01em] text-[#111418]">{title}</h3>
               <p className="mb-0 mt-2 text-[14px] leading-[1.6] text-[#5f6368]">{description}</p>
@@ -175,8 +182,8 @@ const AgentPreview: React.FC<{ reducedMotion: boolean }> = ({ reducedMotion }) =
     </section>
 
     <section id="agent-principles" className="scroll-mt-16 py-10 sm:py-12" aria-labelledby="agent-principles-heading">
-      <p className="mb-2 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[#0562ef]">How we’re building it</p>
-      <h2 id="agent-principles-heading" className="m-0 max-w-[25ch] text-[25px] font-normal leading-[1.2] tracking-[-0.025em] text-[#111418] sm:text-[28px]">
+      <p className="mb-2 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-brand-purple">How we’re building it</p>
+      <h2 id="agent-principles-heading" className="m-0 max-w-[25ch] font-serif text-[25px] font-normal leading-[1.2] tracking-[-0.02em] text-neutral-950 sm:text-[28px]">
         Student agency comes first.
       </h2>
       <p className="mb-0 mt-3 max-w-[34em] text-[15px] leading-[1.6] text-[#5f6368] sm:text-[16px]">
@@ -195,9 +202,9 @@ const AgentPreview: React.FC<{ reducedMotion: boolean }> = ({ reducedMotion }) =
           </article>
         ))}
       </div>
-      <div className="mt-6 flex items-start gap-3 border-l-2 border-[#0562ef] bg-[#f5f8ff] px-4 py-3 text-[13px] leading-[1.6] text-[#374151]">
-        <span aria-hidden="true" className="mt-[7px] h-1.5 w-1.5 shrink-0 bg-[#0562ef]" />
-        <p className="m-0"><span className="font-medium text-[#111418]">Sara Agent is coming soon.</span> These are the principles and capabilities we’re working toward, not features available today.</p>
+      <div className="mt-6 flex items-start gap-3 border border-brand-purple/15 bg-brand-blue-light/70 px-4 py-3 text-[13px] leading-[1.6] text-neutral-700">
+        <span aria-hidden="true" className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-brand-purple" />
+        <p className="m-0"><span className="font-medium text-neutral-950">Sara Agent is coming soon.</span> These are the principles and capabilities we’re working toward, not features available today.</p>
       </div>
     </section>
   </div>
@@ -302,7 +309,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
       {/* Column divider */}
         <div
           aria-hidden="true"
-          className="hidden lg:block pointer-events-none absolute inset-y-0 left-[264px] w-px bg-[#0b10151a]"
+          className="hidden lg:block pointer-events-none absolute inset-y-0 left-[264px] w-px bg-neutral-200"
         />
 
         {/* Page navigation */}
@@ -326,13 +333,12 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
           {/* Hero Section */}
           <section className="relative w-full">
             <div className="flex flex-col items-start text-left">
-              <p className="mb-5 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#0562ef]">
+              <p className="mb-5 inline-flex rounded-full border border-brand-purple/15 bg-brand-blue-light px-3 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-brand-purple">
                 A workspace for students
               </p>
 
               <h1
-                className="text-[36px] sm:text-[40px] lg:text-[40px] font-normal tracking-[-0.035em] text-[#0b1015] leading-[1.12] antialiased [text-wrap:balance]"
-                style={{ fontWeight: 400 }}
+                className="font-serif text-[36px] font-normal tracking-[-0.025em] text-neutral-950 leading-[1.12] antialiased [text-wrap:balance] sm:text-[40px]"
               >
                 AI can answer a question. Learning takes a place to keep going.
               </h1>
@@ -348,10 +354,10 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
                 <button
                   type="button"
                   onClick={handleStart}
-                  className="relative inline-flex h-[46px] min-w-[218px] items-center gap-3.5 rounded-none bg-[#0562ef] p-[2px] pr-[14px] text-[12.5px] font-medium uppercase tracking-[0.06em] text-[#fffbf5] transition-transform active:scale-[0.985] cursor-pointer select-none"
+                  className="relative inline-flex h-[46px] min-w-[218px] items-center gap-3.5 rounded-full bg-brand-purple p-[3px] pr-[14px] text-[12.5px] font-medium uppercase tracking-[0.06em] text-white transition-colors hover:bg-brand-purple-dark active:scale-[0.985] cursor-pointer select-none"
                   style={{ fontFamily: 'var(--font-mono, "Geist Mono", monospace)' }}
                 >
-                  <span className="flex h-[40px] w-[40px] shrink-0 items-center justify-center bg-white text-[#0562ef]">
+                  <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full bg-white text-brand-purple">
                     <img src="/logos/brand-logo.png" alt="Sara" className="h-4 w-4 object-contain" />
                   </span>
                   <span className="flex-1 text-center font-medium">START WITH SARA</span>
@@ -359,7 +365,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
                 <button
                   type="button"
                   onClick={() => scrollToSection("what")}
-                  className="relative inline-flex h-[46px] items-center justify-center gap-3 rounded-none bg-[#0562ef12] px-[14px] py-[1px] text-[12.5px] font-medium uppercase tracking-[0.06em] text-[#0b1015] hover:bg-[#0562ef1c] transition-colors cursor-pointer select-none"
+                  className="relative inline-flex h-[46px] items-center justify-center gap-3 rounded-full border border-brand-purple/20 bg-brand-blue-light px-5 py-[1px] text-[12.5px] font-medium uppercase tracking-[0.06em] text-neutral-950 hover:bg-brand-purple/10 transition-colors cursor-pointer select-none"
                   style={{ fontFamily: 'var(--font-mono, "Geist Mono", monospace)' }}
                 >
                   <span>EXPLORE THE PRODUCT</span>
@@ -370,19 +376,17 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
                 Bring a supported provider key. Provider usage may cost extra.
               </p>
 
-              {/* Sara image carousel */}
-              <figure className="mt-8 mb-12 w-full overflow-hidden rounded-none bg-[#0562ef]" style={{ outline: '1px solid rgba(0,0,0,0.1)', outlineOffset: '-1px' }}>
-                <SaraImageCarousel
-                  ariaLabel="Sara visual preview"
-                  aspectClassName="aspect-[2/1]"
-                  reducedMotion={reducedMotion}
-                />
+              <figure className="relative mt-8 mb-12 aspect-[2/1] w-full overflow-hidden border border-neutral-200 bg-brand-blue-light">
+                <video autoPlay={!reducedMotion} loop={!reducedMotion} muted playsInline preload={reducedMotion ? "none" : "metadata"} poster="/videos/hero-poster.jpg" className="h-full w-full object-cover">
+                  <source src="/videos/hero-bg.mp4" type="video/mp4" />
+                </video>
+                <div className="absolute inset-0 bg-neutral-950/10 pointer-events-none" />
               </figure>
 
               {/* Sara's problem statement and product promise. */}
               <div className="mb-12 border-y border-neutral-200 py-7 text-left">
                 <p className="mb-2 font-mono text-[11px] uppercase tracking-[0.08em] text-neutral-500">Our mission</p>
-                <h2 className="m-0 text-[23px] font-normal leading-[1.25] tracking-[-0.02em] text-[#111418]">
+                <h2 className="m-0 font-serif text-[23px] font-normal leading-[1.25] tracking-[-0.015em] text-neutral-950">
                   Put a place to learn, grow, and create in every student’s hands.
                 </h2>
                 <p className="mb-0 mt-3 max-w-[38em] text-[15px] leading-[1.65] text-[#5f6368] sm:text-[16px]">
@@ -393,7 +397,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
               <section id="what" className="w-full mb-12 scroll-mt-16" aria-labelledby="what-heading">
                 <div className="mb-7">
                   <p className="mb-2 font-mono text-[11px] uppercase tracking-[0.08em] text-neutral-500">What Sara does</p>
-                  <h2 id="what-heading" className="m-0 text-[24px] sm:text-[24px] font-normal tracking-[-0.02em] leading-[1.25] text-[#111418]">
+                  <h2 id="what-heading" className="m-0 font-serif text-[24px] font-normal tracking-[-0.015em] leading-[1.25] text-neutral-950">
                     Keep the work and its context together.
                   </h2>
                   <p className="mt-3 max-w-[560px] text-[16px] leading-[1.55] text-[#5f6368]">
@@ -428,7 +432,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
                   ].map((group, groupIndex) => (
                     <div key={group.title} className="grid gap-3 py-5 sm:grid-cols-[112px_minmax(0,1fr)] sm:gap-6 sm:py-6">
                       <h3 className="m-0 font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-[#737981]">
-                        <span className="mr-2 text-[#0562ef]">0{groupIndex + 1}</span>{group.title}
+                        <span className="mr-2 tabular-nums text-brand-purple">0{groupIndex + 1}</span>{group.title}
                       </h3>
                       <div className="divide-y divide-neutral-100">
                         {group.items.map(([title, description]) => (
@@ -447,7 +451,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
 
           <section id="production" className="scroll-mt-16 w-full border-y border-neutral-200 py-12" aria-labelledby="production-heading">
             <p className="mb-2 font-mono text-[11px] uppercase tracking-[0.08em] text-neutral-500">In production</p>
-            <h2 id="production-heading" className="m-0 text-[24px] sm:text-[24px] font-normal tracking-[-0.02em] leading-[1.25] text-[#111418]">
+            <h2 id="production-heading" className="m-0 font-serif text-[24px] font-normal tracking-[-0.015em] leading-[1.25] text-neutral-950">
               From source to something you can use.
             </h2>
             <p className="mb-0 mt-3 max-w-[560px] text-[16px] leading-[1.55] text-[#5f6368]">
@@ -460,7 +464,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
                 { title: "Keep the thread", description: "Bring files and sessions into a project, return to that work, or schedule a prompt and review its runs." },
               ].map((workflow, index) => (
                 <li key={workflow.title} className="grid grid-cols-[28px_minmax(0,1fr)] gap-x-3 border-b border-neutral-200 py-5 last:border-b-0 sm:border-b-0 sm:px-5 sm:first:pl-0 sm:last:pr-0">
-                  <span className="pt-0.5 font-mono text-[10px] text-[#0562ef]">0{index + 1}</span>
+                  <span className="pt-0.5 font-mono text-[10px] tabular-nums text-brand-purple">0{index + 1}</span>
                   <div>
                     <h3 className="m-0 text-[14px] font-medium text-[#111418]">{workflow.title}</h3>
                     <p className="mb-0 mt-2 text-[13px] leading-[1.55] text-[#5f6368]">{workflow.description}</p>
@@ -473,7 +477,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
           <section id="questions" className="scroll-mt-16 bg-white py-16 w-full" aria-labelledby="questions-heading">
             <div className="flex flex-col items-start text-left">
               <p className="mb-2 font-mono text-[11px] uppercase tracking-[0.08em] text-neutral-500">Questions</p>
-              <h2 id="questions-heading" className="m-0 text-[24px] sm:text-[24px] font-normal tracking-[-0.02em] leading-[1.25] text-[#111418]">
+              <h2 id="questions-heading" className="m-0 font-serif text-[24px] font-normal tracking-[-0.015em] leading-[1.25] text-neutral-950">
                 Clear answers about how Sara works.
               </h2>
               <div className="mt-7 w-full divide-y divide-neutral-200 border-y border-neutral-200">
@@ -494,7 +498,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
           <section id="writing" className="scroll-mt-16 bg-white py-16 w-full" aria-labelledby="story-heading">
             <div className="flex flex-col items-start text-left">
               <p className="mb-2 font-mono text-[11px] uppercase tracking-[0.08em] text-neutral-500">Writing</p>
-              <h2 id="story-heading" className="m-0 text-[24px] sm:text-[24px] font-normal tracking-[-0.02em] leading-[1.25] text-[#111418]">
+              <h2 id="story-heading" className="m-0 font-serif text-[24px] font-normal tracking-[-0.015em] leading-[1.25] text-neutral-950">
                 Sara began with a simple question: how do you find the right thing to learn?
               </h2>
               <p className="mt-4 max-w-[560px] text-[16px] leading-[1.55] text-[#5f6368]">
@@ -504,7 +508,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
           </section>
 
           <section id="careers" className="scroll-mt-16 border-t border-neutral-200 py-16" aria-labelledby="careers-heading">
-            <h2 id="careers-heading" className="m-0 text-[24px] sm:text-[24px] font-normal tracking-[-0.02em] leading-[1.25] text-[#111418]">Careers</h2>
+            <h2 id="careers-heading" className="m-0 font-serif text-[24px] font-normal tracking-[-0.015em] leading-[1.25] text-neutral-950">Careers</h2>
             <p className="mt-5 max-w-[640px] text-[17px] sm:text-[18px] leading-[1.55] text-[#111418]">
               We’re a small team in Hyderabad, building Sara to put an all-round learning and creation workspace in students’ hands. We want to help students learn deeply, develop skills, explore ideas, and make things of their own—all in one thoughtful place. If that is a problem you want to work on, we’d like to hear from you.
             </p>
@@ -515,7 +519,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
 
           {/* Bottom Call to Action Section */}
           <section
-            className="relative isolate overflow-hidden rounded-none border border-neutral-200/80 bg-neutral-900 text-white min-h-[300px] flex flex-col items-center justify-center px-6 py-14 text-center select-none my-12"
+            className="relative isolate my-12 flex min-h-[300px] flex-col items-center justify-center overflow-hidden rounded-2xl border border-neutral-200/80 bg-neutral-900 px-6 py-14 text-center text-white select-none"
           >
             <video
               aria-hidden="true"
@@ -523,6 +527,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
               loop={!reducedMotion}
               muted
               playsInline
+              preload={reducedMotion ? "none" : "metadata"}
               poster="/videos/hero-poster.jpg"
               className="absolute inset-0 h-full w-full object-cover"
             >
@@ -530,7 +535,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
             </video>
             <div aria-hidden="true" className="absolute inset-0 bg-black/65" />
             <div className="relative z-10 flex flex-col items-center justify-center max-w-lg mx-auto">
-              <h2 className="m-0 text-[32px] sm:text-[36px] font-normal tracking-[-0.02em] text-white leading-[1.12]">
+              <h2 className="m-0 font-serif text-[32px] font-normal tracking-[-0.015em] text-white leading-[1.12] sm:text-[36px]">
                 Start building with Sara
               </h2>
               <div className="mt-6 flex items-center justify-center">
