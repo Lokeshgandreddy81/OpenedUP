@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { SegmentCorrectionMetadata } from "@charan-interiors/contracts";
+import { SEGMENT_TYPES } from "../components/segmentTypes";
 import {
   changeSegmentType,
   getSavedChapterCorrection,
@@ -76,11 +77,11 @@ test("setSegmentPageRange: updates inclusive endpoints and boundary coordinates"
 });
 
 test("changeSegmentType: modifies segment classification cleanly", () => {
-  const updated = changeSegmentType(sampleSegments, "seg_1", "chapter");
-  assert.equal(updated[0]?.segment_type, "chapter");
-
-  const reverted = changeSegmentType(updated, "seg_1", "front_matter");
-  assert.equal(reverted[0]?.segment_type, "front_matter");
+  for (const type of SEGMENT_TYPES) {
+    const updated = changeSegmentType(sampleSegments, "seg_1", type);
+    assert.equal(updated[0]?.segment_type, type);
+    assert.equal(updated[1]?.segment_type, "chapter", "other segments stay unchanged");
+  }
 });
 
 test("renameSegment: preserves typed text so the input can be cleared and replaced", () => {

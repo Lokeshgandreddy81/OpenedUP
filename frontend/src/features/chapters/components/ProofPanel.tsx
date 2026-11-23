@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Minus, PanelLeftOpen, Plus, Search } from "lucide-react";
+import { BookOpenCheck, Minus, PanelLeftOpen, Plus } from "lucide-react";
 import { PDFDocument } from "pdf-lib";
 import type {
   ComputedRow,
@@ -852,9 +852,9 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                       title={isReviewOpen ? "Hide chapter review" : "Open chapter review"}
                       aria-label={isReviewOpen ? "Hide chapter review" : "Open chapter review"}
                       aria-pressed={isReviewOpen}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border-0 bg-neutral-900 text-white transition-colors hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700 focus-visible:ring-offset-2 cursor-pointer"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border-0 bg-neutral-800 text-white transition-colors hover:bg-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700 focus-visible:ring-offset-2 cursor-pointer"
                     >
-                      <Search size={16} strokeWidth={1.8} aria-hidden="true" />
+                      <BookOpenCheck size={18} strokeWidth={1.9} aria-hidden="true" />
                     </button>
                   )}
                   <div

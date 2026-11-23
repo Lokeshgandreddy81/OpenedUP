@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import type { SegmentCorrectionMetadata, UncertainBoundary } from "@charan-interiors/contracts";
+import { SegmentTypePicker } from "./SegmentTypePicker";
 import {
   changeSegmentType,
   getSavedChapterCorrection,
@@ -205,13 +206,6 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
     }
   };
 
-  const SEGMENT_TYPES: Array<SegmentCorrectionMetadata["segment_type"]> = [
-    "front_matter",
-    "part",
-    "chapter",
-    "back_matter",
-    "other",
-  ];
   const visibleUncertainties = showAllUncertainties
     ? uncertainBoundaries
     : uncertainBoundaries.slice(0, 2);
@@ -477,36 +471,16 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
                       <div
                         ref={actionsMenuRef}
                         id={`chapter-actions-${seg.id}`}
-                        className="absolute right-0 top-full z-20 mt-1 w-48 rounded-xl border border-neutral-200/80 bg-white p-2 shadow-lg shadow-black/10"
+                        className="absolute right-0 top-full z-20 mt-1 w-48 rounded-xl bg-white p-2 shadow-lg shadow-black/10"
                       >
-                        <label
-                          htmlFor={`chapter-type-${seg.id}`}
-                          className="mb-1 block px-1 text-[11px] font-medium text-neutral-500"
-                        >
-                          Type
-                        </label>
-                        <select
+                        <SegmentTypePicker
                           id={`chapter-type-${seg.id}`}
                           value={seg.segment_type}
                           disabled={isLoadingSavedCorrection}
-                          onChange={(e) => {
-                            setSegments(
-                              changeSegmentType(
-                                segments,
-                                seg.id,
-                                e.target.value as SegmentCorrectionMetadata["segment_type"]
-                              )
-                            );
-                            setOpenActionsId(null);
-                          }}
-                          className="h-8 w-full rounded-md border-0 bg-neutral-50 px-2 text-xs text-neutral-800 outline-none focus-visible:ring-2 focus-visible:ring-neutral-700"
-                        >
-                          {SEGMENT_TYPES.map((t) => (
-                            <option key={t} value={t}>
-                              {t.replace("_", " ")}
-                            </option>
-                          ))}
-                        </select>
+                          onChange={(type) =>
+                            setSegments(changeSegmentType(segments, seg.id, type))
+                          }
+                        />
                         {(canMergeWithNext || canSplit) && (
                           <div className="mt-2 space-y-0.5 border-t border-neutral-100 pt-1.5">
                             {canMergeWithNext && (
