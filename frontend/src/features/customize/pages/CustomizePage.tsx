@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import {
   Search,
   ChevronDown,
@@ -149,6 +149,10 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
   // Skills synchronization
   const [skillsCount, setSkillsCount] = useState<number>(0);
   const [directoryCount, setDirectoryCount] = useState<number>(0);
+  const handleSkillsCountChange = useCallback((yoursCount: number, discoverCount: number) => {
+    setSkillsCount(yoursCount);
+    setDirectoryCount(discoverCount);
+  }, []);
   const [isSkillCreatorOpen, setIsSkillCreatorOpen] = useState(false);
   const skillFileInputRef = useRef<HTMLInputElement>(null);
 
@@ -1600,10 +1604,7 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
             onSubTabChange={setSubTab}
             searchQuery={searchQuery}
             onResetSearch={() => setSearchQuery("")}
-            onSkillsCountChange={(yoursCount, discoverCount) => {
-              setSkillsCount(yoursCount);
-              setDirectoryCount(discoverCount);
-            }}
+            onSkillsCountChange={handleSkillsCountChange}
             fileInputRef={skillFileInputRef}
             isCreatorOpen={isSkillCreatorOpen}
             setIsCreatorOpen={setIsSkillCreatorOpen}
