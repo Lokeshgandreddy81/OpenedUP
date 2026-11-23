@@ -160,13 +160,13 @@ class TestDocModel(unittest.TestCase):
             self.assertEqual(model1.sha256, model2.sha256)
 
         # Version bump must invalidate cache
-        with patch("chapter_engine.doc_model.PARSER_VERSION", "2.0.0"):
-            with patch("chapter_engine.config.PARSER_VERSION", "2.0.0"):
-                new_cache_file = self.cache_dir / f"{sha256}_2.0.0.json"
+        with patch("chapter_engine.doc_model.PARSER_VERSION", "3.0.0"):
+            with patch("chapter_engine.config.PARSER_VERSION", "3.0.0"):
+                new_cache_file = self.cache_dir / f"{sha256}_3.0.0.json"
                 self.assertFalse(new_cache_file.exists())
                 model3 = DocModel.from_pdf(pdf_bytes, cache_dir=self.cache_dir)
                 self.assertTrue(new_cache_file.exists())
-                self.assertEqual(model3.parser_version, "2.0.0")
+                self.assertEqual(model3.parser_version, "3.0.0")
 
 
 if __name__ == "__main__":

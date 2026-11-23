@@ -3,7 +3,7 @@ import React from "react";
 export const DocsHero: React.FC = () => {
   return (
     <section id="introduction" className="scroll-mt-28 pb-8">
-      <h1 className="text-[34px] font-semibold leading-[1.1] tracking-[-0.03em] text-neutral-950 sm:text-[42px]">
+      <h1 className="font-serif text-[34px] font-normal leading-[1.1] tracking-[-0.02em] text-neutral-950 sm:text-[42px]">
         Documentation
       </h1>
 

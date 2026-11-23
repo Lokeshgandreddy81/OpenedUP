@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "pipeline_version": "5a.1.0",
+  "pipeline_version": "5a.3.0",
   "schema_version": "1.0.0",
   "thresholds": {
     "auto_accept": 0.85,

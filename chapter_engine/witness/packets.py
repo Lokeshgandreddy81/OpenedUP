@@ -4,7 +4,7 @@ chapter_engine.witness.packets
 Builds bounded evidence packets (<= 3,000 tokens) for individual uncertain
 boundaries, plus closed-question prompts with strictly delimited QUESTION and
 EVIDENCE PACKET sections. For scanned or low-OCR-confidence pages, renders a
-page image with the physical page number stamped in the corner via PyMuPDF.
+page image with the physical page number stamped in the corner.
 """
 
 from __future__ import annotations

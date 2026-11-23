@@ -4,7 +4,7 @@ import { docApiEndpoints, docEnvVars } from "../../data/docsContent";
 export const DocsReference: React.FC = () => {
   return (
     <section id="reference" className="scroll-mt-28 border-t border-neutral-200/80 py-9">
-      <h2 className="text-[23px] font-semibold leading-tight tracking-[-0.025em] text-neutral-950">
+      <h2 className="font-serif text-[23px] font-normal leading-tight tracking-[-0.02em] text-neutral-950">
         API reference
       </h2>
 

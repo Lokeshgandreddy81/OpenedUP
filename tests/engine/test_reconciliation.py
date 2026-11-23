@@ -173,6 +173,33 @@ class TestPhase5AReconciliation(unittest.TestCase):
         self.assertLessEqual(cres.confidence, 0.40)
         self.assertGreaterEqual(cres.confidence, 0.0)
 
+    def test_ocr_line_confidence_caps_verified_boundary_confidence(self) -> None:
+        entry = AlignedEntry(
+            toc_entry_index=0,
+            candidate_id="ocr-c1",
+            title="Chapter 1: OCR",
+            raw_heading="Chapter 1: OCR",
+            target_page_index=1,
+            target_y=0.1,
+            matched_line_id="ocr_p1_l0",
+            is_matched=True,
+            is_verified=True,
+            heading_strength=1.0,
+            title_similarity=1.0,
+        )
+
+        uncapped = compute_boundary_confidence(entry, agreeing_signal_count=2)
+        low_ocr = compute_boundary_confidence(
+            entry, agreeing_signal_count=2, ocr_confidence=0.25
+        )
+        high_ocr = compute_boundary_confidence(
+            entry, agreeing_signal_count=2, ocr_confidence=0.99
+        )
+
+        self.assertEqual(low_ocr.confidence, 0.25)
+        self.assertLess(low_ocr.confidence, uncapped.confidence)
+        self.assertEqual(high_ocr.confidence, uncapped.confidence)
+
     def test_level_99_excluded_and_toc_header_suppressed(self) -> None:
         pdf_bytes = _make_pdf_bytes(
             [

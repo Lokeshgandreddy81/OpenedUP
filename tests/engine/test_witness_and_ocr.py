@@ -27,14 +27,15 @@ sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(REPO_ROOT / "python" / "src"))
 
 from chapter_engine.doc_model import DocModel
+from chapter_engine.hardening import extract_chapters_hardened
 from chapter_engine.ocr import (
     OcrPageResult,
     OcrWordBox,
-    build_doc_model_with_ocr,
     detect_scanned_pages,
 )
 from chapter_engine.reconciliation import (
     extract_chapters,
+    load_reconciliation_config,
     reconcile_signals,
     run_verification_cascade,
 )
@@ -419,14 +420,53 @@ class TestPhase6WitnessAndOcr(unittest.TestCase):
                 ],
             ),
         }
-        ocr_dm, page_confs, _ = build_doc_model_with_ocr(raw_dm, ocr_pages)
+        from unittest.mock import patch
+
+        cfg = load_reconciliation_config()
+        cfg["ocr"] = {"enabled": True, "dpi": 72, "max_ocr_pages": 500, "min_needs_ocr_ratio": 0.50}
+        with patch(
+            "chapter_engine.ocr.RapidOcrEngine.ocr_page",
+            autospec=True,
+            side_effect=lambda _engine, _source, page_index: ocr_pages[page_index],
+        ):
+            cascade = run_verification_cascade(
+                blank_pdf, config=cfg, doc_model=raw_dm, bookmarks=[]
+            )
+
+        self.assertTrue(cascade.ocr_line_confidences)
+        page_confs = {page_index: ocr_pages[page_index].mean_confidence for page_index in ocr_pages}
         self.assertEqual(page_confs[1], 0.91)
-        cascade = run_verification_cascade(blank_pdf, doc_model=ocr_dm, bookmarks=[])
         result = reconcile_signals(cascade)
         ExtractionResult.model_validate(result.model_dump())
         chapters = [s for s in result.segments if s.segment_type == "chapter"]
         self.assertEqual(len(chapters), 3)
         self.assertEqual([c.start_page for c in chapters], [2, 3, 4])
+        capped_chapters = 0
+        for chapter in chapters:
+            line_id = chapter.start_boundary.line_id
+            if line_id in cascade.ocr_line_confidences:
+                capped_chapters += 1
+                self.assertLessEqual(
+                    chapter.confidence, cascade.ocr_line_confidences[line_id]
+                )
+        self.assertGreater(capped_chapters, 0)
+
+    def test_enabled_ocr_failure_returns_failed_without_partial_segments(self) -> None:
+        from unittest.mock import patch
+
+        blank_pdf = _make_pdf_bytes([[], [], []])
+        cfg = load_reconciliation_config()
+        cfg["ocr"] = {"enabled": True, "dpi": 72, "max_ocr_pages": 500, "min_needs_ocr_ratio": 0.50}
+        with patch(
+            "chapter_engine.ocr.RapidOcrEngine.ocr_page",
+            autospec=True,
+            side_effect=RuntimeError("injected OCR failure"),
+        ):
+            result = extract_chapters_hardened(blank_pdf, config=cfg, isolate_process=False)
+
+        self.assertEqual(result.status, "failed")
+        self.assertEqual(result.segments, [])
+        self.assertIn("injected OCR failure", result.error or "")
 
     def test_rapidocr_engine_end_to_end_on_scanned_pdf(self) -> None:
         """
@@ -467,8 +507,9 @@ class TestPhase6WitnessAndOcr(unittest.TestCase):
         scanned_pdf_bytes = pdf_buf.getvalue()
 
         # 2. Test RapidOcrEngine directly
-        ocr_engine = RapidOcrEngine(dpi=150)
+        ocr_engine = RapidOcrEngine()
         self.assertEqual(ocr_engine.name, "rapidocr")
+        self.assertEqual(ocr_engine.dpi, 72)
         p1_res = ocr_engine.ocr_page(scanned_pdf_bytes, page_index=1)
         self.assertEqual(p1_res.page_index, 1)
         self.assertGreater(len(p1_res.words), 0)
@@ -550,9 +591,9 @@ class TestPhase6WitnessAndOcr(unittest.TestCase):
             )
             self.assertEqual(proc_on.returncode, 0, msg=f"CLI failed: {proc_on.stderr}")
             payload_on = json.loads(proc_on.stdout)
+            extraction_on = ExtractionResult.model_validate(payload_on["extraction_result"])
             self.assertIn(payload_on["status"], ("auto_accepted", "needs_review"))
             self.assertGreater(len(payload_on["chapters"]), 0)
-            ExtractionResult.model_validate(payload_on["extraction_result"])
 
             # 2. OCR Disabled: run via subprocess CLI with CHAPTER_ENGINE_OCR_ENABLED=false
             env_disabled = os.environ.copy()

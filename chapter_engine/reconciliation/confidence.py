@@ -33,6 +33,7 @@ def compute_boundary_confidence(
     page_shape: Optional[PageShapeModel] = None,
     in_clean_sequence: bool = False,
     boundary_flags: Optional[List[str]] = None,
+    ocr_confidence: Optional[float] = None,
     config: Optional[Dict[str, Any]] = None,
 ) -> BoundaryConfidenceResult:
     """
@@ -61,6 +62,8 @@ def compute_boundary_confidence(
     if not verified:
         raw = unverified_base - total_penalty
         conf = clamp01(min(unverified_ceiling, raw))
+        if ocr_confidence is not None:
+            conf = min(conf, clamp01(ocr_confidence))
         return BoundaryConfidenceResult(
             confidence=conf,
             agreeing_signals=max(1, agreeing_signal_count),
@@ -82,8 +85,11 @@ def compute_boundary_confidence(
         + (w_seq if in_clean_sequence else 0.0)
         - total_penalty
     )
+    conf = clamp01(raw)
+    if ocr_confidence is not None:
+        conf = min(conf, clamp01(ocr_confidence))
     return BoundaryConfidenceResult(
-        confidence=clamp01(raw),
+        confidence=conf,
         agreeing_signals=max(1, agreeing_signal_count),
         is_verified=True,
         applied_penalties=round(total_penalty, 4),

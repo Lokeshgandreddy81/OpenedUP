@@ -265,6 +265,7 @@ class CascadeOutput(BaseModel):
     signals_used: List[SignalSource] = Field(default_factory=list)
     verifications: Dict[str, VerificationMatch] = Field(default_factory=dict)
     document_title: str = "Untitled Document"
+    ocr_line_confidences: Dict[str, float] = Field(default_factory=dict)
 
 
 def _compute_sha256(pdf_source: Union[str, Path, bytes]) -> str:
@@ -367,6 +368,7 @@ def run_verification_cascade(
        no cheap structure exists, or force_global=True.
     """
     cfg = config if config is not None else load_reconciliation_config()
+    max_lines_per_page = int(cfg.get("hardening_limits", {}).get("max_lines_per_page", 2000))
     cascade_cfg = cfg.get("cascade", {})
     page_window = int(cascade_cfg.get("verify_page_window", 1))
     min_sim = float(cascade_cfg.get("min_title_similarity_verify", 0.55))
@@ -381,21 +383,18 @@ def run_verification_cascade(
         if hasattr(pdf_source, "get_metadata_dict") or hasattr(pdf_source, "get_page_label"):
             doc = pdf_source
             if doc_model is None:
-                doc_model = DocModel._build_from_open_doc(doc, sha256="0" * 64)
-            if bookmarks is None:
-                bookmarks = extract_bookmarks(doc_model.raw_toc or [], total_pages=doc_model.total_pages)
-            doc_title = _extract_doc_title(doc, doc_model, pdf_source)
-        elif hasattr(pdf_source, "get_text"):
-            doc = pdf_source
-            if doc_model is None:
-                doc_model = DocModel._build_from_open_doc(doc, sha256="0" * 64)
+                doc_model = DocModel._build_from_open_doc(
+                    doc, sha256="0" * 64, max_lines_per_page=max_lines_per_page
+                )
             if bookmarks is None:
                 bookmarks = extract_bookmarks(doc_model.raw_toc or [], total_pages=doc_model.total_pages)
             doc_title = _extract_doc_title(doc, doc_model, pdf_source)
         else:
             sha = _compute_sha256(pdf_source)
             if doc_model is None:
-                doc_model = DocModel.from_pdf(pdf_source, sha256=sha)
+                doc_model = DocModel.from_pdf(
+                    pdf_source, sha256=sha, max_lines_per_page=max_lines_per_page
+                )
             if bookmarks is None:
                 bookmarks = extract_bookmarks(doc_model.raw_toc or [], total_pages=doc_model.total_pages)
             doc_title = _extract_doc_title(None, doc_model, pdf_source)
@@ -407,25 +406,23 @@ def run_verification_cascade(
         os.environ.get("CHAPTER_ENGINE_OCR_ENABLED", "").lower() in ("true", "1", "yes")
         or cfg.get("ocr", {}).get("enabled", False)
     )
+    ocr_line_confidences: Dict[str, float] = {}
     if ocr_enabled and doc_model is not None:
-        try:
-            from chapter_engine.ocr import (
-                RapidOcrEngine,
-                build_doc_model_with_ocr,
-                detect_scanned_pages,
-            )
-            min_ratio = float(cfg.get("ocr", {}).get("min_needs_ocr_ratio", 0.50))
-            scan_res = detect_scanned_pages(doc_model, min_needs_ocr_ratio=min_ratio)
-            if scan_res.is_scanned and scan_res.scanned_page_indices:
-                dpi = int(cfg.get("ocr", {}).get("dpi", 150))
-                max_ocr = int(cfg.get("ocr", {}).get("max_ocr_pages", 500))
-                ocr_engine = RapidOcrEngine(dpi=dpi)
-                ocr_pages = {}
-                for p_idx in scan_res.scanned_page_indices[:max_ocr]:
-                    ocr_pages[p_idx] = ocr_engine.ocr_page(pdf_source, p_idx)
-                doc_model, _, _ = build_doc_model_with_ocr(doc_model, ocr_pages)
-        except Exception:
-            pass
+        from chapter_engine.ocr import (
+            RapidOcrEngine,
+            build_doc_model_with_ocr,
+            detect_scanned_pages,
+        )
+        min_ratio = float(cfg.get("ocr", {}).get("min_needs_ocr_ratio", 0.50))
+        scan_res = detect_scanned_pages(doc_model, min_needs_ocr_ratio=min_ratio)
+        if scan_res.is_scanned and scan_res.scanned_page_indices:
+            dpi = int(cfg.get("ocr", {}).get("dpi", 72))
+            max_ocr = int(cfg.get("ocr", {}).get("max_ocr_pages", 500))
+            ocr_engine = RapidOcrEngine(dpi=dpi)
+            ocr_pages = {}
+            for p_idx in scan_res.scanned_page_indices[:max_ocr]:
+                ocr_pages[p_idx] = ocr_engine.ocr_page(pdf_source, p_idx)
+            doc_model, _, ocr_line_confidences = build_doc_model_with_ocr(doc_model, ocr_pages)
 
     assert doc_model is not None
     bookmarks = bookmarks or []
@@ -474,6 +471,7 @@ def run_verification_cascade(
             signals_used=signals_used,
             verifications=verifications,
             document_title=doc_title,
+            ocr_line_confidences=ocr_line_confidences,
         )
 
     # Cheap Check 2: Printed TOC
@@ -519,6 +517,7 @@ def run_verification_cascade(
             signals_used=signals_used,
             verifications=verifications,
             document_title=doc_title,
+            ocr_line_confidences=ocr_line_confidences,
         )
 
     # Escalate to global signals: typography + page_shape + sequence
@@ -574,4 +573,5 @@ def run_verification_cascade(
         signals_used=signals_used,
         verifications=verifications,
         document_title=doc_title,
+        ocr_line_confidences=ocr_line_confidences,
     )

@@ -67,7 +67,7 @@ def load_ocr_config(path: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
     return {
         "enabled": False,
         "provider": "rapidocr",
-        "dpi": 150,
+        "dpi": 72,
         "max_ocr_pages": 500,
         "min_needs_ocr_ratio": 0.50,
     }
@@ -80,7 +80,7 @@ class RapidOcrEngine:
     """
     name: str = "rapidocr"
 
-    def __init__(self, dpi: int = 150):
+    def __init__(self, dpi: int = 72):
         self.dpi = dpi
         self._engine = None
 
@@ -88,7 +88,7 @@ class RapidOcrEngine:
         if self._engine is None:
             try:
                 from rapidocr_onnxruntime import RapidOCR
-                self._engine = RapidOCR()
+                self._engine = RapidOCR(intra_op_num_threads=1, inter_op_num_threads=1)
             except ImportError as e:
                 raise RuntimeError(
                     "rapidocr-onnxruntime is not installed. Install it via `pip install rapidocr-onnxruntime`."
@@ -113,11 +113,16 @@ class RapidOcrEngine:
             if page_index < 0 or page_index >= len(doc):
                 raise ValueError(f"page_index {page_index} out of range [0, {len(doc) - 1}]")
             page = doc[page_index]
-            pw = float(page.get_width())
-            ph = float(page.get_height())
-            scale = self.dpi / 72.0
-            pil_img = page.render(scale=scale).to_pil()
-            page.close()
+            try:
+                pw = float(page.get_width())
+                ph = float(page.get_height())
+                scale = self.dpi / 72.0
+                pil_img = page.render(scale=scale).to_pil()
+            finally:
+                try:
+                    page.close()
+                except Exception:
+                    pass
 
             img_w, img_h = pil_img.size
             engine = self._get_engine()

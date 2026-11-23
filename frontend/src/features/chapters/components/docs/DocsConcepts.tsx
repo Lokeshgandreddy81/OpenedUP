@@ -6,7 +6,7 @@ export const DocsConcepts: React.FC = () => {
     <section id="concepts" className="scroll-mt-28 border-t border-neutral-200/80 py-9">
       <h2
         id="architecture"
-        className="text-[23px] font-semibold leading-tight tracking-[-0.025em] text-neutral-950"
+        className="font-serif text-[23px] font-normal leading-tight tracking-[-0.02em] text-neutral-950"
       >
         What Sara does
       </h2>
