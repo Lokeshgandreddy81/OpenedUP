@@ -137,6 +137,49 @@ class TestLabelingServer(unittest.TestCase):
             self.assertEqual(data2["source"], "printed_toc")
             self.assertGreater(len(data2["proposals"]), 0)
 
+    def test_save_without_review_metadata_stays_unreviewed(self):
+        fixture_path = os.path.join(
+            os.path.dirname(__file__), "..", "..", "gold", "synth",
+            "b47ae687d3ee350f287b38d7e6e1087e90d8f36e669e190c6d40e4b86fbd47bd.json",
+        )
+        with open(fixture_path, "r", encoding="utf-8") as fixture_file:
+            payload = json.load(fixture_file)
+        payload["pdf_sha256"] = self.sha1
+        payload.pop("annotator", None)
+        payload.pop("label_quality", None)
+
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{self.dev_port}/api/save-label",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req) as resp:
+            result = json.loads(resp.read().decode("utf-8"))
+
+        self.assertTrue(result["saved"])
+        self.assertTrue(result["path"].endswith("_agent_draft_unreviewed.json"))
+        with open(result["path"], "r", encoding="utf-8") as saved_file:
+            saved = json.load(saved_file)
+        self.assertEqual(saved["label_quality"], "agent_draft_unreviewed")
+        self.assertEqual(saved["annotator"], "agent_unattributed")
+
+        for annotator in (None, "agent_prefill"):
+            gold_payload = dict(payload, label_quality="gold")
+            if annotator is None:
+                gold_payload.pop("annotator", None)
+            else:
+                gold_payload["annotator"] = annotator
+            gold_request = urllib.request.Request(
+                f"http://127.0.0.1:{self.dev_port}/api/save-label",
+                data=json.dumps(gold_payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with self.subTest(annotator=annotator), self.assertRaises(urllib.error.HTTPError) as error:
+                urllib.request.urlopen(gold_request)
+            self.assertEqual(error.exception.code, 400)
+
     def test_valid_save_and_validation(self):
         """POST /api/save-label with contiguous segments succeeds and validates with GoldDocumentLabel."""
         payload = {
