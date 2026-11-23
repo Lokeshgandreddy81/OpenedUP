@@ -3,6 +3,7 @@ import type {
   SaveChapterCorrectionResponse,
   SegmentCorrectionMetadata,
 } from "@charan-interiors/contracts";
+import { getSupabaseAccessToken } from "../../../app/integrations/supabaseAuth";
 
 /**
  * Pure predicate: Review chapters state must only be shown for needs_review documents.
@@ -152,8 +153,15 @@ export interface SubmitChapterCorrectionParams {
  * Submits chapter corrections or one-click approval to the backend API.
  */
 export async function submitChapterCorrection(
-  params: SubmitChapterCorrectionParams
+  params: SubmitChapterCorrectionParams,
+  getAccessToken: typeof getSupabaseAccessToken = getSupabaseAccessToken,
+  fetcher: typeof fetch = fetch
 ): Promise<SaveChapterCorrectionResponse> {
+  const accessToken = await getAccessToken();
+  if (!accessToken) {
+    throw new Error("Sign in to save chapter corrections.");
+  }
+
   const idempotencyKey = `corr_${params.documentHash}_v${params.version}_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
 
   const payload: SaveChapterCorrectionRequest = {
@@ -167,10 +175,11 @@ export async function submitChapterCorrection(
     approved_as_is: Boolean(params.approvedAsIs),
   };
 
-  const response = await fetch("/api/chapter-corrections", {
+  const response = await fetcher("/api/chapter-corrections", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
     },
     body: JSON.stringify(payload),
   });
