@@ -209,6 +209,7 @@ This follow-up records additional hardening fixes and corrects earlier overclaim
 - The backend OCR page renderer now uses pypdfium2 instead of PyMuPDF and retains its page, dimension, encoded-image, and aggregate budgets. It closes PDFium/PIL handles and delays file writes until all rendered pages satisfy the budgets. The 5 focused renderer tests pass; the legacy chapter extractor still uses PyMuPDF.
 - Corpus ingestion now uses pypdfium2 for PDF page counts, always closes the document handle, and reports invalid, encrypted, and empty PDFs as bounded errors. Six ingestion tests cover page count, malformed/encrypted inputs, and cleanup.
 - The chapter review panel now follows the established neutral and blue brand palette, serif section title, pill controls, clear focus rings, and higher-contrast mobile metadata. A 460 px rendered review view was checked for clipping and readability; an independent visual critique found no concrete defects.
+- Chapter correction saves now fetch and send the current Supabase access token. The screenshot's 401 came from a missing `Authorization: Bearer` header; regression tests verify that signed-in saves include the token and signed-out saves stop before the request. The same verification pass found the OCR renderer bypassed the project virtualenv; both chapter Python subprocess paths now share virtualenv-aware interpreter selection.
 
 ### Commands and results
 
@@ -227,6 +228,11 @@ This follow-up records additional hardening fixes and corrects earlier overclaim
 - `npm run typecheck --workspaces --if-present` — contracts, backend, and frontend typechecks passed after the chapter review-panel restyle.
 - `npm run test --workspaces --if-present` — contracts, backend, and frontend workspace suites passed after the chapter review-panel restyle; frontend reported 176/176.
 - `npm run build` — contracts, backend, and frontend builds succeeded after the chapter review-panel restyle; Vite completed in 1.75 seconds.
+- `npx tsx --test frontend/src/features/chapters/services/chapterReviewOps.test.ts` — 8 chapter review operation tests passed, including authenticated and signed-out correction-save requests.
+- `npx tsx --test backend/src/domains/documents/application/pdf.service.test.ts backend/src/domains/documents/application/chapterIntegration.test.ts` — 17 chapter/PDF integration tests passed, including scanned-PDF rendering through the project virtualenv.
+- `npm run typecheck --workspaces --if-present` — contracts, backend, and frontend typechecks passed after correction-save auth and renderer interpreter fixes.
+- `npm run test --workspaces --if-present` — backend: 338 passed, 1 skipped; frontend: 178/178 passed.
+- `npm run build` — contracts, backend, and frontend builds succeeded after correction-save auth and renderer interpreter fixes; Vite completed in 1.38 seconds.
 - Independent `codex review` of the chapter-scoped diff — no blocking, diff-introduced code findings; the reviewer confirmed the listed release blockers are corpus, licensing, rollout, or image-verification gates.
 - `npx tsx --test backend/src/domains/documents/application/pdf.service.test.ts backend/src/domains/documents/application/chapterIntegration.test.ts` — 17/17 chapter and PDF service tests passed with the new pipeline version.
 - `npm run typecheck --workspace=@charan-interiors/frontend && npm run build --workspace=@charan-interiors/frontend` — passed after the chapter landing and docs accessibility refinements; Vite completed in 1.61 seconds.
