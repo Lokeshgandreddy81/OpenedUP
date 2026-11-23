@@ -192,7 +192,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
     return (
       <>
         {/* ─── PERMANENT PRIMARY RAIL (56px) — Always visible on desktop across all views ─── */}
-        <div className="hidden md:flex h-full w-14 shrink-0 flex-col items-center gap-2 border-r border-neutral-200/80 bg-white py-3 select-none z-30">
+        <div className="hidden md:flex h-full w-14 shrink-0 flex-col items-center gap-2 border-r border-neutral-200/80 bg-white py-3 select-none z-[100]">
           {/* Scheduled */}
           <button
             type="button"
@@ -208,7 +208,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
             <Clock size={16} strokeWidth={1.75} />
             <span
               role="tooltip"
-              className="pointer-events-none absolute left-1/2 top-full z-50 mt-2 -translate-x-1/2 whitespace-nowrap border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-900 shadow-sm opacity-0 invisible transition-opacity group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
+              className="pointer-events-none absolute left-full top-1/2 z-[110] ml-2 -translate-y-1/2 whitespace-nowrap border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-900 shadow-sm opacity-0 invisible transition-opacity group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
             >
               Scheduled tasks
             </span>
@@ -229,7 +229,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
             <BarChart3 size={16} strokeWidth={1.75} />
             <span
               role="tooltip"
-              className="pointer-events-none absolute left-1/2 top-full z-50 mt-2 -translate-x-1/2 whitespace-nowrap border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-900 shadow-sm opacity-0 invisible transition-opacity group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
+              className="pointer-events-none absolute left-full top-1/2 z-[110] ml-2 -translate-y-1/2 whitespace-nowrap border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-900 shadow-sm opacity-0 invisible transition-opacity group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
             >
               Benchmarks
             </span>
@@ -250,7 +250,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
             <GitFork size={16} strokeWidth={1.75} />
             <span
               role="tooltip"
-              className="pointer-events-none absolute left-1/2 top-full z-50 mt-2 -translate-x-1/2 whitespace-nowrap border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-900 shadow-sm opacity-0 invisible transition-opacity group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
+              className="pointer-events-none absolute left-full top-1/2 z-[110] ml-2 -translate-y-1/2 whitespace-nowrap border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-900 shadow-sm opacity-0 invisible transition-opacity group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
             >
               Roadmaps
             </span>
