@@ -38,6 +38,24 @@ CREATE INDEX IF NOT EXISTS messages_conversation_sequence
 CREATE INDEX IF NOT EXISTS idx_chat_messages_user_conv_seq
   ON chat_messages(user_id, conversation_id, sequence ASC);
 
+CREATE TABLE IF NOT EXISTS chapter_corrections (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  document_hash TEXT NOT NULL,
+  pipeline_version TEXT NOT NULL,
+  version INTEGER NOT NULL DEFAULT 1 CHECK(version >= 1),
+  idempotency_key TEXT NOT NULL,
+  was_auto_accepted INTEGER NOT NULL DEFAULT 0,
+  machine_output TEXT NOT NULL DEFAULT '{}',
+  user_output TEXT NOT NULL DEFAULT '{}',
+  created_at INTEGER NOT NULL,
+  UNIQUE(user_id, idempotency_key)
+);
+CREATE INDEX IF NOT EXISTS idx_chapter_corrections_user_created
+  ON chapter_corrections(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_chapter_corrections_doc_version
+  ON chapter_corrections(document_hash, version DESC);
+
 CREATE TABLE IF NOT EXISTS chat_artifacts (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL,
