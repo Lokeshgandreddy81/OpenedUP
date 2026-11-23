@@ -100,623 +100,656 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
     activeView = "chat",
     onSelectView,
   }) {
-  const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
-  const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editingTitle, setEditingTitle] = useState<string>("");
-  const cancelRenameOnBlurRef = useRef(false);
-  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const searchableConversationText = useMemo(
-    () =>
-      new Map(
-        conversations.map((conversation) => [
-          conversation.id,
-          `${conversation.title} ${conversation.messages.map((message) => message.content).join(" ")}`.toLowerCase(),
-        ])
-      ),
-    [conversations]
-  );
-  const visibleConversations = conversations
-    .filter((conversation) => {
-      if (conversation.isArchived) return false;
-      const query = searchQuery.trim().toLowerCase();
-      return !query || (searchableConversationText.get(conversation.id)?.includes(query) ?? false);
-    })
-    .sort((a, b) => Number(Boolean(b.isPinned)) - Number(Boolean(a.isPinned)));
-  const menuRef = useRef<HTMLDivElement>(null);
-  const accountMenuRef = useRef<HTMLDivElement>(null);
-  const sidebarRef = useRef<HTMLElement>(null);
-  const { user, signOut } = useChatAuth();
-  const accountLabel = user?.displayName || user?.email?.split("@")[0] || "Guest";
-  const accountInitial = accountLabel.slice(0, 1).toUpperCase();
-  const archivedCount = conversations.filter((conversation) => conversation.isArchived).length;
+    const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
+    const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null);
+    const [editingId, setEditingId] = useState<string | null>(null);
+    const [editingTitle, setEditingTitle] = useState<string>("");
+    const cancelRenameOnBlurRef = useRef(false);
+    const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+    const [isSearchOpen, setIsSearchOpen] = useState(false);
+    const [searchQuery, setSearchQuery] = useState("");
+    const searchableConversationText = useMemo(
+      () =>
+        new Map(
+          conversations.map((conversation) => [
+            conversation.id,
+            `${conversation.title} ${conversation.messages.map((message) => message.content).join(" ")}`.toLowerCase(),
+          ])
+        ),
+      [conversations]
+    );
+    const visibleConversations = conversations
+      .filter((conversation) => {
+        if (conversation.isArchived) return false;
+        const query = searchQuery.trim().toLowerCase();
+        return (
+          !query || (searchableConversationText.get(conversation.id)?.includes(query) ?? false)
+        );
+      })
+      .sort((a, b) => Number(Boolean(b.isPinned)) - Number(Boolean(a.isPinned)));
+    const menuRef = useRef<HTMLDivElement>(null);
+    const accountMenuRef = useRef<HTMLDivElement>(null);
+    const sidebarRef = useRef<HTMLElement>(null);
+    const { user, signOut } = useChatAuth();
+    const accountLabel = user?.displayName || user?.email?.split("@")[0] || "Guest";
+    const accountInitial = accountLabel.slice(0, 1).toUpperCase();
+    const archivedCount = conversations.filter((conversation) => conversation.isArchived).length;
 
-  // Close options menu on outside click, window resize/scroll, or Escape key
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+    // Close options menu on outside click, window resize/scroll, or Escape key
+    useEffect(() => {
+      const handleClickOutside = (e: MouseEvent) => {
+        if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+          setMenuOpenId(null);
+          setMenuPosition(null);
+        }
+      };
+      const handleScrollOrResize = () => {
         setMenuOpenId(null);
         setMenuPosition(null);
+      };
+      const handleKeyDown = (e: KeyboardEvent) => {
+        if (e.key === "Escape") {
+          setMenuOpenId(null);
+          setMenuPosition(null);
+        }
+      };
+      if (menuOpenId) {
+        document.addEventListener("mousedown", handleClickOutside);
+        window.addEventListener("resize", handleScrollOrResize);
+        window.addEventListener("scroll", handleScrollOrResize, true);
+        document.addEventListener("keydown", handleKeyDown);
+        return () => {
+          document.removeEventListener("mousedown", handleClickOutside);
+          window.removeEventListener("resize", handleScrollOrResize);
+          window.removeEventListener("scroll", handleScrollOrResize, true);
+          document.removeEventListener("keydown", handleKeyDown);
+        };
       }
-    };
-    const handleScrollOrResize = () => {
-      setMenuOpenId(null);
-      setMenuPosition(null);
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setMenuOpenId(null);
-        setMenuPosition(null);
-      }
-    };
-    if (menuOpenId) {
+    }, [menuOpenId]);
+
+    useEffect(() => {
+      if (!accountMenuOpen) return;
+      const handleClickOutside = (event: MouseEvent) => {
+        if (accountMenuRef.current && !accountMenuRef.current.contains(event.target as Node)) {
+          setAccountMenuOpen(false);
+        }
+      };
+      const handleKeyDown = (event: KeyboardEvent) => {
+        if (event.key === "Escape") {
+          setAccountMenuOpen(false);
+        }
+      };
       document.addEventListener("mousedown", handleClickOutside);
-      window.addEventListener("resize", handleScrollOrResize);
-      window.addEventListener("scroll", handleScrollOrResize, true);
       document.addEventListener("keydown", handleKeyDown);
       return () => {
         document.removeEventListener("mousedown", handleClickOutside);
-        window.removeEventListener("resize", handleScrollOrResize);
-        window.removeEventListener("scroll", handleScrollOrResize, true);
         document.removeEventListener("keydown", handleKeyDown);
       };
-    }
-  }, [menuOpenId]);
+    }, [accountMenuOpen]);
 
-  useEffect(() => {
-    if (!accountMenuOpen) return;
-    const handleClickOutside = (event: MouseEvent) => {
-      if (accountMenuRef.current && !accountMenuRef.current.contains(event.target as Node)) {
-        setAccountMenuOpen(false);
-      }
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setAccountMenuOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [accountMenuOpen]);
+    const menuConv = conversations.find((c) => c.id === menuOpenId);
 
-  const menuConv = conversations.find((c) => c.id === menuOpenId);
-
-  return (
-    <>
-      {/* ─── PERMANENT PRIMARY RAIL (56px) — Always visible on desktop across all views ─── */}
-      <div className="hidden md:flex h-full w-14 shrink-0 flex-col items-center gap-2 border-r border-neutral-200/80 bg-white py-3 select-none z-30">
-        {/* Scheduled */}
-        <button
-          type="button"
-          onClick={onOpenScheduledTasks}
-          aria-label="Scheduled tasks"
-          data-tooltip="Scheduled tasks"
-          className={`group relative w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 after:pointer-events-none after:absolute after:left-full after:top-1/2 after:z-50 after:ml-2 after:-translate-y-1/2 after:whitespace-nowrap after:border after:border-neutral-200 after:bg-white after:px-2.5 after:py-1.5 after:text-xs after:font-medium after:text-neutral-900 after:shadow-sm after:content-[attr(data-tooltip)] after:opacity-0 after:transition-opacity hover:after:opacity-100 focus-visible:after:opacity-100 ${
-            activeView === "scheduled"
-              ? "bg-neutral-100 text-neutral-950 font-medium"
-              : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
-          }`}
-        >
-          <Clock size={16} strokeWidth={1.75} />
-        </button>
-
-        {/* Benchmarks */}
-        <button
-          type="button"
-          onClick={() => onSelectView?.("benchmarks")}
-          aria-label="Benchmarks"
-          data-tooltip="Benchmarks"
-          className={`group relative w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 after:pointer-events-none after:absolute after:left-full after:top-1/2 after:z-50 after:ml-2 after:-translate-y-1/2 after:whitespace-nowrap after:border after:border-neutral-200 after:bg-white after:px-2.5 after:py-1.5 after:text-xs after:font-medium after:text-neutral-900 after:shadow-sm after:content-[attr(data-tooltip)] after:opacity-0 after:transition-opacity hover:after:opacity-100 focus-visible:after:opacity-100 ${
-            activeView === "benchmarks"
-              ? "bg-neutral-100 text-neutral-950 font-medium"
-              : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
-          }`}
-        >
-          <BarChart3 size={16} strokeWidth={1.75} />
-        </button>
-
-        {/* Roadmaps */}
-        <button
-          type="button"
-          onClick={() => onSelectView?.("roadmaps")}
-          aria-label="Roadmaps"
-          data-tooltip="Roadmaps"
-          className={`group relative w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 after:pointer-events-none after:absolute after:left-full after:top-1/2 after:z-50 after:ml-2 after:-translate-y-1/2 after:whitespace-nowrap after:border after:border-neutral-200 after:bg-white after:px-2.5 after:py-1.5 after:text-xs after:font-medium after:text-neutral-900 after:shadow-sm after:content-[attr(data-tooltip)] after:opacity-0 after:transition-opacity hover:after:opacity-100 focus-visible:after:opacity-100 ${
-            activeView === "roadmaps"
-              ? "bg-neutral-100 text-neutral-950 font-medium"
-              : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
-          }`}
-        >
-          <GitFork size={16} strokeWidth={1.75} />
-        </button>
-      </div>
-
-      {/* ─── DEDICATED SARA SIDEBAR (272px) — Opens across all views ─── */}
-      {isOpen && (
-        <aside
-          ref={sidebarRef}
-          aria-label="Chat history"
-          className="absolute inset-y-0 left-0 z-40 flex h-full w-[272px] min-w-[272px] max-w-[272px] shrink-0 flex-col border-r border-neutral-200/80 bg-white py-3 select-none shadow-[12px_0_36px_-28px_rgba(0,0,0,0.12)] transition-all duration-150 md:static md:w-[272px] md:shadow-none"
-        >
-          {/* Top action row: Sara brand + Search + Collapse sidebar matching screenshot */}
-          <div className="flex items-center justify-between px-3.5 pb-2.5 mb-1">
-            <span className="font-semibold text-[16px] tracking-tight text-neutral-900 select-none">
-              Sara
+    return (
+      <>
+        {/* ─── PERMANENT PRIMARY RAIL (56px) — Always visible on desktop across all views ─── */}
+        <div className="hidden md:flex h-full w-14 shrink-0 flex-col items-center gap-2 border-r border-neutral-200/80 bg-white py-3 select-none z-30">
+          {/* Scheduled */}
+          <button
+            type="button"
+            onClick={onOpenScheduledTasks}
+            aria-label="Scheduled tasks"
+            data-tooltip="Scheduled tasks"
+            className={`group relative w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
+              activeView === "scheduled"
+                ? "bg-neutral-100 text-neutral-950 font-medium"
+                : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
+            }`}
+          >
+            <Clock size={16} strokeWidth={1.75} />
+            <span
+              role="tooltip"
+              className="pointer-events-none absolute left-full top-1/2 z-50 ml-2 -translate-y-1/2 whitespace-nowrap border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-900 shadow-sm opacity-0 invisible transition-opacity group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
+            >
+              Scheduled tasks
             </span>
+          </button>
 
-            <div className="flex items-center gap-1">
+          {/* Benchmarks */}
+          <button
+            type="button"
+            onClick={() => onSelectView?.("benchmarks")}
+            aria-label="Benchmarks"
+            data-tooltip="Benchmarks"
+            className={`group relative w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
+              activeView === "benchmarks"
+                ? "bg-neutral-100 text-neutral-950 font-medium"
+                : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
+            }`}
+          >
+            <BarChart3 size={16} strokeWidth={1.75} />
+            <span
+              role="tooltip"
+              className="pointer-events-none absolute left-full top-1/2 z-50 ml-2 -translate-y-1/2 whitespace-nowrap border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-900 shadow-sm opacity-0 invisible transition-opacity group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
+            >
+              Benchmarks
+            </span>
+          </button>
+
+          {/* Roadmaps */}
+          <button
+            type="button"
+            onClick={() => onSelectView?.("roadmaps")}
+            aria-label="Roadmaps"
+            data-tooltip="Roadmaps"
+            className={`group relative w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
+              activeView === "roadmaps"
+                ? "bg-neutral-100 text-neutral-950 font-medium"
+                : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
+            }`}
+          >
+            <GitFork size={16} strokeWidth={1.75} />
+            <span
+              role="tooltip"
+              className="pointer-events-none absolute left-full top-1/2 z-50 ml-2 -translate-y-1/2 whitespace-nowrap border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-900 shadow-sm opacity-0 invisible transition-opacity group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
+            >
+              Roadmaps
+            </span>
+          </button>
+        </div>
+
+        {/* ─── DEDICATED SARA SIDEBAR (272px) — Opens across all views ─── */}
+        {isOpen && (
+          <aside
+            ref={sidebarRef}
+            aria-label="Chat history"
+            className="absolute inset-y-0 left-0 z-40 flex h-full w-[272px] min-w-[272px] max-w-[272px] shrink-0 flex-col border-r border-neutral-200/80 bg-white py-3 select-none shadow-[12px_0_36px_-28px_rgba(0,0,0,0.12)] transition-all duration-150 md:static md:w-[272px] md:shadow-none"
+          >
+            {/* Top action row: Sara brand + Search + Collapse sidebar matching screenshot */}
+            <div className="flex items-center justify-between px-3.5 pb-2.5 mb-1">
+              <span className="font-semibold text-[16px] tracking-tight text-neutral-900 select-none">
+                Sara
+              </span>
+
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsSearchOpen((prev) => !prev);
+                    if (isSearchOpen) setSearchQuery("");
+                  }}
+                  title="Search chats"
+                  aria-label="Search chats"
+                  className={`min-h-11 min-w-11 md:min-h-7 md:min-w-7 rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 ${
+                    isSearchOpen
+                      ? "bg-neutral-100 text-neutral-900"
+                      : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
+                  }`}
+                >
+                  <Search size={16} strokeWidth={1.75} />
+                </button>
+                <button
+                  type="button"
+                  onClick={onToggleOpen}
+                  title="Collapse sidebar"
+                  aria-label="Collapse sidebar"
+                  className="min-h-11 min-w-11 md:min-h-7 md:min-w-7 rounded-md flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0"
+                >
+                  <PanelLeft size={16} strokeWidth={1.75} />
+                </button>
+              </div>
+            </div>
+
+            {/* Search input when open */}
+            {isSearchOpen && (
+              <div className="px-3.5 mb-2">
+                <div className="flex items-center gap-2 bg-neutral-100/90 rounded-lg px-2.5 py-1.5 ring-1 ring-neutral-200/60">
+                  <Search size={14} className="text-neutral-400 shrink-0" />
+                  <input
+                    type="text"
+                    autoFocus
+                    placeholder="Search chats..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full bg-transparent text-[13px] text-neutral-900 placeholder:text-neutral-400 outline-none border-0 p-0"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery("")}
+                      className="text-neutral-400 hover:text-neutral-600 text-[11px] cursor-pointer border-0 bg-transparent"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Navigation action list matching ChatGPT sidebar */}
+            <div className="px-1.5 mb-2 flex flex-col gap-0.5">
               <button
                 type="button"
                 onClick={() => {
-                  setIsSearchOpen((prev) => !prev);
-                  if (isSearchOpen) setSearchQuery("");
+                  onSelectView?.("chat");
+                  onNewChat();
                 }}
-                title="Search chats"
-                aria-label="Search chats"
-                className={`min-h-11 min-w-11 md:min-h-7 md:min-w-7 rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 ${
-                  isSearchOpen ? "bg-neutral-100 text-neutral-900" : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
-                }`}
+                className="w-full min-h-11 flex items-center gap-2.5 px-2 py-2.5 md:py-1.5 rounded-lg text-[14px] leading-5 font-normal text-neutral-800 hover:text-neutral-950 hover:bg-neutral-100/70 transition-colors cursor-pointer border-0 text-left"
               >
-                <Search size={16} strokeWidth={1.75} />
+                <SquarePen size={16} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
+                <span>New chat</span>
               </button>
+
               <button
                 type="button"
-                onClick={onToggleOpen}
-                title="Collapse sidebar"
-                aria-label="Collapse sidebar"
-                className="min-h-11 min-w-11 md:min-h-7 md:min-w-7 rounded-md flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0"
+                onClick={() => onSelectView?.("projects")}
+                className={`w-full min-h-11 flex items-center gap-2.5 px-2 py-2.5 md:py-1.5 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
+                  activeView === "projects"
+                    ? "bg-neutral-100 text-neutral-950 font-medium"
+                    : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100/70 font-normal"
+                }`}
               >
-                <PanelLeft size={16} strokeWidth={1.75} />
+                <ProjectsIcon size={16} className="text-neutral-600 shrink-0" />
+                <span>Projects</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onSelectView?.("artifacts")}
+                className={`w-full min-h-11 flex items-center gap-2.5 px-2 py-2.5 md:py-1.5 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
+                  activeView === "artifacts"
+                    ? "bg-neutral-100 text-neutral-950 font-medium"
+                    : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100/70 font-normal"
+                }`}
+              >
+                <Shapes size={16} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
+                <span>Artifacts</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onSelectView?.("chapters")}
+                className={`w-full min-h-11 flex items-center gap-2.5 px-2 py-2.5 md:py-1.5 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
+                  activeView === "chapters"
+                    ? "bg-neutral-100 text-neutral-950 font-medium"
+                    : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100/70 font-normal"
+                }`}
+              >
+                <BookOpen size={16} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
+                <span>Chapters</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onSelectView?.("customize")}
+                className={`w-full min-h-11 flex items-center gap-2.5 px-2 py-2.5 md:py-1.5 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
+                  activeView === "customize"
+                    ? "bg-neutral-100 text-neutral-950 font-medium"
+                    : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100/70 font-normal"
+                }`}
+              >
+                <Briefcase size={16} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
+                <span>Customize</span>
               </button>
             </div>
-          </div>
 
-          {/* Search input when open */}
-          {isSearchOpen && (
-            <div className="px-3.5 mb-2">
-              <div className="flex items-center gap-2 bg-neutral-100/90 rounded-lg px-2.5 py-1.5 ring-1 ring-neutral-200/60">
-                <Search size={14} className="text-neutral-400 shrink-0" />
-                <input
-                  type="text"
-                  autoFocus
-                  placeholder="Search chats..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full bg-transparent text-[13px] text-neutral-900 placeholder:text-neutral-400 outline-none border-0 p-0"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery("")}
-                    className="text-neutral-400 hover:text-neutral-600 text-[11px] cursor-pointer border-0 bg-transparent"
+            {/* Recents section */}
+            <div className="mt-1 flex-1 min-h-0 flex flex-col overflow-y-auto px-1.5 pt-1 pb-3 no-native-scrollbar no-scrollbar">
+              <div className="px-2 pt-1 pb-1 text-[11px] font-medium text-neutral-400 uppercase tracking-wider select-none">
+                Recents
+              </div>
+
+              <div className="flex flex-col gap-0.5 mt-0.5">
+                {conversations.every((conversation) => conversation.isArchived) ? (
+                  <div className="px-2 py-4 text-[12px] text-neutral-400 font-normal select-none">
+                    No recent chats
+                  </div>
+                ) : visibleConversations.length === 0 ? (
+                  <div
+                    className="px-2 py-4 text-[12px] text-neutral-400 font-normal select-none"
+                    role="status"
                   >
-                    ✕
-                  </button>
+                    No chats match “{searchQuery.trim()}”
+                  </div>
+                ) : (
+                  visibleConversations.map((conv) => {
+                    const isActive = conv.id === activeConversationId;
+                    const isMenuOpen = menuOpenId === conv.id;
+
+                    return (
+                      <div
+                        key={conv.id}
+                        role="group"
+                        aria-label={`Conversation: ${conv.title}`}
+                        className={`group relative flex items-center justify-between rounded-lg px-2 py-1.5 text-[14px] leading-5 transition-colors select-none ${
+                          isActive
+                            ? "bg-neutral-100 text-neutral-950 font-medium"
+                            : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-50/90 font-normal"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0 flex-1 pr-1">
+                          {editingId === conv.id ? (
+                            <input
+                              type="text"
+                              value={editingTitle}
+                              autoFocus
+                              onChange={(e) => setEditingTitle(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  cancelRenameOnBlurRef.current = true;
+                                  if (editingTitle.trim()) {
+                                    onRenameConversation?.(conv.id, editingTitle.trim());
+                                  }
+                                  setEditingId(null);
+                                  window.requestAnimationFrame(() => {
+                                    cancelRenameOnBlurRef.current = false;
+                                  });
+                                } else if (e.key === "Escape") {
+                                  cancelRenameOnBlurRef.current = true;
+                                  setEditingId(null);
+                                  window.requestAnimationFrame(() => {
+                                    cancelRenameOnBlurRef.current = false;
+                                  });
+                                }
+                              }}
+                              onBlur={() => {
+                                if (cancelRenameOnBlurRef.current) {
+                                  cancelRenameOnBlurRef.current = false;
+                                  setEditingId(null);
+                                  return;
+                                }
+                                if (editingTitle.trim()) {
+                                  onRenameConversation?.(conv.id, editingTitle.trim());
+                                }
+                                setEditingId(null);
+                              }}
+                              className="w-full bg-white border-0 ring-1 ring-neutral-300 rounded px-1.5 py-0.5 text-[12px] text-neutral-900 outline-none"
+                            />
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onSelectView?.("chat");
+                                onSelectConversation(conv.id);
+                              }}
+                              aria-current={isActive ? "true" : undefined}
+                              className="min-w-0 flex-1 truncate rounded-sm text-left text-[13px] outline-none border-0 focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-1"
+                            >
+                              {conv.title}
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="shrink-0 flex items-center gap-1">
+                          {conv.isLoading && (
+                            <Loader2 size={12} className="animate-spin text-neutral-400 shrink-0" />
+                          )}
+
+                          {conv.hasDot && (
+                            <span className="w-1.5 h-1.5 rounded-full bg-neutral-900 shrink-0" />
+                          )}
+
+                          {conv.badge && (
+                            <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-neutral-100 text-neutral-700 shrink-0">
+                              {conv.badge}
+                            </span>
+                          )}
+
+                          {/* Three dots (...) and Pin actions */}
+                          <div
+                            className={`chat-sidebar-conversation-actions flex items-center gap-0.5 ${
+                              isActive || isMenuOpen || conv.isPinned
+                                ? "opacity-100"
+                                : "opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                            } transition-opacity`}
+                          >
+                            {/* Three dots button */}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (menuOpenId === conv.id) {
+                                  setMenuOpenId(null);
+                                  setMenuPosition(null);
+                                } else {
+                                  const rect = e.currentTarget.getBoundingClientRect();
+                                  const sidebarRect = sidebarRef.current?.getBoundingClientRect();
+                                  const rawLeft =
+                                    (sidebarRect ? sidebarRect.right : rect.right) + 8;
+                                  const menuWidth = 192;
+                                  const left =
+                                    rawLeft + menuWidth > window.innerWidth - 8
+                                      ? Math.max(8, window.innerWidth - menuWidth - 8)
+                                      : rawLeft;
+                                  const top = Math.max(
+                                    16,
+                                    Math.min(rect.top - 4, window.innerHeight - 280)
+                                  );
+                                  setMenuPosition({ top, left });
+                                  setMenuOpenId(conv.id);
+                                }
+                              }}
+                              title="More options"
+                              aria-label="More options"
+                              className="w-7 h-7 sm:w-6 sm:h-6 rounded-md flex items-center justify-center text-neutral-400 hover:text-neutral-800 hover:bg-neutral-200/60 transition-colors cursor-pointer border-0"
+                            >
+                              <MoreHorizontal size={14} />
+                            </button>
+
+                            {/* Pin button */}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onPinConversation?.(conv.id);
+                              }}
+                              title={conv.isPinned ? "Unpin chat" : "Pin chat"}
+                              aria-label={conv.isPinned ? "Unpin chat" : "Pin chat"}
+                              className={`w-7 h-7 sm:w-6 sm:h-6 rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 ${
+                                conv.isPinned
+                                  ? "text-neutral-900 bg-neutral-200/70"
+                                  : "text-neutral-400 hover:text-neutral-800 hover:bg-neutral-200/60"
+                              }`}
+                            >
+                              <Pin
+                                size={14}
+                                strokeWidth={1.75}
+                                className={conv.isPinned ? "fill-neutral-900" : ""}
+                              />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
                 )}
               </div>
             </div>
-          )}
 
-          {/* Navigation action list matching ChatGPT sidebar */}
-          <div className="px-1.5 mb-2 flex flex-col gap-0.5">
-            <button
-              type="button"
-              onClick={() => {
-                onSelectView?.("chat");
-                onNewChat();
-              }}
-              className="w-full min-h-11 flex items-center gap-2.5 px-2 py-2.5 md:py-1.5 rounded-lg text-[14px] leading-5 font-normal text-neutral-800 hover:text-neutral-950 hover:bg-neutral-100/70 transition-colors cursor-pointer border-0 text-left"
+            {/* Account identity */}
+            {/* Account identity matching screenshot */}
+            <div
+              ref={accountMenuRef}
+              className="relative mt-auto min-w-0 border-t border-neutral-200/80 px-3.5 py-2 select-none"
             >
-              <SquarePen size={16} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
-              <span>New chat</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onSelectView?.("projects")}
-              className={`w-full min-h-11 flex items-center gap-2.5 px-2 py-2.5 md:py-1.5 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
-                activeView === "projects"
-                  ? "bg-neutral-100 text-neutral-950 font-medium"
-                  : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100/70 font-normal"
-              }`}
-            >
-              <ProjectsIcon size={16} className="text-neutral-600 shrink-0" />
-              <span>Projects</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onSelectView?.("artifacts")}
-              className={`w-full min-h-11 flex items-center gap-2.5 px-2 py-2.5 md:py-1.5 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
-                activeView === "artifacts"
-                  ? "bg-neutral-100 text-neutral-950 font-medium"
-                  : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100/70 font-normal"
-              }`}
-            >
-              <Shapes size={16} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
-              <span>Artifacts</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onSelectView?.("chapters")}
-              className={`w-full min-h-11 flex items-center gap-2.5 px-2 py-2.5 md:py-1.5 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
-                activeView === "chapters"
-                  ? "bg-neutral-100 text-neutral-950 font-medium"
-                  : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100/70 font-normal"
-              }`}
-            >
-              <BookOpen size={16} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
-              <span>Chapters</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onSelectView?.("customize")}
-              className={`w-full min-h-11 flex items-center gap-2.5 px-2 py-2.5 md:py-1.5 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
-                activeView === "customize"
-                  ? "bg-neutral-100 text-neutral-950 font-medium"
-                  : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100/70 font-normal"
-              }`}
-            >
-              <Briefcase size={16} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
-              <span>Customize</span>
-            </button>
-          </div>
-
-          {/* Recents section */}
-          <div className="mt-1 flex-1 min-h-0 flex flex-col overflow-y-auto px-1.5 pt-1 pb-3 no-native-scrollbar no-scrollbar">
-            <div className="px-2 pt-1 pb-1 text-[11px] font-medium text-neutral-400 uppercase tracking-wider select-none">
-              Recents
-            </div>
-
-            <div className="flex flex-col gap-0.5 mt-0.5">
-              {conversations.every((conversation) => conversation.isArchived) ? (
-                <div className="px-2 py-4 text-[12px] text-neutral-400 font-normal select-none">
-                  No recent chats
-                </div>
-              ) : visibleConversations.length === 0 ? (
-                <div className="px-2 py-4 text-[12px] text-neutral-400 font-normal select-none" role="status">
-                  No chats match “{searchQuery.trim()}”
-                </div>
-              ) : (
-                visibleConversations
-              .map((conv) => {
-                const isActive = conv.id === activeConversationId;
-                const isMenuOpen = menuOpenId === conv.id;
-
-                return (
-                  <div
-                    key={conv.id}
-                    role="group"
-                    aria-label={`Conversation: ${conv.title}`}
-                    className={`group relative flex items-center justify-between rounded-lg px-2 py-1.5 text-[14px] leading-5 transition-colors select-none ${
-                      isActive
-                        ? "bg-neutral-100 text-neutral-950 font-medium"
-                        : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-50/90 font-normal"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 min-w-0 flex-1 pr-1">
-                      {editingId === conv.id ? (
-                        <input
-                          type="text"
-                          value={editingTitle}
-                          autoFocus
-                          onChange={(e) => setEditingTitle(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                              cancelRenameOnBlurRef.current = true;
-                              if (editingTitle.trim()) {
-                                onRenameConversation?.(conv.id, editingTitle.trim());
-                              }
-                              setEditingId(null);
-                              window.requestAnimationFrame(() => {
-                                cancelRenameOnBlurRef.current = false;
-                              });
-                            } else if (e.key === "Escape") {
-                              cancelRenameOnBlurRef.current = true;
-                              setEditingId(null);
-                              window.requestAnimationFrame(() => {
-                                cancelRenameOnBlurRef.current = false;
-                              });
-                            }
-                          }}
-                          onBlur={() => {
-                            if (cancelRenameOnBlurRef.current) {
-                              cancelRenameOnBlurRef.current = false;
-                              setEditingId(null);
-                              return;
-                            }
-                            if (editingTitle.trim()) {
-                              onRenameConversation?.(conv.id, editingTitle.trim());
-                            }
-                            setEditingId(null);
-                          }}
-                          className="w-full bg-white border-0 ring-1 ring-neutral-300 rounded px-1.5 py-0.5 text-[12px] text-neutral-900 outline-none"
-                        />
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onSelectView?.("chat");
-                            onSelectConversation(conv.id);
-                          }}
-                          aria-current={isActive ? "true" : undefined}
-                          className="min-w-0 flex-1 truncate rounded-sm text-left text-[13px] outline-none border-0 focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-1"
-                        >
-                          {conv.title}
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="shrink-0 flex items-center gap-1">
-                      {conv.isLoading && (
-                        <Loader2 size={12} className="animate-spin text-neutral-400 shrink-0" />
-                      )}
-
-                      {conv.hasDot && (
-                        <span className="w-1.5 h-1.5 rounded-full bg-neutral-900 shrink-0" />
-                      )}
-
-                      {conv.badge && (
-                        <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-neutral-100 text-neutral-700 shrink-0">
-                          {conv.badge}
-                        </span>
-                      )}
-
-                      {/* Three dots (...) and Pin actions */}
-                      <div
-                        className={`chat-sidebar-conversation-actions flex items-center gap-0.5 ${
-                          isActive || isMenuOpen || conv.isPinned
-                            ? "opacity-100"
-                            : "opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
-                        } transition-opacity`}
-                      >
-                        {/* Three dots button */}
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (menuOpenId === conv.id) {
-                              setMenuOpenId(null);
-                              setMenuPosition(null);
-                            } else {
-                              const rect = e.currentTarget.getBoundingClientRect();
-                              const sidebarRect = sidebarRef.current?.getBoundingClientRect();
-                              const rawLeft = (sidebarRect ? sidebarRect.right : rect.right) + 8;
-                              const menuWidth = 192;
-                              const left =
-                                rawLeft + menuWidth > window.innerWidth - 8
-                                  ? Math.max(8, window.innerWidth - menuWidth - 8)
-                                  : rawLeft;
-                              const top = Math.max(
-                                16,
-                                Math.min(rect.top - 4, window.innerHeight - 280)
-                              );
-                              setMenuPosition({ top, left });
-                              setMenuOpenId(conv.id);
-                            }
-                          }}
-                          title="More options"
-                          aria-label="More options"
-                          className="w-7 h-7 sm:w-6 sm:h-6 rounded-md flex items-center justify-center text-neutral-400 hover:text-neutral-800 hover:bg-neutral-200/60 transition-colors cursor-pointer border-0"
-                        >
-                          <MoreHorizontal size={14} />
-                        </button>
-
-                        {/* Pin button */}
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onPinConversation?.(conv.id);
-                          }}
-                          title={conv.isPinned ? "Unpin chat" : "Pin chat"}
-                          aria-label={conv.isPinned ? "Unpin chat" : "Pin chat"}
-                          className={`w-7 h-7 sm:w-6 sm:h-6 rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 ${
-                            conv.isPinned
-                              ? "text-neutral-900 bg-neutral-200/70"
-                              : "text-neutral-400 hover:text-neutral-800 hover:bg-neutral-200/60"
-                          }`}
-                        >
-                          <Pin
-                            size={14}
-                            strokeWidth={1.75}
-                            className={conv.isPinned ? "fill-neutral-900" : ""}
-                          />
-                        </button>
-                      </div>
-                    </div>
+              <div className="flex min-w-0 items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => setAccountMenuOpen((open) => !open)}
+                  aria-haspopup="menu"
+                  aria-expanded={accountMenuOpen}
+                  aria-label={`Account menu for ${accountLabel}`}
+                  className="flex min-w-0 flex-1 items-center gap-2.5 text-left transition-colors border-0 cursor-pointer rounded-lg hover:bg-neutral-100/80 p-1 -m-1 max-[1023px]:m-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                >
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#E03E3E] text-[12px] font-bold text-white tracking-wide">
+                    {accountInitial}
+                  </span>
+                  <div className="flex min-w-0 flex-col leading-tight">
+                    <span className="truncate text-[13px] font-semibold text-neutral-950">
+                      {accountLabel}
+                    </span>
+                    <span className="text-[11px] text-neutral-500 font-normal">Free</span>
                   </div>
-                );
-              })
-          )}
-        </div>
-      </div>
-
-      {/* Account identity */}
-      {/* Account identity matching screenshot */}
-      <div
-        ref={accountMenuRef}
-        className="relative mt-auto min-w-0 border-t border-neutral-200/80 px-3.5 py-2 select-none"
-      >
-        <div className="flex min-w-0 items-center justify-between">
-          <button
-            type="button"
-            onClick={() => setAccountMenuOpen((open) => !open)}
-            aria-haspopup="menu"
-            aria-expanded={accountMenuOpen}
-            aria-label={`Account menu for ${accountLabel}`}
-            className="flex min-w-0 flex-1 items-center gap-2.5 text-left transition-colors border-0 cursor-pointer rounded-lg hover:bg-neutral-100/80 p-1 -m-1 max-[1023px]:m-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-          >
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#E03E3E] text-[12px] font-bold text-white tracking-wide">
-              {accountInitial}
-            </span>
-            <div className="flex min-w-0 flex-col leading-tight">
-              <span className="truncate text-[13px] font-semibold text-neutral-950">{accountLabel}</span>
-              <span className="text-[11px] text-neutral-500 font-normal">Free</span>
-            </div>
-          </button>
-        </div>
-        {accountMenuOpen && (
-          <div
-            role="menu"
-            aria-label="Account menu"
-            className="absolute bottom-full left-2 right-2 z-50 mb-2 overflow-hidden rounded-xl border-0 bg-white p-1.5 text-[12px] text-neutral-700 shadow-xl ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-100"
-          >
-            <div className="px-2.5 py-2">
-              <p className="truncate text-[13px] font-semibold text-neutral-900">{accountLabel}</p>
-              <p className="mt-0.5 text-[11px] text-neutral-500">Your account</p>
-            </div>
-            <div className="my-1 border-t border-neutral-100" />
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setAccountMenuOpen(false);
-                onSelectView?.("archived");
-              }}
-              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left font-medium text-neutral-700 transition-colors border-0 hover:bg-neutral-50 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-            >
-              <Archive size={15} strokeWidth={1.8} className="shrink-0 text-neutral-500" />
-              <span className="flex-1">Archive</span>
-              {archivedCount > 0 && (
-                <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] tabular-nums text-neutral-500">
-                  {archivedCount}
-                </span>
+                </button>
+              </div>
+              {accountMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Account menu"
+                  className="absolute bottom-full left-2 right-2 z-50 mb-2 overflow-hidden rounded-xl border-0 bg-white p-1.5 text-[12px] text-neutral-700 shadow-xl ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-100"
+                >
+                  <div className="px-2.5 py-2">
+                    <p className="truncate text-[13px] font-semibold text-neutral-900">
+                      {accountLabel}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-neutral-500">Your account</p>
+                  </div>
+                  <div className="my-1 border-t border-neutral-100" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setAccountMenuOpen(false);
+                      onSelectView?.("archived");
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left font-medium text-neutral-700 transition-colors border-0 hover:bg-neutral-50 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                  >
+                    <Archive size={15} strokeWidth={1.8} className="shrink-0 text-neutral-500" />
+                    <span className="flex-1">Archive</span>
+                    {archivedCount > 0 && (
+                      <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] tabular-nums text-neutral-500">
+                        {archivedCount}
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setAccountMenuOpen(false);
+                      onSelectView?.("feedback");
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left font-medium text-neutral-700 transition-colors border-0 hover:bg-neutral-50 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer"
+                  >
+                    <MessageSquareQuote
+                      size={15}
+                      strokeWidth={1.8}
+                      className="shrink-0 text-neutral-500"
+                    />
+                    <span className="flex-1">Feedback</span>
+                  </button>
+                  {user && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        void signOut();
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left font-medium text-red-600 transition-colors border-0 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 cursor-pointer mt-1 pt-1 border-t border-neutral-100"
+                    >
+                      <LogOut size={15} strokeWidth={1.8} className="shrink-0 text-red-500" />
+                      <span className="flex-1">Log out</span>
+                    </button>
+                  )}
+                </div>
               )}
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setAccountMenuOpen(false);
-                onSelectView?.("feedback");
-              }}
-              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left font-medium text-neutral-700 transition-colors border-0 hover:bg-neutral-50 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer"
-            >
-              <MessageSquareQuote size={15} strokeWidth={1.8} className="shrink-0 text-neutral-500" />
-              <span className="flex-1">Feedback</span>
-            </button>
-            {user && (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setAccountMenuOpen(false);
-                  void signOut();
+            </div>
+
+            {/* Floating Options Menu on the Right Side of the Sidebar */}
+            {menuOpenId && menuPosition && menuConv && (
+              <div
+                ref={menuRef}
+                onClick={(e) => e.stopPropagation()}
+                style={{
+                  position: "fixed",
+                  top: `${menuPosition.top}px`,
+                  left: `${menuPosition.left}px`,
                 }}
-                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left font-medium text-red-600 transition-colors border-0 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 cursor-pointer mt-1 pt-1 border-t border-neutral-100"
+                className="w-48 rounded-2xl bg-white border-0 shadow-2xl ring-1 ring-black/5 py-1.5 z-50 text-[12px] animate-in fade-in zoom-in-95 duration-100 select-none text-neutral-700"
               >
-                <LogOut size={15} strokeWidth={1.8} className="shrink-0 text-red-500" />
-                <span className="flex-1">Log out</span>
-              </button>
+                {/* Rename */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingId(menuConv.id);
+                    setEditingTitle(menuConv.title);
+                    setMenuOpenId(null);
+                    setMenuPosition(null);
+                  }}
+                  className="w-full text-left px-3 py-1.5 flex items-center gap-2.5 hover:bg-neutral-50 transition-colors cursor-pointer border-0"
+                >
+                  <Pencil size={14} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
+                  <span>Rename</span>
+                </button>
+
+                {/* Pin */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    onPinConversation?.(menuConv.id);
+                    setMenuOpenId(null);
+                    setMenuPosition(null);
+                  }}
+                  className="w-full text-left px-3 py-1.5 flex items-center gap-2.5 hover:bg-neutral-50 transition-colors cursor-pointer border-0"
+                >
+                  <Pin size={14} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
+                  <span>{menuConv.isPinned ? "Unpin" : "Pin"}</span>
+                </button>
+
+                <div className="my-1 border-t border-neutral-100" />
+
+                {/* Archive */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    onArchiveConversation?.(menuConv.id);
+                    setMenuOpenId(null);
+                    setMenuPosition(null);
+                  }}
+                  className="w-full text-left px-3 py-1.5 flex items-center gap-2.5 hover:bg-neutral-50 transition-colors cursor-pointer border-0"
+                >
+                  <Archive size={14} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
+                  <span>Archive</span>
+                </button>
+
+                {/* Delete */}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    onDeleteConversation?.(menuConv.id, e);
+                    setMenuOpenId(null);
+                    setMenuPosition(null);
+                  }}
+                  className="w-full text-left px-3 py-1.5 flex items-center gap-2.5 hover:bg-neutral-100 text-neutral-900 transition-colors cursor-pointer border-0"
+                >
+                  <Trash2 size={14} strokeWidth={1.75} className="text-neutral-900 shrink-0" />
+                  <span>Delete</span>
+                </button>
+              </div>
             )}
-          </div>
+          </aside>
         )}
-      </div>
-
-      {/* Floating Options Menu on the Right Side of the Sidebar */}
-      {menuOpenId && menuPosition && menuConv && (
-        <div
-          ref={menuRef}
-          onClick={(e) => e.stopPropagation()}
-          style={{
-            position: "fixed",
-            top: `${menuPosition.top}px`,
-            left: `${menuPosition.left}px`,
-          }}
-          className="w-48 rounded-2xl bg-white border-0 shadow-2xl ring-1 ring-black/5 py-1.5 z-50 text-[12px] animate-in fade-in zoom-in-95 duration-100 select-none text-neutral-700"
-        >
-          {/* Rename */}
-          <button
-            type="button"
-            onClick={() => {
-              setEditingId(menuConv.id);
-              setEditingTitle(menuConv.title);
-              setMenuOpenId(null);
-              setMenuPosition(null);
-            }}
-            className="w-full text-left px-3 py-1.5 flex items-center gap-2.5 hover:bg-neutral-50 transition-colors cursor-pointer border-0"
-          >
-            <Pencil size={14} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
-            <span>Rename</span>
-          </button>
-
-          {/* Pin */}
-          <button
-            type="button"
-            onClick={() => {
-              onPinConversation?.(menuConv.id);
-              setMenuOpenId(null);
-              setMenuPosition(null);
-            }}
-            className="w-full text-left px-3 py-1.5 flex items-center gap-2.5 hover:bg-neutral-50 transition-colors cursor-pointer border-0"
-          >
-            <Pin size={14} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
-            <span>{menuConv.isPinned ? "Unpin" : "Pin"}</span>
-          </button>
-
-          <div className="my-1 border-t border-neutral-100" />
-
-          {/* Archive */}
-          <button
-            type="button"
-            onClick={() => {
-              onArchiveConversation?.(menuConv.id);
-              setMenuOpenId(null);
-              setMenuPosition(null);
-            }}
-            className="w-full text-left px-3 py-1.5 flex items-center gap-2.5 hover:bg-neutral-50 transition-colors cursor-pointer border-0"
-          >
-            <Archive size={14} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
-            <span>Archive</span>
-          </button>
-
-          {/* Delete */}
-          <button
-            type="button"
-            onClick={(e) => {
-              onDeleteConversation?.(menuConv.id, e);
-              setMenuOpenId(null);
-              setMenuPosition(null);
-            }}
-            className="w-full text-left px-3 py-1.5 flex items-center gap-2.5 hover:bg-neutral-100 text-neutral-900 transition-colors cursor-pointer border-0"
-          >
-            <Trash2 size={14} strokeWidth={1.75} className="text-neutral-900 shrink-0" />
-            <span>Delete</span>
-          </button>
-        </div>
-      )}
-    </aside>
-    )}
-    </>
-  );
-},
-(prev, next) => {
-  if (prev.isOpen !== next.isOpen) return false;
-  if (prev.activeConversationId !== next.activeConversationId) return false;
-  if (prev.activeView !== next.activeView) return false;
-  if (prev.conversations.length !== next.conversations.length) return false;
-  for (let i = 0; i < prev.conversations.length; i++) {
-    const p = prev.conversations[i]!;
-    const n = next.conversations[i]!;
-    if (
-      p.id !== n.id ||
-      p.title !== n.title ||
-      p.isPinned !== n.isPinned ||
-      p.isArchived !== n.isArchived ||
-      p.lastUpdated !== n.lastUpdated
-    ) {
-      return false;
+      </>
+    );
+  },
+  (prev, next) => {
+    if (prev.isOpen !== next.isOpen) return false;
+    if (prev.activeConversationId !== next.activeConversationId) return false;
+    if (prev.activeView !== next.activeView) return false;
+    if (prev.conversations.length !== next.conversations.length) return false;
+    for (let i = 0; i < prev.conversations.length; i++) {
+      const p = prev.conversations[i]!;
+      const n = next.conversations[i]!;
+      if (
+        p.id !== n.id ||
+        p.title !== n.title ||
+        p.isPinned !== n.isPinned ||
+        p.isArchived !== n.isArchived ||
+        p.lastUpdated !== n.lastUpdated
+      ) {
+        return false;
+      }
     }
+    return true;
   }
-  return true;
-}
 );
