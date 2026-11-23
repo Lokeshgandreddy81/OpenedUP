@@ -138,14 +138,16 @@ def _is_toc_like(text: str) -> bool:
     return has_dots or (has_trailing_num and len(s) > 20 and not re.match(r"^(?:chapter|part)\s+\d+$", s, re.IGNORECASE))
 
 
-def _has_keyword(text: str, keywords: List[str]) -> bool:
-    t_low = text.lower()
+def _starts_with_keyword(text: str, keywords: List[str]) -> bool:
+    """Return true for heading terms at the start of a line, not body mentions."""
+    candidate = text.strip()
+    t_low = candidate.lower()
     for kw in keywords:
         if kw in ("第", "章", "篇", "节"):
-            if kw in text:
+            if candidate.startswith(kw):
                 return True
         else:
-            if re.search(r"\b" + re.escape(kw) + r"\b", t_low):
+            if re.match(r"^\b" + re.escape(kw) + r"\b", t_low):
                 return True
     return False
 
@@ -283,7 +285,7 @@ def extract_typography_candidates(
                 is_rare_style = (recurrence < 0.05)
 
                 # Semantic cues
-                has_kw = _has_keyword(text_clean, keywords)
+                starts_with_keyword = _starts_with_keyword(text_clean, keywords)
                 has_num = _has_numbering_pattern(text_clean, patterns)
                 toc_like = _is_toc_like(text_clean)
                 decimal_table = _is_decimal_table(text_clean)
@@ -291,7 +293,9 @@ def extract_typography_candidates(
 
                 # Gating condition: line must possess at least one structural heading marker
                 # (distinct font size, bold, all-caps, chapter keyword, or numbering prefix)
-                has_heading_marker = (size_ratio >= 1.15 or is_bold or is_all_caps or has_kw or has_num)
+                has_heading_marker = (
+                    size_ratio >= 1.15 or is_bold or is_all_caps or starts_with_keyword or has_num
+                )
                 if not has_heading_marker:
                     continue
 
@@ -335,7 +339,7 @@ def extract_typography_candidates(
                     score += weights["style_rarity"]
 
                 # 4. Keyword and Numbering boosts
-                if has_kw:
+                if starts_with_keyword:
                     score += weights["keyword_boost"]
                 if has_num:
                     score += weights["numbering_boost"]
@@ -356,7 +360,7 @@ def extract_typography_candidates(
                 # Chapter openers (large font ratio >= 1.25 or first line with keyword) are level 1
                 # Subsections or secondary headings are level 2
                 detected_level = 1
-                if size_ratio < 1.20 and not has_kw and not is_first_line:
+                if size_ratio < 1.20 and not starts_with_keyword and not is_first_line:
                     detected_level = 2
 
                 if final_score >= threshold:
@@ -383,7 +387,7 @@ def extract_typography_candidates(
                         "style_recurrence": round(recurrence, 4),
                         "column_index": c_idx,
                         "column_indent": round(col_indent, 4),
-                        "has_keyword": has_kw,
+                        "has_keyword": starts_with_keyword,
                         "has_numbering": has_num,
                         "toc_like": toc_like,
                         "decimal_table": decimal_table,

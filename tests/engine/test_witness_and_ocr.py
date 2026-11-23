@@ -593,7 +593,15 @@ class TestPhase6WitnessAndOcr(unittest.TestCase):
             payload_on = json.loads(proc_on.stdout)
             extraction_on = ExtractionResult.model_validate(payload_on["extraction_result"])
             self.assertIn(payload_on["status"], ("auto_accepted", "needs_review"))
-            self.assertGreater(len(payload_on["chapters"]), 0)
+            detected_chapters = [
+                segment.title
+                for segment in extraction_on.segments
+                if segment.segment_type == "chapter"
+            ]
+            self.assertEqual(
+                detected_chapters,
+                ["Chapter 1: Scanned Foundations", "Chapter 2: Advanced Processing"],
+            )
 
             # 2. OCR Disabled: run via subprocess CLI with CHAPTER_ENGINE_OCR_ENABLED=false
             env_disabled = os.environ.copy()

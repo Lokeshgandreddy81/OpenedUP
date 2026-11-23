@@ -158,7 +158,7 @@ In strict adherence to Playbook Master Rules 2, 4, and 5:
 | **Review UI on `needs_review`** | Automated Engineering | Interactive controls rendered | Verified | **PASS** |
 | **Zero Chrome on `auto_accepted`** | Automated Engineering | Existing viewer 100% unchanged | Verified | **PASS** |
 | **Body Text Stripping in Storage** | Automated Engineering | No body prose in corrections or PDF titles in shadow logs | Verified by follow-up tests | **PASS** |
-| **Real Dev Calibration Split** | Human Data / Annotation | $\ge 50$ real reviewed dev docs ($\ge 25$ gold) | 0/50 reviewed | **BLOCKED — PENDING HUMAN INPUT** |
+| **Real Dev Calibration Split** | Human Data / Annotation | $\ge 200$ real reviewed dev docs, with consent | 0/200 reviewed | **BLOCKED — PENDING HUMAN INPUT** |
 | **Locked Real Test Split Proof** | Human Data / Annotation | $\ge 300$ blind-labeled real test docs | 0/300 real test docs | **BLOCKED — PENDING HUMAN INPUT** |
 | **Locked Test Silent-Wrong Rate** | Real-World Validation | Silent wrong rate $\le 1.0\%$ ($n \ge 300$) | Unrun on locked split | **BLOCKED — PENDING HUMAN INPUT** |
 | **Live Shadow Mode Audit** | Real-World Operations | 50 live disagreements hand-audited favoring v2 | 0 live shadow samples | **BLOCKED — PENDING HUMAN INPUT** |
@@ -181,7 +181,7 @@ In strict adherence to Playbook Master Rules 2, 4, and 5:
 
 1. Keep `CHAPTER_ENGINE_V2_ENABLED=false` in production.
 2. Enable `CHAPTER_ENGINE_V2_SHADOW=true` with `CHAPTER_SHADOW_LOG_PATH` in staging/internal environments.
-3. Ingest and blind-label $\ge 50$ real documents into `gold/dev` and $\ge 300$ real documents into `gold/test`.
+3. Ingest and label $\ge 200$ real documents into `gold/dev` and blind-label $\ge 300$ real documents into `gold/test`, with consent to use them.
 4. Run `python3 tools/audit_shadow.py` once 50 real-world disagreements are logged.
 5. Obtain legal sign-off on PyMuPDF commercial licensing.
 
@@ -202,6 +202,8 @@ This follow-up records additional hardening fixes and corrects earlier overclaim
 - Shadow logs and audit templates no longer include PDF document or chapter titles; they retain structural counts and page positions for review.
 - The production Docker defaults now leave V2 disabled at 0% rollout until the human release gates are satisfied.
 - The chapter landing UI uses the approved palette, serif display headings, pill treatments, and tabular numerals; its image carousel has visible keyboard/touch navigation and pause controls. Documentation navigation labels were enlarged, and hero videos use no preload when reduced motion is enabled.
+- Typography chapter keywords now count as semantic evidence only at the beginning of a line. This prevents body prose such as “Body paragraphs for the second chapter” from being emitted as a chapter candidate. The OCR-enabled image-only fixture now asserts the exact two expected chapters and fails against the prior substring behavior.
+- The production Dockerfile was built with Apple's `container` runtime for `linux/arm64` and `linux/amd64`. A synthetic bookmarked PDF extracted successfully on both images. On arm64, a synthetic image-only PDF extracted the two expected chapter titles at the configured 72 DPI under the sampled 512 MB worker watchdog. The amd64 OCR smoke under Rosetta exceeded that watchdog; this is not a native x86 result and does not establish x86 OCR compatibility.
 
 ### Commands and results
 
@@ -222,11 +224,12 @@ This follow-up records additional hardening fixes and corrects earlier overclaim
 - `npm run typecheck --workspace=@charan-interiors/frontend && npm run build --workspace=@charan-interiors/frontend` — passed after the chapter landing and docs accessibility refinements; Vite completed in 1.61 seconds.
 - `.venv/bin/python -m eval count --split dev` — 3 dev fixture labels; all draft-only and unreviewed.
 - `.venv/bin/python -m eval count --split test` — 3 test fixture labels; 1 gold, 1 silver, and 1 synthetic. The locked `gold/test` split was not run.
+- Apple `container` image build outputs: `chapter-pipeline:fixed-arm64` (`linux/arm64`, manifest digest `sha256:6e106fd399f8…`) and `chapter-pipeline:fixed-amd64` (`linux/amd64`, manifest digest `sha256:6a25087a9b4b…`) both built successfully from the production Dockerfile. The synthetic bookmarked PDF smoke returned `auto_accepted`, 3 segments, pipeline `5a.3.0` on both images. The synthetic image-only scan returned `auto_accepted`, no flags, and exactly `Chapter 1: Scanned Foundations` / `Chapter 2: Advanced Processing` on arm64 at 72 DPI. The same scan on amd64 under Rosetta returned `MemoryLimitError` after exceeding the 512 MB sampled watchdog at both 72 and 50 DPI; a direct in-process x86 probe used about 522–535 MB at 72 DPI, while 45 DPI reduced RSS to about 411 MB but degraded OCR text. These are synthetic results; no native x86 host was available.
 
 ### Known issues and release blockers
 
 - **RSS is sampled, not hard-capped by the OS.** The 512 MB worker limit is checked every 50 ms and over-budget jobs are killed; a brief peak between samples can exceed the threshold. A strict per-job cap still requires OS cgroup/container isolation. Earlier traced-memory measurements do not establish a hard RSS guarantee.
-- **Docker image build was not run.** Docker, Podman, nerdctl, and Buildah are unavailable in this environment; the Node workspace build does not verify native PDFium runtime dependencies inside the production image.
+- **Native x86 OCR remains unverified.** The production image builds for amd64 and synthetic born-digital extraction succeeds under Rosetta, but OCR of the synthetic scanned PDF exceeded the 512 MB sampled worker watchdog under Rosetta. A native x86 run is needed to determine whether this is specific to emulation or a real deployment constraint; DPI was not reduced because the lower-resolution probe degraded OCR text.
 - **OCR accuracy at the memory-safe resolution is unproven on real scans.** The 72 DPI configuration passes synthetic OCR fixtures under the existing sampled 512 MB watchdog; reviewed real scan labels are needed before claiming real-world quality.
-- **Accuracy is not proven on real uploads.** `python -m eval count` found 3 dev fixture labels, all `agent_draft_unreviewed`, and 3 test fixture labels (1 gold, 1 silver, 1 synthetic). `gold/dev` and `gold/test` themselves contain no reviewed corpus labels, and no test evaluation was run. This is far below the playbook's 50 reviewed real dev / 300 blind real test requirements, so the 1% silent-wrong claim and production cutover remain blocked.
+- **Accuracy is not proven on real uploads.** `python -m eval count` found 3 dev fixture labels, all `agent_draft_unreviewed`, and 3 test fixture labels (1 gold, 1 silver, 1 synthetic). `gold/dev` and `gold/test` themselves contain no reviewed corpus labels, and no test evaluation was run. This is far below the playbook's 200 consented real dev / 300 blind real test requirements, so the 1% silent-wrong claim and production cutover remain blocked.
 - **Human gates remain open:** blind corpus labeling, live shadow audit, PyMuPDF licensing review for the legacy chapter extractor still included in the production Python requirements, confirmation of quantitative targets marked PROPOSED in the SPEC, and rollout approval. The chapter semantics rulings listed in SPEC Section 6 are marked APPROVED; they are not an open gate.
