@@ -2,9 +2,8 @@
 chapter_engine.signals.bookmarks
 
 Deterministic signal extracting heading candidates from PDF embedded outline / bookmarks.
-Uses PyMuPDF (fitz) outline APIs:
-- doc.get_toc(simple=False): returns [[lvl, title, page_1based, dest_dict], ...]
-- doc.get_toc(): fallback returning [[lvl, title, page_1based], ...]
+Uses PDF outline / bookmark APIs:
+- pypdfium2: doc.get_toc() returning [[lvl, title, page_1based], ...]
 
 Invariants:
 - Emits Candidate and Evidence objects conforming to python/src/chapter_schemas.py.
@@ -25,7 +24,7 @@ import json
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
-import fitz  # PyMuPDF
+import pypdfium2 as pdfium
 
 try:
     from python.src.chapter_schemas import Candidate, Evidence
@@ -57,14 +56,14 @@ def _load_bookmark_config() -> Dict[str, float]:
 
 
 def extract_bookmarks(
-    doc_or_source: Union[fitz.Document, str, Path, bytes, List[Any]],
+    doc_or_source: Union[Any, str, Path, bytes, List[Any]],
     total_pages: Optional[int] = None,
 ) -> List[Candidate]:
     """
     Extracts heading candidates from the PDF outline / bookmark tree.
 
     Args:
-        doc_or_source: Open fitz.Document instance, file path/bytes, or raw TOC list.
+        doc_or_source: Open Document instance, file path/bytes, or raw TOC list.
         total_pages: Total physical pages in document (required if raw TOC list provided).
 
     Returns:
@@ -72,38 +71,46 @@ def extract_bookmarks(
     """
     cfg = _load_bookmark_config()
     raw_toc: List[Any] = []
-    doc_to_close: Optional[fitz.Document] = None
+    doc_to_close: Optional[Any] = None
 
-    if isinstance(doc_or_source, fitz.Document):
+    if isinstance(doc_or_source, list):
+        raw_toc = doc_or_source
+        if total_pages is None:
+            raise ValueError("total_pages must be specified when passing raw_toc list")
+    elif hasattr(doc_or_source, "get_toc"):
         doc = doc_or_source
         if total_pages is None:
             total_pages = len(doc)
         try:
-            raw_toc = doc.get_toc(simple=False)
+            if hasattr(doc, "get_metadata_dict") or hasattr(doc, "get_page_label"):
+                raw_toc = []
+                for b in doc.get_toc():
+                    dest = b.get_dest()
+                    target_idx = dest.get_index() if dest else 0
+                    raw_toc.append([int(b.level) + 1, b.get_title() or "", target_idx + 1])
+            else:
+                raw_toc = doc.get_toc(simple=False)
         except Exception:
             try:
                 raw_toc = doc.get_toc()
             except Exception:
                 raw_toc = []
-    elif isinstance(doc_or_source, list):
-        raw_toc = doc_or_source
-        if total_pages is None:
-            raise ValueError("total_pages must be specified when passing raw_toc list")
     elif isinstance(doc_or_source, (str, Path, bytes)):
         if isinstance(doc_or_source, (str, Path)):
-            doc = fitz.open(str(doc_or_source))
+            doc = pdfium.PdfDocument(str(doc_or_source))
         else:
-            doc = fitz.open(stream=doc_or_source, filetype="pdf")
+            doc = pdfium.PdfDocument(doc_or_source)
         doc_to_close = doc
         if total_pages is None:
             total_pages = len(doc)
         try:
-            raw_toc = doc.get_toc(simple=False)
+            raw_toc = []
+            for b in doc.get_toc():
+                dest = b.get_dest()
+                target_idx = dest.get_index() if dest else 0
+                raw_toc.append([int(b.level) + 1, b.get_title() or "", target_idx + 1])
         except Exception:
-            try:
-                raw_toc = doc.get_toc()
-            except Exception:
-                raw_toc = []
+            raw_toc = []
     else:
         raise TypeError(f"Unsupported doc_or_source type: {type(doc_or_source)}")
 
@@ -153,7 +160,7 @@ def _build_candidates_from_toc(
             to_pt = dest_dict.get("to")
             if to_pt is not None:
                 try:
-                    # In PyMuPDF, to_pt can be fitz.Point(x, y)
+                    # Destination coordinate can have .y attribute or tuple index
                     py = float(to_pt.y if hasattr(to_pt, "y") else to_pt[1])
                     # We normalize assuming standard 792pt page height if page height not available,
                     # or clamp to [0.0, 1.0] if already fractional

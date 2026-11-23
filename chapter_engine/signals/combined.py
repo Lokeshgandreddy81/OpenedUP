@@ -6,7 +6,7 @@ Executes all candidate discovery signals (bookmarks, printed TOC, typography hea
 chapter-opener page shape, and numbering sequences) in a single deterministic pass.
 
 Guarantees:
-- Single PDF open pass (verified by fitz.open spy test).
+- Single PDF open pass.
 - Zero decision making (no chapter selection, no boundary pruning).
 - 100% deterministic output.
 """
@@ -16,7 +16,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
-import fitz
+import pypdfium2 as pdfium
 
 from chapter_engine.doc_model import DocModel
 from chapter_engine.headers_footers import HeaderFooterModel, HeaderFooterResult
@@ -38,7 +38,7 @@ except ImportError:
 
 
 def extract_all_signals_v2(
-    pdf_source: Union[str, Path, bytes, fitz.Document],
+    pdf_source: Union[str, Path, bytes, Any],
     doc_model: Optional[DocModel] = None,
     page_map: Optional[PageMapResult] = None,
     header_footer_result: Optional[HeaderFooterResult] = None,
@@ -48,27 +48,10 @@ def extract_all_signals_v2(
     Unified signal extractor parsing a PDF in a single pass to emit candidates
     and structural features for all Phase 4B-1 and Phase 4B-2 signals.
     """
-    bookmark_candidates: List[Candidate] = []
+    if doc_model is None:
+        doc_model = DocModel.from_pdf(pdf_source)
 
-    if isinstance(pdf_source, fitz.Document):
-        doc = pdf_source
-        if doc_model is None:
-            doc_model = DocModel._build_from_open_doc(doc, sha256="0" * 64)
-        bookmark_candidates = extract_bookmarks(doc, total_pages=doc_model.total_pages)
-    else:
-        # File path or bytes
-        # We perform a single fitz.open pass
-        if isinstance(pdf_source, (str, Path)):
-            doc = fitz.open(str(pdf_source))
-        else:
-            doc = fitz.open(stream=pdf_source, filetype="pdf")
-
-        try:
-            if doc_model is None:
-                doc_model = DocModel._build_from_open_doc(doc, sha256="0" * 64)
-            bookmark_candidates = extract_bookmarks(doc, total_pages=doc_model.total_pages)
-        finally:
-            doc.close()
+    bookmark_candidates = extract_bookmarks(doc_model.raw_toc, total_pages=doc_model.total_pages)
 
     # 1. Header/Footer Analysis (DocModel only, 0 open calls)
     if header_footer_result is None:

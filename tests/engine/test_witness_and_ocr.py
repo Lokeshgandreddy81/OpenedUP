@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -426,6 +427,151 @@ class TestPhase6WitnessAndOcr(unittest.TestCase):
         chapters = [s for s in result.segments if s.segment_type == "chapter"]
         self.assertEqual(len(chapters), 3)
         self.assertEqual([c.start_page for c in chapters], [2, 3, 4])
+
+    def test_rapidocr_engine_end_to_end_on_scanned_pdf(self) -> None:
+        """
+        Verifies RapidOcrEngine extracts text and bounding boxes from an image-only
+        PDF page, builds an OCR-enhanced DocModel, and executes extract_chapters cleanly.
+        """
+        import io
+        import os
+        from PIL import Image, ImageDraw
+        from chapter_engine.ocr import RapidOcrEngine
+        from chapter_engine.reconciliation import extract_chapters
+
+        # 1. Generate an image-only PDF with Pillow (0 text layer)
+        images = []
+        # Page 0: Cover / Front matter
+        img0 = Image.new("RGB", (612, 792), color=(255, 255, 255))
+        d0 = ImageDraw.Draw(img0)
+        d0.text((72, 100), "Scanned Book Title", fill=(0, 0, 0))
+        d0.text((72, 200), "Publisher details and copyright notice.", fill=(0, 0, 0))
+        images.append(img0)
+
+        # Page 1: Chapter 1
+        img1 = Image.new("RGB", (612, 792), color=(255, 255, 255))
+        d1 = ImageDraw.Draw(img1)
+        d1.text((72, 100), "Chapter 1: Scanned Beginnings", fill=(0, 0, 0))
+        d1.text((72, 150), "This is the body text of chapter one scanned from print.", fill=(0, 0, 0))
+        images.append(img1)
+
+        # Page 2: Chapter 2
+        img2 = Image.new("RGB", (612, 792), color=(255, 255, 255))
+        d2 = ImageDraw.Draw(img2)
+        d2.text((72, 100), "Chapter 2: Machine Vision Progress", fill=(0, 0, 0))
+        d2.text((72, 150), "This is the body text of chapter two scanned from print.", fill=(0, 0, 0))
+        images.append(img2)
+
+        pdf_buf = io.BytesIO()
+        images[0].save(pdf_buf, format="PDF", save_all=True, append_images=images[1:])
+        scanned_pdf_bytes = pdf_buf.getvalue()
+
+        # 2. Test RapidOcrEngine directly
+        ocr_engine = RapidOcrEngine(dpi=150)
+        self.assertEqual(ocr_engine.name, "rapidocr")
+        p1_res = ocr_engine.ocr_page(scanned_pdf_bytes, page_index=1)
+        self.assertEqual(p1_res.page_index, 1)
+        self.assertGreater(len(p1_res.words), 0)
+        self.assertGreater(p1_res.mean_confidence, 0.70)
+        detected_text = " ".join(w.text for w in p1_res.words)
+        self.assertTrue("Chapter" in detected_text and "1" in detected_text)
+
+        # 3. Test end-to-end extract_chapters with CHAPTER_ENGINE_OCR_ENABLED=true
+        os.environ["CHAPTER_ENGINE_OCR_ENABLED"] = "true"
+        try:
+            result = extract_chapters(scanned_pdf_bytes)
+            self.assertIsNotNone(result)
+            self.assertIn(result.status, ("auto_accepted", "needs_review"))
+            ExtractionResult.model_validate(result.model_dump())
+        finally:
+            os.environ.pop("CHAPTER_ENGINE_OCR_ENABLED", None)
+
+    def test_born_digital_never_instantiates_rapid_ocr(self) -> None:
+        """Born-digital PDFs never instantiate RapidOcrEngine (0 ms, 0 MB OCR overhead)."""
+        from unittest.mock import patch
+        pages = [
+            [("Book Title", 18, 100), ("Introduction text here.", 10, 150)],
+            [("Chapter 1: The Beginning", 16, 100), ("Body text of chapter 1.", 10, 150)],
+            [("Chapter 2: The Middle", 16, 100), ("Body text of chapter 2.", 10, 150)],
+        ]
+        pdf_bytes = _make_pdf_bytes(pages)
+        with patch("chapter_engine.ocr.RapidOcrEngine.__init__", return_value=None) as mock_init:
+            os.environ["CHAPTER_ENGINE_OCR_ENABLED"] = "true"
+            try:
+                res = extract_chapters(pdf_bytes)
+                self.assertIsNotNone(res)
+                mock_init.assert_not_called()
+            finally:
+                os.environ.pop("CHAPTER_ENGINE_OCR_ENABLED", None)
+
+    def test_cli_image_only_pdf_ocr_enabled_and_disabled(self) -> None:
+        """
+        CLI test on image-only scanned PDF:
+        - CHAPTER_ENGINE_OCR_ENABLED=true returns exit 0, valid ExtractionResult, detects chapters.
+        - CHAPTER_ENGINE_OCR_ENABLED=false returns no_structure cleanly without instantiating RapidOCR.
+        """
+        import io
+        import subprocess
+        import tempfile
+        from PIL import Image, ImageDraw
+
+        images = []
+        img0 = Image.new("RGB", (612, 792), color=(255, 255, 255))
+        d0 = ImageDraw.Draw(img0)
+        d0.text((72, 100), "Cover Title", fill=(0, 0, 0))
+        images.append(img0)
+
+        img1 = Image.new("RGB", (612, 792), color=(255, 255, 255))
+        d1 = ImageDraw.Draw(img1)
+        d1.text((72, 100), "Chapter 1: Scanned Foundations", fill=(0, 0, 0))
+        d1.text((72, 160), "Body paragraphs scanned from an older document.", fill=(0, 0, 0))
+        images.append(img1)
+
+        img2 = Image.new("RGB", (612, 792), color=(255, 255, 255))
+        d2 = ImageDraw.Draw(img2)
+        d2.text((72, 100), "Chapter 2: Advanced Processing", fill=(0, 0, 0))
+        d2.text((72, 160), "Body paragraphs for the second chapter.", fill=(0, 0, 0))
+        images.append(img2)
+
+        with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
+            tmp_path = tmp.name
+            images[0].save(tmp, format="PDF", save_all=True, append_images=images[1:])
+
+        try:
+            # 1. OCR Enabled: run via subprocess CLI with --ocr and env var
+            env_enabled = os.environ.copy()
+            env_enabled["CHAPTER_ENGINE_OCR_ENABLED"] = "true"
+            proc_on = subprocess.run(
+                [sys.executable, "-m", "chapter_engine.cli", tmp_path, "--ocr"],
+                capture_output=True,
+                text=True,
+                env=env_enabled,
+                cwd=str(REPO_ROOT),
+            )
+            self.assertEqual(proc_on.returncode, 0, msg=f"CLI failed: {proc_on.stderr}")
+            payload_on = json.loads(proc_on.stdout)
+            self.assertIn(payload_on["status"], ("auto_accepted", "needs_review"))
+            self.assertGreater(len(payload_on["chapters"]), 0)
+            ExtractionResult.model_validate(payload_on["extraction_result"])
+
+            # 2. OCR Disabled: run via subprocess CLI with CHAPTER_ENGINE_OCR_ENABLED=false
+            env_disabled = os.environ.copy()
+            env_disabled["CHAPTER_ENGINE_OCR_ENABLED"] = "false"
+            proc_off = subprocess.run(
+                [sys.executable, "-m", "chapter_engine.cli", tmp_path],
+                capture_output=True,
+                text=True,
+                env=env_disabled,
+                cwd=str(REPO_ROOT),
+            )
+            self.assertEqual(proc_off.returncode, 0, msg=f"CLI failed: {proc_off.stderr}")
+            payload_off = json.loads(proc_off.stdout)
+            self.assertEqual(payload_off["status"], "no_structure")
+            self.assertEqual(len(payload_off["chapters"]), 0)
+            ExtractionResult.model_validate(payload_off["extraction_result"])
+        finally:
+            if os.path.exists(tmp_path):
+                os.unlink(tmp_path)
 
 
 if __name__ == "__main__":

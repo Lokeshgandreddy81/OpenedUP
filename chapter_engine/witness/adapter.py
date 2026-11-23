@@ -19,7 +19,6 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Protocol, Tuple, Union
 
-import fitz
 from pydantic import BaseModel, Field
 
 from chapter_engine.doc_model import DocModel
@@ -264,7 +263,7 @@ def run_witness_resolution(
     config: Optional[Dict[str, Any]] = None,
     cache: Optional[WitnessCache] = None,
     page_ocr_confidences: Optional[Dict[int, float]] = None,
-    pdf_source: Optional[Union[str, Path, bytes, fitz.Document]] = None,
+    pdf_source: Optional[Union[str, Path, bytes, Any]] = None,
 ) -> WitnessRunSummary:
     """
     Resolves ONLY uncertain boundaries on a needs_review ExtractionResult using

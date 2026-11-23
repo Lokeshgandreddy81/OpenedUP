@@ -7,7 +7,7 @@ boundary against physical page heading evidence in DocModel before escalating to
 global typography / page-shape / sequence signals.
 
 Guarantees:
-- Single PDF open pass (DocModel + bookmarks extracted from one fitz.Document handle).
+- Single PDF open pass (DocModel + bookmarks extracted from one pypdfium2 Document handle).
 - Zero network or LLM calls.
 - Deterministic execution.
 """
@@ -22,7 +22,8 @@ from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple, Union
 
-import fitz
+import os
+import pypdfium2 as pdfium
 from pydantic import BaseModel, Field
 
 from chapter_engine.doc_model import DocModel, EngineLine, EnginePage
@@ -277,10 +278,23 @@ def _compute_sha256(pdf_source: Union[str, Path, bytes]) -> str:
     return h.hexdigest()
 
 
-def _extract_doc_title(doc: Optional[fitz.Document], doc_model: DocModel, pdf_source: Any) -> str:
+def _extract_doc_title(doc: Optional[Any], doc_model: DocModel, pdf_source: Any) -> str:
     if doc is not None:
-        meta = doc.metadata or {}
-        t = (meta.get("title") or "").strip()
+        try:
+            if hasattr(doc, "get_metadata_dict"):
+                meta = doc.get_metadata_dict() or {}
+                t = (meta.get("Title") or meta.get("title") or "").strip()
+                if t and len(t) >= 2:
+                    return t
+            elif hasattr(doc, "metadata"):
+                meta = doc.metadata or {}
+                t = (meta.get("title") or "").strip()
+                if t and len(t) >= 2:
+                    return t
+        except Exception:
+            pass
+    if hasattr(doc_model, "metadata") and doc_model.metadata:
+        t = (doc_model.metadata.get("Title") or doc_model.metadata.get("title") or "").strip()
         if t and len(t) >= 2:
             return t
     if doc_model.pages:
@@ -331,7 +345,7 @@ def _extract_toc_page_indices(toc_candidates: List[Candidate], doc_model: DocMod
 
 
 def run_verification_cascade(
-    pdf_source: Union[str, Path, bytes, fitz.Document],
+    pdf_source: Union[str, Path, bytes, Any],
     config: Optional[Dict[str, Any]] = None,
     force_global: bool = False,
     doc_model: Optional[DocModel] = None,
@@ -345,7 +359,7 @@ def run_verification_cascade(
 ) -> CascadeOutput:
     """
     Executes the verification-first cascade in a single PDF open pass:
-    1. Parse DocModel + extract bookmarks from one fitz.Document handle.
+    1. Parse DocModel + extract bookmarks from one pypdfium2 Document handle.
     2. Build HeaderFooterResult and PageMapResult (0 extra opens).
     3. Verify bookmarks against physical page text. If verified cleanly, skip global typography.
     4. Otherwise extract printed TOC and verify entries against physical pages.
@@ -364,29 +378,54 @@ def run_verification_cascade(
 
     # Single PDF open pass
     if doc_model is None or bookmarks is None:
-        if isinstance(pdf_source, fitz.Document):
+        if hasattr(pdf_source, "get_metadata_dict") or hasattr(pdf_source, "get_page_label"):
             doc = pdf_source
             if doc_model is None:
                 doc_model = DocModel._build_from_open_doc(doc, sha256="0" * 64)
             if bookmarks is None:
-                bookmarks = extract_bookmarks(doc, total_pages=doc_model.total_pages)
+                bookmarks = extract_bookmarks(doc_model.raw_toc or [], total_pages=doc_model.total_pages)
+            doc_title = _extract_doc_title(doc, doc_model, pdf_source)
+        elif hasattr(pdf_source, "get_text"):
+            doc = pdf_source
+            if doc_model is None:
+                doc_model = DocModel._build_from_open_doc(doc, sha256="0" * 64)
+            if bookmarks is None:
+                bookmarks = extract_bookmarks(doc_model.raw_toc or [], total_pages=doc_model.total_pages)
             doc_title = _extract_doc_title(doc, doc_model, pdf_source)
         else:
             sha = _compute_sha256(pdf_source)
-            if isinstance(pdf_source, (str, Path)):
-                doc = fitz.open(str(pdf_source))
-            else:
-                doc = fitz.open(stream=pdf_source, filetype="pdf")
-            try:
-                if doc_model is None:
-                    doc_model = DocModel._build_from_open_doc(doc, sha256=sha)
-                if bookmarks is None:
-                    bookmarks = extract_bookmarks(doc, total_pages=doc_model.total_pages)
-                doc_title = _extract_doc_title(doc, doc_model, pdf_source)
-            finally:
-                doc.close()
+            if doc_model is None:
+                doc_model = DocModel.from_pdf(pdf_source, sha256=sha)
+            if bookmarks is None:
+                bookmarks = extract_bookmarks(doc_model.raw_toc or [], total_pages=doc_model.total_pages)
+            doc_title = _extract_doc_title(None, doc_model, pdf_source)
     else:
         doc_title = _extract_doc_title(None, doc_model, pdf_source)
+
+    # Scanned PDF OCR handling (opt-in behind CHAPTER_ENGINE_OCR_ENABLED or config)
+    ocr_enabled = (
+        os.environ.get("CHAPTER_ENGINE_OCR_ENABLED", "").lower() in ("true", "1", "yes")
+        or cfg.get("ocr", {}).get("enabled", False)
+    )
+    if ocr_enabled and doc_model is not None:
+        try:
+            from chapter_engine.ocr import (
+                RapidOcrEngine,
+                build_doc_model_with_ocr,
+                detect_scanned_pages,
+            )
+            min_ratio = float(cfg.get("ocr", {}).get("min_needs_ocr_ratio", 0.50))
+            scan_res = detect_scanned_pages(doc_model, min_needs_ocr_ratio=min_ratio)
+            if scan_res.is_scanned and scan_res.scanned_page_indices:
+                dpi = int(cfg.get("ocr", {}).get("dpi", 150))
+                max_ocr = int(cfg.get("ocr", {}).get("max_ocr_pages", 500))
+                ocr_engine = RapidOcrEngine(dpi=dpi)
+                ocr_pages = {}
+                for p_idx in scan_res.scanned_page_indices[:max_ocr]:
+                    ocr_pages[p_idx] = ocr_engine.ocr_page(pdf_source, p_idx)
+                doc_model, _, _ = build_doc_model_with_ocr(doc_model, ocr_pages)
+        except Exception:
+            pass
 
     assert doc_model is not None
     bookmarks = bookmarks or []

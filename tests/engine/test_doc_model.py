@@ -66,12 +66,13 @@ class TestDocModel(unittest.TestCase):
         return b
 
     def test_single_open_guarantee(self):
-        """Asserts fitz.open is called exactly once per document during DocModel parsing."""
+        """Asserts pypdfium2.PdfDocument is called exactly once per document during DocModel parsing."""
         pdf_bytes = self._create_simple_pdf()
         pdf_path = Path(self.temp_dir.name) / "test_single_open.pdf"
         pdf_path.write_bytes(pdf_bytes)
 
-        original_open = fitz.open
+        import pypdfium2 as pdfium
+        original_open = pdfium.PdfDocument
         open_count = 0
 
         def counted_open(*args, **kwargs):
@@ -79,10 +80,10 @@ class TestDocModel(unittest.TestCase):
             open_count += 1
             return original_open(*args, **kwargs)
 
-        with patch("chapter_engine.doc_model.fitz.open", side_effect=counted_open):
+        with patch("chapter_engine.doc_model.pdfium.PdfDocument", side_effect=counted_open):
             model = DocModel.from_pdf(pdf_path, cache_dir=None)
 
-        self.assertEqual(open_count, 1, "fitz.open must be invoked exactly once during parsing")
+        self.assertEqual(open_count, 1, "pdfium.PdfDocument must be invoked exactly once during parsing")
         self.assertEqual(model.total_pages, 2)
 
     def test_page_and_line_normalization(self):

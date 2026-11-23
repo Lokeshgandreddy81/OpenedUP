@@ -15,7 +15,9 @@ import json
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
-import fitz
+import io
+import pypdfium2 as pdfium
+from PIL import ImageDraw
 from pydantic import BaseModel, Field
 
 from chapter_engine.doc_model import DocModel
@@ -63,7 +65,7 @@ def estimate_tokens(text: str) -> int:
 
 
 def render_stamped_page_png(
-    pdf_source: Union[str, Path, bytes, fitz.Document],
+    pdf_source: Union[str, Path, bytes, Any],
     page_index: int,
     dpi: int = 96,
 ) -> bytes:
@@ -72,35 +74,38 @@ def render_stamped_page_png(
     in the top-right corner, without mutating the source document.
     """
     own_doc = False
-    if isinstance(pdf_source, fitz.Document):
+    if hasattr(pdf_source, "get_textpage") or hasattr(pdf_source, "get_metadata_dict"):
         src = pdf_source
     elif isinstance(pdf_source, (str, Path)):
-        src = fitz.open(str(pdf_source))
+        src = pdfium.PdfDocument(str(pdf_source))
         own_doc = True
     else:
-        src = fitz.open(stream=pdf_source, filetype="pdf")
+        src = pdfium.PdfDocument(pdf_source)
         own_doc = True
 
     try:
         if page_index < 0 or page_index >= len(src):
             raise ValueError(f"page_index {page_index} out of range [0, {len(src) - 1}]")
-        tmp = fitz.open()
-        try:
-            tmp.insert_pdf(src, from_page=page_index, to_page=page_index)
-            tp = tmp[0]
-            rect = tp.rect
-            stamp_rect = fitz.Rect(max(0.0, rect.width - 110), 6, rect.width - 6, 28)
-            tp.draw_rect(stamp_rect, color=(0, 0, 0), fill=(1, 1, 0.85), width=1.0)
-            tp.insert_text(
-                (stamp_rect.x0 + 6, stamp_rect.y1 - 6),
-                f"PAGE {page_index}",
-                fontsize=11,
-                color=(0, 0, 0),
-            )
-            pix = tp.get_pixmap(dpi=dpi)
-            return pix.tobytes("png")
-        finally:
-            tmp.close()
+        page = src[page_index]
+        scale = dpi / 72.0
+        pil_img = page.render(scale=scale).to_pil()
+        page.close()
+
+        draw = ImageDraw.Draw(pil_img)
+        w, h = pil_img.size
+        stamp_w = int(110 * scale)
+        stamp_h = int(22 * scale)
+        top_offset = int(6 * scale)
+        x1 = w - int(6 * scale)
+        x0 = max(0, x1 - stamp_w)
+        y0 = top_offset
+        y1 = y0 + stamp_h
+        draw.rectangle([x0, y0, x1, y1], fill=(255, 255, 217), outline=(0, 0, 0), width=1)
+        draw.text((x0 + int(6 * scale), y0 + int(3 * scale)), f"PAGE {page_index}", fill=(0, 0, 0))
+
+        buf = io.BytesIO()
+        pil_img.save(buf, format="PNG")
+        return buf.getvalue()
     finally:
         if own_doc:
             src.close()
@@ -129,7 +134,7 @@ def build_evidence_packet(
     max_tokens: int = 3000,
     page_ocr_confidences: Optional[Dict[int, float]] = None,
     low_ocr_threshold: float = 0.65,
-    pdf_source: Optional[Union[str, Path, bytes, fitz.Document]] = None,
+    pdf_source: Optional[Union[str, Path, bytes, Any]] = None,
     stamp_dpi: int = 96,
     reverse_page_order: bool = False,
 ) -> EvidencePacket:

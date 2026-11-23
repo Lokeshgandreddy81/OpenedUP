@@ -14,7 +14,9 @@ OCR engine (e.g. Tesseract / RapidOCR) requires human license approval.
 from __future__ import annotations
 
 import hashlib
-from typing import Dict, List, Optional, Protocol, Tuple
+import json
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Protocol, Tuple, Union
 
 from pydantic import BaseModel, Field
 
@@ -52,6 +54,125 @@ class OcrEngine(Protocol):
 
     def ocr_page(self, pdf_source: object, page_index: int) -> OcrPageResult:
         ...
+
+
+_DEFAULT_OCR_CONFIG_PATH = Path(__file__).resolve().parent / "config" / "ocr.json"
+
+
+def load_ocr_config(path: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
+    p = Path(path) if path is not None else _DEFAULT_OCR_CONFIG_PATH
+    if p.exists():
+        with open(p, "r", encoding="utf-8") as f:
+            return json.load(f)
+    return {
+        "enabled": False,
+        "provider": "rapidocr",
+        "dpi": 150,
+        "max_ocr_pages": 500,
+        "min_needs_ocr_ratio": 0.50,
+    }
+
+
+class RapidOcrEngine:
+    """
+    Local scanned-PDF OCR engine adapter using RapidOCR (rapidocr-onnxruntime, Apache-2.0).
+    Renders pages via pypdfium2 and extracts bounded word boxes and confidence.
+    """
+    name: str = "rapidocr"
+
+    def __init__(self, dpi: int = 150):
+        self.dpi = dpi
+        self._engine = None
+
+    def _get_engine(self):
+        if self._engine is None:
+            try:
+                from rapidocr_onnxruntime import RapidOCR
+                self._engine = RapidOCR()
+            except ImportError as e:
+                raise RuntimeError(
+                    "rapidocr-onnxruntime is not installed. Install it via `pip install rapidocr-onnxruntime`."
+                ) from e
+        return self._engine
+
+    def ocr_page(self, pdf_source: Any, page_index: int) -> OcrPageResult:
+        import numpy as np
+        import pypdfium2 as pdfium
+
+        own_doc = False
+        if hasattr(pdf_source, "get_textpage") or hasattr(pdf_source, "get_metadata_dict"):
+            doc = pdf_source
+        elif isinstance(pdf_source, (str, Path)):
+            doc = pdfium.PdfDocument(str(pdf_source))
+            own_doc = True
+        else:
+            doc = pdfium.PdfDocument(pdf_source)
+            own_doc = True
+
+        try:
+            if page_index < 0 or page_index >= len(doc):
+                raise ValueError(f"page_index {page_index} out of range [0, {len(doc) - 1}]")
+            page = doc[page_index]
+            pw = float(page.get_width())
+            ph = float(page.get_height())
+            scale = self.dpi / 72.0
+            pil_img = page.render(scale=scale).to_pil()
+            page.close()
+
+            img_w, img_h = pil_img.size
+            engine = self._get_engine()
+            raw_res, elapse = engine(np.array(pil_img))
+
+            words: List[OcrWordBox] = []
+            if raw_res:
+                for item in raw_res:
+                    # item format: [box, text, confidence]
+                    # box: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+                    box, text, conf = item[0], item[1], float(item[2])
+                    clean_text = str(text).strip()
+                    if not clean_text:
+                        continue
+                    xs = [pt[0] for pt in box]
+                    ys = [pt[1] for pt in box]
+                    min_x, max_x = min(xs), max(xs)
+                    min_y, max_y = min(ys), max(ys)
+
+                    nx0 = max(0.0, min(1.0, min_x / img_w))
+                    ny0 = max(0.0, min(1.0, min_y / img_h))
+                    nx1 = max(0.0, min(1.0, max_x / img_w))
+                    ny1 = max(0.0, min(1.0, max_y / img_h))
+
+                    box_h_pt = (max_y - min_y) * (ph / img_h)
+                    font_size_est = max(6.0, round(box_h_pt, 1))
+
+                    words.append(
+                        OcrWordBox(
+                            text=clean_text,
+                            x0=round(nx0, 5),
+                            y0=round(ny0, 5),
+                            x1=round(nx1, 5),
+                            y1=round(ny1, 5),
+                            confidence=round(conf, 4),
+                            font_size_est=font_size_est,
+                            is_bold=False,
+                        )
+                    )
+
+            mean_conf = (
+                sum(w.confidence for w in words) / len(words)
+                if words
+                else 0.0
+            )
+            return OcrPageResult(
+                page_index=page_index,
+                width=pw,
+                height=ph,
+                words=words,
+                mean_confidence=round(mean_conf, 4),
+            )
+        finally:
+            if own_doc:
+                doc.close()
 
 
 class ScanDetectionResult(BaseModel):

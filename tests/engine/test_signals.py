@@ -716,7 +716,8 @@ class TestSafetyAndDeterminism(unittest.TestCase):
         doc.set_toc([[1, "Chapter 1", 2]])
         pdf_bytes = doc.tobytes()
 
-        real_open = fitz.open
+        import pypdfium2 as pdfium
+        real_open = pdfium.PdfDocument
         open_count = 0
 
         def spy_open(*args, **kwargs):
@@ -724,10 +725,10 @@ class TestSafetyAndDeterminism(unittest.TestCase):
             open_count += 1
             return real_open(*args, **kwargs)
 
-        with patch("fitz.open", side_effect=spy_open):
+        with patch("chapter_engine.doc_model.pdfium.PdfDocument", side_effect=spy_open):
             signals = extract_all_signals(pdf_bytes)
 
-        self.assertEqual(open_count, 1, f"Expected exactly 1 fitz.open call, got {open_count}")
+        self.assertEqual(open_count, 1, f"Expected exactly 1 pdfium.PdfDocument call, got {open_count}")
         self.assertEqual(len(signals["bookmarks"]), 1)
         self.assertEqual(len(signals["printed_toc"]), 1)
 

@@ -17,11 +17,12 @@ from __future__ import annotations
 import hashlib
 import json
 import multiprocessing
+import os
 import time
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple, Union
 
-import fitz
+import pypdfium2 as pdfium
 
 from chapter_engine.reconciliation import extract_chapters, load_reconciliation_config
 
@@ -40,6 +41,18 @@ except ImportError:
 
 
 _DEFAULT_BUDGETS_PATH = Path(__file__).resolve().parent / "config" / "budgets.json"
+_DEFAULT_OCR_PATH = Path(__file__).resolve().parent / "config" / "ocr.json"
+
+
+def load_ocr_config(path: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
+    p = Path(path) if path is not None else _DEFAULT_OCR_PATH
+    if p.exists():
+        try:
+            with open(p, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            pass
+    return {"enabled": False, "provider": "rapidocr", "dpi": 150, "max_ocr_pages": 500, "min_needs_ocr_ratio": 0.50}
 
 
 def load_budgets_config(path: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
@@ -115,10 +128,15 @@ def preflight_validate_pdf(
             return False, f"TypeError: unsupported pdf_source type {type(pdf_source).__name__}", ""
 
         sha = hashlib.sha256(raw).hexdigest()
-        doc = fitz.open(stream=raw, filetype="pdf")
         try:
-            if doc.is_encrypted and doc.needs_pass:
+            doc = pdfium.PdfDocument(raw)
+        except Exception as e:
+            err_str = str(e).lower()
+            if "password" in err_str:
                 return False, "EncryptedPdfError: PDF is password-protected", sha
+            return False, f"CorruptPdfError: {e}", sha
+
+        try:
             page_count = len(doc)
             if page_count <= 0:
                 return False, "EmptyPdfError: PDF has 0 pages", sha
@@ -130,11 +148,14 @@ def preflight_validate_pdf(
             if page_count > 50:
                 indices.extend(range(max(50, page_count - 10), page_count))
             for idx in indices:
-                rect = doc[idx].rect
-                if rect.width <= 0 or rect.height <= 0:
-                    return False, f"InvalidPageBoxError: page {idx} has non-positive dimensions ({rect.width}x{rect.height})", sha
-                if rect.width > max_dim or rect.height > max_dim:
-                    return False, f"HostilePageBoxError: page {idx} box ({rect.width:.1f}x{rect.height:.1f}pt) exceeds max {max_dim}pt", sha
+                page = doc[idx]
+                pw = float(page.get_width())
+                ph = float(page.get_height())
+                page.close()
+                if pw <= 0 or ph <= 0:
+                    return False, f"InvalidPageBoxError: page {idx} has non-positive dimensions ({pw}x{ph})", sha
+                if pw > max_dim or ph > max_dim:
+                    return False, f"HostilePageBoxError: page {idx} box ({pw:.1f}x{ph:.1f}pt) exceeds max {max_dim}pt", sha
         finally:
             doc.close()
         return True, None, sha
@@ -202,7 +223,15 @@ def extract_chapters_hardened(
     4. Always returns a valid Pydantic ExtractionResult (status='failed' with error on any failure).
     """
     t0 = time.perf_counter()
-    recon_cfg = config if config is not None else load_reconciliation_config()
+    recon_cfg = dict(config) if config is not None else dict(load_reconciliation_config())
+    if "ocr" not in recon_cfg:
+        ocr_c = load_ocr_config()
+        if os.environ.get("CHAPTER_ENGINE_OCR_ENABLED", "").lower() in ("true", "1", "yes"):
+            ocr_c["enabled"] = True
+        recon_cfg["ocr"] = ocr_c
+    elif os.environ.get("CHAPTER_ENGINE_OCR_ENABLED", "").lower() in ("true", "1", "yes"):
+        recon_cfg["ocr"]["enabled"] = True
+
     bcfg = budgets if budgets is not None else load_budgets_config()
     title = Path(pdf_source).stem if isinstance(pdf_source, (str, Path)) else "Uploaded Document"
 

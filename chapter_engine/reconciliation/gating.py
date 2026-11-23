@@ -14,7 +14,6 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple, Union
 
-import fitz
 
 from chapter_engine.doc_model import DocModel
 from chapter_engine.errors import ChapterEngineError
@@ -734,7 +733,7 @@ def reconcile_signals(
 
 
 def extract_chapters(
-    pdf_source: Union[str, Path, bytes, fitz.Document],
+    pdf_source: Union[str, Path, bytes, Any],
     config: Optional[Dict[str, Any]] = None,
     force_global: bool = False,
 ) -> ExtractionResult:

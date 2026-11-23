@@ -169,9 +169,10 @@ class TestSequenceSignal(unittest.TestCase):
         pdf_bytes = doc.tobytes()
         doc.close()
 
-        with patch("fitz.open", wraps=fitz.open) as spy_open:
+        import pypdfium2 as pdfium
+        with patch("chapter_engine.doc_model.pdfium.PdfDocument", wraps=pdfium.PdfDocument) as spy_open:
             results = extract_all_signals_v2(pdf_bytes)
-            # fitz.open should have been invoked exactly ONCE
+            # pdfium.PdfDocument should have been invoked exactly ONCE
             self.assertEqual(spy_open.call_count, 1)
 
         self.assertIn("bookmarks", results)

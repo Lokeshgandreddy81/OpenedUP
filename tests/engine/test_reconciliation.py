@@ -72,17 +72,18 @@ class TestPhase5AReconciliation(unittest.TestCase):
                 [1, "Chapter 3: Conclusions", 4],
             ],
         )
-        real_open = fitz.open
+        import pypdfium2 as pdfium
+        real_open = pdfium.PdfDocument
         open_calls = []
 
         def spy_open(*args, **kwargs):
             open_calls.append((args, kwargs))
             return real_open(*args, **kwargs)
 
-        with patch("fitz.open", side_effect=spy_open):
+        with patch("chapter_engine.doc_model.pdfium.PdfDocument", side_effect=spy_open):
             result = extract_chapters(pdf_bytes)
 
-        self.assertEqual(len(open_calls), 1, f"Expected 1 fitz.open call, got {len(open_calls)}")
+        self.assertEqual(len(open_calls), 1, f"Expected 1 pdfium.PdfDocument call, got {len(open_calls)}")
         ExtractionResult.model_validate(result.model_dump())
         self.assertIn(result.status, ("auto_accepted", "needs_review"))
 

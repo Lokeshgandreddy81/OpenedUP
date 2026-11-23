@@ -41,17 +41,25 @@ def _clean_for_zod(obj: Any) -> Any:
 
 
 def run_cli() -> int:
-    if len(sys.argv) < 2:
+    raw_args = sys.argv[1:]
+    flags = [a for a in raw_args if a.startswith("--")]
+    args = [a for a in raw_args if not a.startswith("--")]
+
+    ocr_enabled = "--ocr" in flags or os.environ.get("CHAPTER_ENGINE_OCR_ENABLED", "").lower() in ("true", "1", "yes")
+    if ocr_enabled:
+        os.environ["CHAPTER_ENGINE_OCR_ENABLED"] = "true"
+
+    if len(args) < 1:
         err_payload = {
-            "error": "Usage: python3 -m chapter_engine.cli <pdf_path> [fallback_title]",
+            "error": "Usage: python3 -m chapter_engine.cli <pdf_path> [fallback_title] [--ocr]",
             "status": "failed",
             "chapters": [],
         }
         print(json.dumps(err_payload, ensure_ascii=False))
         return 1
 
-    pdf_path = sys.argv[1]
-    fallback_title = sys.argv[2] if len(sys.argv) > 2 else ""
+    pdf_path = args[0]
+    fallback_title = args[1] if len(args) > 1 else ""
 
     if not os.path.exists(pdf_path):
         err_payload = {
