@@ -1,0 +1,119 @@
+{
+  "annotator": "tools.synth.generator",
+  "date": "2026-11-22",
+  "doc_type": "manual",
+  "label_quality": "synthetic",
+  "language": "en",
+  "license": "CC0-1.0",
+  "page_count": 10,
+  "pdf_sha256": "27c1e271b28a21ea2a1ec66734322c3c3222eecde1c49feddfa8e64163d6f5af",
+  "scanned": false,
+  "script": "Latin",
+  "segments": [
+    {
+      "confidence": 1.0,
+      "content": "",
+      "display_number": null,
+      "end_boundary": {
+        "line_id": null,
+        "page_index": 1,
+        "y": 0.0747
+      },
+      "end_page": 2,
+      "evidence": [],
+      "id": "seg_front_matter",
+      "key_topics": [],
+      "parent_part_id": null,
+      "segment_type": "front_matter",
+      "sort_order": 1.0,
+      "start_boundary": {
+        "line_id": null,
+        "page_index": 0,
+        "y": 0.0
+      },
+      "start_page": 1,
+      "summary": null,
+      "title": "Front Matter",
+      "word_count": 400
+    },
+    {
+      "confidence": 1.0,
+      "content": "",
+      "display_number": null,
+      "end_boundary": {
+        "line_id": null,
+        "page_index": 4,
+        "y": 0.0747
+      },
+      "end_page": 5,
+      "evidence": [],
+      "id": "seg_ch_1",
+      "key_topics": [],
+      "parent_part_id": null,
+      "segment_type": "chapter",
+      "sort_order": 2.0,
+      "start_boundary": {
+        "line_id": null,
+        "page_index": 1,
+        "y": 0.0747
+      },
+      "start_page": 2,
+      "summary": null,
+      "title": "Chapter 1: Algorithmic Foundations",
+      "word_count": 2200
+    },
+    {
+      "confidence": 1.0,
+      "content": "",
+      "display_number": null,
+      "end_boundary": {
+        "line_id": null,
+        "page_index": 7,
+        "y": 0.0747
+      },
+      "end_page": 8,
+      "evidence": [],
+      "id": "seg_ch_2",
+      "key_topics": [],
+      "parent_part_id": null,
+      "segment_type": "chapter",
+      "sort_order": 3.0,
+      "start_boundary": {
+        "line_id": null,
+        "page_index": 4,
+        "y": 0.0747
+      },
+      "start_page": 5,
+      "summary": null,
+      "title": "Chapter 2: Distributed State Machines",
+      "word_count": 2200
+    },
+    {
+      "confidence": 1.0,
+      "content": "",
+      "display_number": null,
+      "end_boundary": {
+        "line_id": null,
+        "page_index": 9,
+        "y": 1.0
+      },
+      "end_page": 10,
+      "evidence": [],
+      "id": "seg_ch_3",
+      "key_topics": [],
+      "parent_part_id": null,
+      "segment_type": "chapter",
+      "sort_order": 4.0,
+      "start_boundary": {
+        "line_id": null,
+        "page_index": 7,
+        "y": 0.0747
+      },
+      "start_page": 8,
+      "summary": null,
+      "title": "Chapter 3: Concurrency Controls",
+      "word_count": 1650
+    }
+  ],
+  "source": "synth:per_chapter_numbering"
+}

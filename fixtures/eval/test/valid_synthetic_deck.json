@@ -1,0 +1,55 @@
+{
+  "pdf_sha256": "ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d",
+  "source": "synthetic:generator_v1_seed_42",
+  "license": "MIT",
+  "doc_type": "slides",
+  "scanned": false,
+  "language": "en",
+  "script": "Latin",
+  "page_count": 20,
+  "label_quality": "synthetic",
+  "annotator": "generator_v1",
+  "date": "2026-11-22",
+  "segments": [
+    {
+      "id": "slide_part_1",
+      "title": "Module 1: Executive Overview",
+      "segment_type": "other",
+      "display_number": null,
+      "sort_order": 1.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 0,
+        "y": 0.0
+      },
+      "end_boundary": {
+        "page_index": 10,
+        "y": 0.0
+      },
+      "start_page": 1,
+      "end_page": 10,
+      "word_count": 1800,
+      "confidence": 1.0
+    },
+    {
+      "id": "slide_part_2",
+      "title": "Module 2: Technical Deep Dive",
+      "segment_type": "other",
+      "display_number": null,
+      "sort_order": 2.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 10,
+        "y": 0.0
+      },
+      "end_boundary": {
+        "page_index": 19,
+        "y": 1.0
+      },
+      "start_page": 11,
+      "end_page": 20,
+      "word_count": 2200,
+      "confidence": 1.0
+    }
+  ]
+}

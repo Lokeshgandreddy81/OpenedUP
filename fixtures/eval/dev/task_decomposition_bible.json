@@ -1,0 +1,1731 @@
+{
+  "pdf_sha256": "ed1b7688772f0e895f3e4c65d8cec961a0aa2da37fe534fe408313dd8abc4445",
+  "source": "loki/PDF Library/09_AI_Reference_Library/02_The_Task_Decomposition_Bible/02_The_Task_Decomposition_Bible.pdf",
+  "license": "unknown",
+  "doc_type": "book",
+  "scanned": false,
+  "language": "en",
+  "script": "latin",
+  "page_count": 69,
+  "segments": [
+    {
+      "id": "seg_001",
+      "title": "Cover & Overview",
+      "segment_type": "front_matter",
+      "display_number": null,
+      "sort_order": 1.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 0,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 1,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 1,
+      "end_page": 1,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_002",
+      "title": "Table of Contents",
+      "segment_type": "front_matter",
+      "display_number": null,
+      "sort_order": 2.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 1,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 3,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 2,
+      "end_page": 3,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_003",
+      "title": "Preface",
+      "segment_type": "front_matter",
+      "display_number": null,
+      "sort_order": 3.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 3,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 5,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 4,
+      "end_page": 5,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_004",
+      "title": "Part I: Foundations of Decomposition",
+      "segment_type": "part",
+      "display_number": null,
+      "sort_order": 4.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 5,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 6,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 6,
+      "end_page": 6,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_005",
+      "title": "Chapter 1: Why Decomposition Is the Master Skill",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 5.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 6,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 7,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 7,
+      "end_page": 7,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_006",
+      "title": "Chapter 2: The Cost of Under- and Over-Decomposition",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 6.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 7,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 8,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 8,
+      "end_page": 8,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_007",
+      "title": "Chapter 3: Atomic Tasks \u2014 The Unit of Work",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 7.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 8,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 9,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 9,
+      "end_page": 9,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_008",
+      "title": "Chapter 4: The Dependency Graph Mental Model",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 8.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 9,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 10,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 10,
+      "end_page": 10,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_009",
+      "title": "Chapter 5: Decomposition vs. Delegation",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 9.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 10,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 11,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 11,
+      "end_page": 11,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_010",
+      "title": "Part II: The Core Frameworks",
+      "segment_type": "part",
+      "display_number": null,
+      "sort_order": 10.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 11,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 12,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 12,
+      "end_page": 12,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_011",
+      "title": "Chapter 6: Top-Down Decomposition (Goal \u2192 Milestones \u2192 Tasks)",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 11.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 12,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 13,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 13,
+      "end_page": 13,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_012",
+      "title": "Chapter 7: Bottom-Up Decomposition (Capability Inventory)",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 12.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 13,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 14,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 14,
+      "end_page": 14,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_013",
+      "title": "Chapter 8: The Work Breakdown Structure (WBS)",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 13.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 14,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 15,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 15,
+      "end_page": 15,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_014",
+      "title": "Chapter 9: MECE \u2014 Mutually Exclusive, Collectively Exhaustive",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 14.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 15,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 16,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 16,
+      "end_page": 16,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_015",
+      "title": "Chapter 10: The INVEST Criteria for Task Quality",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 15.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 16,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 17,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 17,
+      "end_page": 17,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_016",
+      "title": "Part III: Decomposing for Human Teams",
+      "segment_type": "part",
+      "display_number": null,
+      "sort_order": 16.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 17,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 18,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 18,
+      "end_page": 18,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_017",
+      "title": "Chapter 11: From Epics to Stories to Tasks",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 17.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 18,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 19,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 19,
+      "end_page": 19,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_018",
+      "title": "Chapter 12: Estimation After Decomposition",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 18.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 19,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 20,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 20,
+      "end_page": 20,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_019",
+      "title": "Chapter 13: Sequencing and Critical Path",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 19.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 20,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 21,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 21,
+      "end_page": 21,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_020",
+      "title": "Chapter 14: Parallelization and Team Assignment",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 20.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 21,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 22,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 22,
+      "end_page": 22,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_021",
+      "title": "Chapter 15: Handling Ambiguous or Exploratory Work",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 21.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 22,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 23,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 23,
+      "end_page": 23,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_022",
+      "title": "Part IV: Decomposing for AI Agents",
+      "segment_type": "part",
+      "display_number": null,
+      "sort_order": 22.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 23,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 24,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 24,
+      "end_page": 24,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_023",
+      "title": "Chapter 16: Why LLM Task Decomposition Is Different",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 23.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 24,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 25,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 25,
+      "end_page": 25,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_024",
+      "title": "Chapter 17: The Context Window as a Decomposition Constraint",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 24.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 25,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 26,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 26,
+      "end_page": 26,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_025",
+      "title": "Chapter 18: Chain-of-Thought vs. Task Decomposition",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 25.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 26,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 27,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 27,
+      "end_page": 27,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_026",
+      "title": "Chapter 19: The TASK.md Schema for Agent Handoff",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 26.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 27,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 28,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 28,
+      "end_page": 28,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_027",
+      "title": "Chapter 20: Subagent Decomposition Patterns",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 27.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 28,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 29,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 29,
+      "end_page": 29,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_028",
+      "title": "Part V: Multi-Agent and Swarm Decomposition",
+      "segment_type": "part",
+      "display_number": null,
+      "sort_order": 28.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 29,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 30,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 30,
+      "end_page": 30,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_029",
+      "title": "Chapter 21: Single Agent vs. Multi-Agent Thresholds",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 29.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 30,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 31,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 31,
+      "end_page": 31,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_030",
+      "title": "Chapter 22: The Orchestrator-Worker Pattern",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 30.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 31,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 32,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 32,
+      "end_page": 32,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_031",
+      "title": "Chapter 23: Decomposing for Parallel Agent Execution",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 31.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 32,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 33,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 33,
+      "end_page": 33,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_032",
+      "title": "Chapter 24: Avoiding Task Collision and Race Conditions",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 32.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 33,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 34,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 34,
+      "end_page": 34,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_033",
+      "title": "Chapter 25: The Evaluator-Optimizer Loop",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 33.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 34,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 35,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 35,
+      "end_page": 35,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_034",
+      "title": "Chapter 26: Token Budget Management",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 34.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 35,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 36,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 36,
+      "end_page": 36,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_035",
+      "title": "Part VI: Dependency and Scheduling",
+      "segment_type": "part",
+      "display_number": null,
+      "sort_order": 35.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 36,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 37,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 37,
+      "end_page": 37,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_036",
+      "title": "Chapter 27: Building the Dependency Graph",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 36.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 37,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 38,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 38,
+      "end_page": 38,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_037",
+      "title": "Chapter 28: Critical Path Analysis",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 37.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 38,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 39,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 39,
+      "end_page": 39,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_038",
+      "title": "Chapter 29: Identifying False Dependencies",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 38.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 39,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 40,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 40,
+      "end_page": 40,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_039",
+      "title": "Chapter 30: Circular Dependency Detection and Resolution",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 39.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 40,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 41,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 41,
+      "end_page": 41,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_040",
+      "title": "Chapter 31: Buffering and Slack",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 40.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 41,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 42,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 42,
+      "end_page": 42,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_041",
+      "title": "Part VII: Quality and Validation",
+      "segment_type": "part",
+      "display_number": null,
+      "sort_order": 41.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 42,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 43,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 43,
+      "end_page": 43,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_042",
+      "title": "Chapter 32: Definition of Done at the Task Level",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 42.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 43,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 44,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 44,
+      "end_page": 44,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_043",
+      "title": "Chapter 33: The Verification Task Pattern",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 43.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 44,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 45,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 45,
+      "end_page": 45,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_044",
+      "title": "Chapter 34: Quality Gates Between Decomposition Levels",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 44.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 45,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 46,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 46,
+      "end_page": 46,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_045",
+      "title": "Chapter 35: Common Decomposition Anti-Patterns",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 45.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 46,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 47,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 47,
+      "end_page": 47,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_046",
+      "title": "Chapter 36: Recomposition \u2014 Verifying the Parts Sum to the Whole",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 46.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 47,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 48,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 48,
+      "end_page": 48,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_047",
+      "title": "Part VIII: Advanced Techniques",
+      "segment_type": "part",
+      "display_number": null,
+      "sort_order": 47.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 48,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 49,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 49,
+      "end_page": 49,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_048",
+      "title": "Chapter 37: Recursive Decomposition",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 48.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 49,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 50,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 50,
+      "end_page": 50,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_049",
+      "title": "Chapter 38: Decomposing Uncertain or Research-Heavy Work",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 49.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 50,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 51,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 51,
+      "end_page": 51,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_050",
+      "title": "Chapter 39: Decomposition Under Changing Requirements",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 50.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 51,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 52,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 52,
+      "end_page": 52,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_051",
+      "title": "Chapter 40: Decomposing for Incident Response",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 51.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 52,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 53,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 53,
+      "end_page": 53,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_052",
+      "title": "Chapter 41: Decomposing Large Refactors",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 52.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 53,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 54,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 54,
+      "end_page": 54,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_053",
+      "title": "Chapter 42: Cross-Functional Decomposition (Design, Eng, QA, Data)",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 53.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 54,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 55,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 55,
+      "end_page": 55,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_054",
+      "title": "Part IX: Reference & Field Manual",
+      "segment_type": "part",
+      "display_number": null,
+      "sort_order": 54.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 55,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 56,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 56,
+      "end_page": 56,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_055",
+      "title": "Chapter 43: The Master Decomposition Checklist",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 55.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 56,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 57,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 57,
+      "end_page": 57,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_056",
+      "title": "Chapter 44: Templates Quick Reference",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 56.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 57,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 58,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 58,
+      "end_page": 58,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_057",
+      "title": "Chapter 45: The 20 Most Common Decomposition Failures",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 57.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 58,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 59,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 59,
+      "end_page": 59,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_058",
+      "title": "Chapter 46: A Worked Example End-to-End",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 58.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 59,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 61,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 60,
+      "end_page": 61,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_059",
+      "title": "Chapter 47: The Practitioner Daily Practice",
+      "segment_type": "chapter",
+      "display_number": null,
+      "sort_order": 59.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 61,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 62,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 62,
+      "end_page": 62,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_060",
+      "title": "Appendices: Reference Materials",
+      "segment_type": "back_matter",
+      "display_number": null,
+      "sort_order": 60.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 62,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 63,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 63,
+      "end_page": 63,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_061",
+      "title": "Appendix A: Task Decomposition Templates",
+      "segment_type": "back_matter",
+      "display_number": null,
+      "sort_order": 61.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 63,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 64,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 64,
+      "end_page": 64,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_062",
+      "title": "Appendix B: WBS Template",
+      "segment_type": "back_matter",
+      "display_number": null,
+      "sort_order": 62.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 64,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 65,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 65,
+      "end_page": 65,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_063",
+      "title": "Appendix C: TASK.md / Agent Schema Library",
+      "segment_type": "back_matter",
+      "display_number": null,
+      "sort_order": 63.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 65,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 66,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 66,
+      "end_page": 66,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_064",
+      "title": "Appendix D: Estimation Reference Tables",
+      "segment_type": "back_matter",
+      "display_number": null,
+      "sort_order": 64.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 66,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 67,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 67,
+      "end_page": 67,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_065",
+      "title": "Appendix E: Decomposition Glossary",
+      "segment_type": "back_matter",
+      "display_number": null,
+      "sort_order": 65.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 67,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 68,
+        "y": 0.0,
+        "line_id": null
+      },
+      "start_page": 68,
+      "end_page": 68,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    },
+    {
+      "id": "seg_066",
+      "title": "Appendix F: The 14-Day Onboarding Plan",
+      "segment_type": "back_matter",
+      "display_number": null,
+      "sort_order": 66.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 68,
+        "y": 0.0,
+        "line_id": null
+      },
+      "end_boundary": {
+        "page_index": 68,
+        "y": 1.0,
+        "line_id": null
+      },
+      "start_page": 69,
+      "end_page": 69,
+      "word_count": 0,
+      "content": "",
+      "summary": null,
+      "key_topics": [],
+      "evidence": [],
+      "confidence": 1.0
+    }
+  ],
+  "label_quality": "agent_draft_unreviewed",
+  "annotator": "human_curated_toc",
+  "date": "2026-11-22"
+}

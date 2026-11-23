@@ -6,6 +6,8 @@ import type {
   ReceiptCategory,
   ReceiptRow,
   UploadedPhoto,
+  UncertainBoundary,
+  SegmentCorrectionMetadata,
 } from "@charan-interiors/contracts";
 import {
   clearResolvedModelFlags,
@@ -23,6 +25,8 @@ import { RollingNumber } from "../../../app/components/MotionPrimitives";
 import { usePrefersReducedMotion } from "../../../app/hooks/usePrefersReducedMotion";
 import { PdfCanvasPages } from "./PdfCanvasPages";
 import { ChapterChatPanel, type ChapterChatMessage } from "./ChapterChatPanel";
+import { ChapterReviewPanel } from "./ChapterReviewPanel";
+import { shouldShowChapterReview } from "../services/chapterReviewOps";
 import { COST_CENTER_OPTIONS } from "./WorkspaceSyncModal";
 import {
   getCachedPdfDocument,
@@ -49,6 +53,11 @@ interface ProofPanelProps {
   onExportCsv?: () => void;
   exportSweeping?: boolean;
   onNewPile?: () => void;
+  extractionStatus?: string | undefined;
+  uncertainBoundaries?: UncertainBoundary[] | undefined;
+  pipelineVersion?: string | undefined;
+  documentHash?: string | undefined;
+  confidence?: number | undefined;
 }
 
 const CATEGORIES: ReceiptCategory[] = ["Meals", "Travel", "Lodging", "Office", "Other"];
@@ -109,8 +118,28 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
   onExportCsv,
   exportSweeping = false,
   onNewPile,
+  extractionStatus,
+  uncertainBoundaries,
+  pipelineVersion,
+  documentHash,
+  confidence,
 }) => {
   const reducedMotion = usePrefersReducedMotion();
+  const [isReviewDismissed, setIsReviewDismissed] = useState(false);
+  const showReview = shouldShowChapterReview(extractionStatus) && !isReviewDismissed;
+
+  const reviewInitialSegments: SegmentCorrectionMetadata[] = useMemo(() => {
+    const rows = navigableRows && navigableRows.length > 0 ? navigableRows : allRowsInPhoto;
+    return rows.map((r, idx) => ({
+      id: `seg_${idx + 1}`,
+      title: r.chapter_title || r.merchant || `Section ${idx + 1}`,
+      segment_type: "chapter" as const,
+      start_page: r.start_page ?? 1,
+      end_page: r.end_page ?? r.start_page ?? 1,
+      display_number: r.chapter_number ? String(r.chapter_number) : null,
+    }));
+  }, [navigableRows, allRowsInPhoto]);
+
   const [stage, setStage] = useState<number>(reducedMotion ? 5 : 0);
   const [zoomToBox, setZoomToBox] = useState<boolean>(true);
   const imageContainerRef = useRef<HTMLDivElement | null>(null);
@@ -881,37 +910,51 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
               </div>
             </div>
             <div className="flex min-h-0 min-w-0 flex-1 basis-[54%] lg:basis-[39.5%] border-l border-neutral-200">
-              <ChapterChatPanel
-                key={chapterChatKey}
-                documentStorageId={documentChatStorageId}
-                sourceChapters={sourceChapters}
-                pdfUrl={photo?.objectUrl}
-                documentId={photo?.id ?? "missing-document"}
-                chapterId={chapterChatKey}
-                title={breadcrumbChapter}
-                startPage={row.start_page ?? 1}
-                endPage={row.end_page ?? row.start_page ?? 1}
-                documentTotalPages={totalDocPages}
-                documentTitle={activeDocParts.base || breadcrumbDoc}
-                history={chapterChatHistory[chapterChatKey] ?? []}
-                onHistoryChange={(history) =>
-                  setChapterChatHistory((current) => ({ ...current, [chapterChatKey]: history }))
-                }
-                documentHistory={
-                  chapterChatHistory[`${photo?.id ?? "document"}:all-chapters`] ?? []
-                }
-                onDocumentHistoryChange={(history) =>
-                  setChapterChatHistory((current) => ({
-                    ...current,
-                    [`${photo?.id ?? "document"}:all-chapters`]: history,
-                  }))
-                }
-                onOpenProviders={() => onOpenProviders?.()}
-                onOpenCitation={(pageNumber) => {
-                  setCitationPage(pageNumber);
-                  setCitationRequestId((current) => current + 1);
-                }}
-              />
+              {showReview ? (
+                <ChapterReviewPanel
+                  documentHash={documentHash || photo?.id || "document"}
+                  pipelineVersion={pipelineVersion || "5a.1.0"}
+                  uncertainBoundaries={uncertainBoundaries || []}
+                  initialSegments={reviewInitialSegments}
+                  onPageSelect={(pageNumber) => {
+                    setCitationPage(pageNumber);
+                    setCitationRequestId((current) => current + 1);
+                  }}
+                  onDismissReview={() => setIsReviewDismissed(true)}
+                />
+              ) : (
+                <ChapterChatPanel
+                  key={chapterChatKey}
+                  documentStorageId={documentChatStorageId}
+                  sourceChapters={sourceChapters}
+                  pdfUrl={photo?.objectUrl}
+                  documentId={photo?.id ?? "missing-document"}
+                  chapterId={chapterChatKey}
+                  title={breadcrumbChapter}
+                  startPage={row.start_page ?? 1}
+                  endPage={row.end_page ?? row.start_page ?? 1}
+                  documentTotalPages={totalDocPages}
+                  documentTitle={activeDocParts.base || breadcrumbDoc}
+                  history={chapterChatHistory[chapterChatKey] ?? []}
+                  onHistoryChange={(history) =>
+                    setChapterChatHistory((current) => ({ ...current, [chapterChatKey]: history }))
+                  }
+                  documentHistory={
+                    chapterChatHistory[`${photo?.id ?? "document"}:all-chapters`] ?? []
+                  }
+                  onDocumentHistoryChange={(history) =>
+                    setChapterChatHistory((current) => ({
+                      ...current,
+                      [`${photo?.id ?? "document"}:all-chapters`]: history,
+                    }))
+                  }
+                  onOpenProviders={() => onOpenProviders?.()}
+                  onOpenCitation={(pageNumber) => {
+                    setCitationPage(pageNumber);
+                    setCitationRequestId((current) => current + 1);
+                  }}
+                />
+              )}
             </div>
           </div>
         </div>

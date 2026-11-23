@@ -98,5 +98,10 @@ export function sanitizeRawReceipt(
     word_count: raw.word_count,
     is_explicit_chapter: raw.is_explicit_chapter,
     is_scanned: raw.is_scanned,
+    extraction_status: raw.extraction_status,
+    uncertain_boundaries: raw.uncertain_boundaries,
+    pipeline_version: raw.pipeline_version,
+    document_hash: raw.document_hash,
+    extraction_confidence: raw.extraction_confidence,
   };
 }

@@ -2174,6 +2174,11 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                 navigableRows={navigableRows}
                 allRows={computedRows}
                 photo={activeProofPhoto}
+                extractionStatus={activeProofRowObj.extraction_status || activeProofPhoto?.extractionStatus}
+                uncertainBoundaries={activeProofRowObj.uncertain_boundaries || activeProofPhoto?.uncertainBoundaries}
+                pipelineVersion={activeProofRowObj.pipeline_version || activeProofPhoto?.pipelineVersion}
+                documentHash={activeProofRowObj.document_hash || activeProofPhoto?.documentHash}
+                confidence={activeProofRowObj.extraction_confidence ?? activeProofPhoto?.extractionConfidence}
                 mainCurrency={reconciliation.mainCurrency}
                 isSidebarOpen={isChaptersDrawerOpen}
                 onOpenSidebar={() => {

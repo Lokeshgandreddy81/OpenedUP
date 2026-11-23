@@ -1,0 +1,7 @@
+{
+  "enabled": false,
+  "provider": "rapidocr",
+  "dpi": 150,
+  "max_ocr_pages": 500,
+  "min_needs_ocr_ratio": 0.50
+}

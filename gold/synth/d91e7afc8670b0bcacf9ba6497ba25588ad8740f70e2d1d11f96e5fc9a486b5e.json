@@ -1,0 +1,145 @@
+{
+  "annotator": "tools.synth.generator",
+  "date": "2026-11-22",
+  "doc_type": "book",
+  "label_quality": "synthetic",
+  "language": "zh",
+  "license": "CC0-1.0",
+  "page_count": 13,
+  "pdf_sha256": "d91e7afc8670b0bcacf9ba6497ba25588ad8740f70e2d1d11f96e5fc9a486b5e",
+  "scanned": false,
+  "script": "Han",
+  "segments": [
+    {
+      "confidence": 1.0,
+      "content": "",
+      "display_number": null,
+      "end_boundary": {
+        "line_id": null,
+        "page_index": 1,
+        "y": 0.076
+      },
+      "end_page": 2,
+      "evidence": [],
+      "id": "seg_front_matter",
+      "key_topics": [],
+      "parent_part_id": null,
+      "segment_type": "front_matter",
+      "sort_order": 1.0,
+      "start_boundary": {
+        "line_id": null,
+        "page_index": 0,
+        "y": 0.0
+      },
+      "start_page": 1,
+      "summary": null,
+      "title": "Front Matter",
+      "word_count": 400
+    },
+    {
+      "confidence": 1.0,
+      "content": "",
+      "display_number": null,
+      "end_boundary": {
+        "line_id": null,
+        "page_index": 4,
+        "y": 0.076
+      },
+      "end_page": 5,
+      "evidence": [],
+      "id": "seg_ch_1",
+      "key_topics": [],
+      "parent_part_id": null,
+      "segment_type": "chapter",
+      "sort_order": 2.0,
+      "start_boundary": {
+        "line_id": null,
+        "page_index": 1,
+        "y": 0.076
+      },
+      "start_page": 2,
+      "summary": null,
+      "title": "\u7b2c\u4e00\u7ae0 \u57fa\u7840\u6982\u5ff5\u4e0e\u67b6\u6784\u6f14\u8fdb: \u5f15\u8a00\u4e0e\u7cfb\u7edf\u5168\u666f\u6982\u8ff0",
+      "word_count": 2200
+    },
+    {
+      "confidence": 1.0,
+      "content": "",
+      "display_number": null,
+      "end_boundary": {
+        "line_id": null,
+        "page_index": 7,
+        "y": 0.076
+      },
+      "end_page": 8,
+      "evidence": [],
+      "id": "seg_ch_2",
+      "key_topics": [],
+      "parent_part_id": null,
+      "segment_type": "chapter",
+      "sort_order": 3.0,
+      "start_boundary": {
+        "line_id": null,
+        "page_index": 4,
+        "y": 0.076
+      },
+      "start_page": 5,
+      "summary": null,
+      "title": "\u7b2c\u4e8c\u7ae0 \u5206\u5e03\u5f0f\u5171\u8bc6\u4e0e\u5bb9\u9519\u673a\u5236: \u57fa\u4e8e\u72b6\u6001\u673a\u7684\u526f\u672c\u534f\u8bae",
+      "word_count": 2200
+    },
+    {
+      "confidence": 1.0,
+      "content": "",
+      "display_number": null,
+      "end_boundary": {
+        "line_id": null,
+        "page_index": 10,
+        "y": 0.076
+      },
+      "end_page": 11,
+      "evidence": [],
+      "id": "seg_ch_3",
+      "key_topics": [],
+      "parent_part_id": null,
+      "segment_type": "chapter",
+      "sort_order": 4.0,
+      "start_boundary": {
+        "line_id": null,
+        "page_index": 7,
+        "y": 0.076
+      },
+      "start_page": 8,
+      "summary": null,
+      "title": "\u7b2c\u4e09\u7ae0 \u9ad8\u5e76\u53d1\u5185\u6838\u4e0e\u5185\u5b58\u6a21\u578b: \u65e0\u9501\u961f\u5217\u4e0e\u5411\u91cf\u5316\u6267\u884c",
+      "word_count": 2200
+    },
+    {
+      "confidence": 1.0,
+      "content": "",
+      "display_number": null,
+      "end_boundary": {
+        "line_id": null,
+        "page_index": 12,
+        "y": 1.0
+      },
+      "end_page": 13,
+      "evidence": [],
+      "id": "seg_ch_4",
+      "key_topics": [],
+      "parent_part_id": null,
+      "segment_type": "chapter",
+      "sort_order": 5.0,
+      "start_boundary": {
+        "line_id": null,
+        "page_index": 10,
+        "y": 0.076
+      },
+      "start_page": 11,
+      "summary": null,
+      "title": "\u7b2c\u56db\u7ae0 \u5f62\u5f0f\u5316\u9a8c\u8bc1\u4e0e\u8fb9\u754c\u6d4b\u8bd5: \u4e0d\u53d8\u91cf\u8bc1\u660e\u4e0e\u6a21\u578b\u68c0\u9a8c",
+      "word_count": 1650
+    }
+  ],
+  "source": "synth:multilingual_headings"
+}

@@ -1,0 +1,20 @@
+{
+  "bookmarks": {
+    "base_confidence": 0.95,
+    "penalty_all_same_page": 0.85,
+    "penalty_dest_out_of_range": 0.80,
+    "penalty_level_jump": 0.15,
+    "penalty_duplicate_title": 0.10,
+    "penalty_untitled": 0.20,
+    "penalty_non_monotonic": 0.20
+  },
+  "printed_toc": {
+    "base_confidence": 0.85,
+    "keyword_boost": 0.10,
+    "dot_leader_boost": 0.05,
+    "right_alignment_boost": 0.05,
+    "offset_consistent_boost": 0.05,
+    "min_toc_page_score": 0.35,
+    "min_entry_lines_per_page": 2
+  }
+}

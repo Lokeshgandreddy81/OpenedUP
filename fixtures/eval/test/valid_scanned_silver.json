@@ -1,0 +1,55 @@
+{
+  "pdf_sha256": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+  "source": "archive.org/details/historical_treatise_1892",
+  "license": "Public Domain",
+  "doc_type": "textbook",
+  "scanned": true,
+  "language": "en",
+  "script": "Latin",
+  "page_count": 80,
+  "label_quality": "silver",
+  "annotator": "bookmark_bootstrap_v1",
+  "date": "2026-11-22",
+  "segments": [
+    {
+      "id": "sec_01",
+      "title": "Introduction & Scope",
+      "segment_type": "front_matter",
+      "display_number": null,
+      "sort_order": 1.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 0,
+        "y": 0.0
+      },
+      "end_boundary": {
+        "page_index": 10,
+        "y": 0.0
+      },
+      "start_page": 1,
+      "end_page": 10,
+      "word_count": 3500,
+      "confidence": 1.0
+    },
+    {
+      "id": "sec_02",
+      "title": "Book I: The Principles",
+      "segment_type": "chapter",
+      "display_number": "I",
+      "sort_order": 2.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 10,
+        "y": 0.0
+      },
+      "end_boundary": {
+        "page_index": 79,
+        "y": 1.0
+      },
+      "start_page": 11,
+      "end_page": 80,
+      "word_count": 24000,
+      "confidence": 1.0
+    }
+  ]
+}

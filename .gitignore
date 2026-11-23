@@ -88,3 +88,10 @@ marketing/
 .vercel
 .env*
 /audit-screenshots/
+
+# Chapters evaluation corpus (PDFs must never enter git)
+*.pdf
+/corpus/
+.corpus/
+CHAPTER_CORPUS_DIR
+

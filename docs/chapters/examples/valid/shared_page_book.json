@@ -1,0 +1,127 @@
+{
+  "schema_version": "1.0.0",
+  "pipeline_version": "2.0.0-phase1",
+  "document_title": "Modern Information Retrieval: Mid-Page Chapter Transitions",
+  "total_pages": 60,
+  "total_words": 34000,
+  "status": "auto_accepted",
+  "confidence": 0.94,
+  "thresholds": {
+    "auto_accept": 0.85,
+    "review": 0.5
+  },
+  "flags": [],
+  "signals_used": [
+    "outline_bookmark",
+    "typography_heading"
+  ],
+  "timings": {
+    "total_ms": 950.0,
+    "stages": {
+      "pdf_parse": 250.0,
+      "boundary_reconcile": 300.0,
+      "text_slice": 400.0
+    }
+  },
+  "llm_usage": null,
+  "error": null,
+  "uncertain_boundaries": [],
+  "segments": [
+    {
+      "id": "seg_001",
+      "title": "Front Matter",
+      "segment_type": "front_matter",
+      "display_number": null,
+      "sort_order": 1.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 0,
+        "y": 0.0
+      },
+      "end_boundary": {
+        "page_index": 5,
+        "y": 0.35
+      },
+      "start_page": 1,
+      "end_page": 6,
+      "word_count": 2200,
+      "content": "Foreword and table of contents...",
+      "summary": "Front matter for information retrieval textbook.",
+      "key_topics": ["Foreword", "Overview"],
+      "evidence": [
+        {
+          "signal": "typography_heading",
+          "raw_text": "Foreword",
+          "page_index": 0,
+          "y": 0.0,
+          "confidence": 0.95
+        }
+      ],
+      "confidence": 0.95
+    },
+    {
+      "id": "seg_002",
+      "title": "Chapter 38: Vector Space Models",
+      "segment_type": "chapter",
+      "display_number": "38",
+      "sort_order": 2.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 5,
+        "y": 0.35
+      },
+      "end_boundary": {
+        "page_index": 41,
+        "y": 0.42
+      },
+      "start_page": 6,
+      "end_page": 42,
+      "word_count": 18500,
+      "content": "Vector space models project documents into geometric space...",
+      "summary": "Comprehensive analysis of TF-IDF and vector representations.",
+      "key_topics": ["TF-IDF", "Cosine Similarity", "Vector Space"],
+      "evidence": [
+        {
+          "signal": "outline_bookmark",
+          "raw_text": "Chapter 38: Vector Space Models",
+          "page_index": 5,
+          "y": 0.35,
+          "confidence": 0.96
+        }
+      ],
+      "confidence": 0.94
+    },
+    {
+      "id": "seg_003",
+      "title": "Chapter 39: Probabilistic Relevance Frameworks",
+      "segment_type": "chapter",
+      "display_number": "39",
+      "sort_order": 3.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 41,
+        "y": 0.42
+      },
+      "end_boundary": {
+        "page_index": 59,
+        "y": 1.0
+      },
+      "start_page": 42,
+      "end_page": 60,
+      "word_count": 13300,
+      "content": "Chapter 39 begins directly below Chapter 38 on physical page 42 (page_index 41) at y=0.42...",
+      "summary": "Probabilistic ranking principle, BM25, and language models for IR.",
+      "key_topics": ["BM25", "Probabilistic Ranking", "Language Models"],
+      "evidence": [
+        {
+          "signal": "typography_heading",
+          "raw_text": "Chapter 39: Probabilistic Relevance Frameworks",
+          "page_index": 41,
+          "y": 0.42,
+          "confidence": 0.93
+        }
+      ],
+      "confidence": 0.94
+    }
+  ]
+}

@@ -4,8 +4,10 @@ import {
   getUnsupportedInputMessage,
   modelSupportsInput,
   type ParsePdfChaptersRequest,
+  type SaveChapterCorrectionRequest,
 } from "@charan-interiors/contracts";
 import { parsePdfChapters } from "../application/pdf.service.js";
+import { saveChapterCorrection } from "../application/chapterCorrections.service.js";
 import { extractHumanErrorMessage } from "../../../platform/errors/errors.js";
 import { logEvent } from "../../../platform/observability/logger.js";
 import { classifyProviderFailure } from "../../chat/providers/providerErrors.js";
@@ -82,5 +84,27 @@ export async function handleParsePdfChapters(req: Request, res: Response): Promi
         : 500;
 
     res.status(statusCode).json({ error: message, requestId: req.id });
+  }
+}
+
+export async function handleSaveChapterCorrection(req: Request, res: Response): Promise<void> {
+  const userId = req.principal?.uid;
+  if (!userId) {
+    res.status(401).json({ error: "Authentication required to submit chapter corrections.", requestId: req.id });
+    return;
+  }
+
+  try {
+    const payload = req.body as SaveChapterCorrectionRequest;
+    const result = await saveChapterCorrection({ userId, request: payload });
+    res.status(200).json(result);
+  } catch (error: unknown) {
+    const message = extractHumanErrorMessage(error, "Failed to save chapter correction.");
+    logEvent("ERROR /api/chapter-corrections", {
+      requestId: req.id,
+      userId,
+      errorType: error instanceof Error ? error.name : "UnknownError",
+    });
+    res.status(500).json({ error: message, requestId: req.id });
   }
 }

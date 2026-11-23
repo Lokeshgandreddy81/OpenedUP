@@ -1,0 +1,41 @@
+{
+  "expected_rule": "non_empty_title",
+  "schema_version": "1.0.0",
+  "pipeline_version": "2.0.0-phase1",
+  "document_title": "Empty Title Example",
+  "total_pages": 50,
+  "total_words": 12000,
+  "status": "auto_accepted",
+  "confidence": 0.95,
+  "signals_used": [
+    "outline_bookmark"
+  ],
+  "timings": {
+    "total_ms": 150.0
+  },
+  "segments": [
+    {
+      "id": "seg_001",
+      "title": "   ",
+      "segment_type": "chapter",
+      "display_number": "1",
+      "sort_order": 1.0,
+      "start_boundary": {
+        "page_index": 0,
+        "y": 0.0
+      },
+      "end_boundary": {
+        "page_index": 49,
+        "y": 1.0
+      },
+      "start_page": 1,
+      "end_page": 50,
+      "word_count": 2500,
+      "confidence": 0.95
+    }
+  ],
+  "thresholds": {
+    "auto_accept": 0.85,
+    "review": 0.5
+  }
+}

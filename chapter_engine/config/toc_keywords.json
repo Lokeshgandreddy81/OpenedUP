@@ -1,0 +1,43 @@
+{
+  "toc_headings": {
+    "en": ["contents", "table of contents", "toc"],
+    "fr": ["table des matières", "table des matieres", "sommaire"],
+    "de": ["inhalt", "inhaltsverzeichnis"],
+    "es": ["índice", "indice", "tabla de contenido", "sumario"],
+    "it": ["sommario", "indice"],
+    "pt": ["sumário", "sumario", "índice", "indice"],
+    "ru": ["содержание", "оглавление"],
+    "zh": ["目录", "目錄", "目次"],
+    "ja": ["目次", "もくじ"],
+    "ko": ["목차", "차례"],
+    "ar": ["المحتويات", "فهرس"],
+    "nl": ["inhoud", "inhoudsopgave"],
+    "pl": ["spis treści", "spis tresci"]
+  },
+  "list_of_figures_headings": {
+    "en": ["list of figures", "figures", "illustrations", "list of illustrations"],
+    "fr": ["table des figures", "table des illustrations", "liste des figures"],
+    "de": ["abbildungsverzeichnis", "abbildungen"],
+    "es": ["lista de figuras", "índice de figuras", "figuras", "ilustraciones"],
+    "it": ["elenco delle figure", "tavole"],
+    "ru": ["список иллюстраций", "список рисунков", "иллюстрации"],
+    "zh": ["图目次", "插图目录", "图表目录"],
+    "ja": ["図目次", "挿絵目次"]
+  },
+  "list_of_tables_headings": {
+    "en": ["list of tables", "tables"],
+    "fr": ["table des tableaux", "liste des tableaux"],
+    "de": ["tabellenverzeichnis", "tabellen"],
+    "es": ["lista de tablas", "índice de tablas", "tablas"],
+    "it": ["elenco delle tabelle"],
+    "ru": ["список таблиц", "таблицы"],
+    "zh": ["表目次", "表格目录"],
+    "ja": ["表目次"]
+  },
+  "figure_entry_prefixes": [
+    "figure", "fig.", "fig", "abbildung", "abb.", "abb", "illustration", "ill.", "tavola", "рисунок", "рис.", "рис", "图", "図"
+  ],
+  "table_entry_prefixes": [
+    "table", "tab.", "tab", "tabelle", "tabella", "таблица", "табл.", "табл", "表"
+  ]
+}

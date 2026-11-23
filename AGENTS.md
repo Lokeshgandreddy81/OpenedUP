@@ -58,3 +58,9 @@ These are mandatory operating guidelines and architectural moats for all agents,
 - [Repository Overview & Architecture (README.md)](README.md)
 - [Autonomous Concurrency & Sync Engine (scripts/autonomous-sync.mjs)](scripts/autonomous-sync.mjs)
 
+---
+
+## Rule 11 (added Phase 1, 2026-11-22)
+
+11. **Rework:** after a Verifier FAIL, fix only BLOCKING defects, in at most 2 rounds. Do not add new rules or invariants during rework. Log everything else under Known Issues.
+

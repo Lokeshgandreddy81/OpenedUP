@@ -1,0 +1,35 @@
+{
+  "pdf_sha256": "e2719b89232494ce8ca733d74e84dc67718e51c2e6a361e2acadb1c58d34f121",
+  "source": "loki/PDF Library/00_Individual_References/Lokesh_resume/Lokesh_resume.pdf",
+  "license": "unknown",
+  "doc_type": "other",
+  "scanned": false,
+  "language": "en",
+  "script": "Latin",
+  "page_count": 1,
+  "label_quality": "agent_draft_unreviewed",
+  "annotator": "human_phase2a",
+  "date": "2026-11-22",
+  "segments": [
+    {
+      "id": "seg_01",
+      "title": "Lokesh Gandreddy Resume",
+      "segment_type": "other",
+      "display_number": null,
+      "sort_order": 1.0,
+      "parent_part_id": null,
+      "start_boundary": {
+        "page_index": 0,
+        "y": 0.0
+      },
+      "end_boundary": {
+        "page_index": 0,
+        "y": 1.0
+      },
+      "start_page": 1,
+      "end_page": 1,
+      "word_count": 588,
+      "confidence": 1.0
+    }
+  ]
+}

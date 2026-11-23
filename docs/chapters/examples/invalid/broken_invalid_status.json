@@ -1,0 +1,21 @@
+{
+  "expected_rule": "invalid_status",
+  "schema_version": "1.0.0",
+  "pipeline_version": "2.0.0-phase1",
+  "document_title": "Invalid Status Example",
+  "total_pages": 100,
+  "total_words": 25000,
+  "status": "pending",
+  "confidence": 0.9,
+  "signals_used": [
+    "outline_bookmark"
+  ],
+  "timings": {
+    "total_ms": 120.0
+  },
+  "segments": [],
+  "thresholds": {
+    "auto_accept": 0.85,
+    "review": 0.5
+  }
+}

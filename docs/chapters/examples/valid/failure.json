@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0.0",
+  "pipeline_version": "2.0.0-phase1",
+  "document_title": "Damaged_Corrupt_Document.pdf",
+  "total_pages": 1,
+  "total_words": 0,
+  "status": "failed",
+  "confidence": 0.0,
+  "signals_used": [],
+  "timings": {
+    "total_ms": 25.0,
+    "stages": {
+      "pdf_header_check": 25.0
+    }
+  },
+  "llm_usage": null,
+  "error": "PDF header corrupted or password-protected: unable to parse cross-reference table",
+  "uncertain_boundaries": [],
+  "segments": [],
+  "thresholds": {
+    "auto_accept": 0.85,
+    "review": 0.5
+  }
+}

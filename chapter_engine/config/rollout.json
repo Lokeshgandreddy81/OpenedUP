@@ -1,0 +1,16 @@
+{
+  "version": "1.0.0",
+  "stages": [0, 5, 25, 50, 100],
+  "bucketing_algorithm": "sha256_mod_100",
+  "alerting": {
+    "max_auto_accepted_correction_rate": 0.01,
+    "min_auto_accepted_samples": 50,
+    "p95_max_latency_seconds": 10.0,
+    "max_failure_rate_1h": 0.02
+  },
+  "rollback_criteria": {
+    "silent_wrong_rate_exceeded": "Rollback immediately if auto_accepted correction rate > 1.0% with n >= 50",
+    "latency_exceeded": "Rollback if p95 latency > 10s on born-digital PDFs",
+    "failure_rate_exceeded": "Rollback if failure rate > 2.0% over 1 hour"
+  }
+}

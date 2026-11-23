@@ -1,0 +1,42 @@
+{
+  "expected_rule": "thresholds_order",
+  "schema_version": "1.0.0",
+  "pipeline_version": "2.0.0-phase1",
+  "document_title": "Broken: Inverted Thresholds (Auto Accept Less Than or Equal to Review)",
+  "total_pages": 50,
+  "total_words": 15000,
+  "status": "auto_accepted",
+  "confidence": 0.85,
+  "thresholds": {
+    "auto_accept": 0.5,
+    "review": 0.7
+  },
+  "flags": [],
+  "signals_used": [
+    "outline_bookmark"
+  ],
+  "timings": {
+    "total_ms": 150.0
+  },
+  "segments": [
+    {
+      "id": "seg_001",
+      "title": "Chapter 1: Standard Chapter",
+      "segment_type": "chapter",
+      "display_number": "1",
+      "sort_order": 1.0,
+      "start_boundary": {
+        "page_index": 0,
+        "y": 0.0
+      },
+      "end_boundary": {
+        "page_index": 49,
+        "y": 1.0
+      },
+      "start_page": 1,
+      "end_page": 50,
+      "word_count": 15000,
+      "confidence": 0.85
+    }
+  ]
+}

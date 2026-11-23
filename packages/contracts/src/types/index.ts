@@ -1,3 +1,9 @@
+import type {
+  ExtractionResult,
+  ExtractionStatus,
+  UncertainBoundary,
+} from "../schemas/chapterExtraction.js";
+
 export type ReceiptCategory = "Meals" | "Travel" | "Lodging" | "Office" | "Other";
 
 export type IngestionSourceType =
@@ -88,6 +94,11 @@ export interface RawReceiptFromModel {
   word_count?: number;
   is_explicit_chapter?: boolean;
   is_scanned?: boolean;
+  extraction_status?: ExtractionStatus | string;
+  uncertain_boundaries?: UncertainBoundary[];
+  pipeline_version?: string;
+  document_hash?: string;
+  extraction_confidence?: number;
 }
 
 export interface ReceiptRow {
@@ -139,6 +150,11 @@ export interface ReceiptRow {
   word_count?: number;
   is_explicit_chapter?: boolean;
   is_scanned?: boolean;
+  extraction_status?: ExtractionStatus | string;
+  uncertain_boundaries?: UncertainBoundary[];
+  pipeline_version?: string;
+  document_hash?: string;
+  extraction_confidence?: number;
 }
 
 export interface ComputedRow extends ReceiptRow {
@@ -219,6 +235,12 @@ export interface UploadedPhoto {
   batchId?: number;
   errorText?: string;
   sourceMeta?: WorkspaceSourceMeta;
+  extractionResult?: ParsedPdfResult;
+  documentHash?: string;
+  pipelineVersion?: string;
+  extractionStatus?: ExtractionStatus | string;
+  extractionConfidence?: number;
+  uncertainBoundaries?: UncertainBoundary[];
 }
 
 export interface FailedBatchInfo {
@@ -293,6 +315,20 @@ export interface ParsedPdfResult {
   total_words?: number | undefined;
   /** Ordered list of chapters/sections. */
   chapters: PdfChapter[];
+  /** SHA-256 hash of the processed PDF bytes. */
+  document_hash?: string | undefined;
+  /** Chapter engine pipeline version. */
+  pipeline_version?: string | undefined;
+  /** Extraction outcome status (e.g. auto_accepted, needs_review, no_structure, failed). */
+  status?: ExtractionStatus | undefined;
+  /** Overall document extraction confidence [0.0, 1.0]. */
+  confidence?: number | undefined;
+  /** Uncertain boundary regions requiring human inspection. */
+  uncertain_boundaries?: UncertainBoundary[] | undefined;
+  /** Diagnostic flags raised by extraction cascade. */
+  flags?: string[] | undefined;
+  /** Full SPEC v1.0.0 ExtractionResult object. */
+  extraction_result?: ExtractionResult | undefined;
 }
 
 export type FeedbackCategory = "idea" | "bug" | "speed" | "general";
