@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import type { SegmentCorrectionMetadata } from "@charan-interiors/contracts";
 import {
   changeSegmentType,
+  getSavedChapterCorrection,
   mergeAdjacentSegments,
   renameSegment,
   setSegmentPageRange,
@@ -170,5 +171,49 @@ test("submitChapterCorrection: rejects before sending when no signed-in session 
     /Sign in to save chapter corrections\./
   );
 
+  assert.equal(requestSent, false);
+});
+
+test("getSavedChapterCorrection: loads the latest user segments with the signed-in token", async () => {
+  let requestUrl = "";
+  let requestHeaders: Headers | undefined;
+  const saved = await getSavedChapterCorrection(
+    "a".repeat(64),
+    "5a.3.0",
+    async () => "fresh-access-token",
+    async (input, init) => {
+      requestUrl = String(input);
+      requestHeaders = new Headers(init?.headers);
+      return new Response(
+        JSON.stringify({
+          correction: { version: 2, user_segments: sampleSegments },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+  );
+
+  assert.equal(
+    requestUrl,
+    `/api/chapter-corrections?document_hash=${"a".repeat(64)}&pipeline_version=5a.3.0`
+  );
+  assert.equal(requestHeaders?.get("Authorization"), "Bearer fresh-access-token");
+  assert.equal(saved?.version, 2);
+  assert.equal(saved?.userSegments[0]?.title, "Introduction");
+});
+
+test("getSavedChapterCorrection: returns null without making a request when signed out", async () => {
+  let requestSent = false;
+  const saved = await getSavedChapterCorrection(
+    "a".repeat(64),
+    "5a.3.0",
+    async () => null,
+    async () => {
+      requestSent = true;
+      return new Response(null, { status: 200 });
+    }
+  );
+
+  assert.equal(saved, null);
   assert.equal(requestSent, false);
 });

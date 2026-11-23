@@ -3,7 +3,11 @@ import {
   ParsePdfChaptersRequestSchema,
   SaveChapterCorrectionRequestSchema,
 } from "@charan-interiors/contracts";
-import { handleParsePdfChapters, handleSaveChapterCorrection } from "./pdf.controller.js";
+import {
+  handleGetChapterCorrection,
+  handleParsePdfChapters,
+  handleSaveChapterCorrection,
+} from "./pdf.controller.js";
 import { validateBody } from "../../../platform/http/middleware/validate.js";
 import { asyncHandler } from "../../../platform/http/middleware/asyncHandler.js";
 
@@ -20,3 +24,5 @@ pdfRouter.post(
   validateBody(SaveChapterCorrectionRequestSchema),
   asyncHandler(handleSaveChapterCorrection)
 );
+
+pdfRouter.get("/chapter-corrections", asyncHandler(handleGetChapterCorrection));

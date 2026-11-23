@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import type {
+  GetChapterCorrectionQuery,
   SaveChapterCorrectionRequest,
   SaveChapterCorrectionResponse,
 } from "@charan-interiors/contracts";
+import { sanitizeCorrectionSegments } from "@charan-interiors/contracts";
 import { getDatabaseClient } from "../../../platform/database/databaseClient.js";
 import { logEvent } from "../../../platform/observability/logger.js";
 
@@ -17,6 +19,11 @@ export interface StoredChapterCorrectionRecord {
   machine_output: Record<string, unknown>;
   user_output: Record<string, unknown>;
   created_at: number;
+}
+
+export interface LatestChapterCorrection {
+  version: number;
+  user_segments: ReturnType<typeof sanitizeCorrectionSegments>;
 }
 
 // Deterministic in-memory store fallback for unit tests and environments without active DB
@@ -149,10 +156,10 @@ export async function saveChapterCorrection(params: {
         record.created_at
       );
   } catch (dbErr) {
-    // Non-fatal fallback for tests/environments without DB
     logEvent("WARN chapter_correction database write bypassed", {
       reason: dbErr instanceof Error ? dbErr.message : "Database unavailable",
     });
+    if (process.env["NODE_ENV"] === "production") throw dbErr;
   }
 
   // 5. Save to memory store
@@ -164,6 +171,85 @@ export async function saveChapterCorrection(params: {
     version: record.version,
     created_at: record.created_at,
   };
+}
+
+function decodeStoredJson(value: unknown): Record<string, unknown> {
+  if (typeof value === "string") {
+    try {
+      const parsed: unknown = JSON.parse(value);
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+        ? (parsed as Record<string, unknown>)
+        : {};
+    } catch {
+      return {};
+    }
+  }
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function toLatestChapterCorrection(record: {
+  version: number;
+  user_output: unknown;
+}): LatestChapterCorrection | null {
+  const userOutput = decodeStoredJson(record.user_output);
+  const userSegments = sanitizeCorrectionSegments(userOutput["segments"]);
+  if (!Number.isInteger(record.version) || record.version < 1 || userSegments.length === 0) {
+    return null;
+  }
+  return { version: record.version, user_segments: userSegments };
+}
+
+export async function getLatestChapterCorrection(
+  params: { userId: string } & GetChapterCorrectionQuery
+): Promise<LatestChapterCorrection | null> {
+  const candidates: Array<{ correction: LatestChapterCorrection; createdAt: number }> = [];
+  const memoryRecords = [...inMemoryCorrectionsStore.values()].filter(
+    (record) =>
+      record.user_id === params.userId &&
+      record.document_hash === params.document_hash &&
+      record.pipeline_version === params.pipeline_version
+  );
+  for (const record of memoryRecords) {
+    const correction = toLatestChapterCorrection(record);
+    if (correction) candidates.push({ correction, createdAt: record.created_at });
+  }
+
+  try {
+    const db = getDatabaseClient();
+    const record = await db
+      .prepare(
+        `SELECT version, user_output, created_at
+         FROM chapter_corrections
+         WHERE user_id = ? AND document_hash = ? AND pipeline_version = ?
+         ORDER BY version DESC, created_at DESC
+         LIMIT 1`
+      )
+      .get<{ version: number | string; user_output: unknown; created_at: number | string }>(
+        params.userId,
+        params.document_hash,
+        params.pipeline_version
+      );
+    if (record) {
+      const correction = toLatestChapterCorrection({
+        version: Number(record.version),
+        user_output: record.user_output,
+      });
+      if (correction) {
+        candidates.push({ correction, createdAt: Number(record.created_at) || 0 });
+      }
+    }
+  } catch (dbErr) {
+    if (process.env["NODE_ENV"] === "production") throw dbErr;
+    // In-memory records remain available in tests and DB-less environments.
+  }
+
+  candidates.sort(
+    (left, right) =>
+      right.correction.version - left.correction.version || right.createdAt - left.createdAt
+  );
+  return candidates[0]?.correction ?? null;
 }
 
 export function getInMemoryCorrectionsForTesting(): StoredChapterCorrectionRecord[] {

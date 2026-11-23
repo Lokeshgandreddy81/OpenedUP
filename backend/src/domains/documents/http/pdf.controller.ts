@@ -3,11 +3,16 @@ import {
   getChatModels,
   getUnsupportedInputMessage,
   modelSupportsInput,
+  GetChapterCorrectionQuerySchema,
+  GetChapterCorrectionResponseSchema,
   type ParsePdfChaptersRequest,
   type SaveChapterCorrectionRequest,
 } from "@charan-interiors/contracts";
 import { parsePdfChapters } from "../application/pdf.service.js";
-import { saveChapterCorrection } from "../application/chapterCorrections.service.js";
+import {
+  getLatestChapterCorrection,
+  saveChapterCorrection,
+} from "../application/chapterCorrections.service.js";
 import { extractHumanErrorMessage } from "../../../platform/errors/errors.js";
 import { logEvent } from "../../../platform/observability/logger.js";
 import { classifyProviderFailure } from "../../chat/providers/providerErrors.js";
@@ -90,7 +95,9 @@ export async function handleParsePdfChapters(req: Request, res: Response): Promi
 export async function handleSaveChapterCorrection(req: Request, res: Response): Promise<void> {
   const userId = req.principal?.uid;
   if (!userId) {
-    res.status(401).json({ error: "Authentication required to submit chapter corrections.", requestId: req.id });
+    res
+      .status(401)
+      .json({ error: "Authentication required to submit chapter corrections.", requestId: req.id });
     return;
   }
 
@@ -106,5 +113,39 @@ export async function handleSaveChapterCorrection(req: Request, res: Response): 
       errorType: error instanceof Error ? error.name : "UnknownError",
     });
     res.status(500).json({ error: message, requestId: req.id });
+  }
+}
+
+export async function handleGetChapterCorrection(req: Request, res: Response): Promise<void> {
+  const userId = req.principal?.uid;
+  if (!userId) {
+    res.status(401).json({
+      error: "Authentication required to retrieve chapter corrections.",
+      requestId: req.id,
+    });
+    return;
+  }
+
+  const query = GetChapterCorrectionQuerySchema.safeParse(req.query);
+  if (!query.success) {
+    res.status(400).json({
+      error: "A valid document hash and pipeline version are required.",
+      requestId: req.id,
+    });
+    return;
+  }
+
+  try {
+    const correction = await getLatestChapterCorrection({ userId, ...query.data });
+    res.json(GetChapterCorrectionResponseSchema.parse({ correction }));
+  } catch (error: unknown) {
+    logEvent("ERROR GET /api/chapter-corrections", {
+      requestId: req.id,
+      userId,
+      errorType: error instanceof Error ? error.name : "UnknownError",
+    });
+    res
+      .status(500)
+      .json({ error: "Failed to retrieve saved chapter corrections.", requestId: req.id });
   }
 }

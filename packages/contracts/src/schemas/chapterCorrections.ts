@@ -59,21 +59,42 @@ export function sanitizeCorrectionSegments(raw: unknown): SegmentCorrectionMetad
       start_boundary:
         obj["start_boundary"] && typeof obj["start_boundary"] === "object"
           ? {
-              page_index: Math.max(0, Math.floor(Number((obj["start_boundary"] as Record<string, unknown>)["page_index"]) || 0)),
-              y: Math.min(1.0, Math.max(0.0, Number((obj["start_boundary"] as Record<string, unknown>)["y"]) || 0.0)),
-              line_id: typeof (obj["start_boundary"] as Record<string, unknown>)["line_id"] === "string"
-                ? String((obj["start_boundary"] as Record<string, unknown>)["line_id"])
-                : undefined,
+              page_index: Math.max(
+                0,
+                Math.floor(
+                  Number((obj["start_boundary"] as Record<string, unknown>)["page_index"]) || 0
+                )
+              ),
+              y: Math.min(
+                1.0,
+                Math.max(
+                  0.0,
+                  Number((obj["start_boundary"] as Record<string, unknown>)["y"]) || 0.0
+                )
+              ),
+              line_id:
+                typeof (obj["start_boundary"] as Record<string, unknown>)["line_id"] === "string"
+                  ? String((obj["start_boundary"] as Record<string, unknown>)["line_id"])
+                  : undefined,
             }
           : undefined,
       end_boundary:
         obj["end_boundary"] && typeof obj["end_boundary"] === "object"
           ? {
-              page_index: Math.max(0, Math.floor(Number((obj["end_boundary"] as Record<string, unknown>)["page_index"]) || 0)),
-              y: Math.min(1.0, Math.max(0.0, Number((obj["end_boundary"] as Record<string, unknown>)["y"]) || 1.0)),
-              line_id: typeof (obj["end_boundary"] as Record<string, unknown>)["line_id"] === "string"
-                ? String((obj["end_boundary"] as Record<string, unknown>)["line_id"])
-                : undefined,
+              page_index: Math.max(
+                0,
+                Math.floor(
+                  Number((obj["end_boundary"] as Record<string, unknown>)["page_index"]) || 0
+                )
+              ),
+              y: Math.min(
+                1.0,
+                Math.max(0.0, Number((obj["end_boundary"] as Record<string, unknown>)["y"]) || 1.0)
+              ),
+              line_id:
+                typeof (obj["end_boundary"] as Record<string, unknown>)["line_id"] === "string"
+                  ? String((obj["end_boundary"] as Record<string, unknown>)["line_id"])
+                  : undefined,
             }
           : undefined,
     };
@@ -88,7 +109,10 @@ export const SaveChapterCorrectionRequestSchema = z
     document_hash: z
       .string()
       .trim()
-      .regex(/^[a-f0-9]{64}$/i, "document_hash must be a 64-character lowercase hexadecimal SHA-256"),
+      .regex(
+        /^[a-f0-9]{64}$/i,
+        "document_hash must be a 64-character lowercase hexadecimal SHA-256"
+      ),
     pipeline_version: z.string().trim().min(1).max(50),
     version: z.number().int().positive("version must be an integer >= 1"),
     idempotency_key: z.string().trim().min(1, "idempotency_key cannot be empty").max(200),
@@ -99,7 +123,10 @@ export const SaveChapterCorrectionRequestSchema = z
   })
   .superRefine((data, ctx) => {
     // Privacy invariant: forbid long body content strings in machine_output or user_output
-    const inspectForBodyLeak = (target: Record<string, unknown>, path: "machine_output" | "user_output") => {
+    const inspectForBodyLeak = (
+      target: Record<string, unknown>,
+      path: "machine_output" | "user_output"
+    ) => {
       for (const [k, v] of Object.entries(target)) {
         if (k === "content" || k === "extracted_text" || k === "body_text") {
           if (typeof v === "string" && v.length > 500) {
@@ -126,3 +153,23 @@ export const SaveChapterCorrectionResponseSchema = z.object({
 });
 
 export type SaveChapterCorrectionResponse = z.infer<typeof SaveChapterCorrectionResponseSchema>;
+
+export const GetChapterCorrectionQuerySchema = z.object({
+  document_hash: z
+    .string()
+    .trim()
+    .regex(/^[a-f0-9]{64}$/i, "document_hash must be a 64-character lowercase hexadecimal SHA-256"),
+  pipeline_version: z.string().trim().min(1).max(50),
+});
+
+export const GetChapterCorrectionResponseSchema = z.object({
+  correction: z
+    .object({
+      version: z.number().int().positive(),
+      user_segments: z.array(SegmentCorrectionMetadataSchema).min(1),
+    })
+    .nullable(),
+});
+
+export type GetChapterCorrectionQuery = z.infer<typeof GetChapterCorrectionQuerySchema>;
+export type GetChapterCorrectionResponse = z.infer<typeof GetChapterCorrectionResponseSchema>;

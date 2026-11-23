@@ -3,6 +3,7 @@ import type {
   SaveChapterCorrectionResponse,
   SegmentCorrectionMetadata,
 } from "@charan-interiors/contracts";
+import { GetChapterCorrectionResponseSchema } from "@charan-interiors/contracts";
 import { getSupabaseAccessToken } from "../../../app/integrations/supabaseAuth";
 
 /**
@@ -196,6 +197,41 @@ export interface SubmitChapterCorrectionParams {
   userSegments: SegmentCorrectionMetadata[];
   wasAutoAccepted: boolean;
   approvedAsIs?: boolean;
+}
+
+export interface SavedChapterCorrection {
+  version: number;
+  userSegments: SegmentCorrectionMetadata[];
+}
+
+export async function getSavedChapterCorrection(
+  documentHash: string,
+  pipelineVersion: string,
+  getAccessToken: typeof getSupabaseAccessToken = getSupabaseAccessToken,
+  fetcher: typeof fetch = fetch
+): Promise<SavedChapterCorrection | null> {
+  const accessToken = await getAccessToken();
+  if (!accessToken) return null;
+
+  const query = new URLSearchParams({
+    document_hash: documentHash,
+    pipeline_version: pipelineVersion,
+  });
+  const response = await fetcher(`/api/chapter-corrections?${query.toString()}`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!response.ok) {
+    const errorBody = await response.json().catch(() => ({}));
+    throw new Error(
+      (errorBody as { error?: string })?.error ||
+        `Failed to load saved chapter corrections (HTTP ${response.status})`
+    );
+  }
+
+  const result = GetChapterCorrectionResponseSchema.parse(await response.json());
+  return result.correction
+    ? { version: result.correction.version, userSegments: result.correction.user_segments }
+    : null;
 }
 
 /**

@@ -2604,6 +2604,17 @@ select:focus-visible,
   color: transparent !important;
 }
 
+.chapter-review-page-input {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.chapter-review-page-input::-webkit-inner-spin-button,
+.chapter-review-page-input::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
 @media (max-width: 1023px) {
   input,
   select,

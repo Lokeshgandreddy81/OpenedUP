@@ -9,11 +9,12 @@ import {
   SaveChapterCorrectionRequestSchema,
 } from "@charan-interiors/contracts";
 import { parsePdfChapters, shouldUseChapterEngineV2 } from "./pdf.service.js";
-import { handleSaveChapterCorrection } from "../http/pdf.controller.js";
+import { handleGetChapterCorrection, handleSaveChapterCorrection } from "../http/pdf.controller.js";
 import { validateAndRepairChapters } from "../../receipts/application/chapterRepair.js";
 import {
   checkAndEmitSilentWrongAlert,
   clearInMemoryCorrectionsForTesting,
+  getLatestChapterCorrection,
   getInMemoryCorrectionsForTesting,
   recordAutoAcceptedRun,
   resetCorrectionStatsForTesting,
@@ -227,10 +228,31 @@ test("Phase 8 Gate: Corrections store is versioned, idempotent, strips body text
   assert.equal(seg0["content"], undefined, "segment content must be stripped");
   assert.equal(seg0["title"], "Chapter 1: Corrected");
 
+  const latest = await getLatestChapterCorrection({
+    userId,
+    document_hash: docHash,
+    pipeline_version: "5a.1.0",
+  });
+  assert.equal(latest?.version, 1);
+  assert.equal(latest?.user_segments[0]?.title, "Chapter 1: Corrected");
+  assert.equal(
+    await getLatestChapterCorrection({
+      userId: "different-user",
+      document_hash: docHash,
+      pipeline_version: "5a.1.0",
+    }),
+    null,
+    "Saved boundaries must remain scoped to the signed-in user"
+  );
+
   // 2. Repeat exact same idempotency_key -> returns identical correction_id without duplicating
   const res2 = await saveChapterCorrection({ userId, request: validatedReq });
   assert.equal(res2.success, true);
-  assert.equal(res2.correction_id, res1.correction_id, "Idempotent call must return same correction_id");
+  assert.equal(
+    res2.correction_id,
+    res1.correction_id,
+    "Idempotent call must return same correction_id"
+  );
   assert.equal(getInMemoryCorrectionsForTesting().length, 1, "Must not duplicate stored records");
 });
 
@@ -252,7 +274,9 @@ test("Phase 8 Gate: HTTP controller handleSaveChapterCorrection contract test (4
     },
     user_output: {
       content: "USER SECRET PROSE",
-      segments: [{ id: "s1", title: "C1: Edited", start_page: 1, end_page: 3, content: "MORE SECRET" }],
+      segments: [
+        { id: "s1", title: "C1: Edited", start_page: 1, end_page: 3, content: "MORE SECRET" },
+      ],
     },
     approved_as_is: false,
   };
@@ -265,8 +289,14 @@ test("Phase 8 Gate: HTTP controller handleSaveChapterCorrection contract test (4
     body: payload,
   } as any;
   const mockRes401 = {
-    status(code: number) { statusCode401 = code; return this; },
-    json(data: any) { body401 = data; return this; },
+    status(code: number) {
+      statusCode401 = code;
+      return this;
+    },
+    json(data: any) {
+      body401 = data;
+      return this;
+    },
   } as any;
 
   await handleSaveChapterCorrection(mockReqUnauth, mockRes401);
@@ -282,8 +312,14 @@ test("Phase 8 Gate: HTTP controller handleSaveChapterCorrection contract test (4
     body: payload,
   } as any;
   const mockRes200 = {
-    status(code: number) { statusCode200 = code; return this; },
-    json(data: any) { body200 = data; return this; },
+    status(code: number) {
+      statusCode200 = code;
+      return this;
+    },
+    json(data: any) {
+      body200 = data;
+      return this;
+    },
   } as any;
 
   await handleSaveChapterCorrection(mockReqAuth, mockRes200);
@@ -295,8 +331,14 @@ test("Phase 8 Gate: HTTP controller handleSaveChapterCorrection contract test (4
   let statusCodeDup = 0;
   let bodyDup: any = null;
   const mockResDup = {
-    status(code: number) { statusCodeDup = code; return this; },
-    json(data: any) { bodyDup = data; return this; },
+    status(code: number) {
+      statusCodeDup = code;
+      return this;
+    },
+    json(data: any) {
+      bodyDup = data;
+      return this;
+    },
   } as any;
 
   await handleSaveChapterCorrection(mockReqAuth, mockResDup);
@@ -312,6 +354,29 @@ test("Phase 8 Gate: HTTP controller handleSaveChapterCorrection contract test (4
   const seg0 = (stored.user_output["segments"] as any[])[0];
   assert.equal(seg0["content"], undefined);
   assert.equal(seg0["title"], "C1: Edited");
+
+  let statusCodeGet = 200;
+  let bodyGet: any = null;
+  await handleGetChapterCorrection(
+    {
+      id: "req-get-auth",
+      principal: { uid: userId },
+      query: { document_hash: docHash, pipeline_version: "5a.1.0" },
+    } as any,
+    {
+      status(code: number) {
+        statusCodeGet = code;
+        return this;
+      },
+      json(data: any) {
+        bodyGet = data;
+        return this;
+      },
+    } as any
+  );
+  assert.equal(statusCodeGet, 200);
+  assert.equal(bodyGet.correction.version, 1);
+  assert.equal(bodyGet.correction.user_segments[0].title, "C1: Edited");
 });
 
 test("Phase 9 Gate: Deterministic staged rollout bucketing (shouldUseChapterEngineV2)", () => {
@@ -327,8 +392,14 @@ test("Phase 9 Gate: Deterministic staged rollout bucketing (shouldUseChapterEngi
   assert.equal(dec1.enabled, false);
 
   // 2. 0% rollout never enables
-  assert.equal(shouldUseChapterEngineV2(hashA, { CHAPTER_ENGINE_V2_ROLLOUT_PCT: "0" }).enabled, false);
-  assert.equal(shouldUseChapterEngineV2(hashB, { CHAPTER_ENGINE_V2_ROLLOUT_PCT: "0" }).enabled, false);
+  assert.equal(
+    shouldUseChapterEngineV2(hashA, { CHAPTER_ENGINE_V2_ROLLOUT_PCT: "0" }).enabled,
+    false
+  );
+  assert.equal(
+    shouldUseChapterEngineV2(hashB, { CHAPTER_ENGINE_V2_ROLLOUT_PCT: "0" }).enabled,
+    false
+  );
 
   // 3. 25% rollout enables bucket 0 but not bucket 50 or 99
   const r25A = shouldUseChapterEngineV2(hashA, { CHAPTER_ENGINE_V2_ROLLOUT_PCT: "25" });
@@ -338,7 +409,10 @@ test("Phase 9 Gate: Deterministic staged rollout bucketing (shouldUseChapterEngi
   assert.equal(r25B.enabled, false);
 
   // 4. 100% rollout enables everything
-  assert.equal(shouldUseChapterEngineV2(hashC, { CHAPTER_ENGINE_V2_ROLLOUT_PCT: "100" }).enabled, true);
+  assert.equal(
+    shouldUseChapterEngineV2(hashC, { CHAPTER_ENGINE_V2_ROLLOUT_PCT: "100" }).enabled,
+    true
+  );
 
   // Malformed and out-of-range percentages must fail closed instead of being partially parsed or clamped.
   for (const invalidPct of ["50junk", "-1", "101", "1.5", " 50", ""]) {

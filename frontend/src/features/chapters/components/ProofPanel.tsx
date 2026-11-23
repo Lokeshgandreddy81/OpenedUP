@@ -70,9 +70,7 @@ async function createDocumentChatStorageId(photo: UploadedPhoto | undefined): Pr
     file.slice(0, sampleSize).arrayBuffer(),
     file.slice(Math.max(0, file.size - sampleSize)).arrayBuffer(),
   ]);
-  const metadata = new TextEncoder().encode(
-    `${file.name}\n${file.size}\n${file.lastModified}\n`
-  );
+  const metadata = new TextEncoder().encode(`${file.name}\n${file.size}\n${file.lastModified}\n`);
   const data = new Uint8Array(metadata.length + head.byteLength + tail.byteLength);
   data.set(metadata);
   data.set(new Uint8Array(head), metadata.length);
@@ -85,7 +83,9 @@ async function createDocumentChatStorageId(photo: UploadedPhoto | undefined): Pr
 
 function formatChapterLabel(chapter: ComputedRow, fallbackNumber: number): string {
   const rawTitle =
-    chapter.chapter_title ?? chapter.merchant ?? `Chapter ${chapter.chapter_number ?? fallbackNumber}`;
+    chapter.chapter_title ??
+    chapter.merchant ??
+    `Chapter ${chapter.chapter_number ?? fallbackNumber}`;
   const titleNumber = /^(?:chapter|chap\.?|ch\.?|section|sec\.?)\s/i.test(rawTitle)
     ? normalizeChapterNumber(rawTitle)
     : null;
@@ -182,6 +182,10 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
     Record<string, ChapterChatMessage[]>
   >({});
   const [documentChatStorageId, setDocumentChatStorageId] = useState("");
+  const [reviewPreviewRange, setReviewPreviewRange] = useState<{
+    startPage: number;
+    endPage: number;
+  } | null>(null);
   const [citationPage, setCitationPage] = useState<number | undefined>();
   const [citationRequestId, setCitationRequestId] = useState(0);
   const chapterChatKey = `${photo?.id ?? "document"}:${row.row}`;
@@ -189,11 +193,13 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
   useEffect(() => {
     let cancelled = false;
     setDocumentChatStorageId("");
-    void createDocumentChatStorageId(photo).then((id) => {
-      if (!cancelled) setDocumentChatStorageId(id);
-    }).catch(() => {
-      if (!cancelled) setDocumentChatStorageId(photo?.id ?? "document");
-    });
+    void createDocumentChatStorageId(photo)
+      .then((id) => {
+        if (!cancelled) setDocumentChatStorageId(id);
+      })
+      .catch(() => {
+        if (!cancelled) setDocumentChatStorageId(photo?.id ?? "document");
+      });
     return () => {
       cancelled = true;
     };
@@ -220,14 +226,40 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
               : photo.base64Data.trim()
           }#page=${row.start_page ?? 1}`
         : null);
+  const fullDocumentPdfUrl =
+    photo?.objectUrl ||
+    (photo?.base64Data
+      ? `data:application/pdf;base64,${
+          photo.base64Data.includes(",")
+            ? photo.base64Data.slice(photo.base64Data.indexOf(",") + 1).trim()
+            : photo.base64Data.trim()
+        }`
+      : null);
   const isBoundedChapterPdf = Boolean(chapterPdfUrl);
+  // A sliced chapter blob uses local page numbers; the fallback document uses
+  // absolute PDF page numbers.
+  const chapterViewFromPage = isBoundedChapterPdf ? 1 : Math.max(1, row.start_page ?? 1);
+  const chapterViewToPage = isBoundedChapterPdf
+    ? undefined
+    : Math.max(chapterViewFromPage, row.end_page ?? row.start_page ?? 1);
+  const isReviewPreviewActive = Boolean(showReview && reviewPreviewRange && fullDocumentPdfUrl);
+  const previewPdfUrl = isReviewPreviewActive ? fullDocumentPdfUrl : effectivePdfUrl;
+  const previewFromPage = isReviewPreviewActive
+    ? reviewPreviewRange!.startPage
+    : chapterViewFromPage;
+  const previewToPage = isReviewPreviewActive ? reviewPreviewRange!.endPage : chapterViewToPage;
 
   // Reset scroll position to top whenever navigating to a chapter or PDF content updates
   useEffect(() => {
     if (canvasAreaRef.current) {
       canvasAreaRef.current.scrollTop = 0;
     }
-  }, [row.row, effectivePdfUrl]);
+  }, [row.row, previewPdfUrl]);
+
+  useEffect(() => {
+    setReviewPreviewRange(null);
+    setCitationPage(undefined);
+  }, [reviewDocumentIdentity, row.row]);
 
   // Extract only the current chapter's pages (from start_page to end_page) with instant caching
   useEffect(() => {
@@ -336,14 +368,6 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
       active = false;
     };
   }, [isChapter, photo, row.start_page, row.end_page]);
-
-  // Page range fed to the canvas renderer: a sliced chapter blob contains only
-  // the chapter's pages (1..n), while the full-document fallback must be
-  // addressed with the chapter's absolute start/end pages.
-  const chapterViewFromPage = isBoundedChapterPdf ? 1 : Math.max(1, row.start_page ?? 1);
-  const chapterViewToPage = isBoundedChapterPdf
-    ? undefined
-    : Math.max(chapterViewFromPage, row.end_page ?? row.start_page ?? 1);
 
   const canSliceChapterPdf =
     isChapter && Boolean(photo && (photo.file || photo.objectUrl || photo.base64Data));
@@ -828,7 +852,7 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                       title={isReviewOpen ? "Hide chapter review" : "Open chapter review"}
                       aria-label={isReviewOpen ? "Hide chapter review" : "Open chapter review"}
                       aria-pressed={isReviewOpen}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border-0 bg-neutral-950 text-white transition-colors hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700 focus-visible:ring-offset-2 cursor-pointer"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border-0 bg-neutral-900 text-white transition-colors hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700 focus-visible:ring-offset-2 cursor-pointer"
                     >
                       <Search size={16} strokeWidth={1.8} aria-hidden="true" />
                     </button>
@@ -883,19 +907,21 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                 ref={canvasAreaRef}
                 className="study-stage relative min-h-0 min-w-0 flex-1 basis-full scroll-pt-0 overflow-y-auto overflow-x-hidden flex flex-col items-center pt-0 pb-12 px-0 bg-white"
               >
-                {effectivePdfUrl ? (
+                {previewPdfUrl ? (
                   <div
                     key={`page-${row.row}`}
                     className="study-page-enter w-full flex flex-col items-center mx-auto"
                   >
                     <div className="study-page w-full overflow-visible">
                       <PdfCanvasPages
-                        key={effectivePdfUrl}
-                        url={effectivePdfUrl}
-                        fromPage={chapterViewFromPage}
-                        toPage={chapterViewToPage}
+                        key={previewPdfUrl}
+                        url={previewPdfUrl}
+                        fromPage={previewFromPage}
+                        toPage={previewToPage}
                         pageNumberOffset={
-                          isBoundedChapterPdf ? Math.max(0, (row.start_page ?? 1) - 1) : 0
+                          !isReviewPreviewActive && isBoundedChapterPdf
+                            ? Math.max(0, (row.start_page ?? 1) - 1)
+                            : 0
                         }
                         scrollToPage={citationPage}
                         highlightPage={citationPage}
@@ -945,12 +971,23 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                   initialSegments={reviewInitialSegments}
                   totalPages={totalDocPages}
                   onPageSelect={(pageNumber) => {
+                    setReviewPreviewRange({ startPage: pageNumber, endPage: pageNumber });
                     setCitationPage(pageNumber);
                     setCitationRequestId((current) => current + 1);
                   }}
-                  onDismissReview={() =>
-                    setReviewVisibility({ documentIdentity: reviewDocumentIdentity, isOpen: false })
-                  }
+                  onPreviewRangeChange={(startPage, endPage) => {
+                    setReviewPreviewRange({ startPage, endPage });
+                    setCitationPage(startPage);
+                    setCitationRequestId((current) => current + 1);
+                  }}
+                  onDismissReview={() => {
+                    setReviewPreviewRange(null);
+                    setCitationPage(undefined);
+                    setReviewVisibility({
+                      documentIdentity: reviewDocumentIdentity,
+                      isOpen: false,
+                    });
+                  }}
                 />
               ) : (
                 <ChapterChatPanel
