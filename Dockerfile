@@ -1,6 +1,6 @@
 # Multi-stage Dockerfile for @charan-interiors/backend
 # Stage 1: Build
-FROM node:24-trixie-slim AS builder
+FROM node:24-bookworm-slim AS builder
 
 WORKDIR /app
 
@@ -30,7 +30,7 @@ WORKDIR /app/backend
 RUN npm run build
 
 # Stage 2: Production Runtime
-FROM node:24-trixie-slim AS runner
+FROM node:24-bookworm-slim AS runner
 
 WORKDIR /app/backend
 
@@ -53,7 +53,7 @@ ENV CHAPTER_ENGINE_OCR_ENABLED=false
 # Keep Python packages isolated from Debian's system Python environment.
 COPY python/requirements.txt /tmp/requirements.txt
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends ca-certificates curl docker-cli libstdc++6 libgomp1 libglib2.0-0 python3 python3-venv \
+  && apt-get install -y --no-install-recommends ca-certificates curl docker.io libgl1 libglib2.0-0 libgomp1 libstdc++6 python3 python3-venv \
   && python3 -m venv /opt/pdf-venv \
   && /opt/pdf-venv/bin/python -m pip install --no-cache-dir -r /tmp/requirements.txt \
   && rm -rf /var/lib/apt/lists/* /tmp/requirements.txt \
