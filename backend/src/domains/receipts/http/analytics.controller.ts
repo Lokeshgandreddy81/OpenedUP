@@ -22,6 +22,7 @@ import {
   providerForModelRequest,
   resolveRequestProviderCredential,
 } from "../../credentials/application/requestCredential.js";
+import { CredentialDecryptionError } from "../../credentials/application/credentialVault.js";
 import { deleteUserUploads, downloadUserImage } from "../../../platform/storage/supabaseStorage.js";
 import { checkAdminAccess } from "../../../platform/auth/adminAuth.js";
 
@@ -100,6 +101,14 @@ export async function handleReadReceipts(req: Request, res: Response): Promise<v
       errorType: err instanceof Error ? err.name : "UnknownError",
       failureCategory,
     });
+    if (err instanceof CredentialDecryptionError) {
+      res.status(500).json({
+        error: "The saved provider key could not be opened. Re-enter it in Customize → Providers.",
+        code: "PROVIDER_CREDENTIAL_UNAVAILABLE",
+        requestId: req.id,
+      });
+      return;
+    }
     const safeMessage =
       failureCategory === "timeout"
         ? "This model took too long to respond. Try again or choose another model."
@@ -162,6 +171,14 @@ export async function handleCheckDuplicates(req: Request, res: Response): Promis
       errorType: err instanceof Error ? err.name : "UnknownError",
       failureCategory,
     });
+    if (err instanceof CredentialDecryptionError) {
+      res.status(500).json({
+        error: "The saved provider key could not be opened. Re-enter it in Customize → Providers.",
+        code: "PROVIDER_CREDENTIAL_UNAVAILABLE",
+        requestId: req.id,
+      });
+      return;
+    }
     const safeMessage = isMalformedModelReview
       ? redactSecretsString(message)
       : failureCategory === "timeout"

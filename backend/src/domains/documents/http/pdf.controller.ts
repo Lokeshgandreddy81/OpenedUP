@@ -21,6 +21,7 @@ import {
   providerForModelRequest,
   resolveRequestProviderCredential,
 } from "../../credentials/application/requestCredential.js";
+import { CredentialDecryptionError } from "../../credentials/application/credentialVault.js";
 import {
   deleteUserUploads,
   downloadUserUpload,
@@ -88,7 +89,14 @@ export async function handleParsePdfChapters(req: Request, res: Response): Promi
         ? (error as { statusCode: number }).statusCode
         : 500;
 
-    res.status(statusCode).json({ error: message, requestId: req.id });
+    const credentialUnavailable = error instanceof CredentialDecryptionError;
+    res.status(statusCode).json({
+      error: credentialUnavailable
+        ? "The saved provider key could not be opened. Re-enter it in Customize → Providers."
+        : message,
+      ...(credentialUnavailable ? { code: "PROVIDER_CREDENTIAL_UNAVAILABLE" } : {}),
+      requestId: req.id,
+    });
   }
 }
 
