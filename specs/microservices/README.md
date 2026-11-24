@@ -12,6 +12,7 @@ You are continuing the active microservices goal. **Current status:** architectu
 
 - [ ] Verify actual production worker/scheduler and storage ownership — [Slice 00](slices/00-production-baseline.md)
 - [x] Define and exercise the Feedback API request/response contract in shared Zod schemas, OpenAPI, and the backend HTTP lifecycle test — [Slice 01](slices/01-feedback-api-pilot.md)
+- [x] Add a Feedback-only app, server entrypoint, and isolated production PostgreSQL gate — [Slice 01](slices/01-feedback-api-pilot.md)
 - [ ] Deploy Feedback independently and route only its existing paths through the frontend gateway — [Slice 01](slices/01-feedback-api-pilot.md)
 - [ ] Move document parsing behind a separate compute and deployment boundary — [Slice 02](slices/02-document-processing.md)
 - [ ] Establish the single scheduler owner and isolate scheduled/cleanup workers — [Slice 03](slices/03-background-workers.md)
@@ -47,6 +48,7 @@ User constraints carried into this goal:
 - The repository has separate scheduled-worker and upload-cleanup-worker entrypoints. `README.md` describes Northflank scheduled jobs, while `DEPLOY.md` and `vercel.json` describe authenticated Vercel Cron schedules. Production execution ownership is not proven by those files and remains Slice 00.
 - The backend `Dockerfile` contains credential-like runtime `ENV` defaults, and its baked Supabase URL points to a different project reference than the intended production project. Repository defaults are not proof of effective Production configuration. Verify Vercel overrides and encryption-key parity before editing those defaults; do not rotate or replace the existing key.
 - The PDF route is not a low-coupling first candidate: it resolves user BYOK credentials, downloads owner-scoped Supabase Storage objects, runs Python/PDF work, and persists correction metadata. Its extraction follows the first pilot after those explicit contracts are designed.
+- The Feedback-only runtime can be built with `npm run --workspace=@charan-interiors/backend build:feedback`; its app mounts feedback and health routes only. It still reuses the backend workspace's auth, database, logging, notification, and feedback domain modules. A distinct Vercel project, deployment configuration, production environment, and gateway route are still required before it is an independently deployed service.
 
 ## Target service boundaries
 

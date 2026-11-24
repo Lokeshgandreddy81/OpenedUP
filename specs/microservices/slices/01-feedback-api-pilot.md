@@ -6,7 +6,7 @@ Feedback can deploy and roll back independently while clients continue using the
 
 ## Current progress
 
-Shared Zod response schemas, frontend response validation, OpenAPI paths, and an HTTP lifecycle contract check are complete. This does not create an independently deployed service or change production routing. The production topology baseline and project access must be cleared before project provisioning and Preview routing.
+Shared Zod request/response schemas, frontend response validation, OpenAPI paths, a Feedback-only Express app/server entrypoint, and isolation/readiness tests are complete. The service entrypoint builds with `npm run --workspace=@charan-interiors/backend build:feedback` and exposes only feedback plus health routes. It reuses the backend workspace's auth, database, observability, notification, and feedback modules, so this is a process/build boundary rather than an independently deployed Vercel project. Production routing and database ownership have not changed. Complete the production topology baseline before project provisioning and Preview routing.
 
 ## API seam
 
