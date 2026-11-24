@@ -16,6 +16,7 @@ import {
 } from "../../chat/providers/providerErrors.js";
 import { ConversationRepository } from "../../conversations/repositories/conversationRepository.js";
 import {
+  CredentialDecryptionError,
   getProviderCredential,
   saveProviderCredential,
 } from "../../credentials/application/credentialVault.js";
@@ -218,11 +219,13 @@ export class ScheduledTaskService {
         errorType: error instanceof Error ? error.name : "UnknownError",
       });
       const safeMessage =
-        failureCategory === "timeout"
-          ? "This model took too long to respond. Try again or choose another model."
-          : rawMessage.startsWith("MISSING_API_KEY:")
-            ? rawMessage.split(":").slice(2).join(":")
-            : actionableProviderError(rawMessage);
+        error instanceof CredentialDecryptionError
+          ? "The saved provider key could not be opened. Re-enter it in Customize → Providers."
+          : failureCategory === "timeout"
+            ? "This model took too long to respond. Try again or choose another model."
+            : rawMessage.startsWith("MISSING_API_KEY:")
+              ? rawMessage.split(":").slice(2).join(":")
+              : actionableProviderError(rawMessage);
 
       let conversationId: string | null = null;
       if (task.notifications === "Important updates" || task.notifications === "Failed runs only") {

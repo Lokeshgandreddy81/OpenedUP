@@ -7,6 +7,7 @@ import type {
 import { ScheduledTaskService } from "../application/scheduledTaskService.js";
 import { sanitizeApiKey, sanitizeBaseUrl } from "../../../platform/config/index.js";
 import { redactSecretsString } from "../../../platform/observability/logger.js";
+import { CredentialDecryptionError } from "../../credentials/application/credentialVault.js";
 
 const scheduledTasks = new ScheduledTaskService();
 export const DEFAULT_USER_ID = "default";
@@ -128,6 +129,14 @@ export async function queueScheduledTaskRun(req: Request, res: Response): Promis
     res.status(202).json({ run });
   } catch (error) {
     const rawMessage = error instanceof Error ? error.message : "Scheduled task execution failed.";
+    if (error instanceof CredentialDecryptionError) {
+      res.status(500).json({
+        error: "The saved provider key could not be opened. Re-enter it in Customize → Providers.",
+        code: "PROVIDER_CREDENTIAL_UNAVAILABLE",
+        requestId: req.id,
+      });
+      return;
+    }
     const safeMessage = redactSecretsString(rawMessage);
     if (safeMessage.startsWith("MISSING_API_KEY:")) {
       res.status(401).json({ error: safeMessage, requestId: req.id });
