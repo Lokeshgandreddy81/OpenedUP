@@ -14,6 +14,7 @@ You are continuing the active microservices goal. **Current status:** architectu
 - [x] Define and exercise the Feedback API request/response contract in shared Zod schemas, OpenAPI, and the backend HTTP lifecycle test — [Slice 01](slices/01-feedback-api-pilot.md)
 - [x] Add a Feedback-only app, server entrypoint, and isolated production PostgreSQL gate — [Slice 01](slices/01-feedback-api-pilot.md)
 - [x] Redact feedback content and contact details from notification lifecycle logs — [Slice 01](slices/01-feedback-api-pilot.md)
+- [x] Reject invalid supplied bearer tokens while keeping no-token guest access — [Slice 01](slices/01-feedback-api-pilot.md)
 - [ ] Deploy Feedback independently and route only its existing paths through the frontend gateway — [Slice 01](slices/01-feedback-api-pilot.md)
 - [ ] Move document parsing behind a separate compute and deployment boundary — [Slice 02](slices/02-document-processing.md)
 - [ ] Establish the single scheduler owner and isolate scheduled/cleanup workers — [Slice 03](slices/03-background-workers.md)

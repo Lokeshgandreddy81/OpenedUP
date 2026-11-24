@@ -612,7 +612,7 @@ paths:
   /api/feedback:
     get:
       summary: List visible feedback
-      description: Guests see public feedback, signed-in users also see their own private feedback, and admins see all feedback. Invalid bearer tokens are treated as guest requests. The in-memory read limit is 60 requests per minute per backend instance.
+      description: Guests without a bearer token see public feedback; signed-in users also see their own private feedback, and admins see all feedback. A supplied invalid bearer token is rejected. The in-memory read limit is 60 requests per minute per backend instance.
       security: [{ SupabaseBearer: [] }, {}]
       responses:
         "200":
@@ -620,6 +620,8 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/FeedbackListResponse" }
+        "401": { $ref: "#/components/responses/FeedbackUnauthorized" }
+        "503": { $ref: "#/components/responses/FeedbackAuthUnavailable" }
         "429": { $ref: "#/components/responses/FeedbackRateLimited" }
     post:
       summary: Submit feedback
@@ -638,6 +640,7 @@ paths:
               schema: { $ref: "#/components/schemas/FeedbackSubmissionResponse" }
         "400": { $ref: "#/components/responses/FeedbackBadRequest" }
         "401": { $ref: "#/components/responses/FeedbackUnauthorized" }
+        "503": { $ref: "#/components/responses/FeedbackAuthUnavailable" }
         "429": { $ref: "#/components/responses/FeedbackRateLimited" }
   /api/feedback/{id}/comments:
     post:
@@ -658,7 +661,9 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/FeedbackCommentResponse" }
         "400": { $ref: "#/components/responses/FeedbackBadRequest" }
+        "401": { $ref: "#/components/responses/FeedbackUnauthorized" }
         "404": { $ref: "#/components/responses/FeedbackNotFound" }
+        "503": { $ref: "#/components/responses/FeedbackAuthUnavailable" }
         "429": { $ref: "#/components/responses/FeedbackRateLimited" }
   /api/feedback/{id}/like:
     post:
@@ -674,6 +679,8 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/FeedbackLikeResponse" }
         "404": { $ref: "#/components/responses/FeedbackNotFound" }
+        "401": { $ref: "#/components/responses/FeedbackUnauthorized" }
+        "503": { $ref: "#/components/responses/FeedbackAuthUnavailable" }
         "429": { $ref: "#/components/responses/FeedbackRateLimited" }
   /api/feedback/{id}/status:
     patch:
@@ -696,6 +703,7 @@ paths:
         "400": { $ref: "#/components/responses/FeedbackBadRequest" }
         "401": { $ref: "#/components/responses/FeedbackUnauthorized" }
         "403": { $ref: "#/components/responses/FeedbackForbidden" }
+        "503": { $ref: "#/components/responses/FeedbackAuthUnavailable" }
   /api/feedback/{id}:
     delete:
       summary: Delete owned feedback
@@ -705,7 +713,9 @@ paths:
         - { in: path, name: id, required: true, schema: { type: string } }
       responses:
         "204": { description: Feedback deleted. }
+        "401": { $ref: "#/components/responses/FeedbackUnauthorized" }
         "404": { $ref: "#/components/responses/FeedbackNotFound" }
+        "503": { $ref: "#/components/responses/FeedbackAuthUnavailable" }
 
   /api/scheduled-tasks:
     get:
@@ -1156,6 +1166,11 @@ components:
           schema: { $ref: "#/components/schemas/FeedbackErrorResponse" }
     FeedbackForbidden:
       description: Caller is authenticated but lacks admin authorization.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/FeedbackErrorResponse" }
+    FeedbackAuthUnavailable:
+      description: Supabase authentication could not be checked.
       content:
         application/json:
           schema: { $ref: "#/components/schemas/FeedbackErrorResponse" }

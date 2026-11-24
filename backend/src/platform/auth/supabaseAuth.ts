@@ -109,7 +109,9 @@ export async function verifySupabaseAccessToken(
       const url = dependencies.url ?? config.url;
       const publishableKey = dependencies.publishableKey ?? config.publishableKey;
       if (!url || !publishableKey) {
-        throw new SupabaseAuthUnavailableError("Supabase URL and publishable key are not configured.");
+        throw new SupabaseAuthUnavailableError(
+          "Supabase URL and publishable key are not configured."
+        );
       }
 
       let response: globalThis.Response;
@@ -251,7 +253,7 @@ export async function attachOptionalSupabaseUser(
 
 export async function attachFeedbackUser(
   req: Request,
-  _res: Response,
+  res: Response,
   next: NextFunction
 ): Promise<void> {
   const token = authorizationToken(req);
@@ -261,8 +263,8 @@ export async function attachFeedbackUser(
   }
   try {
     req.principal = await verifySupabaseAccessToken(token);
-  } catch {
-    delete req.principal;
+    next();
+  } catch (error) {
+    replyAuthFailure(error, req, res);
   }
-  next();
 }

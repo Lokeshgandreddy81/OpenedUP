@@ -49,6 +49,13 @@ test("Feedback service exposes feedback and health routes without mounting monol
     const feedbackResponse = await fetch(`${baseUrl}/api/feedback`);
     assert.equal(feedbackResponse.status, 200);
 
+    const expiredToken = `e30.${Buffer.from(JSON.stringify({ exp: 1 })).toString("base64url")}.signature`;
+    const invalidBearerResponse = await fetch(`${baseUrl}/api/feedback`, {
+      headers: { Authorization: `Bearer ${expiredToken}` },
+    });
+    assert.equal(invalidBearerResponse.status, 401);
+    assert.match(invalidBearerResponse.headers.get("www-authenticate") || "", /invalid_token/);
+
     const monolithRouteResponse = await fetch(`${baseUrl}/api/chat`);
     assert.equal(monolithRouteResponse.status, 404);
   } finally {

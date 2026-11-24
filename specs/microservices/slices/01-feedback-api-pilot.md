@@ -10,6 +10,8 @@ Shared Zod request/response schemas, frontend response validation, OpenAPI paths
 
 Notification lifecycle logs now retain correlation ID, category, status, attempt, and error type while omitting feedback text, title, sender/destination contact data, and raw provider response bodies. Delivery and API response behavior are unchanged.
 
+Feedback auth now distinguishes no bearer token (guest policy applies) from a supplied invalid token (401, or 503 when Supabase Auth is unavailable). The service no longer downgrades an expired or invalid signed-in request to guest visibility.
+
 ## API seam
 
 - Preserve `GET/POST /api/feedback`, `POST /api/feedback/:id/comments`, `POST /api/feedback/:id/like`, `PATCH /api/feedback/:id/status`, and `DELETE /api/feedback/:id`.
