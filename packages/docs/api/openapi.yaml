@@ -609,6 +609,104 @@ paths:
         "200": { description: Imported and skipped project counts. }
         "400": { description: Invalid or oversized project snapshot. }
 
+  /api/feedback:
+    get:
+      summary: List visible feedback
+      description: Guests see public feedback, signed-in users also see their own private feedback, and admins see all feedback. Invalid bearer tokens are treated as guest requests. The in-memory read limit is 60 requests per minute per backend instance.
+      security: [{ SupabaseBearer: [] }, {}]
+      responses:
+        "200":
+          description: Visible feedback and the caller's feedback-management capability.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FeedbackListResponse" }
+        "429": { $ref: "#/components/responses/FeedbackRateLimited" }
+    post:
+      summary: Submit feedback
+      description: Guest submissions must be public. A row is saved before founder notification is attempted; notification failure does not undo the saved feedback. The in-memory mutation limit is 15 requests per minute per backend instance.
+      security: [{ SupabaseBearer: [] }, {}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FeedbackSubmissionRequest" }
+      responses:
+        "201":
+          description: Saved feedback and notification delivery outcome.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FeedbackSubmissionResponse" }
+        "400": { $ref: "#/components/responses/FeedbackBadRequest" }
+        "401": { $ref: "#/components/responses/FeedbackUnauthorized" }
+        "429": { $ref: "#/components/responses/FeedbackRateLimited" }
+  /api/feedback/{id}/comments:
+    post:
+      summary: Add a feedback comment
+      description: Public feedback can be commented on by guests; private feedback is visible only to its owner and admins. Optional author name/email are caller supplied by the current API. The in-memory mutation limit is 15 requests per minute per backend instance.
+      security: [{ SupabaseBearer: [] }, {}]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FeedbackCommentRequest" }
+      responses:
+        "201":
+          description: Created comment.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FeedbackCommentResponse" }
+        "400": { $ref: "#/components/responses/FeedbackBadRequest" }
+        "404": { $ref: "#/components/responses/FeedbackNotFound" }
+        "429": { $ref: "#/components/responses/FeedbackRateLimited" }
+  /api/feedback/{id}/like:
+    post:
+      summary: Increment a feedback reaction count
+      description: Despite the frontend helper name, this endpoint increments a public feedback counter; it does not deduplicate by user or toggle a prior reaction. The in-memory mutation limit is 15 requests per minute per backend instance.
+      security: [{ SupabaseBearer: [] }, {}]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Updated reaction count.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FeedbackLikeResponse" }
+        "404": { $ref: "#/components/responses/FeedbackNotFound" }
+        "429": { $ref: "#/components/responses/FeedbackRateLimited" }
+  /api/feedback/{id}/status:
+    patch:
+      summary: Update feedback status
+      description: Requires an admin identity from verified Supabase app metadata or the configured feedback-admin allowlist. This route currently has no feedback-specific rate limiter.
+      security: [{ SupabaseBearer: [] }, {}]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FeedbackStatusRequest" }
+      responses:
+        "200":
+          description: Updated status.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FeedbackStatusResponse" }
+        "400": { $ref: "#/components/responses/FeedbackBadRequest" }
+        "401": { $ref: "#/components/responses/FeedbackUnauthorized" }
+        "403": { $ref: "#/components/responses/FeedbackForbidden" }
+  /api/feedback/{id}:
+    delete:
+      summary: Delete owned feedback
+      description: Requires the feedback owner or an admin. This route currently has no feedback-specific rate limiter.
+      security: [{ SupabaseBearer: [] }, {}]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Feedback deleted. }
+        "404": { $ref: "#/components/responses/FeedbackNotFound" }
+
   /api/scheduled-tasks:
     get:
       summary: List scheduled tasks
@@ -691,6 +789,132 @@ paths:
 
 components:
   schemas:
+    FeedbackCategory:
+      type: string
+      enum: [idea, bug, speed, general]
+    FeedbackVisibility:
+      type: string
+      enum: [public, private]
+    FeedbackSentiment:
+      type: string
+      enum: [love, good, neutral, bad]
+    FeedbackStatus:
+      type: string
+      enum: [received, under_discussion, in_review, planned, resolved]
+    FeedbackSubmissionRequest:
+      type: object
+      required: [category, title, message]
+      properties:
+        category: { $ref: "#/components/schemas/FeedbackCategory" }
+        visibility: { $ref: "#/components/schemas/FeedbackVisibility" }
+        title: { type: string, minLength: 2, maxLength: 200 }
+        message: { type: string, minLength: 5, maxLength: 5000 }
+        sentiment: { $ref: "#/components/schemas/FeedbackSentiment" }
+        userEmail:
+          oneOf:
+            - { type: string, format: email }
+            - { type: string, maxLength: 0 }
+        userName: { type: string, maxLength: 100 }
+        tags:
+          type: array
+          maxItems: 10
+          items: { type: string, maxLength: 50 }
+        metadata:
+          type: object
+          additionalProperties: true
+    FeedbackComment:
+      type: object
+      required: [id, authorName, content, createdAt]
+      properties:
+        id: { type: string }
+        authorName: { type: string }
+        authorEmail: { type: string }
+        content: { type: string }
+        createdAt: { type: integer }
+    FeedbackItem:
+      type: object
+      required: [id, userId, category, visibility, title, message, tags, metadata, status, likesCount, comments, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        userId: { type: string, description: Owner identifier or server-generated anonymous guest identifier. }
+        userEmail: { type: string }
+        userName: { type: string }
+        category: { $ref: "#/components/schemas/FeedbackCategory" }
+        visibility: { $ref: "#/components/schemas/FeedbackVisibility" }
+        sentiment: { $ref: "#/components/schemas/FeedbackSentiment" }
+        title: { type: string }
+        message: { type: string }
+        tags:
+          type: array
+          items: { type: string }
+        metadata:
+          type: object
+          additionalProperties: true
+        status: { $ref: "#/components/schemas/FeedbackStatus" }
+        likesCount: { type: integer, minimum: 0 }
+        comments:
+          type: array
+          items: { $ref: "#/components/schemas/FeedbackComment" }
+        createdAt: { type: integer }
+        updatedAt: { type: integer }
+    FeedbackNotificationResult:
+      type: object
+      required: [accepted, method]
+      properties:
+        accepted: { type: boolean }
+        method: { type: string, enum: [resend, webhook, not_configured, failed] }
+    FeedbackListResponse:
+      type: object
+      required: [feedbacks, canManageFeedback]
+      properties:
+        feedbacks:
+          type: array
+          items: { $ref: "#/components/schemas/FeedbackItem" }
+        targetEmailConfigured: { type: string }
+        canManageFeedback: { type: boolean }
+    FeedbackSubmissionResponse:
+      type: object
+      required: [feedback, notification]
+      properties:
+        feedback: { $ref: "#/components/schemas/FeedbackItem" }
+        targetEmailConfigured: { type: string }
+        notification: { $ref: "#/components/schemas/FeedbackNotificationResult" }
+    FeedbackCommentResponse:
+      type: object
+      required: [comment]
+      properties:
+        comment: { $ref: "#/components/schemas/FeedbackComment" }
+    FeedbackLikeResponse:
+      type: object
+      required: [likesCount]
+      properties:
+        likesCount: { type: integer, minimum: 0 }
+    FeedbackStatusResponse:
+      type: object
+      required: [status]
+      properties:
+        status: { $ref: "#/components/schemas/FeedbackStatus" }
+    FeedbackCommentRequest:
+      type: object
+      required: [content]
+      properties:
+        content: { type: string, minLength: 1, pattern: '\S' }
+        authorName: { type: string }
+        authorEmail: { type: string }
+    FeedbackStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status: { $ref: "#/components/schemas/FeedbackStatus" }
+    FeedbackErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+        requestId: { type: string }
+        statusCode: { type: integer }
+        details: {}
+        retryAfter: { type: integer }
     ScheduledTaskInput:
       type: object
       required:
@@ -919,6 +1143,32 @@ components:
         providerUsed: { type: string }
         status: { type: string, enum: [generation-error] }
         error: { type: string }
+  responses:
+    FeedbackBadRequest:
+      description: Request data is invalid.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/FeedbackErrorResponse" }
+    FeedbackUnauthorized:
+      description: Authentication or private-feedback authorization is required.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/FeedbackErrorResponse" }
+    FeedbackForbidden:
+      description: Caller is authenticated but lacks admin authorization.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/FeedbackErrorResponse" }
+    FeedbackNotFound:
+      description: Feedback does not exist or is not visible to the caller.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/FeedbackErrorResponse" }
+    FeedbackRateLimited:
+      description: Request limit exceeded for this backend instance.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/FeedbackErrorResponse" }
   securitySchemes:
     SupabaseBearer:
       type: http

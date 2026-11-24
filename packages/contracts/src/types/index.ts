@@ -331,10 +331,21 @@ export interface ParsedPdfResult {
   extraction_result?: ExtractionResult | undefined;
 }
 
-export type FeedbackCategory = "idea" | "bug" | "speed" | "general";
-export type FeedbackSentiment = "love" | "good" | "neutral" | "bad";
-export type FeedbackStatus = "received" | "under_discussion" | "in_review" | "planned" | "resolved";
-export type FeedbackVisibility = "public" | "private";
+export const FEEDBACK_CATEGORIES = ["idea", "bug", "speed", "general"] as const;
+export const FEEDBACK_SENTIMENTS = ["love", "good", "neutral", "bad"] as const;
+export const FEEDBACK_STATUSES = [
+  "received",
+  "under_discussion",
+  "in_review",
+  "planned",
+  "resolved",
+] as const;
+export const FEEDBACK_VISIBILITIES = ["public", "private"] as const;
+
+export type FeedbackCategory = (typeof FEEDBACK_CATEGORIES)[number];
+export type FeedbackSentiment = (typeof FEEDBACK_SENTIMENTS)[number];
+export type FeedbackStatus = (typeof FEEDBACK_STATUSES)[number];
+export type FeedbackVisibility = (typeof FEEDBACK_VISIBILITIES)[number];
 
 export interface FeedbackSubmissionRequest {
   category: FeedbackCategory;

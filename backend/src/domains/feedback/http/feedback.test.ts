@@ -4,6 +4,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test, { after } from "node:test";
+import {
+  FeedbackCommentResponseSchema,
+  FeedbackErrorResponseSchema,
+  FeedbackListResponseSchema,
+  FeedbackLikeResponseSchema,
+  FeedbackStatusResponseSchema,
+  FeedbackSubmissionResponseSchema,
+} from "@charan-interiors/contracts";
 
 const testDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "openedup-feedback-routes-"));
 process.env["CHAT_DB_PATH"] = path.join(testDirectory, "feedback.sqlite");
@@ -38,6 +46,10 @@ test("Feedback API supports submission, listing, discussion replies, and reactio
       body: JSON.stringify({ category: "idea", title: "a", message: "hi" }),
     });
     assert.equal(badRes.status, 400);
+    assert.equal(
+      FeedbackErrorResponseSchema.parse(await badRes.json()).error,
+      "Invalid feedback payload"
+    );
 
     // 2. Submit valid feedback
     const createRes = await fetch(`${baseUrl}/api/feedback`, {
@@ -55,18 +67,7 @@ test("Feedback API supports submission, listing, discussion replies, and reactio
       }),
     });
     assert.equal(createRes.status, 201);
-    const createData = (await createRes.json()) as {
-      feedback: {
-        id: string;
-        title: string;
-        category: string;
-        sentiment: string;
-        status: string;
-        likesCount: number;
-      };
-      targetEmailConfigured: string;
-      notification: { accepted: boolean; method: string };
-    };
+    const createData = FeedbackSubmissionResponseSchema.parse(await createRes.json());
     assert.equal(createData.feedback.title, "Add Linear integration to Artifacts");
     assert.equal(createData.feedback.category, "idea");
     assert.equal(createData.feedback.sentiment, "love");
@@ -79,7 +80,7 @@ test("Feedback API supports submission, listing, discussion replies, and reactio
     // 3. List feedback
     const listRes = await fetch(`${baseUrl}/api/feedback`);
     assert.equal(listRes.status, 200);
-    const listData = (await listRes.json()) as { feedbacks: Array<{ id: string; title: string }> };
+    const listData = FeedbackListResponseSchema.parse(await listRes.json());
     assert(listData.feedbacks.some((f) => f.id === feedbackId));
 
     // 4. Add reply / discussion comment
@@ -92,9 +93,7 @@ test("Feedback API supports submission, listing, discussion replies, and reactio
       }),
     });
     assert.equal(commentRes.status, 201);
-    const commentData = (await commentRes.json()) as {
-      comment: { content: string; authorName: string };
-    };
+    const commentData = FeedbackCommentResponseSchema.parse(await commentRes.json());
     assert.equal(
       commentData.comment.content,
       "Love this idea! We are actively designing this for v2.5."
@@ -105,7 +104,7 @@ test("Feedback API supports submission, listing, discussion replies, and reactio
       method: "POST",
     });
     assert.equal(likeRes.status, 200);
-    const likeData = (await likeRes.json()) as { likesCount: number };
+    const likeData = FeedbackLikeResponseSchema.parse(await likeRes.json());
     assert.equal(likeData.likesCount, 1);
 
     // 6. Update status (resolve note)
@@ -115,7 +114,7 @@ test("Feedback API supports submission, listing, discussion replies, and reactio
       body: JSON.stringify({ status: "resolved" }),
     });
     assert.equal(statusRes.status, 200);
-    const statusData = (await statusRes.json()) as { status: string };
+    const statusData = FeedbackStatusResponseSchema.parse(await statusRes.json());
     assert.equal(statusData.status, "resolved");
   } finally {
     if (previousRole === undefined) delete process.env["DEV_ROLE"];

@@ -4,6 +4,16 @@ import type {
   FeedbackStatus,
   FeedbackSubmissionRequest,
 } from "@charan-interiors/contracts";
+import {
+  FeedbackCommentResponseSchema,
+  FeedbackCommentRequestSchema,
+  FeedbackErrorResponseSchema,
+  FeedbackLikeResponseSchema,
+  FeedbackListResponseSchema,
+  FeedbackStatusRequestSchema,
+  FeedbackStatusResponseSchema,
+  FeedbackSubmissionResponseSchema,
+} from "@charan-interiors/contracts";
 import { getSupabaseAccessToken } from "../../../app/integrations/supabaseAuth";
 
 try {
@@ -35,16 +45,13 @@ export async function fetchFeedbackList(): Promise<{
       },
     });
     if (res.ok) {
-      const data = (await res.json()) as {
-        feedbacks: FeedbackItem[];
-        targetEmailConfigured?: string;
-        canManageFeedback?: boolean;
-      };
-      if (Array.isArray(data.feedbacks)) {
+      const parsed = FeedbackListResponseSchema.safeParse(await res.json());
+      if (parsed.success) {
+        const data = parsed.data;
         return {
           feedbacks: data.feedbacks,
           targetEmail: data.targetEmailConfigured || "saraversion4@gmail.com",
-          canManageFeedback: Boolean(data.canManageFeedback),
+          canManageFeedback: data.canManageFeedback,
         };
       }
     }
@@ -77,30 +84,19 @@ export async function submitFeedbackApi(payload: FeedbackSubmissionRequest): Pro
   });
 
   if (!res.ok) {
-    const errorBody = await res.json().catch(() => ({}));
-    const message =
-      (errorBody &&
-      typeof errorBody === "object" &&
-      "error" in errorBody &&
-      typeof errorBody.error === "string"
-        ? errorBody.error
-        : null) || `Failed to submit feedback (${res.status})`;
+    const errorBody = FeedbackErrorResponseSchema.safeParse(await res.json().catch(() => ({})));
+    const message = errorBody.success
+      ? errorBody.data.error
+      : `Failed to submit feedback (${res.status})`;
     throw new Error(message);
   }
 
-  const data = (await res.json()) as {
-    feedback: FeedbackItem;
-    targetEmailConfigured?: string;
-    notification?: {
-      accepted: boolean;
-      method: "resend" | "webhook" | "not_configured" | "failed";
-    };
-  };
+  const data = FeedbackSubmissionResponseSchema.parse(await res.json());
 
   return {
     feedback: data.feedback,
     targetEmail: data.targetEmailConfigured || "saraversion4@gmail.com",
-    notification: data.notification || { accepted: false, method: "not_configured" },
+    notification: data.notification,
   };
 }
 
@@ -111,6 +107,7 @@ export async function addFeedbackCommentApi(
   authorEmail?: string
 ): Promise<FeedbackComment> {
   const authHeaders = await getAuthHeaders();
+  const body = FeedbackCommentRequestSchema.parse({ content, authorName, authorEmail });
   const res = await fetch(`/api/feedback/${feedbackId}/comments`, {
     method: "POST",
     headers: {
@@ -118,14 +115,14 @@ export async function addFeedbackCommentApi(
       Accept: "application/json",
       ...authHeaders,
     },
-    body: JSON.stringify({ content, authorName, authorEmail }),
+    body: JSON.stringify(body),
   });
 
   if (!res.ok) {
     throw new Error(`Failed to post comment (${res.status})`);
   }
 
-  const data = (await res.json()) as { comment: FeedbackComment };
+  const data = FeedbackCommentResponseSchema.parse(await res.json());
 
   return data.comment;
 }
@@ -144,7 +141,7 @@ export async function toggleFeedbackLikeApi(feedbackId: string): Promise<number>
     throw new Error(`Failed to like feedback (${res.status})`);
   }
 
-  const data = (await res.json()) as { likesCount: number };
+  const data = FeedbackLikeResponseSchema.parse(await res.json());
 
   return data.likesCount;
 }
@@ -168,6 +165,7 @@ export async function updateFeedbackStatusApi(
   status: FeedbackStatus
 ): Promise<FeedbackStatus> {
   const authHeaders = await getAuthHeaders();
+  const body = FeedbackStatusRequestSchema.parse({ status });
   const res = await fetch(`/api/feedback/${feedbackId}/status`, {
     method: "PATCH",
     headers: {
@@ -175,12 +173,13 @@ export async function updateFeedbackStatusApi(
       Accept: "application/json",
       ...authHeaders,
     },
-    body: JSON.stringify({ status }),
+    body: JSON.stringify(body),
   });
 
   if (!res.ok) {
     throw new Error(`Failed to update status (${res.status})`);
   }
 
-  return status;
+  const data = FeedbackStatusResponseSchema.parse(await res.json());
+  return data.status;
 }

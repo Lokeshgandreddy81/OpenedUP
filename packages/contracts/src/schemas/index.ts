@@ -3,6 +3,7 @@ import { PROVIDER_IDS } from "../types/models.js";
 export * from "./intelligentUi.js";
 export * from "./chapterExtraction.js";
 export * from "./chapterCorrections.js";
+export * from "./feedback.js";
 
 export const PhotoInputSchema = z
   .object({
@@ -215,7 +216,11 @@ export const ChapterChatRequestSchema = z
         z
           .object({
             name: z.string().trim().min(1).max(200).optional(),
-            mimeType: z.string().trim().max(100).regex(/^image\/[a-zA-Z0-9.+-]+$/i),
+            mimeType: z
+              .string()
+              .trim()
+              .max(100)
+              .regex(/^image\/[a-zA-Z0-9.+-]+$/i),
             base64Data: z.string().max(20_000_000).default(""),
             storagePath: z.string().trim().min(1).max(500).optional(),
           })
@@ -257,14 +262,12 @@ export const ChapterChatRequestSchema = z
         });
       }
     });
-    if (
-      !(
-        request.evidence.length ||
-        request.attachments?.length ||
-        request.imagePages?.length ||
-        request.images?.length
-      )
-    ) {
+    if (!(
+      request.evidence.length ||
+      request.attachments?.length ||
+      request.imagePages?.length ||
+      request.images?.length
+    )) {
       context.addIssue({
         code: "custom",
         message: "Provide chapter evidence or at least one attachment.",
@@ -729,19 +732,3 @@ export type UpdateScheduledTaskRequest = z.infer<typeof UpdateScheduledTaskReque
 export type ImportScheduledTasksRequest = z.infer<typeof ImportScheduledTasksRequestSchema>;
 export type ScheduledTaskRecord = z.infer<typeof ScheduledTaskSchema>;
 export type ScheduledTaskRunRecord = z.infer<typeof ScheduledTaskRunSchema>;
-
-export const FeedbackSubmissionRequestSchema = z.object({
-  category: z.enum(["idea", "bug", "speed", "general"]),
-  visibility: z.enum(["public", "private"]).optional(),
-  title: z.string().trim().min(2, "Title is too short").max(200, "Title is too long"),
-  message: z
-    .string()
-    .trim()
-    .min(5, "Feedback message must be at least 5 characters")
-    .max(5000, "Feedback is too long"),
-  sentiment: z.enum(["love", "good", "neutral", "bad"]).optional(),
-  userEmail: z.string().trim().email("Invalid email address").optional().or(z.literal("")),
-  userName: z.string().trim().max(100).optional(),
-  tags: z.array(z.string().trim().max(50)).max(10).optional(),
-  metadata: z.record(z.string(), z.unknown()).optional(),
-});
