@@ -25,13 +25,8 @@ import {
   KeyRound,
   MoreHorizontal,
 } from "lucide-react";
+import { type ScheduledTaskRunRecord } from "@charan-interiors/contracts";
 import {
-  getModelMeta,
-  PROVIDER_CATALOG,
-  type ScheduledTaskRunRecord,
-} from "@charan-interiors/contracts";
-import {
-  useProviderKeys,
   getKeyForModel,
   getProviderChatRequestConfig,
 } from "../../customize/publicApi";
@@ -132,7 +127,6 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
   const currentUserId = user?.uid ?? null;
   const currentUserIdRef = useRef(currentUserId);
   currentUserIdRef.current = currentUserId;
-  const { hasKey } = useProviderKeys();
   const [isLoadingTasks, setIsLoadingTasks] = useState(true);
   const [tasksOwnerId, setTasksOwnerId] = useState<string | null>(currentUserId);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -642,14 +636,8 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
       modalTitle.trim() || (promptText.length > 32 ? promptText.slice(0, 32) + "..." : promptText);
 
     const existingTask = tasks.find((task) => task.id === editingTaskId);
-    const provider = getModelMeta(selectedModel).provider;
     const { apiKey } = getKeyForModel(selectedModel, user?.uid ?? null);
     const resolvedKey = modalApiKey.trim() || apiKey;
-
-    if (!hasKey(provider) && !resolvedKey) {
-      showToast(`Connect your ${PROVIDER_CATALOG[provider].name} key in Customize → Providers.`);
-      return;
-    }
 
     const draft: ScheduledTask = {
       id: existingTask?.id || "pending",
@@ -769,13 +757,6 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
       const effectiveBaseUrl = providerConfig.headers["x-provider-base-url"];
       // Account-backed keys are intentionally never returned to the browser. Let the API
       // resolve those from the credential vault instead of treating an empty header as missing.
-      if (!effectiveKey && !hasKey(getKeyForModel(modelId, userId).provider)) {
-        const meta = getModelMeta(modelId);
-        const providerName = PROVIDER_CATALOG[meta.provider]?.name || "Provider";
-        throw new Error(
-          `Connect your ${providerName} key in Customize → Providers to run this task.`
-        );
-      }
       const run = await runScheduledTask(userId, task.id, effectiveKey, effectiveBaseUrl);
       if (currentUserIdRef.current !== userId) return;
       setIsExecuting(false);

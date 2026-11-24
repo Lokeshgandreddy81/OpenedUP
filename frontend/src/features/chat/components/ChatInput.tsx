@@ -700,17 +700,6 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   );
 
   const handleModelSelection = (modelId: AiModelId) => {
-    const metadata = getModelMeta(modelId);
-    const provider = modelId === "custom-model" ? customModelProvider : metadata.provider;
-    if (!metadata.isFree && !hasKey(provider)) {
-      setIsModelDropdownOpen(false);
-      setIsModelCatalogOpen(false);
-      setActiveSubmenu(null);
-      setModelHoverCard(null);
-      onOpenProviders?.();
-      return;
-    }
-
     onChangeModel(modelId);
     setIsModelDropdownOpen(false);
     setIsModelCatalogOpen(false);
