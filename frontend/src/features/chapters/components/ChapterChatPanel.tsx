@@ -728,11 +728,11 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
             {
               id: crypto.randomUUID(),
               role: "assistant",
-              content: `**${providerName} API key required**\n\nConnect your provider key to use this model. Your chapter chat will stay here when you return.`,
+              content: `**${providerName} key unavailable**\n\nRetry the question in case the connection recovered, or check the provider key in Customize → Providers. Your chapter chat will stay here when you return.`,
               timestamp: new Date().toISOString(),
               model,
               effort,
-              action: "connect-provider",
+              action: "check-provider-connection",
             },
           ]);
           return;
@@ -823,17 +823,19 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
       ? Object.values(PROVIDER_CATALOG).find((provider) => provider.id === legacyMissingKey[1])
           ?.name
       : undefined;
-    const requiresProviderKey = message.action === "connect-provider" || Boolean(legacyMissingKey);
+    const requiresProviderKey =
+      message.action === "connect-provider" ||
+      message.action === "check-provider-connection" ||
+      Boolean(legacyMissingKey);
     const messageModel = message.model ?? selectedModel;
     const providerKeyConnected =
       requiresProviderKey && hasKey(getKeyForModel(messageModel, userId).provider);
     return {
       id: message.id,
       role: message.role,
-      content: legacyMissingKey
-        ? `**${legacyProviderName ?? "Provider"} API key required**\n\nConnect your provider key to use this model.`
-        : providerKeyConnected
-          ? "Your provider key is connected. Retry the previous question to continue."
+      content:
+        legacyMissingKey && message.action !== "check-provider-connection"
+          ? `**${legacyProviderName ?? "Provider"} API key required**\n\nConnect your provider key to use this model.`
           : message.content,
       timestamp: message.timestamp,
       attachments: message.attachments,
@@ -845,7 +847,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
       isStreaming: message.isStreaming,
       generationStatus: message.generationStatus,
       actionChips: requiresProviderKey
-        ? [providerKeyConnected ? "Retry question" : "Connect API Key"]
+        ? ["Retry question", providerKeyConnected ? "Check provider connection" : "Connect API Key"]
         : undefined,
       retryPayload:
         message.role === "assistant" &&
@@ -1178,7 +1180,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
             thinkingElapsedSeconds={thinkingElapsedSeconds}
             thinkingLabel={`${thinkingStageLabel} · ${thinkingTimeLabel}`}
             onSelectActionChip={(chip, messageId) => {
-              if (chip === "Connect API Key") {
+              if (chip === "Connect API Key" || chip === "Check provider connection") {
                 onOpenProviders();
                 return;
               }

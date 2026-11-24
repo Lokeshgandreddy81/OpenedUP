@@ -567,8 +567,12 @@ export async function listProviderCredentials(userId: string): Promise<ProviderI
       .all(userId)) as Array<{ provider_id: ProviderId }>;
   const usable: ProviderId[] = [];
   for (const { provider_id } of rows) {
-    const credential = await getProviderCredential(userId, provider_id);
-    if (credential?.apiKey.trim()) usable.push(provider_id);
+    try {
+      const credential = await getProviderCredential(userId, provider_id);
+      if (credential?.apiKey.trim()) usable.push(provider_id);
+    } catch (error) {
+      if (!(error instanceof CredentialDecryptionError)) throw error;
+    }
   }
   return usable;
 }
