@@ -560,13 +560,17 @@ export async function updateProviderEndpoint(
 }
 
 export async function listProviderCredentials(userId: string): Promise<ProviderId[]> {
-  return (
-    (await getDatabaseClient()
+  const rows = (await getDatabaseClient()
       .prepare(
         "SELECT provider_id FROM provider_credentials WHERE user_id = ? ORDER BY provider_id ASC"
       )
-      .all(userId)) as Array<{ provider_id: ProviderId }>
-  ).map((row) => row.provider_id);
+      .all(userId)) as Array<{ provider_id: ProviderId }>;
+  const usable: ProviderId[] = [];
+  for (const { provider_id } of rows) {
+    const credential = await getProviderCredential(userId, provider_id);
+    if (credential?.apiKey.trim()) usable.push(provider_id);
+  }
+  return usable;
 }
 
 export async function deleteProviderCredential(

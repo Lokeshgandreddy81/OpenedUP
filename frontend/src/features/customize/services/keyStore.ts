@@ -147,7 +147,6 @@ export async function fetchAccountProviders(
   fetchCredentials: typeof authenticatedChatFetch = authenticatedChatFetch
 ): Promise<ProviderId[]> {
   if (!userId) return [];
-  const cached = cachedAccountProvidersByUser.get(userId) ?? [];
   const pending = pendingCredentialsFetches.get(userId);
   if (pending) return pending;
 
@@ -170,9 +169,11 @@ export async function fetchAccountProviders(
         }
         return valid;
       }
-      return cached;
+      cachedAccountProvidersByUser.delete(userId);
+      return [];
     } catch {
-      return cached;
+      cachedAccountProvidersByUser.delete(userId);
+      return [];
     } finally {
       pendingCredentialsFetches.delete(userId);
     }

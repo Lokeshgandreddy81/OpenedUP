@@ -1,7 +1,5 @@
 import React, { useState, useRef, useMemo, useEffect } from "react";
 import { ChevronDown, Search, FileText, Files, Trash2, Edit2, X, Plus } from "lucide-react";
-import { getModelMeta } from "@charan-interiors/contracts";
-import { useProviderKeys } from "../../customize/publicApi";
 import {
   MAX_PROJECT_TOKENS,
   estimateProjectTokens,
@@ -101,7 +99,6 @@ export const ProjectWorkspaceView: React.FC<ProjectWorkspaceViewProps> = ({
     return () => window.removeEventListener("mousedown", handleClickOutside);
   }, [isHeaderMenuOpen]);
 
-  const { hasKey } = useProviderKeys();
 
   const filteredSessions = useMemo(() => {
     return [...(project.sessions || [])]
@@ -115,11 +112,6 @@ export const ProjectWorkspaceView: React.FC<ProjectWorkspaceViewProps> = ({
   const capacityPercentage = Math.min(100, Math.round((estimatedTokens / MAX_PROJECT_TOKENS) * 100));
 
   const handleModelChange = (model: AiModelId) => {
-    const metadata = getModelMeta(model);
-    if (!metadata.isFree && !hasKey(metadata.provider)) {
-      onOpenProviders();
-      return;
-    }
     setSelectedModelId(model);
   };
 
