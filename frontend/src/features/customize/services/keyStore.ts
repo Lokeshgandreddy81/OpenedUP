@@ -119,6 +119,8 @@ if (typeof window !== "undefined") {
 
 let activeAccountUserId: string | undefined;
 const cachedAccountProvidersByUser = new Map<string, ProviderId[]>();
+const unavailableProvidersByUser = new Map<string, ProviderId[]>();
+const providerStatusUnavailableByUser = new Map<string, boolean>();
 const pendingCredentialsFetches = new Map<string, Promise<ProviderId[]>>();
 
 export function fetchAccountCredentialRequest(
@@ -160,18 +162,31 @@ export async function fetchAccountProviders(
         fetchCredentials
       );
       if (accountResponse.ok) {
-        const accountData = (await accountResponse.json()) as { providers: ProviderId[] };
+        const accountData = (await accountResponse.json()) as {
+          providers: ProviderId[];
+          unavailableProviders?: ProviderId[];
+        };
         const valid = (Array.isArray(accountData.providers) ? accountData.providers : []).filter(
           (p) => p in PROVIDER_CATALOG
         );
         cachedAccountProvidersByUser.set(userId, valid);
+        providerStatusUnavailableByUser.set(userId, false);
+        unavailableProvidersByUser.set(
+          userId,
+          (Array.isArray(accountData.unavailableProviders)
+            ? accountData.unavailableProviders
+            : []
+          ).filter((provider) => provider in PROVIDER_CATALOG)
+        );
         if (activeAccountUserId === userId && typeof window !== "undefined") {
           window.dispatchEvent(new CustomEvent(SYNC_EVENT));
         }
         return valid;
       }
+      providerStatusUnavailableByUser.set(userId, true);
       return cached;
     } catch {
+      providerStatusUnavailableByUser.set(userId, true);
       return cached;
     } finally {
       pendingCredentialsFetches.delete(userId);
@@ -402,6 +417,12 @@ export function useProviderKeys() {
   const [accountProviders, setAccountProviders] = useState<ProviderId[]>(() =>
     user?.uid ? (cachedAccountProvidersByUser.get(user.uid) ?? []) : []
   );
+  const [unavailableProviders, setUnavailableProviders] = useState<ProviderId[]>(() =>
+    user?.uid ? (unavailableProvidersByUser.get(user.uid) ?? []) : []
+  );
+  const [providerStatusUnavailable, setProviderStatusUnavailable] = useState(
+    () => Boolean(user?.uid && providerStatusUnavailableByUser.get(user.uid))
+  );
   const [accountProvidersOwnerId, setAccountProvidersOwnerId] = useState<string | undefined>(
     user?.uid
   );
@@ -429,6 +450,12 @@ export function useProviderKeys() {
     setAccountProviders(
       currentUserId ? [...(cachedAccountProvidersByUser.get(currentUserId) ?? [])] : []
     );
+    setUnavailableProviders(
+      currentUserId ? [...(unavailableProvidersByUser.get(currentUserId) ?? [])] : []
+    );
+    setProviderStatusUnavailable(
+      Boolean(currentUserId && providerStatusUnavailableByUser.get(currentUserId))
+    );
     setAccountProvidersOwnerId(currentUserId);
     setCustomModelIdState(getCustomModelId());
     setCustomModelProviderState(getCustomModelProvider());
@@ -449,6 +476,12 @@ export function useProviderKeys() {
       setAccountProviders(
         currentUserId ? (cachedAccountProvidersByUser.get(currentUserId) ?? []) : []
       );
+      setUnavailableProviders(
+        currentUserId ? [...(unavailableProvidersByUser.get(currentUserId) ?? [])] : []
+      );
+      setProviderStatusUnavailable(
+        Boolean(currentUserId && providerStatusUnavailableByUser.get(currentUserId))
+      );
       setAccountProvidersOwnerId(currentUserId);
       notifySync(false);
     } else {
@@ -460,7 +493,11 @@ export function useProviderKeys() {
 
     if (currentUserId) {
       void fetchAccountProviders(currentUserId).then((providers) => {
-        if (isCurrentAccount) setAccountProviders(providers);
+        if (isCurrentAccount) {
+          setAccountProviders(providers);
+          setUnavailableProviders(unavailableProvidersByUser.get(currentUserId) ?? []);
+          setProviderStatusUnavailable(Boolean(providerStatusUnavailableByUser.get(currentUserId)));
+        }
       });
     }
     return () => {
@@ -643,6 +680,8 @@ export function useProviderKeys() {
     const providers = await fetchAccountProviders(requestUserId);
     if (currentUserIdRef.current !== requestUserId) return [];
     setAccountProviders(providers);
+    setUnavailableProviders(unavailableProvidersByUser.get(requestUserId) ?? []);
+    setProviderStatusUnavailable(Boolean(providerStatusUnavailableByUser.get(requestUserId)));
     setAccountProvidersOwnerId(requestUserId);
     notifySync(true);
     return providers;
@@ -659,6 +698,8 @@ export function useProviderKeys() {
     setCustomModel,
     setCustomProvider,
     connectedCount,
+    unavailableProviders,
+    providerStatusUnavailable,
     setProviderKey,
     setProviderEndpoint,
     deleteProviderKey,

@@ -100,6 +100,8 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
     customModelId,
     customModelProvider,
     connectedCount,
+    unavailableProviders,
+    providerStatusUnavailable,
     setProviderKey,
     setProviderEndpoint,
     setCustomModel,
@@ -963,6 +965,17 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
                 )}
               </div>
             </div>
+
+            {providerStatusUnavailable && (
+              <div role="status" className="mb-4 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-700">
+                Provider status could not be refreshed. Showing the last known connections; retry when your connection is available.
+              </div>
+            )}
+            {unavailableProviders.length > 0 && (
+              <div role="alert" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+                <strong>Some saved keys need attention.</strong> The vault could not open keys for {unavailableProviders.map((id) => PROVIDER_CATALOG[id].name).join(", ")}. Re-enter and save those keys to restore access.
+              </div>
+            )}
 
             {/* Empty State: When "Yours" tab has zero connected keys */}
             {subTab === "Yours" && connectedCount === 0 && (

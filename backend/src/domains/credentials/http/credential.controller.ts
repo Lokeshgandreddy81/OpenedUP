@@ -137,7 +137,9 @@ export function getAttestation(req: Request, res: Response): void {
 export async function listCredentials(req: Request, res: Response): Promise<void> {
   const uid = getAuthenticatedUid(req, res);
   if (!uid) return;
-  res.json({ providers: await listProviderCredentials(uid) });
+  const unavailableProviders: ProviderId[] = [];
+  const providers = await listProviderCredentials(uid, unavailableProviders);
+  res.json({ providers, unavailableProviders });
 }
 
 /** Check which catalogued Gemini chat models this key's Google project exposes. */

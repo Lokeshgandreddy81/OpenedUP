@@ -144,7 +144,7 @@ test("Credential HTTP Controller: list, put, patch endpoint, and remove", async 
     const listRes2 = mockResponse();
     await listCredentials(reqBase, listRes2);
     assert.equal(listRes2.statusCode, 200);
-    assert.deepEqual(listRes2.body, { providers: ["anthropic"] });
+    assert.deepEqual(listRes2.body, { providers: ["anthropic"], unavailableProviders: [] });
 
     // 4. Update endpoint successfully
     const patchReq = {

@@ -613,10 +613,10 @@ export const ProjectsScreen: React.FC<{
           errData.error.startsWith("MISSING_API_KEY:")
         ) {
           updateAssistant(
-            `**${providerConfig.providerName} API key required**\n\nConnect a key in **Customize → Providers** to use **${providerConfig.modelName}** in "${targetProject.name}".`,
+            `**${providerConfig.providerName} key unavailable**\n\nCheck the provider connection in Customize → Providers or retry after confirming the saved key.`,
             false,
             undefined,
-            ["Connect API Key"]
+            ["Check provider connection"]
           );
           return;
         }

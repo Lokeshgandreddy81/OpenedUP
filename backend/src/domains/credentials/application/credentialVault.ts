@@ -559,7 +559,10 @@ export async function updateProviderEndpoint(
   return updated;
 }
 
-export async function listProviderCredentials(userId: string): Promise<ProviderId[]> {
+export async function listProviderCredentials(
+  userId: string,
+  unavailable: ProviderId[] = []
+): Promise<ProviderId[]> {
   const rows = (await getDatabaseClient()
       .prepare(
         "SELECT provider_id FROM provider_credentials WHERE user_id = ? ORDER BY provider_id ASC"
@@ -572,6 +575,7 @@ export async function listProviderCredentials(userId: string): Promise<ProviderI
       if (credential?.apiKey.trim()) usable.push(provider_id);
     } catch (error) {
       if (!(error instanceof CredentialDecryptionError)) throw error;
+      unavailable.push(provider_id);
     }
   }
   return usable;
