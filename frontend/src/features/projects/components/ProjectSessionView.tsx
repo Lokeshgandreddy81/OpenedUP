@@ -1,10 +1,8 @@
 import React, { useState, useRef, useEffect } from "react";
 import { ChevronDown, Trash2, Files, FileText, X, Edit2, Check, Plus } from "lucide-react";
-import { getModelMeta } from "@charan-interiors/contracts";
 import {
   getKeyForModel,
   getProviderChatRequestConfig,
-  useProviderKeys,
 } from "../../customize/publicApi";
 import { useChatAuth } from "../../../app/auth/useChatAuth";
 import {
@@ -144,7 +142,6 @@ export const ProjectSessionView: React.FC<ProjectSessionViewProps> = ({
   const estimatedTokens = estimateProjectTokens(project.customInstructions, project.files);
   const capacityPercentage = Math.min(100, Math.round((estimatedTokens / MAX_PROJECT_TOKENS) * 100));
 
-  const { hasKey } = useProviderKeys();
   const { user } = useChatAuth();
   const currentMessages: ChatMessage[] = session.messages;
 
@@ -259,9 +256,9 @@ export const ProjectSessionView: React.FC<ProjectSessionViewProps> = ({
           const missingKeyMsg: ProjectSessionMessage = {
             id: assistantId,
             role: "assistant",
-            content: `**${providerConfig.providerName} API key required**\n\nConnect a key in **Customize → Providers** to use **${providerConfig.modelName}** in "${project.name}".`,
+            content: `**${providerConfig.providerName} key unavailable**\n\nRetry the question or check the provider connection in Customize → Providers to use **${providerConfig.modelName}**.`,
             timestamp: new Date().toISOString(),
-            actionChips: ["Connect API Key"],
+            actionChips: ["Check provider connection"],
             ...(attachments.length === 0 && trimmed
               ? { retryPayload: { prompt: trimmed, model, effort, attachments: [] } }
               : {}),
@@ -382,11 +379,6 @@ export const ProjectSessionView: React.FC<ProjectSessionViewProps> = ({
   };
 
   const handleModelChange = (model: AiModelId) => {
-    const metadata = getModelMeta(model);
-    if (!metadata.isFree && !hasKey(metadata.provider)) {
-      onOpenProviders();
-      return;
-    }
     setSelectedModelId(model);
     onUpdateSession({ ...session, modelId: model, updatedAt: Date.now() });
   };
@@ -624,7 +616,7 @@ export const ProjectSessionView: React.FC<ProjectSessionViewProps> = ({
           }}
           onSaveArtifact={handleSaveArtifact}
           onSelectActionChip={(chip, messageId) => {
-            if (chip === "Connect API Key") onOpenProviders();
+            if (chip === "Connect API Key" || chip === "Check provider connection") onOpenProviders();
             if (chip === "Export findings" || chip === "Export sequence") {
               const message = session.messages.find((item) => item.id === messageId);
               if (message?.role === "assistant") {

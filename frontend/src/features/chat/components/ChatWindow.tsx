@@ -1677,7 +1677,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               content: `**${providerName} key unavailable**\n\nThe saved key could not be loaded for this request. Retry once; if it continues, check the provider connection in Customize → Providers.`,
               timestamp: new Date().toISOString(),
               isStreaming: false,
-              actionChips: ["Retry request", "Check provider connection"],
+              actionChips: ["Check provider connection"],
               retryPayload: { prompt: text, model, effort, attachments },
             };
 
