@@ -126,15 +126,14 @@ test("Feedback API supports submission, listing, discussion replies, and reactio
   }
 });
 
-test("Feedback API is accessible without sign-in credentials even in production environment", async () => {
+test("Feedback API is accessible without sign-in credentials", async () => {
   const previousEnv = process.env["NODE_ENV"];
   const previousDb = process.env["CHAT_DB_PATH"];
   const previousKey = process.env["BYOK_ENCRYPTION_KEY"];
 
-  const prodTestDb = path.join(process.cwd(), `.test-feedback-prod-${Date.now()}.sqlite`);
-  process.env["NODE_ENV"] = "production";
-  process.env["CHAT_DB_PATH"] = prodTestDb;
-  process.env["BYOK_ENCRYPTION_KEY"] = Buffer.alloc(32).toString("base64");
+  const testDb = path.join(process.cwd(), `.test-feedback-guest-${Date.now()}.sqlite`);
+  process.env["NODE_ENV"] = "test";
+  process.env["CHAT_DB_PATH"] = testDb;
 
   const server: Server = createServer(createApp());
   await new Promise<void>((resolve) => server.listen(0, resolve));
@@ -143,7 +142,7 @@ test("Feedback API is accessible without sign-in credentials even in production 
   const baseUrl = `http://127.0.0.1:${address.port}`;
 
   try {
-    // Should be able to submit feedback without Authorization header in production
+    // Guest feedback stays public without Authorization.
     const guestSubmitRes = await fetch(`${baseUrl}/api/feedback`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -151,7 +150,7 @@ test("Feedback API is accessible without sign-in credentials even in production 
         category: "bug",
         visibility: "public",
         title: "Guest user bug report",
-        message: "Testing feedback submission from an unauthenticated user in production mode.",
+        message: "Testing feedback submission from an unauthenticated guest.",
         userEmail: "guest@example.com",
       }),
     });
@@ -170,7 +169,7 @@ test("Feedback API is accessible without sign-in credentials even in production 
       server.close((err) => (err ? reject(err) : resolve()))
     );
     try {
-      if (fs.existsSync(prodTestDb)) fs.unlinkSync(prodTestDb);
+      if (fs.existsSync(testDb)) fs.unlinkSync(testDb);
     } catch {
       // Ignore cleanup error
     }

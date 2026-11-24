@@ -121,7 +121,7 @@ test("Credential HTTP Controller: list, put, patch endpoint, and remove", async 
     const listRes1 = mockResponse();
     await listCredentials(reqBase, listRes1);
     assert.equal(listRes1.statusCode, 200);
-    assert.deepEqual(listRes1.body, { providers: [] });
+    assert.deepEqual(listRes1.body, { providers: [], unavailableProviders: [] });
 
     // 2. Put credential
     const putReq = {
@@ -236,7 +236,7 @@ test("Credential HTTP Controller: list, put, patch endpoint, and remove", async 
     // Verify it is gone
     const listRes3 = mockResponse();
     await listCredentials(reqBase, listRes3);
-    assert.deepEqual(listRes3.body, { providers: [] });
+    assert.deepEqual(listRes3.body, { providers: [], unavailableProviders: [] });
 
     // 8. Attestation and vault health query
     const attestRes = mockResponse();

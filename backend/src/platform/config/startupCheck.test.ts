@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
-import os from "node:os";
-import path from "node:path";
 import test from "node:test";
 import { assertProductionConfig } from "./startupCheck.js";
 
 test("assertProductionConfig passes in development mode regardless of missing vars", () => {
   const oldNodeEnv = process.env["NODE_ENV"];
+  const oldContainer = process.env["OPENEDUP_CONTAINER_RUNTIME"];
   process.env["NODE_ENV"] = "development";
+  delete process.env["OPENEDUP_CONTAINER_RUNTIME"];
   delete process.env["CHAT_DB_PATH"];
   delete process.env["BYOK_ENCRYPTION_KEY"];
   try {
@@ -14,6 +14,8 @@ test("assertProductionConfig passes in development mode regardless of missing va
   } finally {
     if (oldNodeEnv === undefined) delete process.env["NODE_ENV"];
     else process.env["NODE_ENV"] = oldNodeEnv;
+    if (oldContainer === undefined) delete process.env["OPENEDUP_CONTAINER_RUNTIME"];
+    else process.env["OPENEDUP_CONTAINER_RUNTIME"] = oldContainer;
   }
 });
 
@@ -70,10 +72,12 @@ test("assertProductionConfig logs warning but does not throw when CRON_SECRET is
   const oldKey = process.env["BYOK_ENCRYPTION_KEY"];
   const oldCron = process.env["CRON_SECRET"];
   const oldDb = process.env["CHAT_DB_PATH"];
+  const oldDbUrl = process.env["DATABASE_URL"];
   process.env["NODE_ENV"] = "production";
   delete process.env["ALLOW_DEV_HEADER_AUTH"];
   process.env["BYOK_ENCRYPTION_KEY"] = Buffer.alloc(32, 1).toString("base64");
   process.env["CHAT_DB_PATH"] = "/var/data/journal/chat.sqlite";
+  process.env["DATABASE_URL"] = "postgresql://user:pass@db.example.com:5432/postgres";
   delete process.env["CRON_SECRET"];
 
   const warnings: string[] = [];
@@ -95,6 +99,8 @@ test("assertProductionConfig logs warning but does not throw when CRON_SECRET is
     else process.env["CRON_SECRET"] = oldCron;
     if (oldDb === undefined) delete process.env["CHAT_DB_PATH"];
     else process.env["CHAT_DB_PATH"] = oldDb;
+    if (oldDbUrl === undefined) delete process.env["DATABASE_URL"];
+    else process.env["DATABASE_URL"] = oldDbUrl;
   }
 });
 
@@ -123,7 +129,7 @@ test("assertProductionConfig succeeds in production when DATABASE_URL is set wit
   }
 });
 
-test("assertProductionConfig throws in production if database is unconfigured or SQLite path is temporary", () => {
+test("assertProductionConfig requires PostgreSQL in production", () => {
   const oldNodeEnv = process.env["NODE_ENV"];
   const oldKey = process.env["BYOK_ENCRYPTION_KEY"];
   const oldDbUrl = process.env["DATABASE_URL"];
@@ -135,29 +141,28 @@ test("assertProductionConfig throws in production if database is unconfigured or
   delete process.env["CHAT_DB_PATH"];
 
   try {
-    // Unset both DATABASE_URL and CHAT_DB_PATH
-    assert.throws(
-      () => assertProductionConfig(),
-      /Production database is unconfigured. Either DATABASE_URL .* or a persistent CHAT_DB_PATH/
-    );
-
-    // Memory
-    process.env["CHAT_DB_PATH"] = ":memory:";
-    assert.throws(
-      () => assertProductionConfig(),
-      /CHAT_DB_PATH cannot be ':memory:'/
-    );
-
-    // Temp directory
-    process.env["CHAT_DB_PATH"] = path.join(os.tmpdir(), "chat.sqlite");
-    assert.throws(
-      () => assertProductionConfig(),
-      /CHAT_DB_PATH points to a temporary directory/
-    );
-
-    // Valid durable path succeeds
+    // A configured SQLite path does not satisfy production persistence.
     process.env["CHAT_DB_PATH"] = "/var/data/journal/chat.sqlite";
+    assert.throws(
+      () => assertProductionConfig(),
+      /DATABASE_URL is required in production/
+    );
+
+    // A SQLite URI is rejected as the database URL.
+    process.env["DATABASE_URL"] = "sqlite:///var/data/journal/chat.sqlite";
+    assert.throws(
+      () => assertProductionConfig(),
+      /DATABASE_URL must use the postgres:\/\/ or postgresql:\/\/ scheme/
+    );
+
+    // PostgreSQL is accepted, but malformed URLs fail clearly.
+    process.env["DATABASE_URL"] = "postgresql://user:pass@db.example.com:6543/postgres";
     assert.doesNotThrow(() => assertProductionConfig());
+    process.env["DATABASE_URL"] = "not-a-url";
+    assert.throws(
+      () => assertProductionConfig(),
+      /DATABASE_URL must be a valid PostgreSQL connection URI/
+    );
   } finally {
     if (oldNodeEnv === undefined) delete process.env["NODE_ENV"];
     else process.env["NODE_ENV"] = oldNodeEnv;
@@ -167,5 +172,41 @@ test("assertProductionConfig throws in production if database is unconfigured or
     else process.env["DATABASE_URL"] = oldDbUrl;
     if (oldDb === undefined) delete process.env["CHAT_DB_PATH"];
     else process.env["CHAT_DB_PATH"] = oldDb;
+  }
+});
+
+test("assertProductionConfig rejects SQLite in a Vercel container without NODE_ENV", () => {
+  const oldNodeEnv = process.env["NODE_ENV"];
+  const oldContainer = process.env["OPENEDUP_CONTAINER_RUNTIME"];
+  const oldKey = process.env["BYOK_ENCRYPTION_KEY"];
+  const oldDbUrl = process.env["DATABASE_URL"];
+  const oldDbPath = process.env["CHAT_DB_PATH"];
+  const oldHeaderAuth = process.env["ALLOW_DEV_HEADER_AUTH"];
+
+  delete process.env["NODE_ENV"];
+  process.env["OPENEDUP_CONTAINER_RUNTIME"] = "1";
+  process.env["BYOK_ENCRYPTION_KEY"] = Buffer.alloc(32, 1).toString("base64");
+  delete process.env["ALLOW_DEV_HEADER_AUTH"];
+  delete process.env["DATABASE_URL"];
+  process.env["CHAT_DB_PATH"] = "/var/data/journal/chat.sqlite";
+
+  try {
+    assert.throws(
+      () => assertProductionConfig(),
+      /DATABASE_URL is required in production/
+    );
+  } finally {
+    if (oldNodeEnv === undefined) delete process.env["NODE_ENV"];
+    else process.env["NODE_ENV"] = oldNodeEnv;
+    if (oldContainer === undefined) delete process.env["OPENEDUP_CONTAINER_RUNTIME"];
+    else process.env["OPENEDUP_CONTAINER_RUNTIME"] = oldContainer;
+    if (oldKey === undefined) delete process.env["BYOK_ENCRYPTION_KEY"];
+    else process.env["BYOK_ENCRYPTION_KEY"] = oldKey;
+    if (oldDbUrl === undefined) delete process.env["DATABASE_URL"];
+    else process.env["DATABASE_URL"] = oldDbUrl;
+    if (oldDbPath === undefined) delete process.env["CHAT_DB_PATH"];
+    else process.env["CHAT_DB_PATH"] = oldDbPath;
+    if (oldHeaderAuth === undefined) delete process.env["ALLOW_DEV_HEADER_AUTH"];
+    else process.env["ALLOW_DEV_HEADER_AUTH"] = oldHeaderAuth;
   }
 });

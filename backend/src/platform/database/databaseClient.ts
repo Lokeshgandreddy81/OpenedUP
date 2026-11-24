@@ -145,14 +145,22 @@ function createPostgresClient(): DatabaseClient {
 
 let client: DatabaseClient | undefined;
 
+export function isPostgresRequired(): boolean {
+  return (
+    process.env["VERCEL"] === "1" ||
+    process.env["OPENEDUP_CONTAINER_RUNTIME"] === "1" ||
+    process.env["NODE_ENV"] === "production" ||
+    process.env["REQUIRE_DATABASE_URL"] === "1"
+  );
+}
+
 /** One repository-facing async interface with local SQLite and production Postgres drivers. */
 export function getDatabaseClient(): DatabaseClient {
   if (client) return client;
 
   const isVercel = process.env["VERCEL"] === "1";
   const isVercelContainer = process.env["OPENEDUP_CONTAINER_RUNTIME"] === "1";
-  const requireDatabaseUrl =
-    (isVercel && !isVercelContainer) || process.env["REQUIRE_DATABASE_URL"] === "1";
+  const requireDatabaseUrl = isPostgresRequired();
   const databaseUrl = process.env["DATABASE_URL"]?.trim();
 
   if (databaseUrl) {
@@ -160,10 +168,10 @@ export function getDatabaseClient(): DatabaseClient {
     return client;
   }
 
-  // On Vercel serverless or when REQUIRE_DATABASE_URL=1, DATABASE_URL is strictly required; no SQLite fallback is permitted.
+  // Production and Vercel runtimes must use durable PostgreSQL; SQLite is local-development only.
   if (requireDatabaseUrl) {
     throw new Error(
-      isVercel
+      isVercel || isVercelContainer
         ? "DATABASE_URL is required for persistent production storage on Vercel."
         : "DATABASE_URL is required for persistent production storage."
     );

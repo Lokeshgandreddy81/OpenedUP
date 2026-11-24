@@ -66,6 +66,53 @@ test("/health returns 503 via Postgres path when DATABASE_URL is unreachable", a
   }
 });
 
+test("production health and readiness reject SQLite in a Vercel container", async () => {
+  const previous = {
+    vercel: process.env["VERCEL"],
+    container: process.env["OPENEDUP_CONTAINER_RUNTIME"],
+    nodeEnv: process.env["NODE_ENV"],
+    requireUrl: process.env["REQUIRE_DATABASE_URL"],
+    dbUrl: process.env["DATABASE_URL"],
+    dbPath: process.env["CHAT_DB_PATH"],
+  };
+  delete process.env["VERCEL"];
+  process.env["OPENEDUP_CONTAINER_RUNTIME"] = "1";
+  delete process.env["NODE_ENV"];
+  delete process.env["REQUIRE_DATABASE_URL"];
+  delete process.env["DATABASE_URL"];
+  process.env["CHAT_DB_PATH"] = ":memory:";
+  closeChatDatabase();
+  resetDatabaseClientForTests();
+
+  try {
+    const health = mockRes();
+    await getHealthz({} as unknown as Request, health.res);
+    assert.equal(health.getStatus(), 503);
+    assert.equal(health.getBody()["database"], "error");
+    assert.equal(health.getBody()["driver"], "sqlite");
+
+    const readiness = mockRes();
+    await getReadyz({} as unknown as Request, readiness.res);
+    assert.equal(readiness.getStatus(), 503);
+    assert.equal(readiness.getBody()["persistentStorageReady"], false);
+  } finally {
+    closeChatDatabase();
+    resetDatabaseClientForTests();
+    for (const [key, value] of Object.entries(previous)) {
+      const envKey = {
+        vercel: "VERCEL",
+        container: "OPENEDUP_CONTAINER_RUNTIME",
+        nodeEnv: "NODE_ENV",
+        requireUrl: "REQUIRE_DATABASE_URL",
+        dbUrl: "DATABASE_URL",
+        dbPath: "CHAT_DB_PATH",
+      }[key] as string;
+      if (value === undefined) delete process.env[envKey];
+      else process.env[envKey] = value;
+    }
+  }
+});
+
 test("/readyz returns 503 when the conversations table is missing", async () => {
   const oldDbUrl = process.env["DATABASE_URL"];
   const oldChatDbPath = process.env["CHAT_DB_PATH"];

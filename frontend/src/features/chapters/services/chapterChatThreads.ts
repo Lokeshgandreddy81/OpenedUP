@@ -11,7 +11,7 @@ export interface ChapterChatMessage {
   attachments?: ChatAttachmentFile[];
   attachmentsUnavailable?: boolean;
   citations?: Array<{ id: string; pageNumber?: number; sourceName?: string }>;
-  action?: "connect-provider";
+  action?: "connect-provider" | "check-provider-connection";
   abstained?: boolean;
   isStreaming?: boolean;
   generationStatus?: "stopped" | "error";

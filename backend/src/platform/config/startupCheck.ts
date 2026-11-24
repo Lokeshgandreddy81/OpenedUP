@@ -1,13 +1,13 @@
-import os from "node:os";
-import path from "node:path";
-
 /**
  * Validates mandatory environment variables when starting the server in production mode.
  * Fails fast with clear fatal error messages if critical persistent storage or security
  * configurations are missing or insecure.
  */
 export function assertProductionConfig(): void {
-  if (process.env["NODE_ENV"] !== "production") {
+  const isProductionRuntime =
+    process.env["NODE_ENV"] === "production" ||
+    process.env["OPENEDUP_CONTAINER_RUNTIME"] === "1";
+  if (!isProductionRuntime) {
     return;
   }
 
@@ -37,35 +37,20 @@ export function assertProductionConfig(): void {
     );
   }
 
-  // 4. Database configuration: EITHER DATABASE_URL (preferred) OR non-temp CHAT_DB_PATH
+  // 4. Production persistence must use PostgreSQL; SQLite is local-development only.
   const databaseUrl = process.env["DATABASE_URL"]?.trim();
-  if (databaseUrl) {
-    // DATABASE_URL is provided (PostgreSQL driver). CHAT_DB_PATH is not required.
-    return;
-  }
-
-  const dbPath = process.env["CHAT_DB_PATH"]?.trim();
-  if (!dbPath) {
+  if (!databaseUrl) {
     throw new Error(
-      "FATAL: Production database is unconfigured. Either DATABASE_URL (for PostgreSQL) or a persistent CHAT_DB_PATH (for SQLite) is required in production."
+      "FATAL: DATABASE_URL is required in production. Configure the PostgreSQL connection string; SQLite is not supported for production persistence."
     );
   }
-
-  if (dbPath === ":memory:") {
-    throw new Error(
-      "FATAL: CHAT_DB_PATH cannot be ':memory:' in production. Persistent durable storage is required."
-    );
+  let protocol: string;
+  try {
+    protocol = new URL(databaseUrl).protocol;
+  } catch {
+    throw new Error("FATAL: DATABASE_URL must be a valid PostgreSQL connection URI.");
   }
-
-  const resolvedDb = path.resolve(dbPath);
-  const resolvedTmp = path.resolve(os.tmpdir());
-  if (
-    resolvedDb.startsWith(resolvedTmp) ||
-    resolvedDb.startsWith("/tmp") ||
-    resolvedDb.startsWith("/var/tmp")
-  ) {
-    throw new Error(
-      `FATAL: CHAT_DB_PATH points to a temporary directory (${dbPath}). A durable persistent volume is required.`
-    );
+  if (protocol !== "postgres:" && protocol !== "postgresql:") {
+    throw new Error("FATAL: DATABASE_URL must use the postgres:// or postgresql:// scheme.");
   }
 }
