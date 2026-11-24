@@ -1566,7 +1566,7 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                                     className="px-3 py-1 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white text-[11px] font-medium transition-colors cursor-pointer shrink-0 flex items-center gap-1 border-0"
                                   >
                                     <KeyRound size={11} />
-                                    <span>Connect Key</span>
+                                    <span>Check provider connection</span>
                                   </button>
                                 )}
                               </div>
