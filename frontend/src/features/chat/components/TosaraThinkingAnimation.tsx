@@ -30,19 +30,9 @@ const Petals = ({ fill }: { fill: string }) => (
   </g>
 );
 
-// Dual tapered Saturn ring arcs, kept behind the mark and inside the viewBox.
-const RingArcs = ({ fill, opacity = 0.38 }: { fill: string; opacity?: number }) => (
-  <g fill={fill} opacity={opacity} transform="scale(0.82)">
-    {/* Arc 1 */}
-    <path
-      d="M 41.1 -10.7 C 42.2 -6.8 43.5 -1.4 43.5 0 C 43.5 8 42 16 39 23.5 C 36 31 31 37.5 25 41.5 C 19 45.5 12 44.5 6 43 C 0 41.5 -7 38.5 -12 35 C -17 31.5 -22 26.5 -26 21 C -30 15.5 -33 9 -34.5 3 C -36 -3 -36 -8.5 -35.5 -10.7 C -35 -12.9 -35.3 -12.5 -34.5 -10 C -33.7 -7.5 -31 -1 -29 3.5 C -27 8 -24 14.5 -20 19.5 C -16 24.5 -11 29.5 -6 32.5 C -1 35.5 5 37.5 11 38.5 C 17 39.5 23 38 28 35 C 33 32 37 27 39.5 22 C 42 17 43 10.5 43 4 C 43 -2.5 42 -7 41.1 -10.7 Z"
-    />
-    {/* Arc 2 */}
-    <path
-      d="M 41.1 -10.7 C 42.2 -6.8 43.5 -1.4 43.5 0 C 43.5 8 42 16 39 23.5 C 36 31 31 37.5 25 41.5 C 19 45.5 12 44.5 6 43 C 0 41.5 -7 38.5 -12 35 C -17 31.5 -22 26.5 -26 21 C -30 15.5 -33 9 -34.5 3 C -36 -3 -36 -8.5 -35.5 -10.7 C -35 -12.9 -35.3 -12.5 -34.5 -10 C -33.7 -7.5 -31 -1 -29 3.5 C -27 8 -24 14.5 -20 19.5 C -16 24.5 -11 29.5 -6 32.5 C -1 35.5 5 37.5 11 38.5 C 17 39.5 23 38 28 35 C 33 32 37 27 39.5 22 C 42 17 43 10.5 43 4 C 43 -2.5 42 -7 41.1 -10.7 Z"
-      transform="rotate(180 0 0)"
-    />
-  </g>
+// A fine ellipse gives the orbit a clean outline at the chat's small icon size.
+const Ring = ({ color }: { color: string }) => (
+  <ellipse cx="0" cy="0" rx="36" ry="23" fill="none" stroke={color} strokeWidth="2.2" />
 );
 
 export const TosaraThinkingAnimation: React.FC<TosaraThinkingAnimationProps> = ({
@@ -89,15 +79,15 @@ export const TosaraThinkingAnimation: React.FC<TosaraThinkingAnimationProps> = (
       role="img"
       aria-label={label}
     >
-      {/* Slow, quiet orbit keeps the ring secondary to the logo. */}
+      {/* Thin, full-color orbit stays crisp and secondary to the logo. */}
       <g style={{ transform: "rotate(-28deg) scaleY(0.62)", transformOrigin: "0 0" }}>
         <g
           style={{
             transformOrigin: "0 0",
-            animation: "tosaraRingOrbit 5s linear infinite",
+            animation: "tosaraRingOrbit 8s linear infinite",
           }}
         >
-          <RingArcs fill={color} opacity={0.38} />
+          <Ring color={color} />
         </g>
       </g>
 
