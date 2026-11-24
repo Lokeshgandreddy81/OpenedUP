@@ -33,6 +33,14 @@ import { ConversationRepository } from "../../conversations/repositories/convers
 import { AppError } from "../../../platform/errors/errors.js";
 import { getRequestIdentity } from "../../../platform/auth/identity.js";
 import { checkAdminAccess } from "../../../platform/auth/adminAuth.js";
+import { CredentialDecryptionError } from "../../credentials/application/credentialVault.js";
+
+const PROVIDER_CREDENTIAL_UNAVAILABLE =
+  "The saved provider key could not be opened. Re-enter it in Customize → Providers.";
+
+function isCredentialDecryptionFailure(error: unknown): boolean {
+  return error instanceof CredentialDecryptionError;
+}
 
 function requireUserCredential(
   req: Request,
@@ -199,12 +207,19 @@ export async function handleChat(req: Request, res: Response, _next: NextFunctio
           : isBadRequest
             ? 400
             : 500;
-    const errorText = timeoutSignal.aborted
+    const credentialUnavailable = isCredentialDecryptionFailure(error);
+    const errorText = credentialUnavailable
+      ? PROVIDER_CREDENTIAL_UNAVAILABLE
+      : timeoutSignal.aborted
       ? "This model took too long to respond. Try again or choose another model."
       : status === 500
         ? publicProviderError(message)
         : redactSecretsString(message);
-    res.status(status).json({ error: errorText, requestId: req.id });
+    res.status(status).json({
+      error: errorText,
+      ...(credentialUnavailable ? { code: "PROVIDER_CREDENTIAL_UNAVAILABLE" } : {}),
+      requestId: req.id,
+    });
   }
 }
 
@@ -237,8 +252,12 @@ export async function handleChatStream(
       model: payload.model,
       failureCategory: classifyProviderFailure(error),
     });
+    const credentialUnavailable = isCredentialDecryptionFailure(error);
     res.status(500).json({
-      error: "Provider credentials could not be loaded. Check the server configuration.",
+      error: credentialUnavailable
+        ? PROVIDER_CREDENTIAL_UNAVAILABLE
+        : "Provider credentials could not be loaded. Check the server configuration.",
+      ...(credentialUnavailable ? { code: "PROVIDER_CREDENTIAL_UNAVAILABLE" } : {}),
       requestId: req.id,
     });
     return;
@@ -398,7 +417,14 @@ export async function handleChapterChat(
   } catch (error: unknown) {
     const status = error instanceof AppError ? error.statusCode : 400;
     res.status(status).json({
-      error: error instanceof Error ? error.message : "The selected model is unavailable.",
+      error: isCredentialDecryptionFailure(error)
+        ? PROVIDER_CREDENTIAL_UNAVAILABLE
+        : error instanceof Error
+          ? error.message
+          : "The selected model is unavailable.",
+      ...(isCredentialDecryptionFailure(error)
+        ? { code: "PROVIDER_CREDENTIAL_UNAVAILABLE" }
+        : {}),
       requestId: req.id,
     });
     return;
@@ -457,7 +483,14 @@ export async function handleChapterChatStream(
   } catch (error: unknown) {
     const status = error instanceof AppError ? error.statusCode : 400;
     res.status(status).json({
-      error: error instanceof Error ? error.message : "The selected model is unavailable.",
+      error: isCredentialDecryptionFailure(error)
+        ? PROVIDER_CREDENTIAL_UNAVAILABLE
+        : error instanceof Error
+          ? error.message
+          : "The selected model is unavailable.",
+      ...(isCredentialDecryptionFailure(error)
+        ? { code: "PROVIDER_CREDENTIAL_UNAVAILABLE" }
+        : {}),
       requestId: req.id,
     });
     return;

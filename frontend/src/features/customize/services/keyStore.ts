@@ -525,7 +525,13 @@ export function useProviderKeys() {
         if (currentUserId) {
           const requestUserId = currentUserId;
           void fetchAccountProviders(requestUserId).then((providers) => {
-            if (activeAccountUserId === requestUserId) setAccountProviders(providers);
+            if (activeAccountUserId === requestUserId) {
+              setAccountProviders(providers);
+              setUnavailableProviders(unavailableProvidersByUser.get(requestUserId) ?? []);
+              setProviderStatusUnavailable(
+                Boolean(providerStatusUnavailableByUser.get(requestUserId))
+              );
+            }
           });
         }
       }
