@@ -507,37 +507,24 @@ export function useProviderKeys() {
       const trimmedKey = apiKey.trim();
       if (user && trimmedKey) {
         const requestUserId = user.uid;
-        try {
-          const response = await fetchAccountCredentialRequest(requestUserId, "/api/credentials", {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ provider, apiKey: trimmedKey, baseUrl }),
-          });
-          if (!response.ok) {
-            throw await getCredentialError(response, "Could not save provider key to your account.");
-          }
-          if (currentUserIdRef.current !== requestUserId) {
-            throw new Error("The signed-in account changed. Retry saving the provider key.");
-          }
-          delete memoryKeys[provider];
-          saveStoredKey(provider, "", baseUrl, requestUserId);
-          const accountProviders = cachedAccountProvidersByUser.get(requestUserId) ?? [];
-          if (!accountProviders.includes(provider)) {
-            cachedAccountProvidersByUser.set(requestUserId, [...accountProviders, provider]);
-          }
-          notifySync(true);
-        } catch (accountErr) {
-          console.warn(
-            "Could not sync provider credential to account; saving key locally in browser:",
-            accountErr
-          );
-          saveStoredKey(provider, trimmedKey, baseUrl, requestUserId);
-          const accountProviders = cachedAccountProvidersByUser.get(requestUserId) ?? [];
-          if (!accountProviders.includes(provider)) {
-            cachedAccountProvidersByUser.set(requestUserId, [...accountProviders, provider]);
-          }
-          notifySync(true);
+        const response = await fetchAccountCredentialRequest(requestUserId, "/api/credentials", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ provider, apiKey: trimmedKey, baseUrl }),
+        });
+        if (!response.ok) {
+          throw await getCredentialError(response, "Could not save provider key to your account.");
         }
+        if (currentUserIdRef.current !== requestUserId) {
+          throw new Error("The signed-in account changed. Retry saving the provider key.");
+        }
+        delete memoryKeys[provider];
+        saveStoredKey(provider, "", baseUrl, requestUserId);
+        const accountProviders = cachedAccountProvidersByUser.get(requestUserId) ?? [];
+        if (!accountProviders.includes(provider)) {
+          cachedAccountProvidersByUser.set(requestUserId, [...accountProviders, provider]);
+        }
+        notifySync(true);
       } else {
         saveStoredKey(provider, trimmedKey, baseUrl, null);
       }
@@ -564,7 +551,7 @@ export function useProviderKeys() {
           );
         }
       } catch (err) {
-        console.warn("Could not sync provider endpoint to account; saving locally:", err);
+        throw err;
       }
       if (currentUserIdRef.current !== requestUserId) {
         throw new Error("The signed-in account changed. Retry saving the provider endpoint.");
@@ -594,7 +581,7 @@ export function useProviderKeys() {
             );
           }
         } catch (err) {
-          console.warn("Could not remove credential from backend account; removing locally:", err);
+          throw err;
         }
         if (currentUserIdRef.current !== requestUserId) {
           throw new Error("The signed-in account changed. Retry removing the provider key.");

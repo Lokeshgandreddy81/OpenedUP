@@ -30,11 +30,6 @@ const Petals = ({ fill }: { fill: string }) => (
   </g>
 );
 
-// A fine ellipse gives the orbit a clean outline at the chat's small icon size.
-const Ring = ({ color }: { color: string }) => (
-  <ellipse cx="0" cy="0" rx="36" ry="23" fill="none" stroke={color} strokeWidth="2.2" />
-);
-
 export const TosaraThinkingAnimation: React.FC<TosaraThinkingAnimationProps> = ({
   size = "inline",
   fixedStage,
@@ -68,7 +63,7 @@ export const TosaraThinkingAnimation: React.FC<TosaraThinkingAnimationProps> = (
     );
   }
 
-  // ── Live Saturn-spin thinking indicator ─────────────────────────────────────
+  // ── Live logo-spin thinking indicator ───────────────────────────────────────
   return (
     <svg
       viewBox="-40 -40 80 80"
@@ -79,23 +74,11 @@ export const TosaraThinkingAnimation: React.FC<TosaraThinkingAnimationProps> = (
       role="img"
       aria-label={label}
     >
-      {/* Thin, full-color orbit stays crisp and secondary to the logo. */}
-      <g style={{ transform: "rotate(-28deg) scaleY(0.62)", transformOrigin: "0 0" }}>
-        <g
-          style={{
-            transformOrigin: "0 0",
-            animation: "tosaraRingOrbit 8s linear infinite",
-          }}
-        >
-          <Ring color={color} />
-        </g>
-      </g>
-
-      {/* Canonical Sara mark, rotating slowly as one solid shape. */}
+      {/* Keep the four-petal mark unchanged; spin it once per 1.2 seconds while thinking. */}
       <g
         style={{
           transformOrigin: "0 0",
-          animation: "tosaraCoreBlast 3.6s linear infinite",
+          animation: "tosaraCoreBlast 1.2s linear infinite",
         }}
       >
         <Petals fill={color} />

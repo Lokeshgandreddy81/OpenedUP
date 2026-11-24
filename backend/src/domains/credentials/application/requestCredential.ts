@@ -1,7 +1,7 @@
 import type { Request } from "express";
 import { getModelMeta, type ChatRequest, type ProviderId } from "@charan-interiors/contracts";
 import { sanitizeApiKey, sanitizeBaseUrl } from "../../../platform/config/index.js";
-import { getProviderCredential } from "./credentialVault.js";
+import { CredentialDecryptionError, getProviderCredential } from "./credentialVault.js";
 import { logEvent } from "../../../platform/observability/logger.js";
 
 export type ProviderModelRequest = Pick<ChatRequest, "model" | "customModel" | "customProvider">;
@@ -36,6 +36,7 @@ export async function resolveRequestProviderCredential(
         provider,
         error: error instanceof Error ? error.message : "UnknownError",
       });
+      if (error instanceof CredentialDecryptionError) throw error;
     }
   }
 

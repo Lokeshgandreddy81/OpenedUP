@@ -1674,10 +1674,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             const assistantMessage: ChatMessage = {
               ...optimisticAssistantMessage,
               role: "assistant",
-              content: `**${providerName} API key required**\n\nConnect a key in **Customize → Providers** to use **${modelName}**.`,
+              content: `**${providerName} key unavailable**\n\nThe saved key could not be loaded for this request. Retry once; if it continues, check the provider connection in Customize → Providers.`,
               timestamp: new Date().toISOString(),
               isStreaming: false,
-              actionChips: ["Connect API Key"],
+              actionChips: ["Retry request", "Check provider connection"],
               retryPayload: { prompt: text, model, effort, attachments },
             };
 
@@ -2261,6 +2261,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                           return;
                         }
                         if (chip === "Connect API Key") {
+                          handleOpenProvidersTab();
+                          return;
+                        }
+                        if (chip === "Check provider connection") {
                           handleOpenProvidersTab();
                           return;
                         }
