@@ -8,6 +8,8 @@ Feedback can deploy and roll back independently while clients continue using the
 
 Shared Zod request/response schemas, frontend response validation, OpenAPI paths, a Feedback-only Express app/server entrypoint, and isolation/readiness tests are complete. The service entrypoint builds with `npm run --workspace=@charan-interiors/backend build:feedback` and exposes only feedback plus health routes. It reuses the backend workspace's auth, database, observability, notification, and feedback modules, so this is a process/build boundary rather than an independently deployed Vercel project. Production routing and database ownership have not changed. Complete the production topology baseline before project provisioning and Preview routing.
 
+Notification lifecycle logs now retain correlation ID, category, status, attempt, and error type while omitting feedback text, title, sender/destination contact data, and raw provider response bodies. Delivery and API response behavior are unchanged.
+
 ## API seam
 
 - Preserve `GET/POST /api/feedback`, `POST /api/feedback/:id/comments`, `POST /api/feedback/:id/like`, `PATCH /api/feedback/:id/status`, and `DELETE /api/feedback/:id`.

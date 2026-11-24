@@ -22,11 +22,24 @@ export interface FeedbackNotificationResult {
   method: "resend" | "webhook" | "not_configured" | "failed";
 }
 
+interface FeedbackNotificationLogger {
+  info: (context: Record<string, unknown>, message: string) => void;
+  warn: (context: Record<string, unknown>, message: string) => void;
+  error: (context: Record<string, unknown>, message: string) => void;
+}
+
 export class FeedbackNotificationService {
   private readonly destinationEmail: string;
+  private readonly logger: FeedbackNotificationLogger;
+  private readonly fetcher: typeof fetch;
 
-  constructor(destinationEmail: string = TARGET_FEEDBACK_EMAIL) {
+  constructor(
+    destinationEmail: string = TARGET_FEEDBACK_EMAIL,
+    dependencies: { logger?: FeedbackNotificationLogger; fetcher?: typeof fetch } = {}
+  ) {
     this.destinationEmail = destinationEmail;
+    this.logger = dependencies.logger ?? logger;
+    this.fetcher = dependencies.fetcher ?? fetch;
   }
 
   getDestinationEmail(): string {
@@ -39,14 +52,11 @@ export class FeedbackNotificationService {
   async notifyFounders(feedback: FeedbackItem): Promise<FeedbackNotificationResult> {
     const email = this.buildEmail(feedback);
 
-    logger.info(
+    this.logger.info(
       {
         feedbackId: feedback.id,
         category: feedback.category,
         sentiment: feedback.sentiment,
-        targetEmail: this.destinationEmail,
-        userEmail: feedback.userEmail,
-        title: feedback.title,
       },
       "Founder feedback notification queued for dispatch"
     );
@@ -56,7 +66,7 @@ export class FeedbackNotificationService {
     if (resendApiKey) {
       for (let attempt = 1; attempt <= 3; attempt += 1) {
         try {
-          const response = await fetch("https://api.resend.com/emails", {
+          const response = await this.fetcher("https://api.resend.com/emails", {
             method: "POST",
             signal: AbortSignal.timeout(10_000),
             headers: {
@@ -76,22 +86,26 @@ export class FeedbackNotificationService {
 
           if (response.ok) {
             const result = (await response.json().catch(() => ({}))) as { id?: string };
-            logger.info(
+            this.logger.info(
               { feedbackId: feedback.id, emailId: result.id },
               "Feedback email accepted by Resend"
             );
             return { accepted: true, method: "resend" };
           }
 
-          const errText = await response.text();
-          logger.warn(
-            { feedbackId: feedback.id, status: response.status, errText, attempt },
+          this.logger.warn(
+            { feedbackId: feedback.id, status: response.status, attempt },
             "Resend dispatch failed"
           );
+          await response.body?.cancel().catch(() => undefined);
           if (response.status < 500 && response.status !== 429) break;
         } catch (err) {
-          logger.warn(
-            { feedbackId: feedback.id, err, attempt },
+          this.logger.warn(
+            {
+              feedbackId: feedback.id,
+              errorType: err instanceof Error ? err.name : "UnknownError",
+              attempt,
+            },
             "Network error during Resend email dispatch"
           );
         }
@@ -105,7 +119,7 @@ export class FeedbackNotificationService {
     const webhookUrl = process.env["FEEDBACK_WEBHOOK_URL"]?.trim();
     if (webhookUrl) {
       try {
-        const response = await fetch(webhookUrl, {
+        const response = await this.fetcher(webhookUrl, {
           method: "POST",
           signal: AbortSignal.timeout(10_000),
           headers: { "Content-Type": "application/json" },
@@ -114,22 +128,28 @@ export class FeedbackNotificationService {
           }),
         });
         if (response.ok) return { accepted: true, method: "webhook" };
-        logger.warn(
+        await response.body?.cancel().catch(() => undefined);
+        this.logger.warn(
           { feedbackId: feedback.id, status: response.status },
           "Feedback webhook returned an error"
         );
       } catch (err) {
-        logger.warn({ feedbackId: feedback.id, err }, "Webhook notification failed");
+        this.logger.warn(
+          {
+            feedbackId: feedback.id,
+            errorType: err instanceof Error ? err.name : "UnknownError",
+          },
+          "Webhook notification failed"
+        );
       }
     }
 
     // The feedback itself is already persisted; do not report that as a delivered notification.
     const method = resendApiKey || webhookUrl ? "failed" : "not_configured";
-    logger.error(
+    this.logger.error(
       {
         feedbackId: feedback.id,
-        destination: this.destinationEmail,
-        summary: email.subject,
+        method,
       },
       method === "not_configured"
         ? "Feedback notification has no delivery provider configured"
