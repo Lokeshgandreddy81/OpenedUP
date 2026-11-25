@@ -20,12 +20,15 @@ if (existsSync(localConfigPath)) {
           typeof item === "object" &&
           typeof item.provider === "string" &&
           typeof item.model === "string" &&
-          typeof item.key === "string" &&
           item.provider.trim() &&
-          item.model.trim() &&
-          item.key
-        )
-          configs.push({ provider: item.provider.trim(), model: item.model.trim(), key: item.key });
+          item.model.trim()
+        ) {
+          configs.push({
+            provider: item.provider.trim(),
+            model: item.model.trim(),
+            key: typeof item.key === "string" ? item.key : "",
+          });
+        }
       }
     }
   } catch {
@@ -37,8 +40,8 @@ if (existsSync(localConfigPath)) {
 
 for (const suffix of ["", "_2"]) {
   const model = process.env[`INTELLIGENT_UI_EVAL_MODEL${suffix}`]?.trim();
-  const key = process.env[`INTELLIGENT_UI_EVAL_API_KEY${suffix}`];
-  if (model && key)
+  const key = process.env[`INTELLIGENT_UI_EVAL_API_KEY${suffix}`] ?? "";
+  if (model)
     configs.push({
       provider: process.env[`INTELLIGENT_UI_EVAL_PROVIDER${suffix}`]?.trim() || "auto",
       model,
@@ -46,13 +49,25 @@ for (const suffix of ["", "_2"]) {
     });
 }
 
+const runnableConfigs: EvalConfig[] = [];
+for (const config of configs) {
+  const key = config.key.trim();
+  if (!key || key === "PASTE_KEY_HERE") {
+    process.stdout.write(`${config.provider}/${config.model}: skipped: no key\n`);
+    continue;
+  }
+  runnableConfigs.push({ ...config, key });
+}
+
 if (!configs.length) {
   process.stdout.write(
     "No eval models configured. Add {provider, model, key} entries to backend/.eval.providers.local.json or set INTELLIGENT_UI_EVAL_MODEL and INTELLIGENT_UI_EVAL_API_KEY.\n"
   );
+} else if (!runnableConfigs.length) {
+  process.stdout.write("No configured eval models have keys; live evaluation skipped.\n");
 } else {
   const rows: Array<Record<string, string | number>> = [];
-  for (const config of configs) {
+  for (const config of runnableConfigs) {
     let provider = config.provider;
     let validFirstTry = 0;
     let validAfterRepair = 0;
