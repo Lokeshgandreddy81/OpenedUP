@@ -15,12 +15,13 @@ import {
   ZoomIn,
 } from "lucide-react";
 import type { ChatMessage } from "./chatTypes";
-import type { LiveChatProgress } from "./thinkingProgress";
+import { isComparisonWorkspaceStage, type LiveChatProgress } from "./thinkingProgress";
 import { AssistantResponse } from "./AssistantResponse";
 import { isNearLatest, preserveScrollAnchor, type ScrollAnchor } from "./chatScrollBehavior";
 import { ImageLightboxModal } from "./ImageLightboxModal";
 import { TosaraThinkingAnimation } from "./TosaraThinkingAnimation";
 import { ThinkingProgressIndicator } from "./ThinkingProgressIndicator";
+import { ComparisonWorkspaceSkeleton } from "../comparison-workspace/ComparisonWorkspace";
 
 const MessageTimestamp: React.FC<{ timestamp?: string }> = ({ timestamp }) => {
   if (!timestamp) return null;
@@ -600,6 +601,10 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
               message.id === lastAssistantMessageId &&
               thinkingProgress?.mode === "tasks";
             const responsePhaseLabel = thinkingLabel || "Thinking";
+            const isComparisonWorkspaceLoading =
+              isThinking &&
+              message.id === lastAssistantMessageId &&
+              isComparisonWorkspaceStage(thinkingProgress);
             const isStopped = message.generationStatus === "stopped";
             const isError = message.generationStatus === "error";
             return (
@@ -663,6 +668,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                         />
                       </div>
                     )}
+                    {isComparisonWorkspaceLoading && <ComparisonWorkspaceSkeleton />}
                     {!isLiveTaskPlan && message.taskPlan && (
                       <div className="mb-4">
                         <ThinkingProgressIndicator

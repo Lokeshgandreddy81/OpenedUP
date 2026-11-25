@@ -11,6 +11,7 @@ import {
   cellHasSourcedEvidence,
   cellNeedsUnsourcedBadge,
   rankComparisonOptions,
+  ComparisonWorkspaceSkeleton,
 } from "./ComparisonWorkspace.js";
 import { ComparisonWorkspace } from "./ComparisonWorkspace.js";
 import {
@@ -102,4 +103,10 @@ test("a scored cell without evidenceIds renders the Unsourced, estimate badge", 
     })
   );
   assert.match(markup, /Unsourced, estimate/);
+});
+
+test("comparison workspace skeleton exposes a labeled loading placeholder", () => {
+  const markup = renderToStaticMarkup(createElement(ComparisonWorkspaceSkeleton));
+  assert.match(markup, /data-testid="comparison-workspace-skeleton"/);
+  assert.match(markup, /aria-label="Preparing comparison workspace"/);
 });

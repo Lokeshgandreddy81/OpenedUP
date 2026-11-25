@@ -302,6 +302,7 @@ export async function processChat(
     suppliedSources: [systemInstruction, JSON.stringify(payload.context ?? {})],
     enabled: comparisonGenerationEnabled(payload),
     generate: generateMultiProviderChat,
+    ...(options?.onProgress ? { onProgress: options.onProgress } : {}),
   });
   const generated = comparison?.model
     ? {
@@ -489,6 +490,7 @@ export async function processChatStream(
     },
     enabled: comparisonGenerationEnabled(payload),
     generate: generateMultiProviderChat,
+    ...(options?.onProgress ? { onProgress: options.onProgress } : {}),
   });
   let generated: Awaited<ReturnType<typeof generateMultiProviderChatStream>>;
   if (comparison?.model) {

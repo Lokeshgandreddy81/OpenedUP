@@ -13,6 +13,46 @@ import {
 
 type RankedOption = ComparisonWorkspaceOption & { score: number | null };
 
+export const ComparisonWorkspaceSkeleton: React.FC = () => (
+  <section
+    data-testid="comparison-workspace-skeleton"
+    role="status"
+    aria-label="Preparing comparison workspace"
+    className="my-4 w-full space-y-4 rounded-2xl border border-neutral-200 bg-white p-4 text-neutral-800 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 sm:p-5"
+  >
+    <header className="space-y-2">
+      <div className="h-5 w-48 animate-pulse rounded bg-neutral-200 dark:bg-neutral-700" />
+      <div className="h-3 w-64 max-w-full animate-pulse rounded bg-neutral-100 dark:bg-neutral-800" />
+    </header>
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      {[0, 1, 2].map((item) => (
+        <div
+          key={item}
+          className="space-y-2 rounded-xl border border-neutral-200 p-3 dark:border-neutral-700"
+        >
+          <div className="h-3 w-20 animate-pulse rounded bg-neutral-200 dark:bg-neutral-700" />
+          <div className="h-2 w-full animate-pulse rounded bg-neutral-100 dark:bg-neutral-800" />
+        </div>
+      ))}
+    </div>
+    <div className="overflow-hidden rounded-xl border border-neutral-200 dark:border-neutral-700">
+      {[0, 1, 2].map((row) => (
+        <div
+          key={row}
+          className="grid grid-cols-3 gap-3 border-b border-neutral-100 p-3 last:border-b-0 dark:border-neutral-800"
+        >
+          {[0, 1, 2].map((column) => (
+            <div
+              key={column}
+              className="h-3 animate-pulse rounded bg-neutral-100 dark:bg-neutral-800"
+            />
+          ))}
+        </div>
+      ))}
+    </div>
+  </section>
+);
+
 export function cellHasSourcedEvidence(
   cell: ComparisonWorkspaceCell,
   evidence: ComparisonWorkspaceEvidence[]

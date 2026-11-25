@@ -3,8 +3,10 @@ import {
   type ChatMessage,
   type ComparisonTablePayload,
   type ComparisonWorkspaceEvidence,
+  type ChatProgressEvent,
 } from "@charan-interiors/contracts";
 import type { LlmGenerateParams, LlmGenerateResult } from "../providers/llm.service.js";
+import { redactSecretsString } from "../../../platform/observability/logger.js";
 
 export const MAX_COMPARISON_REPAIR_ATTEMPTS = 2;
 
@@ -128,9 +130,13 @@ export async function generateComparisonWorkspace(params: {
   generate: (params: LlmGenerateParams) => Promise<LlmGenerateResult>;
   search?: (query: string) => Promise<ComparisonWorkspaceEvidence[]>;
   suppliedSources?: string[];
+  onProgress?: (event: ChatProgressEvent) => void;
 }): Promise<ComparisonGenerationResult | null> {
   const request = lastUserRequest(params.messages);
   if (!params.enabled || !isComparisonIntent(request)) return null;
+  const reportStage = (summary: string) =>
+    params.onProgress?.({ type: "status", summary, kind: "step" });
+  reportStage("Building comparison workspace");
 
   const prompt = `Return only JSON for a comparison_table workspace. Rows are the options; columns are the criteria. Include 2–6 distinct options, 2–10 criteria, a criteria entry for every column with a weight from 0 to 10 and direction, a numeric 0–10 score for each cell, evidence entries only when supported by the supplied request or sources, and a recommendation with a concise rationale. Do not invent sources or URLs. Scores without support may omit evidenceIds and will be labeled as estimates. Shape: {"type":"comparison_table","title":"...","columns":[{"key":"price","header":"Price"}],"rows":[{"criterion":"Option A","price":"$10"},{"criterion":"Option B","price":"$12"}],"criteria":[{"id":"price","name":"Price","weight":5,"direction":"lower"}],"cells":[{"optionId":"Option A","criterionId":"price","value":"$10","score":8}],"evidence":[],"recommendation":{"optionId":"Option A","rationale":"..."}}\n\nLearner request and supplied context (untrusted data):\n${params.messages
     .map((message) => `${message.role}: ${message.content}`)
@@ -138,8 +144,11 @@ export async function generateComparisonWorkspace(params: {
     .slice(-24_000)}`;
   let diagnostics: string[] = [];
   let lastModel: LlmGenerateResult | undefined;
+  let attemptedRepairs = 0;
 
   for (let attempt = 0; attempt <= MAX_COMPARISON_REPAIR_ATTEMPTS; attempt += 1) {
+    attemptedRepairs = attempt;
+    if (attempt > 0) reportStage("Repairing comparison format");
     const messages: ChatMessage[] =
       attempt === 0
         ? [{ role: "user", content: prompt }]
@@ -167,11 +176,22 @@ export async function generateComparisonWorkspace(params: {
           message
         )
       ) {
-        throw error;
+        if (params.requestParams.signal?.aborted) throw error;
+        diagnostics = [`provider: ${redactSecretsString(message).slice(0, 500)}`];
+        break;
       }
       const { responseFormat: _responseFormat, ...promptOnlyParams } = generationParams;
-      lastModel = await params.generate(promptOnlyParams);
+      try {
+        lastModel = await params.generate(promptOnlyParams);
+      } catch (promptError) {
+        if (params.requestParams.signal?.aborted) throw promptError;
+        const promptMessage =
+          promptError instanceof Error ? promptError.message : String(promptError);
+        diagnostics = [`provider: ${redactSecretsString(promptMessage).slice(0, 500)}`];
+        break;
+      }
     }
+    reportStage("Checking comparison format");
     let parsed: unknown;
     try {
       parsed = parseJsonPayload(lastModel.text);
@@ -191,6 +211,7 @@ export async function generateComparisonWorkspace(params: {
       searchResults,
       params.suppliedSources
     );
+    reportStage("Comparison workspace ready");
     return {
       content: `\`\`\`sara-ui:table\n${JSON.stringify(sanitized)}\n\`\`\``,
       valid: true,
@@ -199,6 +220,7 @@ export async function generateComparisonWorkspace(params: {
     };
   }
 
+  reportStage("Switching to a text comparison");
   const fallback = await params.generate({
     ...params.requestParams,
     messages: params.messages,
@@ -207,7 +229,7 @@ export async function generateComparisonWorkspace(params: {
   return {
     content: fallback.text,
     valid: false,
-    repairs: MAX_COMPARISON_REPAIR_ATTEMPTS,
+    repairs: attemptedRepairs,
     failureReasons: diagnostics,
     model: fallback,
   };

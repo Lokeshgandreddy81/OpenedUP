@@ -45,17 +45,28 @@ test("valid comparison payload passes the shared workspace contract", () => {
 test("malformed comparison output is repaired and valid output is returned", async () => {
   const replies = ["not json", JSON.stringify(validPayload())];
   let calls = 0;
+  const stages: string[] = [];
   const result = await generateComparisonWorkspace({
     messages,
     systemInstruction: "Base instructions",
     requestParams,
     enabled: true,
     generate: async () => model(replies[calls++] ?? ""),
+    onProgress: (event) => {
+      if (event.type === "status") stages.push(event.summary);
+    },
   });
   assert.equal(calls, 2);
   assert.equal(result?.valid, true);
   assert.equal(result?.repairs, 1);
   assert.match(result?.content ?? "", /sara-ui:table/);
+  assert.deepEqual(stages, [
+    "Building comparison workspace",
+    "Checking comparison format",
+    "Repairing comparison format",
+    "Checking comparison format",
+    "Comparison workspace ready",
+  ]);
 });
 
 test("provider without native JSON mode falls back to a JSON-only prompt", async () => {
@@ -90,6 +101,50 @@ test("malformed output falls back after no more than two repairs", async () => {
   assert.equal(result?.repairs, 2);
   assert.equal(result?.content, "Plain Markdown comparison");
   assert.deepEqual(result?.failureReasons, ["payload: output must be valid JSON"]);
+});
+
+test("a failed structured generation recovers with a plain text comparison", async () => {
+  let calls = 0;
+  const stages: string[] = [];
+  const result = await generateComparisonWorkspace({
+    messages,
+    systemInstruction: "Base instructions",
+    requestParams,
+    enabled: true,
+    generate: async (params) => {
+      calls += 1;
+      if (params.responseFormat === "json") throw new Error("Provider API error (503)");
+      return model("Plain text comparison after provider interruption.");
+    },
+    onProgress: (event) => {
+      if (event.type === "status") stages.push(event.summary);
+    },
+  });
+  assert.equal(calls, 2);
+  assert.equal(result?.valid, false);
+  assert.equal(result?.content, "Plain text comparison after provider interruption.");
+  assert.deepEqual(result?.failureReasons, ["provider: Provider API error (503)"]);
+  assert.ok(stages.includes("Switching to a text comparison"));
+});
+
+test("an explicitly aborted comparison does not continue generating fallback text", async () => {
+  const controller = new AbortController();
+  let calls = 0;
+  await assert.rejects(
+    generateComparisonWorkspace({
+      messages,
+      systemInstruction: "Base instructions",
+      requestParams: { ...requestParams, signal: controller.signal },
+      enabled: true,
+      generate: async () => {
+        calls += 1;
+        controller.abort();
+        throw new Error("Request aborted");
+      },
+    }),
+    /Request aborted/
+  );
+  assert.equal(calls, 1);
 });
 
 test("model-written URLs are stripped and their evidence is marked unsourced", () => {
