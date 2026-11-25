@@ -65,7 +65,7 @@ test.describe("comparison workspace integration", () => {
 
   test("rolling the flag off reopens the saved comparison as the legacy table", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto("/comparison-workspace-preview.html");
+    await page.goto("/intelligent-ui-chat-preview.html?case=workspace");
     await page.evaluate(() => localStorage.setItem("intelligent_ui_v1", "true"));
     await page.reload();
     await expect(page.getByTestId("comparison-workspace")).toBeVisible();
@@ -74,7 +74,7 @@ test.describe("comparison workspace integration", () => {
     await page.reload();
     await expect(page.getByTestId("comparison-workspace")).toHaveCount(0);
     await expect(page.getByRole("group", { name: "View mode" })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Alpha" })).toBeVisible();
+    await expect(page.getByText("A useful comparison follows.")).toBeVisible();
   });
 
   test("near-miss wording stays in the readable text response", async ({ page }) => {
