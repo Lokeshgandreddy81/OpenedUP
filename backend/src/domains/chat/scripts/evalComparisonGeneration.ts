@@ -1,4 +1,4 @@
-import { generateMultiProviderChat } from "../providers/llm.service.js";
+import { generateMultiProviderChat, resolveProviderCredentials } from "../providers/llm.service.js";
 import { generateComparisonWorkspace } from "../application/comparisonGeneration.js";
 import { readFileSync, existsSync } from "node:fs";
 import { redactSecretsString } from "../../../platform/observability/logger.js";
@@ -8,6 +8,7 @@ const prompts = JSON.parse(
 ) as string[];
 
 type EvalConfig = { provider: string; model: string; key: string };
+type ResolvedEvalConfig = EvalConfig & { resolvedProvider: string };
 const configs: EvalConfig[] = [];
 const localConfigPath = new URL("../../../../.eval.providers.local.json", import.meta.url);
 if (existsSync(localConfigPath)) {
@@ -59,12 +60,36 @@ for (const config of configs) {
   runnableConfigs.push({ ...config, key });
 }
 
+const geminiEvalModels = new Set(["gemini-3.8-flash", "gemini-3.5-flash-lite"]);
+const resolvedConfigs: ResolvedEvalConfig[] = [];
+for (const config of runnableConfigs) {
+  try {
+    const resolvedProvider = resolveProviderCredentials(config.model, config.key).provider;
+    if (geminiEvalModels.has(config.model) && resolvedProvider !== "google") {
+      process.stderr.write(
+        `${config.provider}/${config.model}: aborted before request; resolved provider is ${resolvedProvider}, expected google.\n`
+      );
+      continue;
+    }
+    resolvedConfigs.push({ ...config, resolvedProvider });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "provider resolution failed";
+    const safeMessage = redactSecretsString(message)
+      .replace(/(?:key|token|authorization)\s*[:=]\s*\S+/gi, "credential=[redacted]")
+      .replaceAll(config.key, "[redacted]");
+    process.stderr.write(
+      `${config.provider}/${config.model}: aborted before request; provider resolution failed (${safeMessage}).\n`
+    );
+  }
+}
+
 const lastGeminiRequestAt = new Map<string, number>();
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function generateEvalRequest(
   config: EvalConfig,
-  params: Parameters<typeof generateMultiProviderChat>[0]
+  params: Parameters<typeof generateMultiProviderChat>[0],
+  attemptMetrics: { requestLatencyMs: number }
 ) {
   if (/gemini/i.test(config.model)) {
     const modelKey = config.model.toLowerCase();
@@ -73,7 +98,12 @@ async function generateEvalRequest(
     if (waitMs) await delay(waitMs);
     lastGeminiRequestAt.set(modelKey, Date.now());
   }
-  return generateMultiProviderChat(params);
+  const requestStartedAt = Date.now();
+  try {
+    return await generateMultiProviderChat(params);
+  } finally {
+    attemptMetrics.requestLatencyMs += Date.now() - requestStartedAt;
+  }
 }
 
 function failureText(result: { failureReasons?: string[] } | null, error: unknown): string {
@@ -103,9 +133,11 @@ if (!configs.length) {
   );
 } else if (!runnableConfigs.length) {
   process.stdout.write("No configured eval models have keys; live evaluation skipped.\n");
+} else if (!resolvedConfigs.length) {
+  process.stdout.write("No configured eval models could be resolved; live evaluation skipped.\n");
 } else {
   const rows: Array<Record<string, string | number>> = [];
-  for (const config of runnableConfigs) {
+  for (const config of resolvedConfigs) {
     let validFirstTry = 0;
     let validAfterRepair = 0;
     let fallbackCount = 0;
@@ -113,12 +145,14 @@ if (!configs.length) {
     let providerUnavailable = 0;
     let repairTotal = 0;
     let latencyTotal = 0;
+    const promptLatencies: number[] = [];
+    let over15sCount = 0;
     const failures = new Map<string, number>();
     for (const prompt of prompts) {
       let quotaRetried = false;
       let unavailableRetried = false;
       while (true) {
-        const started = Date.now();
+        const attemptMetrics = { requestLatencyMs: 0 };
         let result: Awaited<ReturnType<typeof generateComparisonWorkspace>> = null;
         let error: unknown;
         try {
@@ -127,14 +161,14 @@ if (!configs.length) {
             systemInstruction: "You are Sara, a student study assistant. Be accurate and clear.",
             requestParams: { modelId: config.model, injectedApiKey: config.key },
             enabled: true,
-            generate: (params) => generateEvalRequest(config, params),
-            ...(config.provider.toLowerCase() === "custom" ? { timeoutMs: 45_000 } : {}),
+            generate: (params) => generateEvalRequest(config, params, attemptMetrics),
+            ...(config.resolvedProvider === "custom" ? { timeoutMs: 45_000 } : {}),
           });
         } catch (caught) {
           error = caught;
         }
         const failure = failureText(result, error);
-        const kind = failureKind(failure);
+        const kind = result?.valid ? null : failureKind(failure);
         if (kind === "quota") {
           if (!quotaRetried) {
             quotaRetried = true;
@@ -154,7 +188,9 @@ if (!configs.length) {
           break;
         }
 
-        latencyTotal += Date.now() - started;
+        latencyTotal += attemptMetrics.requestLatencyMs;
+        promptLatencies.push(attemptMetrics.requestLatencyMs);
+        if (attemptMetrics.requestLatencyMs > 15_000) over15sCount += 1;
         repairTotal += result?.repairs ?? 0;
         if (result?.valid && result.repairs === 0) validFirstTry += 1;
         else if (result?.valid) validAfterRepair += 1;
@@ -169,6 +205,10 @@ if (!configs.length) {
       }
     }
     const eligiblePrompts = prompts.length - quotaExcluded - providerUnavailable;
+    const sortedLatencies = [...promptLatencies].sort((a, b) => a - b);
+    const p95Latency = sortedLatencies.length
+      ? sortedLatencies[Math.ceil(sortedLatencies.length * 0.95) - 1]!
+      : null;
     const topFailures =
       [...failures.entries()]
         .sort((a, b) => b[1] - a[1])
@@ -185,6 +225,8 @@ if (!configs.length) {
         : "n/a",
       "avg repair attempts": eligiblePrompts ? (repairTotal / eligiblePrompts).toFixed(2) : "n/a",
       "avg latency": eligiblePrompts ? `${Math.round(latencyTotal / eligiblePrompts)}ms` : "n/a",
+      "p95 latency": p95Latency === null ? "n/a" : `${p95Latency}ms`,
+      "over 15s count": over15sCount,
       "quota-excluded": quotaExcluded,
       "provider-unavailable": providerUnavailable,
       "top failure reasons": topFailures,
@@ -198,6 +240,8 @@ if (!configs.length) {
     "fallback rate",
     "avg repair attempts",
     "avg latency",
+    "p95 latency",
+    "over 15s count",
     "quota-excluded",
     "provider-unavailable",
     "top failure reasons",
