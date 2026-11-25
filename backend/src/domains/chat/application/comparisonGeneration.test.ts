@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import type { ChatMessage } from "@charan-interiors/contracts";
 import {
@@ -38,6 +39,10 @@ function model(text: string) {
 
 const requestParams = { modelId: "test-model", injectedApiKey: "test-key" };
 
+const routingSet = JSON.parse(
+  readFileSync(new URL("./routing_set.json", import.meta.url), "utf8")
+) as Array<{ prompt: string; label: "comparison" | "near_miss" | "other" }>;
+
 test("valid comparison payload passes the shared workspace contract", () => {
   assert.equal(validateComparisonPayload(validPayload()).success, true);
 });
@@ -67,6 +72,192 @@ test("malformed comparison output is repaired and valid output is returned", asy
     "Checking comparison format",
     "Comparison workspace ready",
   ]);
+});
+
+test("routing set prompts match the comparison intent labels", () => {
+  for (const { prompt, label } of routingSet) {
+    assert.equal(isComparisonIntent(prompt), label === "comparison", `${label}: ${prompt}`);
+  }
+});
+
+test("comparison repair loop corrects the ten contract-shaped failure cases", async () => {
+  type RepairCasePayload = {
+    type: "comparison_table";
+    title: string;
+    columns: Array<{ key: string; header: string }>;
+    rows: Array<{ criterion: string; [key: string]: string | number | boolean }>;
+    criteria: Array<{
+      id: string;
+      name: string;
+      weight?: number;
+      direction?: "higher" | "lower";
+    }>;
+    cells: Array<{
+      optionId: string;
+      criterionId: string;
+      value: string | number | boolean;
+      score?: number;
+      evidenceIds?: string[];
+    }>;
+    evidence: Array<{
+      id: string;
+      claim: string;
+      source: string;
+      url?: string;
+      confidence: "high" | "medium" | "low" | "unsourced";
+    }>;
+    recommendation: { optionId: string; rationale: string };
+  };
+  const makePayload = (): RepairCasePayload => ({
+    type: "comparison_table",
+    title: "Options",
+    columns: [
+      { key: "price", header: "Price" },
+      { key: "quality", header: "Quality" },
+    ],
+    rows: [
+      { criterion: "A", price: "$10", quality: "Good" },
+      { criterion: "B", price: "$12", quality: "Excellent" },
+    ],
+    criteria: [
+      { id: "price", name: "Price", weight: 5, direction: "lower" },
+      { id: "quality", name: "Quality", weight: 4, direction: "higher" },
+    ],
+    cells: [
+      { optionId: "A", criterionId: "price", value: "$10", score: 8 },
+      { optionId: "A", criterionId: "quality", value: "Good", score: 7 },
+      { optionId: "B", criterionId: "price", value: "$12", score: 6 },
+      { optionId: "B", criterionId: "quality", value: "Excellent", score: 9 },
+    ],
+    evidence: [],
+    recommendation: { optionId: "B", rationale: "Higher quality." },
+  });
+  const malformedCases: Array<{
+    name: string;
+    mutate: (payload: ReturnType<typeof makePayload>) => void;
+    repairs: number;
+  }> = [
+    {
+      name: "weight above 10",
+      mutate: (payload) => {
+        payload.criteria[0]!.weight = 14;
+      },
+      repairs: 1,
+    },
+    {
+      name: "score below 0",
+      mutate: (payload) => {
+        payload.cells[0]!.score = -3;
+      },
+      repairs: 1,
+    },
+    {
+      name: "dangling evidence id",
+      mutate: (payload) => {
+        payload.cells[0]!.evidenceIds = ["missing-source"];
+      },
+      repairs: 1,
+    },
+    {
+      name: "one option row",
+      mutate: (payload) => {
+        payload.rows.splice(1);
+        payload.cells = payload.cells.filter((cell) => cell.optionId === "A");
+      },
+      repairs: 1,
+    },
+    {
+      name: "eight option rows",
+      mutate: (payload) => {
+        payload.rows.push(
+          ...Array.from({ length: 6 }, (_, index) => ({
+            criterion: `Option ${index + 3}`,
+            price: "Not provided",
+            quality: "Not provided",
+          }))
+        );
+      },
+      repairs: 1,
+    },
+    {
+      name: "empty criteria",
+      mutate: (payload) => {
+        payload.criteria = [];
+      },
+      repairs: 1,
+    },
+    {
+      name: "rows and columns swapped",
+      mutate: (payload) => {
+        payload.columns = [
+          { key: "A", header: "Option A" },
+          { key: "B", header: "Option B" },
+        ];
+        payload.rows = [
+          { criterion: "Price", A: "$10", B: "$12" },
+          { criterion: "Quality", A: "Good", B: "Excellent" },
+        ];
+      },
+      repairs: 1,
+    },
+    {
+      name: "empty cell value",
+      mutate: (payload) => {
+        (payload.cells[0] as { value?: unknown }).value = null;
+      },
+      repairs: 1,
+    },
+    {
+      name: "model-written URL",
+      mutate: (payload) => {
+        payload.evidence = [
+          {
+            id: "made-up-source",
+            claim: "A fabricated product study supports this score.",
+            source: "Example Journal",
+            url: "https://fake-edtech-journal.example.invalid/study",
+            confidence: "high",
+          },
+        ];
+        payload.cells[0]!.evidenceIds = ["made-up-source"];
+      },
+      repairs: 0,
+    },
+    {
+      name: "duplicate option ids",
+      mutate: (payload) => {
+        payload.rows[1]!.criterion = "A";
+        payload.cells[2]!.optionId = "A";
+        payload.cells[3]!.optionId = "A";
+      },
+      repairs: 1,
+    },
+  ];
+
+  for (const malformed of malformedCases) {
+    const invalid = makePayload();
+    malformed.mutate(invalid);
+    let calls = 0;
+    const result = await generateComparisonWorkspace({
+      messages,
+      systemInstruction: "Base instructions",
+      requestParams,
+      enabled: true,
+      generate: async () => model(JSON.stringify(calls++ === 0 ? invalid : makePayload())),
+    });
+    assert.equal(result?.valid, true, malformed.name);
+    assert.equal(result?.repairs, malformed.repairs, malformed.name);
+    if (malformed.name === "model-written URL") {
+      const payloadJson = result?.content.match(/```sara-ui:table\n([\s\S]*?)\n```/)?.[1];
+      assert.ok(payloadJson, "expected the sanitized comparison table payload");
+      const finalPayload = JSON.parse(payloadJson);
+      assert.equal(finalPayload.evidence[0].url, undefined);
+      assert.equal(finalPayload.evidence[0].confidence, "unsourced");
+      assert.deepEqual(finalPayload.cells[0].evidenceIds, []);
+    } else {
+      assert.equal(calls, 2, malformed.name);
+    }
+  }
 });
 
 test("provider without native JSON mode falls back to a JSON-only prompt", async () => {

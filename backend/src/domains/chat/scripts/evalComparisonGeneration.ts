@@ -1,28 +1,10 @@
 import { generateMultiProviderChat } from "../providers/llm.service.js";
 import { generateComparisonWorkspace } from "../application/comparisonGeneration.js";
+import { readFileSync } from "node:fs";
 
-const prompts = [
-  "Compare a Chromebook and a Windows laptop for a high school student on a tight budget.",
-  "Which is better for note taking, a tablet with a keyboard or a lightweight laptop?",
-  "Compare computer science and information systems for someone who likes programming and business.",
-  "Should I take biology or environmental science next year? Compare workload and usefulness.",
-  "Compare two study methods: flashcards and practice tests for vocabulary.",
-  "Is a community college or a four-year college a better first step if I want to save money?",
-  "Compare studying alone and studying with a small group before exams.",
-  "Which is a better way to learn algebra, worked examples or video lessons?",
-  "Compare AP Biology and dual enrollment biology for a student planning to study medicine.",
-  "Should I choose a morning class or an afternoon class? Compare focus and schedule fit.",
-  "Compare mitosis vs meiosis in purpose, number of divisions, and resulting cells.",
-  "What are the differences between renewable and nonrenewable energy for a science project?",
-  "Compare the water cycle and the carbon cycle for my earth science revision.",
-  "Which is easier to maintain for a school project, Python or JavaScript?",
-  "Compare two ways to organize homework: a planner app and a paper notebook.",
-  "Should I join debate club or robotics club? Compare skills, time, and teamwork.",
-  "Compare online tutoring and in-person tutoring for getting help with geometry.",
-  "What's the difference between a public university and a private university for cost and class size?",
-  "Compare a part-time job and volunteering for building experience before college.",
-  "Can you compare reading notes again with making a one-page summary for a history test?",
-];
+const prompts = JSON.parse(
+  readFileSync(new URL("./eval_prompts.json", import.meta.url), "utf8")
+) as string[];
 
 const evalConfigs = [
   {

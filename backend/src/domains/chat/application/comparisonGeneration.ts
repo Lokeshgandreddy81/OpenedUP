@@ -12,9 +12,18 @@ export const MAX_COMPARISON_REPAIR_ATTEMPTS = 2;
 
 export function isComparisonIntent(request: string): boolean {
   const text = request.trim().toLowerCase();
-  if (!text || /\b(history|historical|why did|how did .* develop)\b/.test(text)) return false;
-  return /\b(compare|comparison|versus|vs\.?|difference between|differences between|which .{0,60}\b(better|best|should i choose|should i take))\b/.test(
-    text
+  if (
+    !text ||
+    /\b(?:historical|history of|why did|how did .* develop)\b/.test(text) ||
+    /\bwhat does .{0,100}\bmean\b/.test(text)
+  ) {
+    return false;
+  }
+  return (
+    /\b(?:compare|comparison|versus|vs\.?|differences? between)\b/.test(text) ||
+    /\bwhich .{0,60}\b(?:better|best|should i choose|should i take)\b/.test(text) ||
+    /\bshould i (?:take|choose)\b/.test(text) ||
+    (/\bor\b/.test(text) && /\b(?:for|as|next|between|based on)\b/.test(text))
   );
 }
 
