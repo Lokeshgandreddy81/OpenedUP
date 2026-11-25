@@ -943,6 +943,25 @@ test("OpenAI-compatible generation sends the selected model and returns provider
   ]);
 });
 
+test("OpenAI-compatible comparison generation requests JSON object output", async (t) => {
+  let requestBody: Record<string, unknown> | undefined;
+  t.mock.method(globalThis, "fetch", async (_input: RequestInfo | URL, init?: RequestInit) => {
+    requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    return new Response(JSON.stringify({ choices: [{ message: { content: "{}" } }] }), {
+      headers: { "Content-Type": "application/json" },
+    });
+  });
+  await generateMultiProviderChat({
+    modelId: "deepseek-v4.1-flash",
+    messages: [{ role: "user", content: "Compare A and B" }],
+    systemInstruction: "Return JSON.",
+    injectedApiKey: "test-provider-key",
+    injectedBaseUrl: "https://1.1.1.1/v1",
+    responseFormat: "json",
+  });
+  assert.deepEqual(requestBody?.response_format, { type: "json_object" });
+});
+
 test("an empty successful provider response is surfaced as an error, never fallback text", async (t) => {
   t.mock.method(
     globalThis,
@@ -1140,6 +1159,31 @@ test("Anthropic generation uses Messages API credentials and returns text conten
   assert.deepEqual(body.messages, [{ role: "user", content: "hello" }]);
 });
 
+test("Anthropic comparison JSON mode uses a forced JSON tool and returns its input", async (t) => {
+  let requestBody: Record<string, unknown> | undefined;
+  t.mock.method(globalThis, "fetch", async (_input: RequestInfo | URL, init?: RequestInit) => {
+    requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    return new Response(
+      JSON.stringify({
+        content: [{ type: "tool_use", name: "return_json", input: { type: "comparison_table" } }],
+      }),
+      { headers: { "Content-Type": "application/json" } }
+    );
+  });
+
+  const result = await generateMultiProviderChat({
+    modelId: "claude-opus-5.5",
+    messages: [{ role: "user", content: "Compare A and B" }],
+    systemInstruction: "Return JSON.",
+    injectedApiKey: "test-anthropic-key",
+    injectedBaseUrl: "https://1.1.1.1/v1",
+    responseFormat: "json",
+  });
+  assert.equal(result.text, '{"type":"comparison_table"}');
+  assert.deepEqual(requestBody?.tool_choice, { type: "tool", name: "return_json" });
+  assert.equal(Array.isArray(requestBody?.tools), true);
+});
+
 test("Anthropic non-streaming requests forward all advertised effort levels for every catalog model", async (t) => {
   const bodies: Array<Record<string, unknown>> = [];
   t.mock.method(globalThis, "fetch", async (_input: RequestInfo | URL, init?: RequestInit) => {
@@ -1220,6 +1264,29 @@ test("Google generation sends Gemini generateContent and returns candidate text"
   assert.ok(
     Number.isInteger(body.generationConfig.maxOutputTokens) &&
       body.generationConfig.maxOutputTokens > 0
+  );
+});
+
+test("Gemini comparison generation requests JSON MIME output", async (t) => {
+  let requestBody: Record<string, unknown> | undefined;
+  t.mock.method(globalThis, "fetch", async (_input: RequestInfo | URL, init?: RequestInit) => {
+    requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    return new Response(
+      JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: "{}" }] } }] }),
+      { headers: { "Content-Type": "application/json" } }
+    );
+  });
+  await generateMultiProviderChat({
+    modelId: "gemini-3.8-flash",
+    messages: [{ role: "user", content: "Compare A and B" }],
+    systemInstruction: "Return JSON.",
+    injectedApiKey: "test-google-key",
+    injectedBaseUrl: "https://1.1.1.1/v1beta",
+    responseFormat: "json",
+  });
+  assert.equal(
+    (requestBody?.generationConfig as Record<string, unknown>).responseMimeType,
+    "application/json"
   );
 });
 

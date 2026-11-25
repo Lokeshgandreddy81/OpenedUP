@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import type {
   ComparisonWorkspaceCell,
   ComparisonWorkspaceCriterion,
@@ -10,6 +12,11 @@ import {
   cellNeedsUnsourcedBadge,
   rankComparisonOptions,
 } from "./ComparisonWorkspace.js";
+import { ComparisonWorkspace } from "./ComparisonWorkspace.js";
+import {
+  ComparisonWorkspaceProvider,
+  type ComparisonWorkspaceData,
+} from "./comparisonWorkspaceState.js";
 
 test("weighted ranking uses the score times weight average and puts unscored options last", () => {
   const criteria: ComparisonWorkspaceCriterion[] = [
@@ -76,4 +83,23 @@ test("every scored cell without linked sourced evidence needs the unsourced badg
   assert.equal(cellNeedsUnsourcedBadge(unsourced, evidence), true);
   assert.equal(cellHasSourcedEvidence(missingEvidence, evidence), false);
   assert.equal(cellNeedsUnsourcedBadge(missingEvidence, evidence), true);
+});
+
+test("a scored cell without evidenceIds renders the Unsourced, estimate badge", () => {
+  const initialData: ComparisonWorkspaceData = {
+    options: [
+      { id: "a", name: "Option A", values: { price: 10 } },
+      { id: "b", name: "Option B", values: { price: 12 } },
+    ],
+    criteria: [{ id: "price", name: "Price", weight: 1 }],
+    cells: [{ optionId: "a", criterionId: "price", value: 10, score: 8 }],
+    evidence: [],
+  };
+  const markup = renderToStaticMarkup(
+    createElement(ComparisonWorkspaceProvider, {
+      initialData,
+      children: createElement(ComparisonWorkspace),
+    })
+  );
+  assert.match(markup, /Unsourced, estimate/);
 });

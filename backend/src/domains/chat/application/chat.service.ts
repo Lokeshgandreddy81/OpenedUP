@@ -31,8 +31,15 @@ import {
   finalizePresentationResponse,
   PRESENTATION_REPAIR_SYSTEM,
 } from "./presentationDelivery.js";
+import { generateComparisonWorkspace, isComparisonIntent } from "./comparisonGeneration.js";
 
 export const CHAT_GENERATION_TIMEOUT_MS = 90_000;
+
+function comparisonGenerationEnabled(payload: ChatRequest): boolean {
+  const enabled = process.env.INTELLIGENT_UI_V1 === "true" || process.env.INTELLIGENT_UI_V1 === "1";
+  const request = [...payload.messages].reverse().find((message) => message.role === "user")?.content ?? "";
+  return enabled && isComparisonIntent(request);
+}
 
 export interface ProcessChatOptions {
   injectedApiKey?: string | undefined;
@@ -207,6 +214,7 @@ export async function processChat(
   if (
     effectiveProvider === "anthropic" &&
     !hasImages &&
+    !comparisonGenerationEnabled(payload) &&
     payload.conversationId &&
     conversationSkills.length > 0 &&
     options?.injectedApiKey
@@ -276,19 +284,34 @@ export async function processChat(
     };
   }
 
-  const { text, modelUsed, providerUsed, finishReason } = await generateMultiProviderChat({
+  const requestParams = {
     modelId: model,
     customModel,
     customProvider,
-    messages,
-    systemInstruction,
     effort,
     images,
     imagePages,
     injectedApiKey: options?.injectedApiKey,
     injectedBaseUrl: options?.injectedBaseUrl,
     signal: options?.signal,
+  };
+  const comparison = await generateComparisonWorkspace({
+    messages,
+    systemInstruction,
+    requestParams,
+    suppliedSources: [systemInstruction, JSON.stringify(payload.context ?? {})],
+    enabled: comparisonGenerationEnabled(payload),
+    generate: generateMultiProviderChat,
   });
+  const generated = comparison?.model
+    ? {
+        text: comparison.content,
+        modelUsed: comparison.model.modelUsed,
+        providerUsed: comparison.model.providerUsed,
+        finishReason: comparison.model.finishReason,
+      }
+    : await generateMultiProviderChat({ ...requestParams, messages, systemInstruction });
+  const { text, modelUsed, providerUsed, finishReason } = generated;
   const content = await finalizeChatPresentation(
     stripChatProgressMetadata(text),
     {
@@ -375,6 +398,7 @@ export async function processChatStream(
   if (
     effectiveProvider === "anthropic" &&
     !hasImages &&
+    !comparisonGenerationEnabled(payload) &&
     payload.conversationId &&
     conversationSkills.length > 0 &&
     options?.injectedApiKey
@@ -448,13 +472,14 @@ export async function processChatStream(
   }
 
   const progressHandler = createChatProgressDeltaHandler(onDelta, options?.onProgress);
-  const generated = await generateMultiProviderChatStream(
-    {
+  const comparison = await generateComparisonWorkspace({
+    messages,
+    systemInstruction,
+    suppliedSources: [systemInstruction, JSON.stringify(payload.context ?? {})],
+    requestParams: {
       modelId: model,
       customModel,
       customProvider,
-      messages,
-      systemInstruction,
       effort,
       images,
       imagePages,
@@ -462,9 +487,35 @@ export async function processChatStream(
       injectedBaseUrl: options?.injectedBaseUrl,
       signal: options?.signal,
     },
-    progressHandler.push
-  );
-  progressHandler.finish();
+    enabled: comparisonGenerationEnabled(payload),
+    generate: generateMultiProviderChat,
+  });
+  let generated: Awaited<ReturnType<typeof generateMultiProviderChatStream>>;
+  if (comparison?.model) {
+    progressHandler.push(comparison.content);
+    progressHandler.finish();
+    generated = {
+      ...comparison.model,
+    };
+  } else {
+    generated = await generateMultiProviderChatStream(
+      {
+        modelId: model,
+        customModel,
+        customProvider,
+        messages,
+        systemInstruction,
+        effort,
+        images,
+        imagePages,
+        injectedApiKey: options?.injectedApiKey,
+        injectedBaseUrl: options?.injectedBaseUrl,
+        signal: options?.signal,
+      },
+      progressHandler.push
+    );
+    progressHandler.finish();
+  }
   const content = await finalizeChatPresentation(
     progressHandler.content(),
     {

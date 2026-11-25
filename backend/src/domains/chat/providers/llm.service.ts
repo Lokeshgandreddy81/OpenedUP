@@ -23,6 +23,7 @@ export interface LlmGenerateParams {
   injectedApiKey?: string | undefined;
   injectedBaseUrl?: string | undefined;
   customProvider?: ProviderId | undefined;
+  responseFormat?: "json" | undefined;
   signal?: AbortSignal | undefined;
 }
 
@@ -1203,6 +1204,7 @@ async function callAnthropic(params: {
   maxTokens: number;
   images?: PreparedImage[];
   signal?: AbortSignal | undefined;
+  responseFormat?: "json" | undefined;
 }): Promise<{ text: string; usage?: LlmGenerateResult["usage"]; finishReason?: string }> {
   const images = params.images || [];
   const cleanApiKey = params.apiKey.replace(/[^\x21-\x7E]/g, "");
@@ -1219,6 +1221,16 @@ async function callAnthropic(params: {
       model: params.model,
       max_tokens: params.maxTokens,
       ...(params.supportsNativeEffort ? { output_config: { effort: params.effort } } : {}),
+      ...(params.responseFormat === "json"
+        ? {
+            tools: [{
+              name: "return_json",
+              description: "Return the requested structured JSON object.",
+              input_schema: { type: "object", additionalProperties: true },
+            }],
+            tool_choice: { type: "tool", name: "return_json" },
+          }
+        : {}),
       system: params.systemInstruction,
       messages: buildAnthropicMessages(params.messages, images),
     }),
@@ -1231,11 +1243,14 @@ async function callAnthropic(params: {
   }
 
   const data = (await response.json()) as {
-    content?: Array<{ type: string; text?: string }>;
+    content?: Array<{ type: string; text?: string; input?: unknown }>;
     stop_reason?: unknown;
     usage?: { input_tokens?: number; output_tokens?: number };
   };
-  const text = data.content
+  const toolInput = data.content?.find((block) => block.type === "tool_use")?.input;
+  const text = toolInput !== undefined
+    ? JSON.stringify(toolInput)
+    : data.content
     ?.filter((c) => c.type === "text" && typeof c.text === "string")
     .map((c) => c.text)
     .join("\n");
@@ -1264,6 +1279,7 @@ async function callOpenAICompatible(params: {
   supportsNativeEffort: boolean;
   images?: PreparedImage[];
   signal?: AbortSignal | undefined;
+  responseFormat?: "json" | undefined;
 }): Promise<{ text: string; usage?: LlmGenerateResult["usage"]; finishReason?: string }> {
   const images = params.images || [];
   const cleanApiKey = params.apiKey.replace(/[^\x21-\x7E]/g, "");
@@ -1277,6 +1293,7 @@ async function callOpenAICompatible(params: {
     },
     body: JSON.stringify({
       model: params.model,
+      ...(params.responseFormat === "json" ? { response_format: { type: "json_object" } } : {}),
       ...openAiCompatibleEffortPayload(
         params.provider,
         params.modelId,
@@ -1340,6 +1357,7 @@ async function callGoogleGemini(params: {
   maxTokens: number;
   images?: PreparedImage[];
   signal?: AbortSignal | undefined;
+  responseFormat?: "json" | undefined;
 }): Promise<{ text: string; modelUsed: string; usage?: LlmGenerateResult["usage"]; finishReason?: string }> {
   const images = params.images || [];
   const contents = buildGeminiContents(params.messages, images);
@@ -1360,6 +1378,7 @@ async function callGoogleGemini(params: {
       ...(params.signal ? { abortSignal: params.signal } : {}),
       systemInstruction: params.systemInstruction,
       maxOutputTokens: params.maxTokens,
+      ...(params.responseFormat === "json" ? { responseMimeType: "application/json" } : {}),
       ...(params.supportsNativeEffort
         ? { thinkingConfig: { thinkingLevel: resolveGeminiThinkingLevel(params.effort) } }
         : {}),
@@ -1436,6 +1455,7 @@ export async function generateMultiProviderChat(
       maxTokens,
       images: allImages,
       signal: params.signal,
+      responseFormat: params.responseFormat,
     });
     return {
       ...generated,
@@ -1456,6 +1476,7 @@ export async function generateMultiProviderChat(
       maxTokens,
       images: allImages,
       signal: params.signal,
+      responseFormat: params.responseFormat,
     });
     return { ...generated, providerUsed: provider };
   }
@@ -1474,6 +1495,7 @@ export async function generateMultiProviderChat(
     supportsNativeEffort,
     images: allImages,
     signal: params.signal,
+    responseFormat: params.responseFormat,
   });
 
   return {
