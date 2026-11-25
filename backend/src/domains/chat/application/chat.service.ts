@@ -27,6 +27,7 @@ import {
 } from "./presentationDelivery.js";
 import { generateComparisonWorkspace } from "./comparisonGeneration.js";
 import { isIntelligentUiV1EnabledForRequest } from "./intelligentUiV1Gate.js";
+import { isIntelligentUiAdaptiveEnabled } from "./intelligentUiAdaptiveGate.js";
 
 export const CHAT_GENERATION_TIMEOUT_MS = 90_000;
 
@@ -50,6 +51,23 @@ function comparisonSearchEnabled(payload: ChatRequest, options?: ProcessChatOpti
     /^(?:true|1)$/i.test(process.env.INTELLIGENT_UI_V1_SEARCH?.trim() ?? "")
   );
 }
+
+function adaptiveUiEnabled(payload: ChatRequest, options?: ProcessChatOptions): boolean {
+  if ((options?.promptTier ?? payload.promptTier) === "voice") return false;
+  return isIntelligentUiAdaptiveEnabled({
+    flag: process.env.INTELLIGENT_UI_ADAPTIVE,
+    userIds: process.env.INTELLIGENT_UI_ADAPTIVE_USER_IDS,
+    providers: process.env.INTELLIGENT_UI_ADAPTIVE_PROVIDERS,
+    models: process.env.INTELLIGENT_UI_ADAPTIVE_MODELS,
+    userId: options?.userId,
+    modelId: payload.model,
+    customProvider: payload.customProvider,
+  });
+}
+
+export const ADAPTIVE_INTELLIGENT_UI_INSTRUCTION = `<adaptive_intelligent_ui>
+For an allowlisted request, choose the clearest Sara presentation for the learner's goal. Use a compact composite presentation for explanations with distinct steps, concepts, or supported comparisons; choose a diagram only when relationships are clearer visually; use a chart only for values grounded in supplied context. Keep direct facts, greetings, and short answers as prose. Never force a visual, duplicate the whole answer in prose, invent evidence or data, or emit unregistered UI, actions, HTML, or URLs. Use only the existing validated sara-ui visual formats and the schemas already described in the visual learning protocol. The normal validation and repair path remains authoritative.
+</adaptive_intelligent_ui>`;
 
 export interface ProcessChatOptions {
   injectedApiKey?: string | undefined;
@@ -124,6 +142,7 @@ export function buildCompositeSystemInstruction(params: {
   skillsInstructions?: string;
   progressiveSkillsPrompt?: string;
   promptTier?: "full" | "voice";
+  adaptiveUiEnabled?: boolean;
 }): string {
   const isVoice = params.promptTier === "voice";
   return [
@@ -131,6 +150,7 @@ export function buildCompositeSystemInstruction(params: {
     params.skillsInstructions,
     params.progressiveSkillsPrompt,
     isVoice ? null : RESPONSE_TASK_PLAN_INSTRUCTION,
+    !isVoice && params.adaptiveUiEnabled ? ADAPTIVE_INTELLIGENT_UI_INSTRUCTION : null,
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -219,6 +239,7 @@ export async function processChat(
     skillsInstructions: skills.instructions,
     progressiveSkillsPrompt,
     promptTier,
+    adaptiveUiEnabled: adaptiveUiEnabled(payload, options),
   });
 
   const meta = getModelMeta(model);
@@ -406,6 +427,7 @@ export async function processChatStream(
     skillsInstructions: skills.instructions,
     progressiveSkillsPrompt,
     promptTier,
+    adaptiveUiEnabled: adaptiveUiEnabled(payload, options),
   });
 
   const meta = getModelMeta(model);

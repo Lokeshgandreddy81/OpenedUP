@@ -4,7 +4,7 @@ import test from "node:test";
 import { MODEL_REGISTRY } from "@charan-interiors/contracts";
 import { openChatDatabase } from "../../../platform/database/chatDatabase.js";
 import { ConversationRepository } from "../../conversations/repositories/conversationRepository.js";
-import { processChat } from "./chat.service.js";
+import { processChat, processChatStream } from "./chat.service.js";
 
 const comparisonPayload = {
   type: "comparison_table",
@@ -29,6 +29,10 @@ const environmentKeys = [
   "INTELLIGENT_UI_V1_PROVIDERS",
   "INTELLIGENT_UI_V1_MODELS",
   "INTELLIGENT_UI_V1_TIMEOUT_MS",
+  "INTELLIGENT_UI_ADAPTIVE",
+  "INTELLIGENT_UI_ADAPTIVE_USER_IDS",
+  "INTELLIGENT_UI_ADAPTIVE_PROVIDERS",
+  "INTELLIGENT_UI_ADAPTIVE_MODELS",
 ] as const;
 
 type FakeReply = { text: string; delayMs?: number };
@@ -49,10 +53,11 @@ async function withGoogleServer(
     const reply = replies.shift() ?? { text: "Normal comparison answer." };
     const send = () => {
       if (response.destroyed || response.writableEnded) return;
+      const candidate = {
+        candidates: [{ content: { role: "model", parts: [{ text: reply.text }] } }],
+      };
       response.setHeader("content-type", "application/json");
-      response.end(
-        JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: reply.text }] } }] })
-      );
+      response.end(JSON.stringify(candidate));
     };
     if (reply.delayMs) {
       const timer = setTimeout(send, reply.delayMs);
@@ -197,6 +202,109 @@ test("real chat dispatcher produces a workspace for the production Gemini Flash-
     );
     assert.equal(requests.length, 1);
   });
+});
+
+test("adaptive presentation prompt is absent by default and added for an exact allowlisted model", async (t) => {
+  const saved = Object.fromEntries(environmentKeys.map((key) => [key, process.env[key]]));
+  t.after(() => {
+    for (const key of environmentKeys) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
+  });
+
+  const compositeAnswer = [
+    "```sara-ui:composite",
+    JSON.stringify({
+      type: "composite",
+      title: "Event loop",
+      blocks: [{ kind: "steps", steps: [{ title: "Queue", body: "Schedule the task." }, { title: "Run", body: "Process it when ready." }] }],
+    }),
+    "```",
+  ].join("\n");
+
+  process.env.INTELLIGENT_UI_ADAPTIVE = "false";
+  await withGoogleServer([{ text: compositeAnswer }, { text: compositeAnswer }], async (baseUrl, requests) => {
+    const invoke = () =>
+      processChat(
+        {
+          model: "gemini-3.8-flash",
+          messages: [{ role: "user", content: "Explain how JavaScript handles an async task." }],
+        },
+        {
+          userId: "adaptive-test-user",
+          injectedApiKey: "fixture-only-token",
+          injectedBaseUrl: baseUrl,
+          allowLocalHttpForTests: true,
+        }
+      );
+
+    const off = await invoke();
+    assert.match(off.content, /sara-ui:composite/);
+    assert.doesNotMatch(JSON.stringify(requests[0]?.body.systemInstruction), /<adaptive_intelligent_ui>/);
+
+    process.env.INTELLIGENT_UI_ADAPTIVE = "true";
+    process.env.INTELLIGENT_UI_ADAPTIVE_USER_IDS = "adaptive-test-user";
+    process.env.INTELLIGENT_UI_ADAPTIVE_PROVIDERS = "google";
+    process.env.INTELLIGENT_UI_ADAPTIVE_MODELS = "google:gemini-3.8-flash";
+    const on = await invoke();
+    assert.match(on.content, /sara-ui:composite/);
+    assert.match(JSON.stringify(requests[1]?.body.systemInstruction), /<adaptive_intelligent_ui>/);
+    assert.equal(requests.length, 2);
+  });
+});
+
+test("streaming chat receives adaptive guidance only for an allowlisted model", async (t) => {
+  const saved = Object.fromEntries(environmentKeys.map((key) => [key, process.env[key]]));
+  t.after(() => {
+    for (const key of environmentKeys) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
+  });
+
+  process.env.INTELLIGENT_UI_ADAPTIVE = "true";
+  process.env.INTELLIGENT_UI_ADAPTIVE_USER_IDS = "adaptive-stream-user";
+  process.env.INTELLIGENT_UI_ADAPTIVE_PROVIDERS = "google";
+  process.env.INTELLIGENT_UI_ADAPTIVE_MODELS = "google:gemini-3.8-flash";
+  const compositeAnswer = `\`\`\`sara-ui:composite\n${JSON.stringify({
+    type: "composite",
+    title: "Async event loop",
+    blocks: [{ kind: "steps", steps: [{ title: "Queue", body: "Schedule work." }, { title: "Run", body: "Process work." }] }],
+  })}\n\`\`\``;
+
+  const requests: Array<{ url: string; body: Record<string, unknown> }> = [];
+  t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    requests.push({
+      url: input instanceof Request ? input.url : String(input),
+      body: JSON.parse(String(init?.body)) as Record<string, unknown>,
+    });
+    return new Response(
+      `data: ${JSON.stringify({
+        candidates: [{ content: { role: "model", parts: [{ text: compositeAnswer }] } }],
+      })}\n\n`,
+      { headers: { "content-type": "text/event-stream" } }
+    );
+  });
+
+  const deltas: string[] = [];
+  const response = await processChatStream(
+    {
+      model: "gemini-3.8-flash",
+      messages: [{ role: "user", content: "Explain the JavaScript async event loop." }],
+    },
+    {
+      userId: "adaptive-stream-user",
+      injectedApiKey: "fixture-only-token",
+      injectedBaseUrl: "https://1.1.1.1/v1beta",
+    },
+    (delta) => deltas.push(delta)
+  );
+
+  assert.match(response.content, /sara-ui:composite/);
+  assert.ok(deltas.join("").includes("sara-ui:composite"));
+  assert.match(String(requests[0]?.url), /:streamGenerateContent/);
+  assert.match(JSON.stringify(requests[0]?.body.systemInstruction), /<adaptive_intelligent_ui>/);
 });
 
 test("each failed server gate dispatches normal generation without visual fields", async (t) => {

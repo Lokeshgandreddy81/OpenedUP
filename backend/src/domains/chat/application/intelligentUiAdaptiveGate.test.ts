@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { isIntelligentUiAdaptiveEnabled } from "./intelligentUiAdaptiveGate.js";
+
+const eligible = {
+  flag: "true",
+  userIds: "account-a",
+  providers: "google",
+  models: "google:gemini-3.8-flash",
+  userId: "account-a",
+  modelId: "gemini-3.8-flash",
+};
+
+test("adaptive UI prompting is off unless user, provider, model, and flag are allowlisted", () => {
+  assert.equal(isIntelligentUiAdaptiveEnabled({ ...eligible, flag: undefined }), false);
+  assert.equal(isIntelligentUiAdaptiveEnabled({ ...eligible, userIds: undefined }), false);
+  assert.equal(isIntelligentUiAdaptiveEnabled({ ...eligible, userId: null }), false);
+  assert.equal(isIntelligentUiAdaptiveEnabled({ ...eligible, userId: "account-b" }), false);
+  assert.equal(isIntelligentUiAdaptiveEnabled({ ...eligible, providers: "openai" }), false);
+  assert.equal(isIntelligentUiAdaptiveEnabled({ ...eligible, models: "google:gemini-3.5-flash" }), false);
+  assert.equal(isIntelligentUiAdaptiveEnabled({ ...eligible, modelId: "unknown-model" }), false);
+  assert.equal(
+    isIntelligentUiAdaptiveEnabled({
+      ...eligible,
+      modelId: "claude-mythos-5.2",
+      providers: "anthropic",
+      models: "anthropic:claude-mythos-5.2",
+    }),
+    false
+  );
+});
+
+test("adaptive UI prompting allows an explicitly listed user and exact provider:model", () => {
+  assert.equal(isIntelligentUiAdaptiveEnabled(eligible), true);
+  assert.equal(isIntelligentUiAdaptiveEnabled({ ...eligible, userIds: "*", userId: "account-b" }), true);
+});
+
+test("custom model routing requires an explicit known provider and its exact model key", () => {
+  assert.equal(
+    isIntelligentUiAdaptiveEnabled({
+      ...eligible,
+      modelId: "custom-model",
+      customProvider: "openai",
+      providers: "openai",
+      models: "openai:custom-model",
+    }),
+    true
+  );
+  assert.equal(
+    isIntelligentUiAdaptiveEnabled({
+      ...eligible,
+      modelId: "custom-model",
+      customProvider: "unknown",
+      providers: "unknown",
+      models: "unknown:custom-model",
+    }),
+    false
+  );
+});

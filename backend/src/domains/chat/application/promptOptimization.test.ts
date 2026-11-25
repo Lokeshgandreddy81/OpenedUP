@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ChatRequestSchema, type ChatRequest } from "@charan-interiors/contracts";
 import { runAgenticWorkspaceTools } from "./tools.service.js";
-import { RESPONSE_TASK_PLAN_INSTRUCTION, buildCompositeSystemInstruction } from "./chat.service.js";
+import {
+  ADAPTIVE_INTELLIGENT_UI_INSTRUCTION,
+  RESPONSE_TASK_PLAN_INSTRUCTION,
+  buildCompositeSystemInstruction,
+} from "./chat.service.js";
 import { executeSkills } from "./skillRegistry.js";
 
 function makeRequest(overrides: Partial<ChatRequest> = {}): ChatRequest {
@@ -279,6 +283,23 @@ test("Sara System Prompt Audit v6.1: Streaming and non-streaming endpoint parity
   assert.ok(
     compositeInstruction.includes("<sara_plan>"),
     "Composite system instruction must include sara_plan metadata"
+  );
+});
+
+test("adaptive UI guidance is opt-in and excluded from voice prompts", () => {
+  const base = {
+    enrichedSystemInstruction: "Base instruction",
+    adaptiveUiEnabled: false,
+  };
+  assert.doesNotMatch(buildCompositeSystemInstruction(base), /<adaptive_intelligent_ui>/);
+  assert.ok(
+    buildCompositeSystemInstruction({ ...base, adaptiveUiEnabled: true }).includes(
+      ADAPTIVE_INTELLIGENT_UI_INSTRUCTION
+    )
+  );
+  assert.doesNotMatch(
+    buildCompositeSystemInstruction({ ...base, adaptiveUiEnabled: true, promptTier: "voice" }),
+    /<adaptive_intelligent_ui>/
   );
 });
 
