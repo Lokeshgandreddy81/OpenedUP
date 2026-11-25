@@ -1,0 +1,79 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import type {
+  ComparisonWorkspaceCell,
+  ComparisonWorkspaceCriterion,
+  ComparisonWorkspaceEvidence,
+} from "@charan-interiors/contracts";
+import {
+  cellHasSourcedEvidence,
+  cellNeedsUnsourcedBadge,
+  rankComparisonOptions,
+} from "./ComparisonWorkspace.js";
+
+test("weighted ranking uses the score times weight average and puts unscored options last", () => {
+  const criteria: ComparisonWorkspaceCriterion[] = [
+    { id: "quality", name: "Quality", weight: 2 },
+    { id: "cost", name: "Cost", weight: 1 },
+  ];
+  const cells: ComparisonWorkspaceCell[] = [
+    { optionId: "a", criterionId: "quality", value: "High", score: 8 },
+    { optionId: "a", criterionId: "cost", value: 20, score: 4 },
+    { optionId: "b", criterionId: "quality", value: "Medium", score: 4 },
+    { optionId: "b", criterionId: "cost", value: 10, score: 10 },
+  ];
+
+  const ranked = rankComparisonOptions(
+    [
+      { id: "unscored", name: "Unscored", values: {} },
+      { id: "b", name: "B", values: {} },
+      { id: "a", name: "A", values: {} },
+    ],
+    criteria,
+    cells
+  );
+
+  assert.equal(ranked[0]?.id, "a");
+  assert.equal(ranked[0]?.score, 20 / 3);
+  assert.equal(ranked[1]?.score, 6);
+  assert.equal(ranked[2]?.score, null);
+});
+
+test("every scored cell without linked sourced evidence needs the unsourced badge", () => {
+  const evidence: ComparisonWorkspaceEvidence[] = [
+    { id: "source", claim: "Claim", source: "User supplied notes", confidence: "low" },
+    { id: "estimate", claim: "Estimate", source: "Estimate", confidence: "unsourced" },
+  ];
+  const sourced: ComparisonWorkspaceCell = {
+    optionId: "a",
+    criterionId: "price",
+    value: 10,
+    score: 8,
+    evidenceIds: ["source"],
+  };
+  const unsourced: ComparisonWorkspaceCell = {
+    optionId: "b",
+    criterionId: "price",
+    value: 12,
+    score: 6,
+    evidenceIds: ["estimate"],
+  };
+  const missingEvidence: ComparisonWorkspaceCell = {
+    optionId: "c",
+    criterionId: "price",
+    value: 14,
+    score: 4,
+  };
+
+  for (const cell of [sourced, unsourced, missingEvidence]) {
+    const hasEvidence = cellHasSourcedEvidence(cell, evidence);
+    const showsUnsourcedBadge = cellNeedsUnsourcedBadge(cell, evidence);
+    assert.equal(hasEvidence || showsUnsourcedBadge, true);
+  }
+  assert.equal(cellHasSourcedEvidence(sourced, evidence), true);
+  assert.equal(cellNeedsUnsourcedBadge(sourced, evidence), false);
+  assert.equal(cellHasSourcedEvidence(unsourced, evidence), false);
+  assert.equal(cellNeedsUnsourcedBadge(unsourced, evidence), true);
+  assert.equal(cellHasSourcedEvidence(missingEvidence, evidence), false);
+  assert.equal(cellNeedsUnsourcedBadge(missingEvidence, evidence), true);
+});
