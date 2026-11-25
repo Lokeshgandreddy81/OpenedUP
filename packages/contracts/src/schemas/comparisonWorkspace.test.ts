@@ -50,11 +50,12 @@ test("workspace cells must reference real options, criteria, and evidence", () =
 
 test("decision workspaces keep the option count between two and six", () => {
   const oneOption = structuredClone(comparisonWorkspaceFixtures.twoOptions);
-  oneOption.columns = oneOption.columns.slice(0, 1);
+  oneOption.rows = oneOption.rows.slice(0, 1);
   oneOption.cells = oneOption.cells.slice(0, 1);
   assert.equal(ComparisonTablePayloadSchema.safeParse(oneOption).success, false);
 
   const sevenOptions = structuredClone(comparisonWorkspaceFixtures.sixOptions);
-  sevenOptions.columns.push({ key: "option-7", header: "Option 7" });
+  sevenOptions.rows.push({ criterion: "option-7" });
+  sevenOptions.cells.push({ optionId: "option-7", criterionId: "price", value: "Not provided" });
   assert.equal(ComparisonTablePayloadSchema.safeParse(sevenOptions).success, false);
 });

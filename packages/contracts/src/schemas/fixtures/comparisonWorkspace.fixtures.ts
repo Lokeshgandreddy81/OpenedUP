@@ -1,25 +1,29 @@
+import type { ComparisonWorkspaceCriterion } from "../../types/intelligentUi.js";
+
 type FixtureOption = { key: string; header: string };
 
 function fixture(
   options: FixtureOption[],
-  criteria = [{ id: "price", name: "Price", weight: 5, direction: "lower" as const, unit: "USD" }]
+  criteria: ComparisonWorkspaceCriterion[] = [
+    { id: "price", name: "Price", weight: 5, direction: "lower", unit: "USD" },
+  ]
 ) {
   return {
     type: "comparison_table" as const,
     title: "Compare options",
-    columns: options,
-    rows: [
-      {
-        criterion: "Price",
-        ...Object.fromEntries(options.map((option) => [option.key, "Not provided"])),
-      },
-    ],
-    criteria,
-    cells: options.map((option) => ({
-      optionId: option.key,
-      criterionId: criteria[0]?.id ?? "price",
-      value: "Not provided",
+    columns: criteria.map(({ id, name }) => ({ key: id, header: name })),
+    rows: options.map((option) => ({
+      criterion: option.key,
+      ...Object.fromEntries(criteria.map(({ id }) => [id, "Not provided"])),
     })),
+    criteria,
+    cells: options.flatMap((option) =>
+      criteria.map(({ id }) => ({
+        optionId: option.key,
+        criterionId: id,
+        value: "Not provided",
+      }))
+    ),
     evidence: [] as Array<{
       id: string;
       claim: string;
@@ -31,10 +35,16 @@ function fixture(
 
 export const comparisonWorkspaceFixtures = {
   normal: {
-    ...fixture([
-      { key: "alpha", header: "Alpha" },
-      { key: "beta", header: "Beta" },
-    ]),
+    ...fixture(
+      [
+        { key: "alpha", header: "Alpha" },
+        { key: "beta", header: "Beta" },
+      ],
+      [
+        { id: "price", name: "Price", weight: 5, direction: "lower", unit: "USD" },
+        { id: "quality", name: "Quality", weight: 1, direction: "higher" },
+      ]
+    ),
     evidence: [
       {
         id: "source-1",
@@ -45,7 +55,9 @@ export const comparisonWorkspaceFixtures = {
     ],
     cells: [
       { optionId: "alpha", criterionId: "price", value: 20, score: 8, evidenceIds: ["source-1"] },
+      { optionId: "alpha", criterionId: "quality", value: "High", score: 4 },
       { optionId: "beta", criterionId: "price", value: 30, score: 5 },
+      { optionId: "beta", criterionId: "quality", value: "Excellent", score: 9 },
     ],
     recommendation: { optionId: "alpha", rationale: "It has the lower supplied price." },
   },

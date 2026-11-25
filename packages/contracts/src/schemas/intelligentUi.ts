@@ -332,17 +332,26 @@ export const ComparisonTablePayloadSchema = z
     });
 
     if (payload.criteria || payload.cells || payload.evidence || payload.recommendation) {
-      if (payload.columns.length < 2 || payload.columns.length > 6) {
+      if (payload.rows.length < 2 || payload.rows.length > 6) {
         context.addIssue({
           code: "custom",
-          path: ["columns"],
-          message: "Decision workspaces must compare between two and six options.",
+          path: ["rows"],
+          message: "Decision workspaces must compare between two and six option rows.",
         });
       }
       const criteria = payload.criteria ?? [];
       const cells = payload.cells ?? [];
       const evidence = payload.evidence ?? [];
+      const optionIds = new Set(payload.rows.map((row) => row.criterion));
       const criterionIds = new Set<string>();
+      const matchedColumnKeys = new Set<string>();
+      if (criteria.length !== payload.columns.length) {
+        context.addIssue({
+          code: "custom",
+          path: ["criteria"],
+          message: "Workspace criteria must cover every comparison column.",
+        });
+      }
       criteria.forEach((criterion, index) => {
         if (criterionIds.has(criterion.id)) {
           context.addIssue({
@@ -352,6 +361,18 @@ export const ComparisonTablePayloadSchema = z
           });
         }
         criterionIds.add(criterion.id);
+        const column =
+          payload.columns.find((candidate) => candidate.key === criterion.id) ??
+          payload.columns.find((candidate) => candidate.header === criterion.name);
+        if (!column || matchedColumnKeys.has(column.key)) {
+          context.addIssue({
+            code: "custom",
+            path: ["criteria", index],
+            message: "Workspace criteria must map one-to-one to comparison columns.",
+          });
+        } else {
+          matchedColumnKeys.add(column.key);
+        }
       });
       const evidenceIds = new Set<string>();
       evidence.forEach((item, index) => {
@@ -366,11 +387,11 @@ export const ComparisonTablePayloadSchema = z
       });
       const cellKeys = new Set<string>();
       cells.forEach((cell, index) => {
-        if (!keys.has(cell.optionId)) {
+        if (!optionIds.has(cell.optionId)) {
           context.addIssue({
             code: "custom",
             path: ["cells", index, "optionId"],
-            message: "Workspace cells must reference a declared comparison option.",
+            message: "Workspace cells must reference a declared option row.",
           });
         }
         if (!criterionIds.has(cell.criterionId)) {
@@ -399,11 +420,11 @@ export const ComparisonTablePayloadSchema = z
           }
         });
       });
-      if (payload.recommendation && !keys.has(payload.recommendation.optionId)) {
+      if (payload.recommendation && !optionIds.has(payload.recommendation.optionId)) {
         context.addIssue({
           code: "custom",
           path: ["recommendation", "optionId"],
-          message: "The recommendation must reference a declared comparison option.",
+          message: "The recommendation must reference a declared option row.",
         });
       }
     }

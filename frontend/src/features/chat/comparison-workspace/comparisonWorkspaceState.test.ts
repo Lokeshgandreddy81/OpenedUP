@@ -6,6 +6,7 @@ import {
   createComparisonWorkspaceState,
   type ComparisonWorkspaceData,
 } from "./comparisonWorkspaceState.js";
+import { comparisonWorkspaceFixtures } from "../../../../../packages/contracts/src/schemas/fixtures/comparisonWorkspace.fixtures.js";
 
 const initialData: ComparisonWorkspaceData = {
   title: "Course choice",
@@ -120,6 +121,15 @@ test("workspace adapter rejects multiple columns mapping to the same criterion",
   });
 
   assert.equal(workspace, null);
+});
+
+test("all six shared fixtures adapt to the workspace mapping", () => {
+  for (const [name, payload] of Object.entries(comparisonWorkspaceFixtures)) {
+    assert.ok(
+      comparisonPayloadToWorkspace(payload),
+      `${name} should map to rows=options, columns=criteria`
+    );
+  }
 });
 
 test("weight and score edits track provenance and support undo/redo", () => {

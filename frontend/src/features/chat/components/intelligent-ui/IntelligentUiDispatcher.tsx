@@ -3,15 +3,12 @@ import type { IntelligentUiPayload } from "@charan-interiors/contracts";
 import { ArrayVisualizerRenderer } from "./ArrayVisualizerRenderer";
 import { ChartVisualRenderer } from "./ChartVisualRenderer";
 import { CompositePresentationRenderer } from "./CompositePresentationRenderer";
-import { EducationalTableRenderer } from "./EducationalTableRenderer";
 import { ExecutionPipelineRenderer } from "./ExecutionPipelineRenderer";
 import { GanttChartRenderer } from "./GanttChartRenderer";
 import { MermaidRenderer } from "./MermaidRenderer";
 import { ProcessLifecycleRenderer } from "./ProcessLifecycleRenderer";
-import {
-  resolveIntelligentUi,
-  type VisualIssue,
-} from "./intelligentUiResolution";
+import { ComparisonTableSurface } from "../../comparison-workspace/ComparisonTableSurface";
+import { resolveIntelligentUi, type VisualIssue } from "./intelligentUiResolution";
 
 interface IntelligentUiDispatcherProps {
   payload: unknown;
@@ -82,7 +79,7 @@ function renderVisual(
     case "execution_pipeline":
       return <ExecutionPipelineRenderer data={payload} />;
     case "comparison_table":
-      return <EducationalTableRenderer data={payload} />;
+      return <ComparisonTableSurface data={payload} />;
     case "chart":
       return <ChartVisualRenderer data={payload} />;
     default:
@@ -134,9 +131,7 @@ class IntelligentUiErrorBoundary extends React.Component<
 }
 
 export const IntelligentUiDispatcher: React.FC<IntelligentUiDispatcherProps> = (props) => (
-  <IntelligentUiErrorBoundary
-    rawContent={props.rawContent || ""}
-  >
+  <IntelligentUiErrorBoundary rawContent={props.rawContent || ""}>
     <IntelligentUiDispatcherContent {...props} />
   </IntelligentUiErrorBoundary>
 );
@@ -167,7 +162,8 @@ const VisualError: React.FC<{
       <ul className="mt-2 list-disc space-y-1 pl-5 text-[13px] leading-5">
         {issues.map((issue, index) => (
           <li key={`${issue.path}-${index}`}>
-            {issue.path ? `${issue.path}: ` : ""}{issue.message}
+            {issue.path ? `${issue.path}: ` : ""}
+            {issue.message}
           </li>
         ))}
       </ul>
