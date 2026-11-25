@@ -62,4 +62,18 @@ test.describe("comparison workspace integration", () => {
     await expect(page.getByRole("group", { name: "View mode" })).toBeVisible();
     await expect(page.getByRole("region", { name: "Alpha" })).toBeVisible();
   });
+
+  test("rolling the flag off reopens the saved comparison as the legacy table", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/comparison-workspace-preview.html");
+    await page.evaluate(() => localStorage.setItem("intelligent_ui_v1", "true"));
+    await page.reload();
+    await expect(page.getByTestId("comparison-workspace")).toBeVisible();
+
+    await page.evaluate(() => localStorage.setItem("intelligent_ui_v1", "false"));
+    await page.reload();
+    await expect(page.getByTestId("comparison-workspace")).toHaveCount(0);
+    await expect(page.getByRole("group", { name: "View mode" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Alpha" })).toBeVisible();
+  });
 });

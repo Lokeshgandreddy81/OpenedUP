@@ -47,6 +47,32 @@ test("weighted ranking uses the score times weight average and puts unscored opt
   assert.equal(ranked[2]?.score, null);
 });
 
+test("ties preserve option order and zero total weight has no winner", () => {
+  const options = [
+    { id: "first", name: "First", values: {} },
+    { id: "second", name: "Second", values: {} },
+  ];
+  const criteria: ComparisonWorkspaceCriterion[] = [
+    { id: "price", name: "Price", weight: 0 },
+  ];
+  const cells: ComparisonWorkspaceCell[] = [
+    { optionId: "first", criterionId: "price", value: 10, score: 9 },
+    { optionId: "second", criterionId: "price", value: 12, score: 1 },
+  ];
+
+  const ranked = rankComparisonOptions(options, criteria, cells);
+  assert.deepEqual(ranked.map(({ id }) => id), ["first", "second"]);
+  assert.deepEqual(ranked.map(({ score }) => score), [null, null]);
+
+  const markup = renderToStaticMarkup(
+    createElement(ComparisonWorkspaceProvider, {
+      initialData: { options, criteria, cells, evidence: [] },
+      children: createElement(ComparisonWorkspace),
+    })
+  );
+  assert.equal((markup.match(/<span class="mt-1 inline-flex/g) ?? []).length, 0);
+});
+
 test("every scored cell without linked sourced evidence needs the unsourced badge", () => {
   const evidence: ComparisonWorkspaceEvidence[] = [
     { id: "source", claim: "Claim", source: "User supplied notes", confidence: "low" },

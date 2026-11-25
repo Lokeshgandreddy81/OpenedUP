@@ -74,6 +74,32 @@ test("malformed comparison output is repaired and valid output is returned", asy
   ]);
 });
 
+test("two concurrent comparison generations keep their result state isolated", async () => {
+  const generate = async (params: { messages: ChatMessage[] }) => {
+    const request = params.messages.at(-1)?.content ?? "";
+    const title = request.includes("Alpha") ? "Alpha isolated result" : "Beta isolated result";
+    await new Promise((resolve) => setTimeout(resolve, title.startsWith("Alpha") ? 15 : 1));
+    return model(JSON.stringify(validPayload({ title })));
+  };
+
+  const run = (choice: string) =>
+    generateComparisonWorkspace({
+      messages: [{ role: "user", content: `Compare ${choice} options for price.` }],
+      systemInstruction: "Base instructions",
+      requestParams,
+      enabled: true,
+      generate,
+    });
+  const [alpha, beta] = await Promise.all([run("Alpha"), run("Beta")]);
+
+  assert.equal(alpha?.valid, true);
+  assert.equal(beta?.valid, true);
+  assert.match(alpha?.content ?? "", /Alpha isolated result/);
+  assert.doesNotMatch(alpha?.content ?? "", /Beta isolated result/);
+  assert.match(beta?.content ?? "", /Beta isolated result/);
+  assert.doesNotMatch(beta?.content ?? "", /Alpha isolated result/);
+});
+
 test("routing set prompts match the comparison intent labels", () => {
   for (const { prompt, label } of routingSet) {
     assert.equal(isComparisonIntent(prompt), label === "comparison", `${label}: ${prompt}`);

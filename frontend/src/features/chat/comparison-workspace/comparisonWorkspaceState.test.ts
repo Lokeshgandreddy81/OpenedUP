@@ -232,6 +232,28 @@ test("sort orders options by criterion value and the 50-step history remains bou
   assert.equal(state.past.length, 50);
 });
 
+test("the 51st edit evicts the oldest snapshot while the latest 50 edits remain undoable", () => {
+  let state = createComparisonWorkspaceState(initialData);
+  for (let step = 0; step < 51; step += 1) {
+    state = comparisonWorkspaceReducer(state, {
+      type: "setWeight",
+      criterionId: "price",
+      weight: (step + 6) % 11,
+    });
+  }
+
+  for (let undo = 0; undo < 50; undo += 1) {
+    state = comparisonWorkspaceReducer(state, { type: "undo" });
+  }
+  assert.equal(state.data.criteria.find(({ id }) => id === "price")?.weight, 6);
+  assert.equal(state.past.length, 0);
+
+  for (let redo = 0; redo < 50; redo += 1) {
+    state = comparisonWorkspaceReducer(state, { type: "redo" });
+  }
+  assert.equal(state.data.criteria.find(({ id }) => id === "price")?.weight, 1);
+});
+
 test("clearing a custom sort restores Best match mode and can be undone", () => {
   let state = comparisonWorkspaceReducer(createComparisonWorkspaceState(initialData), {
     type: "sort",
