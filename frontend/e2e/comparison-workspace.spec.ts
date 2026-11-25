@@ -204,6 +204,58 @@ test.describe("comparison workspace integration", () => {
     await expect(page.getByText("This conclusion needs more data.")).toBeVisible();
   });
 
+  test("composite generative UI keeps Sara's editorial style and fits a mobile chat", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/intelligent-ui-chat-preview.html?case=composite");
+
+    const presentation = page.getByRole("article", { name: "How an async request completes" });
+    await expect(presentation).toBeVisible();
+    await expect(page.getByText("Intro text stays with Sara's visual answer.")).toBeVisible();
+    await expect(page.getByText("Closing text remains visible.")).toBeVisible();
+    await expect(presentation.locator('[data-presentation-block="text"]')).toBeVisible();
+    await expect(presentation.locator('[data-presentation-block="callout"]')).toBeVisible();
+    await expect(presentation.locator('[data-presentation-block="steps"]')).toBeVisible();
+
+    const visualMetrics = await presentation.evaluate((element) => {
+      const heading = element.querySelector("h2")!;
+      const callout = element.querySelector('[data-presentation-block="callout"]')!;
+      const steps = element.querySelector('[data-presentation-block="steps"]')!;
+      const orderedList = steps.querySelector("ol")!;
+      const stepCard = orderedList.querySelector("li")!;
+      const articleStyle = getComputedStyle(element);
+      const parentStyle = getComputedStyle(element.parentElement!);
+      const headingStyle = getComputedStyle(heading);
+      const calloutStyle = getComputedStyle(callout);
+      const stepCardStyle = getComputedStyle(stepCard);
+      return {
+        width: element.getBoundingClientRect().width,
+        borderWidth: articleStyle.borderTopWidth,
+        opacity: articleStyle.opacity,
+        parentOpacity: parentStyle.opacity,
+        titleFont: headingStyle.fontFamily,
+        titleColor: headingStyle.color,
+        calloutColor: calloutStyle.color,
+        calloutBackground: calloutStyle.backgroundColor,
+        stepCardBackground: stepCardStyle.backgroundColor,
+        stepHeadingLeft: steps.querySelector("h3")!.getBoundingClientRect().left,
+        stepCardLeft: stepCard.getBoundingClientRect().left,
+      };
+    });
+    expect(visualMetrics.width).toBeLessThanOrEqual(375);
+    expect(visualMetrics.borderWidth).toBe("0px");
+    expect(visualMetrics.titleFont.toLowerCase()).toContain("serif");
+    expect(visualMetrics.titleColor).not.toBe("rgb(0, 0, 0)");
+    expect(visualMetrics.calloutColor).not.toBe("rgb(0, 0, 0)");
+    expect(visualMetrics.calloutBackground).not.toBe("rgba(0, 0, 0, 0)");
+    expect(visualMetrics.stepCardBackground).not.toBe("rgb(255, 255, 255)");
+    expect(Math.abs(visualMetrics.stepCardLeft - visualMetrics.stepHeadingLeft)).toBeLessThan(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    await page.setViewportSize({ width: 375, height: 1024 });
+    await presentation.scrollIntoViewIfNeeded();
+    await presentation.screenshot({ path: "test-results/intelligent-ui-composite-card.png" });
+    await page.screenshot({ path: "test-results/intelligent-ui-composite-mobile.png" });
+  });
+
   test("Retry uses the mocked chat endpoint and renders its response", async ({ page }) => {
     await page.route("**/api/chat/stream", async (route) => {
       await route.fulfill({

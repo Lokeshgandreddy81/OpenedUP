@@ -151,11 +151,11 @@ const PresentationBlockView: React.FC<{ block: CompositePresentationBlock }> = (
               {block.title}
             </h3>
           )}
-          <ol className="grid gap-2 sm:grid-cols-2">
+          <ol className="sara-composite-step-list grid gap-2 pl-0 sm:grid-cols-2">
             {block.steps.map((step, index) => (
               <li
                 key={`${step.title}-${index}`}
-                className="flex gap-3 rounded-xl border-0 bg-neutral-50/70 p-3.5"
+                className="sara-composite-step flex gap-2 rounded-xl border-0 bg-neutral-100/80 p-3.5"
               >
                 <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-[11px] font-semibold tabular-nums text-white">
                   {index + 1}

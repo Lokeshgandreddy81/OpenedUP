@@ -24,6 +24,30 @@ const payload: ComparisonTablePayload = {
 const validContent = `A useful comparison follows.\n\n\`\`\`sara-ui:table\n${JSON.stringify(payload)}\n\`\`\`\n\nCheck the figures before deciding.`;
 const invalidContent =
   'The answer text remains visible.\n\n```sara-ui:table\n{"type":"comparison_table","rows":[]}\n```\n\nThis conclusion needs more data.';
+const compositeContent = `Intro text stays with Sara's visual answer.
+
+\`\`\`sara-ui:composite
+${JSON.stringify({
+  type: "composite",
+  title: "How an async request completes",
+  subtitle: "A short, readable walkthrough",
+  blocks: [
+    { kind: "text", title: "The idea", body: "Waiting does not block the JavaScript thread." },
+    { kind: "callout", tone: "insight", body: "The event loop resumes work when its result is ready." },
+    {
+      kind: "steps",
+      title: "The sequence",
+      steps: [
+        { title: "Start", body: "Send the request." },
+        { title: "Wait", body: "Keep handling other work." },
+        { title: "Resume", body: "Handle the result." },
+      ],
+    },
+  ],
+})}
+\`\`\`
+
+Closing text remains visible.`;
 
 function createMessage(caseName: string): ChatMessage {
   const content =
@@ -32,7 +56,9 @@ function createMessage(caseName: string): ChatMessage {
       ? "Explain whether to use TCP or UDP historically."
       : caseName === "invalid"
         ? invalidContent
-        : validContent);
+        : caseName === "composite"
+          ? compositeContent
+          : validContent);
   return {
     id: "assistant-preview",
     role: "assistant",
@@ -54,7 +80,7 @@ function Preview() {
   const [message, setMessage] = useState(createMessage(caseName));
   const [isThinking, setIsThinking] = useState(false);
   return (
-    <main className="mx-auto min-h-screen max-w-4xl px-4 py-6">
+    <main className="mx-auto flex h-screen w-full max-w-4xl flex-col px-4 py-6">
       <ChatMessages
         messages={[message]}
         isThinking={isThinking}

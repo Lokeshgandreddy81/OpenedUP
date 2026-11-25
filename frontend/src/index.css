@@ -1642,6 +1642,16 @@ select:focus-visible,
 .assistant-markdown ol {
   list-style: decimal;
 }
+.assistant-markdown .sara-composite-step-list {
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
+}
+.assistant-markdown .sara-composite-step-list > .sara-composite-step {
+  margin: 0;
+  padding-left: 0.875rem;
+  line-height: inherit;
+}
 .assistant-markdown li {
   max-width: 100%;
   padding-left: 0.25rem;
