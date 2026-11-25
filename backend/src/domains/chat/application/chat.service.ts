@@ -54,6 +54,8 @@ function comparisonSearchEnabled(payload: ChatRequest, options?: ProcessChatOpti
 export interface ProcessChatOptions {
   injectedApiKey?: string | undefined;
   injectedBaseUrl?: string | undefined;
+  /** Test-only opt-in for local loopback provider fixtures. */
+  allowLocalHttpForTests?: boolean | undefined;
   customProvider?: ChatRequest["customProvider"];
   toolTraces?: ReturnType<typeof runAgenticWorkspaceTools>;
   signal?: AbortSignal;
@@ -304,6 +306,7 @@ export async function processChat(
     imagePages,
     injectedApiKey: options?.injectedApiKey,
     injectedBaseUrl: options?.injectedBaseUrl,
+    allowLocalHttpForTests: options?.allowLocalHttpForTests,
     signal: options?.signal,
   };
   const comparison = await generateComparisonWorkspace({

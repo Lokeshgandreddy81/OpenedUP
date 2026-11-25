@@ -6,6 +6,7 @@ import process from "node:process";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const targetedTests = [
   "backend/src/domains/chat/application/comparisonGeneration.test.ts",
+  "backend/src/domains/chat/application/intelligentUiCrossStage.test.ts",
   "backend/src/domains/chat/application/intelligentUiV1Gate.test.ts",
   "backend/src/domains/chat/providers/googleComparisonWire.test.ts",
   "packages/contracts/src/schemas/comparisonWorkspace.test.ts",
@@ -19,6 +20,7 @@ const targetedTests = [
 ];
 const lintTargets = [
   "backend/src/domains/chat/application/comparisonGeneration.test.ts",
+  "backend/src/domains/chat/application/intelligentUiCrossStage.test.ts",
   "backend/src/domains/chat/providers/llm.service.ts",
   "backend/src/domains/chat/providers/googleComparisonWire.test.ts",
   "frontend/e2e/comparison-workspace.spec.ts",

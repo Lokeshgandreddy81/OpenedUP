@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { createServer, type Server } from "node:http";
 import test from "node:test";
+import { MODEL_REGISTRY } from "@charan-interiors/contracts";
 import { openChatDatabase } from "../../../platform/database/chatDatabase.js";
 import { ConversationRepository } from "../../conversations/repositories/conversationRepository.js";
 import { processChat } from "./chat.service.js";
@@ -29,6 +31,47 @@ const environmentKeys = [
   "INTELLIGENT_UI_V1_TIMEOUT_MS",
 ] as const;
 
+type FakeReply = { text: string; delayMs?: number };
+
+async function withGoogleServer(
+  replies: FakeReply[],
+  run: (
+    baseUrl: string,
+    requests: Array<{ url: string; body: Record<string, unknown> }>
+  ) => Promise<void>
+): Promise<void> {
+  const requests: Array<{ url: string; body: Record<string, unknown> }> = [];
+  const server: Server = createServer(async (request, response) => {
+    const chunks: Buffer[] = [];
+    for await (const chunk of request) chunks.push(Buffer.from(chunk));
+    const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>;
+    requests.push({ url: `http://${request.headers.host}${request.url}`, body });
+    const reply = replies.shift() ?? { text: "Normal comparison answer." };
+    const send = () => {
+      if (response.destroyed || response.writableEnded) return;
+      response.setHeader("content-type", "application/json");
+      response.end(
+        JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: reply.text }] } }] })
+      );
+    };
+    if (reply.delayMs) {
+      const timer = setTimeout(send, reply.delayMs);
+      request.socket.once("close", () => clearTimeout(timer));
+    } else send();
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  try {
+    await run(`http://127.0.0.1:${address.port}/v1beta`, requests);
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve()))
+    );
+  }
+}
+
 test("real chat dispatcher gates, repairs, falls back, and maps dot catalog IDs upstream", async (t) => {
   const saved = Object.fromEntries(environmentKeys.map((key) => [key, process.env[key]]));
   t.after(() => {
@@ -40,85 +83,76 @@ test("real chat dispatcher gates, repairs, falls back, and maps dot catalog IDs 
 
   process.env.INTELLIGENT_UI_V1 = "true";
   process.env.INTELLIGENT_UI_V1_USER_IDS = "test-user";
-  process.env.INTELLIGENT_UI_V1_PROVIDERS = "anthropic";
-  process.env.INTELLIGENT_UI_V1_MODELS = "anthropic:claude-sonnet-5.5";
+  process.env.INTELLIGENT_UI_V1_PROVIDERS = "google";
+  process.env.INTELLIGENT_UI_V1_MODELS = "google:gemini-3.8-flash";
   process.env.INTELLIGENT_UI_V1_TIMEOUT_MS = "100";
 
-  const replies: Array<string | "timeout"> = [
-    JSON.stringify(comparisonPayload),
-    "not-json",
-    JSON.stringify(comparisonPayload),
-    "not-json",
-    "not-json",
-    "not-json",
-    "| Option | Price |\n|---|---|\n| A | $10 |\n| B | $12 |",
-    "timeout",
-    "Plain timeout fallback",
+  const replies: FakeReply[] = [
+    { text: JSON.stringify(comparisonPayload) },
+    { text: "not-json" },
+    { text: JSON.stringify(comparisonPayload) },
+    { text: "not-json" },
+    { text: "not-json" },
+    { text: "not-json" },
+    { text: "| Option | Price |\n|---|---|\n| A | $10 |\n| B | $12 |" },
+    { text: "unused delayed response", delayMs: 500 },
+    { text: "Plain timeout fallback" },
   ];
-  const requests: Array<{ model: string; body: Record<string, unknown> }> = [];
-  t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
-    const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
-    requests.push({
-      model: String(body.model),
-      body,
-    });
-    const reply = replies.shift() ?? "Plain reply";
-    if (reply === "timeout") {
-      return await new Promise<Response>((_resolve, reject) => {
-        init?.signal?.addEventListener("abort", () => reject(new Error("mock request aborted")), {
-          once: true,
-        });
+
+  await withGoogleServer(replies, async (baseUrl, requests) => {
+    const invoke = () =>
+      processChat(
+        {
+          model: "gemini-3.8-flash",
+          messages: [{ role: "user", content: "Compare option A vs option B." }],
+        },
+        {
+          userId: "test-user",
+          injectedApiKey: "fixture-only-token",
+          injectedBaseUrl: baseUrl,
+          allowLocalHttpForTests: true,
+        }
+      );
+
+    const valid = await invoke();
+    assert.match(valid.content, /sara-ui:table/);
+    const catalogModel = MODEL_REGISTRY["gemini-3.8-flash"]!;
+    assert.match(requests[0]?.url ?? "", new RegExp(`/models/${catalogModel.upstreamModelId}:generateContent$`));
+    assert.match(
+      JSON.stringify(requests[0]?.body.systemInstruction),
+      /Return valid JSON only/
+    );
+
+    const repaired = await invoke();
+    assert.match(repaired.content, /sara-ui:table/);
+    assert.equal(requests.length, 3);
+
+    const fallback = await invoke();
+    assert.equal(fallback.content, "| Option | Price |\n|---|---|\n| A | $10 |\n| B | $12 |");
+    assert.doesNotMatch(fallback.content, /sara-ui:table/);
+    assert.equal(requests.length, 7);
+
+    const db = openChatDatabase(":memory:");
+    try {
+      const repository = new ConversationRepository(db);
+      const conversation = await repository.create("test-user", "Fallback table", "gemini-3.8-flash");
+      await repository.appendMessage("test-user", conversation.id, {
+        id: "fallback-result",
+        role: "assistant",
+        content: fallback.content,
+        status: "complete",
+        metadata: {},
       });
+      const reopened = await repository.get("test-user", conversation.id);
+      assert.equal(reopened?.messages[0]?.content, fallback.content);
+    } finally {
+      db.close();
     }
-    return new Response(
-      JSON.stringify({ content: [{ type: "text", text: reply }], stop_reason: "end_turn" }),
-      { headers: { "Content-Type": "application/json" } }
-    );
+
+    const timedOut = await invoke();
+    assert.equal(timedOut.content, "Plain timeout fallback");
+    assert.equal(requests.length, 9);
   });
-
-  const invoke = () =>
-    processChat(
-      {
-        model: "claude-sonnet-5.5",
-        messages: [{ role: "user", content: "Compare option A vs option B." }],
-      },
-      { userId: "test-user", injectedApiKey: "fixture-only-token" }
-    );
-
-  const valid = await invoke();
-  assert.match(valid.content, /sara-ui:table/);
-  assert.equal(requests[0]?.model, "claude-sonnet-5-5");
-  assert.match(String(requests[0]?.body.system), /Return valid JSON only/);
-
-  const repaired = await invoke();
-  assert.match(repaired.content, /sara-ui:table/);
-  assert.equal(requests.length, 3);
-
-  const fallback = await invoke();
-  assert.equal(fallback.content, "| Option | Price |\n|---|---|\n| A | $10 |\n| B | $12 |");
-  assert.doesNotMatch(fallback.content, /sara-ui:table/);
-  assert.equal(requests.length, 7);
-
-  const db = openChatDatabase(":memory:");
-  try {
-    const repository = new ConversationRepository(db);
-    const conversation = await repository.create("test-user", "Fallback table", "claude-sonnet-5.5");
-    await repository.appendMessage("test-user", conversation.id, {
-      id: "fallback-result",
-      role: "assistant",
-      content: fallback.content,
-      status: "complete",
-      metadata: {},
-    });
-    const reopened = await repository.get("test-user", conversation.id);
-    assert.equal(reopened?.messages[0]?.content, fallback.content);
-  } finally {
-    db.close();
-  }
-
-  const timedOut = await invoke();
-  assert.equal(timedOut.content, "Plain timeout fallback");
-  assert.equal(requests.length, 9);
 });
 
 test("each failed server gate dispatches normal generation without visual fields", async (t) => {
@@ -129,39 +163,39 @@ test("each failed server gate dispatches normal generation without visual fields
       else process.env[key] = saved[key];
     }
   });
-  const requests: Array<Record<string, unknown>> = [];
-  t.mock.method(globalThis, "fetch", async (_input: RequestInfo | URL, init?: RequestInit) => {
-    const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
-    requests.push(body);
-    return new Response(
-      JSON.stringify({ content: [{ type: "text", text: "Normal comparison answer." }] }),
-      { headers: { "Content-Type": "application/json" } }
-    );
-  });
-
   const cases = [
     { INTELLIGENT_UI_V1: "false" },
     { INTELLIGENT_UI_V1_USER_IDS: "someone-else" },
-    { INTELLIGENT_UI_V1_PROVIDERS: "google" },
+    { INTELLIGENT_UI_V1_PROVIDERS: "anthropic" },
     { INTELLIGENT_UI_V1_MODELS: "anthropic:claude-haiku-5.5" },
   ];
-  for (const failingGate of cases) {
-    process.env.INTELLIGENT_UI_V1 = "true";
-    process.env.INTELLIGENT_UI_V1_USER_IDS = "test-user";
-    process.env.INTELLIGENT_UI_V1_PROVIDERS = "anthropic";
-    process.env.INTELLIGENT_UI_V1_MODELS = "anthropic:claude-sonnet-5.5";
-    Object.assign(process.env, failingGate);
-    const response = await processChat(
-      {
-        model: "claude-sonnet-5.5",
-        messages: [{ role: "user", content: "Compare option A vs option B." }],
-      },
-      { userId: "test-user", injectedApiKey: "fixture-only-token" }
-    );
-    assert.equal(response.content, "Normal comparison answer.");
-    assert.doesNotMatch(response.content, /sara-ui:table/);
-    const request = requests.at(-1)!;
-    assert.doesNotMatch(String(request.system), /Return valid JSON only/);
-  }
-  assert.equal(requests.length, 4);
+  await withGoogleServer(
+    Array.from({ length: cases.length }, () => ({ text: "Normal comparison answer." })),
+    async (baseUrl, requests) => {
+      for (const failingGate of cases) {
+        process.env.INTELLIGENT_UI_V1 = "true";
+        process.env.INTELLIGENT_UI_V1_USER_IDS = "test-user";
+        process.env.INTELLIGENT_UI_V1_PROVIDERS = "google";
+        process.env.INTELLIGENT_UI_V1_MODELS = "google:gemini-3.8-flash";
+        Object.assign(process.env, failingGate);
+        const response = await processChat(
+          {
+            model: "gemini-3.8-flash",
+            messages: [{ role: "user", content: "Compare option A vs option B." }],
+          },
+          {
+            userId: "test-user",
+            injectedApiKey: "fixture-only-token",
+            injectedBaseUrl: baseUrl,
+            allowLocalHttpForTests: true,
+          }
+        );
+        assert.equal(response.content, "Normal comparison answer.");
+        assert.doesNotMatch(response.content, /sara-ui:table/);
+        const request = requests.at(-1)!;
+        assert.doesNotMatch(JSON.stringify(request.body.systemInstruction), /Return valid JSON only/);
+      }
+      assert.equal(requests.length, 4);
+    }
+  );
 });
