@@ -1,7 +1,4 @@
-import {
-  type ChatProgressEvent,
-  type ChatRequest,
-} from "@charan-interiors/contracts";
+import { type ChatProgressEvent, type ChatRequest } from "@charan-interiors/contracts";
 import {
   getModelMeta,
   getUnsupportedInputMessage,
@@ -23,22 +20,28 @@ import { initSandbox } from "../../skills/application/sandboxManager.js";
 import { SANDBOX_TOOLS, executeSandboxTool } from "../../skills/application/sandboxTools.js";
 import { SKILL_TOOL_DEFINITION } from "../../skills/application/skillToolHandler.js";
 import type { SkillRecord } from "../../skills/repositories/skillRepository.js";
-import {
-  createChatProgressDeltaHandler,
-  stripChatProgressMetadata,
-} from "./chatProgress.js";
+import { createChatProgressDeltaHandler, stripChatProgressMetadata } from "./chatProgress.js";
 import {
   finalizePresentationResponse,
   PRESENTATION_REPAIR_SYSTEM,
 } from "./presentationDelivery.js";
-import { generateComparisonWorkspace, isComparisonIntent } from "./comparisonGeneration.js";
+import { generateComparisonWorkspace } from "./comparisonGeneration.js";
+import { isIntelligentUiV1EnabledForRequest } from "./intelligentUiV1Gate.js";
 
 export const CHAT_GENERATION_TIMEOUT_MS = 90_000;
 
-function comparisonGenerationEnabled(payload: ChatRequest): boolean {
-  const enabled = process.env.INTELLIGENT_UI_V1 === "true" || process.env.INTELLIGENT_UI_V1 === "1";
-  const request = [...payload.messages].reverse().find((message) => message.role === "user")?.content ?? "";
-  return enabled && isComparisonIntent(request);
+function comparisonGenerationEnabled(payload: ChatRequest, options?: ProcessChatOptions): boolean {
+  const request =
+    [...payload.messages].reverse().find((message) => message.role === "user")?.content ?? "";
+  return isIntelligentUiV1EnabledForRequest({
+    flag: process.env.INTELLIGENT_UI_V1,
+    userIds: process.env.INTELLIGENT_UI_V1_USER_IDS,
+    providers: process.env.INTELLIGENT_UI_V1_PROVIDERS,
+    userId: options?.userId,
+    modelId: payload.model,
+    customProvider: payload.customProvider,
+    request,
+  });
 }
 
 export interface ProcessChatOptions {
@@ -71,7 +74,8 @@ async function finalizeChatPresentation(
     onProgress?: ((event: ChatProgressEvent) => void) | undefined;
   }
 ): Promise<string> {
-  const request = [...params.messages].reverse().find((message) => message.role === "user")?.content ?? "";
+  const request =
+    [...params.messages].reverse().find((message) => message.role === "user")?.content ?? "";
   return finalizePresentationResponse(
     request,
     draft,
@@ -214,7 +218,7 @@ export async function processChat(
   if (
     effectiveProvider === "anthropic" &&
     !hasImages &&
-    !comparisonGenerationEnabled(payload) &&
+    !comparisonGenerationEnabled(payload, options) &&
     payload.conversationId &&
     conversationSkills.length > 0 &&
     options?.injectedApiKey
@@ -300,7 +304,7 @@ export async function processChat(
     systemInstruction,
     requestParams,
     suppliedSources: [systemInstruction, JSON.stringify(payload.context ?? {})],
-    enabled: comparisonGenerationEnabled(payload),
+    enabled: comparisonGenerationEnabled(payload, options),
     generate: generateMultiProviderChat,
     ...(options?.onProgress ? { onProgress: options.onProgress } : {}),
   });
@@ -399,7 +403,7 @@ export async function processChatStream(
   if (
     effectiveProvider === "anthropic" &&
     !hasImages &&
-    !comparisonGenerationEnabled(payload) &&
+    !comparisonGenerationEnabled(payload, options) &&
     payload.conversationId &&
     conversationSkills.length > 0 &&
     options?.injectedApiKey
@@ -488,7 +492,7 @@ export async function processChatStream(
       injectedBaseUrl: options?.injectedBaseUrl,
       signal: options?.signal,
     },
-    enabled: comparisonGenerationEnabled(payload),
+    enabled: comparisonGenerationEnabled(payload, options),
     generate: generateMultiProviderChat,
     ...(options?.onProgress ? { onProgress: options.onProgress } : {}),
   });
