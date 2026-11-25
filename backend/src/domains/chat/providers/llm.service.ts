@@ -6,6 +6,7 @@ import {
   PROVIDER_CATALOG,
   MODEL_REGISTRY,
   getModelMeta,
+  resolveLiveModelId,
   type ProviderId,
   type ChatMessage,
 } from "@charan-interiors/contracts";
@@ -412,7 +413,7 @@ export async function generateMultiProviderChatStream(
       ? supportsProviderReasoningEffort(provider, params.modelId)
       : (provider === "openai" && isOpenAiReasoningModel(upstreamModelId));
   const effectiveEffort = supportsNativeEffort ? effort : "medium";
-  const modelMeta = getModelMeta(params.modelId);
+  const modelMeta = getModelMeta(resolveLiveModelId(params.modelId));
   const maxTokens =
     modelMeta.maxOutputTokens ??
     (supportsNativeEffort ? 8192 : maxOutputTokensForEffort("medium"));
@@ -1019,7 +1020,7 @@ export function resolveProviderCredentials(
   if (modelId === "custom-model" && !customModel?.trim()) {
     throw new Error("MISSING_CUSTOM_MODEL:Enter a model ID for the custom provider.");
   }
-  const modelMeta = getModelMeta(modelId);
+  const modelMeta = getModelMeta(resolveLiveModelId(modelId));
   const resolvedProvider =
     modelId === "custom-model" && customProvider && customProvider in PROVIDER_CATALOG
       ? customProvider
@@ -1080,18 +1081,22 @@ function resolveProviderReasoningEffort(
   modelId: string,
   effort: "low" | "medium" | "high" | "xhigh" | "max"
 ): string | undefined {
+  modelId = resolveLiveModelId(modelId);
   if (provider === "openai" || provider === "anthropic" || provider === "google") return effort;
   if (provider === "xai" && modelId === "grok-4.7") return effort === "max" ? undefined : effort;
   if (provider === "kimi" && modelId === "kimi-k3.1-pro") {
     return effort === "low" || effort === "max" ? effort : "high";
   }
-  if (provider === "qwen" && modelId === "qwen3.8-max") {
+  if (provider === "qwen" && ["qwen3.8-max", "qwen4-max"].includes(modelId)) {
     return effort === "low" || effort === "medium" ? effort : "xhigh";
   }
   if (provider === "deepseek" && ["deepseek-v4.1-flash", "deepseek-v4-pro"].includes(modelId)) {
     return effort === "low" || effort === "max" ? effort : "high";
   }
-  if (provider === "custom" && modelId === "openrouter-nemotron-3-ultra-free") {
+  if (
+    provider === "custom" &&
+    ["openrouter-nemotron-3-ultra-free", "openrouter-nemotron-3.5-super-vl-free"].includes(modelId)
+  ) {
     return effort === "medium" || effort === "high" ? effort : undefined;
   }
   return undefined;
@@ -1102,6 +1107,7 @@ function isOpenAiReasoningModel(modelId: string): boolean {
 }
 
 function supportsProviderReasoningEffort(provider: ProviderId, modelId: string): boolean {
+  modelId = resolveLiveModelId(modelId);
   if (provider === "google") return getModelMeta(modelId).supportsReasoning === true;
   return (
     resolveProviderReasoningEffort(provider, modelId, "medium") !== undefined ||
@@ -1171,7 +1177,7 @@ function assertTextRequestFitsContextWindow(
   hasImages: boolean
 ): void {
   if (hasImages) return;
-  const contextWindowTokens = getModelMeta(params.modelId).contextWindowTokens;
+  const contextWindowTokens = getModelMeta(resolveLiveModelId(params.modelId)).contextWindowTokens;
   if (!contextWindowTokens) return;
 
   const estimatedInputTokens =
@@ -1434,7 +1440,7 @@ export async function generateMultiProviderChat(
       ? supportsProviderReasoningEffort(provider, params.modelId)
       : (provider === "openai" && isOpenAiReasoningModel(upstreamModelId));
   const effectiveEffort = supportsNativeEffort ? effort : "medium";
-  const modelMeta = getModelMeta(params.modelId);
+  const modelMeta = getModelMeta(resolveLiveModelId(params.modelId));
   const maxTokens =
     modelMeta.maxOutputTokens ??
     (supportsNativeEffort ? 8192 : maxOutputTokensForEffort("medium"));

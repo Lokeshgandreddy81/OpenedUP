@@ -1527,12 +1527,15 @@ test("effort settings map to each provider's documented request format", async (
     { modelId: "qwen3.8-max", effort: "Low", effortValue: "low" },
     { modelId: "qwen3.8-max", effort: "Medium", effortValue: "medium" },
     { modelId: "qwen3.8-max", effort: "High", effortValue: "xhigh" },
+    { modelId: "qwen4-max", effort: "Low", effortValue: "low" },
+    { modelId: "qwen4-max", effort: "High", effortValue: "xhigh" },
     { modelId: "grok-4.7", effort: "Low", effortValue: "low" },
     { modelId: "grok-4.7", effort: "Medium", effortValue: "medium" },
     { modelId: "grok-4.7", effort: "High", effortValue: "high" },
     { modelId: "grok-4.7", effort: "Extra", effortValue: "xhigh" },
     { modelId: "openrouter-nemotron-3-ultra-free", effort: "Medium", effortValue: "medium" },
     { modelId: "openrouter-nemotron-3-ultra-free", effort: "High", effortValue: "high" },
+    { modelId: "openrouter-nemotron-3-super-free", effort: "High", effortValue: "high" },
   ] as const;
   for (const entry of cases) {
     await generateMultiProviderChat({
@@ -1552,6 +1555,11 @@ test("effort settings map to each provider's documented request format", async (
   assert.equal(
     requests.find((body) => body.model === "nvidia/nemotron-3-ultra-550b-a55b:free")?.max_tokens,
     65_536
+  );
+  assert.equal(
+    requests.at(-1)?.model,
+    "nvidia/nemotron-3.5-super-vl:free",
+    "legacy OpenRouter selections should call their live successor"
   );
 
   await generateMultiProviderChat({
