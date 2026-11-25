@@ -155,6 +155,50 @@ test("real chat dispatcher gates, repairs, falls back, and maps dot catalog IDs 
   });
 });
 
+test("real chat dispatcher produces a workspace for the production Gemini Flash-Lite model", async (t) => {
+  const saved = Object.fromEntries(environmentKeys.map((key) => [key, process.env[key]]));
+  t.after(() => {
+    for (const key of environmentKeys) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
+  });
+
+  process.env.INTELLIGENT_UI_V1 = "true";
+  process.env.INTELLIGENT_UI_V1_USER_IDS = "*";
+  process.env.INTELLIGENT_UI_V1_PROVIDERS = "google";
+  process.env.INTELLIGENT_UI_V1_MODELS = "google:gemini-3.5-flash-lite";
+
+  await withGoogleServer([{ text: JSON.stringify(comparisonPayload) }], async (baseUrl, requests) => {
+    const response = await processChat(
+      {
+        model: "gemini-3.5-flash-lite",
+        messages: [
+          {
+            role: "user",
+            content:
+              "Help me decide whether to buy an electric car or keep my petrol car. Compare total cost, reliability, environmental impact, and convenience.",
+          },
+        ],
+      },
+      {
+        userId: "test-user",
+        injectedApiKey: "fixture-only-token",
+        injectedBaseUrl: baseUrl,
+        allowLocalHttpForTests: true,
+      }
+    );
+
+    assert.match(response.content, /sara-ui:table/);
+    const catalogModel = MODEL_REGISTRY["gemini-3.5-flash-lite"]!;
+    assert.match(
+      requests[0]?.url ?? "",
+      new RegExp(`/models/${catalogModel.upstreamModelId}:generateContent$`)
+    );
+    assert.equal(requests.length, 1);
+  });
+});
+
 test("each failed server gate dispatches normal generation without visual fields", async (t) => {
   const saved = Object.fromEntries(environmentKeys.map((key) => [key, process.env[key]]));
   t.after(() => {
