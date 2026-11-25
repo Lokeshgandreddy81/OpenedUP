@@ -25,6 +25,8 @@ export interface LlmGenerateParams {
   injectedBaseUrl?: string | undefined;
   customProvider?: ProviderId | undefined;
   responseFormat?: "json" | undefined;
+  /** Test-only opt-in for a loopback fake Google HTTP server. */
+  allowLocalHttpForTests?: boolean | undefined;
   signal?: AbortSignal | undefined;
 }
 
@@ -801,17 +803,21 @@ export function isPrivateAddress(address: string): boolean {
   return true;
 }
 
-export async function fetchProvider(url: string, init: RequestInit): Promise<Response> {
+export async function fetchProvider(
+  url: string,
+  init: RequestInit,
+  allowLocalHttpForTests = false
+): Promise<Response> {
   const canReplayBody = init.body == null || typeof init.body === "string";
   let response: Response;
   try {
-    response = await fetchProviderAttempt(url, init);
+    response = await fetchProviderAttempt(url, init, allowLocalHttpForTests);
   } catch (error) {
     if (!canReplayBody || init.signal?.aborted || !isTransientProviderNetworkError(error)) {
       throw error;
     }
     await waitForProviderRetry(init.signal);
-    return fetchProviderAttempt(url, init);
+    return fetchProviderAttempt(url, init, allowLocalHttpForTests);
   }
 
   if (
@@ -825,7 +831,7 @@ export async function fetchProvider(url: string, init: RequestInit): Promise<Res
   // A transient upstream 5xx outage should not immediately fail an otherwise valid chat turn.
   await response.body?.cancel().catch(() => undefined);
   await waitForProviderRetry(init.signal);
-  return fetchProviderAttempt(url, init);
+  return fetchProviderAttempt(url, init, allowLocalHttpForTests);
 }
 
 function safeProviderReason(value: unknown): string | undefined {
@@ -888,18 +894,38 @@ function isTransientProviderNetworkError(error: unknown): boolean {
   return false;
 }
 
-async function fetchProviderAttempt(url: string, init: RequestInit): Promise<Response> {
+async function fetchProviderAttempt(
+  url: string,
+  init: RequestInit,
+  allowLocalHttpForTests = false
+): Promise<Response> {
   const parsed = new URL(url);
   const hostAddress = parsed.hostname.replace(/^\[|\]$/g, "");
-  if (parsed.protocol !== "https:") throw new Error("Provider URL must use HTTPS.");
+  const isLoopback =
+    parsed.hostname === "localhost" || hostAddress === "127.0.0.1" || hostAddress === "::1";
+  if (
+    parsed.protocol !== "https:" &&
+    !(allowLocalHttpForTests && parsed.protocol === "http:" && isLoopback)
+  ) {
+    throw new Error("Provider URL must use HTTPS.");
+  }
   if (parsed.username || parsed.password)
     throw new Error("Provider URL must not contain credentials.");
   if (!parsed.hostname || parsed.hostname.trim() === "")
     throw new Error("Provider URL must specify a valid hostname.");
-  const addresses = isIP(hostAddress)
-    ? [{ address: hostAddress, family: isIP(hostAddress) }]
-    : await lookup(parsed.hostname, { all: true, verbatim: true });
-  if (!addresses.length || addresses.some(({ address }) => isPrivateAddress(address))) {
+  const addresses = allowLocalHttpForTests && isLoopback
+    ? [{ address: hostAddress === "localhost" ? "127.0.0.1" : hostAddress, family: 4 }]
+    : isIP(hostAddress)
+      ? [{ address: hostAddress, family: isIP(hostAddress) }]
+      : await lookup(parsed.hostname, { all: true, verbatim: true });
+  if (
+    !addresses.length ||
+    addresses.some(({ address }) =>
+      allowLocalHttpForTests && isLoopback
+        ? address !== "127.0.0.1" && address !== "::1"
+        : isPrivateAddress(address)
+    )
+  ) {
     throw new Error("Provider URL cannot resolve to a private or local network address.");
   }
   const preferredAddress = addresses.find((a) => a.family === 4) ?? addresses[0]!;
@@ -955,7 +981,11 @@ async function fetchProviderAttempt(url: string, init: RequestInit): Promise<Res
   });
 }
 
-function fetchProviderFromSdk(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+function fetchProviderFromSdk(
+  input: RequestInfo | URL,
+  init?: RequestInit,
+  allowLocalHttpForTests = false
+): Promise<Response> {
   const url = input instanceof Request ? input.url : String(input);
   const requestOptions: RequestInit =
     input instanceof Request
@@ -968,10 +998,10 @@ function fetchProviderFromSdk(input: RequestInfo | URL, init?: RequestInit): Pro
           ...init,
         }
       : (init ?? {});
-  return fetchProvider(url, requestOptions);
+  return fetchProvider(url, requestOptions, allowLocalHttpForTests);
 }
 
-export function normalizeBaseUrl(rawUrl: string): string {
+export function normalizeBaseUrl(rawUrl: string, allowLocalHttpForTests = false): string {
   const trimmed = (rawUrl || "").trim();
   if (!trimmed) {
     throw new Error("Provider base URL cannot be empty.");
@@ -982,7 +1012,9 @@ export function normalizeBaseUrl(rawUrl: string): string {
   } catch {
     throw new Error("Provider base URL must be a valid URL.");
   }
-  if (parsed.protocol !== "https:") {
+  const hostname = parsed.hostname.replace(/^\[|\]$/g, "");
+  const isLoopback = parsed.hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
+  if (parsed.protocol !== "https:" && !(allowLocalHttpForTests && parsed.protocol === "http:" && isLoopback)) {
     throw new Error("Provider URL must use HTTPS.");
   }
   if (parsed.username || parsed.password) {
@@ -1000,7 +1032,8 @@ export function resolveProviderCredentials(
   injectedApiKey?: string,
   injectedBaseUrl?: string,
   customModel?: string,
-  customProvider?: ProviderId
+  customProvider?: ProviderId,
+  allowLocalHttpForTests = false
 ): {
   provider: ProviderId;
   upstreamModelId: string;
@@ -1039,7 +1072,7 @@ export function resolveProviderCredentials(
   if (isValidApiKey(injectedApiKey)) {
     const rawBase = injectedBaseUrl?.trim();
     const baseUrl = rawBase
-      ? normalizeBaseUrl(rawBase)
+      ? normalizeBaseUrl(rawBase, allowLocalHttpForTests && meta.provider === "google")
       : providerMeta.defaultBaseUrl.replace(/\/+$/, "");
     return {
       provider: meta.provider,
@@ -1364,6 +1397,7 @@ async function callGoogleGemini(params: {
   images?: PreparedImage[];
   signal?: AbortSignal | undefined;
   responseFormat?: "json" | undefined;
+  allowLocalHttpForTests?: boolean | undefined;
 }): Promise<{ text: string; modelUsed: string; usage?: LlmGenerateResult["usage"]; finishReason?: string }> {
   const images = params.images || [];
   const contents = buildGeminiContents(params.messages, images);
@@ -1374,7 +1408,8 @@ async function callGoogleGemini(params: {
     httpOptions: {
       baseUrl: params.baseUrl,
       apiVersion: "",
-      fetch: fetchProviderFromSdk,
+      fetch: (input, init) =>
+        fetchProviderFromSdk(input, init, params.allowLocalHttpForTests),
     },
   });
   const response = await ai.models.generateContent({
@@ -1431,7 +1466,8 @@ export async function generateMultiProviderChat(
     params.injectedApiKey,
     params.injectedBaseUrl,
     params.customModel,
-    params.customProvider
+    params.customProvider,
+    params.allowLocalHttpForTests
   );
 
   const effort = resolveEffort(params.effort);
@@ -1483,6 +1519,7 @@ export async function generateMultiProviderChat(
       images: allImages,
       signal: params.signal,
       responseFormat: params.responseFormat,
+      allowLocalHttpForTests: params.allowLocalHttpForTests,
     });
     return { ...generated, providerUsed: provider };
   }
