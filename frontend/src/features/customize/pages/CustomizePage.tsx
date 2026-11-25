@@ -13,6 +13,8 @@ import {
 import {
   PROVIDER_CATALOG,
   getChatModelsForProvider,
+  resolveLiveModelId,
+  DEFAULT_MODEL_ID,
   type ProviderId,
   type ModelMetadata,
 } from "@charan-interiors/contracts";
@@ -1337,8 +1339,9 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
                             {provider.id !== "custom" &&
                               models.length > 0 &&
                               (() => {
-                                const selectedModelId =
-                                  selectedModelMap[provider.id] || models[0]?.id;
+                                const selectedModelId = resolveLiveModelId(
+                                  selectedModelMap[provider.id] || models[0]?.id || DEFAULT_MODEL_ID
+                                );
                                 const currentModel =
                                   models.find((m) => m.id === selectedModelId) || models[0];
                                 const isDropdownOpen = openModelDropdownId === provider.id;
