@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
   normalizeVisualFences,
   sanitizeHtmlForPreview,
   sanitizeSvgMarkup,
 } from "@charan-interiors/contracts";
 import { resolveIntelligentUi } from "./components/intelligent-ui/intelligentUiResolution";
+import { AssistantResponse } from "./components/AssistantResponse.js";
 import {
   getArtifactExtension,
   isRenderableMarkup,
@@ -75,6 +78,18 @@ test("rejects composite presentation diagram when an edge references an undeclar
 
   const resolution = resolveIntelligentUi(payload, "sara-ui:composite");
   assert.equal(resolution.status, "invalid");
+});
+
+test("invalid visual shows an error while AssistantResponse preserves surrounding text", () => {
+  const markup = renderToStaticMarkup(
+    createElement(AssistantResponse, {
+      isStreaming: false,
+      content: "This explanation stays visible.\n\n```sara-ui:table\n{}\n```\n\nAnd this closing note stays too.",
+    })
+  );
+  assert.match(markup, /Visualization error/);
+  assert.match(markup, /This explanation stays visible\./);
+  assert.match(markup, /And this closing note stays too\./);
 });
 
 test("artifact format helpers recognize mermaid, svg, html, and sara-ui visual artifacts", () => {

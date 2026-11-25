@@ -105,6 +105,39 @@ test("a scored cell without evidenceIds renders the Unsourced, estimate badge", 
   assert.match(markup, /Unsourced, estimate/);
 });
 
+test("tool-backed evidence renders a source chip while unsupported scores stay labeled estimates", () => {
+  const sourceUrl = new URL("https://www.tosara.in").toString();
+  const initialData: ComparisonWorkspaceData = {
+    options: [
+      { id: "a", name: "Option A", values: { price: 10 } },
+      { id: "b", name: "Option B", values: { price: 12 } },
+    ],
+    criteria: [{ id: "price", name: "Price", weight: 1 }],
+    cells: [
+      { optionId: "a", criterionId: "price", value: 10, score: 8, evidenceIds: ["search-1"] },
+      { optionId: "b", criterionId: "price", value: 12, score: 6 },
+    ],
+    evidence: [
+      {
+        id: "search-1",
+        claim: "A tool supplied this source snippet.",
+        source: "Project site",
+        url: sourceUrl,
+        confidence: "high",
+      },
+    ],
+  };
+  const markup = renderToStaticMarkup(
+    createElement(ComparisonWorkspaceProvider, {
+      initialData,
+      children: createElement(ComparisonWorkspace),
+    })
+  );
+  assert.match(markup, new RegExp(`href="${sourceUrl.replaceAll("/", "\\/")}"`));
+  assert.match(markup, /Project site/);
+  assert.match(markup, /Unsourced, estimate/);
+});
+
 test("comparison workspace skeleton exposes a labeled loading placeholder", () => {
   const markup = renderToStaticMarkup(createElement(ComparisonWorkspaceSkeleton));
   assert.match(markup, /data-testid="comparison-workspace-skeleton"/);

@@ -158,6 +158,26 @@ test("weight and score edits track provenance and support undo/redo", () => {
   assert.equal(state.data.cells[0]?.score, 9);
 });
 
+test("undo and redo preserve the full 50-step workspace history", () => {
+  let state = createComparisonWorkspaceState(initialData);
+  for (let step = 0; step < 50; step += 1) {
+    state = comparisonWorkspaceReducer(state, {
+      type: "setWeight",
+      criterionId: "price",
+      weight: (step + 1) % 11,
+    });
+  }
+  assert.equal(state.data.criteria[0]?.weight, 6);
+  for (let step = 0; step < 50; step += 1) {
+    state = comparisonWorkspaceReducer(state, { type: "undo" });
+  }
+  assert.equal(state.data.criteria[0]?.weight, 5);
+  for (let step = 0; step < 50; step += 1) {
+    state = comparisonWorkspaceReducer(state, { type: "redo" });
+  }
+  assert.equal(state.data.criteria[0]?.weight, 6);
+});
+
 test("add/remove option and criterion update the matrix and are reversible", () => {
   let state = createComparisonWorkspaceState(initialData);
   state = comparisonWorkspaceReducer(state, {
