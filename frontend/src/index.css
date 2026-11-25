@@ -1652,6 +1652,16 @@ select:focus-visible,
   padding-left: 0.875rem;
   line-height: inherit;
 }
+.assistant-markdown .sara-composite-plan-list {
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
+}
+.assistant-markdown .sara-composite-plan-list > .sara-composite-plan-step {
+  margin: 0;
+  padding-left: 0.875rem;
+  line-height: inherit;
+}
 .assistant-markdown li {
   max-width: 100%;
   padding-left: 0.25rem;

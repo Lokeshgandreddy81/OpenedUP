@@ -101,7 +101,7 @@ test("invalid visual shows an error while AssistantResponse preserves surroundin
   assert.match(markup, /And this closing note stays too\./);
 });
 
-test("AssistantResponse renders a validated composite through the host-owned json-render registry", async () => {
+test("AssistantResponse renders every validated composite block through the host-owned json-render registry", async () => {
   registerHooks({
     load(url, context, nextLoad) {
       if (url.endsWith("katex/dist/katex.min.css")) {
@@ -128,6 +128,11 @@ test("AssistantResponse renders a validated composite through the host-owned jso
               kind: "steps",
               title: "Follow the flow",
               steps: [{ title: "Start", body: "Begin with the input." }, { title: "Finish", body: "Check the result." }],
+            },
+            {
+              kind: "plan",
+              title: "Next actions",
+              steps: [{ title: "Review the result", body: "Confirm it meets the goal." }],
             },
             {
               kind: "comparison",
@@ -171,6 +176,9 @@ test("AssistantResponse renders a validated composite through the host-owned jso
   assert.match(markup, /A concise explanation\./);
   assert.match(markup, /One useful takeaway\./);
   assert.match(markup, /data-presentation-block="steps"/);
+  assert.match(markup, /data-presentation-block="plan"/);
+  assert.match(markup, /aria-label="Complete: Review the result"/);
+  assert.match(markup, /0 of 1 complete/);
   assert.match(markup, /Option A/);
   assert.match(markup, /data-presentation-block="diagram"/);
   assert.match(markup, /Measured values/);

@@ -573,6 +573,20 @@ const PresentationStepsBlockSchema = z.object({
     .max(8),
 });
 
+const PresentationPlanBlockSchema = z.object({
+  kind: z.literal("plan"),
+  title: z.string().max(200).optional(),
+  steps: z
+    .array(
+      z.object({
+        title: nonEmptyText,
+        body: z.string().trim().min(1).max(2_000),
+      }).strict()
+    )
+    .min(1)
+    .max(8),
+}).strict();
+
 const PresentationComparisonBlockSchema = z.object({
   kind: z.literal("comparison"),
   title: z.string().max(200).optional(),
@@ -641,6 +655,7 @@ export const CompositePresentationBlockSchema = z.discriminatedUnion("kind", [
   PresentationTextBlockSchema,
   PresentationCalloutBlockSchema,
   PresentationStepsBlockSchema,
+  PresentationPlanBlockSchema,
   PresentationComparisonBlockSchema,
   PresentationDiagramBlockSchema,
   z.object({ kind: z.literal("chart"), chart: ChartVisualPayloadSchema }),

@@ -256,6 +256,37 @@ test.describe("comparison workspace integration", () => {
     await page.screenshot({ path: "test-results/intelligent-ui-composite-mobile.png" });
   });
 
+  test("task plans use accessible Sara controls and reopen without stale completion state", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/intelligent-ui-chat-preview.html?case=plan");
+
+    const plan = page.locator('[data-presentation-block="plan"]');
+    const firstStep = page.getByRole("checkbox", { name: "Complete: Define the goal" });
+    const secondStep = page.getByRole("checkbox", { name: "Complete: Review the work" });
+    const progress = plan.getByRole("status");
+    await expect(firstStep).toBeVisible();
+    await expect(firstStep).toHaveAttribute("type", "checkbox");
+    await expect(progress).toBeVisible();
+    await page.screenshot({ path: "test-results/intelligent-ui-task-plan-mobile.png", fullPage: true });
+
+    await firstStep.focus();
+    await page.keyboard.press("Space");
+    await expect(firstStep).toBeChecked();
+    await expect(progress).toContainText("1 of 2 complete");
+
+    await secondStep.click();
+    await expect(secondStep).toBeChecked();
+    await expect(progress).toContainText("2 of 2 complete");
+
+    await firstStep.click();
+    await expect(firstStep).not.toBeChecked();
+    await expect(progress).toContainText("1 of 2 complete");
+
+    await page.reload();
+    await expect(page.getByRole("checkbox", { name: "Complete: Define the goal" })).not.toBeChecked();
+    await expect(page.locator('[data-presentation-block="plan"]').getByRole("status")).toContainText("0 of 2 complete");
+  });
+
   test("Retry uses the mocked chat endpoint and renders its response", async ({ page }) => {
     await page.route("**/api/chat/stream", async (route) => {
       await route.fulfill({

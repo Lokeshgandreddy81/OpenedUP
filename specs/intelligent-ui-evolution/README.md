@@ -2,11 +2,13 @@
 
 ## Next Agent Prompt
 
-Status: slices 01 and 02 are implemented on `codex/intelligent-ui-generative-ui`, based on production `origin/main` at `9147b83` (2026-11-26). The current production checkout contains comparison workspace plus Sara-native renderers for diagrams, charts, step sequences, and composed presentations. The user wants Intelligent UI to become an adaptive, ChatGPT-like response experience, not just a comparison table.
+Status: slices 01–03 are implemented on `codex/intelligent-ui-generative-ui`, based on production `origin/main` at `9147b83` (2026-11-26). The product now includes the comparison workspace, adaptive Sara-native presentations, and bounded task-plan checkboxes. Mobile screenshots and fresh visual critiques are recorded under `assets/`.
 
-Next, implement **slice 03: safe user interactions**. Preserve Sara's chat shell, existing persisted `sara-ui:*` fences, backend provider routing, readable text fallback, and visual style. Keep every action developer-owned and bounded. Do not make live provider calls.
+Next, implement **slice 04: evidence and broader formats**. Make evidence originate only from real tool results, keep model-written URLs stripped, and keep quantitative claims grounded. Then determine which additional Sara-native formats merit adaptive selection. Preserve the default-off allowlist, readable text fallback, and Sara visual language. Do not make live provider calls.
 
-Slice 01 projects the already validated composite contract into a two-component `json-render` catalog (`Presentation` and `PresentationBlock`) and renders it through the existing native block components. The catalog reuses `CompositePresentationBlockSchema`; the renderer has a Sara-native fallback if projection validation fails. `AssistantResponse` fixture tests cover all six block types, preserve adjacent prose, and assert existing Sara style tokens. Slice 02 adds a separate exact `provider:model` allowlist restricted to chat-capable catalog models and adaptive system guidance; additional guidance is off by default and voice prompts are excluded. Both streaming and non-streaming paths have mocked-provider coverage. The route reuses `finalizePresentationResponse` and does not alter the comparison gate. Final local verification: root typecheck/build pass; contracts 70/70; backend 391 pass, 1 skipped, 0 failed; frontend 205/205; Intelligent UI verification 82/82, safety test 1/1, and Playwright 10/10. No browser screenshot acceptance has been performed for the adaptive composite renderer.
+Typecheck, build, the full suite, and the Intelligent UI verification all pass on the current slice. The next pickup is slice 04; no live provider call or production rollout has been performed.
+
+Visual review: [composite card](assets/composite-card-mobile.png), [composite chat](assets/composite-chat-mobile.png), and [task plan](assets/task-plan-mobile.png). Unspecified implementation decisions are tracked in [choices.md](choices.md).
 
 ## Goal
 
@@ -27,8 +29,8 @@ This is a product evolution of the existing visual system, not a replacement cha
 ## Slice graph
 
 1. **[01 — Host-owned generative UI catalog](slices/01-host-owned-catalog.md).** Integrate `json-render` at the composition/render seam using a Sara-owned catalog derived from the current shared contract. Preserve existing payload compatibility, typography, surrounding prose, and deterministic error recovery. Produce a local preview/fixture and prove rendering through `AssistantResponse`.
-2. **02 — Adaptive format selection.** Add a backend-owned, default-off route that lets an allowlisted model choose between plain prose and the existing approved presentation payloads for suitable requests. Comparison remains its own generator. Reuse the existing visual repair/fallback owner; add fake-provider cases for useful visual, plain answer, malformed then repaired, always-invalid, timeout, and unsupported provider.
-3. **03 — Safe user interactions.** Add one bounded interaction type at a time (initial candidate: editable plan steps or a choice control). A closed action enum and application-owned handlers own behavior; test keyboard use, accessibility, invalid action rejection, undo/retry, and chat-history reopen.
+2. **[02 — Adaptive format selection](slices/02-adaptive-format-selection.md).** A default-off exact model allowlist enables Sara's existing validated presentation formats for suitable text-chat requests; comparison remains separate.
+3. **[03 — Safe user interactions](slices/03-safe-user-interactions.md).** A strict plan block supports Sara-owned local checkboxes without model-selected actions. Completion state resets on reopen.
 4. **04 — Evidence and broader formats.** Add source-backed evidence and other formats only where data or tool results support them. Measure provider selection/fallback quality before enabling additional models or formats.
 
 ## Review map

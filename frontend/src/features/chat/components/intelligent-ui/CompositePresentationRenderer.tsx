@@ -169,6 +169,8 @@ const PresentationBlockView: React.FC<{ block: CompositePresentationBlock }> = (
           </ol>
         </section>
       );
+    case "plan":
+      return <InteractivePlanBlock key={JSON.stringify(block)} block={block} />;
     case "comparison":
       return (
         <section data-presentation-block="comparison">
@@ -208,6 +210,57 @@ const PresentationBlockView: React.FC<{ block: CompositePresentationBlock }> = (
     case "chart":
       return <ChartVisualRenderer data={block.chart} />;
   }
+};
+
+const InteractivePlanBlock: React.FC<{ block: Extract<CompositePresentationBlock, { kind: "plan" }> }> = ({
+  block,
+}) => {
+  const [completedSteps, setCompletedSteps] = React.useState<Set<number>>(() => new Set());
+  const toggleStep = (index: number) => {
+    setCompletedSteps((current) => {
+      const next = new Set(current);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
+      return next;
+    });
+  };
+
+  return (
+    <section data-presentation-block="plan" aria-label={block.title ?? "Task plan"}>
+      <header className="mb-3 flex items-baseline justify-between gap-3">
+        <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-neutral-900">
+          {block.title ?? "Task plan"}
+        </h3>
+        <p className="shrink-0 text-xs tabular-nums text-neutral-500" role="status" aria-live="polite">
+          {completedSteps.size} of {block.steps.length} complete
+        </p>
+      </header>
+      <ul className="sara-composite-plan-list grid gap-2 sm:grid-cols-2">
+        {block.steps.map((step, index) => {
+          const isComplete = completedSteps.has(index);
+          return (
+            <li key={`${step.title}-${index}`} className="sara-composite-plan-step rounded-xl bg-neutral-100/80 p-3.5">
+              <label className="flex cursor-pointer items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={isComplete}
+                  onChange={() => toggleStep(index)}
+                  aria-label={`Complete: ${step.title}`}
+                  className="mt-1 size-4 shrink-0 accent-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-700"
+                />
+                <span className="min-w-0">
+                  <span className={`block text-[13px] font-semibold text-neutral-900 ${isComplete ? "line-through decoration-neutral-400" : ""}`}>
+                    {step.title}
+                  </span>
+                  <span className="mt-1 block text-[12.5px] leading-5 text-neutral-600">{step.body}</span>
+                </span>
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
 };
 
 interface PositionedDiagramNode {

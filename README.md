@@ -94,6 +94,7 @@ The root [`package.json`](package.json) owns the current workspace commands; CI 
 - [OpenAPI contract](packages/docs/api/openapi.yaml)
 - [BYOK provider catalog](specs/byok-catalog-adapters/README.md)
 - [Feature implementation notes](specs/)
+- [Intelligent UI evolution plan](specs/intelligent-ui-evolution/README.md)
 
 ## Security
 

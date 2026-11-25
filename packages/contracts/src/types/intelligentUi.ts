@@ -200,6 +200,12 @@ export interface PresentationStepsBlock {
   steps: Array<{ title: string; body: string }>;
 }
 
+export interface PresentationPlanBlock {
+  kind: "plan";
+  title?: string;
+  steps: Array<{ title: string; body: string }>;
+}
+
 export interface PresentationComparisonBlock {
   kind: "comparison";
   title?: string;
@@ -223,6 +229,7 @@ export type CompositePresentationBlock =
   | PresentationTextBlock
   | PresentationCalloutBlock
   | PresentationStepsBlock
+  | PresentationPlanBlock
   | PresentationComparisonBlock
   | PresentationDiagramBlock
   | PresentationChartBlock;

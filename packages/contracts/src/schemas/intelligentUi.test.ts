@@ -8,7 +8,31 @@ import {
   ComparisonTablePayloadSchema,
   ChartVisualPayloadSchema,
   MermaidPayloadSchema,
+  CompositePresentationPayloadSchema,
 } from "./intelligentUi.js";
+
+test("composite plans accept only bounded step data and reject model-selected actions", () => {
+  const valid = CompositePresentationPayloadSchema.safeParse({
+    type: "composite",
+    title: "A short plan",
+    blocks: [{ kind: "plan", steps: [{ title: "Start", body: "Begin here." }] }],
+  });
+  assert.equal(valid.success, true);
+
+  const withAction = CompositePresentationPayloadSchema.safeParse({
+    type: "composite",
+    title: "A short plan",
+    blocks: [{ kind: "plan", steps: [{ title: "Start", body: "Begin here." }], action: "run-code" }],
+  });
+  assert.equal(withAction.success, false);
+
+  const withStepAction = CompositePresentationPayloadSchema.safeParse({
+    type: "composite",
+    title: "A short plan",
+    blocks: [{ kind: "plan", steps: [{ title: "Start", body: "Begin here.", action: "run-code" }] }],
+  });
+  assert.equal(withStepAction.success, false);
+});
 
 test("GanttChartPayloadSchema: validates boundaries and structural rules", () => {
   // Empty processes array rejected

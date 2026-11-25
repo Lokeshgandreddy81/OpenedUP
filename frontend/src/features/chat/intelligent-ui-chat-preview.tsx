@@ -48,6 +48,22 @@ ${JSON.stringify({
 \`\`\`
 
 Closing text remains visible.`;
+const planContent = `Let's make this manageable.
+
+\`\`\`sara-ui:composite
+${JSON.stringify({
+  type: "composite",
+  title: "Prepare the launch",
+  blocks: [{
+    kind: "plan",
+    title: "Launch checklist",
+    steps: [
+      { title: "Define the goal", body: "Write down the outcome and who it serves." },
+      { title: "Review the work", body: "Check the result against the goal." },
+    ],
+  }],
+})}
+\`\`\``;
 
 function createMessage(caseName: string): ChatMessage {
   const content =
@@ -58,7 +74,9 @@ function createMessage(caseName: string): ChatMessage {
         ? invalidContent
         : caseName === "composite"
           ? compositeContent
-          : validContent);
+          : caseName === "plan"
+            ? planContent
+              : validContent);
   return {
     id: "assistant-preview",
     role: "assistant",

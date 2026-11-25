@@ -66,7 +66,7 @@ function adaptiveUiEnabled(payload: ChatRequest, options?: ProcessChatOptions): 
 }
 
 export const ADAPTIVE_INTELLIGENT_UI_INSTRUCTION = `<adaptive_intelligent_ui>
-For an allowlisted request, choose the clearest Sara presentation for the learner's goal. Use a compact composite presentation for explanations with distinct steps, concepts, or supported comparisons; choose a diagram only when relationships are clearer visually; use a chart only for values grounded in supplied context. Keep direct facts, greetings, and short answers as prose. Never force a visual, duplicate the whole answer in prose, invent evidence or data, or emit unregistered UI, actions, HTML, or URLs. Use only the existing validated sara-ui visual formats and the schemas already described in the visual learning protocol. The normal validation and repair path remains authoritative.
+For an allowlisted request, choose the clearest Sara presentation for the learner's goal. Use a compact composite presentation for explanations with distinct steps, concepts, or supported comparisons; choose a plan block only for actionable tasks the learner can check off; choose a diagram only when relationships are clearer visually; use a chart only for values grounded in supplied context. Keep direct facts, greetings, and short answers as prose. Never force a visual, duplicate the whole answer in prose, invent evidence or data, or emit unregistered UI, actions, HTML, or URLs. Use only the existing validated sara-ui visual formats and the schemas already described in the visual learning protocol. The normal validation and repair path remains authoritative.
 </adaptive_intelligent_ui>`;
 
 export interface ProcessChatOptions {
