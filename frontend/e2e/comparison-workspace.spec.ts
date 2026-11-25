@@ -111,9 +111,9 @@ test.describe("comparison workspace integration", () => {
       backgroundColor: getComputedStyle(element).backgroundColor,
       borderRadius: getComputedStyle(element).borderTopLeftRadius,
     }));
-    expect(sortStyle.borderWidth).toBe("0px");
+    expect(sortStyle.borderWidth).toBe("1px");
     expect(sortStyle.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
-    expect(sortStyle.borderRadius).toBe("4px");
+    expect(sortStyle.borderRadius).toBe("8px");
 
     const weightControls = page.getByTestId("comparison-weight-controls");
     const weightControlStyle = await weightControls.evaluate((element) => ({
@@ -143,22 +143,27 @@ test.describe("comparison workspace integration", () => {
     await page.addInitScript(() => localStorage.setItem("intelligent_ui_v1", "true"));
     await page.goto("/comparison-workspace-preview.html");
 
-    const sort = page.getByLabel("Sort options");
+    const sortTrigger = page.getByRole("button", { name: "Sort options" });
     const firstOption = () => page.locator("tbody tr").first().locator("th[scope='row']");
+    const selectSortOption = async (label: string) => {
+      await sortTrigger.click();
+      await page.getByRole("listbox", { name: "Sort options" }).getByRole("option", { name: label }).click();
+    };
 
-    await sort.selectOption("price:desc");
-    await expect(sort).toHaveValue("price:desc");
+    await selectSortOption("Price: highest first");
+    await expect(sortTrigger).toContainText("Price: highest first");
     await expect(firstOption()).toContainText("Beta");
-    await sort.selectOption("price:asc");
-    await expect(sort).toHaveValue("price:asc");
+    await selectSortOption("Price: lowest first");
+    await expect(sortTrigger).toContainText("Price: lowest first");
     await expect(firstOption()).toContainText("Alpha");
-    await sort.selectOption("quality:desc");
-    await expect(sort).toHaveValue("quality:desc");
+    await selectSortOption("Quality: highest first");
+    await expect(sortTrigger).toContainText("Quality: highest first");
     await expect(firstOption()).toContainText("Beta");
-    await sort.selectOption("quality:asc");
-    await expect(sort).toHaveValue("quality:asc");
+    await selectSortOption("Quality: lowest first");
+    await expect(sortTrigger).toContainText("Quality: lowest first");
     await expect(firstOption()).toContainText("Alpha");
-    await sort.selectOption("best");
+    await selectSortOption("Best match");
+    await expect(sortTrigger).toContainText("Best match");
     await expect(firstOption()).toContainText("Alpha");
   });
 
