@@ -294,6 +294,42 @@ test("malformed output falls back after no more than two repairs", async () => {
   assert.deepEqual(result?.failureReasons, ["payload: output must be valid JSON"]);
 });
 
+test("invalid cell option references repair once, then fall back after three invalid replies", async () => {
+  const invalid = validPayload({
+    cells: [
+      { optionId: "Missing option", criterionId: "price", value: "$10", score: 8 },
+      { optionId: "B", criterionId: "price", value: "$12", score: 6 },
+    ],
+  });
+  let repairCalls = 0;
+  const repaired = await generateComparisonWorkspace({
+    messages,
+    systemInstruction: "Base instructions",
+    requestParams,
+    enabled: true,
+    generate: async () => model(JSON.stringify(repairCalls++ === 0 ? invalid : validPayload())),
+  });
+  assert.equal(repaired?.valid, true);
+  assert.equal(repaired?.repairs, 1);
+  assert.equal(repairCalls, 2);
+
+  let fallbackCalls = 0;
+  const fallback = await generateComparisonWorkspace({
+    messages,
+    systemInstruction: "Base instructions",
+    requestParams,
+    enabled: true,
+    generate: async (params) => {
+      fallbackCalls += 1;
+      return model(params.responseFormat === "json" ? JSON.stringify(invalid) : "Plain comparison table");
+    },
+  });
+  assert.equal(fallback?.valid, false);
+  assert.equal(fallback?.content, "Plain comparison table");
+  assert.equal(fallbackCalls, 4);
+  assert.match(fallback?.failureReasons?.[0] ?? "", /option row/);
+});
+
 test("a failed structured generation recovers with a plain text comparison", async () => {
   let calls = 0;
   const stages: string[] = [];

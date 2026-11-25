@@ -391,7 +391,7 @@ export const ComparisonTablePayloadSchema = z
           context.addIssue({
             code: "custom",
             path: ["cells", index, "optionId"],
-            message: "Workspace cells must reference a declared option row.",
+            message: "Each top-level cell.optionId must exactly match a declared option row's criterion value; keep row criteria as scalar fields and cells in the top-level cells array.",
           });
         }
         if (!criterionIds.has(cell.criterionId)) {
