@@ -131,6 +131,38 @@ export interface ComparisonTablePayload {
   columns: ComparisonTableColumn[];
   rows: ComparisonTableRow[];
   takeaway?: string;
+  /** Optional decision-workspace metadata. Legacy tables can omit every field below. */
+  criteria?: ComparisonWorkspaceCriterion[];
+  cells?: ComparisonWorkspaceCell[];
+  evidence?: ComparisonWorkspaceEvidence[];
+  recommendation?: {
+    optionId: string;
+    rationale: string;
+  };
+}
+
+export interface ComparisonWorkspaceCriterion {
+  id: string;
+  name: string;
+  weight?: number;
+  direction?: "higher" | "lower";
+  unit?: string;
+}
+
+export interface ComparisonWorkspaceCell {
+  optionId: string;
+  criterionId: string;
+  value: string | number | boolean;
+  score?: number;
+  evidenceIds?: string[];
+}
+
+export interface ComparisonWorkspaceEvidence {
+  id: string;
+  claim: string;
+  source: string;
+  url?: string;
+  confidence: "high" | "medium" | "low" | "unsourced";
 }
 
 export interface ChartDataSeries {
