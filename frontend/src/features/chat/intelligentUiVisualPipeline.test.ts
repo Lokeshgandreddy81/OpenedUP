@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -8,7 +9,6 @@ import {
   sanitizeSvgMarkup,
 } from "@charan-interiors/contracts";
 import { resolveIntelligentUi } from "./components/intelligent-ui/intelligentUiResolution";
-import { AssistantResponse } from "./components/AssistantResponse.js";
 import {
   getArtifactExtension,
   isRenderableMarkup,
@@ -80,7 +80,16 @@ test("rejects composite presentation diagram when an edge references an undeclar
   assert.equal(resolution.status, "invalid");
 });
 
-test("invalid visual shows an error while AssistantResponse preserves surrounding text", () => {
+test("invalid visual shows an error while AssistantResponse preserves surrounding text", async () => {
+  registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith("katex/dist/katex.min.css")) {
+        return { format: "module", source: "export default {};", shortCircuit: true };
+      }
+      return nextLoad(url, context);
+    },
+  });
+  const { AssistantResponse } = await import("./components/AssistantResponse.js");
   const markup = renderToStaticMarkup(
     createElement(AssistantResponse, {
       isStreaming: false,
