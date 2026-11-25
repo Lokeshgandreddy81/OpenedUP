@@ -44,7 +44,8 @@ export function isComparisonIntent(request: string): boolean {
   if (
     !text ||
     /\b(?:historical|history of|why did|how did .* develop)\b/.test(text) ||
-    /\bwhat does .{0,100}\bmean\b/.test(text)
+    /\bwhat does .{0,100}\bmean\b/.test(text) ||
+    /^(?:is|are|does|did|can|could)\b.{0,100}\bor\b/.test(text)
   ) {
     return false;
   }
