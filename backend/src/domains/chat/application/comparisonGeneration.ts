@@ -228,8 +228,13 @@ export async function generateComparisonWorkspace(params: {
 }): Promise<ComparisonGenerationResult | null> {
   const request = lastUserRequest(params.messages);
   if (!params.enabled || !isComparisonIntent(request)) return null;
-  const reportStage = (summary: string) =>
-    params.onProgress?.({ type: "status", summary, kind: "step" });
+  const reportStage = (summary: string) => {
+    try {
+      params.onProgress?.({ type: "status", summary, kind: "step" });
+    } catch {
+      // Progress is best-effort; a disconnected client must not break text fallback.
+    }
+  };
   reportStage("Building comparison workspace");
   const searchResults = params.searchEnabled
     ? await searchSourcesWithTimeout(request, params.searchProvider, params.searchTimeoutMs ?? 5_000).catch(() => [])
@@ -347,6 +352,9 @@ export async function generateComparisonWorkspace(params: {
       },
       timeoutMs
     );
+    if (typeof fallback.text !== "string" || !fallback.text.trim()) {
+      throw new Error("Provider returned an empty plain-text fallback.");
+    }
   } catch (error) {
     if (params.requestParams.signal?.aborted) throw error;
     const message = error instanceof Error ? error.message : String(error);

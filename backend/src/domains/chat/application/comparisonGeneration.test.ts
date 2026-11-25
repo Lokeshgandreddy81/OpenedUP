@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import type { ChatMessage } from "@charan-interiors/contracts";
 import {
+  defaultSearchProvider,
   generateComparisonWorkspace,
   isComparisonIntent,
   sanitizeComparisonEvidence,
@@ -45,6 +46,48 @@ const routingSet = JSON.parse(
 
 test("valid comparison payload passes the shared workspace contract", () => {
   assert.equal(validateComparisonPayload(validPayload()).success, true);
+});
+
+test("default search adapter returns no sources and makes no network calls", async (t) => {
+  let fetchCalls = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    fetchCalls += 1;
+    return new Response("unexpected network call");
+  });
+
+  assert.deepEqual(await defaultSearchProvider.searchSources("comparison query"), []);
+  assert.equal(fetchCalls, 0);
+});
+
+test("progress callback errors do not block a valid workspace", async () => {
+  const result = await generateComparisonWorkspace({
+    messages,
+    systemInstruction: "Base instructions",
+    requestParams,
+    enabled: true,
+    generate: async () => model(JSON.stringify(validPayload())),
+    onProgress: () => {
+      throw new Error("client disconnected");
+    },
+  });
+  assert.equal(result?.valid, true);
+  assert.match(result?.content ?? "", /sara-ui:table/);
+});
+
+test("empty plain-text fallback returns the safe table instead of blank content", async () => {
+  const replies = ["bad JSON", "still bad", "also bad", "  "];
+  let calls = 0;
+  const result = await generateComparisonWorkspace({
+    messages,
+    systemInstruction: "Base instructions",
+    requestParams,
+    enabled: true,
+    generate: async () => model(replies[calls++] ?? ""),
+  });
+  assert.equal(calls, 4);
+  assert.equal(result?.valid, false);
+  assert.match(result?.content ?? "", /Details unavailable right now/);
+  assert.match(result?.failureReasons?.join(" ") ?? "", /empty plain-text fallback/);
 });
 
 test("malformed comparison output is repaired and valid output is returned", async () => {
