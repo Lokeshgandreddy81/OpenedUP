@@ -1,4 +1,28 @@
 import { expect, test } from "@playwright/test";
+import { spawnSync } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+function runFullTraceFixture(scenario: "valid" | "near-miss" | "always-invalid") {
+  const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+  const result = spawnSync(
+    path.join(repoRoot, "node_modules/.bin/tsx"),
+    ["backend/src/domains/chat/application/intelligentUiFullTraceFixture.ts", scenario],
+    { cwd: repoRoot, encoding: "utf8", timeout: 15_000 }
+  );
+  if (result.error || result.status !== 0) {
+    throw new Error("Full-trace backend fixture did not complete.");
+  }
+  const lastLine = result.stdout.trim().split("\n").at(-1);
+  if (!lastLine) throw new Error("Full-trace backend fixture returned no result.");
+  return JSON.parse(lastLine) as {
+    scenario: string;
+    content: string;
+    requestCount: number;
+    upstreamModelPath: string;
+    jsonMime: boolean;
+  };
+}
 
 test.describe("comparison workspace integration", () => {
   test("flag on ranks after dragging a weight and undo restores the winner", async ({ page }) => {
@@ -111,5 +135,56 @@ test.describe("comparison workspace integration", () => {
     await page.getByRole("button", { name: "Switch to text" }).click();
     await expect(page.getByRole("group", { name: "View mode" })).toBeVisible();
     await expect(page.getByRole("region", { name: "Course choice" })).toBeVisible();
+  });
+
+  test("full provider-to-reopen trace supports workspace, near-miss, and plain fallback", async ({ page }) => {
+    const valid = runFullTraceFixture("valid");
+    expect(valid.requestCount).toBe(1);
+    expect(valid.upstreamModelPath).toContain("/models/gemini-3.8-flash:generateContent");
+    expect(valid.jsonMime).toBe(true);
+    expect(valid.content).toContain("sara-ui:table");
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/intelligent-ui-chat-preview.html?case=trace");
+    await page.evaluate((content) => {
+      localStorage.setItem("intelligent_ui_v1", "true");
+      localStorage.setItem("intelligent_ui_full_trace_content", content);
+    }, valid.content);
+    await page.reload();
+
+    const workspace = page.getByTestId("comparison-workspace");
+    await expect(workspace).toBeVisible();
+    const alphaRow = page.getByRole("row", { name: /Alpha/ });
+    const betaRow = page.getByRole("row", { name: /Beta/ });
+    await expect(alphaRow).toContainText("Best match");
+    const priceWeight = page.getByRole("slider", { name: "Price weight" });
+    await priceWeight.focus();
+    await priceWeight.press("Home");
+    await expect(priceWeight).toHaveValue("0");
+    await expect(betaRow).toContainText("Best match");
+    await expect(alphaRow).not.toContainText("Best match");
+    await page.getByRole("button", { name: "Switch to text" }).click();
+    await expect(page.getByRole("group", { name: "View mode" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Course choice" })).toBeVisible();
+
+    const nearMiss = runFullTraceFixture("near-miss");
+    expect(nearMiss.content).toContain("TCP and UDP developed");
+    expect(nearMiss.content).not.toContain("sara-ui:table");
+    await page.evaluate((content) => {
+      localStorage.setItem("intelligent_ui_full_trace_content", content);
+    }, nearMiss.content);
+    await page.reload();
+    await expect(page.getByTestId("comparison-workspace")).toHaveCount(0);
+    await expect(page.getByText("TCP and UDP developed for different networking needs over time.")).toBeVisible();
+
+    const alwaysInvalid = runFullTraceFixture("always-invalid");
+    expect(alwaysInvalid.content).toContain("Always invalid fallback");
+    expect(alwaysInvalid.content).not.toContain("sara-ui:table");
+    await page.evaluate((content) => {
+      localStorage.setItem("intelligent_ui_full_trace_content", content);
+    }, alwaysInvalid.content);
+    await page.reload();
+    await expect(page.getByTestId("comparison-workspace")).toHaveCount(0);
+    await expect(page.getByRole("cell", { name: "Always invalid fallback" })).toBeVisible();
   });
 });

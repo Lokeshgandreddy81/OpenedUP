@@ -22,6 +22,8 @@ const lintTargets = [
   "backend/src/domains/chat/application/comparisonGeneration.test.ts",
   "backend/src/domains/chat/application/intelligentUiCrossStage.test.ts",
   "backend/src/domains/chat/providers/llm.service.ts",
+  "backend/src/domains/chat/providers/llm.service.test.ts",
+  "backend/src/domains/chat/application/intelligentUiFullTraceFixture.ts",
   "backend/src/domains/chat/providers/googleComparisonWire.test.ts",
   "frontend/e2e/comparison-workspace.spec.ts",
   "frontend/src/features/chat/comparison-workspace/ComparisonTableSurface.test.ts",
@@ -47,6 +49,17 @@ const commands = [
     label: "Intelligent UI unit and contract tests",
     command: "node_modules/.bin/tsx",
     args: ["--test", "--test-concurrency=1", ...targetedTests],
+    cwd: root,
+  },
+  {
+    label: "Production loopback opt-in rejection test",
+    command: "node_modules/.bin/tsx",
+    args: [
+      "--test",
+      "--test-concurrency=1",
+      "--test-name-pattern=local HTTP test opt-in is ignored when NODE_ENV is production",
+      "backend/src/domains/chat/providers/llm.service.test.ts",
+    ],
     cwd: root,
   },
   {

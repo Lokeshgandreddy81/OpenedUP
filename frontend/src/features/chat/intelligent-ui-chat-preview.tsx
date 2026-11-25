@@ -27,11 +27,12 @@ const invalidContent =
 
 function createMessage(caseName: string): ChatMessage {
   const content =
-    caseName === "near-miss"
+    window.localStorage.getItem("intelligent_ui_full_trace_content") ??
+    (caseName === "near-miss"
       ? "Explain whether to use TCP or UDP historically."
       : caseName === "invalid"
         ? invalidContent
-        : validContent;
+        : validContent);
   return {
     id: "assistant-preview",
     role: "assistant",
