@@ -84,12 +84,18 @@ export function comparisonPayloadToWorkspace(
 ): ComparisonWorkspaceData | null {
   if (!payload.criteria?.length || !payload.rows.length || !payload.columns.length) return null;
 
-  const criteria = payload.columns.map((column) => {
-    const metadata = payload.criteria?.find(
+  const matchedCriteria = payload.columns.map((column) =>
+    payload.criteria?.find(
       (criterion) => criterion.id === column.key || criterion.name === column.header
-    );
-    return metadata ? { ...metadata } : { id: column.key, name: column.header };
-  });
+    )
+  );
+  if (
+    matchedCriteria.some((criterion) => !criterion) ||
+    new Set(matchedCriteria.map((criterion) => criterion?.id)).size !== matchedCriteria.length
+  ) {
+    return null;
+  }
+  const criteria = matchedCriteria.map((criterion) => ({ ...criterion! }));
 
   const cells: ComparisonWorkspaceCell[] = [];
   const options = payload.rows.map((row) => {

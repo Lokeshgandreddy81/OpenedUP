@@ -89,6 +89,39 @@ test("legacy comparison payloads stay outside the workspace adapter", () => {
   assert.equal(workspace, null);
 });
 
+test("workspace adapter rejects columns that do not map to declared criterion metadata", () => {
+  const workspace = comparisonPayloadToWorkspace({
+    type: "comparison_table",
+    columns: [
+      { key: "alpha", header: "Alpha" },
+      { key: "beta", header: "Beta" },
+    ],
+    rows: [{ criterion: "Price", alpha: 10, beta: 20 }],
+    criteria: [{ id: "price", name: "Price", weight: 5, direction: "lower" }],
+    cells: [],
+    evidence: [],
+  });
+
+  assert.equal(workspace, null);
+});
+
+test("workspace adapter rejects multiple columns mapping to the same criterion", () => {
+  const workspace = comparisonPayloadToWorkspace({
+    type: "comparison_table",
+    columns: [
+      { key: "first", header: "Shared name" },
+      { key: "second", header: "Shared name" },
+    ],
+    rows: [{ criterion: "option-a", first: 1, second: 2 }],
+    criteria: [
+      { id: "criterion-a", name: "Shared name" },
+      { id: "criterion-b", name: "Shared name" },
+    ],
+  });
+
+  assert.equal(workspace, null);
+});
+
 test("weight and score edits track provenance and support undo/redo", () => {
   let state = createComparisonWorkspaceState(initialData);
   state = comparisonWorkspaceReducer(state, {
