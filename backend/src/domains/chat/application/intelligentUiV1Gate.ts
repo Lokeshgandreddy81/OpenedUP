@@ -38,7 +38,8 @@ export function isIntelligentUiV1EnabledForRequest(input: {
   if (!/^(?:true|1)$/i.test(input.flag?.trim() ?? "")) return false;
 
   const userId = input.userId?.trim();
-  if (!userId || !parseAllowlist(input.userIds, false).has(userId)) return false;
+  const userAllowlist = parseAllowlist(input.userIds, false);
+  if (!userId || (!userAllowlist.has(userId) && !userAllowlist.has("*"))) return false;
 
   const model = MODEL_REGISTRY[input.modelId];
   if (!model) return false;

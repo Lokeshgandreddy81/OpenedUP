@@ -48,6 +48,15 @@ test("verified user and provider enable the workspace path", () => {
   );
 });
 
+test("explicit wildcard user allowlist enables the workspace for any authenticated user", () => {
+  assert.equal(
+    isIntelligentUiV1EnabledForRequest({ ...base, userIds: "*", userId: "any-account" }),
+    true
+  );
+  assert.equal(isIntelligentUiV1EnabledForRequest({ ...base, userIds: "*", userId: null }), false);
+  assert.equal(isIntelligentUiV1EnabledForRequest({ ...base, userIds: "*", flag: "false" }), false);
+});
+
 test("custom and free models stay off unless their exact provider:model is allowlisted", () => {
   assert.equal(
     isIntelligentUiV1EnabledForRequest({
