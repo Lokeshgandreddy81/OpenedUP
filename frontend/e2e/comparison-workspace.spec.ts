@@ -76,4 +76,40 @@ test.describe("comparison workspace integration", () => {
     await expect(page.getByRole("group", { name: "View mode" })).toBeVisible();
     await expect(page.getByRole("region", { name: "Alpha" })).toBeVisible();
   });
+
+  test("near-miss wording stays in the readable text response", async ({ page }) => {
+    await page.goto("/intelligent-ui-chat-preview.html?case=near-miss");
+    await expect(page.getByText("Explain whether to use TCP or UDP historically.")).toBeVisible();
+    await expect(page.getByTestId("comparison-workspace")).toHaveCount(0);
+  });
+
+  test("invalid visual shows an error and keeps surrounding answer text", async ({ page }) => {
+    await page.goto("/intelligent-ui-chat-preview.html?case=invalid");
+    await expect(page.getByRole("alert", { name: "Visualization error" })).toBeVisible();
+    await expect(page.getByText("The answer text remains visible.")).toBeVisible();
+    await expect(page.getByText("This conclusion needs more data.")).toBeVisible();
+  });
+
+  test("Retry uses the mocked chat endpoint and renders its response", async ({ page }) => {
+    await page.route("**/api/chat/stream", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ content: "Retry completed with a readable answer." }),
+      });
+    });
+    await page.goto("/intelligent-ui-chat-preview.html?case=invalid");
+    await page.getByRole("button", { name: "Retry response" }).click();
+    await expect(page.getByText("Retry completed with a readable answer.")).toBeVisible();
+    await expect(page.getByRole("alert", { name: "Visualization error" })).toHaveCount(0);
+  });
+
+  test("workspace switches back to the readable table", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("intelligent_ui_v1", "true"));
+    await page.goto("/intelligent-ui-chat-preview.html?case=workspace");
+    await expect(page.getByTestId("comparison-workspace")).toBeVisible();
+    await page.getByRole("button", { name: "Switch to text" }).click();
+    await expect(page.getByRole("group", { name: "View mode" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Course choice" })).toBeVisible();
+  });
 });
