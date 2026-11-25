@@ -101,6 +101,82 @@ test("invalid visual shows an error while AssistantResponse preserves surroundin
   assert.match(markup, /And this closing note stays too\./);
 });
 
+test("AssistantResponse renders a validated composite through the host-owned json-render registry", async () => {
+  registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith("katex/dist/katex.min.css")) {
+        return { format: "module", source: "export default {};", shortCircuit: true };
+      }
+      return nextLoad(url, context);
+    },
+  });
+  const { AssistantResponse } = await import("./components/AssistantResponse.js");
+  const markup = renderToStaticMarkup(
+    createElement(AssistantResponse, {
+      isStreaming: false,
+      content: [
+        "Intro text remains beside the visual.",
+        "```sara-ui:composite",
+        JSON.stringify({
+          type: "composite",
+          title: "A clear explanation",
+          subtitle: "Built from Sara-approved blocks",
+          blocks: [
+            { kind: "text", title: "First idea", body: "A concise explanation." },
+            { kind: "callout", tone: "insight", body: "One useful takeaway." },
+            {
+              kind: "steps",
+              title: "Follow the flow",
+              steps: [{ title: "Start", body: "Begin with the input." }, { title: "Finish", body: "Check the result." }],
+            },
+            {
+              kind: "comparison",
+              title: "Two choices",
+              items: [
+                { title: "Option A", summary: "A concise summary." },
+                { title: "Option B", summary: "Another summary." },
+              ],
+            },
+            {
+              kind: "diagram",
+              title: "Simple flow",
+              direction: "LR",
+              nodes: [{ id: "start", title: "Start" }, { id: "end", title: "End" }],
+              edges: [{ from: "start", to: "end" }],
+            },
+            {
+              kind: "chart",
+              chart: {
+                type: "chart",
+                chartType: "bar",
+                title: "Measured values",
+                xAxisLabels: ["A", "B"],
+                series: [{ label: "Count", values: [2, 4] }],
+              },
+            },
+          ],
+        }),
+        "```",
+        "Closing text remains visible.",
+      ].join("\n\n"),
+    })
+  );
+
+  assert.match(markup, /Intro text remains beside the visual\./);
+  assert.match(markup, /A clear explanation/);
+  assert.match(markup, /font-serif/);
+  assert.match(markup, /text-neutral-950/);
+  assert.match(markup, /bg-blue-50/);
+  assert.match(markup, /border-0/);
+  assert.match(markup, /A concise explanation\./);
+  assert.match(markup, /One useful takeaway\./);
+  assert.match(markup, /data-presentation-block="steps"/);
+  assert.match(markup, /Option A/);
+  assert.match(markup, /data-presentation-block="diagram"/);
+  assert.match(markup, /Measured values/);
+  assert.match(markup, /Closing text remains visible\./);
+});
+
 test("artifact format helpers recognize mermaid, svg, html, and sara-ui visual artifacts", () => {
   assert.equal(isRenderableMarkup("Code", "mermaid", "flowchart TD\nA-->B"), true);
   assert.equal(isRenderableMarkup("Code", "sara-ui:composite", "{}"), true);

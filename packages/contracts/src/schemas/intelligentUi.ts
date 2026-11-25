@@ -637,7 +637,7 @@ const PresentationDiagramBlockSchema = z
     });
   });
 
-const CompositePresentationBlockSchema = z.discriminatedUnion("kind", [
+export const CompositePresentationBlockSchema = z.discriminatedUnion("kind", [
   PresentationTextBlockSchema,
   PresentationCalloutBlockSchema,
   PresentationStepsBlockSchema,

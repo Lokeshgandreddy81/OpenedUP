@@ -1,5 +1,14 @@
 import React from "react";
 import dagre from "@dagrejs/dagre";
+import {
+  JSONUIProvider,
+  Renderer,
+  schema,
+  type ComponentRegistry,
+  type Spec,
+} from "@json-render/react";
+import { CompositePresentationBlockSchema } from "@charan-interiors/contracts";
+import { z } from "zod";
 import type {
   CompositePresentationBlock,
   CompositePresentationPayload,
@@ -19,28 +28,96 @@ const calloutStyles = {
 
 export const CompositePresentationRenderer: React.FC<CompositePresentationRendererProps> = ({
   data,
-}) => (
+}) => {
+  const result = compositeRenderCatalog.validate(compositeToRenderSpec(data));
+  if (!result.success || !result.data) {
+    return <CompositePresentationFallback data={data} />;
+  }
+  return (
+    <JSONUIProvider registry={compositeRegistry}>
+      <Renderer spec={result.data} registry={compositeRegistry} />
+    </JSONUIProvider>
+  );
+};
+
+const compositeRenderCatalog = schema.createCatalog({
+  components: {
+    Presentation: {
+      props: z.object({ title: z.string(), subtitle: z.string().optional() }),
+      slots: ["default"],
+      description: "Sara's styled container for an approved composite presentation.",
+    },
+    PresentationBlock: {
+      props: z.object({ block: CompositePresentationBlockSchema }),
+      slots: [],
+      description: "One block already validated by Sara's shared composite contract.",
+    },
+  },
+  actions: {},
+});
+
+const compositeRegistry: ComponentRegistry = {
+  Presentation: ({ element, children }) => {
+    const props = element.props as { title: string; subtitle?: string };
+    return (
+      <PresentationFrame title={props.title} subtitle={props.subtitle}>
+        {children}
+      </PresentationFrame>
+    );
+  },
+  PresentationBlock: ({ element }) => (
+    <PresentationBlockView block={(element.props as { block: CompositePresentationBlock }).block} />
+  ),
+};
+
+function compositeToRenderSpec(data: CompositePresentationPayload): Spec {
+  const elements: Spec["elements"] = {
+    presentation: {
+      type: "Presentation",
+      props: { title: data.title, subtitle: data.subtitle },
+      children: data.blocks.map((_, index) => `block-${index}`),
+    },
+  };
+
+  data.blocks.forEach((block, index) => {
+    elements[`block-${index}`] = {
+      type: "PresentationBlock",
+      props: { block },
+      children: [],
+    };
+  });
+
+  return { root: "presentation", elements };
+}
+
+const PresentationFrame: React.FC<{
+  title: string;
+  subtitle?: string;
+  children: React.ReactNode;
+}> = ({ title, subtitle, children }) => (
   <article
     className="my-5 overflow-hidden rounded-2xl border-0 bg-transparent shadow-none"
-    aria-label={data.title}
+    aria-label={title}
   >
     <header className="border-b-0 bg-gradient-to-br from-slate-50/50 via-white to-blue-50/30 px-5 py-5 sm:px-7 sm:py-6">
       <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-blue-700">
         Learning presentation
       </p>
       <h2 className="mt-2 font-serif text-[24px] leading-tight tracking-[-0.025em] text-neutral-950 sm:text-[30px]">
-        {data.title}
+        {title}
       </h2>
-      {data.subtitle && (
-        <p className="mt-2 max-w-3xl text-sm leading-6 text-neutral-600">{data.subtitle}</p>
-      )}
+      {subtitle && <p className="mt-2 max-w-3xl text-sm leading-6 text-neutral-600">{subtitle}</p>}
     </header>
-    <div className="space-y-4 px-4 py-4 sm:space-y-5 sm:px-6 sm:py-6">
-      {data.blocks.map((block, index) => (
-        <PresentationBlockView key={`${block.kind}-${index}`} block={block} />
-      ))}
-    </div>
+    <div className="space-y-4 px-4 py-4 sm:space-y-5 sm:px-6 sm:py-6">{children}</div>
   </article>
+);
+
+const CompositePresentationFallback: React.FC<CompositePresentationRendererProps> = ({ data }) => (
+  <PresentationFrame title={data.title} subtitle={data.subtitle}>
+    {data.blocks.map((block, index) => (
+      <PresentationBlockView key={`${block.kind}-${index}`} block={block} />
+    ))}
+  </PresentationFrame>
 );
 
 const PresentationBlockView: React.FC<{ block: CompositePresentationBlock }> = ({ block }) => {
