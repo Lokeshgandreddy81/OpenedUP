@@ -43,8 +43,8 @@ const commands = [
   { label: "Build", command: "npm", args: ["run", "build"], cwd: root },
   {
     label: "Intelligent UI unit and contract tests",
-    command: process.execPath,
-    args: ["--import", "tsx", "--test", "--test-concurrency=1", ...targetedTests],
+    command: "node_modules/.bin/tsx",
+    args: ["--test", "--test-concurrency=1", ...targetedTests],
     cwd: root,
   },
   {
