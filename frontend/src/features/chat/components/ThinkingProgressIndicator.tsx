@@ -74,7 +74,8 @@ export function ThinkingProgressIndicator({
   return (
     <section
       aria-label={isArchived ? "Task plan" : "Task progress"}
-      className={`w-full rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm select-text sm:p-5 ${
+      data-testid="chat-task-progress"
+      className={`w-full bg-transparent p-4 select-text sm:p-5 ${
         isArchived ? "" : "transition-all duration-200 animate-in fade-in slide-in-from-bottom-2"
       }`}
     >

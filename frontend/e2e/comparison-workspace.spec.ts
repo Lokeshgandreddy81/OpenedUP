@@ -58,9 +58,15 @@ test.describe("comparison workspace integration", () => {
     await page.getByRole("button", { name: "Switch to text" }).click();
     await expect(page.getByRole("group", { name: "View mode" })).toBeVisible();
     await expect(page.getByRole("region", { name: "Price" })).toBeVisible();
+    await page.getByRole("button", { name: "Back to comparison workspace" }).click();
+    await expect(workspace).toBeVisible();
+    await expect(page.getByRole("button", { name: "Switch to text" })).toHaveAttribute(
+      "aria-pressed",
+      "false"
+    );
   });
 
-  test("workspace has dark surfaces and no page overflow at 375px", async ({ page }) => {
+  test("workspace blends into Sara's surface with readable text at 375px", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.emulateMedia({ colorScheme: "dark" });
     await page.addInitScript(() => localStorage.setItem("intelligent_ui_v1", "true"));
@@ -68,13 +74,92 @@ test.describe("comparison workspace integration", () => {
 
     const workspace = page.getByTestId("comparison-workspace");
     await expect(workspace).toBeVisible();
-    const backgroundColor = await workspace.evaluate(
-      (element) => getComputedStyle(element).backgroundColor
-    );
-    expect(backgroundColor).not.toBe("rgb(255, 255, 255)");
+    const visualStyle = await workspace.evaluate((element) => ({
+      backgroundColor: getComputedStyle(element).backgroundColor,
+      borderWidth: getComputedStyle(element).borderTopWidth,
+      helperColor: getComputedStyle(
+        element.querySelector('[data-testid="comparison-workspace-helper"]')!
+      ).color,
+    }));
+    expect(visualStyle.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    expect(visualStyle.borderWidth).toBe("0px");
+    expect(visualStyle.helperColor).not.toBe("rgba(0, 0, 0, 0)");
+    const switchButtonStyle = await page
+      .getByRole("button", { name: "Switch to text" })
+      .evaluate((element) => ({
+        borderWidth: getComputedStyle(element).borderTopWidth,
+        backgroundColor: getComputedStyle(element).backgroundColor,
+        color: getComputedStyle(element).color,
+      }));
+    expect(switchButtonStyle.borderWidth).toBe("0px");
+    expect(switchButtonStyle.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+    expect(switchButtonStyle.color).not.toBe("rgba(0, 0, 0, 0)");
+
+    for (const badge of [
+      page.locator("tbody").getByText("Best match").first(),
+      page.locator("tbody").getByText("Unsourced, estimate").first(),
+    ]) {
+      const badgeStyle = await badge.evaluate((element) => ({
+        borderWidth: getComputedStyle(element).borderTopWidth,
+        backgroundColor: getComputedStyle(element).backgroundColor,
+      }));
+      expect(badgeStyle.borderWidth).toBe("0px");
+      expect(badgeStyle.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+    }
+    const sortStyle = await page.getByLabel("Sort options").evaluate((element) => ({
+      borderWidth: getComputedStyle(element).borderTopWidth,
+      backgroundColor: getComputedStyle(element).backgroundColor,
+      borderRadius: getComputedStyle(element).borderTopLeftRadius,
+    }));
+    expect(sortStyle.borderWidth).toBe("0px");
+    expect(sortStyle.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+    expect(sortStyle.borderRadius).toBe("4px");
+
+    const weightControls = page.getByTestId("comparison-weight-controls");
+    const weightControlStyle = await weightControls.evaluate((element) => ({
+      gap: getComputedStyle(element).columnGap,
+      borderWidth: getComputedStyle(element.firstElementChild!).borderTopWidth,
+    }));
+    expect(weightControlStyle.gap).toBe("16px");
+    expect(weightControlStyle.borderWidth).toBe("0px");
+
+    for (const actionName of ["Undo", "Redo"]) {
+      const actionStyle = await page
+        .getByRole("button", { name: actionName })
+        .evaluate((element) => ({
+          borderWidth: getComputedStyle(element).borderTopWidth,
+          iconCount: element.querySelectorAll("svg").length,
+        }));
+      expect(actionStyle.borderWidth).toBe("0px");
+      expect(actionStyle.iconCount).toBe(1);
+    }
 
     const documentWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(documentWidth).toBeLessThanOrEqual(375);
+  });
+
+  test("every comparison sort option applies its requested ordering", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.addInitScript(() => localStorage.setItem("intelligent_ui_v1", "true"));
+    await page.goto("/comparison-workspace-preview.html");
+
+    const sort = page.getByLabel("Sort options");
+    const firstOption = () => page.locator("tbody tr").first().locator("th[scope='row']");
+
+    await sort.selectOption("price:desc");
+    await expect(sort).toHaveValue("price:desc");
+    await expect(firstOption()).toContainText("Beta");
+    await sort.selectOption("price:asc");
+    await expect(sort).toHaveValue("price:asc");
+    await expect(firstOption()).toContainText("Alpha");
+    await sort.selectOption("quality:desc");
+    await expect(sort).toHaveValue("quality:desc");
+    await expect(firstOption()).toContainText("Beta");
+    await sort.selectOption("quality:asc");
+    await expect(sort).toHaveValue("quality:asc");
+    await expect(firstOption()).toContainText("Alpha");
+    await sort.selectOption("best");
+    await expect(firstOption()).toContainText("Alpha");
   });
 
   test("flag off keeps the old comparison table", async ({ page }) => {

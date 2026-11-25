@@ -15,6 +15,7 @@ const targetedTests = [
   "frontend/src/features/chat/comparison-workspace/ComparisonWorkspace.test.ts",
   "frontend/src/features/chat/comparison-workspace/comparisonWorkspaceState.test.ts",
   "frontend/src/features/chat/components/ChatMessages.test.ts",
+  "frontend/src/features/chat/components/ThinkingProgressIndicator.test.ts",
   "frontend/src/features/chat/components/thinkingProgress.test.ts",
   "frontend/src/features/chat/intelligentUiVisualPipeline.test.ts",
 ];
@@ -30,6 +31,7 @@ const lintTargets = [
   "frontend/src/features/chat/comparison-workspace/ComparisonWorkspace.test.ts",
   "frontend/src/features/chat/comparison-workspace/comparisonWorkspaceState.test.ts",
   "frontend/src/features/chat/components/ChatMessages.test.ts",
+  "frontend/src/features/chat/components/ThinkingProgressIndicator.test.ts",
   "frontend/src/features/chat/components/thinkingProgress.test.ts",
   "frontend/src/features/chat/intelligent-ui-chat-preview.tsx",
   "frontend/src/features/chat/intelligentUiVisualPipeline.test.ts",

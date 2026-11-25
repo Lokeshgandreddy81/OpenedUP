@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { ArrowLeftRight } from "lucide-react";
 import type { ComparisonTablePayload } from "@charan-interiors/contracts";
 import { isIntelligentUiV1Enabled } from "../intelligentUiFeatureFlag.js";
 import { EducationalTableRenderer } from "../components/intelligent-ui/EducationalTableRenderer.js";
@@ -38,9 +39,11 @@ const WorkspaceWithTextSwitch: React.FC<{
     <div className="space-y-2">
       <button
         type="button"
-        className="rounded-full border border-neutral-300 px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500 dark:border-neutral-600 dark:text-neutral-200 dark:hover:bg-neutral-800"
+        aria-pressed={showText}
+        className="inline-flex items-center gap-2 rounded-lg bg-neutral-100 px-3 py-2 text-sm font-semibold text-neutral-700 transition-colors hover:bg-neutral-200 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2"
         onClick={() => setShowText((current) => !current)}
       >
+        <ArrowLeftRight size={14} strokeWidth={2} aria-hidden="true" />
         {showText ? "Back to comparison workspace" : "Switch to text"}
       </button>
       {showText ? (
