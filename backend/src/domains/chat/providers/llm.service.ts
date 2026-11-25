@@ -803,6 +803,10 @@ export function isPrivateAddress(address: string): boolean {
   return true;
 }
 
+function localHttpTestOptInEnabled(requested: boolean): boolean {
+  return requested && process.env["NODE_ENV"] !== "production";
+}
+
 export async function fetchProvider(
   url: string,
   init: RequestInit,
@@ -901,11 +905,12 @@ async function fetchProviderAttempt(
 ): Promise<Response> {
   const parsed = new URL(url);
   const hostAddress = parsed.hostname.replace(/^\[|\]$/g, "");
+  const allowLoopbackHttp = localHttpTestOptInEnabled(allowLocalHttpForTests);
   const isLoopback =
     parsed.hostname === "localhost" || hostAddress === "127.0.0.1" || hostAddress === "::1";
   if (
     parsed.protocol !== "https:" &&
-    !(allowLocalHttpForTests && parsed.protocol === "http:" && isLoopback)
+    !(allowLoopbackHttp && parsed.protocol === "http:" && isLoopback)
   ) {
     throw new Error("Provider URL must use HTTPS.");
   }
@@ -913,7 +918,7 @@ async function fetchProviderAttempt(
     throw new Error("Provider URL must not contain credentials.");
   if (!parsed.hostname || parsed.hostname.trim() === "")
     throw new Error("Provider URL must specify a valid hostname.");
-  const addresses = allowLocalHttpForTests && isLoopback
+  const addresses = allowLoopbackHttp && isLoopback
     ? [{ address: hostAddress === "localhost" ? "127.0.0.1" : hostAddress, family: 4 }]
     : isIP(hostAddress)
       ? [{ address: hostAddress, family: isIP(hostAddress) }]
@@ -921,7 +926,7 @@ async function fetchProviderAttempt(
   if (
     !addresses.length ||
     addresses.some(({ address }) =>
-      allowLocalHttpForTests && isLoopback
+      allowLoopbackHttp && isLoopback
         ? address !== "127.0.0.1" && address !== "::1"
         : isPrivateAddress(address)
     )
@@ -1013,8 +1018,9 @@ export function normalizeBaseUrl(rawUrl: string, allowLocalHttpForTests = false)
     throw new Error("Provider base URL must be a valid URL.");
   }
   const hostname = parsed.hostname.replace(/^\[|\]$/g, "");
+  const allowLoopbackHttp = localHttpTestOptInEnabled(allowLocalHttpForTests);
   const isLoopback = parsed.hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
-  if (parsed.protocol !== "https:" && !(allowLocalHttpForTests && parsed.protocol === "http:" && isLoopback)) {
+  if (parsed.protocol !== "https:" && !(allowLoopbackHttp && parsed.protocol === "http:" && isLoopback)) {
     throw new Error("Provider URL must use HTTPS.");
   }
   if (parsed.username || parsed.password) {

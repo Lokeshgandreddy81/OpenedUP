@@ -15,6 +15,7 @@ import {
   resolveGeminiThinkingLevel,
   resolveOpenAiEffort,
   normalizeBaseUrl,
+  fetchProvider,
 } from "./llm.service.js";
 import { processChat, processChatStream } from "../application/chat.service.js";
 import {
@@ -522,6 +523,30 @@ test("7b. Custom base URL overrides: trailing slashes, custom ports, and protoco
     () => normalizeBaseUrl("https://user:pass@proxy.example.com/v1"),
     /Provider URL must not contain credentials\./
   );
+});
+
+test("local HTTP test opt-in is ignored when NODE_ENV is production", async (t) => {
+  const previousNodeEnv = process.env["NODE_ENV"];
+  process.env["NODE_ENV"] = "production";
+  t.after(() => {
+    if (previousNodeEnv === undefined) delete process.env["NODE_ENV"];
+    else process.env["NODE_ENV"] = previousNodeEnv;
+  });
+
+  let fetchCalls = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    fetchCalls += 1;
+    return new Response("unexpected request");
+  });
+  assert.throws(
+    () => normalizeBaseUrl("http://127.0.0.1:12345/v1beta", true),
+    /Provider URL must use HTTPS\./
+  );
+  await assert.rejects(
+    fetchProvider("http://127.0.0.1:12345/v1beta", { method: "GET" }, true),
+    /Provider URL must use HTTPS\./
+  );
+  assert.equal(fetchCalls, 0);
 });
 
 test("7c. Missing API key actionable error format for all 8 providers", () => {
