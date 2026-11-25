@@ -44,6 +44,13 @@ function comparisonGenerationEnabled(payload: ChatRequest, options?: ProcessChat
   });
 }
 
+function comparisonSearchEnabled(payload: ChatRequest, options?: ProcessChatOptions): boolean {
+  return (
+    comparisonGenerationEnabled(payload, options) &&
+    /^(?:true|1)$/i.test(process.env.INTELLIGENT_UI_V1_SEARCH?.trim() ?? "")
+  );
+}
+
 export interface ProcessChatOptions {
   injectedApiKey?: string | undefined;
   injectedBaseUrl?: string | undefined;
@@ -305,6 +312,7 @@ export async function processChat(
     requestParams,
     suppliedSources: [systemInstruction, JSON.stringify(payload.context ?? {})],
     enabled: comparisonGenerationEnabled(payload, options),
+    searchEnabled: comparisonSearchEnabled(payload, options),
     generate: generateMultiProviderChat,
     ...(options?.onProgress ? { onProgress: options.onProgress } : {}),
   });
@@ -493,6 +501,7 @@ export async function processChatStream(
       signal: options?.signal,
     },
     enabled: comparisonGenerationEnabled(payload, options),
+    searchEnabled: comparisonSearchEnabled(payload, options),
     generate: generateMultiProviderChat,
     ...(options?.onProgress ? { onProgress: options.onProgress } : {}),
   });
