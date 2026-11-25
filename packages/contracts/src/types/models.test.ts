@@ -8,7 +8,11 @@ import {
   getUnsupportedInputMessage,
   PROVIDER_CATALOG,
   PROVIDER_IDS,
+  MODEL_REGISTRY,
+  DEFAULT_MODEL_ID,
+  resolveLiveModelId,
 } from "./models.js";
+import { CreateConversationRequestSchema } from "../schemas/index.js";
 
 test("PROVIDER_CATALOG: validates completeness and consistency across all provider IDs", () => {
   for (const id of PROVIDER_IDS) {
@@ -20,6 +24,44 @@ test("PROVIDER_CATALOG: validates completeness and consistency across all provid
     assert.ok(provider.envKeyName.trim().length > 0, `Provider ${id} must have a non-empty envKeyName`);
     assert.ok(provider.docsUrl.startsWith("https://"), `Provider ${id} must have a secure docsUrl`);
     assert.ok(provider.defaultBaseUrl.startsWith("https://"), `Provider ${id} must have a secure defaultBaseUrl`);
+  }
+});
+
+test("model catalog IDs are unique and verified entries have complete model facts", () => {
+  const ids = Object.values(MODEL_REGISTRY).map((model) => model.id);
+  assert.equal(new Set(ids).size, ids.length, "Catalog IDs must be unique");
+
+  for (const model of Object.values(MODEL_REGISTRY)) {
+    assert.ok(model.id.trim(), "Every model needs an internal ID");
+    assert.ok(model.name.trim(), `${model.id} needs a display name`);
+    assert.ok(model.upstreamModelId.trim(), `${model.id} needs an upstream ID`);
+    assert.ok(model.sourceUrl?.startsWith("https://"), `${model.id} needs source provenance`);
+    if (model.catalogStatus === "verified" && model.isChatModel) {
+      assert.ok(model.contextWindowTokens, `${model.id} needs a context limit`);
+      assert.ok("maxOutputTokens" in model, `${model.id} needs an output-limit value`);
+      assert.equal(typeof model.supportsVision, "boolean", `${model.id} needs a vision flag`);
+      assert.equal(typeof model.supportsReasoning, "boolean", `${model.id} needs a reasoning flag`);
+    }
+    if (model.pricing) {
+      assert.ok(model.pricing.inputUsdPerMillion >= 0, `${model.id} input price must be valid`);
+      assert.ok(model.pricing.outputUsdPerMillion >= 0, `${model.id} output price must be valid`);
+    }
+  }
+});
+
+test("default conversation model exists and legacy IDs resolve to selectable successors", () => {
+  const schemaDefault = CreateConversationRequestSchema.parse({}).model;
+  assert.equal(schemaDefault, DEFAULT_MODEL_ID);
+  assert.ok(MODEL_REGISTRY[DEFAULT_MODEL_ID]?.isChatModel);
+
+  for (const model of Object.values(MODEL_REGISTRY)) {
+    if (model.catalogStatus !== "legacy") continue;
+    assert.ok(model.legacySuccessorId, `${model.id} needs a successor`);
+    const successor = MODEL_REGISTRY[model.legacySuccessorId!];
+    assert.ok(successor, `${model.id} successor must exist`);
+    assert.equal(successor.catalogStatus, "verified");
+    assert.equal(successor.isChatModel, true);
+    assert.equal(resolveLiveModelId(model.id), successor.id);
   }
 });
 

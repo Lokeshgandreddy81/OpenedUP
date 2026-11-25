@@ -195,10 +195,7 @@ export const ProcessLifecyclePayloadSchema = z
       }
       stateIds.add(id);
     });
-    if (
-      payload.initialStateId &&
-      !stateIds.has(payload.initialStateId.trim().toLowerCase())
-    ) {
+    if (payload.initialStateId && !stateIds.has(payload.initialStateId.trim().toLowerCase())) {
       context.addIssue({
         code: "custom",
         path: ["initialStateId"],
@@ -280,6 +277,46 @@ export const ComparisonTablePayloadSchema = z
       )
       .min(1)
       .max(500),
+    criteria: z
+      .array(
+        z.object({
+          id: nonEmptyText,
+          name: nonEmptyText,
+          weight: z.number().finite().min(0).max(10).optional(),
+          direction: z.enum(["higher", "lower"]).optional(),
+          unit: z.string().max(100).optional(),
+        })
+      )
+      .min(1)
+      .max(30)
+      .optional(),
+    cells: z
+      .array(
+        z.object({
+          optionId: nonEmptyText,
+          criterionId: nonEmptyText,
+          value: z.union([z.string().max(10_000), finiteNumber, z.boolean()]),
+          score: z.number().finite().min(0).max(10).optional(),
+          evidenceIds: z.array(nonEmptyText).max(100).optional(),
+        })
+      )
+      .max(900)
+      .optional(),
+    evidence: z
+      .array(
+        z.object({
+          id: nonEmptyText,
+          claim: z.string().trim().min(1).max(5_000),
+          source: z.string().trim().min(1).max(1_000),
+          url: z.string().url().max(2_048).optional(),
+          confidence: z.enum(["high", "medium", "low", "unsourced"]),
+        })
+      )
+      .max(500)
+      .optional(),
+    recommendation: z
+      .object({ optionId: nonEmptyText, rationale: z.string().trim().min(1).max(5_000) })
+      .optional(),
   })
   .superRefine((payload, context) => {
     const keys = new Set<string>();
@@ -293,6 +330,104 @@ export const ComparisonTablePayloadSchema = z
       }
       keys.add(column.key);
     });
+
+    if (payload.criteria || payload.cells || payload.evidence || payload.recommendation) {
+      if (payload.rows.length < 2 || payload.rows.length > 6) {
+        context.addIssue({
+          code: "custom",
+          path: ["rows"],
+          message: "Decision workspaces must compare between two and six option rows.",
+        });
+      }
+      const criteria = payload.criteria ?? [];
+      const cells = payload.cells ?? [];
+      const evidence = payload.evidence ?? [];
+      const optionIds = new Set(payload.rows.map((row) => row.criterion));
+      const criterionIds = new Set<string>();
+      const matchedColumnKeys = new Set<string>();
+      if (criteria.length !== payload.columns.length) {
+        context.addIssue({
+          code: "custom",
+          path: ["criteria"],
+          message: "Workspace criteria must cover every comparison column.",
+        });
+      }
+      criteria.forEach((criterion, index) => {
+        if (criterionIds.has(criterion.id)) {
+          context.addIssue({
+            code: "custom",
+            path: ["criteria", index, "id"],
+            message: "Each workspace criterion must have a unique id.",
+          });
+        }
+        criterionIds.add(criterion.id);
+        const column =
+          payload.columns.find((candidate) => candidate.key === criterion.id) ??
+          payload.columns.find((candidate) => candidate.header === criterion.name);
+        if (!column || matchedColumnKeys.has(column.key)) {
+          context.addIssue({
+            code: "custom",
+            path: ["criteria", index],
+            message: "Workspace criteria must map one-to-one to comparison columns.",
+          });
+        } else {
+          matchedColumnKeys.add(column.key);
+        }
+      });
+      const evidenceIds = new Set<string>();
+      evidence.forEach((item, index) => {
+        if (evidenceIds.has(item.id)) {
+          context.addIssue({
+            code: "custom",
+            path: ["evidence", index, "id"],
+            message: "Each evidence item must have a unique id.",
+          });
+        }
+        evidenceIds.add(item.id);
+      });
+      const cellKeys = new Set<string>();
+      cells.forEach((cell, index) => {
+        if (!optionIds.has(cell.optionId)) {
+          context.addIssue({
+            code: "custom",
+            path: ["cells", index, "optionId"],
+            message: "Each top-level cell.optionId must exactly match a declared option row's criterion value; keep row criteria as scalar fields and cells in the top-level cells array.",
+          });
+        }
+        if (!criterionIds.has(cell.criterionId)) {
+          context.addIssue({
+            code: "custom",
+            path: ["cells", index, "criterionId"],
+            message: "Workspace cells must reference a declared criterion.",
+          });
+        }
+        const key = `${cell.optionId}\u0000${cell.criterionId}`;
+        if (cellKeys.has(key)) {
+          context.addIssue({
+            code: "custom",
+            path: ["cells", index],
+            message: "Each option and criterion pair can have only one workspace cell.",
+          });
+        }
+        cellKeys.add(key);
+        cell.evidenceIds?.forEach((id, evidenceIndex) => {
+          if (!evidenceIds.has(id)) {
+            context.addIssue({
+              code: "custom",
+              path: ["cells", index, "evidenceIds", evidenceIndex],
+              message: "Workspace cells must reference declared evidence items.",
+            });
+          }
+        });
+      });
+      if (payload.recommendation && !optionIds.has(payload.recommendation.optionId)) {
+        context.addIssue({
+          code: "custom",
+          path: ["recommendation", "optionId"],
+          message: "The recommendation must reference a declared option row.",
+        });
+      }
+    }
   });
 
 export const ChartVisualPayloadSchema = z

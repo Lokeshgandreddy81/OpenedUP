@@ -15,6 +15,7 @@ import {
   resolveGeminiThinkingLevel,
   resolveOpenAiEffort,
   normalizeBaseUrl,
+  fetchProvider,
 } from "./llm.service.js";
 import { processChat, processChatStream } from "../application/chat.service.js";
 import {
@@ -524,6 +525,30 @@ test("7b. Custom base URL overrides: trailing slashes, custom ports, and protoco
   );
 });
 
+test("local HTTP test opt-in is ignored when NODE_ENV is production", async (t) => {
+  const previousNodeEnv = process.env["NODE_ENV"];
+  process.env["NODE_ENV"] = "production";
+  t.after(() => {
+    if (previousNodeEnv === undefined) delete process.env["NODE_ENV"];
+    else process.env["NODE_ENV"] = previousNodeEnv;
+  });
+
+  let fetchCalls = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    fetchCalls += 1;
+    return new Response("unexpected request");
+  });
+  assert.throws(
+    () => normalizeBaseUrl("http://127.0.0.1:12345/v1beta", true),
+    /Provider URL must use HTTPS\./
+  );
+  await assert.rejects(
+    fetchProvider("http://127.0.0.1:12345/v1beta", { method: "GET" }, true),
+    /Provider URL must use HTTPS\./
+  );
+  assert.equal(fetchCalls, 0);
+});
+
 test("7c. Missing API key actionable error format for all 8 providers", () => {
   const missingCases = [
     { model: "claude-opus-5.5", provider: "anthropic" },
@@ -943,6 +968,25 @@ test("OpenAI-compatible generation sends the selected model and returns provider
   ]);
 });
 
+test("OpenAI-compatible comparison generation requests JSON object output", async (t) => {
+  let requestBody: Record<string, unknown> | undefined;
+  t.mock.method(globalThis, "fetch", async (_input: RequestInfo | URL, init?: RequestInit) => {
+    requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    return new Response(JSON.stringify({ choices: [{ message: { content: "{}" } }] }), {
+      headers: { "Content-Type": "application/json" },
+    });
+  });
+  await generateMultiProviderChat({
+    modelId: "deepseek-v4.1-flash",
+    messages: [{ role: "user", content: "Compare A and B" }],
+    systemInstruction: "Return JSON.",
+    injectedApiKey: "test-provider-key",
+    injectedBaseUrl: "https://1.1.1.1/v1",
+    responseFormat: "json",
+  });
+  assert.deepEqual(requestBody?.response_format, { type: "json_object" });
+});
+
 test("an empty successful provider response is surfaced as an error, never fallback text", async (t) => {
   t.mock.method(
     globalThis,
@@ -1140,6 +1184,31 @@ test("Anthropic generation uses Messages API credentials and returns text conten
   assert.deepEqual(body.messages, [{ role: "user", content: "hello" }]);
 });
 
+test("Anthropic comparison JSON mode uses a forced JSON tool and returns its input", async (t) => {
+  let requestBody: Record<string, unknown> | undefined;
+  t.mock.method(globalThis, "fetch", async (_input: RequestInfo | URL, init?: RequestInit) => {
+    requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    return new Response(
+      JSON.stringify({
+        content: [{ type: "tool_use", name: "return_json", input: { type: "comparison_table" } }],
+      }),
+      { headers: { "Content-Type": "application/json" } }
+    );
+  });
+
+  const result = await generateMultiProviderChat({
+    modelId: "claude-opus-5.5",
+    messages: [{ role: "user", content: "Compare A and B" }],
+    systemInstruction: "Return JSON.",
+    injectedApiKey: "test-anthropic-key",
+    injectedBaseUrl: "https://1.1.1.1/v1",
+    responseFormat: "json",
+  });
+  assert.equal(result.text, '{"type":"comparison_table"}');
+  assert.deepEqual(requestBody?.tool_choice, { type: "tool", name: "return_json" });
+  assert.equal(Array.isArray(requestBody?.tools), true);
+});
+
 test("Anthropic non-streaming requests forward all advertised effort levels for every catalog model", async (t) => {
   const bodies: Array<Record<string, unknown>> = [];
   t.mock.method(globalThis, "fetch", async (_input: RequestInfo | URL, init?: RequestInit) => {
@@ -1220,6 +1289,29 @@ test("Google generation sends Gemini generateContent and returns candidate text"
   assert.ok(
     Number.isInteger(body.generationConfig.maxOutputTokens) &&
       body.generationConfig.maxOutputTokens > 0
+  );
+});
+
+test("Gemini comparison generation requests JSON MIME output", async (t) => {
+  let requestBody: Record<string, unknown> | undefined;
+  t.mock.method(globalThis, "fetch", async (_input: RequestInfo | URL, init?: RequestInit) => {
+    requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    return new Response(
+      JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: "{}" }] } }] }),
+      { headers: { "Content-Type": "application/json" } }
+    );
+  });
+  await generateMultiProviderChat({
+    modelId: "gemini-3.8-flash",
+    messages: [{ role: "user", content: "Compare A and B" }],
+    systemInstruction: "Return JSON.",
+    injectedApiKey: "test-google-key",
+    injectedBaseUrl: "https://1.1.1.1/v1beta",
+    responseFormat: "json",
+  });
+  assert.equal(
+    (requestBody?.generationConfig as Record<string, unknown>).responseMimeType,
+    "application/json"
   );
 });
 
@@ -1460,12 +1552,15 @@ test("effort settings map to each provider's documented request format", async (
     { modelId: "qwen3.8-max", effort: "Low", effortValue: "low" },
     { modelId: "qwen3.8-max", effort: "Medium", effortValue: "medium" },
     { modelId: "qwen3.8-max", effort: "High", effortValue: "xhigh" },
+    { modelId: "qwen4-max", effort: "Low", effortValue: "low" },
+    { modelId: "qwen4-max", effort: "High", effortValue: "xhigh" },
     { modelId: "grok-4.7", effort: "Low", effortValue: "low" },
     { modelId: "grok-4.7", effort: "Medium", effortValue: "medium" },
     { modelId: "grok-4.7", effort: "High", effortValue: "high" },
     { modelId: "grok-4.7", effort: "Extra", effortValue: "xhigh" },
     { modelId: "openrouter-nemotron-3-ultra-free", effort: "Medium", effortValue: "medium" },
     { modelId: "openrouter-nemotron-3-ultra-free", effort: "High", effortValue: "high" },
+    { modelId: "openrouter-nemotron-3-super-free", effort: "High", effortValue: "high" },
   ] as const;
   for (const entry of cases) {
     await generateMultiProviderChat({
@@ -1485,6 +1580,11 @@ test("effort settings map to each provider's documented request format", async (
   assert.equal(
     requests.find((body) => body.model === "nvidia/nemotron-3-ultra-550b-a55b:free")?.max_tokens,
     65_536
+  );
+  assert.equal(
+    requests.at(-1)?.model,
+    "nvidia/nemotron-3.5-super-vl:free",
+    "legacy OpenRouter selections should call their live successor"
   );
 
   await generateMultiProviderChat({

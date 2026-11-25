@@ -209,6 +209,13 @@ export function getInitialChatProgress(): LiveChatProgress {
   return { mode: "status", summary: "Preparing your response" };
 }
 
+export function isComparisonWorkspaceStage(progress: LiveChatProgress | null): boolean {
+  if (progress?.mode !== "status") return false;
+  return /^(building comparison workspace|checking comparison format|repairing comparison format)$/i.test(
+    progress.summary
+  );
+}
+
 /**
  * Extracts a user-visible visual repair status from an SSE progress event
  * emitted by backend bounded repair (e.g. "Repairing visual formatting…").

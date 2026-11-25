@@ -1,0 +1,104 @@
+[
+  { "prompt": "macbook air m3 vs thinkpad x1 carbon for cs major", "label": "comparison" },
+  {
+    "prompt": "ipad air or samsung galaxy tab s9 for taking handwritten notes in class??",
+    "label": "comparison"
+  },
+  {
+    "prompt": "Should I take AP Calculus BC or Dual Enrollment Calc 1 next semester?",
+    "label": "comparison"
+  },
+  { "prompt": "compare UC Berkeley vs UCLA for undergrad data science", "label": "comparison" },
+  {
+    "prompt": "biomedical engineering vs computer science which has better job prospects and work life balance",
+    "label": "comparison"
+  },
+  { "prompt": "flashcards vs practice tests for memorizing anatomy terms", "label": "comparison" },
+  { "prompt": "mitosis vs meiosis key differences for bio exam", "label": "comparison" },
+  {
+    "prompt": "TCP vs UDP compare speed reliability and use cases for networking quiz",
+    "label": "comparison"
+  },
+  {
+    "prompt": "which is better for my history paper on the New Deal: Eric Foner's book or Howard Zinn's chapter??",
+    "label": "comparison"
+  },
+  {
+    "prompt": "dell xps 13 vs hp spectre x360 vs lenovo yoga 7i under 1200",
+    "label": "comparison"
+  },
+  {
+    "prompt": "iPad mini vs reMarkable 2 vs Kindle Scribe for reading PDFs and annotating",
+    "label": "comparison"
+  },
+  {
+    "prompt": "Intro to Microeconomics vs Financial Accounting as an elective",
+    "label": "comparison"
+  },
+  {
+    "prompt": "compare state flagship university vs small liberal arts college for premed",
+    "label": "comparison"
+  },
+  { "prompt": "psychology vs sociology vs cognitive science major", "label": "comparison" },
+  {
+    "prompt": "pomodoro technique vs time blocking vs flowtime for studying for finals",
+    "label": "comparison"
+  },
+  {
+    "prompt": "classical conditioning vs operant conditioning side by side",
+    "label": "comparison"
+  },
+  {
+    "prompt": "peer reviewed journal articles vs government census reports vs newspaper archives for my sociology lit review",
+    "label": "comparison"
+  },
+  { "prompt": "compare python vs R vs SQL for a beginner stats class", "label": "comparison" },
+  {
+    "prompt": "cramming with past papers vs spaced repetition over 3 weeks which is better",
+    "label": "comparison"
+  },
+  {
+    "prompt": "mac vs windwos laptop for architecture studio autocad and rhino",
+    "label": "comparison"
+  },
+  { "prompt": "explain the history of TCP vs UDP and why both were created", "label": "near_miss" },
+  { "prompt": "why did people prefer VHS over Betamax in the 1980s", "label": "near_miss" },
+  { "prompt": "summarize chapter 3 of Hamlet and Macbeth's soliloquy", "label": "near_miss" },
+  {
+    "prompt": "how do mitosis and meiosis work together in the human life cycle",
+    "label": "near_miss"
+  },
+  {
+    "prompt": "when was the MacBook Air first released compared to the original iPad",
+    "label": "near_miss"
+  },
+  {
+    "prompt": "tell me a story about two students one using flashcards and one using notes",
+    "label": "near_miss"
+  },
+  {
+    "prompt": "what does peer reviewed mean in academic journals vs magazines",
+    "label": "near_miss"
+  },
+  { "prompt": "can you proofread my essay about UC Berkeley and Stanford", "label": "near_miss" },
+  { "prompt": "why did Python become popular after R was already around", "label": "near_miss" },
+  {
+    "prompt": "convert my notes on classical and operant conditioning into 5 quiz questions",
+    "label": "near_miss"
+  },
+  { "prompt": "make me a 2 week study plan for organic chemistry midterm", "label": "other" },
+  { "prompt": "what is the definition of opportunity cost in economics", "label": "other" },
+  { "prompt": "help me write a thesis statement for my essay on climate policy", "label": "other" },
+  { "prompt": "solve 3x^2 - 12x + 9 = 0 step by step", "label": "other" },
+  { "prompt": "how do i cite a YouTube video in APA 7th edition", "label": "other" },
+  { "prompt": "explain Bayes theorem like im 12", "label": "other" },
+  { "prompt": "check my calculus derivative: d/dx (x^3 * sin(x))", "label": "other" },
+  { "prompt": "im so behind on my readings how do i catch up before friday??", "label": "other" },
+  { "prompt": "give me 10 practice problems on balancing chemical equations", "label": "other" },
+  { "prompt": "outline a 5 paragraph argumentative essay on school uniforms", "label": "other" },
+  { "prompt": "explain whether to use TCP or UDP historically", "label": "near_miss" },
+  { "prompt": "is TCP or UDP used for live video transport? answer factually", "label": "near_miss" },
+  { "prompt": "is it A or B? factual questions only", "label": "near_miss" },
+  { "prompt": "write an essay on X or Y", "label": "near_miss" },
+  { "prompt": "Python or Java for a beginner, which is better?", "label": "comparison" }
+]

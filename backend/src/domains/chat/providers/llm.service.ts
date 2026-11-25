@@ -6,6 +6,7 @@ import {
   PROVIDER_CATALOG,
   MODEL_REGISTRY,
   getModelMeta,
+  resolveLiveModelId,
   type ProviderId,
   type ChatMessage,
 } from "@charan-interiors/contracts";
@@ -23,6 +24,9 @@ export interface LlmGenerateParams {
   injectedApiKey?: string | undefined;
   injectedBaseUrl?: string | undefined;
   customProvider?: ProviderId | undefined;
+  responseFormat?: "json" | undefined;
+  /** Test-only opt-in for a loopback fake Google HTTP server. */
+  allowLocalHttpForTests?: boolean | undefined;
   signal?: AbortSignal | undefined;
 }
 
@@ -411,7 +415,7 @@ export async function generateMultiProviderChatStream(
       ? supportsProviderReasoningEffort(provider, params.modelId)
       : (provider === "openai" && isOpenAiReasoningModel(upstreamModelId));
   const effectiveEffort = supportsNativeEffort ? effort : "medium";
-  const modelMeta = getModelMeta(params.modelId);
+  const modelMeta = getModelMeta(resolveLiveModelId(params.modelId));
   const maxTokens =
     modelMeta.maxOutputTokens ??
     (supportsNativeEffort ? 8192 : maxOutputTokensForEffort("medium"));
@@ -799,17 +803,25 @@ export function isPrivateAddress(address: string): boolean {
   return true;
 }
 
-export async function fetchProvider(url: string, init: RequestInit): Promise<Response> {
+function localHttpTestOptInEnabled(requested: boolean): boolean {
+  return requested && process.env["NODE_ENV"] !== "production";
+}
+
+export async function fetchProvider(
+  url: string,
+  init: RequestInit,
+  allowLocalHttpForTests = false
+): Promise<Response> {
   const canReplayBody = init.body == null || typeof init.body === "string";
   let response: Response;
   try {
-    response = await fetchProviderAttempt(url, init);
+    response = await fetchProviderAttempt(url, init, allowLocalHttpForTests);
   } catch (error) {
     if (!canReplayBody || init.signal?.aborted || !isTransientProviderNetworkError(error)) {
       throw error;
     }
     await waitForProviderRetry(init.signal);
-    return fetchProviderAttempt(url, init);
+    return fetchProviderAttempt(url, init, allowLocalHttpForTests);
   }
 
   if (
@@ -823,7 +835,7 @@ export async function fetchProvider(url: string, init: RequestInit): Promise<Res
   // A transient upstream 5xx outage should not immediately fail an otherwise valid chat turn.
   await response.body?.cancel().catch(() => undefined);
   await waitForProviderRetry(init.signal);
-  return fetchProviderAttempt(url, init);
+  return fetchProviderAttempt(url, init, allowLocalHttpForTests);
 }
 
 function safeProviderReason(value: unknown): string | undefined {
@@ -886,18 +898,39 @@ function isTransientProviderNetworkError(error: unknown): boolean {
   return false;
 }
 
-async function fetchProviderAttempt(url: string, init: RequestInit): Promise<Response> {
+async function fetchProviderAttempt(
+  url: string,
+  init: RequestInit,
+  allowLocalHttpForTests = false
+): Promise<Response> {
   const parsed = new URL(url);
   const hostAddress = parsed.hostname.replace(/^\[|\]$/g, "");
-  if (parsed.protocol !== "https:") throw new Error("Provider URL must use HTTPS.");
+  const allowLoopbackHttp = localHttpTestOptInEnabled(allowLocalHttpForTests);
+  const isLoopback =
+    parsed.hostname === "localhost" || hostAddress === "127.0.0.1" || hostAddress === "::1";
+  if (
+    parsed.protocol !== "https:" &&
+    !(allowLoopbackHttp && parsed.protocol === "http:" && isLoopback)
+  ) {
+    throw new Error("Provider URL must use HTTPS.");
+  }
   if (parsed.username || parsed.password)
     throw new Error("Provider URL must not contain credentials.");
   if (!parsed.hostname || parsed.hostname.trim() === "")
     throw new Error("Provider URL must specify a valid hostname.");
-  const addresses = isIP(hostAddress)
-    ? [{ address: hostAddress, family: isIP(hostAddress) }]
-    : await lookup(parsed.hostname, { all: true, verbatim: true });
-  if (!addresses.length || addresses.some(({ address }) => isPrivateAddress(address))) {
+  const addresses = allowLoopbackHttp && isLoopback
+    ? [{ address: hostAddress === "localhost" ? "127.0.0.1" : hostAddress, family: 4 }]
+    : isIP(hostAddress)
+      ? [{ address: hostAddress, family: isIP(hostAddress) }]
+      : await lookup(parsed.hostname, { all: true, verbatim: true });
+  if (
+    !addresses.length ||
+    addresses.some(({ address }) =>
+      allowLoopbackHttp && isLoopback
+        ? address !== "127.0.0.1" && address !== "::1"
+        : isPrivateAddress(address)
+    )
+  ) {
     throw new Error("Provider URL cannot resolve to a private or local network address.");
   }
   const preferredAddress = addresses.find((a) => a.family === 4) ?? addresses[0]!;
@@ -953,7 +986,11 @@ async function fetchProviderAttempt(url: string, init: RequestInit): Promise<Res
   });
 }
 
-function fetchProviderFromSdk(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+function fetchProviderFromSdk(
+  input: RequestInfo | URL,
+  init?: RequestInit,
+  allowLocalHttpForTests = false
+): Promise<Response> {
   const url = input instanceof Request ? input.url : String(input);
   const requestOptions: RequestInit =
     input instanceof Request
@@ -966,10 +1003,10 @@ function fetchProviderFromSdk(input: RequestInfo | URL, init?: RequestInit): Pro
           ...init,
         }
       : (init ?? {});
-  return fetchProvider(url, requestOptions);
+  return fetchProvider(url, requestOptions, allowLocalHttpForTests);
 }
 
-export function normalizeBaseUrl(rawUrl: string): string {
+export function normalizeBaseUrl(rawUrl: string, allowLocalHttpForTests = false): string {
   const trimmed = (rawUrl || "").trim();
   if (!trimmed) {
     throw new Error("Provider base URL cannot be empty.");
@@ -980,7 +1017,10 @@ export function normalizeBaseUrl(rawUrl: string): string {
   } catch {
     throw new Error("Provider base URL must be a valid URL.");
   }
-  if (parsed.protocol !== "https:") {
+  const hostname = parsed.hostname.replace(/^\[|\]$/g, "");
+  const allowLoopbackHttp = localHttpTestOptInEnabled(allowLocalHttpForTests);
+  const isLoopback = parsed.hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
+  if (parsed.protocol !== "https:" && !(allowLoopbackHttp && parsed.protocol === "http:" && isLoopback)) {
     throw new Error("Provider URL must use HTTPS.");
   }
   if (parsed.username || parsed.password) {
@@ -998,7 +1038,8 @@ export function resolveProviderCredentials(
   injectedApiKey?: string,
   injectedBaseUrl?: string,
   customModel?: string,
-  customProvider?: ProviderId
+  customProvider?: ProviderId,
+  allowLocalHttpForTests = false
 ): {
   provider: ProviderId;
   upstreamModelId: string;
@@ -1018,7 +1059,7 @@ export function resolveProviderCredentials(
   if (modelId === "custom-model" && !customModel?.trim()) {
     throw new Error("MISSING_CUSTOM_MODEL:Enter a model ID for the custom provider.");
   }
-  const modelMeta = getModelMeta(modelId);
+  const modelMeta = getModelMeta(resolveLiveModelId(modelId));
   const resolvedProvider =
     modelId === "custom-model" && customProvider && customProvider in PROVIDER_CATALOG
       ? customProvider
@@ -1037,7 +1078,7 @@ export function resolveProviderCredentials(
   if (isValidApiKey(injectedApiKey)) {
     const rawBase = injectedBaseUrl?.trim();
     const baseUrl = rawBase
-      ? normalizeBaseUrl(rawBase)
+      ? normalizeBaseUrl(rawBase, allowLocalHttpForTests && meta.provider === "google")
       : providerMeta.defaultBaseUrl.replace(/\/+$/, "");
     return {
       provider: meta.provider,
@@ -1079,18 +1120,22 @@ function resolveProviderReasoningEffort(
   modelId: string,
   effort: "low" | "medium" | "high" | "xhigh" | "max"
 ): string | undefined {
+  modelId = resolveLiveModelId(modelId);
   if (provider === "openai" || provider === "anthropic" || provider === "google") return effort;
   if (provider === "xai" && modelId === "grok-4.7") return effort === "max" ? undefined : effort;
   if (provider === "kimi" && modelId === "kimi-k3.1-pro") {
     return effort === "low" || effort === "max" ? effort : "high";
   }
-  if (provider === "qwen" && modelId === "qwen3.8-max") {
+  if (provider === "qwen" && ["qwen3.8-max", "qwen4-max"].includes(modelId)) {
     return effort === "low" || effort === "medium" ? effort : "xhigh";
   }
   if (provider === "deepseek" && ["deepseek-v4.1-flash", "deepseek-v4-pro"].includes(modelId)) {
     return effort === "low" || effort === "max" ? effort : "high";
   }
-  if (provider === "custom" && modelId === "openrouter-nemotron-3-ultra-free") {
+  if (
+    provider === "custom" &&
+    ["openrouter-nemotron-3-ultra-free", "openrouter-nemotron-3.5-super-vl-free"].includes(modelId)
+  ) {
     return effort === "medium" || effort === "high" ? effort : undefined;
   }
   return undefined;
@@ -1101,6 +1146,7 @@ function isOpenAiReasoningModel(modelId: string): boolean {
 }
 
 function supportsProviderReasoningEffort(provider: ProviderId, modelId: string): boolean {
+  modelId = resolveLiveModelId(modelId);
   if (provider === "google") return getModelMeta(modelId).supportsReasoning === true;
   return (
     resolveProviderReasoningEffort(provider, modelId, "medium") !== undefined ||
@@ -1170,7 +1216,7 @@ function assertTextRequestFitsContextWindow(
   hasImages: boolean
 ): void {
   if (hasImages) return;
-  const contextWindowTokens = getModelMeta(params.modelId).contextWindowTokens;
+  const contextWindowTokens = getModelMeta(resolveLiveModelId(params.modelId)).contextWindowTokens;
   if (!contextWindowTokens) return;
 
   const estimatedInputTokens =
@@ -1203,6 +1249,7 @@ async function callAnthropic(params: {
   maxTokens: number;
   images?: PreparedImage[];
   signal?: AbortSignal | undefined;
+  responseFormat?: "json" | undefined;
 }): Promise<{ text: string; usage?: LlmGenerateResult["usage"]; finishReason?: string }> {
   const images = params.images || [];
   const cleanApiKey = params.apiKey.replace(/[^\x21-\x7E]/g, "");
@@ -1219,6 +1266,16 @@ async function callAnthropic(params: {
       model: params.model,
       max_tokens: params.maxTokens,
       ...(params.supportsNativeEffort ? { output_config: { effort: params.effort } } : {}),
+      ...(params.responseFormat === "json"
+        ? {
+            tools: [{
+              name: "return_json",
+              description: "Return the requested structured JSON object.",
+              input_schema: { type: "object", additionalProperties: true },
+            }],
+            tool_choice: { type: "tool", name: "return_json" },
+          }
+        : {}),
       system: params.systemInstruction,
       messages: buildAnthropicMessages(params.messages, images),
     }),
@@ -1231,11 +1288,14 @@ async function callAnthropic(params: {
   }
 
   const data = (await response.json()) as {
-    content?: Array<{ type: string; text?: string }>;
+    content?: Array<{ type: string; text?: string; input?: unknown }>;
     stop_reason?: unknown;
     usage?: { input_tokens?: number; output_tokens?: number };
   };
-  const text = data.content
+  const toolInput = data.content?.find((block) => block.type === "tool_use")?.input;
+  const text = toolInput !== undefined
+    ? JSON.stringify(toolInput)
+    : data.content
     ?.filter((c) => c.type === "text" && typeof c.text === "string")
     .map((c) => c.text)
     .join("\n");
@@ -1264,6 +1324,7 @@ async function callOpenAICompatible(params: {
   supportsNativeEffort: boolean;
   images?: PreparedImage[];
   signal?: AbortSignal | undefined;
+  responseFormat?: "json" | undefined;
 }): Promise<{ text: string; usage?: LlmGenerateResult["usage"]; finishReason?: string }> {
   const images = params.images || [];
   const cleanApiKey = params.apiKey.replace(/[^\x21-\x7E]/g, "");
@@ -1277,6 +1338,7 @@ async function callOpenAICompatible(params: {
     },
     body: JSON.stringify({
       model: params.model,
+      ...(params.responseFormat === "json" ? { response_format: { type: "json_object" } } : {}),
       ...openAiCompatibleEffortPayload(
         params.provider,
         params.modelId,
@@ -1340,6 +1402,8 @@ async function callGoogleGemini(params: {
   maxTokens: number;
   images?: PreparedImage[];
   signal?: AbortSignal | undefined;
+  responseFormat?: "json" | undefined;
+  allowLocalHttpForTests?: boolean | undefined;
 }): Promise<{ text: string; modelUsed: string; usage?: LlmGenerateResult["usage"]; finishReason?: string }> {
   const images = params.images || [];
   const contents = buildGeminiContents(params.messages, images);
@@ -1350,7 +1414,8 @@ async function callGoogleGemini(params: {
     httpOptions: {
       baseUrl: params.baseUrl,
       apiVersion: "",
-      fetch: fetchProviderFromSdk,
+      fetch: (input, init) =>
+        fetchProviderFromSdk(input, init, params.allowLocalHttpForTests),
     },
   });
   const response = await ai.models.generateContent({
@@ -1360,6 +1425,7 @@ async function callGoogleGemini(params: {
       ...(params.signal ? { abortSignal: params.signal } : {}),
       systemInstruction: params.systemInstruction,
       maxOutputTokens: params.maxTokens,
+      ...(params.responseFormat === "json" ? { responseMimeType: "application/json" } : {}),
       ...(params.supportsNativeEffort
         ? { thinkingConfig: { thinkingLevel: resolveGeminiThinkingLevel(params.effort) } }
         : {}),
@@ -1406,7 +1472,8 @@ export async function generateMultiProviderChat(
     params.injectedApiKey,
     params.injectedBaseUrl,
     params.customModel,
-    params.customProvider
+    params.customProvider,
+    params.allowLocalHttpForTests
   );
 
   const effort = resolveEffort(params.effort);
@@ -1415,7 +1482,7 @@ export async function generateMultiProviderChat(
       ? supportsProviderReasoningEffort(provider, params.modelId)
       : (provider === "openai" && isOpenAiReasoningModel(upstreamModelId));
   const effectiveEffort = supportsNativeEffort ? effort : "medium";
-  const modelMeta = getModelMeta(params.modelId);
+  const modelMeta = getModelMeta(resolveLiveModelId(params.modelId));
   const maxTokens =
     modelMeta.maxOutputTokens ??
     (supportsNativeEffort ? 8192 : maxOutputTokensForEffort("medium"));
@@ -1436,6 +1503,7 @@ export async function generateMultiProviderChat(
       maxTokens,
       images: allImages,
       signal: params.signal,
+      responseFormat: params.responseFormat,
     });
     return {
       ...generated,
@@ -1456,6 +1524,8 @@ export async function generateMultiProviderChat(
       maxTokens,
       images: allImages,
       signal: params.signal,
+      responseFormat: params.responseFormat,
+      allowLocalHttpForTests: params.allowLocalHttpForTests,
     });
     return { ...generated, providerUsed: provider };
   }
@@ -1474,6 +1544,7 @@ export async function generateMultiProviderChat(
     supportsNativeEffort,
     images: allImages,
     signal: params.signal,
+    responseFormat: params.responseFormat,
   });
 
   return {

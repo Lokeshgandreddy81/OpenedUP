@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
 import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
   normalizeVisualFences,
   sanitizeHtmlForPreview,
@@ -75,6 +78,27 @@ test("rejects composite presentation diagram when an edge references an undeclar
 
   const resolution = resolveIntelligentUi(payload, "sara-ui:composite");
   assert.equal(resolution.status, "invalid");
+});
+
+test("invalid visual shows an error while AssistantResponse preserves surrounding text", async () => {
+  registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith("katex/dist/katex.min.css")) {
+        return { format: "module", source: "export default {};", shortCircuit: true };
+      }
+      return nextLoad(url, context);
+    },
+  });
+  const { AssistantResponse } = await import("./components/AssistantResponse.js");
+  const markup = renderToStaticMarkup(
+    createElement(AssistantResponse, {
+      isStreaming: false,
+      content: "This explanation stays visible.\n\n```sara-ui:table\n{}\n```\n\nAnd this closing note stays too.",
+    })
+  );
+  assert.match(markup, /Visualization error/);
+  assert.match(markup, /This explanation stays visible\./);
+  assert.match(markup, /And this closing note stays too\./);
 });
 
 test("artifact format helpers recognize mermaid, svg, html, and sara-ui visual artifacts", () => {

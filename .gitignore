@@ -95,3 +95,6 @@ marketing/
 .corpus/
 CHAPTER_CORPUS_DIR
 
+
+# Local provider evaluation credentials
+backend/.eval.providers.local.json

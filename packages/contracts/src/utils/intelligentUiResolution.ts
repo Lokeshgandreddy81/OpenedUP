@@ -536,6 +536,11 @@ function normalizeTable(raw: RecordValue): unknown {
     columns,
     rows,
     takeaway: optionalText(first(raw.takeaway, raw.summary)),
+    // Preserve the optional decision-workspace contract through normalization.
+    criteria: raw.criteria,
+    cells: raw.cells,
+    evidence: raw.evidence,
+    recommendation: raw.recommendation,
   };
 }
 
