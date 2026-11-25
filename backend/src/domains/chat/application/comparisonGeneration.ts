@@ -9,6 +9,35 @@ import type { LlmGenerateParams, LlmGenerateResult } from "../providers/llm.serv
 import { redactSecretsString } from "../../../platform/observability/logger.js";
 
 export const MAX_COMPARISON_REPAIR_ATTEMPTS = 2;
+export const DEFAULT_COMPARISON_GENERATION_TIMEOUT_MS = 15_000;
+
+function comparisonTimeoutMs(): number {
+  const configured = Number(process.env.INTELLIGENT_UI_V1_TIMEOUT_MS);
+  return Number.isFinite(configured) && configured > 0
+    ? configured
+    : DEFAULT_COMPARISON_GENERATION_TIMEOUT_MS;
+}
+
+function generateWithTimeout(
+  generate: (params: LlmGenerateParams) => Promise<LlmGenerateResult>,
+  params: LlmGenerateParams,
+  timeoutMs: number
+): Promise<LlmGenerateResult> {
+  let timer: ReturnType<typeof setTimeout>;
+  const timeoutController = new AbortController();
+  const signal = params.signal
+    ? AbortSignal.any([params.signal, timeoutController.signal])
+    : timeoutController.signal;
+  return Promise.race([
+    generate({ ...params, signal }),
+    new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        timeoutController.abort();
+        reject(new Error(`Comparison generation timed out after ${timeoutMs}ms`));
+      }, timeoutMs);
+    }),
+  ]).finally(() => clearTimeout(timer!));
+}
 
 export function isComparisonIntent(request: string): boolean {
   const text = request.trim().toLowerCase();
@@ -140,6 +169,7 @@ export async function generateComparisonWorkspace(params: {
   search?: (query: string) => Promise<ComparisonWorkspaceEvidence[]>;
   suppliedSources?: string[];
   onProgress?: (event: ChatProgressEvent) => void;
+  timeoutMs?: number;
 }): Promise<ComparisonGenerationResult | null> {
   const request = lastUserRequest(params.messages);
   if (!params.enabled || !isComparisonIntent(request)) return null;
@@ -154,6 +184,7 @@ export async function generateComparisonWorkspace(params: {
   let diagnostics: string[] = [];
   let lastModel: LlmGenerateResult | undefined;
   let attemptedRepairs = 0;
+  const timeoutMs = params.timeoutMs ?? comparisonTimeoutMs();
 
   for (let attempt = 0; attempt <= MAX_COMPARISON_REPAIR_ATTEMPTS; attempt += 1) {
     attemptedRepairs = attempt;
@@ -177,7 +208,7 @@ export async function generateComparisonWorkspace(params: {
           : "Repair structured comparison output. Return valid JSON only.",
     };
     try {
-      lastModel = await params.generate(generationParams);
+      lastModel = await generateWithTimeout(params.generate, generationParams, timeoutMs);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       if (
@@ -191,7 +222,7 @@ export async function generateComparisonWorkspace(params: {
       }
       const { responseFormat: _responseFormat, ...promptOnlyParams } = generationParams;
       try {
-        lastModel = await params.generate(promptOnlyParams);
+        lastModel = await generateWithTimeout(params.generate, promptOnlyParams, timeoutMs);
       } catch (promptError) {
         if (params.requestParams.signal?.aborted) throw promptError;
         const promptMessage =
@@ -230,11 +261,27 @@ export async function generateComparisonWorkspace(params: {
   }
 
   reportStage("Switching to a text comparison");
-  const fallback = await params.generate({
-    ...params.requestParams,
-    messages: params.messages,
-    systemInstruction: `${params.systemInstruction}\n\nThe structured comparison format did not validate. Answer the learner normally, using a plain text or Markdown comparison table when useful. Do not invent source URLs.`,
-  });
+  let fallback: LlmGenerateResult;
+  try {
+    fallback = await generateWithTimeout(
+      params.generate,
+      {
+        ...params.requestParams,
+        messages: params.messages,
+        systemInstruction: `${params.systemInstruction}\n\nThe structured comparison format did not validate. Answer the learner normally, using a plain text or Markdown comparison table when useful. Do not invent source URLs.`,
+      },
+      timeoutMs
+    );
+  } catch (error) {
+    if (params.requestParams.signal?.aborted) throw error;
+    const message = error instanceof Error ? error.message : String(error);
+    diagnostics = [...diagnostics, `fallback: ${redactSecretsString(message).slice(0, 500)}`];
+    fallback = {
+      text: "| Option | Comparison |\n|---|---|\n| Option A | Details unavailable right now |\n| Option B | Please try again shortly |",
+      modelUsed: lastModel?.modelUsed ?? params.requestParams.modelId,
+      providerUsed: lastModel?.providerUsed ?? "custom",
+    };
+  }
   return {
     content: fallback.text,
     valid: false,

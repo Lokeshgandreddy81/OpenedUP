@@ -10,6 +10,7 @@ const base = {
   flag: "true",
   userIds: "account-a",
   providers: "google",
+  models: "google:gemini-3.8-flash",
   userId: "account-a",
   modelId: "gemini-3.8-flash",
   request: "Compare option A and option B",
@@ -20,6 +21,11 @@ test("comparison workspace is off unless flag, user, and provider are all allowl
   assert.equal(isIntelligentUiV1EnabledForRequest({ ...base, userIds: undefined }), false);
   assert.equal(isIntelligentUiV1EnabledForRequest({ ...base, userIds: "Account-A" }), false);
   assert.equal(isIntelligentUiV1EnabledForRequest({ ...base, providers: undefined }), false);
+  assert.equal(isIntelligentUiV1EnabledForRequest({ ...base, models: undefined }), false);
+  assert.equal(
+    isIntelligentUiV1EnabledForRequest({ ...base, models: "google:gemini-3.7-flash" }),
+    false
+  );
   assert.equal(isIntelligentUiV1EnabledForRequest({ ...base, userId: "another-account" }), false);
   assert.equal(isIntelligentUiV1EnabledForRequest({ ...base, providers: "openai" }), false);
   assert.equal(
@@ -36,6 +42,48 @@ test("verified user and provider enable the workspace path", () => {
       modelId: "custom-model",
       customProvider: "openai",
       providers: "openai",
+      models: "openai:custom-model",
+    }),
+    true
+  );
+});
+
+test("custom and free models stay off unless their exact provider:model is allowlisted", () => {
+  assert.equal(
+    isIntelligentUiV1EnabledForRequest({
+      ...base,
+      modelId: "openrouter-nemotron-3.5-lightning-free",
+      providers: "custom",
+      customProvider: "custom",
+    }),
+    false
+  );
+  assert.equal(
+    isIntelligentUiV1EnabledForRequest({
+      ...base,
+      modelId: "openrouter-nemotron-3.5-lightning-free",
+      providers: "custom",
+      customProvider: "custom",
+      models: "custom:openrouter-nemotron-3.5-lightning-free",
+    }),
+    true
+  );
+  assert.equal(
+    isIntelligentUiV1EnabledForRequest({
+      ...base,
+      modelId: "custom-model",
+      customProvider: "openai",
+      providers: "openai",
+    }),
+    false
+  );
+  assert.equal(
+    isIntelligentUiV1EnabledForRequest({
+      ...base,
+      modelId: "custom-model",
+      customProvider: "openai",
+      providers: "openai",
+      models: "google:gemini-3.8-flash, openai:custom-model",
     }),
     true
   );

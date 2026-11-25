@@ -318,6 +318,27 @@ test("a failed structured generation recovers with a plain text comparison", asy
   assert.ok(stages.includes("Switching to a text comparison"));
 });
 
+test("a slow provider times out and returns a plain comparison without waiting for the provider", async () => {
+  let calls = 0;
+  const started = Date.now();
+  const result = await generateComparisonWorkspace({
+    messages,
+    systemInstruction: "Base instructions",
+    requestParams,
+    timeoutMs: 10,
+    enabled: true,
+    generate: async () => {
+      calls += 1;
+      if (calls === 1) return await new Promise(() => {});
+      return model("Plain comparison after timeout.");
+    },
+  });
+  assert.equal(result?.valid, false);
+  assert.equal(result?.content, "Plain comparison after timeout.");
+  assert.match(result?.failureReasons?.[0] ?? "", /timed out/);
+  assert.ok(Date.now() - started < 500);
+});
+
 test("an explicitly aborted comparison does not continue generating fallback text", async () => {
   const controller = new AbortController();
   let calls = 0;

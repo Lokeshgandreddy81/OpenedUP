@@ -29,6 +29,7 @@ export function isIntelligentUiV1EnabledForRequest(input: {
   flag: string | undefined;
   userIds: string | undefined;
   providers: string | undefined;
+  models?: string | undefined;
   userId: string | null | undefined;
   modelId: string;
   customProvider?: string | undefined;
@@ -46,6 +47,8 @@ export function isIntelligentUiV1EnabledForRequest(input: {
   if (!Object.prototype.hasOwnProperty.call(COMPARISON_PROVIDER_OUTPUT_MODE, provider))
     return false;
   if (!parseAllowlist(input.providers).has(provider.toLowerCase())) return false;
+  const modelAllowlist = parseAllowlist(input.models ?? process.env.INTELLIGENT_UI_V1_MODELS);
+  if (!modelAllowlist.has(`${provider}:${input.modelId}`.toLowerCase())) return false;
 
   return isComparisonIntent(input.request);
 }
