@@ -39,21 +39,119 @@ function generateWithTimeout(
   ]).finally(() => clearTimeout(timer!));
 }
 
+const NON_COMPARISON_INTENT_PATTERNS: RegExp[] = [
+  /\b(?:historical|history of|why did|how did .* develop)\b/,
+  /\bwhat does .{0,100}\bmean\b/,
+  /\b(?:what is the definition of|define|what year|when was|when were|who invented|who discovered|who wrote)\b/,
+  /\b(?:answer factually|factual(?:ly)?|factual questions? only)\b/,
+  /(?:^|[:,;?!]\s*|\bfor\b[^,.;?!]{0,40},\s*)(?:is|are|does|did|was|were|can|could)\b.{0,100}\bor\b/,
+  /\b(?:write|draft|outline|proofread|edit|rewrite)\b.{0,50}\b(?:an?\s+)?(?:essay|paragraph|paper|report|story|poem|thesis|argument)\b/,
+  /\b(?:summarize|summarise|proofread|translate|convert|tell me a story)\b/,
+  /\bexplain (?:how|why|what)\b/,
+  /\bhow (?:do|does) .{0,80}\bwork\b/,
+  /\b(?:study plan|lesson plan|action plan|workout plan|meal plan|travel plan|project plan|roadmap|itinerary|checklist|to-?do list|step-by-step plan)\b/,
+  /\b(?:make|create|build|design|write|give)\b.{0,30}\b(?:plan|schedule|roadmap|checklist)\b/,
+  /\b(?:ask me|questionnaire|clarifying questions?|quiz me|interview me)\b/,
+  // Spanish & French non-comparison near-misses (history, summaries, explanations, definitions, factual, essays)
+  /\b(?:historia d[eu]|l'histoire d(?:e|u|')|histoire d(?:e|u|'))\b/u,
+  /\b(?:r[eé]sumer|résume|resuma)\b/u,
+  /^(?:resume)\s+(?:la|el|las|los|lo)\b/u,
+  /\b(?:explica|expliquez?)\s+(?:c[oó]mo|por qu[eé]|qu[eé]|comment|pourquoi|ce que)\b/u,
+  /\b(?:definici[oó]n d(?:e|el)|d[eé]finition d(?:'|e|u))\b/u,
+  /\b(?:responde (?:de forma )?factual(?:mente)?|r[eé]ponds? factuellement)\b/u,
+  /\b(?:escribe|redacta|[eé]cris|r[eé]dige)\b.{0,40}\b(?:un\s+|une?\s+)?(?:ensayo|informe|dissertation|essai|rapport)\b/u,
+  // Hindi & Telugu near-misses (history, definitions, explanations)
+  /(?:इतिहास|परिभाषा|समझाएं|विवरण दें)/u,
+  /(?:చరిత్ర|నిర్వచనం|వివరించండి)/u,
+  // German & Portuguese near-misses (history, definitions, explanations, summaries)
+  /\b(?:erkl[äa]re\s+(?:wie|warum|was)|definition von|geschichte von|fasse\b.{0,40}\bzusammen)\b/u,
+  /\b(?:explique\s+(?:como|por que|o que)|defini[çc][ãa]o de|hist[óo]ria d[eo])\b/u,
+];
+
 export function isComparisonIntent(request: string): boolean {
+  const text = request.trim().toLowerCase();
+  if (!text || NON_COMPARISON_INTENT_PATTERNS.some((pattern) => pattern.test(text))) {
+    return false;
+  }
+  return (
+    /(?:तुलना करें|तुलना कीजिए|के बीच तुलना)/u.test(text) ||
+    /పోల్చండి/u.test(text) ||
+    /\b(?:compare|comparison|versus|vs\.?|differences? between|trade-?offs? (?:of|between)|pros and cons (?:of|between))\b/.test(
+      text
+    ) ||
+    /\b(?:decide|choose|choosing|pick|picking)\s+between\b/.test(text) ||
+    /\bwhich .{0,60}\b(?:better|best|should i (?:choose|take|pick|buy|get|use|learn))\b/.test(
+      text
+    ) ||
+    /\bshould i (?:take|choose|pick|buy|get|use|learn|study|keep|go with|switch to)\b/.test(
+      text
+    ) ||
+    (/\bor\b/.test(text) && /\b(?:for|as|next|between|based on)\b/.test(text)) ||
+    // Spanish comparison cues
+    /\b(?:compara|comparar|comparaci[oó]n|ventajas y desventajas|diferencias entre)\b/u.test(
+      text
+    ) ||
+    /\b(?:elegir|decidir|escoger)\s+entre\b/u.test(text) ||
+    /(?:es mejor|conviene m[aá]s|deber[ií]a (?:elegir|tomar|comprar|escoger|usar))/u.test(
+      text
+    ) ||
+    /\bfrente a\b/u.test(text) ||
+    // French comparison cues
+    /\b(?:compare|comparer|comparaison|avantages et inconv[eé]nients|diff[eé]rences entre)\b/u.test(
+      text
+    ) ||
+    /\b(?:choisir|d[eé]cider)\s+entre\b/u.test(text) ||
+    /(?:est meilleur|vaut mieux|(?:quel|quelle|lequel|laquelle)\b.{0,60}\bchoisir)/u.test(
+      text
+    ) ||
+    /\bpar rapport [àa](?=$|[^\p{L}\p{N}_])/u.test(text) ||
+    // German comparison cues
+    /\b(?:vergleiche|vergleich|vor- und nachteile|unterschiede zwischen)\b/u.test(text) ||
+    /\b(?:entscheiden|w[äa]hlen)\s+zwischen\b/u.test(text) ||
+    /\bwelch(?:e|es|er)\b.{0,60}\b(?:ist besser|soll ich (?:w[äa]hlen|nehmen))\b/u.test(text) ||
+    // Portuguese comparison cues
+    /\b(?:compara[çc][ãa]o|vantagens e desvantagens|diferen[çc]as entre)\b/u.test(text) ||
+    /\b(?:escolher|decidir)\s+entre\b/u.test(text) ||
+    /\bqual\b.{0,60}(?:(?:^|[^\p{L}\p{N}_])[ée] melhor|devo escolher)\b/u.test(text)
+  );
+}
+
+const COMPARISON_FOLLOWUP_PATTERNS: RegExp[] = [
+  /\b(?:add|include|also include|remove|drop|exclude|keep only|narrow (?:it )?down to)\b/i,
+  /\b(?:what about|how about)\b/i,
+  /\b(?:weight|prioritize|prioritise|focus on|rank by|sort by|re-?rank|re-?score)\b/i,
+  /\b(?:matters? most|more important|less important|higher weight|lower weight)\b/i,
+  /\b(?:update|refresh|redo|revise)\s+(?:the\s+|that\s+)?(?:table|comparison|workspace|matrix)\b/i,
+  /\b(?:add|include|remove)\s+(?:a\s+)?(?:row|column|option|criterion|criteria)\b/i,
+  // Spanish & French follow-up refinements
+  /\b(?:agrega|a[ñn]ade|incluye|quita|elimina|prioriza|actualiza la tabla)\b/iu,
+  /\b(?:ajoute|inclus|retire|enl[èe]ve|priorise|mets [àa] jour le tableau)\b/iu,
+];
+
+const NON_COMPARISON_FOLLOWUP_PATTERNS: RegExp[] = [
+  /^(?:thanks|thank you|got it|sounds good|okay|ok)\b/i,
+  /\btell me more about\b/i,
+];
+
+export function hasPriorComparisonWorkspace(messages: ChatMessage[]): boolean {
+  return messages.some(
+    (message) => message.role === "assistant" && /`{3,}sara-ui:table\b/i.test(message.content)
+  );
+}
+
+export function isComparisonFollowUpIntent(request: string, messages: ChatMessage[]): boolean {
+  if (!hasPriorComparisonWorkspace(messages)) return false;
   const text = request.trim().toLowerCase();
   if (
     !text ||
-    /\b(?:historical|history of|why did|how did .* develop)\b/.test(text) ||
-    /\bwhat does .{0,100}\bmean\b/.test(text) ||
-    /^(?:is|are|does|did|can|could)\b.{0,100}\bor\b/.test(text)
+    NON_COMPARISON_INTENT_PATTERNS.some((pattern) => pattern.test(text)) ||
+    NON_COMPARISON_FOLLOWUP_PATTERNS.some((pattern) => pattern.test(text))
   ) {
     return false;
   }
   return (
-    /\b(?:compare|comparison|versus|vs\.?|differences? between)\b/.test(text) ||
-    /\bwhich .{0,60}\b(?:better|best|should i choose|should i take)\b/.test(text) ||
-    /\bshould i (?:take|choose)\b/.test(text) ||
-    (/\bor\b/.test(text) && /\b(?:for|as|next|between|based on)\b/.test(text))
+    isComparisonIntent(request) ||
+    COMPARISON_FOLLOWUP_PATTERNS.some((pattern) => pattern.test(text))
   );
 }
 
@@ -227,7 +325,12 @@ export async function generateComparisonWorkspace(params: {
   timeoutMs?: number;
 }): Promise<ComparisonGenerationResult | null> {
   const request = lastUserRequest(params.messages);
-  if (!params.enabled || !isComparisonIntent(request)) return null;
+  if (
+    !params.enabled ||
+    (!isComparisonIntent(request) && !isComparisonFollowUpIntent(request, params.messages))
+  ) {
+    return null;
+  }
   const reportStage = (summary: string) => {
     try {
       params.onProgress?.({ type: "status", summary, kind: "step" });

@@ -5,8 +5,11 @@ import {
   resolveIntelligentUi,
   validateMermaidSource,
   validateVisualResponse,
+  type ChatMessage,
+  type ComparisonTablePayload,
   type VisualIntentKind,
 } from "@charan-interiors/contracts";
+import { sanitizeComparisonEvidence } from "./comparisonGeneration.js";
 
 export const MAX_VISUAL_REPAIR_ATTEMPTS = 2;
 export const VISUAL_REPAIR_TIMEOUT_MS = 20_000;
@@ -18,7 +21,7 @@ Choose the supported visual format that matches the request:
 - For diagrams (flowcharts, sequences, states, classes, ER, architecture): return a valid \`\`\`mermaid block with a supported header (e.g. flowchart LR, sequenceDiagram, stateDiagram-v2, classDiagram) and closed fence, OR a \`\`\`sara-ui:composite block containing a "diagram" block with valid nodes and edges. Never return a text-only Presentation card for a diagram request.
 - For quantitative charts (only when real or transparently calculable data exists): return a valid \`\`\`sara-ui:chart JSON block with aligned xAxisLabels and numeric series values. If no real data exists, explain what data is missing in concise prose instead of inventing values.
 - For multi-block presentations: return one valid \`\`\`sara-ui:composite JSON block with type "composite", a non-empty title, optional subtitle, and 1–12 blocks using only: text, callout (insight|example|caution), explanatory steps (2–8), task plan (1–8), comparison (2–4), diagram (LR|TB, unique nodes, edges referencing declared nodes), or chart. A plan has only a title and step title/body data; the app provides the completion checkboxes. Never emit actions, callbacks, or commands.
-- For specialized structured visuals: \`\`\`sara-ui:gantt, \`\`\`sara-ui:array, \`\`\`sara-ui:lifecycle, \`\`\`sara-ui:pipeline, or \`\`\`sara-ui:table.
+- For specialized structured visuals: \`\`\`sara-ui:gantt, \`\`\`sara-ui:array, \`\`\`sara-ui:lifecycle, \`\`\`sara-ui:pipeline, \`\`\`sara-ui:table (type "comparison_table", title, criteria, rows, cells, recommendation), or \`\`\`sara-ui:ripple (type "ripple_calculator", title, expression, resultLabel, inputs). For \`\`\`a2ui or \`\`\`openui blocks, either fix their strict subset syntax or convert to one valid \`\`\`sara-ui:composite block.
 Fix every listed validation issue and close all code fences cleanly.`;
 
 export interface FinalizeVisualOptions {
@@ -26,6 +29,23 @@ export interface FinalizeVisualOptions {
   maxRepairAttempts?: number;
   repairTimeoutMs?: number;
   onStatus?: (status: string) => void;
+  messages?: ChatMessage[];
+}
+
+function sanitizeTableEvidenceInContent(content: string, messages?: ChatMessage[]): string {
+  if (!/sara-ui:(?:table|comparison_table)/i.test(content)) return content;
+  return content.replace(
+    /```(sara-ui:(?:table|comparison_table))\s*\n([\s\S]*?)\n```/gi,
+    (fullMatch, tag: string, rawJson: string) => {
+      try {
+        const parsed = JSON.parse(rawJson.trim()) as ComparisonTablePayload;
+        const sanitized = sanitizeComparisonEvidence(parsed, messages ?? []);
+        return `\`\`\`${tag}\n${JSON.stringify(sanitized)}\n\`\`\``;
+      } catch {
+        return fullMatch;
+      }
+    }
+  );
 }
 
 export interface VisualRepairContext {
@@ -37,12 +57,16 @@ export interface VisualRepairContext {
 }
 
 const VISUAL_FENCE_LANG_RE =
-  /^(?:mermaid(?::[\w-]+)?|mmd|sara-ui(?::[\w-]+)?|json:[\w-]+|presentation|slides?|infographic|gantt|chart|pie|doughnut|donut|barchart|linechart|areachart)$/i;
+  /^(?:mermaid(?::[\w-]+)?|mmd|sara-ui(?::[\w-]+)?|json:[\w-]+|presentation|slides?|infographic|gantt|chart|pie|doughnut|donut|barchart|linechart|areachart|ripple|a2ui|openui)$/i;
 
 function isFenceValidVisual(language: string, body: string): boolean {
   const lang = language.trim().toLowerCase();
   if (lang === "mermaid" || lang === "mmd" || lang.startsWith("mermaid:") || (lang === "gantt" && /^\s*gantt\b/i.test(body))) {
     return validateMermaidSource(body).valid;
+  }
+  if (lang === "a2ui" || lang === "sara-ui:a2ui" || lang === "openui") {
+    const resolution = resolveIntelligentUi(body, language);
+    return resolution.status === "ready";
   }
   try {
     const parsed = JSON.parse(body.replace(/,\s*([\]}])/g, "$1").trim());
@@ -89,7 +113,9 @@ function stripBrokenVisualFences(draft: string): string {
     const isVisualFence =
       VISUAL_FENCE_LANG_RE.test(lang) ||
       (lang === "json" &&
-        /"(?:type|chartType|series|blocks|processes|states|stages|nodes)"\s*:/.test(fence.body));
+        /"(?:type|chartType|series|blocks|processes|states|stages|nodes|expression|resultLabel|inputs|criteria|cells)"\s*:/.test(
+          fence.body
+        ));
 
     if (!isVisualFence) continue;
     if (fence.isClosed && isFenceValidVisual(fence.language, fence.body)) {
@@ -164,7 +190,7 @@ export async function finalizePresentationResponse(
   }
 
   if (initialCheck.status === "valid") {
-    return initialCheck.normalizedContent;
+    return sanitizeTableEvidenceInContent(initialCheck.normalizedContent, options?.messages);
   }
 
   // If the user requested a chart and the model honestly explained that no data is available
@@ -215,7 +241,7 @@ export async function finalizePresentationResponse(
       const repairedNormalized = canonicalizeAll(repairedRaw);
       const repairedCheck = validateVisualResponse(request, repairedNormalized);
       if (repairedCheck.status === "valid") {
-        return repairedCheck.normalizedContent;
+        return sanitizeTableEvidenceInContent(repairedCheck.normalizedContent, options?.messages);
       }
       lastCheck = repairedCheck;
     } catch {

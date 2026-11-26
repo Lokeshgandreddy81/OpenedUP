@@ -1,5 +1,17 @@
 @import "tailwindcss";
 
+.sara-presentation-diagram .react-flow__attribution {
+  right: 8px;
+  bottom: 8px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 88%);
+  padding: 3px 6px;
+}
+
+.sara-presentation-diagram .react-flow__attribution a {
+  color: #596273;
+}
+
 [data-roadmap-detail-open="true"] button[aria-label^="Back"] {
   position: relative;
   left: 4.5rem;

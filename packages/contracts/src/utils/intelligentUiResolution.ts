@@ -7,6 +7,7 @@ import {
   GanttChartPayloadSchema,
   MermaidPayloadSchema,
   ProcessLifecyclePayloadSchema,
+  RippleCalculatorPayloadSchema,
 } from "../schemas/intelligentUi.js";
 import type {
   ChartVisualPayload,
@@ -14,9 +15,13 @@ import type {
   GanttChartPayload,
   IntelligentUiPayload,
   ProcessLifecyclePayload,
+  RippleCalculatorPayload,
 } from "../types/intelligentUi.js";
 import { normalizeCompositePresentationInput } from "./compositePresentation.js";
 import { deriveGanttSchedule, type GanttSchedule } from "./ganttSchedule.js";
+import { adaptA2uiSaraSurface } from "./a2uiSaraSurface.js";
+import { adaptOpenUiSaraSurface } from "./openUiSaraSurface.js";
+import { adaptRippleSaraCalculator } from "./rippleSaraCalculator.js";
 
 export type ResolvedVisualType =
   | "composite"
@@ -26,7 +31,8 @@ export type ResolvedVisualType =
   | "process_lifecycle"
   | "execution_pipeline"
   | "comparison_table"
-  | "chart";
+  | "chart"
+  | "ripple_calculator";
 
 export interface VisualIssue {
   path: string;
@@ -35,17 +41,17 @@ export interface VisualIssue {
 
 export type IntelligentUiResolution =
   | {
-      status: "ready";
-      type: ResolvedVisualType;
-      payload: IntelligentUiPayload;
-      warnings: VisualIssue[];
-      schedule?: GanttSchedule;
-    }
+    status: "ready";
+    type: ResolvedVisualType;
+    payload: IntelligentUiPayload;
+    warnings: VisualIssue[];
+    schedule?: GanttSchedule;
+  }
   | {
-      status: "invalid";
-      type?: ResolvedVisualType;
-      issues: VisualIssue[];
-    }
+    status: "invalid";
+    type?: ResolvedVisualType;
+    issues: VisualIssue[];
+  }
   | { status: "not-visual" };
 
 type RecordValue = Record<string, unknown>;
@@ -90,6 +96,7 @@ function first(...values: unknown[]): unknown {
 
 function normalizeTypeName(name: string): ResolvedVisualType | undefined {
   const normalized = name.toLowerCase().replace(/[-_ ]/g, "").trim();
+  if (normalized === "ripple" || normalized === "ripplecalculator") return "ripple_calculator";
   if (normalizeCompositePresentationInput({ type: normalized })) return "composite";
   if (
     [
@@ -170,6 +177,9 @@ function inferType(
   raw: RecordValue | undefined,
   hint?: string
 ): ResolvedVisualType | undefined {
+  if (/^(?:sara-ui:)?a2ui$/i.test(hint?.trim() ?? "")) return "composite";
+  if (/^openui$/i.test(hint?.trim() ?? "")) return "composite";
+  if (/^ripple$/i.test(hint?.trim() ?? "")) return "ripple_calculator";
   if (normalizeCompositePresentationInput(raw, hint)) return "composite";
   const nested = record(record(value)?.visualization) ?? record(record(value)?.data);
   const declared = [
@@ -272,19 +282,19 @@ function normalizeGantt(raw: RecordValue): unknown {
   });
   const normalizedTable = Array.isArray(raw.table)
     ? list(raw.table).map((value, index) => {
-        const row = record(value) ?? {};
-        return {
-          id: text(
-            first(row.id, row.name, row.process, row.processId),
-            processes[index]?.id ?? `P${index + 1}`
-          ),
-          arrivalTime: number(first(row.arrivalTime, row.arrival_time, row.arrival)),
-          burstTime: number(first(row.burstTime, row.burst_time, row.burst)),
-          completionTime: number(first(row.completionTime, row.completion_time, row.completion)),
-          turnaroundTime: number(first(row.turnaroundTime, row.turnaround_time, row.tat)),
-          waitingTime: number(first(row.waitingTime, row.waiting_time, row.wait)),
-        };
-      })
+      const row = record(value) ?? {};
+      return {
+        id: text(
+          first(row.id, row.name, row.process, row.processId),
+          processes[index]?.id ?? `P${index + 1}`
+        ),
+        arrivalTime: number(first(row.arrivalTime, row.arrival_time, row.arrival)),
+        burstTime: number(first(row.burstTime, row.burst_time, row.burst)),
+        completionTime: number(first(row.completionTime, row.completion_time, row.completion)),
+        turnaroundTime: number(first(row.turnaroundTime, row.turnaround_time, row.tat)),
+        waitingTime: number(first(row.waitingTime, row.waiting_time, row.wait)),
+      };
+    })
     : undefined;
   const table = normalizedTable?.every((row) =>
     [row.burstTime, row.completionTime, row.turnaroundTime, row.waitingTime].every(
@@ -386,8 +396,8 @@ function normalizeLifecycle(raw: RecordValue): unknown {
     ? list(rawStates)
     : record(rawStates)
       ? Object.entries(rawStates as RecordValue)
-          .slice(0, 101)
-          .map(([id, state]) => ({ id, ...(record(state) ?? { shortDesc: state }) }))
+        .slice(0, 101)
+        .map(([id, state]) => ({ id, ...(record(state) ?? { shortDesc: state }) }))
       : [];
   return {
     type: "process_lifecycle",
@@ -433,30 +443,30 @@ function normalizeLifecycle(raw: RecordValue): unknown {
         ),
         transitionsTo: Array.isArray(transitions)
           ? transitions.map((entry) => {
-              const transition = record(entry);
-              const target =
-                typeof entry === "string"
-                  ? entry
-                  : first(
-                      transition?.targetStateId,
-                      transition?.target_state_id,
-                      transition?.target,
-                      transition?.to,
-                      transition?.stateId,
-                      transition?.id
-                    );
-              return {
-                targetStateId: text(target).toLowerCase(),
-                eventLabel: text(
-                  first(
-                    transition?.eventLabel,
-                    transition?.event_label,
-                    transition?.event,
-                    transition?.label
-                  )
-                ),
-              };
-            })
+            const transition = record(entry);
+            const target =
+              typeof entry === "string"
+                ? entry
+                : first(
+                  transition?.targetStateId,
+                  transition?.target_state_id,
+                  transition?.target,
+                  transition?.to,
+                  transition?.stateId,
+                  transition?.id
+                );
+            return {
+              targetStateId: text(target).toLowerCase(),
+              eventLabel: text(
+                first(
+                  transition?.eventLabel,
+                  transition?.event_label,
+                  transition?.event,
+                  transition?.label
+                )
+              ),
+            };
+          })
           : transitions,
       };
     }),
@@ -546,16 +556,38 @@ function normalizeTable(raw: RecordValue): unknown {
 
 function normalizeChart(raw: RecordValue): unknown {
   const labelAliases: Record<string, string> = {
-    bar: "bar", barchart: "bar", column: "bar", columnchart: "bar",
-    line: "line", linechart: "line", area: "area", areachart: "area",
-    pie: "pie", piechart: "pie", doughnut: "doughnut", donut: "doughnut",
-    donutchart: "doughnut", scatter: "scatter", scatterplot: "scatter",
-    radar: "radar", radarchart: "radar", spider: "radar", polar: "pie",
+    bar: "bar",
+    barchart: "bar",
+    column: "bar",
+    columnchart: "bar",
+    line: "line",
+    linechart: "line",
+    area: "area",
+    areachart: "area",
+    pie: "pie",
+    piechart: "pie",
+    doughnut: "doughnut",
+    donut: "doughnut",
+    donutchart: "doughnut",
+    scatter: "scatter",
+    scatterplot: "scatter",
+    radar: "radar",
+    radarchart: "radar",
+    spider: "radar",
+    polar: "pie",
   };
-  const rawChartType = text(first(
-    raw.chartType, raw.chart_type, raw.typeHint, raw.type_hint,
-    raw.type === "chart" ? undefined : raw.type
-  )).toLowerCase().replace(/[-_ ]/g, "").replace(/chart$/, "");
+  const rawChartType = text(
+    first(
+      raw.chartType,
+      raw.chart_type,
+      raw.typeHint,
+      raw.type_hint,
+      raw.type === "chart" ? undefined : raw.type
+    )
+  )
+    .toLowerCase()
+    .replace(/[-_ ]/g, "")
+    .replace(/chart$/, "");
   const chartType = labelAliases[rawChartType] ?? rawChartType;
   let rawXAxisLabels = first(raw.xAxisLabels, raw.x_axis_labels, raw.labels);
   const xAxisLabels = Array.isArray(rawXAxisLabels)
@@ -567,17 +599,21 @@ function normalizeChart(raw: RecordValue): unknown {
   if (rawSeriesList.length === 0) {
     const rawData = first(raw.data, raw.slices, raw.items);
     if (Array.isArray(rawData)) {
-      rawSeriesList = [{
-        label: raw.title,
-        values: rawData.map((item) => {
-          const entry = record(item);
-          return entry ? first(entry.value, entry.val, entry.y, entry.count, entry.amount) : item;
-        }),
-      }];
+      rawSeriesList = [
+        {
+          label: raw.title,
+          values: rawData.map((item) => {
+            const entry = record(item);
+            return entry ? first(entry.value, entry.val, entry.y, entry.count, entry.amount) : item;
+          }),
+        },
+      ];
       if (!xAxisLabels) {
         const derivedLabels = rawData.map((item) => {
           const entry = record(item);
-          return entry ? first(entry.label, entry.name, entry.category, entry.title, entry.x) : undefined;
+          return entry
+            ? first(entry.label, entry.name, entry.category, entry.title, entry.x)
+            : undefined;
         });
         if (derivedLabels.every((label) => typeof label === "string" && label.trim())) {
           rawXAxisLabels = derivedLabels;
@@ -593,7 +629,9 @@ function normalizeChart(raw: RecordValue): unknown {
     const rawValues = first(series.values, series.data, series.points);
     const valuesList = Array.isArray(rawValues)
       ? rawValues
-      : rawValues === undefined ? [] : [rawValues];
+      : rawValues === undefined
+        ? []
+        : [rawValues];
     const values = valuesList.map((item) => {
       const parsed = number(item);
       return parsed === undefined ? Number.NaN : parsed;
@@ -601,9 +639,9 @@ function normalizeChart(raw: RecordValue): unknown {
     const rawXValues = first(series.xValues, series.x_values, series.x);
     const xValues = Array.isArray(rawXValues)
       ? rawXValues.map((item) => {
-          const parsed = number(item);
-          return parsed === undefined ? Number.NaN : parsed;
-        })
+        const parsed = number(item);
+        return parsed === undefined ? Number.NaN : parsed;
+      })
       : undefined;
     return {
       label: text(first(series.label, series.name, series.title, series.category, series.id)),
@@ -625,10 +663,12 @@ function normalizeChart(raw: RecordValue): unknown {
       chartType,
       title: optionalText(raw.title),
       xAxisLabels,
-      series: [{
-        label: parsedSeries.map((series) => series.label).join(", "),
-        values: parsedSeries.map((series) => series.values[0]!),
-      }],
+      series: [
+        {
+          label: parsedSeries.map((series) => series.label).join(", "),
+          values: parsedSeries.map((series) => series.values[0]!),
+        },
+      ],
     };
   }
 
@@ -743,10 +783,36 @@ export function resolveIntelligentUi(payload: unknown, hint?: string): Intellige
     };
   };
   switch (type) {
-    case "composite":
-      candidate = normalizeCompositePresentationInput(source, type);
+    case "composite": {
+      if (/^(?:sara-ui:)?a2ui$/i.test(hint?.trim() ?? "")) {
+        const adapted = adaptA2uiSaraSurface(payload);
+        if (!adapted.success) {
+          return { status: "invalid", type, issues: adapted.issues };
+        }
+        candidate = adapted.payload;
+      } else if (/^openui$/i.test(hint?.trim() ?? "")) {
+        const adapted = adaptOpenUiSaraSurface(payload);
+        if (!adapted.success) {
+          return { status: "invalid", type, issues: adapted.issues };
+        }
+        candidate = adapted.payload;
+      } else {
+        candidate = normalizeCompositePresentationInput(source, type);
+      }
       schema = CompositePresentationPayloadSchema;
       break;
+    }
+    case "ripple_calculator": {
+      if (source.type === "ripple_calculator") {
+        candidate = source;
+      } else {
+        const adapted = adaptRippleSaraCalculator(payload);
+        if (!adapted.success) return { status: "invalid", type, issues: adapted.issues };
+        candidate = adapted.payload;
+      }
+      schema = RippleCalculatorPayloadSchema;
+      break;
+    }
     case "gantt":
       candidate = normalizeGantt(source);
       schema = GanttChartPayloadSchema;

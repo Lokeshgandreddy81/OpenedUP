@@ -391,7 +391,8 @@ export const ComparisonTablePayloadSchema = z
           context.addIssue({
             code: "custom",
             path: ["cells", index, "optionId"],
-            message: "Each top-level cell.optionId must exactly match a declared option row's criterion value; keep row criteria as scalar fields and cells in the top-level cells array.",
+            message:
+              "Each top-level cell.optionId must exactly match a declared option row's criterion value; keep row criteria as scalar fields and cells in the top-level cells array.",
           });
         }
         if (!criterionIds.has(cell.criterionId)) {
@@ -573,19 +574,23 @@ const PresentationStepsBlockSchema = z.object({
     .max(8),
 });
 
-const PresentationPlanBlockSchema = z.object({
-  kind: z.literal("plan"),
-  title: z.string().max(200).optional(),
-  steps: z
-    .array(
-      z.object({
-        title: nonEmptyText,
-        body: z.string().trim().min(1).max(2_000),
-      }).strict()
-    )
-    .min(1)
-    .max(8),
-}).strict();
+const PresentationPlanBlockSchema = z
+  .object({
+    kind: z.literal("plan"),
+    title: z.string().max(200).optional(),
+    steps: z
+      .array(
+        z
+          .object({
+            title: nonEmptyText,
+            body: z.string().trim().min(1).max(2_000),
+          })
+          .strict()
+      )
+      .min(1)
+      .max(8),
+  })
+  .strict();
 
 const PresentationComparisonBlockSchema = z.object({
   kind: z.literal("comparison"),
@@ -651,6 +656,28 @@ const PresentationDiagramBlockSchema = z
     });
   });
 
+const PresentationQuestionnaireBlockSchema = z
+  .object({
+    kind: z.literal("questionnaire"),
+    question: nonEmptyText,
+    description: z.string().trim().max(500).optional(),
+    choices: z.array(z.string().trim().min(1).max(160)).min(2).max(6),
+  })
+  .superRefine((block, context) => {
+    const seen = new Set<string>();
+    block.choices.forEach((choice, index) => {
+      const normalized = choice.toLocaleLowerCase();
+      if (seen.has(normalized)) {
+        context.addIssue({
+          code: "custom",
+          path: ["choices", index],
+          message: "Questionnaire choices must be unique.",
+        });
+      }
+      seen.add(normalized);
+    });
+  });
+
 export const CompositePresentationBlockSchema = z.discriminatedUnion("kind", [
   PresentationTextBlockSchema,
   PresentationCalloutBlockSchema,
@@ -659,6 +686,7 @@ export const CompositePresentationBlockSchema = z.discriminatedUnion("kind", [
   PresentationComparisonBlockSchema,
   PresentationDiagramBlockSchema,
   z.object({ kind: z.literal("chart"), chart: ChartVisualPayloadSchema }),
+  PresentationQuestionnaireBlockSchema,
 ]);
 
 export const CompositePresentationPayloadSchema = z.object({
@@ -667,6 +695,55 @@ export const CompositePresentationPayloadSchema = z.object({
   subtitle: z.string().trim().max(500).optional(),
   blocks: z.array(CompositePresentationBlockSchema).min(1).max(12),
 });
+
+export const RippleCalculatorPayloadSchema = z
+  .object({
+    type: z.literal("ripple_calculator"),
+    title: nonEmptyText,
+    summary: z.string().trim().max(500).optional(),
+    expression: z.string().trim().min(1).max(200),
+    resultLabel: nonEmptyText,
+    inputs: z
+      .array(
+        z
+          .object({
+            id: z.string().regex(/^[a-z][a-z0-9_]{0,31}$/),
+            label: nonEmptyText,
+            initialValue: finiteNumber,
+            min: finiteNumber,
+            max: finiteNumber,
+            step: finiteNumber.positive().optional(),
+          })
+          .strict()
+      )
+      .min(1)
+      .max(4),
+  })
+  .strict()
+  .superRefine((tool, context) => {
+    const ids = new Set<string>();
+    tool.inputs.forEach((input, index) => {
+      if (ids.has(input.id)) {
+        context.addIssue({
+          code: "custom",
+          path: ["inputs", index, "id"],
+          message: "Input IDs must be unique.",
+        });
+      }
+      ids.add(input.id);
+      if (
+        input.min >= input.max ||
+        input.initialValue < input.min ||
+        input.initialValue > input.max
+      ) {
+        context.addIssue({
+          code: "custom",
+          path: ["inputs", index],
+          message: "Input bounds must contain the initial value and have a positive range.",
+        });
+      }
+    });
+  });
 
 export const MermaidPayloadSchema = z.object({
   type: z.literal("mermaid"),

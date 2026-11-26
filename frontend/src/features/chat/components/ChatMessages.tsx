@@ -144,6 +144,8 @@ interface ChatMessagesProps {
   ) => Promise<string | undefined>;
   onSaveArtifact?: (message: ChatMessage) => Promise<void>;
   renderMessageSupplement?: (message: ChatMessage) => React.ReactNode;
+  interactiveUiStateUserId?: string;
+  interactiveUiStateConversationId?: string;
 }
 
 export const ChatMessages: React.FC<ChatMessagesProps> = ({
@@ -162,6 +164,8 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
   onLoadAttachmentPreview,
   onSaveArtifact,
   renderMessageSupplement,
+  interactiveUiStateUserId,
+  interactiveUiStateConversationId,
 }) => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copyFailedId, setCopyFailedId] = useState<string | null>(null);
@@ -687,7 +691,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                           aria-live="polite"
                           className="mb-3 inline-flex items-center gap-2 rounded-full border border-amber-200/80 bg-amber-50/80 px-3 py-1 text-[12px] font-medium text-amber-950"
                         >
-                          <span className="h-1.5 w-1.5 rounded-full bg-amber-600 animate-pulse" />
+                          <span className="h-1.5 w-1.5 rounded-full bg-amber-600 animate-pulse motion-reduce:animate-none" />
                           <span>{visualRepairStatus}</span>
                         </div>
                       )}
@@ -702,6 +706,18 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                         repairStatus={
                           message.id === lastAssistantMessageId ? visualRepairStatus : null
                         }
+                        onSelectSuggestion={(prompt) => onSelectActionChip?.(prompt, message.id)}
+                        interactiveUiStateScope={
+                          interactiveUiStateUserId &&
+                          interactiveUiStateConversationId &&
+                          !interactiveUiStateConversationId.startsWith("chat-")
+                            ? {
+                                userId: interactiveUiStateUserId,
+                                conversationId: interactiveUiStateConversationId,
+                                messageId: message.id,
+                              }
+                            : undefined
+                        }
                       />
                     </div>
                     {renderMessageSupplement?.(message)}
@@ -714,49 +730,49 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                         !isError &&
                         message.canSaveArtifact !== false &&
                         onSaveArtifact && (
-                        <button
-                          type="button"
-                          disabled={
-                            savingArtifactId === message.id || savedArtifactIds.has(message.id)
-                          }
-                          onClick={async () => {
-                            setSavingArtifactId(message.id);
-                            setArtifactSaveErrorId(null);
-                            try {
-                              await onSaveArtifact(message);
-                              setSavedArtifactIds((current) => new Set(current).add(message.id));
-                            } catch {
-                              setArtifactSaveErrorId(message.id);
-                            } finally {
-                              setSavingArtifactId(null);
+                          <button
+                            type="button"
+                            disabled={
+                              savingArtifactId === message.id || savedArtifactIds.has(message.id)
                             }
-                          }}
-                          title={
-                            savedArtifactIds.has(message.id)
-                              ? "Saved to Artifacts"
-                              : "Save to Artifacts"
-                          }
-                          aria-label={
-                            savedArtifactIds.has(message.id)
-                              ? "Saved to Artifacts"
-                              : "Save response to Artifacts"
-                          }
-                          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-default disabled:opacity-80"
-                        >
-                          {savedArtifactIds.has(message.id) ? (
-                            <Check size={14} className="text-neutral-900" />
-                          ) : (
-                            <BookmarkPlus size={14} />
-                          )}
-                          <span className="text-xs">
-                            {savingArtifactId === message.id
-                              ? "Saving…"
-                              : savedArtifactIds.has(message.id)
-                                ? "Saved"
-                                : "Save"}
-                          </span>
-                        </button>
-                      )}
+                            onClick={async () => {
+                              setSavingArtifactId(message.id);
+                              setArtifactSaveErrorId(null);
+                              try {
+                                await onSaveArtifact(message);
+                                setSavedArtifactIds((current) => new Set(current).add(message.id));
+                              } catch {
+                                setArtifactSaveErrorId(message.id);
+                              } finally {
+                                setSavingArtifactId(null);
+                              }
+                            }}
+                            title={
+                              savedArtifactIds.has(message.id)
+                                ? "Saved to Artifacts"
+                                : "Save to Artifacts"
+                            }
+                            aria-label={
+                              savedArtifactIds.has(message.id)
+                                ? "Saved to Artifacts"
+                                : "Save response to Artifacts"
+                            }
+                            className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-default disabled:opacity-80"
+                          >
+                            {savedArtifactIds.has(message.id) ? (
+                              <Check size={14} className="text-neutral-900" />
+                            ) : (
+                              <BookmarkPlus size={14} />
+                            )}
+                            <span className="text-xs">
+                              {savingArtifactId === message.id
+                                ? "Saving…"
+                                : savedArtifactIds.has(message.id)
+                                  ? "Saved"
+                                  : "Save"}
+                            </span>
+                          </button>
+                        )}
                       {message.retryPayload && (
                         <button
                           type="button"
@@ -871,14 +887,22 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
           type="button"
           onClick={jumpToLatest}
           className={`chat-jump-to-latest group absolute bottom-4 left-1/2 z-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 ${isGeneratingLatest ? "is-generating" : ""}`}
-          aria-label={isGeneratingLatest ? "Generating response. Jump to latest message" : "Jump to latest message"}
-          title={isGeneratingLatest ? "Generating response · Jump to latest" : "Jump to latest message"}
+          aria-label={
+            isGeneratingLatest
+              ? "Generating response. Jump to latest message"
+              : "Jump to latest message"
+          }
+          title={
+            isGeneratingLatest ? "Generating response · Jump to latest" : "Jump to latest message"
+          }
         >
           <ArrowDown
             size={16}
             strokeWidth={2.2}
             className={`transition-transform duration-200 ease-out group-hover:translate-y-0.5 ${
-              isGeneratingLatest ? "animate-bounce text-neutral-800" : "text-neutral-600 group-hover:text-neutral-950"
+              isGeneratingLatest
+                ? "animate-bounce text-neutral-800"
+                : "text-neutral-600 group-hover:text-neutral-950"
             }`}
             aria-hidden="true"
           />
@@ -1017,9 +1041,7 @@ function ChatFileAttachment({
   ) : null;
 
   return (
-    <div
-      className={`min-w-0 max-w-full ${isPdf && loadedUrl && isPdfPreviewOpen ? "w-full" : ""}`}
-    >
+    <div className={`min-w-0 max-w-full ${isPdf && loadedUrl && isPdfPreviewOpen ? "w-full" : ""}`}>
       <div
         className="inline-flex max-w-full items-center gap-2 rounded-xl border-0 bg-neutral-200/70 px-3 py-1.5 text-[12px] font-medium leading-4 text-neutral-800 shadow-xs"
         title={`${file.name} · ${fileKind} · ${formatFileSize(file.size)}`}

@@ -299,7 +299,7 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
             }
             onClick={() => setIsPlaying(!isPlaying)}
             aria-label={isPlaying ? "Pause" : "Play"}
-            className="flex items-center gap-1.5 rounded-full bg-neutral-900 hover:bg-black text-white px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer border-0 shadow-2xs active:scale-95 disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+            className="flex items-center gap-1.5 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer border-0 shadow-2xs active:scale-95 disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
           >
             {isPlaying ? <Pause size={12} /> : <Play size={12} />}
             <span>{isPlaying ? "pause" : "auto-play"}</span>

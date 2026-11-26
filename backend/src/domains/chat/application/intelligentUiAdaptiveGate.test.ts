@@ -11,9 +11,20 @@ const eligible = {
   modelId: "gemini-3.8-flash",
 };
 
-test("adaptive UI prompting is off unless user, provider, model, and flag are allowlisted", () => {
-  assert.equal(isIntelligentUiAdaptiveEnabled({ ...eligible, flag: undefined }), false);
-  assert.equal(isIntelligentUiAdaptiveEnabled({ ...eligible, userIds: undefined }), false);
+test("adaptive UI prompting is enabled by default and honors kill-switch or explicit allowlists", () => {
+  assert.equal(
+    isIntelligentUiAdaptiveEnabled({
+      flag: undefined,
+      userIds: undefined,
+      providers: undefined,
+      models: undefined,
+      userId: "account-a",
+      modelId: "gemini-3.8-flash",
+    }),
+    true
+  );
+  assert.equal(isIntelligentUiAdaptiveEnabled({ ...eligible, flag: "false" }), false);
+  assert.equal(isIntelligentUiAdaptiveEnabled({ ...eligible, flag: "0" }), false);
   assert.equal(isIntelligentUiAdaptiveEnabled({ ...eligible, userId: null }), false);
   assert.equal(isIntelligentUiAdaptiveEnabled({ ...eligible, userId: "account-b" }), false);
   assert.equal(isIntelligentUiAdaptiveEnabled({ ...eligible, providers: "openai" }), false);

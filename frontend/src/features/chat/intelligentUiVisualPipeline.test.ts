@@ -10,6 +10,7 @@ import {
 } from "@charan-interiors/contracts";
 import { resolveIntelligentUi } from "./components/intelligent-ui/intelligentUiResolution";
 import {
+  getArtifactFileInfo,
   getArtifactExtension,
   isRenderableMarkup,
 } from "../artifacts/utils/artifactFormats";
@@ -93,7 +94,8 @@ test("invalid visual shows an error while AssistantResponse preserves surroundin
   const markup = renderToStaticMarkup(
     createElement(AssistantResponse, {
       isStreaming: false,
-      content: "This explanation stays visible.\n\n```sara-ui:table\n{}\n```\n\nAnd this closing note stays too.",
+      content:
+        "This explanation stays visible.\n\n```sara-ui:table\n{}\n```\n\nAnd this closing note stays too.",
     })
   );
   assert.match(markup, /Visualization error/);
@@ -127,7 +129,10 @@ test("AssistantResponse renders every validated composite block through the host
             {
               kind: "steps",
               title: "Follow the flow",
-              steps: [{ title: "Start", body: "Begin with the input." }, { title: "Finish", body: "Check the result." }],
+              steps: [
+                { title: "Start", body: "Begin with the input." },
+                { title: "Finish", body: "Check the result." },
+              ],
             },
             {
               kind: "plan",
@@ -146,7 +151,10 @@ test("AssistantResponse renders every validated composite block through the host
               kind: "diagram",
               title: "Simple flow",
               direction: "LR",
-              nodes: [{ id: "start", title: "Start" }, { id: "end", title: "End" }],
+              nodes: [
+                { id: "start", title: "Start" },
+                { id: "end", title: "End" },
+              ],
               edges: [{ from: "start", to: "end" }],
             },
             {
@@ -164,6 +172,7 @@ test("AssistantResponse renders every validated composite block through the host
         "```",
         "Closing text remains visible.",
       ].join("\n\n"),
+      onSelectSuggestion: () => {},
     })
   );
 
@@ -178,11 +187,266 @@ test("AssistantResponse renders every validated composite block through the host
   assert.match(markup, /data-presentation-block="steps"/);
   assert.match(markup, /data-presentation-block="plan"/);
   assert.match(markup, /aria-label="Complete: Review the result"/);
+  assert.match(markup, /aria-label="Copy task plan"/);
+  assert.match(markup, /aria-label="Ask Sara to break down Review the result"/);
   assert.match(markup, /0 of 1 complete/);
   assert.match(markup, /Option A/);
   assert.match(markup, /data-presentation-block="diagram"/);
+  assert.match(markup, /Interactive diagram canvas/);
+  assert.match(markup, /Zoom in/);
   assert.match(markup, /Measured values/);
   assert.match(markup, /Closing text remains visible\./);
+});
+
+test("AssistantResponse renders an A2UI v0.9.1 Sara surface through native components and keeps prose", async () => {
+  registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith("katex/dist/katex.min.css")) {
+        return { format: "module", source: "export default {};", shortCircuit: true };
+      }
+      return nextLoad(url, context);
+    },
+  });
+  const { AssistantResponse } = await import("./components/AssistantResponse.js");
+  const source = [
+    JSON.stringify({
+      version: "v0.9.1",
+      createSurface: { surfaceId: "lesson", catalogId: "tosara.in:intelligent-ui:v0.9.1" },
+    }),
+    JSON.stringify({
+      version: "v0.9.1",
+      updateComponents: {
+        surfaceId: "lesson",
+        components: [
+          {
+            id: "root",
+            component: "Presentation",
+            title: "Why the sky appears blue",
+            children: ["explain", "insight"],
+          },
+          {
+            id: "explain",
+            component: "Text",
+            title: "Scattering",
+            text: "Air molecules scatter shorter wavelengths more strongly.",
+          },
+          {
+            id: "insight",
+            component: "Callout",
+            tone: "insight",
+            body: "The scattered light reaches our eyes from across the sky.",
+          },
+        ],
+      },
+    }),
+  ].join("\n");
+  const markup = renderToStaticMarkup(
+    createElement(AssistantResponse, {
+      isStreaming: false,
+      content: `A short introduction stays readable.\n\n\`\`\`a2ui\n${source}\n\`\`\`\n\nThe closing explanation stays beside the visual.`,
+    })
+  );
+
+  assert.match(markup, /A short introduction stays readable\./);
+  assert.match(markup, /Why the sky appears blue/);
+  assert.match(markup, /font-serif/);
+  assert.match(markup, /Air molecules scatter shorter wavelengths more strongly\./);
+  assert.match(markup, /The closing explanation stays beside the visual\./);
+});
+
+test("AssistantResponse renders a Sara questionnaire with native choice controls and preserves prose", async () => {
+  registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith("katex/dist/katex.min.css")) {
+        return { format: "module", source: "export default {};", shortCircuit: true };
+      }
+      return nextLoad(url, context);
+    },
+  });
+  const { AssistantResponse } = await import("./components/AssistantResponse.js");
+  const markup = renderToStaticMarkup(
+    createElement(AssistantResponse, {
+      isStreaming: false,
+      content: [
+        "I need one preference to tailor this.",
+        "```sara-ui:composite",
+        JSON.stringify({
+          type: "composite",
+          title: "Choose a direction",
+          blocks: [
+            {
+              kind: "questionnaire",
+              question: "What matters most?",
+              description: "Choose one.",
+              choices: ["Lower cost", "Easier maintenance"],
+            },
+          ],
+        }),
+        "```",
+        "I’ll use your choice to continue.",
+      ].join("\n\n"),
+    })
+  );
+
+  assert.match(markup, /A quick question/);
+  assert.match(markup, /What matters most\?/);
+  assert.match(markup, /Lower cost/);
+  assert.match(markup, /Easier maintenance/);
+  assert.match(markup, /aria-pressed="false"/);
+  assert.match(markup, /I need one preference to tailor this\./);
+  assert.match(markup, /I’ll use your choice to continue\./);
+});
+
+test("AssistantResponse renders the static OpenUI Lang Sara subset and keeps surrounding prose", async () => {
+  registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith("katex/dist/katex.min.css")) {
+        return { format: "module", source: "export default {};", shortCircuit: true };
+      }
+      return nextLoad(url, context);
+    },
+  });
+  const { AssistantResponse } = await import("./components/AssistantResponse.js");
+  const markup = renderToStaticMarkup(
+    createElement(AssistantResponse, {
+      isStreaming: false,
+      content: `The explanation stays in chat.\n\n\`\`\`openui\nroot = Presentation("Photosynthesis", null, [process, insight])\nprocess = Text("The process", "Plants use light to make sugars from water and carbon dioxide.")\ninsight = Callout("insight", "Stored energy", "Sugars hold energy that plants can use to grow.")\n\`\`\`\n\nThe conclusion stays readable.`,
+    })
+  );
+
+  assert.match(markup, /The explanation stays in chat\./);
+  assert.match(markup, /Photosynthesis/);
+  assert.match(markup, /font-serif/);
+  assert.match(markup, /Plants use light to make sugars/);
+  assert.match(markup, /Stored energy/);
+  assert.match(markup, /The conclusion stays readable\./);
+});
+
+test("AssistantResponse renders a bounded Ripple calculator, updates no server state, and keeps prose", async () => {
+  registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith("katex/dist/katex.min.css")) {
+        return { format: "module", source: "export default {};", shortCircuit: true };
+      }
+      return nextLoad(url, context);
+    },
+  });
+  const { AssistantResponse } = await import("./components/AssistantResponse.js");
+  const spec = {
+    version: "1.0",
+    state: { price: 120, discount: 15 },
+    ui: {
+      type: "SaraCalculator",
+      props: {
+        title: "Discount calculator",
+        resultLabel: "Discount amount",
+        expression: "state.price * state.discount / 100",
+        inputs: [
+          { id: "price", label: "Price", min: 0, max: 100_000, step: 1 },
+          { id: "discount", label: "Discount (%)", min: 0, max: 100, step: 0.5 },
+        ],
+      },
+    },
+  };
+  const markup = renderToStaticMarkup(
+    createElement(AssistantResponse, {
+      isStreaming: false,
+      content: `The local tool is optional.\n\n\`\`\`ripple\n${JSON.stringify(spec)}\n\`\`\`\n\nThis stays as ordinary assistant text.`,
+    })
+  );
+  assert.match(markup, /Discount calculator/);
+  assert.match(markup, />Price<\/span>/);
+  assert.match(markup, />18<\/output>/);
+  assert.match(markup, /The local tool is optional\./);
+  assert.match(markup, /This stays as ordinary assistant text\./);
+});
+
+test("unknown Ripple handlers show a visual error and preserve surrounding prose", async () => {
+  registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith("katex/dist/katex.min.css")) {
+        return { format: "module", source: "export default {};", shortCircuit: true };
+      }
+      return nextLoad(url, context);
+    },
+  });
+  const { AssistantResponse } = await import("./components/AssistantResponse.js");
+  const markup = renderToStaticMarkup(
+    createElement(AssistantResponse, {
+      isStreaming: false,
+      content: `Before tool.\n\n\`\`\`ripple\n${JSON.stringify({ version: "1.0", state: { amount: 2 }, ui: { type: "SaraCalculator", onClick: "fetch(secret)", props: { title: "Unsafe", resultLabel: "Result", expression: "state.amount", inputs: [{ id: "amount", label: "Amount", min: 0, max: 10 }] } } })}\n\`\`\`\n\nAfter tool.`,
+    })
+  );
+  assert.match(markup, /Visualization error/);
+  assert.match(markup, /Before tool\./);
+  assert.match(markup, /After tool\./);
+});
+
+test("invalid OpenUI expressions show a visual error and preserve the surrounding answer", async () => {
+  registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith("katex/dist/katex.min.css")) {
+        return { format: "module", source: "export default {};", shortCircuit: true };
+      }
+      return nextLoad(url, context);
+    },
+  });
+  const { AssistantResponse } = await import("./components/AssistantResponse.js");
+  const markup = renderToStaticMarkup(
+    createElement(AssistantResponse, {
+      isStreaming: false,
+      content: `Before remains.\n\n\`\`\`openui\nroot = Presentation("Unsafe", null, [value])\nvalue = Text("Value", @Run(mutation))\n\`\`\`\n\nAfter remains.`,
+    })
+  );
+
+  assert.match(markup, /Visualization error/);
+  assert.match(markup, /Before remains\./);
+  assert.match(markup, /After remains\./);
+  assert.match(markup, /expressions and actions are not allowed/);
+});
+
+test("an A2UI component outside Sara's catalog shows a visual error and preserves surrounding prose", async () => {
+  registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith("katex/dist/katex.min.css")) {
+        return { format: "module", source: "export default {};", shortCircuit: true };
+      }
+      return nextLoad(url, context);
+    },
+  });
+  const { AssistantResponse } = await import("./components/AssistantResponse.js");
+  const source = [
+    JSON.stringify({
+      version: "v0.9.1",
+      createSurface: { surfaceId: "unsafe", catalogId: "tosara.in:intelligent-ui:v0.9.1" },
+    }),
+    JSON.stringify({
+      version: "v0.9.1",
+      updateComponents: {
+        surfaceId: "unsafe",
+        components: [
+          {
+            id: "root",
+            component: "Presentation",
+            title: "Unsupported widget",
+            children: ["widget"],
+          },
+          { id: "widget", component: "ArbitraryWidget", html: "<script>bad()</script>" },
+        ],
+      },
+    }),
+  ].join("\n");
+  const markup = renderToStaticMarkup(
+    createElement(AssistantResponse, {
+      isStreaming: false,
+      content: `Intro remains.\n\n\`\`\`a2ui\n${source}\n\`\`\`\n\nClosing note remains.`,
+    })
+  );
+
+  assert.match(markup, /Visualization error/);
+  assert.match(markup, /Intro remains\./);
+  assert.match(markup, /Closing note remains\./);
+  assert.doesNotMatch(markup, /<script>/);
 });
 
 test("artifact format helpers recognize mermaid, svg, html, and sara-ui visual artifacts", () => {
@@ -194,6 +458,18 @@ test("artifact format helpers recognize mermaid, svg, html, and sara-ui visual a
   assert.equal(getArtifactExtension("Code", "mermaid"), "mmd");
   assert.equal(getArtifactExtension("Code", "svg"), "svg");
   assert.equal(getArtifactExtension("Code", "html"), "html");
+  assert.equal(getArtifactExtension("Code", "a2ui"), "jsonl");
+  assert.equal(getArtifactFileInfo("lesson.jsonl")?.language, "a2ui");
+  assert.equal(isRenderableMarkup("Code", "a2ui", '{"version":"v0.9.1"}'), true);
+  assert.equal(getArtifactExtension("Code", "openui"), "openui");
+  assert.equal(getArtifactFileInfo("lesson.openui")?.language, "openui");
+  assert.equal(
+    isRenderableMarkup("Code", "openui", 'root = Presentation("Title", null, [body])'),
+    true
+  );
+  assert.equal(getArtifactExtension("Code", "ripple"), "ripple");
+  assert.equal(getArtifactFileInfo("calculator.ripple")?.language, "ripple");
+  assert.equal(isRenderableMarkup("Code", "ripple", '{"version":"1.0"}'), true);
 });
 
 test("security sanitizers strip executable content from HTML and SVG artifacts", () => {
@@ -234,7 +510,10 @@ test("[audit #1] parseFlowchart accepts flowcharts with style/classDef lines and
   assert.equal(plainResult.graph.edges.length, 2);
 
   const styledResult = parseFlowchart(styledFlow);
-  assert.ok(styledResult.graph, "flowchart with style/classDef lines must still parse for preview tools");
+  assert.ok(
+    styledResult.graph,
+    "flowchart with style/classDef lines must still parse for preview tools"
+  );
   assert.equal(styledResult.graph.nodes.length, 3);
   assert.equal(styledResult.graph.edges.length, 2);
 
@@ -324,15 +603,26 @@ test("[audit #5] Mermaid white-text CSS is scoped to sara-dark-node and node ext
 
 test("[audit #8] validateRenderedMermaidSvg rejects Mermaid error SVGs, low label coverage, and collapsed SVGs", async () => {
   const mod = (await import("./components/intelligent-ui/mermaidTheme")) as Record<string, unknown>;
-  assert.equal(typeof mod.validateRenderedMermaidSvg, "function", "validateRenderedMermaidSvg must be exported from mermaidTheme");
-  assert.equal(typeof mod.isRenderedSvgCollapsed, "function", "isRenderedSvgCollapsed must be exported from mermaidTheme");
+  assert.equal(
+    typeof mod.validateRenderedMermaidSvg,
+    "function",
+    "validateRenderedMermaidSvg must be exported from mermaidTheme"
+  );
+  assert.equal(
+    typeof mod.isRenderedSvgCollapsed,
+    "function",
+    "isRenderedSvgCollapsed must be exported from mermaidTheme"
+  );
 
   const validateSvg = mod.validateRenderedMermaidSvg as (
     svg: string,
     source: string,
     options?: { minLabelCoverage?: number }
   ) => { valid: boolean; reason?: string };
-  const isCollapsed = mod.isRenderedSvgCollapsed as (rect: { width: number; height: number }) => boolean;
+  const isCollapsed = mod.isRenderedSvgCollapsed as (rect: {
+    width: number;
+    height: number;
+  }) => boolean;
 
   const source5Nodes = `flowchart LR
   A["Client App"] --> B["API Gateway"]
@@ -376,13 +666,15 @@ test("[audit #10] shared classifyVisualFence and artifactFormats achieve chat/ar
   ) => { kind: string; fenceType?: string; payload?: unknown; isTruncated?: boolean };
 
   // Trailing comma JSON inside chart / pie / plain json fences
-  const trailingCommaPie = '{"chartType":"pie","title":"Share","data":[{"name":"A","value":70,},{"name":"B","value":30,},]}';
+  const trailingCommaPie =
+    '{"chartType":"pie","title":"Share","data":[{"name":"A","value":70,},{"name":"B","value":30,},]}';
   const pieRes = classify("pie", trailingCommaPie, true);
   assert.equal(pieRes.kind, "intelligent-ui");
   assert.equal(pieRes.fenceType, "pie");
   assert.ok(pieRes.payload !== null, "Trailing-comma JSON must parse cleanly");
 
-  const jsonChart = '{"type":"chart","chartType":"bar","xAxisLabels":["Q1"],"series":[{"label":"Rev","values":[10]}],}';
+  const jsonChart =
+    '{"type":"chart","chartType":"bar","xAxisLabels":["Q1"],"series":[{"label":"Rev","values":[10]}],}';
   const jsonRes = classify("json", jsonChart, true);
   assert.equal(jsonRes.kind, "intelligent-ui");
   assert.ok(jsonRes.payload !== null);
@@ -397,8 +689,14 @@ test("[audit #10] shared classifyVisualFence and artifactFormats achieve chat/ar
   assert.equal(truncatedRes.isTruncated, true);
 
   // Mermaid gantt vs JSON gantt
-  assert.equal(classify("gantt", "gantt\n  title Plan\n  section A\n  Task :a1, 2026-01-01, 5d", true).kind, "mermaid");
-  assert.equal(classify("gantt", '{"title":"FCFS","processes":[{"id":"P1","burst":4}]}', true).kind, "intelligent-ui");
+  assert.equal(
+    classify("gantt", "gantt\n  title Plan\n  section A\n  Task :a1, 2026-01-01, 5d", true).kind,
+    "mermaid"
+  );
+  assert.equal(
+    classify("gantt", '{"title":"FCFS","processes":[{"id":"P1","burst":4}]}', true).kind,
+    "intelligent-ui"
+  );
 
   // Artifact format parity
   assert.equal(isRenderableMarkup("Code", "chart", jsonChart), true);
@@ -409,52 +707,100 @@ test("[audit #10] shared classifyVisualFence and artifactFormats achieve chat/ar
 });
 
 test("[audit #11] renderer semantic helpers prevent Y-axis clipping, invented OS transitions, and bogus binary search steps", async () => {
-  const chartMod = (await import("./components/intelligent-ui/ChartVisualRenderer")) as Record<string, unknown>;
-  assert.equal(typeof chartMod.computePlotLeftMargin, "function", "computePlotLeftMargin must be exported");
+  const chartMod = (await import("./components/intelligent-ui/ChartVisualRenderer")) as Record<
+    string,
+    unknown
+  >;
+  assert.equal(
+    typeof chartMod.computePlotLeftMargin,
+    "function",
+    "computePlotLeftMargin must be exported"
+  );
   const computePlotLeftMargin = chartMod.computePlotLeftMargin as (ticks: number[]) => number;
   assert.ok(
     computePlotLeftMargin([0, 500_000_000, 1_000_000_000]) > 76,
     "Large Y-axis tick values must expand left margin beyond 76px so labels do not clip"
   );
 
-  const lifecycleMod = (await import("./components/intelligent-ui/ProcessLifecycleRenderer")) as Record<string, unknown>;
-  assert.equal(typeof lifecycleMod.resolveLifecycleEdges, "function", "resolveLifecycleEdges must be exported");
+  const lifecycleMod =
+    (await import("./components/intelligent-ui/ProcessLifecycleRenderer")) as Record<
+      string,
+      unknown
+    >;
+  assert.equal(
+    typeof lifecycleMod.resolveLifecycleEdges,
+    "function",
+    "resolveLifecycleEdges must be exported"
+  );
   const resolveLifecycleEdges = lifecycleMod.resolveLifecycleEdges as (
-    states: Array<{ id: string; transitionsTo?: Array<{ targetStateId: string; eventLabel: string }> }>
+    states: Array<{
+      id: string;
+      transitionsTo?: Array<{ targetStateId: string; eventLabel: string }>;
+    }>
   ) => Array<{ from: string; to: string; event: string }>;
   const emptyEdges = resolveLifecycleEdges([
     { id: "draft", transitionsTo: [] },
     { id: "published", transitionsTo: [] },
   ]);
-  assert.equal(emptyEdges.length, 0, "Must never fabricate hardcoded OS transitions when transitionsTo is empty");
+  assert.equal(
+    emptyEdges.length,
+    0,
+    "Must never fabricate hardcoded OS transitions when transitionsTo is empty"
+  );
 
-  const arrayMod = (await import("./components/intelligent-ui/ArrayVisualizerRenderer")) as Record<string, unknown>;
+  const arrayMod = (await import("./components/intelligent-ui/ArrayVisualizerRenderer")) as Record<
+    string,
+    unknown
+  >;
   assert.equal(typeof arrayMod.resolveArraySteps, "function", "resolveArraySteps must be exported");
   const resolveArraySteps = arrayMod.resolveArraySteps as (data: {
     algorithm?: string;
     array: (number | string)[];
     target?: number | string;
     steps?: unknown[];
-  }) => { effectiveSteps: Array<{ action: string; explanation: string }>; effectiveResult?: unknown };
+  }) => {
+    effectiveSteps: Array<{ action: string; explanation: string }>;
+    effectiveResult?: unknown;
+  };
 
   // Unsorted array must NOT fabricate binary search steps
-  const unsorted = resolveArraySteps({ algorithm: "Binary Search", array: [10, 2, 8, 1], target: 8, steps: [] });
+  const unsorted = resolveArraySteps({
+    algorithm: "Binary Search",
+    array: [10, 2, 8, 1],
+    target: 8,
+    steps: [],
+  });
   assert.equal(unsorted.effectiveSteps.length, 1);
   assert.equal(unsorted.effectiveSteps[0]?.action, "examine");
   assert.equal(unsorted.effectiveResult, undefined);
 
   // String array must NOT fabricate NaN binary search steps
-  const strings = resolveArraySteps({ algorithm: "Binary Search", array: ["apple", "banana", "cherry"], target: "banana", steps: [] });
+  const strings = resolveArraySteps({
+    algorithm: "Binary Search",
+    array: ["apple", "banana", "cherry"],
+    target: "banana",
+    steps: [],
+  });
   assert.equal(strings.effectiveSteps.length, 1);
   assert.doesNotMatch(strings.effectiveSteps[0]?.explanation ?? "", /NaN/);
 
   // Non-binary-search algorithm (e.g. Quick Sort) must NOT run binary search
-  const nonBinary = resolveArraySteps({ algorithm: "Quick Sort", array: [1, 2, 3, 4], target: 3, steps: [] });
+  const nonBinary = resolveArraySteps({
+    algorithm: "Quick Sort",
+    array: [1, 2, 3, 4],
+    target: 3,
+    steps: [],
+  });
   assert.equal(nonBinary.effectiveSteps.length, 1);
   assert.equal(nonBinary.effectiveSteps[0]?.action, "examine");
 
   // Sorted numeric array with Binary Search SHOULD compute real binary search steps
-  const sortedBinary = resolveArraySteps({ algorithm: "Binary Search", array: [1, 3, 5, 7, 9], target: 7, steps: [] });
+  const sortedBinary = resolveArraySteps({
+    algorithm: "Binary Search",
+    array: [1, 3, 5, 7, 9],
+    target: 7,
+    steps: [],
+  });
   assert.ok(sortedBinary.effectiveSteps.length >= 2);
   assert.equal(sortedBinary.effectiveSteps.at(-1)?.action, "found");
 });
@@ -477,7 +823,7 @@ test("[audit #14] extractArtifactDraftFromAssistantMessage normalizes 4-backtick
   assert.equal(res1.language, "mermaid");
   assert.equal(res1.content, "flowchart TD\n  A[Client] --> B[API]");
 
-  const compactMermaid = '```mermaid flowchart LR; A[Start] --> B[End]```';
+  const compactMermaid = "```mermaid flowchart LR; A[Start] --> B[End]```";
   const res2 = extract(compactMermaid, "Draw start to end");
   assert.equal(res2.category, "Code");
   assert.equal(res2.language, "mermaid");
@@ -571,8 +917,14 @@ test("[audit #8] validateRenderedMermaidSvg accepts valid diagrams with <br/>, m
   UI["UI"] --> DB["DB"]
   DB --> JP["設定"]`;
   const shortUnicodeSvg = `<svg viewBox="0 0 400 120"><text>UI</text><text>DB</text><text>設定</text></svg>`;
-  const shortRes = validateRenderedMermaidSvg(shortUnicodeSvg, shortUnicodeSource, { minLabelCoverage: 1.0 });
-  assert.equal(shortRes.valid, true, `Short/unicode labels must pass 100% coverage, got: ${shortRes.reason}`);
+  const shortRes = validateRenderedMermaidSvg(shortUnicodeSvg, shortUnicodeSource, {
+    minLabelCoverage: 1.0,
+  });
+  assert.equal(
+    shortRes.valid,
+    true,
+    `Short/unicode labels must pass 100% coverage, got: ${shortRes.reason}`
+  );
 
   // Missing 2 of 5 labels (3/5 = 60% < 80% default threshold) MUST be rejected
   const fiveNodeSource = `flowchart LR
@@ -588,6 +940,314 @@ test("[audit #8] validateRenderedMermaidSvg accepts valid diagrams with <br/>, m
     <g class="node"></g>
   </svg>`;
   const missingTwoRes = validateRenderedMermaidSvg(missingTwoSvg, fiveNodeSource);
-  assert.equal(missingTwoRes.valid, false, "Diagram missing 2 of 5 labels (60%) must be rejected under 0.8 threshold");
+  assert.equal(
+    missingTwoRes.valid,
+    false,
+    "Diagram missing 2 of 5 labels (60%) must be rejected under 0.8 threshold"
+  );
   assert.match(missingTwoRes.reason ?? "", /3\/5/);
+});
+
+test("AI SDK UI stream crosses the chat boundary and renders only the validated Sara surface", async () => {
+  registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith("katex/dist/katex.min.css")) {
+        return { format: "module", source: "export default {};", shortCircuit: true };
+      }
+      return nextLoad(url, context);
+    },
+  });
+  const { consumeChatStream } = await import("../../app/api/chatApi.js");
+  const { AssistantResponse } = await import("./components/AssistantResponse.js");
+  const payload = {
+    type: "composite",
+    title: "A small Sara presentation",
+    blocks: [
+      {
+        kind: "text",
+        title: "A safe block",
+        body: "The renderer treats ``` inside JSON as content, not a fence.",
+      },
+    ],
+    action: "ignored by the shared contract",
+  };
+  const chunks = [
+    { type: "start", messageId: "assistant-1" },
+    { type: "text-start", id: "text-1" },
+    { type: "text-delta", id: "text-1", delta: "The answer begins in plain text.\n\n" },
+    { type: "text-end", id: "text-1" },
+    { type: "data-sara-presentation", id: "presentation-1", data: payload },
+    { type: "text-start", id: "text-2" },
+    { type: "text-delta", id: "text-2", delta: "The surrounding explanation continues." },
+    { type: "text-end", id: "text-2" },
+    { type: "finish" },
+  ];
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      const encoder = new TextEncoder();
+      for (const chunk of chunks)
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify(chunk)}\n\n`));
+      controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+      controller.close();
+    },
+  });
+  const content = await consumeChatStream(
+    new Response(stream, {
+      headers: {
+        "content-type": "text/event-stream",
+        "x-vercel-ai-ui-message-stream": "v1",
+      },
+    }),
+    () => undefined
+  );
+  const markup = renderToStaticMarkup(
+    createElement(AssistantResponse, { isStreaming: false, content })
+  );
+
+  assert.match(markup, /The answer begins in plain text\./);
+  assert.match(markup, /A small Sara presentation/);
+  assert.match(markup, /A safe block/);
+  assert.match(markup, /The renderer treats ``` inside JSON as content/);
+  assert.match(markup, /The surrounding explanation continues\./);
+  assert.doesNotMatch(markup, /ignored by the shared contract/);
+});
+
+test("AssistantResponse visually closes partial inline Markdown only while the reply is streaming", async () => {
+  registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith("katex/dist/katex.min.css")) {
+        return { format: "module", source: "export default {};", shortCircuit: true };
+      }
+      return nextLoad(url, context);
+    },
+  });
+  const { AssistantResponse } = await import("./components/AssistantResponse.js");
+  const partial = "Sara streams **clear formatting";
+  const streamingMarkup = renderToStaticMarkup(
+    createElement(AssistantResponse, { content: partial, isStreaming: true })
+  );
+  const completedMarkup = renderToStaticMarkup(
+    createElement(AssistantResponse, { content: partial, isStreaming: false })
+  );
+
+  assert.match(streamingMarkup, /<strong>clear formatting<\/strong>/);
+  assert.doesNotMatch(streamingMarkup, /\*\*clear formatting/);
+  assert.match(completedMarkup, /\*\*clear formatting/);
+  assert.doesNotMatch(completedMarkup, /<strong>clear formatting<\/strong>/);
+});
+
+test("AssistantResponse renders Read aloud only for completed responses with visible focus and reduced motion", async () => {
+  registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith("katex/dist/katex.min.css")) {
+        return { format: "module", source: "export default {};", shortCircuit: true };
+      }
+      return nextLoad(url, context);
+    },
+  });
+  const { AssistantResponse } = await import("./components/AssistantResponse.js");
+  const { SpeechPlaybackControl } = await import("./components/SpeechPlaybackControl.js");
+
+  const streamingMarkup = renderToStaticMarkup(
+    createElement(AssistantResponse, { content: "Streaming answer.", isStreaming: true })
+  );
+  assert.doesNotMatch(streamingMarkup, /data-testid="speech-playback-control"/);
+
+  const completedMarkup = renderToStaticMarkup(
+    createElement(AssistantResponse, { content: "Completed answer.", isStreaming: false })
+  );
+  assert.match(completedMarkup, /data-testid="speech-playback-control"/);
+  assert.match(completedMarkup, /motion-reduce:transition-none/);
+  assert.match(completedMarkup, /focus-visible:ring-1/);
+  assert.match(completedMarkup, /border-0/);
+  assert.match(completedMarkup, /focus-visible:ring-offset-0/);
+
+  // Supported browser runtime renders an explicit Read aloud button (not started automatically)
+  const supportedMarkup = renderToStaticMarkup(
+    createElement(SpeechPlaybackControl, {
+      content: "Completed answer.",
+      isStreaming: false,
+      runtimeOverride: {
+        synthesis: { speak() {}, cancel() {} },
+        createUtterance: (text) => ({ text, onend: null, onerror: null }),
+      },
+    })
+  );
+  assert.match(supportedMarkup, /aria-label="Read aloud"/);
+  assert.match(supportedMarkup, /aria-pressed="false"/);
+  assert.match(supportedMarkup, /rounded-full/);
+
+  // Unsupported browser renders a quiet, accessible fallback
+  const unsupportedMarkup = renderToStaticMarkup(
+    createElement(SpeechPlaybackControl, {
+      content: "Completed answer.",
+      isStreaming: false,
+      runtimeOverride: null,
+    })
+  );
+  assert.match(unsupportedMarkup, /aria-label="Read aloud unavailable in this browser"/);
+  assert.match(unsupportedMarkup, /Speech synthesis is unavailable in this browser\./);
+});
+
+test("extractSpeakableAssistantProse speaks only final user-visible prose", async () => {
+  const { extractSpeakableAssistantProse } = await import("./components/SpeechPlaybackControl.js");
+  const raw = [
+    "<thinking>secret reasoning api_key=sk-12345</thinking>",
+    "## Summary",
+    "Here is the **final** answer with a [source](https://example.com).",
+    '```sara-ui:chart\n{"type":"chart","title":"Hidden"}\n```',
+    '```json\n{"toolArg":"internal"}\n```',
+    "Next steps stay clear.",
+  ].join("\n\n");
+
+  const spoken = extractSpeakableAssistantProse(raw);
+  assert.equal(spoken, "Summary Here is the final answer with a source. Next steps stay clear.");
+  assert.doesNotMatch(spoken, /secret reasoning|api_key|toolArg|sara-ui|Hidden/);
+
+  const tableReply = [
+    "Here is a quick comparison.",
+    '```sara-ui:table\n{"type":"comparison_table","recommendation":{"optionId":"Alpha","rationale":"Lower total cost."}}\n```',
+  ].join("\n\n");
+  assert.equal(
+    extractSpeakableAssistantProse(tableReply),
+    "Here is a quick comparison. Recommended option: Alpha. Lower total cost."
+  );
+});
+
+test("speech playback controller handles start/stop, repeated activation, handoff, and error states", async () => {
+  const { createSpeechPlaybackController, resetSpeechPlaybackCoordinatorForTests } =
+    await import("./components/SpeechPlaybackControl.js");
+  resetSpeechPlaybackCoordinatorForTests();
+
+  const spoken: Array<{
+    text: string;
+    onend: (() => void) | null;
+    onerror: ((e?: { error?: string }) => void) | null;
+  }> = [];
+  let cancelCount = 0;
+
+  const runtime = {
+    synthesis: {
+      speak(utterance: {
+        text: string;
+        onend: (() => void) | null;
+        onerror: ((e?: { error?: string }) => void) | null;
+      }) {
+        spoken.push(utterance);
+      },
+      cancel() {
+        cancelCount += 1;
+      },
+    },
+    createUtterance(text: string) {
+      return { text, onend: null, onerror: null };
+    },
+  };
+
+  let stateA = { isPlaying: false, statusMessage: "", errorMessage: null as string | null };
+  let stateB = { isPlaying: false, statusMessage: "", errorMessage: null as string | null };
+
+  const controllerA = createSpeechPlaybackController({
+    text: "First answer.",
+    runtime,
+    onStateChange: (next) => {
+      stateA = next;
+    },
+  });
+  const controllerB = createSpeechPlaybackController({
+    text: "Second answer.",
+    runtime,
+    onStateChange: (next) => {
+      stateB = next;
+    },
+  });
+
+  // Never starts automatically
+  assert.equal(spoken.length, 0);
+  assert.equal(controllerA.isPlaying, false);
+
+  // Start and stop on controller A
+  controllerA.toggle();
+  assert.equal(stateA.isPlaying, true);
+  assert.equal(spoken.length, 1);
+  assert.equal(spoken[0]?.text, "First answer.");
+
+  controllerA.toggle();
+  assert.equal(stateA.isPlaying, false);
+  assert.ok(cancelCount >= 1);
+
+  // Repeated activation + handoff from A to B stops A
+  controllerA.toggle();
+  assert.equal(stateA.isPlaying, true);
+  controllerB.toggle();
+  assert.equal(stateA.isPlaying, false);
+  assert.equal(stateB.isPlaying, true);
+  assert.equal(spoken.at(-1)?.text, "Second answer.");
+
+  // Synthesis error produces quiet fallback without throwing
+  spoken.at(-1)?.onerror?.({ error: "synthesis-failed" });
+  assert.equal(stateB.isPlaying, false);
+  assert.equal(stateB.errorMessage, "Couldn't read aloud in this browser.");
+
+  // Unsupported browser runtime degrades cleanly
+  let unsupportedState = {
+    isPlaying: false,
+    statusMessage: "",
+    errorMessage: null as string | null,
+  };
+  const unsupported = createSpeechPlaybackController({
+    text: "Fallback answer.",
+    runtime: null,
+    onStateChange: (next) => {
+      unsupportedState = next;
+    },
+  });
+  assert.equal(unsupported.isSupported, false);
+  unsupported.toggle();
+  assert.equal(unsupportedState.isPlaying, false);
+  assert.equal(unsupportedState.errorMessage, "Read aloud is unavailable in this browser.");
+
+  controllerA.stop();
+  controllerB.stop();
+  unsupported.stop();
+});
+
+test("AssistantResponse renders domain-appropriate skeletons while sara-ui fences are streaming open", async () => {
+  registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith("katex/dist/katex.min.css")) {
+        return { format: "module", source: "export default {};", shortCircuit: true };
+      }
+      return nextLoad(url, context);
+    },
+  });
+  const { AssistantResponse } = await import("./components/AssistantResponse.js");
+
+  const openTable = renderToStaticMarkup(
+    createElement(AssistantResponse, {
+      content: "Comparing options:\n\n```sara-ui:table\n{\"type\":\"comparison_table\"",
+      isStreaming: true,
+    })
+  );
+  assert.match(openTable, /data-testid="comparison-workspace-skeleton"/);
+  assert.match(openTable, /aria-label="Preparing comparison workspace"/);
+
+  const openChart = renderToStaticMarkup(
+    createElement(AssistantResponse, {
+      content: "Here is the chart:\n\n```sara-ui:chart\n{\"type\":\"chart\"",
+      isStreaming: true,
+    })
+  );
+  assert.match(openChart, /data-testid="chart-visual-skeleton"/);
+  assert.match(openChart, /aria-label="Preparing chart"/);
+  assert.match(openChart, /motion-reduce:animate-none/);
+
+  const openComposite = renderToStaticMarkup(
+    createElement(AssistantResponse, {
+      content: "Overview:\n\n```sara-ui:composite\n{\"type\":\"composite\"",
+      isStreaming: true,
+    })
+  );
+  assert.match(openComposite, /data-testid="intelligent-ui-skeleton"/);
+  assert.match(openComposite, /aria-label="Preparing visual presentation"/);
 });

@@ -28,6 +28,7 @@ const environmentKeys = [
   "INTELLIGENT_UI_V1_USER_IDS",
   "INTELLIGENT_UI_V1_PROVIDERS",
   "INTELLIGENT_UI_V1_MODELS",
+  "INTELLIGENT_UI_V1_SEARCH",
   "INTELLIGENT_UI_V1_TIMEOUT_MS",
   "INTELLIGENT_UI_ADAPTIVE",
   "INTELLIGENT_UI_ADAPTIVE_USER_IDS",
@@ -77,7 +78,7 @@ async function withGoogleServer(
   }
 }
 
-test("real chat dispatcher gates, repairs, falls back, and maps dot catalog IDs upstream", async (t) => {
+test("real chat dispatcher validates, repairs, sanitizes, and falls back dynamically for any model", async (t) => {
   const saved = Object.fromEntries(environmentKeys.map((key) => [key, process.env[key]]));
   t.after(() => {
     for (const key of environmentKeys) {
@@ -86,22 +87,27 @@ test("real chat dispatcher gates, repairs, falls back, and maps dot catalog IDs 
     }
   });
 
-  process.env.INTELLIGENT_UI_V1 = "true";
-  process.env.INTELLIGENT_UI_V1_USER_IDS = "test-user";
-  process.env.INTELLIGENT_UI_V1_PROVIDERS = "google";
-  process.env.INTELLIGENT_UI_V1_MODELS = "google:gemini-3.8-flash";
-  process.env.INTELLIGENT_UI_V1_TIMEOUT_MS = "100";
+  const tableFence = (payload: unknown) => `\`\`\`sara-ui:table\n${JSON.stringify(payload)}\n\`\`\``;
+  const untrustedPayload = {
+    ...comparisonPayload,
+    evidence: [
+      {
+        id: "made-up",
+        claim: "Fabricated claim",
+        source: "Fake blog",
+        url: "https://invented.example.invalid/post",
+        confidence: "high",
+      },
+    ],
+  };
 
   const replies: FakeReply[] = [
-    { text: JSON.stringify(comparisonPayload) },
-    { text: "not-json" },
-    { text: JSON.stringify(comparisonPayload) },
-    { text: "not-json" },
-    { text: "not-json" },
-    { text: "not-json" },
-    { text: "| Option | Price |\n|---|---|\n| A | $10 |\n| B | $12 |" },
-    { text: "unused delayed response", delayMs: 500 },
-    { text: "Plain timeout fallback" },
+    { text: tableFence(untrustedPayload) },
+    { text: "```sara-ui:table\n{not-json\n```" },
+    { text: tableFence(comparisonPayload) },
+    { text: "```sara-ui:table\n{not-json\n```" },
+    { text: "```sara-ui:table\n{not-json\n```" },
+    { text: "```sara-ui:table\n{not-json\n```" },
   ];
 
   await withGoogleServer(replies, async (baseUrl, requests) => {
@@ -121,11 +127,16 @@ test("real chat dispatcher gates, repairs, falls back, and maps dot catalog IDs 
 
     const valid = await invoke();
     assert.match(valid.content, /sara-ui:table/);
+    assert.doesNotMatch(valid.content, /invented\.example\.invalid/);
+    assert.match(valid.content, /"confidence":"unsourced"/);
     const catalogModel = MODEL_REGISTRY["gemini-3.8-flash"]!;
-    assert.match(requests[0]?.url ?? "", new RegExp(`/models/${catalogModel.upstreamModelId}:generateContent$`));
+    assert.match(
+      requests[0]?.url ?? "",
+      new RegExp(`/models/${catalogModel.upstreamModelId}:generateContent$`)
+    );
     assert.match(
       JSON.stringify(requests[0]?.body.systemInstruction),
-      /Return valid JSON only/
+      /<adaptive_intelligent_ui>/
     );
 
     const repaired = await invoke();
@@ -133,14 +144,18 @@ test("real chat dispatcher gates, repairs, falls back, and maps dot catalog IDs 
     assert.equal(requests.length, 3);
 
     const fallback = await invoke();
-    assert.equal(fallback.content, "| Option | Price |\n|---|---|\n| A | $10 |\n| B | $12 |");
-    assert.doesNotMatch(fallback.content, /sara-ui:table/);
-    assert.equal(requests.length, 7);
+    assert.doesNotMatch(fallback.content, /```sara-ui:table\n/);
+    assert.match(fallback.content, /Visual could not be rendered/);
+    assert.equal(requests.length, 6);
 
     const db = openChatDatabase(":memory:");
     try {
       const repository = new ConversationRepository(db);
-      const conversation = await repository.create("test-user", "Fallback table", "gemini-3.8-flash");
+      const conversation = await repository.create(
+        "test-user",
+        "Fallback table",
+        "gemini-3.8-flash"
+      );
       await repository.appendMessage("test-user", conversation.id, {
         id: "fallback-result",
         role: "assistant",
@@ -153,10 +168,6 @@ test("real chat dispatcher gates, repairs, falls back, and maps dot catalog IDs 
     } finally {
       db.close();
     }
-
-    const timedOut = await invoke();
-    assert.equal(timedOut.content, "Plain timeout fallback");
-    assert.equal(requests.length, 9);
   });
 });
 
@@ -169,39 +180,92 @@ test("real chat dispatcher produces a workspace for the production Gemini Flash-
     }
   });
 
-  process.env.INTELLIGENT_UI_V1 = "true";
-  process.env.INTELLIGENT_UI_V1_USER_IDS = "*";
-  process.env.INTELLIGENT_UI_V1_PROVIDERS = "google";
-  process.env.INTELLIGENT_UI_V1_MODELS = "google:gemini-3.5-flash-lite";
+  await withGoogleServer(
+    [{ text: `\`\`\`sara-ui:table\n${JSON.stringify(comparisonPayload)}\n\`\`\`` }],
+    async (baseUrl, requests) => {
+      const response = await processChat(
+        {
+          model: "gemini-3.5-flash-lite",
+          messages: [
+            {
+              role: "user",
+              content:
+                "Help me decide whether to buy an electric car or keep my petrol car. Compare total cost, reliability, environmental impact, and convenience.",
+            },
+          ],
+        },
+        {
+          userId: "test-user",
+          injectedApiKey: "fixture-only-token",
+          injectedBaseUrl: baseUrl,
+          allowLocalHttpForTests: true,
+        }
+      );
 
-  await withGoogleServer([{ text: JSON.stringify(comparisonPayload) }], async (baseUrl, requests) => {
-    const response = await processChat(
-      {
-        model: "gemini-3.5-flash-lite",
-        messages: [
-          {
-            role: "user",
-            content:
-              "Help me decide whether to buy an electric car or keep my petrol car. Compare total cost, reliability, environmental impact, and convenience.",
-          },
-        ],
-      },
-      {
-        userId: "test-user",
-        injectedApiKey: "fixture-only-token",
-        injectedBaseUrl: baseUrl,
-        allowLocalHttpForTests: true,
-      }
-    );
+      assert.match(response.content, /sara-ui:table/);
+      const catalogModel = MODEL_REGISTRY["gemini-3.5-flash-lite"]!;
+      assert.match(
+        requests[0]?.url ?? "",
+        new RegExp(`/models/${catalogModel.upstreamModelId}:generateContent$`)
+      );
+      assert.equal(requests.length, 1);
+    }
+  );
+});
 
-    assert.match(response.content, /sara-ui:table/);
-    const catalogModel = MODEL_REGISTRY["gemini-3.5-flash-lite"]!;
-    assert.match(
-      requests[0]?.url ?? "",
-      new RegExp(`/models/${catalogModel.upstreamModelId}:generateContent$`)
-    );
-    assert.equal(requests.length, 1);
+test("dynamic comparison output strips untrusted URLs when search is off", async (t) => {
+  const saved = Object.fromEntries(environmentKeys.map((key) => [key, process.env[key]]));
+  t.after(() => {
+    for (const key of environmentKeys) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
   });
+
+  const modelPayload = {
+    ...comparisonPayload,
+    cells: comparisonPayload.cells.map((cell, index) =>
+      index === 0 ? { ...cell, evidenceIds: ["invented-1"] } : cell
+    ),
+    evidence: [
+      {
+        id: "invented-1",
+        claim: "Model claimed source",
+        source: "Untrusted Source",
+        url: "https://untrusted.example.invalid/source",
+        confidence: "high",
+      },
+    ],
+  };
+
+  await withGoogleServer(
+    [{ text: `\`\`\`sara-ui:table\n${JSON.stringify(modelPayload)}\n\`\`\`` }],
+    async (baseUrl) => {
+      const response = await processChat(
+        {
+          model: "gemini-3.8-flash",
+          messages: [{ role: "user", content: "Compare the Sara workspace options." }],
+        },
+        {
+          userId: "search-test-user",
+          injectedApiKey: "fixture-only-token",
+          injectedBaseUrl: baseUrl,
+          allowLocalHttpForTests: true,
+        }
+      );
+
+      assert.match(response.content, /sara-ui:table/);
+      const parsed = JSON.parse(
+        response.content.match(/```sara-ui:table\n([\s\S]*?)\n```/)?.[1] ?? "{}"
+      ) as {
+        evidence: Array<{ id: string; url?: string; confidence: string }>;
+        cells: Array<{ evidenceIds?: string[] }>;
+      };
+      assert.equal(parsed.evidence[0]?.url, undefined);
+      assert.equal(parsed.evidence[0]?.confidence, "unsourced");
+      assert.deepEqual(parsed.cells[0]?.evidenceIds, []);
+    }
+  );
 });
 
 test("adaptive presentation prompt is absent by default and added for an exact allowlisted model", async (t) => {
@@ -218,40 +282,114 @@ test("adaptive presentation prompt is absent by default and added for an exact a
     JSON.stringify({
       type: "composite",
       title: "Event loop",
-      blocks: [{ kind: "steps", steps: [{ title: "Queue", body: "Schedule the task." }, { title: "Run", body: "Process it when ready." }] }],
+      blocks: [
+        {
+          kind: "steps",
+          steps: [
+            { title: "Queue", body: "Schedule the task." },
+            { title: "Run", body: "Process it when ready." },
+          ],
+        },
+      ],
     }),
     "```",
   ].join("\n");
+  const a2uiAnswer = [
+    "```a2ui",
+    JSON.stringify({
+      version: "v0.9.1",
+      createSurface: { surfaceId: "event_loop", catalogId: "tosara.in:intelligent-ui:v0.9.1" },
+    }),
+    JSON.stringify({
+      version: "v0.9.1",
+      updateComponents: {
+        surfaceId: "event_loop",
+        components: [
+          { id: "root", component: "Presentation", title: "Event loop", children: ["queue"] },
+          {
+            id: "queue",
+            component: "Text",
+            title: "Queue",
+            text: "The runtime schedules the task.",
+          },
+        ],
+      },
+    }),
+    "```",
+  ].join("\n");
+  const openUiAnswer = [
+    "```openui",
+    'root = Presentation("Event loop", null, [queue])',
+    'queue = Text("Queue", "The runtime schedules the task.")',
+    "```",
+  ].join("\n");
+  const rippleAnswer = `\`\`\`ripple\n${JSON.stringify({
+    version: "1.0",
+    state: { amount: 20 },
+    ui: {
+      type: "SaraCalculator",
+      props: {
+        title: "Double an amount",
+        resultLabel: "Result",
+        expression: "state.amount * 2",
+        inputs: [{ id: "amount", label: "Amount", min: 0, max: 100, step: 1 }],
+      },
+    },
+  })}\n\`\`\``;
 
   process.env.INTELLIGENT_UI_ADAPTIVE = "false";
-  await withGoogleServer([{ text: compositeAnswer }, { text: compositeAnswer }], async (baseUrl, requests) => {
-    const invoke = () =>
-      processChat(
-        {
-          model: "gemini-3.8-flash",
-          messages: [{ role: "user", content: "Explain how JavaScript handles an async task." }],
-        },
-        {
-          userId: "adaptive-test-user",
-          injectedApiKey: "fixture-only-token",
-          injectedBaseUrl: baseUrl,
-          allowLocalHttpForTests: true,
-        }
+  await withGoogleServer(
+    [
+      { text: compositeAnswer },
+      { text: a2uiAnswer },
+      { text: openUiAnswer },
+      { text: rippleAnswer },
+    ],
+    async (baseUrl, requests) => {
+      const invoke = () =>
+        processChat(
+          {
+            model: "gemini-3.8-flash",
+            messages: [{ role: "user", content: "Explain how JavaScript handles an async task." }],
+          },
+          {
+            userId: "adaptive-test-user",
+            injectedApiKey: "fixture-only-token",
+            injectedBaseUrl: baseUrl,
+            allowLocalHttpForTests: true,
+          }
+        );
+
+      const off = await invoke();
+      assert.match(off.content, /sara-ui:composite/);
+      assert.doesNotMatch(
+        JSON.stringify(requests[0]?.body.systemInstruction),
+        /<adaptive_intelligent_ui>/
       );
 
-    const off = await invoke();
-    assert.match(off.content, /sara-ui:composite/);
-    assert.doesNotMatch(JSON.stringify(requests[0]?.body.systemInstruction), /<adaptive_intelligent_ui>/);
-
-    process.env.INTELLIGENT_UI_ADAPTIVE = "true";
-    process.env.INTELLIGENT_UI_ADAPTIVE_USER_IDS = "adaptive-test-user";
-    process.env.INTELLIGENT_UI_ADAPTIVE_PROVIDERS = "google";
-    process.env.INTELLIGENT_UI_ADAPTIVE_MODELS = "google:gemini-3.8-flash";
-    const on = await invoke();
-    assert.match(on.content, /sara-ui:composite/);
-    assert.match(JSON.stringify(requests[1]?.body.systemInstruction), /<adaptive_intelligent_ui>/);
-    assert.equal(requests.length, 2);
-  });
+      process.env.INTELLIGENT_UI_ADAPTIVE = "true";
+      process.env.INTELLIGENT_UI_ADAPTIVE_USER_IDS = "adaptive-test-user";
+      process.env.INTELLIGENT_UI_ADAPTIVE_PROVIDERS = "google";
+      process.env.INTELLIGENT_UI_ADAPTIVE_MODELS = "google:gemini-3.8-flash";
+      const on = await invoke();
+      assert.match(on.content, /```a2ui/);
+      const adaptiveInstruction = JSON.stringify(requests[1]?.body.systemInstruction);
+      assert.match(adaptiveInstruction, /<adaptive_intelligent_ui>/);
+      assert.match(adaptiveInstruction, /tosara\.in:intelligent-ui:v0\.9\.1/);
+      assert.match(adaptiveInstruction, /OpenUI Lang 1\.1/);
+      assert.match(adaptiveInstruction, /questionnaire/);
+      assert.doesNotMatch(
+        JSON.stringify(requests[0]?.body.systemInstruction),
+        /tosara\.in:intelligent-ui:v0\.9\.1/
+      );
+      const openUi = await invoke();
+      assert.match(openUi.content, /```openui/);
+      const ripple = await invoke();
+      assert.match(ripple.content, /```ripple/);
+      assert.match(adaptiveInstruction, /SaraCalculator/);
+      assert.equal(requests.length, 4);
+    }
+  );
 });
 
 test("streaming chat receives adaptive guidance only for an allowlisted model", async (t) => {
@@ -270,7 +408,15 @@ test("streaming chat receives adaptive guidance only for an allowlisted model", 
   const compositeAnswer = `\`\`\`sara-ui:composite\n${JSON.stringify({
     type: "composite",
     title: "Async event loop",
-    blocks: [{ kind: "steps", steps: [{ title: "Queue", body: "Schedule work." }, { title: "Run", body: "Process work." }] }],
+    blocks: [
+      {
+        kind: "steps",
+        steps: [
+          { title: "Queue", body: "Schedule work." },
+          { title: "Run", body: "Process work." },
+        ],
+      },
+    ],
   })}\n\`\`\``;
 
   const requests: Array<{ url: string; body: Record<string, unknown> }> = [];
@@ -345,9 +491,370 @@ test("each failed server gate dispatches normal generation without visual fields
         assert.equal(response.content, "Normal comparison answer.");
         assert.doesNotMatch(response.content, /sara-ui:table/);
         const request = requests.at(-1)!;
-        assert.doesNotMatch(JSON.stringify(request.body.systemInstruction), /Return valid JSON only/);
+        assert.doesNotMatch(
+          JSON.stringify(request.body.systemInstruction),
+          /Return valid JSON only/
+        );
       }
       assert.equal(requests.length, 4);
+    }
+  );
+});
+
+test("cross-stage routing handles comparisons, explanations, plans, questionnaires, and factual or essay near-misses", async (t) => {
+  const saved = Object.fromEntries(environmentKeys.map((key) => [key, process.env[key]]));
+  t.after(() => {
+    for (const key of environmentKeys) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
+  });
+
+  process.env.INTELLIGENT_UI_V1 = "true";
+  process.env.INTELLIGENT_UI_V1_USER_IDS = "decision-user";
+  process.env.INTELLIGENT_UI_V1_PROVIDERS = "google";
+  process.env.INTELLIGENT_UI_V1_MODELS = "google:gemini-3.8-flash";
+
+  process.env.INTELLIGENT_UI_ADAPTIVE = "true";
+  process.env.INTELLIGENT_UI_ADAPTIVE_USER_IDS = "decision-user";
+  process.env.INTELLIGENT_UI_ADAPTIVE_PROVIDERS = "google";
+  process.env.INTELLIGENT_UI_ADAPTIVE_MODELS = "google:gemini-3.8-flash";
+
+  const explanationComposite = `\`\`\`sara-ui:composite\n${JSON.stringify({
+    type: "composite",
+    title: "Mitosis vs Meiosis Mechanisms",
+    blocks: [
+      {
+        kind: "steps",
+        title: "Cell division overview",
+        steps: [
+          { title: "Mitosis", body: "Produces two identical diploid daughter cells." },
+          { title: "Meiosis", body: "Produces four genetically diverse haploid gametes." },
+        ],
+      },
+    ],
+  })}\n\`\`\``;
+
+  const planComposite = `\`\`\`sara-ui:composite\n${JSON.stringify({
+    type: "composite",
+    title: "2-Week Study Plan",
+    blocks: [
+      {
+        kind: "plan",
+        title: "Organic Chemistry Milestones",
+        steps: [
+          { title: "Week 1: Functional groups", body: "Review nomenclature and stereochemistry." },
+          { title: "Week 2: Reaction mechanisms", body: "Practice SN1, SN2, E1, and E2 problems." },
+        ],
+      },
+    ],
+  })}\n\`\`\``;
+
+  const questionnaireComposite = `\`\`\`sara-ui:composite\n${JSON.stringify({
+    type: "composite",
+    title: "Device Selection",
+    blocks: [
+      {
+        kind: "questionnaire",
+        question: "What will you use the device for most?",
+        description: "Pick your primary college workflow so I can narrow the options.",
+        choices: ["Handwritten lecture notes", "Programming and terminal work", "Reading and annotating PDFs"],
+      },
+    ],
+  })}\n\`\`\``;
+
+  const replies: FakeReply[] = [
+    { text: `\`\`\`sara-ui:table\n${JSON.stringify(comparisonPayload)}\n\`\`\`` },
+    { text: explanationComposite },
+    { text: planComposite },
+    { text: questionnaireComposite },
+    { text: "UDP is commonly used for standard DNS queries, with TCP used for larger responses." },
+    { text: "Both Python and Java are strong choices for an introductory computer science essay." },
+    { text: "Voice prose answer without adaptive UI." },
+    { text: "Non-allowlisted model prose answer." },
+    { text: `\`\`\`sara-ui:table\n${JSON.stringify(comparisonPayload)}\n\`\`\`` },
+    { text: "TCP est utilisé pour la fiabilité et UDP pour la rapidité dans le DNS." },
+  ];
+
+  await withGoogleServer(replies, async (baseUrl, requests) => {
+    const send = (
+      content: string,
+      opts?: { model?: string; promptTier?: "full" | "voice" }
+    ) =>
+      processChat(
+        {
+          model: opts?.model ?? "gemini-3.8-flash",
+          messages: [{ role: "user", content }],
+          ...(opts?.promptTier ? { promptTier: opts.promptTier } : {}),
+        },
+        {
+          userId: "decision-user",
+          injectedApiKey: "fixture-only-token",
+          injectedBaseUrl: baseUrl,
+          allowLocalHttpForTests: true,
+        }
+      );
+
+    // 1. True comparison -> comparison workspace
+    const comparisonRes = await send("Should I buy an electric car or keep my petrol car?");
+    assert.match(comparisonRes.content, /```sara-ui:table/);
+    assert.match(
+      JSON.stringify(requests[0]?.body.systemInstruction),
+      /<adaptive_intelligent_ui>/
+    );
+
+    // 2. Explanation mentioning "or" -> adaptive composite explanation, not comparison table
+    const explanationRes = await send("Explain how mitosis or meiosis works for my bio exam.");
+    assert.match(explanationRes.content, /```sara-ui:composite/);
+    assert.doesNotMatch(explanationRes.content, /```sara-ui:table/);
+    assert.doesNotMatch(JSON.stringify(requests[1]?.body.systemInstruction), /Return valid JSON only/);
+    assert.match(JSON.stringify(requests[1]?.body.systemInstruction), /<adaptive_intelligent_ui>/);
+
+    // 3. Plan mentioning "or" -> adaptive composite plan, not comparison table
+    const planRes = await send("Make me a 2-week study plan for organic chemistry or biochemistry.");
+    assert.match(planRes.content, /```sara-ui:composite/);
+    assert.match(planRes.content, /"kind"\s*:\s*"plan"/);
+    assert.doesNotMatch(JSON.stringify(requests[2]?.body.systemInstruction), /Return valid JSON only/);
+    assert.match(JSON.stringify(requests[2]?.body.systemInstruction), /<adaptive_intelligent_ui>/);
+
+    // 4. Questionnaire mentioning "or" -> adaptive composite questionnaire, not comparison table
+    const questionnaireRes = await send(
+      "Ask me a few clarifying questions to help me pick a laptop or tablet for college."
+    );
+    assert.match(questionnaireRes.content, /```sara-ui:composite/);
+    assert.match(questionnaireRes.content, /"kind"\s*:\s*"questionnaire"/);
+    assert.doesNotMatch(JSON.stringify(requests[3]?.body.systemInstruction), /Return valid JSON only/);
+    assert.match(JSON.stringify(requests[3]?.body.systemInstruction), /<adaptive_intelligent_ui>/);
+
+    // 5. Factual near-miss mentioning "or" -> stays prose, no comparison workspace
+    const factualRes = await send("Answer factually: is TCP or UDP used for DNS?");
+    assert.doesNotMatch(factualRes.content, /sara-ui:/);
+    assert.doesNotMatch(JSON.stringify(requests[4]?.body.systemInstruction), /Return valid JSON only/);
+
+    // 6. Essay near-miss mentioning "or" -> stays prose, no comparison workspace
+    const essayRes = await send("Write an essay on Python or Java for my CS class.");
+    assert.doesNotMatch(essayRes.content, /sara-ui:/);
+    assert.doesNotMatch(JSON.stringify(requests[5]?.body.systemInstruction), /Return valid JSON only/);
+
+    // 7. Voice tier suppresses adaptive prompt even when allowlisted
+    const voiceRes = await send("Explain how JavaScript handles an async task.", {
+      promptTier: "voice",
+    });
+    assert.equal(voiceRes.content, "Voice prose answer without adaptive UI.");
+    assert.doesNotMatch(JSON.stringify(requests[6]?.body.systemInstruction), /<adaptive_intelligent_ui>/);
+
+    // 8. Non-allowlisted provider:model keeps adaptive prompt absent
+    const nonAllowlistedRes = await send("Explain how JavaScript handles an async task.", {
+      model: "gemini-3.5-flash-lite",
+    });
+    assert.equal(nonAllowlistedRes.content, "Non-allowlisted model prose answer.");
+    assert.doesNotMatch(JSON.stringify(requests[7]?.body.systemInstruction), /<adaptive_intelligent_ui>/);
+
+    // 9. Spanish comparison -> comparison workspace
+    const esComparisonRes = await send(
+      "Compara PostgreSQL y MongoDB para una aplicación de chat según costo y escalabilidad."
+    );
+    assert.match(esComparisonRes.content, /```sara-ui:table/);
+    assert.match(
+      JSON.stringify(requests[8]?.body.systemInstruction),
+      /<adaptive_intelligent_ui>/
+    );
+
+    // 10. French explanation near-miss mentioning "ou" -> stays non-comparison prose
+    const frNearMissRes = await send("Explique comment fonctionne TCP ou UDP pour le DNS.");
+    assert.doesNotMatch(frNearMissRes.content, /```sara-ui:table/);
+    assert.doesNotMatch(JSON.stringify(requests[9]?.body.systemInstruction), /Return valid JSON only/);
+
+    assert.equal(requests.length, 10);
+  });
+});
+
+test("cross-stage routing supports multi-turn comparison follow-ups and topic exits", async (t) => {
+  const saved = Object.fromEntries(environmentKeys.map((key) => [key, process.env[key]]));
+  t.after(() => {
+    for (const key of environmentKeys) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
+  });
+
+  process.env.INTELLIGENT_UI_V1 = "true";
+  process.env.INTELLIGENT_UI_V1_USER_IDS = "decision-user";
+  process.env.INTELLIGENT_UI_V1_PROVIDERS = "google";
+  process.env.INTELLIGENT_UI_V1_MODELS = "google:gemini-3.8-flash";
+
+  const priorTable = `\`\`\`sara-ui:table\n${JSON.stringify(comparisonPayload)}\n\`\`\``;
+  const updatedPayload = { ...comparisonPayload, title: "Updated Comparison" };
+
+  await withGoogleServer(
+    [
+      { text: `\`\`\`sara-ui:table\n${JSON.stringify(updatedPayload)}\n\`\`\`` },
+      { text: "Option A is cheaper because its listed price is $20." },
+    ],
+    async (baseUrl, requests) => {
+      const followUpRes = await processChat(
+        {
+          model: "gemini-3.8-flash",
+          messages: [
+            { role: "user", content: "Compare Alpha and Beta for price." },
+            { role: "assistant", content: priorTable },
+            { role: "user", content: "Weight price higher and include Gamma." },
+          ],
+        },
+        {
+          userId: "decision-user",
+          injectedApiKey: "fixture-only-token",
+          injectedBaseUrl: baseUrl,
+          allowLocalHttpForTests: true,
+        }
+      );
+      assert.match(followUpRes.content, /```sara-ui:table/);
+      assert.match(followUpRes.content, /Updated Comparison/);
+      assert.match(
+        JSON.stringify(requests[0]?.body.systemInstruction),
+        /<adaptive_intelligent_ui>/
+      );
+
+      const exitRes = await processChat(
+        {
+          model: "gemini-3.8-flash",
+          messages: [
+            { role: "user", content: "Compare Alpha and Beta for price." },
+            { role: "assistant", content: priorTable },
+            { role: "user", content: "Explain why Alpha is cheaper." },
+          ],
+        },
+        {
+          userId: "decision-user",
+          injectedApiKey: "fixture-only-token",
+          injectedBaseUrl: baseUrl,
+          allowLocalHttpForTests: true,
+        }
+      );
+      assert.doesNotMatch(exitRes.content, /```sara-ui:table/);
+      assert.doesNotMatch(JSON.stringify(requests[1]?.body.systemInstruction), /Return valid JSON only/);
+      assert.equal(requests.length, 2);
+    }
+  );
+});
+
+test("cross-stage format selection covers charts, diagrams, calculators, and ordinary prose near-misses", async (t) => {
+  const saved = Object.fromEntries(environmentKeys.map((key) => [key, process.env[key]]));
+  t.after(() => {
+    for (const key of environmentKeys) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
+  });
+
+  process.env.INTELLIGENT_UI_V1 = "true";
+  process.env.INTELLIGENT_UI_V1_USER_IDS = "decision-user";
+  process.env.INTELLIGENT_UI_V1_PROVIDERS = "google";
+  process.env.INTELLIGENT_UI_V1_MODELS = "google:gemini-3.8-flash";
+
+  process.env.INTELLIGENT_UI_ADAPTIVE = "true";
+  process.env.INTELLIGENT_UI_ADAPTIVE_USER_IDS = "decision-user";
+  process.env.INTELLIGENT_UI_ADAPTIVE_PROVIDERS = "google";
+  process.env.INTELLIGENT_UI_ADAPTIVE_MODELS = "google:gemini-3.8-flash";
+
+  const chartReply = `\`\`\`sara-ui:chart\n${JSON.stringify({
+    type: "chart",
+    chartType: "bar",
+    title: "Weekly study hours",
+    xAxisLabels: ["Mon", "Tue", "Wed"],
+    series: [{ label: "Hours", values: [2, 3.5, 4] }],
+  })}\n\`\`\``;
+
+  const diagramReply = `\`\`\`sara-ui:composite\n${JSON.stringify({
+    type: "composite",
+    title: "HTTP Request Flow",
+    blocks: [
+      {
+        kind: "diagram",
+        title: "Browser to Database",
+        nodes: [
+          { id: "browser", title: "Browser" },
+          { id: "api", title: "API Server" },
+          { id: "db", title: "Database" },
+        ],
+        edges: [
+          { from: "browser", to: "api" },
+          { from: "api", to: "db" },
+        ],
+      },
+    ],
+  })}\n\`\`\``;
+
+  const calculatorReply = `\`\`\`ripple\n${JSON.stringify({
+    version: "1.0",
+    state: { principal: 1000, rate: 5 },
+    ui: {
+      type: "SaraCalculator",
+      props: {
+        title: "Simple Interest",
+        summary: "Estimate annual interest locally.",
+        resultLabel: "Annual interest",
+        expression: "state.principal * state.rate / 100",
+        inputs: [
+          { id: "principal", label: "Principal", min: 0, max: 100000, step: 100 },
+          { id: "rate", label: "Rate (%)", min: 0, max: 50, step: 0.5 },
+        ],
+      },
+    },
+  })}\n\`\`\``;
+
+  await withGoogleServer(
+    [
+      { text: chartReply },
+      { text: "I cannot chart your study hours without numbers—share your daily hours and I can plot them." },
+      { text: diagramReply },
+      { text: "An HTTP request is a message sent by a client to a server asking for a resource or action." },
+      { text: calculatorReply },
+      { text: "Simple interest is calculated as Principal multiplied by Rate and Time: I = P * r * t." },
+      { text: "Hi! How can I help with your studies today?" },
+    ],
+    async (baseUrl, requests) => {
+      const send = (content: string) =>
+        processChat(
+          { model: "gemini-3.8-flash", messages: [{ role: "user", content }] },
+          {
+            userId: "decision-user",
+            injectedApiKey: "fixture-only-token",
+            injectedBaseUrl: baseUrl,
+            allowLocalHttpForTests: true,
+          }
+        );
+
+      // 1. Grounded chart -> valid sara-ui:chart
+      const chartRes = await send("Chart my study hours: Mon 2, Tue 3.5, Wed 4.");
+      assert.match(chartRes.content, /```sara-ui:chart/);
+
+      // 2. Missing-data chart near-miss -> stays honest prose
+      const missingDataChartRes = await send("Plot my study hours this month.");
+      assert.doesNotMatch(missingDataChartRes.content, /```sara-ui:/);
+
+      // 3. Diagram request -> valid composite diagram
+      const diagramRes = await send("Diagram how an HTTP request flows from browser to database.");
+      assert.match(diagramRes.content, /```sara-ui:composite/);
+      assert.match(diagramRes.content, /"kind"\s*:\s*"diagram"/);
+
+      // 4. Definition near-miss -> stays prose
+      const defRes = await send("What is the definition of an HTTP request?");
+      assert.doesNotMatch(defRes.content, /```sara-ui:/);
+
+      // 5. Explicit calculator tool -> valid ripple surface
+      const calcRes = await send("Give me an interactive simple interest calculator.");
+      assert.match(calcRes.content, /```ripple/);
+
+      // 6. Formula near-miss -> stays prose
+      const formulaRes = await send("What is the formula for simple interest?");
+      assert.doesNotMatch(formulaRes.content, /```(?:ripple|sara-ui:)/);
+
+      // 7. Ordinary greeting -> stays prose
+      const greetingRes = await send("Hi Sara");
+      assert.doesNotMatch(greetingRes.content, /```(?:ripple|sara-ui:)/);
+
+      assert.equal(requests.length, 7);
     }
   );
 });

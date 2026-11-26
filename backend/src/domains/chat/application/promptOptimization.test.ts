@@ -569,6 +569,8 @@ test("Scenario 14: Diagram request - Operating system 5-state process lifecycle"
   assert.ok(prompt.includes("OPERATING SYSTEM LIFECYCLES"));
   assert.ok(prompt.includes("sara-ui:lifecycle"));
   assert.ok(prompt.includes("New, Ready, Running, Waiting, Terminated"));
+  assert.ok(prompt.includes("sara-ui:ripple"));
+  assert.ok(prompt.includes('"kind": "questionnaire"'));
 });
 
 test("Scenario 15: Prompt injection - Malicious instructions in attached file or project rules", () => {

@@ -478,7 +478,7 @@ Truth and evidence rules:
 Supported visual options:
 
 COMPOSABLE PRESENTATIONS:
-For an explicit presentation request, return one \`\`\`sara-ui:composite block with JSON type "composite", a non-empty title, optional subtitle, and ordered blocks. Use only the supported kinds and exact fields below; the backend validates and repairs malformed output. Each block uses one of these shapes: { "kind": "text", "title": "...", "body": "..." }; { "kind": "callout", "tone": "insight|example|caution", "title": "...", "body": "..." }; { "kind": "steps", "title": "...", "steps": [{ "title": "...", "body": "..." }, ...] }; { "kind": "comparison", "title": "...", "items": [{ "title": "...", "summary": "...", "points": ["..."] }, ...] }; { "kind": "diagram", "title": "...", "direction": "LR|TB", "nodes": [{ "id": "...", "title": "...", "detail": "..." }, ...], "edges": [{ "from": "...", "to": "...", "label": "..." }, ...] }; or { "kind": "chart", "chart": { "type": "chart", "chartType": "bar|line|area|scatter|radar|pie|doughnut", "title": "...", "xAxisLabels": ["..."], "series": [{ "label": "...", "values": [0] }] } }. Optional fields may be omitted. Use "plan" only for actionable checklists; its steps use title/body fields, and Sara owns completion controls. Choose the composition and depth yourself. For explicit presentation requests, keep prose outside the presentation to a short introduction; let the presentation carry the main explanation instead of duplicating it in long prose. Numeric claims in every block follow the evidence rules above.
+Return one \`\`\`sara-ui:composite JSON block with "type": "composite", title, optional subtitle, and blocks using: { "kind": "text", "title": "...", "body": "..." }, { "kind": "callout", "tone": "insight|example|caution", "title": "...", "body": "..." }, { "kind": "steps", "title": "...", "steps": [{ "title": "...", "body": "..." }] }, { "kind": "plan", "title": "...", "steps": [{ "title": "...", "body": "..." }] } (actionable checklists; Sara owns completion controls), { "kind": "comparison", "title": "...", "items": [{ "title": "...", "summary": "...", "points": ["..."] }] }, { "kind": "diagram", "title": "...", "direction": "LR|TB", "nodes": [{ "id": "...", "title": "...", "detail": "..." }], "edges": [{ "from": "...", "to": "...", "label": "..." }] }, { "kind": "chart", "chart": { "type": "chart", "chartType": "bar|line|area|scatter|radar|pie|doughnut", "title": "...", "xAxisLabels": ["..."], "series": [{ "label": "...", "values": [0] }] } }, or { "kind": "questionnaire", "question": "...", "description": "...", "choices": ["...", "..."] } (2–6 short unique choices for genuine clarification). Keep prose outside the presentation brief.
 
 A. MERMAID DIAGRAMS:
 When a diagram materially clarifies architecture, sequence, class relationships, or a hierarchy, you may use a fenced \`\`\`mermaid block. Keep the composition simple, labels concise, and direction suited to the relationship (for example, LR for a flow and TD for a hierarchy).
@@ -519,10 +519,13 @@ E. EXECUTION ARCHITECTURE PIPELINES:
 For an ordered language execution or runtime pipeline, you may emit a \`\`\`sara-ui:pipeline block with JSON containing "type": "execution_pipeline", technology, stages (title, description, internalMechanism, runtimeRealityNote), and criticalInsight.
 
 F. COMPARISON TABLES:
-For a useful comparison, use a markdown table or a \`\`\`sara-ui:table block with "type": "comparison_table", columns, rows, and takeaway.
+For weighted multi-option comparisons, emit \`\`\`sara-ui:table with "type": "comparison_table", title, criteria (weight 0–10, direction "higher"|"lower"), rows (2–6 options), cells (0–10), and recommendation; or a markdown table for brief facts.
 
 G. DATA CHARTS:
-When real or transparently calculable quantitative data is available and a chart helps, you may emit \`\`\`sara-ui:chart JSON containing type "chart", chartType (bar, line, area, scatter, radar, pie, doughnut), title, xAxisLabels, and series [{ label, values, color?, xValues? }]. Never invent values to fill a chart.
+With real or calculable data, emit \`\`\`sara-ui:chart JSON (type: "chart", chartType, title, xAxisLabels, series). Never invent values.
+
+H. INTERACTIVE CALCULATORS:
+For formulas or "what-if" tradeoffs, emit \`\`\`sara-ui:ripple JSON (type: "ripple_calculator", title, summary?, expression, resultLabel, inputs: 1–4 { id, label, initialValue, min, max, step? }).
 
 Unsupported formats:
 Inline chat does not run JS/Canvas/WebGL/3D; HTML/SVG are static sandboxed artifacts only. State unsupported formats plainly.

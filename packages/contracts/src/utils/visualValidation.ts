@@ -2,12 +2,7 @@ import DOMPurify from "isomorphic-dompurify";
 import type { CompositePresentationPayload, MermaidPayload } from "../types/intelligentUi.js";
 import { resolveIntelligentUi } from "./intelligentUiResolution.js";
 
-export type VisualIntentKind =
-  | "none"
-  | "diagram"
-  | "chart"
-  | "presentation"
-  | "visual";
+export type VisualIntentKind = "none" | "diagram" | "chart" | "presentation" | "visual";
 
 export interface ExtractedFence {
   rawFence: string;
@@ -149,7 +144,7 @@ function splitCompactMermaidStatements(source: string): string {
 
 const MERMAID_LANG_ALIAS_RE = /^(?:mermaid(?::[\w-]+)?|mmd)$/i;
 const VISUAL_JSON_LANG_RE =
-  /^(?:sara-ui(?::[\w-]+)?|json:[\w-]+|presentation|slides?|infographic|gantt|chart|pie|doughnut|donut|barchart|linechart|areachart)$/i;
+  /^(?:sara-ui(?::[\w-]+)?|json:[\w-]+|presentation|slides?|infographic|gantt|chart|pie|doughnut|donut|barchart|linechart|areachart|ripple)$/i;
 
 function longestBacktickRun(value: string): number {
   let max = 0;
@@ -331,7 +326,8 @@ const VISUAL_CREATE_VERB =
   "(?:draw|create|make|build|generate|sketch|render|illustrate|produce|design|prepare|draft|craft|display|provide|give\\s+me|show(?:\\s+me)?|put\\s+together|map\\s+out|turn\\s+.+?\\s+into|convert\\s+.+?\\s+into|put\\s+.+?\\s+into|walk\\s+me\\s+through|can\\s+i\\s+get|could\\s+i\\s+get|(?:i\\s+)?need|(?:i\\s+)?want)";
 
 const TERSE_PREFIX = "(?:(?:a|an|quick|simple|brief|short)\\s+)*";
-const TERSE_SEP = "(?:\\s*[:\\-–—]|\\s+(?:on|about|for|of|showing|comparing|summarizing|illustrating|depicting|plotting)\\b)";
+const TERSE_SEP =
+  "(?:\\s*[:\\-–—]|\\s+(?:on|about|for|of|showing|comparing|summarizing|illustrating|depicting|plotting)\\b)";
 
 const DIAGRAM_NOUN =
   "(?:flowchart|flow\\s*chart|sequence\\s*diagram|state\\s*diagram|class\\s*diagram|er\\s*diagram|architecture\\s*diagram|lifecycle\\s*diagram|pipeline\\s*diagram|mind\\s*map|gantt(?:\\s*chart)?|diagram)";
@@ -355,31 +351,16 @@ const CREATE_DIAGRAM_RE = new RegExp(
   `\\b${VISUAL_CREATE_VERB}\\b[^?.!]*\\b${DIAGRAM_NOUN}\\b`,
   "i"
 );
-const DIRECT_DIAGRAM_RE = new RegExp(
-  `^\\s*${TERSE_PREFIX}${DIAGRAM_NOUN}${TERSE_SEP}`,
-  "i"
-);
+const DIRECT_DIAGRAM_RE = new RegExp(`^\\s*${TERSE_PREFIX}${DIAGRAM_NOUN}${TERSE_SEP}`, "i");
 const IMPERATIVE_DIAGRAM_VERB_RE =
   /^\s*(?:(?:please|can\s+you|could\s+you)\s+)?diagram\s+(?:the|a|an|my|this|how)\b/i;
-const AS_DIAGRAM_RE = new RegExp(
-  `\\b(?:as|in|with)\\s+(?:a|an)\\s+${DIAGRAM_NOUN}\\b`,
-  "i"
-);
+const AS_DIAGRAM_RE = new RegExp(`\\b(?:as|in|with)\\s+(?:a|an)\\s+${DIAGRAM_NOUN}\\b`, "i");
 
-const CREATE_CHART_RE = new RegExp(
-  `\\b${VISUAL_CREATE_VERB}\\b[^?.!]*\\b${CHART_NOUN}\\b`,
-  "i"
-);
-const DIRECT_CHART_RE = new RegExp(
-  `^\\s*${TERSE_PREFIX}${CHART_NOUN}${TERSE_SEP}`,
-  "i"
-);
+const CREATE_CHART_RE = new RegExp(`\\b${VISUAL_CREATE_VERB}\\b[^?.!]*\\b${CHART_NOUN}\\b`, "i");
+const DIRECT_CHART_RE = new RegExp(`^\\s*${TERSE_PREFIX}${CHART_NOUN}${TERSE_SEP}`, "i");
 const IMPERATIVE_CHART_VERB_RE =
   /^\s*(?:(?:please|can\s+you|could\s+you)\s+)?(?:plot|chart|graph)\s+(?!theory\b|coloring\b|neural\b|traversal\b|algorithm\b)/i;
-const AS_CHART_RE = new RegExp(
-  `\\b(?:as|in|with)\\s+(?:a|an)\\s+${CHART_NOUN}\\b`,
-  "i"
-);
+const AS_CHART_RE = new RegExp(`\\b(?:as|in|with)\\s+(?:a|an)\\s+${CHART_NOUN}\\b`, "i");
 
 const VISUALIZE_VERB_RE = /\bvisuali[sz](?:e|ing)\b/i;
 const VISUALLY_ADVERB_RE =
@@ -455,6 +436,9 @@ const DIRECT_INTELLIGENT_UI_LANGS = new Set([
   "linechart",
   "areachart",
   "presentation",
+  "a2ui",
+  "openui",
+  "ripple",
   "slide",
   "slides",
   "infographic",
@@ -464,7 +448,7 @@ function inferBrokenVisualTypeFromJson(code: string): string | undefined {
   const declared = /"type"\s*:\s*"([a-zA-Z_-]+)"/i.exec(code)?.[1];
   if (
     declared &&
-    /chart|gantt|array|lifecycle|pipeline|comparison|table|mermaid|diagram|composite|presentation/i.test(
+    /chart|gantt|array|lifecycle|pipeline|comparison|table|mermaid|diagram|composite|presentation|ripple/i.test(
       declared
     )
   ) {
@@ -476,6 +460,7 @@ function inferBrokenVisualTypeFromJson(code: string): string | undefined {
   if (/"internalMechanism"\s*:|"stages"\s*:/i.test(code)) return "pipeline";
   if (/"columns"\s*:|"headers"\s*:/i.test(code)) return "comparison_table";
   if (/"array"\s*:|"target"\s*:/i.test(code)) return "array";
+  if (/"expression"\s*:|"resultLabel"\s*:/i.test(code)) return "ripple_calculator";
   return undefined;
 }
 
@@ -516,6 +501,24 @@ export function classifyVisualFence(
     return { kind: "mermaid", chart: code, title: "Gantt Timeline Diagram", isTruncated };
   }
 
+  if (normLang === "a2ui" || normLang === "sara-ui:a2ui") {
+    return {
+      kind: "intelligent-ui",
+      payload: code,
+      fenceType: "a2ui",
+      isTruncated,
+    };
+  }
+
+  if (normLang === "openui") {
+    return {
+      kind: "intelligent-ui",
+      payload: code,
+      fenceType: "openui",
+      isTruncated,
+    };
+  }
+
   const isDirectSaraUi =
     normLang === "sara-ui" ||
     normLang.startsWith("sara-ui:") ||
@@ -530,7 +533,10 @@ export function classifyVisualFence(
       fenceType = normLang.slice("json:".length).trim();
     } else if (DIRECT_INTELLIGENT_UI_LANGS.has(normLang)) {
       fenceType =
-        normLang === "presentation" || normLang === "slide" || normLang === "slides" || normLang === "infographic"
+        normLang === "presentation" ||
+        normLang === "slide" ||
+        normLang === "slides" ||
+        normLang === "infographic"
           ? "composite"
           : normLang;
     }
@@ -557,9 +563,10 @@ export function classifyVisualFence(
       const hasVisualStructure =
         Array.isArray(parsed) ||
         (typeof raw.type === "string" &&
-          /chart|gantt|array|lifecycle|pipeline|comparison|table|mermaid|diagram|composite|presentation/i.test(
+          /chart|gantt|array|lifecycle|pipeline|comparison|table|mermaid|diagram|composite|presentation|ripple/i.test(
             raw.type
           )) ||
+        (typeof raw.expression === "string" && typeof raw.resultLabel === "string") ||
         (Array.isArray(raw.array) && Array.isArray(raw.steps)) ||
         Array.isArray(raw.processes) ||
         Array.isArray(raw.states) ||
@@ -652,12 +659,15 @@ export function validateVisualResponse(
   for (const fence of fences) {
     const lang = fence.language.trim().toLowerCase();
     const isMermaid = lang === "mermaid" || (lang === "gantt" && /^\s*gantt\b/i.test(fence.body));
+    const isLineVisualDsl = lang === "a2ui" || lang === "sara-ui:a2ui" || lang === "openui";
     const isVisualJson = VISUAL_JSON_LANG_RE.test(lang);
     const isJsonWithVisual =
       lang === "json" &&
-      /"(?:type|chartType|series|blocks|processes|states|stages|nodes)"\s*:/.test(fence.body);
+      /"(?:type|chartType|series|blocks|processes|states|stages|nodes|expression|resultLabel|inputs|criteria|cells)"\s*:/.test(
+        fence.body
+      );
 
-    if (!isMermaid && !isVisualJson && !isJsonWithVisual) {
+    if (!isMermaid && !isLineVisualDsl && !isVisualJson && !isJsonWithVisual) {
       continue;
     }
 
@@ -665,9 +675,7 @@ export function validateVisualResponse(
 
     if (!fence.isClosed) {
       hasTruncatedFence = true;
-      issues.push(
-        `The ${lang || "visual"} block was not closed (truncated response).`
-      );
+      issues.push(`The ${lang || "visual"} block was not closed (truncated response).`);
       continue;
     }
 
@@ -677,6 +685,20 @@ export function validateVisualResponse(
         validVisualTypes.push("mermaid");
       } else {
         issues.push(...check.issues);
+      }
+      continue;
+    }
+
+    if (isLineVisualDsl) {
+      const result = validateStructuredVisualObject(fence.body, fence.language);
+      if (result.valid && result.type) {
+        validVisualTypes.push(result.type);
+        if (result.type === "composite") {
+          if (result.isTextOnlyPresentation) compositeTextOnly = true;
+          else compositeWithDiagramOrChart = true;
+        }
+      } else {
+        issues.push(...result.issues);
       }
       continue;
     }
@@ -768,12 +790,7 @@ const FORBIDDEN_HTML_TAGS = [
   "foreignobject",
 ];
 
-const FORBIDDEN_SVG_TAGS = [
-  ...FORBIDDEN_HTML_TAGS,
-  "animate",
-  "set",
-  "animatetransform",
-];
+const FORBIDDEN_SVG_TAGS = [...FORBIDDEN_HTML_TAGS, "animate", "set", "animatetransform"];
 
 let svgHookRegistered = false;
 let activeSanitizeMode: "html" | "svg" = "html";
@@ -946,7 +963,10 @@ function isAllowedCssDeclarationValue(prop: string, rawValue: string): boolean {
   const urlRe = /\burl\s*\(([^)]*)\)/gi;
   while ((match = urlRe.exec(value)) !== null) {
     if (!SVG_FRAGMENT_URL_PROPERTIES.has(prop)) return false;
-    const target = (match[1] ?? "").trim().replace(/^(['"])(.*)\1$/, "$2").trim();
+    const target = (match[1] ?? "")
+      .trim()
+      .replace(/^(['"])(.*)\1$/, "$2")
+      .trim();
     if (!/^#[a-zA-Z0-9_.:-]+$/.test(target)) return false;
   }
 
@@ -1157,7 +1177,11 @@ export function prepareArtifactExportContent(content: string, language?: string)
   if (lang === "svg" || /^\s*<svg[\s>]/i.test(content)) {
     return sanitizeSvgMarkup(content);
   }
-  if (lang === "html" || lang === "markup" || /^\s*<!doctype\s+html|^\s*<html[\s>]/i.test(content)) {
+  if (
+    lang === "html" ||
+    lang === "markup" ||
+    /^\s*<!doctype\s+html|^\s*<html[\s>]/i.test(content)
+  ) {
     const safeBody = sanitizeHtmlForPreview(content);
     return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'none'; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none';"></head><body>${safeBody}</body></html>`;
   }

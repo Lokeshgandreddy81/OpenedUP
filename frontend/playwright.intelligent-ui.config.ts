@@ -2,7 +2,11 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "../",
-  testMatch: ["frontend/e2e/comparison-workspace.spec.ts"],
+  testMatch: [
+    "frontend/e2e/comparison-workspace.spec.ts",
+    "frontend/e2e/comparison-controls-a11y.spec.ts",
+    "frontend/e2e/chart-readability.spec.ts",
+  ],
   fullyParallel: false,
   workers: 1,
   reporter: "list",

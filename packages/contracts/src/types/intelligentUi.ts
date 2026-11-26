@@ -11,7 +11,24 @@ export type IntelligentUiType =
   | "execution_pipeline"
   | "comparison_table"
   | "chart"
-  | "composite";
+  | "composite"
+  | "ripple_calculator";
+
+export interface RippleCalculatorPayload {
+  type: "ripple_calculator";
+  title: string;
+  summary?: string;
+  expression: string;
+  resultLabel: string;
+  inputs: Array<{
+    id: string;
+    label: string;
+    initialValue: number;
+    min: number;
+    max: number;
+    step?: number;
+  }>;
+}
 
 export interface GanttProcessItem {
   id: string;
@@ -225,6 +242,13 @@ export interface PresentationChartBlock {
   chart: ChartVisualPayload;
 }
 
+export interface PresentationQuestionnaireBlock {
+  kind: "questionnaire";
+  question: string;
+  description?: string;
+  choices: string[];
+}
+
 export type CompositePresentationBlock =
   | PresentationTextBlock
   | PresentationCalloutBlock
@@ -232,7 +256,8 @@ export type CompositePresentationBlock =
   | PresentationPlanBlock
   | PresentationComparisonBlock
   | PresentationDiagramBlock
-  | PresentationChartBlock;
+  | PresentationChartBlock
+  | PresentationQuestionnaireBlock;
 
 export interface CompositePresentationPayload {
   type: "composite";
@@ -255,4 +280,5 @@ export type IntelligentUiPayload =
   | ComparisonTablePayload
   | ChartVisualPayload
   | MermaidPayload
-  | CompositePresentationPayload;
+  | CompositePresentationPayload
+  | RippleCalculatorPayload;

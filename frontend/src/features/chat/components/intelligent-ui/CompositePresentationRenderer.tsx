@@ -1,6 +1,20 @@
 import React from "react";
 import dagre from "@dagrejs/dagre";
 import {
+  Background,
+  BackgroundVariant,
+  Handle,
+  MarkerType,
+  Position,
+  ReactFlow,
+  ReactFlowProvider,
+  useReactFlow,
+  type Edge,
+  type Node,
+  type NodeProps,
+} from "@xyflow/react";
+import { Check, Copy, Maximize2, Minus, Plus } from "lucide-react";
+import {
   JSONUIProvider,
   Renderer,
   schema,
@@ -13,12 +27,26 @@ import type {
   CompositePresentationBlock,
   CompositePresentationPayload,
   PresentationDiagramBlock,
+  PresentationQuestionnaireBlock,
 } from "@charan-interiors/contracts";
 import { ChartVisualRenderer } from "./ChartVisualRenderer";
+import {
+  createInteractiveUiStateKey,
+  readInteractiveUiState,
+  writeInteractiveUiState,
+  type InteractiveUiMessageScope,
+} from "./interactiveUiState";
 
 interface CompositePresentationRendererProps {
   data: CompositePresentationPayload;
+  onSelectSuggestion?: (prompt: string) => void;
+  interactiveUiStateScope?: InteractiveUiMessageScope;
 }
+
+const CompositePresentationActionContext = React.createContext<{
+  onSelectSuggestion?: (prompt: string) => void;
+  interactiveUiStateScope?: InteractiveUiMessageScope;
+}>({});
 
 const calloutStyles = {
   insight: "bg-blue-50/80 text-blue-950",
@@ -28,15 +56,27 @@ const calloutStyles = {
 
 export const CompositePresentationRenderer: React.FC<CompositePresentationRendererProps> = ({
   data,
+  onSelectSuggestion,
+  interactiveUiStateScope,
 }) => {
   const result = compositeRenderCatalog.validate(compositeToRenderSpec(data));
   if (!result.success || !result.data) {
-    return <CompositePresentationFallback data={data} />;
+    return (
+      <CompositePresentationFallback
+        data={data}
+        onSelectSuggestion={onSelectSuggestion}
+        interactiveUiStateScope={interactiveUiStateScope}
+      />
+    );
   }
   return (
-    <JSONUIProvider registry={compositeRegistry}>
-      <Renderer spec={result.data} registry={compositeRegistry} />
-    </JSONUIProvider>
+    <CompositePresentationActionContext.Provider
+      value={{ onSelectSuggestion, interactiveUiStateScope }}
+    >
+      <JSONUIProvider registry={compositeRegistry}>
+        <Renderer spec={result.data} registry={compositeRegistry} />
+      </JSONUIProvider>
+    </CompositePresentationActionContext.Provider>
   );
 };
 
@@ -48,7 +88,7 @@ const compositeRenderCatalog = schema.createCatalog({
       description: "Sara's styled container for an approved composite presentation.",
     },
     PresentationBlock: {
-      props: z.object({ block: CompositePresentationBlockSchema }),
+      props: z.object({ block: CompositePresentationBlockSchema, blockId: z.string() }),
       slots: [],
       description: "One block already validated by Sara's shared composite contract.",
     },
@@ -65,9 +105,20 @@ const compositeRegistry: ComponentRegistry = {
       </PresentationFrame>
     );
   },
-  PresentationBlock: ({ element }) => (
-    <PresentationBlockView block={(element.props as { block: CompositePresentationBlock }).block} />
-  ),
+  PresentationBlock: ({ element }) => {
+    const { onSelectSuggestion, interactiveUiStateScope } = React.useContext(
+      CompositePresentationActionContext
+    );
+    const props = element.props as { block: CompositePresentationBlock; blockId: string };
+    return (
+      <PresentationBlockView
+        block={props.block}
+        blockId={props.blockId}
+        onSelectSuggestion={onSelectSuggestion}
+        interactiveUiStateScope={interactiveUiStateScope}
+      />
+    );
+  },
 };
 
 function compositeToRenderSpec(data: CompositePresentationPayload): Spec {
@@ -82,7 +133,7 @@ function compositeToRenderSpec(data: CompositePresentationPayload): Spec {
   data.blocks.forEach((block, index) => {
     elements[`block-${index}`] = {
       type: "PresentationBlock",
-      props: { block },
+      props: { block, blockId: `block-${index}` },
       children: [],
     };
   });
@@ -112,15 +163,30 @@ const PresentationFrame: React.FC<{
   </article>
 );
 
-const CompositePresentationFallback: React.FC<CompositePresentationRendererProps> = ({ data }) => (
+const CompositePresentationFallback: React.FC<CompositePresentationRendererProps> = ({
+  data,
+  onSelectSuggestion,
+  interactiveUiStateScope,
+}) => (
   <PresentationFrame title={data.title} subtitle={data.subtitle}>
     {data.blocks.map((block, index) => (
-      <PresentationBlockView key={`${block.kind}-${index}`} block={block} />
+      <PresentationBlockView
+        key={`${block.kind}-${index}`}
+        block={block}
+        blockId={`block-${index}`}
+        onSelectSuggestion={onSelectSuggestion}
+        interactiveUiStateScope={interactiveUiStateScope}
+      />
     ))}
   </PresentationFrame>
 );
 
-const PresentationBlockView: React.FC<{ block: CompositePresentationBlock }> = ({ block }) => {
+const PresentationBlockView: React.FC<{
+  block: CompositePresentationBlock;
+  blockId: string;
+  onSelectSuggestion?: (prompt: string) => void;
+  interactiveUiStateScope?: InteractiveUiMessageScope;
+}> = ({ block, blockId, onSelectSuggestion, interactiveUiStateScope }) => {
   switch (block.kind) {
     case "text":
       return (
@@ -169,8 +235,18 @@ const PresentationBlockView: React.FC<{ block: CompositePresentationBlock }> = (
           </ol>
         </section>
       );
-    case "plan":
-      return <InteractivePlanBlock key={JSON.stringify(block)} block={block} />;
+    case "plan": {
+      const stateKey = interactiveUiStateScope
+        ? createInteractiveUiStateKey({ ...interactiveUiStateScope, blockId })
+        : undefined;
+      return (
+        <InteractivePlanBlock
+          key={`${JSON.stringify(block)}:${stateKey ?? "ephemeral"}`}
+          block={block}
+          stateKey={stateKey}
+        />
+      );
+    }
     case "comparison":
       return (
         <section data-presentation-block="comparison">
@@ -209,13 +285,73 @@ const PresentationBlockView: React.FC<{ block: CompositePresentationBlock }> = (
       return <PresentationDiagram data={block} />;
     case "chart":
       return <ChartVisualRenderer data={block.chart} />;
+    case "questionnaire":
+      return <QuestionnaireBlockView block={block} onSelectSuggestion={onSelectSuggestion} />;
   }
 };
 
-const InteractivePlanBlock: React.FC<{ block: Extract<CompositePresentationBlock, { kind: "plan" }> }> = ({
-  block,
-}) => {
-  const [completedSteps, setCompletedSteps] = React.useState<Set<number>>(() => new Set());
+const QuestionnaireBlockView: React.FC<{
+  block: PresentationQuestionnaireBlock;
+  onSelectSuggestion?: (prompt: string) => void;
+}> = ({ block, onSelectSuggestion }) => {
+  const [selectedChoice, setSelectedChoice] = React.useState<string | null>(null);
+
+  return (
+    <section
+      className="space-y-3 py-1"
+      data-presentation-block="questionnaire"
+      aria-label="Clarifying question"
+    >
+      <div>
+        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
+          A quick question
+        </p>
+        <h3 className="mt-1 text-[15px] font-semibold tracking-[-0.01em] text-neutral-900">
+          {block.question}
+        </h3>
+        {block.description && (
+          <p className="mt-1 text-[13px] leading-5 text-neutral-600">{block.description}</p>
+        )}
+      </div>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Choose an answer">
+        {block.choices.map((choice) => (
+          <button
+            key={choice}
+            type="button"
+            aria-pressed={selectedChoice === choice}
+            onClick={() => setSelectedChoice(choice)}
+            className={`rounded-md px-3 py-2 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500 ${selectedChoice === choice ? "bg-neutral-900 text-white" : "bg-neutral-100 text-neutral-800 hover:bg-neutral-200"}`}
+          >
+            {choice}
+          </button>
+        ))}
+      </div>
+      {selectedChoice && (
+        <button
+          type="button"
+          disabled={!onSelectSuggestion}
+          onClick={() => onSelectSuggestion?.(`${block.question}\nAnswer: ${selectedChoice}`)}
+          className="rounded-md bg-neutral-900 px-3 py-2 text-[13px] font-medium text-white transition-colors hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          Continue with this answer
+        </button>
+      )}
+    </section>
+  );
+};
+
+const InteractivePlanBlock: React.FC<{
+  block: Extract<CompositePresentationBlock, { kind: "plan" }>;
+  stateKey?: string;
+}> = ({ block, stateKey }) => {
+  const { onSelectSuggestion } = React.useContext(CompositePresentationActionContext);
+  const [completedSteps, setCompletedSteps] = React.useState<Set<number>>(() =>
+    readCompletedSteps(stateKey, block.steps.length)
+  );
+  const [copiedPlan, setCopiedPlan] = React.useState(false);
+  React.useEffect(() => {
+    writeInteractiveUiState(stateKey, { completedSteps: [...completedSteps].sort((a, b) => a - b) });
+  }, [completedSteps, stateKey]);
   const toggleStep = (index: number) => {
     setCompletedSteps((current) => {
       const next = new Set(current);
@@ -227,19 +363,56 @@ const InteractivePlanBlock: React.FC<{ block: Extract<CompositePresentationBlock
 
   return (
     <section data-presentation-block="plan" aria-label={block.title ?? "Task plan"}>
-      <header className="mb-3 flex items-baseline justify-between gap-3">
+      <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-neutral-900">
           {block.title ?? "Task plan"}
         </h3>
-        <p className="shrink-0 text-xs tabular-nums text-neutral-500" role="status" aria-live="polite">
-          {completedSteps.size} of {block.steps.length} complete
-        </p>
+        <div className="flex items-center gap-2">
+          <p
+            className="shrink-0 text-xs tabular-nums text-neutral-500"
+            role="status"
+            aria-live="polite"
+          >
+            {completedSteps.size} of {block.steps.length} complete
+          </p>
+          <button
+            type="button"
+            aria-label="Copy task plan"
+            onClick={async () => {
+              const title = block.title ?? "Task plan";
+              const lines = block.steps.map(
+                (step, index) =>
+                  `- [${completedSteps.has(index) ? "x" : " "}] **${step.title}**: ${step.body}`
+              );
+              const markdown = `# ${title}\n\n${lines.join("\n")}`;
+              try {
+                if (!navigator?.clipboard?.writeText) throw new Error("Clipboard unavailable");
+                await navigator.clipboard.writeText(markdown);
+                setCopiedPlan(true);
+                window.setTimeout(() => setCopiedPlan(false), 2000);
+              } catch {
+                // Ignore clipboard errors in restricted contexts.
+              }
+            }}
+            className="inline-flex min-h-7 items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-0.5 text-[11px] font-medium text-neutral-700 transition-colors hover:bg-neutral-200 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700"
+          >
+            {copiedPlan ? (
+              <Check size={12} strokeWidth={2} aria-hidden="true" />
+            ) : (
+              <Copy size={12} strokeWidth={2} aria-hidden="true" />
+            )}
+            <span>{copiedPlan ? "Copied" : "Copy plan"}</span>
+          </button>
+        </div>
       </header>
       <ul className="sara-composite-plan-list grid gap-2 sm:grid-cols-2">
         {block.steps.map((step, index) => {
           const isComplete = completedSteps.has(index);
           return (
-            <li key={`${step.title}-${index}`} className="sara-composite-plan-step rounded-xl bg-neutral-100/80 p-3.5">
+            <li
+              key={`${step.title}-${index}`}
+              className="sara-composite-plan-step rounded-xl bg-neutral-100/80 p-3.5"
+            >
               <label className="flex cursor-pointer items-start gap-3">
                 <input
                   type="checkbox"
@@ -249,12 +422,28 @@ const InteractivePlanBlock: React.FC<{ block: Extract<CompositePresentationBlock
                   className="mt-1 size-4 shrink-0 accent-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-700"
                 />
                 <span className="min-w-0">
-                  <span className={`block text-[13px] font-semibold text-neutral-900 ${isComplete ? "line-through decoration-neutral-400" : ""}`}>
+                  <span
+                    className={`block text-[13px] font-semibold text-neutral-900 ${isComplete ? "line-through decoration-neutral-400" : ""}`}
+                  >
                     {step.title}
                   </span>
-                  <span className="mt-1 block text-[12.5px] leading-5 text-neutral-600">{step.body}</span>
+                  <span className="mt-1 block text-[12.5px] leading-5 text-neutral-600">
+                    {step.body}
+                  </span>
                 </span>
               </label>
+              {onSelectSuggestion ? (
+                <div className="mt-2 pl-7">
+                  <button
+                    type="button"
+                    onClick={() => onSelectSuggestion(`Help me with this step: ${step.title}`)}
+                    aria-label={`Ask Sara to break down ${step.title}`}
+                    className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-medium text-neutral-700 transition-colors hover:bg-neutral-200/70 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700"
+                  >
+                    Break down
+                  </button>
+                </div>
+              ) : null}
             </li>
           );
         })}
@@ -262,6 +451,18 @@ const InteractivePlanBlock: React.FC<{ block: Extract<CompositePresentationBlock
     </section>
   );
 };
+
+function readCompletedSteps(stateKey: string | undefined, stepCount: number): Set<number> {
+  const saved = readInteractiveUiState(stateKey);
+  if (!saved || typeof saved !== "object" || !("completedSteps" in saved)) return new Set();
+  const completedSteps = saved.completedSteps;
+  if (!Array.isArray(completedSteps)) return new Set();
+  return new Set(
+    completedSteps.filter(
+      (step): step is number => Number.isInteger(step) && step >= 0 && step < stepCount
+    )
+  );
+}
 
 interface PositionedDiagramNode {
   id: string;
@@ -310,7 +511,7 @@ function layoutDiagram(data: PresentationDiagramBlock): {
   graph.setGraph({
     rankdir: data.direction,
     nodesep: 30,
-    ranksep: 54,
+    ranksep: data.direction === "TB" ? 32 : 54,
     marginx: 20,
     marginy: 20,
   });
@@ -360,131 +561,162 @@ function layoutDiagram(data: PresentationDiagramBlock): {
   };
 }
 
-const PresentationDiagram: React.FC<{ data: PresentationDiagramBlock }> = ({ data }) => {
-  const { nodes, edges, width, height } = layoutDiagram(data);
-  const markerId = `presentation-arrow-${React.useId().replace(/[:]/g, "")}`;
-  const nodePositions = new Map(nodes.map((node) => [node.id, node]));
+interface SaraDiagramNodeData extends Record<string, unknown> {
+  title: string;
+  detail?: string;
+  direction: PresentationDiagramBlock["direction"];
+}
+
+const SaraDiagramNode = ({ data }: NodeProps<Node<SaraDiagramNodeData>>) => {
+  const { onSelectSuggestion } = React.useContext(CompositePresentationActionContext);
+  const sourcePosition = data.direction === "LR" ? Position.Right : Position.Bottom;
+  const targetPosition = data.direction === "LR" ? Position.Left : Position.Top;
 
   return (
-    <section data-presentation-block="diagram">
+    <div
+      className="relative h-full w-full rounded-lg bg-white px-4 py-3 shadow-[0_4px_18px_rgba(31,41,55,0.08)] ring-0"
+      role="group"
+      aria-label={`${data.title}${data.detail ? `: ${data.detail}` : ""}`}
+    >
+      <Handle type="target" position={targetPosition} className="!h-1 !w-1 !border-0 !bg-transparent" />
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-[13px] font-semibold leading-5 text-neutral-900">{data.title}</p>
+        {onSelectSuggestion ? (
+          <button
+            type="button"
+            onClick={() => onSelectSuggestion(`Explain ${data.title} in more detail.`)}
+            aria-label={`Ask Sara to explain ${data.title}`}
+            className="nodrag nopan shrink-0 rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-medium text-neutral-700 transition-colors hover:bg-neutral-200 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700"
+          >
+            Explain
+          </button>
+        ) : null}
+      </div>
+      {data.detail && <p className="mt-1 text-[12px] leading-[18px] text-neutral-600">{data.detail}</p>}
+      <Handle type="source" position={sourcePosition} className="!h-1 !w-1 !border-0 !bg-transparent" />
+    </div>
+  );
+};
+
+const saraDiagramNodeTypes = { saraDiagram: SaraDiagramNode };
+const diagramFitOptions = {
+  padding: { top: "16px", right: "16px", bottom: "88px", left: "16px" },
+} as const;
+
+const DiagramCanvasControls = () => {
+  const { fitView, zoomIn, zoomOut } = useReactFlow();
+  const buttonClass =
+    "flex size-8 items-center justify-center rounded-md bg-neutral-100 text-neutral-600 transition hover:bg-neutral-200 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500";
+
+  return (
+    <div className="mt-2 flex justify-end gap-1.5 pr-2" aria-label="Diagram controls">
+      <button type="button" className={buttonClass} aria-label="Zoom out" onClick={() => zoomOut()}>
+        <Minus size={15} aria-hidden="true" />
+      </button>
+      <button type="button" className={buttonClass} aria-label="Zoom in" onClick={() => zoomIn()}>
+        <Plus size={15} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        className={buttonClass}
+        aria-label="Fit diagram"
+        onClick={() => void fitView({ ...diagramFitOptions, duration: 180 })}
+      >
+        <Maximize2 size={14} aria-hidden="true" />
+      </button>
+    </div>
+  );
+};
+
+const PresentationDiagram: React.FC<{ data: PresentationDiagramBlock }> = ({ data }) => {
+  const canvasRef = React.useRef<HTMLDivElement>(null);
+  const [isNarrow, setIsNarrow] = React.useState(false);
+  React.useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const observer = new ResizeObserver(([entry]) => {
+      setIsNarrow(entry.contentRect.width < 520);
+    });
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, []);
+  const direction = isNarrow ? "TB" : data.direction;
+  const layout = React.useMemo(
+    () => layoutDiagram({ ...data, direction }),
+    [data, direction]
+  );
+  const nodes = React.useMemo<Node<SaraDiagramNodeData>[]>(
+    () =>
+      layout.nodes.map((node) => ({
+        id: node.id,
+        type: "saraDiagram",
+        position: { x: node.x, y: node.y },
+        style: { width: node.width, height: node.height },
+        data: { title: node.title, detail: node.detail, direction },
+      })),
+    [direction, layout.nodes]
+  );
+  const edges = React.useMemo<Edge[]>(
+    () =>
+      layout.edges.map((edge, index) => ({
+        id: `${edge.from}-${edge.to}-${index}`,
+        source: edge.from,
+        target: edge.to,
+        label: edge.label,
+        type: "smoothstep",
+        markerEnd: { type: MarkerType.ArrowClosed, color: "#737b87" },
+        style: { stroke: "#737b87", strokeWidth: 1.5 },
+        labelStyle: { fill: "#525a66", fontSize: 11, fontWeight: 500 },
+        labelBgStyle: { fill: "#fff", fillOpacity: 0.94 },
+        labelBgPadding: [5, 3],
+        labelBgBorderRadius: 4,
+      })),
+    [layout.edges]
+  );
+
+  return (
+    <section
+      className="sara-presentation-diagram"
+      data-presentation-block="diagram"
+      aria-label={data.title || "Concept relationship diagram"}
+    >
       {data.title && (
         <h3 className="mb-2 text-[15px] font-semibold tracking-[-0.01em] text-neutral-900">
           {data.title}
         </h3>
       )}
-      <div className="max-w-full overflow-x-auto rounded-xl border-0 bg-transparent p-2">
-        <svg
-          role="img"
-          aria-label={data.title || "Concept relationship diagram"}
-          width={width}
-          height={height}
-          viewBox={`0 0 ${width} ${height}`}
-          className="block max-w-none"
+      <p className="mb-2 text-[11px] text-neutral-500">Pan to explore · Tab to focus a concept</p>
+      <ReactFlowProvider>
+        <DiagramCanvasControls />
+        <div
+          ref={canvasRef}
+          className="h-[380px] overflow-hidden rounded-lg bg-gradient-to-br from-neutral-50/70 via-white to-blue-50/30 sm:h-[320px]"
+          role="region"
+          aria-label="Interactive diagram canvas"
         >
-          <defs>
-            <marker
-              id={markerId}
-              markerWidth="9"
-              markerHeight="9"
-              refX="7"
-              refY="4.5"
-              orient="auto"
-              markerUnits="strokeWidth"
-            >
-              <path d="M0,0 L9,4.5 L0,9 z" fill="#64748b" />
-            </marker>
-          </defs>
-          {edges.map((edge, index) => {
-            const path = edge.points
-              .map(
-                (point, pointIndex) =>
-                  `${pointIndex === 0 ? "M" : "L"}${point.x + 20},${point.y + 20}`
-              )
-              .join(" ");
-            const from = nodePositions.get(edge.from);
-            const to = nodePositions.get(edge.to);
-            const labelWidth = edge.label ? Math.min(160, edge.label.length * 7 + 12) : 0;
-            const labelX = (edge.x ?? ((from?.x ?? 0) + (to?.x ?? 0)) / 2) + 20;
-            const labelY = (edge.y ?? ((from?.y ?? 0) + (to?.y ?? 0)) / 2) + 20;
-            return (
-              <g key={`${edge.from}-${edge.to}-${index}`}>
-                {path && (
-                  <path
-                    d={path}
-                    fill="none"
-                    stroke="#64748b"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    markerEnd={`url(#${markerId})`}
-                  />
-                )}
-                {edge.label && (
-                  <g>
-                    <rect
-                      x={labelX - labelWidth / 2}
-                      y={labelY - 12}
-                      width={labelWidth}
-                      height={22}
-                      rx={8}
-                      fill="white"
-                      stroke="#e2e8f0"
-                      strokeWidth="1"
-                    />
-                    <text
-                      x={labelX}
-                      y={labelY + 3}
-                      textAnchor="middle"
-                      fontSize="11"
-                      fontWeight="600"
-                      fill="#334155"
-                    >
-                      {edge.label}
-                    </text>
-                  </g>
-                )}
-              </g>
-            );
-          })}
-          {nodes.map((node) => (
-            <g key={node.id}>
-              <rect
-                x={node.x + 20}
-                y={node.y + 20}
-                width={node.width}
-                height={node.height}
-                rx={14}
-                fill="#ffffff"
-                stroke="#cbd5e1"
-                strokeWidth="1.25"
-              />
-              <text x={node.x + 34} y={node.y + 42} fontSize="13" fontWeight="700" fill="#0f172a">
-                {node.titleLines.map((line, index) => (
-                  <tspan
-                    key={`${node.id}-title-${index}`}
-                    x={node.x + 34}
-                    dy={index === 0 ? 0 : 17}
-                  >
-                    {line}
-                  </tspan>
-                ))}
-                {node.detailLines.map((line, index) => (
-                  <tspan
-                    key={`${node.id}-detail-${index}`}
-                    x={node.x + 34}
-                    dy={index === 0 ? 21 : 15}
-                    fontSize="11.5"
-                    fontWeight="400"
-                    fill="#475569"
-                  >
-                    {line}
-                  </tspan>
-                ))}
-              </text>
-            </g>
-          ))}
-        </svg>
-      </div>
+          <ReactFlow
+            key={direction}
+            nodes={nodes}
+            edges={edges}
+            nodeTypes={saraDiagramNodeTypes}
+            fitView
+            fitViewOptions={diagramFitOptions}
+            minZoom={0.35}
+            maxZoom={1.8}
+            nodesDraggable={false}
+            nodesConnectable={false}
+            elementsSelectable={false}
+            nodesFocusable
+            edgesFocusable={false}
+            zoomOnScroll={false}
+            panOnDrag
+            aria-label={data.title || "Concept relationship diagram"}
+            className="!bg-transparent"
+          >
+            <Background variant={BackgroundVariant.Dots} gap={22} size={1} color="#d8dde5" />
+          </ReactFlow>
+        </div>
+      </ReactFlowProvider>
     </section>
   );
 };

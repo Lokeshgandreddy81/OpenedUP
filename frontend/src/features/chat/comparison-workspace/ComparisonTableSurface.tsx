@@ -16,7 +16,11 @@ export function resolveComparisonTableSurface(
   return featureEnabled && comparisonPayloadToWorkspace(payload) ? "workspace" : "legacy";
 }
 
-export const ComparisonTableSurface: React.FC<{ data: ComparisonTablePayload }> = ({ data }) => {
+export const ComparisonTableSurface: React.FC<{
+  data: ComparisonTablePayload;
+  userId?: string | null;
+  onSelectSuggestion?: (prompt: string) => void;
+}> = ({ data, userId = null, onSelectSuggestion }) => {
   if (resolveComparisonTableSurface(data, isIntelligentUiV1Enabled()) === "legacy") {
     return <EducationalTableRenderer data={data} />;
   }
@@ -26,14 +30,20 @@ export const ComparisonTableSurface: React.FC<{ data: ComparisonTablePayload }> 
 
   return (
     <ComparisonWorkspaceProvider initialData={initialData}>
-      <WorkspaceWithTextSwitch data={initialData} />
+      <WorkspaceWithTextSwitch
+        data={initialData}
+        userId={userId}
+        onSelectSuggestion={onSelectSuggestion}
+      />
     </ComparisonWorkspaceProvider>
   );
 };
 
 const WorkspaceWithTextSwitch: React.FC<{
   data: NonNullable<ReturnType<typeof comparisonPayloadToWorkspace>>;
-}> = ({ data }) => {
+  userId: string | null;
+  onSelectSuggestion?: (prompt: string) => void;
+}> = ({ data, userId, onSelectSuggestion }) => {
   const [showText, setShowText] = useState(false);
   return (
     <div className="space-y-2">
@@ -49,7 +59,22 @@ const WorkspaceWithTextSwitch: React.FC<{
       {showText ? (
         <EducationalTableRenderer data={workspaceAsLegacyTable(data)} />
       ) : (
-        <ComparisonWorkspace />
+        <ComparisonWorkspace
+          onAskFollowUp={onSelectSuggestion}
+          onSaveSnapshot={async ({ title, payload, markdown }) => {
+            const { persistArtifactItem } = await import("../../artifacts");
+            await persistArtifactItem(
+              {
+                title: title.slice(0, 100),
+                category: "Documents",
+                language: "markdown",
+                content: `${markdown}\n\n\`\`\`sara-ui:table\n${JSON.stringify(payload)}\n\`\`\``,
+                isShared: false,
+              },
+              userId
+            );
+          }}
+        />
       )}
     </div>
   );

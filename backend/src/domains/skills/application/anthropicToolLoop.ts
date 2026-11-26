@@ -82,7 +82,7 @@ export async function runAnthropicToolLoop(
     options.userId,
     options.orgId
   );
-  for (const skill of unpreloadedExplicitSkills) {
+  for (const [skillIndex, skill] of unpreloadedExplicitSkills.entries()) {
     let body = "";
     if (skill.storagePath) {
       const fileData = await readSkillFile(skill.storagePath, "SKILL.md");
@@ -94,7 +94,7 @@ export async function runAnthropicToolLoop(
       body = skill.description;
     }
 
-    const syntheticToolId = `synthetic-skill-${skill.name}-${Date.now()}`;
+    const syntheticToolId = `synthetic-skill-${skill.name}-${Date.now()}-${skillIndex}`;
     conversationHistory.push({
       role: "assistant",
       content: [

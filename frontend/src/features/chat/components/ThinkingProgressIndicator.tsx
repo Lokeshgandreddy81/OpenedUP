@@ -83,7 +83,7 @@ export function ThinkingProgressIndicator({
       <header className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
           <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-900">
-            <ListTodo size={13} strokeWidth={2} />
+            <ListTodo size={13} strokeWidth={2} aria-hidden="true" />
           </div>
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="shrink-0 text-sm font-semibold text-neutral-950">
@@ -118,22 +118,31 @@ export function ThinkingProgressIndicator({
           <button
             type="button"
             onClick={() => setIsExpanded((prev) => !prev)}
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600 transition-colors hover:border-neutral-400 hover:text-neutral-950 cursor-pointer"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600 transition-colors hover:border-neutral-400 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700 cursor-pointer"
+            aria-expanded={isExpanded}
             aria-label={isExpanded ? "Collapse tasks" : "Expand tasks"}
             title={isExpanded ? "Collapse tasks" : "Expand tasks"}
           >
             <ChevronDown
               size={13}
-              className={`transition-transform duration-200 ${isExpanded ? "rotate-180" : ""}`}
+              aria-hidden="true"
+              className={`transition-transform duration-200 motion-reduce:transition-none ${isExpanded ? "rotate-180" : ""}`}
             />
           </button>
         </div>
       </header>
 
       {/* Micro Progress Bar */}
-      <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-neutral-100">
+      <div
+        role="progressbar"
+        aria-label="Task completion progress"
+        aria-valuenow={progressPercent}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-neutral-100"
+      >
         <div
-          className="h-full rounded-full bg-neutral-900 transition-all duration-300 ease-out"
+          className="h-full rounded-full bg-neutral-900 transition-all duration-300 ease-out motion-reduce:transition-none"
           style={{ width: `${progressPercent}%` }}
         />
       </div>

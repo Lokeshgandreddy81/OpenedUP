@@ -100,5 +100,198 @@
   { "prompt": "is TCP or UDP used for live video transport? answer factually", "label": "near_miss" },
   { "prompt": "is it A or B? factual questions only", "label": "near_miss" },
   { "prompt": "write an essay on X or Y", "label": "near_miss" },
-  { "prompt": "Python or Java for a beginner, which is better?", "label": "comparison" }
+  { "prompt": "Python or Java for a beginner, which is better?", "label": "comparison" },
+  {
+    "prompt": "बी.टेक कंप्यूटर साइंस के लिए IIT बॉम्बे, NIT त्रिची और BITS पिलानी की तुलना करें। मेरे लिए फीस और प्लेसमेंट सबसे ज़्यादा मायने रखते हैं।",
+    "label": "comparison"
+  },
+  {
+    "prompt": "మెడికల్ ఎంట్రన్స్ ప్రిపరేషన్ కోసం రోజువారీ ప్రాక్టీస్ టెస్టులు, ఫ్లాష్‌కార్డులు మరియు గ్రూప్ స్టడీని పోల్చండి. నాకు సమయం ఆదా కావడం ముఖ్యం.",
+    "label": "comparison"
+  },
+  {
+    "prompt": "Should I buy an electric car or keep my petrol car?",
+    "label": "comparison",
+    "category": "comparison"
+  },
+  {
+    "prompt": "Help me decide between Notion and Obsidian for organizing four semesters of biology notes.",
+    "label": "comparison",
+    "category": "comparison"
+  },
+  {
+    "prompt": "What are the tradeoffs between PostgreSQL and MongoDB for a chat application?",
+    "label": "comparison",
+    "category": "comparison"
+  },
+  {
+    "prompt": "Answer factually: is TCP or UDP used for DNS?",
+    "label": "near_miss",
+    "category": "factual_near_miss"
+  },
+  {
+    "prompt": "For my networking quiz, is TCP or UDP connectionless?",
+    "label": "near_miss",
+    "category": "factual_near_miss"
+  },
+  {
+    "prompt": "Define osmosis or diffusion for my biology worksheet.",
+    "label": "near_miss",
+    "category": "factual_near_miss"
+  },
+  {
+    "prompt": "Who invented TCP or UDP for ARPANET?",
+    "label": "near_miss",
+    "category": "factual_near_miss"
+  },
+  {
+    "prompt": "Write an essay on Python or Java for my CS class.",
+    "label": "near_miss",
+    "category": "essay_near_miss"
+  },
+  {
+    "prompt": "Outline a 5-paragraph argumentative essay on democracy or monarchy for history.",
+    "label": "near_miss",
+    "category": "essay_near_miss"
+  },
+  {
+    "prompt": "Proofread my essay on React or Angular for tomorrow.",
+    "label": "near_miss",
+    "category": "essay_near_miss"
+  },
+  {
+    "prompt": "Explain how mitosis or meiosis works for my bio exam.",
+    "label": "other",
+    "category": "explanation"
+  },
+  {
+    "prompt": "Make me a 2 week study plan for organic chemistry or biochemistry.",
+    "label": "other",
+    "category": "plan"
+  },
+  {
+    "prompt": "Ask me a few clarifying questions to help me pick a laptop or tablet for college.",
+    "label": "other",
+    "category": "questionnaire"
+  },
+  {
+    "prompt": "Compara PostgreSQL y MongoDB para una aplicación de chat según costo y escalabilidad.",
+    "label": "comparison",
+    "category": "comparison_es"
+  },
+  {
+    "prompt": "¿Qué portátil debería elegir para ingeniería: MacBook Air o ThinkPad?",
+    "label": "comparison",
+    "category": "comparison_es"
+  },
+  {
+    "prompt": "Ventajas y desventajas de React frente a Vue para un proyecto universitario.",
+    "label": "comparison",
+    "category": "comparison_es"
+  },
+  {
+    "prompt": "Explica cómo funciona TCP o UDP en la transmisión de video.",
+    "label": "near_miss",
+    "category": "explanation_near_miss_es"
+  },
+  {
+    "prompt": "¿Cuál es la definición de ósmosis o difusión en biología?",
+    "label": "near_miss",
+    "category": "factual_near_miss_es"
+  },
+  {
+    "prompt": "Resume la historia de VHS frente a Betamax en los años 80.",
+    "label": "near_miss",
+    "category": "history_near_miss_es"
+  },
+  {
+    "prompt": "Compare PostgreSQL et MongoDB pour une application de messagerie selon le coût et la latence.",
+    "label": "comparison",
+    "category": "comparison_fr"
+  },
+  {
+    "prompt": "Quel ordinateur portable choisir entre un MacBook Air et un ThinkPad pour mes études ?",
+    "label": "comparison",
+    "category": "comparison_fr"
+  },
+  {
+    "prompt": "Avantages et inconvénients de React par rapport à Vue pour un projet étudiant.",
+    "label": "comparison",
+    "category": "comparison_fr"
+  },
+  {
+    "prompt": "Explique comment fonctionne TCP ou UDP pour le DNS.",
+    "label": "near_miss",
+    "category": "explanation_near_miss_fr"
+  },
+  {
+    "prompt": "Quelle est la définition d'osmose ou de diffusion en biologie ?",
+    "label": "near_miss",
+    "category": "factual_near_miss_fr"
+  },
+  {
+    "prompt": "Résume l'histoire du VHS par rapport au Betamax dans les années 80.",
+    "label": "near_miss",
+    "category": "history_near_miss_fr"
+  },
+  {
+    "prompt": "TCP और UDP का इतिहास समझाएं।",
+    "label": "near_miss",
+    "category": "history_near_miss_hi"
+  },
+  {
+    "prompt": "जीव विज्ञान में परासरण या विसरण की परिभाषा क्या है?",
+    "label": "near_miss",
+    "category": "factual_near_miss_hi"
+  },
+  {
+    "prompt": "TCP లేదా UDP చరిత్రను వివరించండి.",
+    "label": "near_miss",
+    "category": "history_near_miss_te"
+  },
+  {
+    "prompt": "జీవశాస్త్రంలో ఆస్మాసిస్ లేదా డిఫ్యూజన్ నిర్వచనం ఏమిటి?",
+    "label": "near_miss",
+    "category": "factual_near_miss_te"
+  },
+  {
+    "prompt": "Vergleiche PostgreSQL und MongoDB für eine Chat-Anwendung nach Kosten und Latenz.",
+    "label": "comparison",
+    "category": "comparison_de"
+  },
+  {
+    "prompt": "Vor- und Nachteile von React vs. Vue für ein Studienprojekt.",
+    "label": "comparison",
+    "category": "comparison_de"
+  },
+  {
+    "prompt": "Erkläre wie TCP oder UDP beim Streaming funktioniert.",
+    "label": "near_miss",
+    "category": "explanation_near_miss_de"
+  },
+  {
+    "prompt": "Was ist die Definition von Osmose oder Diffusion?",
+    "label": "near_miss",
+    "category": "factual_near_miss_de"
+  },
+  {
+    "prompt": "Compare PostgreSQL e MongoDB para um aplicativo de chat em custo e latência.",
+    "label": "comparison",
+    "category": "comparison_pt"
+  },
+  {
+    "prompt": "Vantagens e desvantagens de React vs Vue para um projeto universitário.",
+    "label": "comparison",
+    "category": "comparison_pt"
+  },
+  {
+    "prompt": "Explique como TCP ou UDP funciona no streaming de vídeo.",
+    "label": "near_miss",
+    "category": "explanation_near_miss_pt"
+  },
+  {
+    "prompt": "Qual é a definição de osmose ou difusão em biologia?",
+    "label": "near_miss",
+    "category": "factual_near_miss_pt"
+  }
 ]

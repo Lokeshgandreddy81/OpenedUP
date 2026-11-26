@@ -25,32 +25,9 @@ import {
   finalizePresentationResponse,
   PRESENTATION_REPAIR_SYSTEM,
 } from "./presentationDelivery.js";
-import { generateComparisonWorkspace } from "./comparisonGeneration.js";
-import { isIntelligentUiV1EnabledForRequest } from "./intelligentUiV1Gate.js";
 import { isIntelligentUiAdaptiveEnabled } from "./intelligentUiAdaptiveGate.js";
 
 export const CHAT_GENERATION_TIMEOUT_MS = 90_000;
-
-function comparisonGenerationEnabled(payload: ChatRequest, options?: ProcessChatOptions): boolean {
-  const request =
-    [...payload.messages].reverse().find((message) => message.role === "user")?.content ?? "";
-  return isIntelligentUiV1EnabledForRequest({
-    flag: process.env.INTELLIGENT_UI_V1,
-    userIds: process.env.INTELLIGENT_UI_V1_USER_IDS,
-    providers: process.env.INTELLIGENT_UI_V1_PROVIDERS,
-    userId: options?.userId,
-    modelId: payload.model,
-    customProvider: payload.customProvider,
-    request,
-  });
-}
-
-function comparisonSearchEnabled(payload: ChatRequest, options?: ProcessChatOptions): boolean {
-  return (
-    comparisonGenerationEnabled(payload, options) &&
-    /^(?:true|1)$/i.test(process.env.INTELLIGENT_UI_V1_SEARCH?.trim() ?? "")
-  );
-}
 
 function adaptiveUiEnabled(payload: ChatRequest, options?: ProcessChatOptions): boolean {
   if ((options?.promptTier ?? payload.promptTier) === "voice") return false;
@@ -66,7 +43,13 @@ function adaptiveUiEnabled(payload: ChatRequest, options?: ProcessChatOptions): 
 }
 
 export const ADAPTIVE_INTELLIGENT_UI_INSTRUCTION = `<adaptive_intelligent_ui>
-For an allowlisted request, choose the clearest Sara presentation for the learner's goal. Use a compact composite presentation for explanations with distinct steps, concepts, or supported comparisons; choose a plan block only for actionable tasks the learner can check off; choose a diagram only when relationships are clearer visually; use a chart only for values grounded in supplied context. Keep direct facts, greetings, and short answers as prose. Never force a visual, duplicate the whole answer in prose, invent evidence or data, or emit unregistered UI, actions, HTML, or URLs. Use only the existing validated sara-ui visual formats and the schemas already described in the visual learning protocol. The normal validation and repair path remains authoritative.
+Dynamically choose the clearest Sara presentation for the learner's goal—in any language and on any turn. Use a \`\`\`sara-ui:table JSON block (2–6 distinct options as rows, 2–10 criteria with 0–10 weights and direction "higher"|"lower", scored cells 0–10, and recommendation) when weighing or comparing options across criteria; use \`\`\`sara-ui:ripple (or \`\`\`ripple) when an interactive numeric calculator clarifies a formula or parameterized "what-if" tradeoff; use \`\`\`sara-ui:gantt, \`\`\`sara-ui:array, \`\`\`sara-ui:lifecycle, or \`\`\`sara-ui:pipeline when teaching CPU scheduling, search/sort traces, state machines, or runtime execution pipelines; use a compact composite presentation for explanations with distinct steps, concepts, or supported comparisons; choose a plan block only for actionable tasks the learner can check off; choose a diagram only when relationships are clearer visually; use a chart only for values grounded in supplied context. Keep direct facts, greetings, and short answers as prose. Never force a visual, duplicate the whole answer in prose, invent evidence, sources, URLs, or data, or emit unregistered UI, actions, HTML, or URLs. Use only the existing validated sara-ui visual formats and the schemas already described in the visual learning protocol. The normal validation and repair path remains authoritative. When one missing preference materially changes the answer, a composite may include one \`questionnaire\` block with \`question\`, optional \`description\`, and 2–6 short, unique \`choices\`; use it only to ask a genuine clarification, not as decorative suggestions. The learner selects a choice and Sara receives it as their follow-up message.
+
+For a useful multi-part explanation, you may use the Sara subset of A2UI v0.9.1 as a streamed JSONL surface in one \`\`\`a2ui fence. Use exactly two JSON lines: a \`createSurface\` message followed by an \`updateComponents\` message, both with version \`v0.9.1\`, the same \`surfaceId\`, and catalogId \`tosara.in:intelligent-ui:v0.9.1\`. The component list must have one \`Presentation\` root (title, optional subtitle, and children IDs) and 1–12 declared child components. Supported children are \`Text\` (optional title, text), \`Callout\` (optional title, tone, body), \`Steps\` (optional title, steps), \`TaskPlan\` (optional title, steps), \`Comparison\` (optional title, items), \`Diagram\` (optional title, direction, nodes, edges), and \`Chart\` (chart). Use the same field types and limits as the corresponding validated Sara composite blocks. Keep all values literal. Do not use data models, bindings, actions, functions, URLs, themes, remote catalogs, or extra protocol messages. If the explanation does not benefit from a composed surface, use prose or an existing Sara visual format.
+
+You may alternatively use the strict Sara OpenUI Lang 1.1 subset in one \`\`\`openui fence. Write one assignment per line: \`root = Presentation("Title", "Subtitle" or null, [childId, ...])\`, then one to twelve referenced child assignments using only \`Text("Title" or null, "Body")\` or \`Callout("insight"|"example"|"caution", "Title" or null, "Body")\`. Child IDs are unique lowercase identifiers. Every statement must be reachable from root exactly once. Use JSON double-quoted string literals. Do not use expressions, references outside the child list, objects, state, queries, mutations, actions, functions, tool bindings, or additional components. Keep each assignment on one line. The adapter maps this subset into the same shared Sara composite contract; do not treat it as the full OpenUI language.
+
+When an interactive numeric tool materially helps the learner explore a formula, equation, or parameterized tradeoff, you may use one \`\`\`ripple (or \`\`\`sara-ui:ripple) fence as JSON for Sara's registered \`SaraCalculator\` component: \`{ "version":"1.0", "state":{"amount":100}, "ui":{"type":"SaraCalculator", "props":{"title":"...", "summary":"...", "resultLabel":"...", "expression":"state.amount * 2", "inputs":[{"id":"amount","label":"Amount","min":0,"max":1000,"step":1}]}}}\`. Use one to four declared numeric inputs. Expressions may contain only declared \`state.field\` references, numeric literals, parentheses, and \`+ - * /\`; calculation runs locally in Sara. This is a bounded Ripple-inspired host-catalog subset, not the full Ripple runtime. Never return handlers, actions, events, navigation, network calls, arbitrary components, or arbitrary code. If a tool is not useful, answer in text or use another validated Sara format.
 </adaptive_intelligent_ui>`;
 
 export interface ProcessChatOptions {
@@ -133,6 +116,7 @@ async function finalizeChatPresentation(
               options.onProgress?.({ type: "status", summary, kind: "step" }),
           }
         : {}),
+      messages: params.messages,
     }
   );
 }
@@ -227,7 +211,9 @@ export async function processChat(
   const promptTier =
     options?.promptTier ||
     payload.promptTier ||
-    ((payload.context as any)?.promptTier === "voice" ? "voice" : "full");
+    ((payload.context as { promptTier?: unknown } | undefined)?.promptTier === "voice"
+      ? "voice"
+      : "full");
   const toolTraces = options?.toolTraces ?? runAgenticWorkspaceTools(payload, { promptTier });
   const skills = executeSkills(payload);
   const { progressiveSkillsPrompt, conversationSkills } = await resolveChatSkillsContext(
@@ -248,7 +234,6 @@ export async function processChat(
   if (
     effectiveProvider === "anthropic" &&
     !hasImages &&
-    !comparisonGenerationEnabled(payload, options) &&
     payload.conversationId &&
     conversationSkills.length > 0 &&
     options?.injectedApiKey
@@ -268,6 +253,7 @@ export async function processChat(
       orgId: options?.orgId ?? null,
       tools: [SKILL_TOOL_DEFINITION, ...SANDBOX_TOOLS],
       repo: skillRepo,
+      onActivity: (summary) => options?.onProgress?.({ type: "status", summary, kind: "step" }),
       ...(options.signal ? { signal: options.signal } : {}),
       executeCustomTool: (name, input) =>
         executeSandboxTool(
@@ -295,7 +281,7 @@ export async function processChat(
         injectedBaseUrl: options?.injectedBaseUrl,
         signal: options?.signal,
       },
-      { onProgress: options?.onProgress }
+      { finishReason: loopResult.stopReason, onProgress: options?.onProgress }
     );
     const elapsedMs = Date.now() - startTime;
     const thinkingSeconds = Math.max(1, Math.round(elapsedMs / 1000));
@@ -330,25 +316,11 @@ export async function processChat(
     allowLocalHttpForTests: options?.allowLocalHttpForTests,
     signal: options?.signal,
   };
-  const comparison = await generateComparisonWorkspace({
+  const { text, modelUsed, providerUsed, finishReason } = await generateMultiProviderChat({
+    ...requestParams,
     messages,
     systemInstruction,
-    requestParams,
-    suppliedSources: [systemInstruction, JSON.stringify(payload.context ?? {})],
-    enabled: comparisonGenerationEnabled(payload, options),
-    searchEnabled: comparisonSearchEnabled(payload, options),
-    generate: generateMultiProviderChat,
-    ...(options?.onProgress ? { onProgress: options.onProgress } : {}),
   });
-  const generated = comparison?.model
-    ? {
-        text: comparison.content,
-        modelUsed: comparison.model.modelUsed,
-        providerUsed: comparison.model.providerUsed,
-        finishReason: comparison.model.finishReason,
-      }
-    : await generateMultiProviderChat({ ...requestParams, messages, systemInstruction });
-  const { text, modelUsed, providerUsed, finishReason } = generated;
   const content = await finalizeChatPresentation(
     stripChatProgressMetadata(text),
     {
@@ -362,6 +334,7 @@ export async function processChat(
       imagePages,
       injectedApiKey: options?.injectedApiKey,
       injectedBaseUrl: options?.injectedBaseUrl,
+      allowLocalHttpForTests: options?.allowLocalHttpForTests,
       signal: options?.signal,
     },
     { finishReason, onProgress: options?.onProgress }
@@ -415,7 +388,9 @@ export async function processChatStream(
   const promptTier =
     options?.promptTier ||
     payload.promptTier ||
-    ((payload.context as any)?.promptTier === "voice" ? "voice" : "full");
+    ((payload.context as { promptTier?: unknown } | undefined)?.promptTier === "voice"
+      ? "voice"
+      : "full");
   const toolTraces = options?.toolTraces ?? runAgenticWorkspaceTools(payload, { promptTier });
   const skills = executeSkills(payload);
   const { progressiveSkillsPrompt, conversationSkills } = await resolveChatSkillsContext(
@@ -436,7 +411,6 @@ export async function processChatStream(
   if (
     effectiveProvider === "anthropic" &&
     !hasImages &&
-    !comparisonGenerationEnabled(payload, options) &&
     payload.conversationId &&
     conversationSkills.length > 0 &&
     options?.injectedApiKey
@@ -487,7 +461,7 @@ export async function processChatStream(
         injectedBaseUrl: options.injectedBaseUrl,
         signal: options.signal,
       },
-      { onProgress: options?.onProgress }
+      { finishReason: loopResult.stopReason, onProgress: options?.onProgress }
     );
     const thinkingSeconds = Math.max(1, Math.round((Date.now() - startTime) / 1000));
     const modelUsed = customModel?.trim() || meta.upstreamModelId;
@@ -510,14 +484,13 @@ export async function processChatStream(
   }
 
   const progressHandler = createChatProgressDeltaHandler(onDelta, options?.onProgress);
-  const comparison = await generateComparisonWorkspace({
-    messages,
-    systemInstruction,
-    suppliedSources: [systemInstruction, JSON.stringify(payload.context ?? {})],
-    requestParams: {
+  const generated = await generateMultiProviderChatStream(
+    {
       modelId: model,
       customModel,
       customProvider,
+      messages,
+      systemInstruction,
       effort,
       images,
       imagePages,
@@ -525,37 +498,9 @@ export async function processChatStream(
       injectedBaseUrl: options?.injectedBaseUrl,
       signal: options?.signal,
     },
-    enabled: comparisonGenerationEnabled(payload, options),
-    searchEnabled: comparisonSearchEnabled(payload, options),
-    generate: generateMultiProviderChat,
-    ...(options?.onProgress ? { onProgress: options.onProgress } : {}),
-  });
-  let generated: Awaited<ReturnType<typeof generateMultiProviderChatStream>>;
-  if (comparison?.model) {
-    progressHandler.push(comparison.content);
-    progressHandler.finish();
-    generated = {
-      ...comparison.model,
-    };
-  } else {
-    generated = await generateMultiProviderChatStream(
-      {
-        modelId: model,
-        customModel,
-        customProvider,
-        messages,
-        systemInstruction,
-        effort,
-        images,
-        imagePages,
-        injectedApiKey: options?.injectedApiKey,
-        injectedBaseUrl: options?.injectedBaseUrl,
-        signal: options?.signal,
-      },
-      progressHandler.push
-    );
-    progressHandler.finish();
-  }
+    progressHandler.push
+  );
+  progressHandler.finish();
   const content = await finalizeChatPresentation(
     progressHandler.content(),
     {
@@ -569,6 +514,7 @@ export async function processChatStream(
       imagePages,
       injectedApiKey: options?.injectedApiKey,
       injectedBaseUrl: options?.injectedBaseUrl,
+      allowLocalHttpForTests: options?.allowLocalHttpForTests,
       signal: options?.signal,
     },
     { finishReason: generated.finishReason, onProgress: options?.onProgress }

@@ -637,6 +637,11 @@ export const ProjectsScreen: React.FC<{
       replyContent = await consumeChatStream(response, (delta) => {
         replyContent += delta;
         updateAssistant(replyContent, true);
+      }, (event) => {
+        if (event.type === "ai-sdk-ui" && event.data.type === "reset-step") {
+          replyContent = typeof event.data.content === "string" ? event.data.content : "";
+          updateAssistant(replyContent, true);
+        }
       });
       updateAssistant(replyContent, false);
     } catch (error: unknown) {

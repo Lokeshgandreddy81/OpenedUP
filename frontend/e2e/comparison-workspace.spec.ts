@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-function runFullTraceFixture(scenario: "valid" | "near-miss" | "always-invalid") {
+function runFullTraceFixture(scenario: "valid" | "near-miss" | "always-invalid" | "sourced") {
   const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
   const result = spawnSync(
     path.join(repoRoot, "node_modules/.bin/tsx"),
@@ -20,6 +20,7 @@ function runFullTraceFixture(scenario: "valid" | "near-miss" | "always-invalid")
     content: string;
     requestCount: number;
     upstreamModelPath: string;
+    adaptivePrompt?: boolean;
     jsonMime: boolean;
   };
 }
@@ -147,7 +148,10 @@ test.describe("comparison workspace integration", () => {
     const firstOption = () => page.locator("tbody tr").first().locator("th[scope='row']");
     const selectSortOption = async (label: string) => {
       await sortTrigger.click();
-      await page.getByRole("listbox", { name: "Sort options" }).getByRole("option", { name: label }).click();
+      await page
+        .getByRole("listbox", { name: "Sort options" })
+        .getByRole("option", { name: label })
+        .click();
     };
 
     await selectSortOption("Price: highest first");
@@ -167,34 +171,104 @@ test.describe("comparison workspace integration", () => {
     await expect(firstOption()).toContainText("Alpha");
   });
 
-  test("flag off keeps the old comparison table", async ({ page }) => {
+  test("Open Intelligent UI follow-up pattern charts grounded comparison scores", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.addInitScript(() => localStorage.setItem("intelligent_ui_v1", "true"));
+    await page.goto("/comparison-workspace-preview.html");
+
+    const viewGroup = page.getByRole("group", { name: "Comparison view" });
+    await expect(viewGroup).toBeVisible();
+    await viewGroup.getByRole("button", { name: "Chart" }).click();
+    const chart = page.getByTestId("comparison-score-chart");
+    await expect(chart).toBeVisible();
+    await expect(chart).toContainText("Model-assigned estimates from 1 to 10");
+    await expect(chart.getByRole("img", { name: "Estimated scores by option" })).toBeVisible();
+    await expect(chart.getByRole("button", { name: "Copy chart data" })).toBeVisible();
+    const chartTypeGroup = chart.getByRole("group", { name: "Chart type" });
+    await expect(chartTypeGroup).toBeVisible();
+    await chartTypeGroup.getByRole("button", { name: "Line" }).click();
+    await expect(chartTypeGroup.getByRole("button", { name: "Line" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    await chartTypeGroup.getByRole("button", { name: "Bar" }).click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      375
+    );
+    await chart.screenshot({
+      path: "test-results/intelligent-ui-openintelligentui-chart-mobile.png",
+    });
+    await page.screenshot({
+      path: "test-results/intelligent-ui-openintelligentui-chat-mobile.png",
+    });
+  });
+
+  test("shadcn AI Elements questionnaire pattern submits a selected clarification to Sara", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.addInitScript(() => localStorage.setItem("intelligent_ui_v1", "true"));
+    await page.goto("/intelligent-ui-chat-preview.html?case=questionnaire");
+
+    const question = page.getByRole("region", { name: "Clarifying question" });
+    await expect(question).toBeVisible();
+    await question.screenshot({
+      path: "test-results/intelligent-ui-ai-elements-questionnaire-mobile.png",
+    });
+    const choice = question.getByRole("button", { name: "Easier maintenance" });
+    await choice.click();
+    await expect(choice).toHaveAttribute("aria-pressed", "true");
+    await question.getByRole("button", { name: "Continue with this answer" }).click();
+    await expect(
+      page.getByText(/Sent to Sara: What matters most for your project\?/)
+    ).toContainText("What matters most for your project? Answer: Easier maintenance");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      375
+    );
+  });
+
+  test("stale legacy localStorage opt-out is cleared and still renders comparison workspace", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.addInitScript(() => localStorage.setItem("intelligent_ui_v1", "false"));
     await page.goto("/comparison-workspace-preview.html");
 
-    await expect(page.getByTestId("comparison-workspace")).toHaveCount(0);
-    await expect(page.getByRole("group", { name: "View mode" })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Alpha" })).toBeVisible();
+    await expect(page.getByTestId("comparison-workspace")).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem("intelligent_ui_v1"))).toBeNull();
   });
 
-  test("rolling the flag off reopens the saved comparison as the legacy table", async ({ page }) => {
+  test("reopening saved comparison ignores stale legacy localStorage opt-out", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/intelligent-ui-chat-preview.html?case=workspace");
-    await page.evaluate(() => localStorage.setItem("intelligent_ui_v1", "true"));
-    await page.reload();
     await expect(page.getByTestId("comparison-workspace")).toBeVisible();
 
     await page.evaluate(() => localStorage.setItem("intelligent_ui_v1", "false"));
     await page.reload();
-    await expect(page.getByTestId("comparison-workspace")).toHaveCount(0);
-    await expect(page.getByRole("group", { name: "View mode" })).toBeVisible();
+    await expect(page.getByTestId("comparison-workspace")).toBeVisible();
     await expect(page.getByText("A useful comparison follows.")).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem("intelligent_ui_v1"))).toBeNull();
   });
 
   test("near-miss wording stays in the readable text response", async ({ page }) => {
     await page.goto("/intelligent-ui-chat-preview.html?case=near-miss");
     await expect(page.getByText("Explain whether to use TCP or UDP historically.")).toBeVisible();
     await expect(page.getByTestId("comparison-workspace")).toHaveCount(0);
+  });
+
+  test("incomplete inline Markdown stays formatted during streaming without changing stored text", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/intelligent-ui-chat-preview.html?case=streaming-markdown");
+    const response = page.locator('[data-message-id="assistant-preview"] .assistant-response-content');
+    await expect(response.locator("strong")).toHaveText("formatting readable as the reply streams");
+    await expect(response).toContainText("Sara keeps formatting readable as the reply streams");
+    await page.screenshot({ path: "test-results/intelligent-ui-streamdown-mobile.png" });
   });
 
   test("invalid visual shows an error and keeps surrounding answer text", async ({ page }) => {
@@ -204,7 +278,9 @@ test.describe("comparison workspace integration", () => {
     await expect(page.getByText("This conclusion needs more data.")).toBeVisible();
   });
 
-  test("composite generative UI keeps Sara's editorial style and fits a mobile chat", async ({ page }) => {
+  test("composite generative UI keeps Sara's editorial style and fits a mobile chat", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/intelligent-ui-chat-preview.html?case=composite");
 
@@ -215,6 +291,44 @@ test.describe("comparison workspace integration", () => {
     await expect(presentation.locator('[data-presentation-block="text"]')).toBeVisible();
     await expect(presentation.locator('[data-presentation-block="callout"]')).toBeVisible();
     await expect(presentation.locator('[data-presentation-block="steps"]')).toBeVisible();
+    const diagram = presentation.locator('[data-presentation-block="diagram"]');
+    await expect(diagram).toBeVisible();
+    await expect(diagram.getByRole("group", { name: /Send request/ })).toBeVisible();
+    await expect(diagram.getByRole("button", { name: "Ask Sara to explain Send request" })).toBeVisible();
+    await expect(diagram.getByRole("group", { name: /Handle result/ })).toBeVisible();
+    await expect(diagram.getByRole("button", { name: "Zoom in" })).toBeVisible();
+    await expect(diagram.getByRole("button", { name: "Zoom out" })).toBeVisible();
+    const firstConcept = diagram.getByRole("group", { name: /Send request/ });
+    const initialConceptWidth = await firstConcept.evaluate((element) =>
+      element.getBoundingClientRect().width
+    );
+    await diagram.getByRole("button", { name: "Zoom in" }).click();
+    await expect
+      .poll(() => firstConcept.evaluate((element) => element.getBoundingClientRect().width))
+      .toBeGreaterThan(initialConceptWidth + 3);
+    await diagram.getByRole("button", { name: "Zoom out" }).click();
+    await diagram.getByRole("button", { name: "Fit diagram" }).click();
+    await expect(diagram.getByText("Pan to explore · Tab to focus a concept")).toBeVisible();
+    const controlsInset = await diagram.evaluate((element) => {
+      const controls = element.querySelector('[aria-label="Diagram controls"]')!;
+      const fitButton = controls.querySelector('[aria-label="Fit diagram"]')!;
+      return element.getBoundingClientRect().right - fitButton.getBoundingClientRect().right;
+    });
+    expect(controlsInset).toBeGreaterThanOrEqual(8);
+    const nodesFitCanvas = await diagram.evaluate((element) => {
+      const canvas = element.querySelector('[aria-label="Interactive diagram canvas"]')!;
+      const bounds = canvas.getBoundingClientRect();
+      return [...canvas.querySelectorAll(".react-flow__node")].every((node) => {
+        const rect = node.getBoundingClientRect();
+        return (
+          rect.left >= bounds.left &&
+          rect.right <= bounds.right &&
+          rect.top >= bounds.top &&
+          rect.bottom <= bounds.bottom
+        );
+      });
+    });
+    expect(nodesFitCanvas).toBe(true);
 
     const visualMetrics = await presentation.evaluate((element) => {
       const heading = element.querySelector("h2")!;
@@ -249,14 +363,104 @@ test.describe("comparison workspace integration", () => {
     expect(visualMetrics.calloutBackground).not.toBe("rgba(0, 0, 0, 0)");
     expect(visualMetrics.stepCardBackground).not.toBe("rgb(255, 255, 255)");
     expect(Math.abs(visualMetrics.stepCardLeft - visualMetrics.stepHeadingLeft)).toBeLessThan(1);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      375
+    );
     await page.setViewportSize({ width: 375, height: 1024 });
     await presentation.scrollIntoViewIfNeeded();
     await presentation.screenshot({ path: "test-results/intelligent-ui-composite-card.png" });
     await page.screenshot({ path: "test-results/intelligent-ui-composite-mobile.png" });
+    await diagram.screenshot({ path: "test-results/intelligent-ui-reactflow-diagram-mobile.png" });
   });
 
-  test("task plans use accessible Sara controls and reopen without stale completion state", async ({ page }) => {
+  test("A2UI surface uses Sara's native design and fits a mobile chat", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/intelligent-ui-chat-preview.html?case=a2ui");
+
+    const presentation = page.getByRole("article", { name: "How a web request travels" });
+    await expect(presentation).toBeVisible();
+    await expect(page.getByText("A short introduction stays readable.")).toBeVisible();
+    await expect(page.getByText("The closing explanation stays beside the visual.")).toBeVisible();
+    await expect(presentation.locator('[data-presentation-block="steps"]')).toBeVisible();
+    await expect(presentation.locator('[data-presentation-block="callout"]')).toBeVisible();
+    await expect(presentation.locator('[data-presentation-block="text"]')).toBeVisible();
+
+    const metrics = await presentation.evaluate((element) => ({
+      width: element.getBoundingClientRect().width,
+      border: getComputedStyle(element).borderTopWidth,
+      titleFont: getComputedStyle(element.querySelector("h2")!).fontFamily,
+      background: getComputedStyle(element).backgroundColor,
+    }));
+    expect(metrics.width).toBeLessThanOrEqual(375);
+    expect(metrics.border).toBe("0px");
+    expect(metrics.titleFont.toLowerCase()).toContain("serif");
+    expect(metrics.background).toBe("rgba(0, 0, 0, 0)");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      375
+    );
+    await presentation.screenshot({ path: "test-results/intelligent-ui-a2ui-mobile.png" });
+  });
+
+  test("Ripple calculator stays local, recomputes inputs, and uses Sara's mobile surface", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/intelligent-ui-chat-preview.html?case=ripple");
+    const calculator = page.getByRole("region", { name: "Discount calculator" });
+    await expect(calculator).toBeVisible();
+    await expect(page.getByText("18", { exact: true })).toBeVisible();
+    await page.getByRole("spinbutton", { name: "Price" }).fill("200");
+    await expect(page.getByText("30", { exact: true })).toBeVisible();
+    await page.getByRole("spinbutton", { name: "Discount (%)" }).fill("101");
+    await expect(page.getByText("Enter values within the shown ranges.")).toBeVisible();
+    await page.getByRole("spinbutton", { name: "Discount (%)" }).fill("15");
+    const metrics = await calculator.evaluate((element) => ({
+      width: element.getBoundingClientRect().width,
+      titleFont: getComputedStyle(element.querySelector("h2")!).fontFamily,
+      borderWidth: getComputedStyle(element).borderTopWidth,
+      overflow: element.scrollWidth > element.clientWidth,
+    }));
+    expect(metrics.width).toBeLessThanOrEqual(375);
+    expect(metrics.titleFont.toLowerCase()).toContain("serif");
+    expect(metrics.borderWidth).toBe("0px");
+    expect(metrics.overflow).toBe(false);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      375
+    );
+    await calculator.screenshot({
+      path: "test-results/intelligent-ui-ripple-calculator-mobile.png",
+    });
+    await page.screenshot({ path: "test-results/intelligent-ui-ripple-chat-mobile.png" });
+    await page.reload();
+    await expect(page.getByRole("spinbutton", { name: "Price" })).toHaveValue("200");
+    await expect(page.getByText("30", { exact: true })).toBeVisible();
+
+    await page.goto("/intelligent-ui-chat-preview.html?case=ripple&conversation=other-chat");
+    await expect(page.getByRole("spinbutton", { name: "Price" })).toHaveValue("120");
+    await expect(page.getByText("18", { exact: true })).toBeVisible();
+
+    await page.goto("/intelligent-ui-chat-preview.html?case=ripple");
+    await expect(page.getByRole("spinbutton", { name: "Price" })).toHaveValue("200");
+    await expect(page.getByRole("button", { name: "Copy calculation result" })).toBeVisible();
+    const resetButton = page.getByRole("button", { name: "Reset calculator inputs" });
+    await expect(resetButton).toBeEnabled();
+    await resetButton.click();
+    await expect(page.getByText("18", { exact: true })).toBeVisible();
+    await expect(resetButton).toBeDisabled();
+  });
+
+  test("unsupported A2UI components show a visual error and keep adjacent text", async ({
+    page,
+  }) => {
+    await page.goto("/intelligent-ui-chat-preview.html?case=a2ui-invalid");
+    await expect(page.getByRole("alert", { name: "Visualization error" })).toBeVisible();
+    await expect(page.getByText("Intro remains.")).toBeVisible();
+    await expect(page.getByText("Closing note remains.")).toBeVisible();
+  });
+
+  test("task plans persist within a saved chat and stay isolated across conversations", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/intelligent-ui-chat-preview.html?case=plan");
 
@@ -267,7 +471,10 @@ test.describe("comparison workspace integration", () => {
     await expect(firstStep).toBeVisible();
     await expect(firstStep).toHaveAttribute("type", "checkbox");
     await expect(progress).toBeVisible();
-    await page.screenshot({ path: "test-results/intelligent-ui-task-plan-mobile.png", fullPage: true });
+    await page.screenshot({
+      path: "test-results/intelligent-ui-task-plan-mobile.png",
+      fullPage: true,
+    });
 
     await firstStep.focus();
     await page.keyboard.press("Space");
@@ -283,8 +490,38 @@ test.describe("comparison workspace integration", () => {
     await expect(progress).toContainText("1 of 2 complete");
 
     await page.reload();
-    await expect(page.getByRole("checkbox", { name: "Complete: Define the goal" })).not.toBeChecked();
-    await expect(page.locator('[data-presentation-block="plan"]').getByRole("status")).toContainText("0 of 2 complete");
+    await expect(
+      page.getByRole("checkbox", { name: "Complete: Define the goal" })
+    ).not.toBeChecked();
+    await expect(
+      page.getByRole("checkbox", { name: "Complete: Review the work" })
+    ).toBeChecked();
+    await expect(
+      page.locator('[data-presentation-block="plan"]').getByRole("status")
+    ).toContainText("1 of 2 complete");
+
+    await page.goto("/intelligent-ui-chat-preview.html?case=plan&conversation=other-chat");
+    await expect(
+      page.getByRole("checkbox", { name: "Complete: Define the goal" })
+    ).not.toBeChecked();
+    await expect(
+      page.getByRole("checkbox", { name: "Complete: Review the work" })
+    ).not.toBeChecked();
+    await expect(
+      page.locator('[data-presentation-block="plan"]').getByRole("status")
+    ).toContainText("0 of 2 complete");
+
+    await page.goto("/intelligent-ui-chat-preview.html?case=plan&user=other-user");
+    await expect(
+      page.getByRole("checkbox", { name: "Complete: Review the work" })
+    ).not.toBeChecked();
+
+    await page.goto("/intelligent-ui-chat-preview.html?case=plan&conversation=chat-temporary");
+    await page.getByRole("checkbox", { name: "Complete: Define the goal" }).check();
+    await page.reload();
+    await expect(
+      page.getByRole("checkbox", { name: "Complete: Define the goal" })
+    ).not.toBeChecked();
   });
 
   test("Retry uses the mocked chat endpoint and renders its response", async ({ page }) => {
@@ -310,11 +547,13 @@ test.describe("comparison workspace integration", () => {
     await expect(page.getByRole("region", { name: "Course choice" })).toBeVisible();
   });
 
-  test("full provider-to-reopen trace supports workspace, near-miss, and plain fallback", async ({ page }) => {
+  test("full provider-to-reopen trace supports workspace, near-miss, and plain fallback", async ({
+    page,
+  }) => {
     const valid = runFullTraceFixture("valid");
     expect(valid.requestCount).toBe(1);
     expect(valid.upstreamModelPath).toContain("/models/gemini-3.8-flash:generateContent");
-    expect(valid.jsonMime).toBe(true);
+    expect(valid.adaptivePrompt).toBe(true);
     expect(valid.content).toContain("sara-ui:table");
 
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -340,6 +579,17 @@ test.describe("comparison workspace integration", () => {
     await expect(page.getByRole("group", { name: "View mode" })).toBeVisible();
     await expect(page.getByRole("region", { name: "Course choice" })).toBeVisible();
 
+    const sourced = runFullTraceFixture("sourced");
+    expect(sourced.content).toContain('"confidence":"high"');
+    await page.evaluate((content) => {
+      localStorage.setItem("intelligent_ui_full_trace_content", content);
+    }, sourced.content);
+    await page.reload();
+    await expect(page.getByRole("link", { name: "Fixture supplied source" })).toHaveAttribute(
+      "href",
+      "https://www.tosara.in/"
+    );
+
     const nearMiss = runFullTraceFixture("near-miss");
     expect(nearMiss.content).toContain("TCP and UDP developed");
     expect(nearMiss.content).not.toContain("sara-ui:table");
@@ -348,16 +598,100 @@ test.describe("comparison workspace integration", () => {
     }, nearMiss.content);
     await page.reload();
     await expect(page.getByTestId("comparison-workspace")).toHaveCount(0);
-    await expect(page.getByText("TCP and UDP developed for different networking needs over time.")).toBeVisible();
+    await expect(
+      page.getByText("TCP and UDP developed for different networking needs over time.")
+    ).toBeVisible();
 
     const alwaysInvalid = runFullTraceFixture("always-invalid");
-    expect(alwaysInvalid.content).toContain("Always invalid fallback");
-    expect(alwaysInvalid.content).not.toContain("sara-ui:table");
+    expect(alwaysInvalid.content).toContain("Visual could not be rendered");
+    expect(alwaysInvalid.content).not.toContain("```sara-ui:table\n");
     await page.evaluate((content) => {
       localStorage.setItem("intelligent_ui_full_trace_content", content);
     }, alwaysInvalid.content);
     await page.reload();
     await expect(page.getByTestId("comparison-workspace")).toHaveCount(0);
-    await expect(page.getByRole("cell", { name: "Always invalid fallback" })).toBeVisible();
+    await expect(page.getByText(/Visual could not be rendered/)).toBeVisible();
+  });
+
+  test("Read aloud control toggles playback via keyboard at 375px without auto-starting", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.addInitScript(() => {
+      (window as unknown as { __spoken?: string[]; __cancelled?: number }).__spoken = [];
+      (window as unknown as { __spoken?: string[]; __cancelled?: number }).__cancelled = 0;
+      (
+        window as unknown as {
+          SpeechSynthesisUtterance: new (text: string) => {
+            text: string;
+            onend: (() => void) | null;
+            onerror: (() => void) | null;
+          };
+        }
+      ).SpeechSynthesisUtterance = function (
+        this: { text: string; onend: (() => void) | null; onerror: (() => void) | null },
+        text: string
+      ) {
+        this.text = text;
+        this.onend = null;
+        this.onerror = null;
+      } as unknown as new (text: string) => {
+        text: string;
+        onend: (() => void) | null;
+        onerror: (() => void) | null;
+      };
+      Object.defineProperty(window, "speechSynthesis", {
+        configurable: true,
+        value: {
+          speak(utterance: { text: string }) {
+            (window as unknown as { __spoken: string[] }).__spoken.push(utterance.text);
+          },
+          cancel() {
+            (window as unknown as { __cancelled: number }).__cancelled += 1;
+          },
+        },
+      });
+    });
+
+    await page.goto("/intelligent-ui-chat-preview.html?case=composite");
+    const control = page.getByTestId("speech-playback-control");
+    await expect(control).toBeVisible();
+    const button = control.getByRole("button", { name: "Read aloud" });
+    await expect(button).toHaveAttribute("aria-pressed", "false");
+    expect(await page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken.length)).toBe(
+      0
+    );
+
+    await button.focus();
+    await page.keyboard.press("Enter");
+    const stopButton = control.getByRole("button", { name: "Stop reading" });
+    await expect(stopButton).toHaveAttribute("aria-pressed", "true");
+    expect(await page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken.length)).toBe(
+      1
+    );
+
+    await stopButton.click();
+    await expect(control.getByRole("button", { name: "Read aloud" })).toHaveAttribute(
+      "aria-pressed",
+      "false"
+    );
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      375
+    );
+  });
+
+  test("composite, ripple calculator, and Read aloud remain readable at 375px in dark mode", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.emulateMedia({ colorScheme: "dark" });
+
+    for (const previewCase of ["composite", "ripple"] as const) {
+      await page.goto(`/intelligent-ui-chat-preview.html?case=${previewCase}`);
+      await expect(page.getByTestId("speech-playback-control")).toBeVisible();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth)
+      ).toBeLessThanOrEqual(375);
+    }
   });
 });

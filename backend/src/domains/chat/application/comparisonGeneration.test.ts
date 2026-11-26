@@ -5,6 +5,8 @@ import type { ChatMessage } from "@charan-interiors/contracts";
 import {
   defaultSearchProvider,
   generateComparisonWorkspace,
+  hasPriorComparisonWorkspace,
+  isComparisonFollowUpIntent,
   isComparisonIntent,
   sanitizeComparisonEvidence,
   validateComparisonPayload,
@@ -147,6 +149,19 @@ test("routing set prompts match the comparison intent labels", () => {
   for (const { prompt, label } of routingSet) {
     assert.equal(isComparisonIntent(prompt), label === "comparison", `${label}: ${prompt}`);
   }
+});
+
+test("all offline evaluation prompts route as comparisons, including Hindi and Telugu", () => {
+  const evalPrompts = JSON.parse(
+    readFileSync(new URL("../scripts/eval_prompts.json", import.meta.url), "utf8")
+  ) as string[];
+  assert.equal(evalPrompts.length, 20);
+  assert.deepEqual(
+    evalPrompts.map((prompt, index) => ({ index: index + 1, routed: isComparisonIntent(prompt) }))
+      .filter((item) => !item.routed)
+      .map((item) => item.index),
+    []
+  );
 });
 
 test("comparison repair loop corrects the ten contract-shaped failure cases", async () => {
@@ -585,4 +600,149 @@ test("flag off leaves the existing generation path untouched", async () => {
   });
   assert.equal(result, null);
   assert.equal(calls, 0);
+});
+
+test("decision routing separates comparisons from explanations, plans, questionnaires, and factual or essay near-misses", () => {
+  const trueComparisons = [
+    "Should I buy an electric car or keep my petrol car?",
+    "Help me decide between Notion and Obsidian",
+    "What are the tradeoffs between PostgreSQL and MongoDB?",
+    "Pros and cons of React vs Vue for a student project",
+    "Which laptop should I buy: MacBook Air or ThinkPad?",
+  ];
+  for (const prompt of trueComparisons) {
+    assert.equal(isComparisonIntent(prompt), true, `expected comparison: ${prompt}`);
+  }
+
+  const nonComparisons = [
+    "Explain how mitosis or meiosis works for my bio exam.",
+    "Make me a 2-week study plan for organic chemistry or biochemistry.",
+    "Create a study schedule for Calculus or Linear Algebra.",
+    "Ask me a few clarifying questions to help me pick a laptop or tablet for college.",
+    "Answer factually: is TCP or UDP used for DNS?",
+    "For my networking quiz, is TCP or UDP connectionless?",
+    "Write an essay on Python or Java for my CS class.",
+    "Outline a 5-paragraph essay on democracy or monarchy for history.",
+  ];
+  for (const prompt of nonComparisons) {
+    assert.equal(isComparisonIntent(prompt), false, `expected non-comparison: ${prompt}`);
+  }
+});
+
+test("Spanish and French routing separates comparisons from factual and explanation near-misses", () => {
+  const trueComparisons = [
+    "Compara PostgreSQL y MongoDB para una aplicación de chat según costo y escalabilidad.",
+    "¿Qué portátil debería elegir para ingeniería: MacBook Air o ThinkPad?",
+    "Ventajas y desventajas de React frente a Vue para un proyecto universitario.",
+    "Compare PostgreSQL et MongoDB pour une application de messagerie selon le coût et la latence.",
+    "Quel ordinateur portable choisir entre un MacBook Air et un ThinkPad pour mes études ?",
+    "Avantages et inconvénients de React par rapport à Vue pour un projet étudiant.",
+    "Compare resume builders for recent graduates",
+  ];
+  for (const prompt of trueComparisons) {
+    assert.equal(isComparisonIntent(prompt), true, `expected comparison: ${prompt}`);
+  }
+
+  const nonComparisons = [
+    "Explica cómo funciona TCP o UDP en la transmisión de video.",
+    "¿Cuál es la definición de ósmosis o difusión en biología?",
+    "Resume la historia de VHS frente a Betamax en los años 80.",
+    "Explique comment fonctionne TCP ou UDP pour le DNS.",
+    "Quelle est la définition d'osmose ou de diffusion en biologie ?",
+    "Résume l'histoire du VHS par rapport au Betamax dans les années 80.",
+    "Responde factualmente: ¿se usa TCP o UDP para DNS?",
+    "Réponds factuellement : TCP ou UDP est-il utilisé pour le DNS ?",
+  ];
+  for (const prompt of nonComparisons) {
+    assert.equal(isComparisonIntent(prompt), false, `expected non-comparison: ${prompt}`);
+  }
+});
+
+test("multi-turn follow-up routing updates active comparisons without trapping unrelated follow-ups", async () => {
+  const priorMessages: ChatMessage[] = [
+    { role: "user", content: "Compare Notion and Obsidian for biology notes." },
+    {
+      role: "assistant",
+      content: `\`\`\`sara-ui:table\n${JSON.stringify(validPayload())}\n\`\`\``,
+    },
+  ];
+  const plainHistory: ChatMessage[] = [
+    { role: "user", content: "Explain photosynthesis." },
+    { role: "assistant", content: "Photosynthesis converts light into chemical energy." },
+  ];
+
+  assert.equal(hasPriorComparisonWorkspace(priorMessages), true);
+  assert.equal(hasPriorComparisonWorkspace(plainHistory), false);
+
+  const followUpComparisons = [
+    "Add Roam Research to that.",
+    "Weight price higher and re-rank.",
+    "What about battery life?",
+    "Agrega OneNote a la comparación.",
+    "Ajoute Bear et priorise le prix.",
+  ];
+  for (const prompt of followUpComparisons) {
+    assert.equal(
+      isComparisonFollowUpIntent(prompt, priorMessages),
+      true,
+      `expected follow-up comparison: ${prompt}`
+    );
+    assert.equal(
+      isComparisonFollowUpIntent(prompt, plainHistory),
+      false,
+      `without prior table, should not route as follow-up: ${prompt}`
+    );
+  }
+
+  const nonFollowUpPrompts = [
+    "Explain why Option A is cheaper.",
+    "Make me a 2-week study plan based on this.",
+    "Write an essay on Notion or Obsidian.",
+    "Thanks, I'll go with Option A.",
+    "Tell me more about Option A.",
+  ];
+  for (const prompt of nonFollowUpPrompts) {
+    assert.equal(
+      isComparisonFollowUpIntent(prompt, priorMessages),
+      false,
+      `expected non-comparison follow-up: ${prompt}`
+    );
+  }
+
+  const generated = await generateComparisonWorkspace({
+    messages: [...priorMessages, { role: "user", content: "Add Option C and weight price higher." }],
+    systemInstruction: "Base instructions",
+    requestParams,
+    enabled: true,
+    generate: async () => model(JSON.stringify(validPayload({ title: "Updated A, B, and C" }))),
+  });
+  assert.equal(generated?.valid, true);
+  assert.match(generated?.content ?? "", /Updated A, B, and C/);
+});
+
+test("Hindi, Telugu, German, and Portuguese routing separates comparisons from near-misses", () => {
+  const trueComparisons = [
+    "Vergleiche PostgreSQL und MongoDB für eine Chat-Anwendung nach Kosten und Latenz.",
+    "Vor- und Nachteile von React vs. Vue für ein Studienprojekt.",
+    "Compare PostgreSQL e MongoDB para um aplicativo de chat em custo e latência.",
+    "Vantagens e desvantagens de React vs Vue para um projeto universitário.",
+    "Qual é melhor para anotações: Notion ou Obsidian?",
+  ];
+  for (const prompt of trueComparisons) {
+    assert.equal(isComparisonIntent(prompt), true, `expected comparison: ${prompt}`);
+  }
+
+  const nearMisses = [
+    "TCP और UDP का इतिहास समझाएं।",
+    "जीव विज्ञान में परासरण या विसरण की परिभाषा क्या है?",
+    "TCP లేదా UDP చరిత్రను వివరించండి.",
+    "జీవశాస్త్రంలో ఆస్మాసిస్ లేదా డిఫ్యూజన్ నిర్వచనం ఏమిటి?",
+    "Erkläre wie TCP oder UDP beim Streaming funktioniert.",
+    "Was ist die Definition von Osmose oder Diffusion?",
+    "Explique como TCP ou UDP funciona no streaming de vídeo.",
+    "Qual é a definição de osmose ou difusão em biologia?",
+  ];
+  for (const prompt of nearMisses) {
+    assert.equal(isComparisonIntent(prompt), false, `expected near-miss: ${prompt}`);
+  }
 });

@@ -33,16 +33,34 @@ const scenario = process.argv[2];
 const prompt =
   scenario === "near-miss"
     ? "Explain whether to use TCP or UDP historically."
-    : "Compare Alpha and Beta for price and quality.";
+    : scenario === "sourced"
+      ? "Compare Alpha and Beta using https://www.tosara.in/ as source."
+      : "Compare Alpha and Beta for price and quality.";
+const sourcedPayload = {
+  ...comparisonPayload,
+  cells: comparisonPayload.cells.map((cell, index) =>
+    index === 0 ? { ...cell, evidenceIds: ["supplied-source-1"] } : cell
+  ),
+  evidence: [
+    {
+      id: "supplied-source-1",
+      claim: "User supplied this source URL for the comparison.",
+      source: "Fixture supplied source",
+      url: "https://www.tosara.in/",
+      confidence: "high",
+    },
+  ],
+};
 const replies =
   scenario === "valid"
-    ? [JSON.stringify(comparisonPayload)]
+    ? [`\`\`\`sara-ui:table\n${JSON.stringify(comparisonPayload)}\n\`\`\``]
+    : scenario === "sourced"
+      ? [`\`\`\`sara-ui:table\n${JSON.stringify(sourcedPayload)}\n\`\`\``]
     : scenario === "near-miss"
       ? ["TCP and UDP developed for different networking needs over time."]
       : [
-          "not JSON",
-          "still not JSON",
-          "also not JSON",
+          "```sara-ui:table\n{not-json\n```",
+          "```sara-ui:table\n{not-json\n```",
           "| Option | Detail |\n|---|---|\n| Alpha | Always invalid fallback |\n| Beta | Plain table |",
         ];
 const providerRequests: Array<{ url: string; body: Record<string, unknown> }> = [];
@@ -64,14 +82,8 @@ function closeServer(server: Server): Promise<void> {
 }
 
 try {
-  assert.ok(["valid", "near-miss", "always-invalid"].includes(scenario ?? ""));
+  assert.ok(["valid", "near-miss", "always-invalid", "sourced"].includes(scenario ?? ""));
   process.env.NODE_ENV = "test";
-  process.env.INTELLIGENT_UI_V1 = "true";
-  process.env.INTELLIGENT_UI_V1_USER_IDS = "full-trace-user";
-  process.env.INTELLIGENT_UI_V1_PROVIDERS = "google";
-  process.env.INTELLIGENT_UI_V1_MODELS = "google:gemini-3.8-flash";
-  process.env.INTELLIGENT_UI_V1_TIMEOUT_MS = "3000";
-
   await new Promise<void>((resolve) => providerServer.listen(0, "127.0.0.1", resolve));
   const address = providerServer.address();
   assert.ok(address && typeof address === "object");
@@ -126,6 +138,9 @@ try {
       content: reopenedContent,
       requestCount: providerRequests.length,
       upstreamModelPath: firstRequest?.url,
+      adaptivePrompt: JSON.stringify(firstRequest?.body.systemInstruction ?? "").includes(
+        "<adaptive_intelligent_ui>"
+      ),
       jsonMime: generationConfig?.responseMimeType === "application/json",
     })}\n`
   );

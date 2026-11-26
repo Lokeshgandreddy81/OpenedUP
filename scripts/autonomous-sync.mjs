@@ -101,9 +101,16 @@ async function acquireLock(agentId) {
 
 function releaseLock() {
   try {
-    if (fs.existsSync(LOCK_FILE)) {
-      fs.unlinkSync(LOCK_FILE);
+    if (!fs.existsSync(LOCK_FILE)) return;
+    try {
+      const parsed = JSON.parse(fs.readFileSync(LOCK_FILE, 'utf8'));
+      if (parsed.pid && parsed.pid !== process.pid && isProcessAlive(parsed.pid)) {
+        return;
+      }
+    } catch {
+      // Unparseable lock file — safe to clean up.
     }
+    fs.unlinkSync(LOCK_FILE);
   } catch (err) {
     console.warn(`[autonomous-sync] Error releasing lock: ${err.message}`);
   }
@@ -141,13 +148,19 @@ function printStatus() {
     console.log('[autonomous-sync] Team Bus has not recorded any agent runs yet.');
     return;
   }
-  const busData = JSON.parse(fs.readFileSync(BUS_FILE, 'utf8'));
+  let busData;
+  try {
+    busData = JSON.parse(fs.readFileSync(BUS_FILE, 'utf8'));
+  } catch (err) {
+    console.warn(`[autonomous-sync] Could not parse team-bus.json: ${err.message}`);
+    return;
+  }
   console.log('\n=== SARA AUTONOMOUS AGENT TEAM BUS (7 CORE POWERHOUSES) ===');
-  console.log(`Last Updated: ${busData.lastUpdated}`);
+  console.log(`Last Updated: ${busData.lastUpdated || 'N/A'}`);
   console.log('--------------------------------------------------------------------------------');
   console.log('Agent Identifier                | Status        | Last Seen            | Last Commit');
   console.log('--------------------------------------------------------------------------------');
-  for (const [id, info] of Object.entries(busData.agents)) {
+  for (const [id, info] of Object.entries(busData.agents || {})) {
     const paddedId = id.padEnd(31, ' ').slice(0, 31);
     const paddedStatus = (info.status || 'UNKNOWN').padEnd(13, ' ').slice(0, 13);
     const seen = (info.lastSeen ? info.lastSeen.slice(11, 19) + ' UTC' : 'N/A').padEnd(20, ' ');
@@ -168,6 +181,9 @@ async function main() {
   const agentId = args[0] || 'autonomous-agent';
   const commitMessage = args[1] || `chore(${agentId}): autonomous update`;
   const filesToStage = args.slice(2).filter((f) => !f.startsWith('--'));
+  if (filesToStage.length === 0) {
+    throw new Error('[autonomous-sync] Pass explicit file paths; refusing to stage the entire working tree.');
+  }
 
   const isCEOPush = agentId === 'sara-executive-orchestrator' || args.includes('--publish');
 
@@ -201,11 +217,8 @@ async function main() {
       const existingFiles = allFiles.filter((f) => fs.existsSync(path.resolve(ROOT_DIR, f)));
       console.log(`[autonomous-sync] Staging scoped files for ${agentId}:`, existingFiles.join(' '));
       if (existingFiles.length > 0) {
-        run(`git add ${existingFiles.join(' ')}`);
+        run(`git add -- ${existingFiles.map((f) => JSON.stringify(f)).join(' ')}`);
       }
-    } else {
-      console.log('[autonomous-sync] Staging modified and untracked files...');
-      run('git add -A');
     }
 
     // Check if there are staged changes to commit
@@ -217,7 +230,11 @@ async function main() {
       run(`git commit -m ${JSON.stringify(commitMessage)}`);
       commitHash = run('git rev-parse HEAD');
       console.log(`[autonomous-sync] Created local commit: ${commitHash}`);
+      // Record the exact un-amended commit hash in a dedicated telemetry commit so
+      // lastCommit stays accurate and the working tree remains clean.
       updateTeamBus(agentId, 'SUCCESS', { lastCommit: commitHash });
+      run('git add -- ".agents/team-bus.json"');
+      run(`git commit -m ${JSON.stringify(`chore(sync): record ${agentId} commit ${commitHash.slice(0, 7)}`)}`);
     } else {
       console.log('[autonomous-sync] No new working tree changes to commit.');
     }

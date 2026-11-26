@@ -29,6 +29,9 @@ export function getArtifactFileInfo(fileName: string): {
     xml: "xml",
     css: "css",
     json: "json",
+    jsonl: "a2ui",
+    openui: "openui",
+    ripple: "ripple",
     yaml: "yaml",
     yml: "yaml",
     sh: "bash",
@@ -73,6 +76,9 @@ const extensionByLanguage: Record<string, string> = {
   css: "css",
   scss: "scss",
   json: "json",
+  a2ui: "jsonl",
+  openui: "openui",
+  ripple: "ripple",
   yaml: "yml",
   yml: "yml",
   bash: "sh",
@@ -98,7 +104,11 @@ export function normalizeArtifactLanguage(language?: string): string {
   return languageAliases[normalized] || normalized;
 }
 
-export function isRenderableMarkup(category: ArtifactCategory, language?: string, content?: string): boolean {
+export function isRenderableMarkup(
+  category: ArtifactCategory,
+  language?: string,
+  content?: string
+): boolean {
   if (category !== "Code") return false;
   const lang = (language || "").trim().toLowerCase();
   if (lang === "html" || lang === "svg" || lang === "xml" || lang === "markup") {
@@ -109,7 +119,11 @@ export function isRenderableMarkup(category: ArtifactCategory, language?: string
   }
   if (content) {
     const trimmed = content.trim();
-    if (/^<svg[\s>]/i.test(trimmed) || /^<!doctype\s+html/i.test(trimmed) || /^<html[\s>]/i.test(trimmed)) {
+    if (
+      /^<svg[\s>]/i.test(trimmed) ||
+      /^<!doctype\s+html/i.test(trimmed) ||
+      /^<html[\s>]/i.test(trimmed)
+    ) {
       return true;
     }
   }

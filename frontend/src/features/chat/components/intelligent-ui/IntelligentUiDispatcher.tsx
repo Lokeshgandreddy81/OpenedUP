@@ -7,8 +7,13 @@ import { ExecutionPipelineRenderer } from "./ExecutionPipelineRenderer";
 import { GanttChartRenderer } from "./GanttChartRenderer";
 import { MermaidRenderer } from "./MermaidRenderer";
 import { ProcessLifecycleRenderer } from "./ProcessLifecycleRenderer";
+import { RippleCalculatorSurface } from "./RippleCalculatorSurface";
 import { ComparisonTableSurface } from "../../comparison-workspace/ComparisonTableSurface";
 import { resolveIntelligentUi, type VisualIssue } from "./intelligentUiResolution";
+import {
+  createInteractiveUiStateKey,
+  type InteractiveUiMessageScope,
+} from "./interactiveUiState";
 
 interface IntelligentUiDispatcherProps {
   payload: unknown;
@@ -16,6 +21,9 @@ interface IntelligentUiDispatcherProps {
   answerContext?: string;
   isStreaming?: boolean;
   fenceType?: string;
+  onSelectSuggestion?: (prompt: string) => void;
+  interactiveUiStateScope?: InteractiveUiMessageScope;
+  interactiveUiBlockId?: string;
 }
 
 const IntelligentUiDispatcherContent: React.FC<IntelligentUiDispatcherProps> = ({
@@ -24,10 +32,13 @@ const IntelligentUiDispatcherContent: React.FC<IntelligentUiDispatcherProps> = (
   answerContext = "",
   isStreaming = false,
   fenceType,
+  onSelectSuggestion,
+  interactiveUiStateScope,
+  interactiveUiBlockId,
 }) => {
   if (isStreaming && !payload) {
     return (
-      <p className="my-3 text-center text-sm text-slate-500 animate-pulse">Building visual…</p>
+      <p className="my-3 text-center text-sm text-slate-500 animate-pulse motion-reduce:animate-none">Building visual…</p>
     );
   }
 
@@ -41,7 +52,15 @@ const IntelligentUiDispatcherContent: React.FC<IntelligentUiDispatcherProps> = (
     return <VisualError message={message} issues={issues} rawContent={rawContent} />;
   }
 
-  const visual = renderVisual(resolution.payload, isStreaming, answerContext, resolution.schedule);
+  const visual = renderVisual(
+    resolution.payload,
+    isStreaming,
+    answerContext,
+    resolution.schedule,
+    onSelectSuggestion,
+    interactiveUiStateScope,
+    interactiveUiBlockId
+  );
   return (
     <>
       {visual}
@@ -56,11 +75,35 @@ function renderVisual(
   payload: IntelligentUiPayload,
   isStreaming: boolean,
   answerContext: string,
-  schedule?: import("@charan-interiors/contracts").GanttSchedule
+  schedule?: import("@charan-interiors/contracts").GanttSchedule,
+  onSelectSuggestion?: (prompt: string) => void,
+  interactiveUiStateScope?: InteractiveUiMessageScope,
+  interactiveUiBlockId?: string
 ): React.ReactNode {
   switch (payload.type) {
     case "composite":
-      return <CompositePresentationRenderer data={payload} />;
+      return (
+        <CompositePresentationRenderer
+          data={payload}
+          onSelectSuggestion={onSelectSuggestion}
+          interactiveUiStateScope={interactiveUiStateScope}
+        />
+      );
+    case "ripple_calculator": {
+      const stateKey = interactiveUiStateScope
+        ? createInteractiveUiStateKey({
+            ...interactiveUiStateScope,
+            blockId: interactiveUiBlockId ?? "ripple-calculator",
+          })
+        : undefined;
+      return (
+        <RippleCalculatorSurface
+          key={stateKey ?? interactiveUiBlockId ?? "ripple-calculator"}
+          data={payload}
+          stateKey={stateKey}
+        />
+      );
+    }
     case "mermaid":
       return (
         <MermaidRenderer
@@ -79,7 +122,13 @@ function renderVisual(
     case "execution_pipeline":
       return <ExecutionPipelineRenderer data={payload} />;
     case "comparison_table":
-      return <ComparisonTableSurface data={payload} />;
+      return (
+        <ComparisonTableSurface
+          data={payload}
+          userId={interactiveUiStateScope?.userId ?? null}
+          onSelectSuggestion={onSelectSuggestion}
+        />
+      );
     case "chart":
       return <ChartVisualRenderer data={payload} />;
     default:

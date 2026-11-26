@@ -1,28 +1,21 @@
 # Intelligent UI live checklist
 
-Use this checklist for a controlled, five-minute comparison workspace check. Keep provider credentials in the approved secret store or the operator's local environment; never place keys in this document, chat, logs, or commits.
+Use this checklist for a short production smoke check. Keep provider credentials in the approved secret store or the operator's local environment; never place keys in this document, chat, logs, or commits.
 
-## Gate configuration
+## Runtime controls
 
-- `INTELLIGENT_UI_V1`: master switch. Set to `true` only for an approved rollout; default off.
-- `INTELLIGENT_UI_V1_USER_IDS`: comma-separated user IDs in the rollout cohort.
-- `INTELLIGENT_UI_V1_PROVIDERS`: provider IDs permitted for the feature.
-- `INTELLIGENT_UI_V1_MODELS`: provider/model pairs permitted for the feature.
-- `INTELLIGENT_UI_V1_SEARCH`: optional search switch. Default off; it is active only while the master switch and request gates pass. Search failure degrades to unsourced estimates.
-- `VITE_INTELLIGENT_UI_V1`: frontend build-time switch. Set to `true` in the production build environment and redeploy the frontend; without it, valid comparison payloads render through the legacy table even when backend generation is enabled.
-
-The effective allowlist key is `provider:model`. Keep the provider and catalog model ID aligned with the model selector.
-
-For Gemini 3.5 Flash-Lite, the backend allowlist entry must be exactly `google:gemini-3.5-flash-lite`. The browser and backend switches must both be enabled for a workspace to appear.
+- Backend prompting is enabled by default for supported chat models. `INTELLIGENT_UI_ADAPTIVE=false` or `0` disables the adaptive visual instructions. Optional `INTELLIGENT_UI_ADAPTIVE_USER_IDS`, `INTELLIGENT_UI_ADAPTIVE_PROVIDERS`, and `INTELLIGENT_UI_ADAPTIVE_MODELS` values restrict which requests receive those instructions; leave them unset for the default broad rollout.
+- The frontend comparison workspace is enabled by default. `VITE_INTELLIGENT_UI_V1=false` disables that workspace at build time; it does not disable other validated visual renderers. Old `intelligent_ui_v1` localStorage overrides are cleared on first access.
+- The production chat path does not call the legacy comparison generator or perform search. Evidence from supplied context is sanitized, and unsupported evidence remains marked as an estimate.
 
 ## Five-minute check
 
-1. **Minute 0–1:** Confirm the backend master switch, cohort, provider/model allowlists, optional search switch, and frontend build switch in the deployed environment.
-2. **Minute 1–2:** In an allowed account, compare two familiar options and confirm the workspace loads with criteria, options, and evidence labels.
+1. **Minute 0–1:** Confirm the adaptive backend kill-switch is unset and no unintended cohort restrictions are configured. Confirm the frontend build does not set `VITE_INTELLIGENT_UI_V1=false`.
+2. **Minute 1–2:** In a supported account and model, ask for a comparison and confirm the workspace loads with criteria, options, and evidence labels.
 3. **Minute 2–3:** Move one weight slider; confirm ranking updates, then Undo restores the previous winner.
 4. **Minute 3–4:** Select **Switch to text**, confirm the readable comparison remains, then retry a comparison and confirm normal chat recovery is available.
-5. **Minute 4–5:** Check logs and user-visible output for provider errors, invented sources, or broken visuals. A score without tool-sourced evidence must remain marked **Unsourced, estimate**. If a comparison appears as a legacy table, verify the response contains a `sara-ui:table` payload: if present, check `VITE_INTELLIGENT_UI_V1`; if absent, check the backend gates and provider fallback diagnostics.
+5. **Minute 4–5:** Check logs and user-visible output for provider errors, invented sources, or broken visuals. Unsupported scores must remain marked **Unsourced, estimate**. Also try a direct factual question and confirm it remains ordinary prose.
 
 ## Rollback
 
-Set `INTELLIGENT_UI_V1=false` and `VITE_INTELLIGENT_UI_V1=false`, then redeploy the backend and frontend. The normal generation path should return readable text and legacy comparison tables. Reopen an existing comparison chat and verify it renders as text/table without workspace controls. Keep the rollout disabled until the cause is understood.
+Set `INTELLIGENT_UI_ADAPTIVE=false` to stop adding adaptive visual instructions. To disable the interactive comparison workspace, build the frontend with `VITE_INTELLIGENT_UI_V1=false`. These controls have separate scopes: the backend switch does not prevent the frontend from rendering a visual returned by the model, and the frontend switch only changes comparison-table rendering. Reopen an existing chat after the frontend redeploy to confirm the comparison remains readable.

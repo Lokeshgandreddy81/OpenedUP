@@ -1567,7 +1567,15 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               queueStreamText(delta);
             },
             (event) => {
-              if (event.type !== "progress" || currentUserIdRef.current !== ownerUserId) return;
+              if (currentUserIdRef.current !== ownerUserId) return;
+              if (event.type === "ai-sdk-ui" && event.data.type === "reset-step") {
+                cancelPendingStreamText();
+                updateAssistant({
+                  content: typeof event.data.content === "string" ? event.data.content : "",
+                });
+                return;
+              }
+              if (event.type !== "progress") return;
               const repairStatus = extractVisualRepairStatus(event);
               if (repairStatus) {
                 setVisualRepairStatus(repairStatus);
@@ -2232,6 +2240,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       messages={currentMessages}
                       isThinking={isThinking}
                       isResponding={isResponding}
+                      interactiveUiStateUserId={isTemporaryChat ? undefined : user?.uid}
+                      interactiveUiStateConversationId={
+                        isTemporaryChat ? undefined : activeConversationId
+                      }
                       thinkingElapsedSeconds={thinkingElapsedSeconds}
                       thinkingProgress={thinkingProgress}
                       visualRepairStatus={visualRepairStatus}

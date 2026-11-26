@@ -8,12 +8,18 @@ import "../../../app/rendering/registerPrismLanguages";
 import { MermaidRenderer, IntelligentUiDispatcher } from "./intelligent-ui";
 import { parseMixedMarkdownList, type MarkdownListItem } from "./markdownList";
 import { splitUnclosedInlineMath } from "./inlineMath";
+import { completeStreamingInlineMarkdown } from "./streamingMarkdown";
+import type { InteractiveUiMessageScope } from "./intelligent-ui/interactiveUiState";
+import { SpeechPlaybackControl } from "./SpeechPlaybackControl";
+import { ComparisonWorkspaceSkeleton } from "../comparison-workspace/ComparisonWorkspace";
 
 interface AssistantResponseProps {
   content: string;
   isStreaming: boolean;
   isLatestResponse?: boolean;
   repairStatus?: string | null;
+  onSelectSuggestion?: (prompt: string) => void;
+  interactiveUiStateScope?: InteractiveUiMessageScope;
 }
 
 export const AssistantResponse = React.memo(function AssistantResponse({
@@ -21,6 +27,8 @@ export const AssistantResponse = React.memo(function AssistantResponse({
   isStreaming,
   isLatestResponse = false,
   repairStatus = null,
+  onSelectSuggestion,
+  interactiveUiStateScope,
 }: AssistantResponseProps) {
   const [isSettling, setIsSettling] = useState(false);
   const [streamAnnouncement, setStreamAnnouncement] = useState("");
@@ -79,8 +87,15 @@ export const AssistantResponse = React.memo(function AssistantResponse({
         <span className="assistant-response-glow" aria-hidden="true" />
       )}
       <div className="assistant-response-content" aria-busy={isStreaming}>
-        <MarkdownBlocks content={content} isStreaming={isStreaming} repairStatus={repairStatus} />
+        <MarkdownBlocks
+          content={content}
+          isStreaming={isStreaming}
+          repairStatus={repairStatus}
+          onSelectSuggestion={onSelectSuggestion}
+          interactiveUiStateScope={interactiveUiStateScope}
+        />
       </div>
+      <SpeechPlaybackControl content={content} isStreaming={isStreaming} />
     </div>
   );
 });
@@ -89,10 +104,14 @@ function MarkdownBlocks({
   content,
   isStreaming,
   repairStatus = null,
+  onSelectSuggestion,
+  interactiveUiStateScope,
 }: {
   content: string;
   isStreaming: boolean;
   repairStatus?: string | null;
+  onSelectSuggestion?: (prompt: string) => void;
+  interactiveUiStateScope?: InteractiveUiMessageScope;
 }) {
   const navigationId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   if (!content.trim() && isStreaming) {
@@ -150,6 +169,8 @@ function MarkdownBlocks({
         repairStatus,
         lineReference,
         answerContext,
+        onSelectSuggestion,
+        interactiveUiStateScope,
       });
       allBlocks.push(blockNode);
       continue;
@@ -651,6 +672,95 @@ function collectSectionHeadings(lines: string[]): Array<{ line: number; text: st
   return headings;
 }
 
+function StreamingVisualSkeleton({
+  rawLanguage,
+  repairStatus,
+}: {
+  rawLanguage: string;
+  repairStatus: string | null;
+}) {
+  const normalizedLang = rawLanguage.trim().toLowerCase();
+  if (normalizedLang === "sara-ui:table" && !repairStatus) {
+    return <ComparisonWorkspaceSkeleton />;
+  }
+
+  if (normalizedLang === "sara-ui:chart" && !repairStatus) {
+    return (
+      <section
+        data-testid="chart-visual-skeleton"
+        role="status"
+        aria-live="polite"
+        aria-label="Preparing chart"
+        className="my-4 w-full space-y-3 rounded-xl bg-neutral-50/80 p-4 text-neutral-900"
+      >
+        <div className="h-4 w-40 animate-pulse rounded bg-neutral-200 motion-reduce:animate-none" />
+        <div className="flex h-28 items-end gap-3 pt-2">
+          {[55, 85, 42, 70].map((height, idx) => (
+            <div
+              key={idx}
+              style={{ height: `${height}%` }}
+              className="flex-1 animate-pulse rounded-t bg-neutral-200 motion-reduce:animate-none"
+            />
+          ))}
+        </div>
+      </section>
+    );
+  }
+
+  if (
+    (normalizedLang === "sara-ui:composite" ||
+      normalizedLang === "a2ui" ||
+      normalizedLang === "sara-ui:a2ui" ||
+      normalizedLang === "openui" ||
+      normalizedLang === "sara-ui:diagram" ||
+      normalizedLang === "sara-ui:questionnaire" ||
+      normalizedLang === "sara-ui:calculator" ||
+      normalizedLang === "sara-ui:ripple" ||
+      normalizedLang === "ripple") &&
+    !repairStatus
+  ) {
+    const labelByKind: Record<string, string> = {
+      "sara-ui:composite": "Preparing visual presentation",
+      a2ui: "Preparing visual presentation",
+      "sara-ui:a2ui": "Preparing visual presentation",
+      openui: "Preparing visual presentation",
+      "sara-ui:diagram": "Preparing diagram",
+      "sara-ui:questionnaire": "Preparing clarifying questions",
+      "sara-ui:calculator": "Preparing interactive calculator",
+      "sara-ui:ripple": "Preparing interactive calculator",
+      ripple: "Preparing interactive calculator",
+    };
+    return (
+      <section
+        data-testid="intelligent-ui-skeleton"
+        role="status"
+        aria-live="polite"
+        aria-label={labelByKind[normalizedLang] ?? "Preparing visual"}
+        className="my-4 w-full space-y-3 rounded-xl bg-neutral-50/80 p-4 text-neutral-900"
+      >
+        <div className="h-4 w-48 animate-pulse rounded bg-neutral-200 motion-reduce:animate-none" />
+        <div className="space-y-2">
+          <div className="h-3 w-full animate-pulse rounded bg-neutral-100 motion-reduce:animate-none" />
+          <div className="h-3 w-5/6 animate-pulse rounded bg-neutral-100 motion-reduce:animate-none" />
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <div
+      className="my-4 flex items-center justify-center py-2"
+      role="status"
+      aria-live="polite"
+    >
+      <span className="inline-flex items-center gap-2 rounded-full border border-neutral-200/80 bg-neutral-50 px-3.5 py-1 text-xs font-medium text-neutral-600 shadow-2xs">
+        <span className="h-1.5 w-1.5 rounded-full bg-neutral-900 animate-pulse motion-reduce:animate-none" />
+        {repairStatus || "Preparing visual…"}
+      </span>
+    </div>
+  );
+}
+
 function renderVisualOrCodeBlock({
   startIndex,
   rawLanguage,
@@ -661,6 +771,8 @@ function renderVisualOrCodeBlock({
   repairStatus = null,
   lineReference,
   answerContext,
+  onSelectSuggestion,
+  interactiveUiStateScope,
 }: {
   startIndex: number;
   rawLanguage: string;
@@ -671,6 +783,8 @@ function renderVisualOrCodeBlock({
   repairStatus?: string | null;
   lineReference: CodeLineReference | null;
   answerContext: string;
+  onSelectSuggestion?: (prompt: string) => void;
+  interactiveUiStateScope?: InteractiveUiMessageScope;
 }): React.ReactNode {
   const classification = classifyVisualFence(rawLanguage, code, isFenceClosed);
 
@@ -706,7 +820,7 @@ function renderVisualOrCodeBlock({
           aria-live="polite"
         >
           <span className="inline-flex items-center gap-2 rounded-full border border-amber-200/80 bg-amber-50/80 px-3.5 py-1 text-xs font-medium text-amber-950 shadow-2xs">
-            <span className="h-1.5 w-1.5 rounded-full bg-amber-600 animate-pulse" />
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-600 animate-pulse motion-reduce:animate-none" />
             {repairStatus}
           </span>
         </div>
@@ -726,17 +840,11 @@ function renderVisualOrCodeBlock({
   if (classification.kind === "intelligent-ui") {
     if (!isFenceClosed && isStreaming) {
       return (
-        <div
+        <StreamingVisualSkeleton
           key={`sara-ui-loading-${startIndex}`}
-          className="my-4 flex items-center justify-center py-2"
-          role="status"
-          aria-live="polite"
-        >
-          <span className="inline-flex items-center gap-2 rounded-full border border-neutral-200/80 bg-neutral-50 px-3.5 py-1 text-xs font-medium text-neutral-600 shadow-2xs">
-            <span className="h-1.5 w-1.5 rounded-full bg-neutral-900 animate-pulse" />
-            {repairStatus || "Preparing visual…"}
-          </span>
-        </div>
+          rawLanguage={rawLanguage}
+          repairStatus={repairStatus}
+        />
       );
     }
     if (classification.isTruncated && !isStreaming) {
@@ -769,6 +877,9 @@ function renderVisualOrCodeBlock({
         rawContent={code}
         answerContext={answerContext}
         isStreaming={false}
+        onSelectSuggestion={onSelectSuggestion}
+        interactiveUiStateScope={interactiveUiStateScope}
+        interactiveUiBlockId={`fence-${startIndex}`}
       />
     );
   }
@@ -1151,7 +1262,8 @@ function renderMarkdownSpan(span: string, isStreaming = false): React.ReactNode 
     }
   }
 
-  const tokens = span.split(
+  const renderableSpan = isStreaming ? completeStreamingInlineMarkdown(span) : span;
+  const tokens = renderableSpan.split(
     /(`[^`]+`|\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\((?!\s)[\s\S]+?\\\)|\$(?!\s)[^$\n]+?\$|\*\*(?!\s)[^*\n]+?(?<!\s)\*\*|\*(?!\s)[^*\n]+?(?<!\s)\*|~~[^~]+~~|\[[^\]]+\]\([^)]+\)|https?:\/\/[^\s<>()]+|www\.[^\s<>()]+)/g
   );
   return tokens.map((token, index) => {
@@ -1160,7 +1272,8 @@ function renderMarkdownSpan(span: string, isStreaming = false): React.ReactNode 
     const isParenthesizedMath = token.startsWith("\\(") && token.endsWith("\\)");
     if (isDollarMath || isBracketMath || isParenthesizedMath) {
       const display = (token.startsWith("$$") && token.endsWith("$$")) || isBracketMath;
-      const delimiterLength = token.startsWith("$$") || isBracketMath || isParenthesizedMath ? 2 : 1;
+      const delimiterLength =
+        token.startsWith("$$") || isBracketMath || isParenthesizedMath ? 2 : 1;
       const source = token.slice(delimiterLength, -delimiterLength);
       const markup = renderKatex(source, display);
       if (markup) {

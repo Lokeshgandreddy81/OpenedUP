@@ -1,8 +1,10 @@
 import React, { useState, useId } from "react";
+import { Check, Copy } from "lucide-react";
 import type { ChartVisualPayload } from "@charan-interiors/contracts";
 
 interface ChartVisualRendererProps {
   data: ChartVisualPayload;
+  compactLabels?: boolean;
 }
 
 // Vibrant, accessible palette with high contrast and distinct series colors
@@ -21,7 +23,6 @@ const PALETTE = [
   "#EC4899",
 ];
 const CATEGORY_PALETTE = PALETTE;
-const WIDTH = 760;
 const HEIGHT = 320;
 const PLOT = { left: 76, right: 24, top: 38, bottom: 54 };
 
@@ -68,8 +69,123 @@ const formatAxisValue = (value: number) =>
   new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value);
 
 export function computePlotLeftMargin(ticks: number[]): number {
-  const maxLen = ticks.reduce((longest, tick) => Math.max(longest, formatAxisValue(tick).length), 0);
+  const maxLen = ticks.reduce(
+    (longest, tick) => Math.max(longest, formatAxisValue(tick).length),
+    0
+  );
   return Math.max(PLOT.left, Math.min(144, Math.ceil(maxLen * 7.2 + 22)));
+}
+
+const chartTypeLabel = (chartType: ChartVisualPayload["chartType"]) =>
+  `${chartType.charAt(0).toUpperCase()}${chartType.slice(1)}`;
+
+function valueBounds(values: number[]): { min: number; max: number } | null {
+  const finite = values.filter(Number.isFinite);
+  if (!finite.length) return null;
+  return { min: Math.min(...finite), max: Math.max(...finite) };
+}
+
+/**
+ * Keeps the drawing surface at a legible scale. The chart is rendered at this
+ * intrinsic width inside a scrollable region, so labels never scale down into
+ * unreadable type on narrow screens and no series is clipped.
+ */
+export function computeCartesianIntrinsicWidth(
+  data: ChartVisualPayload,
+  compactLabels = false
+): number {
+  const pointCount = Math.max(0, ...data.series.map((entry) => entry.values.length));
+  const longestLabel = Math.max(0, ...(data.xAxisLabels ?? []).map((label) => label.length));
+  if (compactLabels && pointCount <= 2) return 420;
+  if (pointCount === 0) return 560;
+  if (pointCount > 8 || (pointCount > 2 && longestLabel > 12)) {
+    const perCategory = longestLabel > 20 ? 96 : longestLabel > 12 ? 84 : 72;
+    return Math.min(920, Math.max(760, pointCount * perCategory));
+  }
+  return 760;
+}
+
+export interface ChartDataTableModel {
+  caption: string;
+  columns: string[];
+  rows: Array<{ header: string; cells: string[] }>;
+}
+
+/**
+ * Builds the equivalent text/data view from the validated payload only. It
+ * never invents categories or series: labels and values come straight from the
+ * chart contract, with a positional fallback solely when a label is absent.
+ */
+export function buildChartDataTable(data: ChartVisualPayload): ChartDataTableModel {
+  const title = data.title?.trim() || `${chartTypeLabel(data.chartType)} chart`;
+  const labels = data.xAxisLabels ?? [];
+
+  if (data.chartType === "pie" || data.chartType === "doughnut") {
+    const { values, labels: categories } = extractPolarSlices(data);
+    const total = values.reduce((sum, value) => sum + value, 0);
+    return {
+      caption: `Data table for ${title}: category values and shares.`,
+      columns: ["Category", "Value", "Share"],
+      rows: values.map((value, index) => ({
+        header: categories[index] || `${index + 1}`,
+        cells: [formatAxisValue(value), formatPercentage(value, total)],
+      })),
+    };
+  }
+
+  if (data.chartType === "scatter") {
+    return {
+      caption: `Data table for ${title}: scatter plot coordinates.`,
+      columns: ["Series", "X", "Y"],
+      rows: data.series.flatMap((entry) =>
+        entry.values.map((value, index) => ({
+          header: entry.label,
+          cells: [
+            formatAxisValue(entry.xValues?.[index] ?? index),
+            formatAxisValue(value),
+          ],
+        }))
+      ),
+    };
+  }
+
+  const pointCount = Math.max(0, ...data.series.map((entry) => entry.values.length));
+  return {
+    caption: `Data table for ${title}: values by category.`,
+    columns: ["Category", ...data.series.map((entry) => entry.label)],
+    rows: Array.from({ length: pointCount }, (_, index) => ({
+      header: labels[index] || `${index + 1}`,
+      cells: data.series.map((entry) => formatAxisValue(entry.values[index] ?? 0)),
+    })),
+  };
+}
+
+export function buildChartAriaDescription(data: ChartVisualPayload): string {
+  const title = data.title?.trim() || `${chartTypeLabel(data.chartType)} chart`;
+  const pointCount = Math.max(0, ...data.series.map((entry) => entry.values.length));
+  const categoryCount =
+    data.chartType === "pie" || data.chartType === "doughnut"
+      ? extractPolarSlices(data).values.length
+      : pointCount;
+  const seriesSummary = data.series
+    .map((entry) => {
+      const bounds = valueBounds(entry.values);
+      if (!bounds) return `${entry.label}: no finite values`;
+      return `${entry.label} ranges from ${formatAxisValue(bounds.min)} to ${formatAxisValue(bounds.max)}`;
+    })
+    .join("; ");
+  const dataTableNote = "Exact values are listed in the data table after the chart.";
+
+  if (data.chartType === "pie" || data.chartType === "doughnut") {
+    return `${title}. ${chartTypeLabel(data.chartType)} chart showing the distribution of ${categoryCount} categories. ${seriesSummary}. ${dataTableNote}`;
+  }
+  if (data.chartType === "scatter") {
+    return `${title}. Scatter chart with ${data.series.length} series and ${pointCount} points. ${seriesSummary}. ${dataTableNote}`;
+  }
+  if (data.chartType === "radar") {
+    return `${title}. Radar chart with ${categoryCount} dimensions across ${data.series.length} series. ${seriesSummary}. ${dataTableNote}`;
+  }
+  return `${title}. ${chartTypeLabel(data.chartType)} chart with ${data.series.length} series across ${categoryCount} categories. ${seriesSummary}. ${dataTableNote}`;
 }
 
 // Catmull-Rom to Cubic Bezier smooth spline converter
@@ -210,7 +326,11 @@ function extractPolarSlices(data: ChartVisualPayload) {
 }
 
 function PolarChart({ data, doughnut = false }: { data: ChartVisualPayload; doughnut?: boolean }) {
+  const chartUid = useId().replace(/[:]/g, "_");
+  const titleId = `polar-title-${chartUid}`;
+  const descriptionId = `polar-desc-${chartUid}`;
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
   const [selectedSlice, setSelectedSlice] = useState<PolarCategorySelection | null>(null);
   const { values, labels, colors } = extractPolarSlices(data);
   const total = values.reduce((sum, value) => sum + value, 0);
@@ -228,9 +348,7 @@ function PolarChart({ data, doughnut = false }: { data: ChartVisualPayload; doug
   const innerRadius = doughnut ? 68 : 0;
 
   // Calculate slice angles with a minimum visual angle for non-zero items so tiny fractions remain visible and hoverable
-  const nonZeroIndices = values
-    .map((v, i) => (v > 0 ? i : -1))
-    .filter((i) => i !== -1);
+  const nonZeroIndices = values.map((v, i) => (v > 0 ? i : -1)).filter((i) => i !== -1);
   const hasMultipleNonZero = nonZeroIndices.length > 1;
   const minVisualAngle = hasMultipleNonZero ? 0.026 : 0; // ~1.5 degrees minimum slice thickness
 
@@ -252,8 +370,7 @@ function PolarChart({ data, doughnut = false }: { data: ChartVisualPayload; doug
       }
     });
 
-    const scale =
-      flexibleAngle > 0 ? (totalAngleBudget - reservedAngle) / flexibleAngle : 1;
+    const scale = flexibleAngle > 0 ? (totalAngleBudget - reservedAngle) / flexibleAngle : 1;
     values.forEach((v, i) => {
       if (v > 0) {
         const raw = (v / total) * Math.PI * 2;
@@ -315,13 +432,11 @@ function PolarChart({ data, doughnut = false }: { data: ChartVisualPayload; doug
         <svg
           viewBox="0 0 300 300"
           role="group"
-          aria-label={chartTitle}
+          aria-labelledby={`${titleId} ${descriptionId}`}
           className="h-64 w-64 max-w-full overflow-visible"
         >
-          <title>{chartTitle}</title>
-          <desc>
-            {`${data.title || "Data"} distribution across ${values.length} categories. Interactive slices highlight details on focus or hover.`}
-          </desc>
+          <title id={titleId}>{chartTitle}</title>
+          <desc id={descriptionId}>{buildChartAriaDescription(data)}</desc>
 
           {/* Empty state when all values are 0 */}
           {total <= 0 && (
@@ -355,8 +470,14 @@ function PolarChart({ data, doughnut = false }: { data: ChartVisualPayload; doug
                 key={slice.index}
                 d={slice.path}
                 fill={slice.color}
-                stroke="#FFFFFF"
-                strokeWidth={slices.filter((s) => s.value > 0).length > 1 ? "2.5" : "0"}
+                stroke={focusedIndex === slice.index ? "#0F172A" : "#FFFFFF"}
+                strokeWidth={
+                  focusedIndex === slice.index
+                    ? "4"
+                    : slices.filter((s) => s.value > 0).length > 1
+                      ? "2.5"
+                      : "0"
+                }
                 strokeLinejoin="round"
                 tabIndex={0}
                 role="button"
@@ -371,9 +492,15 @@ function PolarChart({ data, doughnut = false }: { data: ChartVisualPayload; doug
                 }}
                 onMouseEnter={() => setHoveredIndex(slice.index)}
                 onMouseLeave={() => setHoveredIndex(null)}
-                onFocus={() => setHoveredIndex(slice.index)}
-                onBlur={() => setHoveredIndex(null)}
-                className="cursor-pointer transition-all duration-200 ease-out focus-visible:outline-none"
+                onFocus={() => {
+                  setHoveredIndex(slice.index);
+                  setFocusedIndex(slice.index);
+                }}
+                onBlur={() => {
+                  setHoveredIndex(null);
+                  setFocusedIndex(null);
+                }}
+                className="cursor-pointer transition-all duration-200 ease-out"
                 style={{
                   transform: isHovered ? "scale(1.03)" : "scale(1)",
                   transformOrigin: `${cx}px ${cy}px`,
@@ -464,7 +591,7 @@ function PolarChart({ data, doughnut = false }: { data: ChartVisualPayload; doug
                   transform: isHovered ? "scale(1.25)" : "scale(1)",
                 }}
               />
-              <span className="min-w-0 max-w-36 flex-1 truncate" title={slice.label}>
+              <span className="min-w-0 flex-1 break-words leading-4" title={slice.label}>
                 {slice.label}
               </span>
               <strong className="ml-auto shrink-0 whitespace-nowrap tabular-nums text-neutral-900">
@@ -481,22 +608,31 @@ function PolarChart({ data, doughnut = false }: { data: ChartVisualPayload; doug
   );
 }
 
-function CartesianChart({ data }: { data: ChartVisualPayload }) {
+function CartesianChart({
+  data,
+  compactLabels = false,
+  width,
+  height,
+}: {
+  data: ChartVisualPayload;
+  compactLabels?: boolean;
+  width: number;
+  height: number;
+}) {
   const chartUid = useId().replace(/[:]/g, "_");
+  const titleId = `cartesian-title-${chartUid}`;
+  const descriptionId = `cartesian-desc-${chartUid}`;
   const [hoveredPoint, setHoveredPoint] = useState<HoveredPoint | null>(null);
+  const [focusedPointKey, setFocusedPointKey] = useState<string | null>(null);
   const series = data.series.map((entry) => ({ ...entry, values: finiteValues(entry.values) }));
   const count = Math.max(0, ...series.map((entry) => entry.values.length));
+  const chartWidth = width;
+  const chartHeight = height;
   const labels = data.xAxisLabels ?? [];
   const xLabelInterval = Math.max(1, Math.ceil(labels.length / 10));
-  const chartTitle = data.title?.trim() || `${data.chartType} chart`;
+  const chartTitle = data.title?.trim() || `${chartTypeLabel(data.chartType)} chart`;
   const values = series.flatMap((entry) => entry.values);
-  const chartDescription = series
-    .map((entry) => {
-      const min = Math.min(...entry.values);
-      const max = Math.max(...entry.values);
-      return `${entry.label}: ${entry.values.length} values, from ${formatAxisValue(min)} to ${formatAxisValue(max)}`;
-    })
-    .join(". ");
+  const chartDescription = buildChartAriaDescription(data);
 
   const isLineOrArea = data.chartType === "line" || data.chartType === "area";
   const yScale = makeAxisScale(values, !isLineOrArea);
@@ -505,13 +641,13 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
     8,
     Math.min(
       20,
-      Math.floor((WIDTH - plotLeft - PLOT.right) / Math.min(labels.length || 1, 10) / 7)
+      Math.floor((chartWidth - plotLeft - PLOT.right) / Math.min(labels.length || 1, 10) / 7)
     )
   );
   const { min: minValue, max: maxValue } = yScale;
   const range = maxValue - minValue || 1;
-  const plotWidth = WIDTH - plotLeft - PLOT.right;
-  const plotHeight = HEIGHT - PLOT.top - PLOT.bottom;
+  const plotWidth = chartWidth - plotLeft - PLOT.right;
+  const plotHeight = chartHeight - PLOT.top - PLOT.bottom;
 
   const xForIndex = (index: number) =>
     data.chartType === "bar"
@@ -530,9 +666,7 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
       ? CATEGORY_PALETTE[index % CATEGORY_PALETTE.length]
       : colorFor(entry.color, seriesIndex);
   const showBarValues = count <= 8 && series.length <= 3;
-  const scatterXValues = series.flatMap(
-    (entry) => entry.xValues ?? []
-  );
+  const scatterXValues = series.flatMap((entry) => entry.xValues ?? []);
   const xScale = makeAxisScale(scatterXValues, false);
   const xForScatterValue = (value: number) =>
     plotLeft + ((value - xScale.min) / (xScale.max - xScale.min || 1)) * plotWidth;
@@ -540,13 +674,13 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
   return (
     <div className="relative">
       <svg
-        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+        viewBox={`0 0 ${chartWidth} ${chartHeight}`}
         role="img"
-        aria-label={chartTitle}
+        aria-labelledby={`${titleId} ${descriptionId}`}
         className="h-auto max-h-[390px] w-full overflow-visible"
       >
-        <title>{chartTitle}</title>
-        <desc>{`${data.chartType} chart. ${chartDescription}. Data points can be focused to hear their category and value.`}</desc>
+        <title id={titleId}>{chartTitle}</title>
+        <desc id={descriptionId}>{chartDescription}</desc>
 
         <defs>
           {data.chartType === "area" &&
@@ -575,7 +709,7 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
             <g key={`y-${value}`}>
               <line
                 x1={plotLeft}
-                x2={WIDTH - PLOT.right}
+                x2={chartWidth - PLOT.right}
                 y1={y}
                 y2={y}
                 stroke={value === 0 ? "#CBD5E1" : "#F1F5F9"}
@@ -586,7 +720,7 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
                 x={plotLeft - 10}
                 y={y + 4}
                 textAnchor="end"
-                className="fill-neutral-500 text-[11px]"
+                className={`fill-neutral-500 ${compactLabels ? "text-[14px]" : "text-[11px]"}`}
               >
                 {formatAxisValue(value)}
               </text>
@@ -600,7 +734,7 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
             x1={hoveredPoint.x}
             x2={hoveredPoint.x}
             y1={PLOT.top}
-            y2={HEIGHT - PLOT.bottom}
+            y2={chartHeight - PLOT.bottom}
             stroke="#94A3B8"
             strokeWidth="1"
             strokeDasharray="3 3"
@@ -617,6 +751,7 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
               const y = yForValue(Math.max(0, value));
               const width = Math.max(2, barWidth - 3);
               const height = Math.max(0, Math.abs(baseline - yForValue(value)));
+              const pointKey = `bar-${seriesIndex}-${index}`;
               return (
                 <g key={`${seriesIndex}-${index}`}>
                   <rect
@@ -626,11 +761,13 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
                     height={height}
                     rx="0"
                     fill={barColorFor(entry, seriesIndex, index)}
-                    className="cursor-crosshair transition-[filter] duration-150 hover:brightness-110 focus-visible:outline-none"
+                    stroke={focusedPointKey === pointKey ? "#0F172A" : "none"}
+                    strokeWidth={focusedPointKey === pointKey ? 3 : 0}
+                    className="cursor-crosshair transition-[filter] duration-150 hover:brightness-110"
                     tabIndex={0}
                     role="img"
                     aria-label={`${entry.label}, ${labels[index] ?? ""}: ${formatAxisValue(value)}`}
-                    onFocus={() =>
+                    onFocus={() => {
                       setHoveredPoint({
                         x: x + width / 2,
                         y: value >= 0 ? y : baseline + height,
@@ -638,9 +775,13 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
                         label: labels[index] ?? "",
                         value,
                         color: barColorFor(entry, seriesIndex, index),
-                      })
-                    }
-                    onBlur={() => setHoveredPoint(null)}
+                      });
+                      setFocusedPointKey(pointKey);
+                    }}
+                    onBlur={() => {
+                      setHoveredPoint(null);
+                      setFocusedPointKey(null);
+                    }}
                     onMouseEnter={() =>
                       setHoveredPoint({
                         x: x + width / 2,
@@ -661,10 +802,10 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
                       y={
                         value >= 0
                           ? Math.max(PLOT.top - 10, y - 7)
-                          : Math.min(HEIGHT - PLOT.bottom + 14, baseline + height + 11)
+                          : Math.min(chartHeight - PLOT.bottom + 14, baseline + height + 11)
                       }
                       textAnchor="middle"
-                      className="pointer-events-none fill-neutral-700 text-[10px] font-semibold"
+                      className={`pointer-events-none fill-neutral-700 ${compactLabels ? "text-[13px]" : "text-[10px]"} font-semibold`}
                     >
                       {formatAxisValue(value)}
                     </text>
@@ -689,10 +830,7 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
             return (
               <g key={entry.label}>
                 {data.chartType === "area" && (
-                  <path
-                    d={smoothArea}
-                    fill={`url(#area-grad-${chartUid}-${seriesIndex})`}
-                  />
+                  <path d={smoothArea} fill={`url(#area-grad-${chartUid}-${seriesIndex})`} />
                 )}
                 <path
                   d={smoothLine}
@@ -705,6 +843,8 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
                 {entry.values.map((value, index) => {
                   const isHovered =
                     hoveredPoint?.series === entry.label && hoveredPoint.label === labels[index];
+                  const pointKey = `line-${seriesIndex}-${index}`;
+                  const isFocused = focusedPointKey === pointKey;
                   return (
                     <circle
                       key={index}
@@ -712,13 +852,13 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
                       cy={yForValue(value)}
                       r={isHovered ? 6.5 : 4.5}
                       fill="white"
-                      stroke={color}
-                      strokeWidth={isHovered ? 3 : 2.5}
+                      stroke={isFocused ? "#0F172A" : color}
+                      strokeWidth={isFocused ? 3.5 : isHovered ? 3 : 2.5}
                       tabIndex={0}
                       role="img"
                       className="cursor-pointer transition-all duration-150"
                       aria-label={`${entry.label}, ${labels[index] ?? ""}: ${formatAxisValue(value)}`}
-                      onFocus={() =>
+                      onFocus={() => {
                         setHoveredPoint({
                           x: xForIndex(index),
                           y: yForValue(value),
@@ -726,9 +866,13 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
                           label: labels[index] ?? "",
                           value,
                           color,
-                        })
-                      }
-                      onBlur={() => setHoveredPoint(null)}
+                        });
+                        setFocusedPointKey(pointKey);
+                      }}
+                      onBlur={() => {
+                        setHoveredPoint(null);
+                        setFocusedPointKey(null);
+                      }}
                       onMouseEnter={() =>
                         setHoveredPoint({
                           x: xForIndex(index),
@@ -759,15 +903,15 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
                   x1={x}
                   x2={x}
                   y1={PLOT.top}
-                  y2={HEIGHT - PLOT.bottom}
+                  y2={chartHeight - PLOT.bottom}
                   stroke="#F1F5F9"
                   strokeDasharray="4 5"
                 />
                 <text
                   x={x}
-                  y={HEIGHT - 18}
+                  y={chartHeight - 18}
                   textAnchor="middle"
-                  className="fill-neutral-600 text-[11px]"
+                  className={`fill-neutral-600 ${compactLabels ? "text-[14px]" : "text-[11px]"}`}
                 >
                   {formatAxisValue(value)}
                 </text>
@@ -781,6 +925,8 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
               const x = xForScatterValue(rawX);
               const y = yForValue(value);
               const color = colorFor(entry.color, seriesIndex);
+              const pointKey = `scatter-${seriesIndex}-${index}`;
+              const isFocused = focusedPointKey === pointKey;
               return (
                 <circle
                   key={`${seriesIndex}-${index}`}
@@ -789,12 +935,12 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
                   r="6"
                   fill={color}
                   fillOpacity="1"
-                  stroke="white"
-                  strokeWidth="2"
+                  stroke={isFocused ? "#0F172A" : "white"}
+                  strokeWidth={isFocused ? 3.5 : 2}
                   tabIndex={0}
                   role="img"
                   aria-label={`${entry.label}, x ${formatAxisValue(rawX)}, y ${formatAxisValue(value)}`}
-                  onFocus={() =>
+                  onFocus={() => {
                     setHoveredPoint({
                       x,
                       y,
@@ -802,9 +948,13 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
                       label: `x ${formatAxisValue(rawX)}`,
                       value,
                       color,
-                    })
-                  }
-                  onBlur={() => setHoveredPoint(null)}
+                    });
+                    setFocusedPointKey(pointKey);
+                  }}
+                  onBlur={() => {
+                    setHoveredPoint(null);
+                    setFocusedPointKey(null);
+                  }}
                   onMouseEnter={() =>
                     setHoveredPoint({
                       x,
@@ -834,9 +984,9 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
               <text
                 key={`${label}-${index}`}
                 x={xForIndex(index)}
-                y={HEIGHT - 18}
-                textAnchor="middle"
-                className="fill-neutral-600 text-[11px]"
+                y={chartHeight - 18}
+                textAnchor={isLast ? "end" : "middle"}
+                className={`fill-neutral-600 ${compactLabels ? "text-[14px]" : "text-[11px]"}`}
               >
                 <title>{label}</title>
                 {label.length > labelCharacterLimit
@@ -851,7 +1001,7 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
       {hoveredPoint && (
         <div
           className="pointer-events-none absolute z-20 rounded-lg bg-neutral-900 px-3 py-1.5 text-xs text-white shadow-xl"
-          style={chartTooltipPosition(hoveredPoint.y, HEIGHT)}
+          style={chartTooltipPosition(hoveredPoint.y, chartHeight)}
         >
           <div className="flex min-w-0 items-start gap-1.5 font-semibold">
             <span
@@ -875,8 +1025,11 @@ function CartesianChart({ data }: { data: ChartVisualPayload }) {
 }
 
 function RadarChart({ data }: { data: ChartVisualPayload }) {
+  const chartUid = useId().replace(/[:]/g, "_");
+  const titleId = `radar-title-${chartUid}`;
+  const descriptionId = `radar-desc-${chartUid}`;
   const [hoveredPoint, setHoveredPoint] = useState<HoveredPoint | null>(null);
-  const dimensions = Math.max(0, ...data.series.map((entry) => entry.values.length));
+  const [focusedPointKey, setFocusedPointKey] = useState<string | null>(null);
   const labels = data.xAxisLabels ?? [];
   const series = data.series;
   const maximum = Math.max(1, ...series.flatMap((entry) => finiteValues(entry.values)));
@@ -908,11 +1061,11 @@ function RadarChart({ data }: { data: ChartVisualPayload }) {
       <svg
         viewBox="0 0 380 330"
         role="img"
-        aria-label={chartTitle}
+        aria-labelledby={`${titleId} ${descriptionId}`}
         className="h-auto max-h-[390px] min-h-64 w-full"
       >
-        <title>{chartTitle}</title>
-        <desc>{`Radar chart with ${labels.length} metrics across ${series.length} series. Focus or hover over data points for values.`}</desc>
+        <title id={titleId}>{chartTitle}</title>
+        <desc id={descriptionId}>{buildChartAriaDescription(data)}</desc>
         {[0.25, 0.5, 0.75, 1].map((scale) => (
           <path
             key={scale}
@@ -959,45 +1112,53 @@ function RadarChart({ data }: { data: ChartVisualPayload }) {
                 strokeWidth="2.5"
                 strokeLinejoin="round"
               />
-              {positions.map(({ x, y }, index) => (
-                <circle
-                  key={index}
-                  cx={x}
-                  cy={y}
-                  r="4.5"
-                  fill={color}
-                  stroke="white"
-                  strokeWidth="2"
-                  tabIndex={0}
-                  role="img"
-                  aria-label={`${entry.label}, ${labels[index] ?? ""}: ${formatAxisValue(entry.values[index] ?? 0)}`}
-                  className="cursor-pointer transition-all duration-150 focus-visible:outline-none"
-                  onFocus={() =>
-                    setHoveredPoint({
-                      x,
-                      y,
-                      series: entry.label,
-                      label: labels[index] ?? "",
-                      value: entry.values[index] ?? 0,
-                      color,
-                    })
-                  }
-                  onBlur={() => setHoveredPoint(null)}
-                  onMouseEnter={() =>
-                    setHoveredPoint({
-                      x,
-                      y,
-                      series: entry.label,
-                      label: labels[index] ?? "",
-                      value: entry.values[index] ?? 0,
-                      color,
-                    })
-                  }
-                  onMouseLeave={() => setHoveredPoint(null)}
-                >
-                  <title>{`${entry.label} · ${labels[index]}: ${entry.values[index]}`}</title>
-                </circle>
-              ))}
+              {positions.map(({ x, y }, index) => {
+                const pointKey = `radar-${seriesIndex}-${index}`;
+                const isFocused = focusedPointKey === pointKey;
+                return (
+                  <circle
+                    key={index}
+                    cx={x}
+                    cy={y}
+                    r="4.5"
+                    fill={color}
+                    stroke={isFocused ? "#0F172A" : "white"}
+                    strokeWidth={isFocused ? 3.5 : 2}
+                    tabIndex={0}
+                    role="img"
+                    aria-label={`${entry.label}, ${labels[index] ?? ""}: ${formatAxisValue(entry.values[index] ?? 0)}`}
+                    className="cursor-pointer transition-all duration-150"
+                    onFocus={() => {
+                      setHoveredPoint({
+                        x,
+                        y,
+                        series: entry.label,
+                        label: labels[index] ?? "",
+                        value: entry.values[index] ?? 0,
+                        color,
+                      });
+                      setFocusedPointKey(pointKey);
+                    }}
+                    onBlur={() => {
+                      setHoveredPoint(null);
+                      setFocusedPointKey(null);
+                    }}
+                    onMouseEnter={() =>
+                      setHoveredPoint({
+                        x,
+                        y,
+                        series: entry.label,
+                        label: labels[index] ?? "",
+                        value: entry.values[index] ?? 0,
+                        color,
+                      })
+                    }
+                    onMouseLeave={() => setHoveredPoint(null)}
+                  >
+                    <title>{`${entry.label} · ${labels[index]}: ${entry.values[index]}`}</title>
+                  </circle>
+                );
+              })}
             </g>
           );
         })}
@@ -1028,53 +1189,186 @@ function RadarChart({ data }: { data: ChartVisualPayload }) {
   );
 }
 
-export const ChartVisualRenderer: React.FC<ChartVisualRendererProps> = ({ data }) => {
-  const chartType = data.chartType;
-  const categoryCount = Math.max(0, ...data.series.map((series) => series.values.length));
-  const longestCategoryLabel = Math.max(
-    0,
-    ...(data.xAxisLabels ?? []).map((label) => label.length)
+const ChartDataTableView: React.FC<{ data: ChartVisualPayload }> = ({ data }) => {
+  const table = buildChartDataTable(data);
+  const tableTitle = data.title?.trim() || `${chartTypeLabel(data.chartType)} chart`;
+
+  return (
+    <details className="mt-3 w-full min-w-0 border-t border-neutral-200/80 pt-2 text-xs text-neutral-600">
+      <summary className="w-fit cursor-pointer font-medium text-neutral-700 underline decoration-neutral-300 underline-offset-4 transition hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2">
+        View data table
+      </summary>
+      <div
+        className="mt-2 w-full min-w-0 overflow-x-auto"
+        role="region"
+        aria-label={`Data table for ${tableTitle}`}
+        tabIndex={0}
+      >
+        <table className="w-full min-w-[20rem] border-collapse text-left text-[11.5px] leading-5">
+          <caption className="sr-only">{table.caption}</caption>
+          <thead>
+            <tr className="bg-neutral-50 text-neutral-600">
+              {table.columns.map((column, index) => (
+                <th
+                  key={`${column}-${index}`}
+                  scope="col"
+                  className={`px-2.5 py-1.5 font-semibold ${index === 0 ? "text-left" : "text-right"}`}
+                >
+                  {column}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {table.rows.map((row, rowIndex) => (
+              <tr key={`${row.header}-${rowIndex}`} className="border-t border-neutral-200/70">
+                <th
+                  scope="row"
+                  className="px-2.5 py-1.5 text-left font-medium text-neutral-800 [overflow-wrap:anywhere]"
+                >
+                  {row.header}
+                </th>
+                {row.cells.map((cell, cellIndex) => (
+                  <td
+                    key={cellIndex}
+                    className="whitespace-nowrap px-2.5 py-1.5 text-right tabular-nums text-neutral-700"
+                  >
+                    {cell}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
   );
-  const needsCategoryScroll =
-    chartType !== "scatter" &&
-    chartType !== "pie" &&
-    chartType !== "doughnut" &&
-    (categoryCount > 8 || (categoryCount > 2 && longestCategoryLabel > 12));
-  const chartMinWidth = Math.min(920, Math.max(560, categoryCount * 72));
+};
+
+export function chartToMarkdownTable(data: ChartVisualPayload): string {
+  const table = buildChartDataTable(data);
+  if (!table || table.rows.length === 0) return "";
+  const title = data.title?.trim() || "Chart";
+  const headers = ["Category", ...table.columns];
+  return [
+    `# ${title}`,
+    "",
+    `| ${headers.join(" | ")} |`,
+    `| ${headers.map(() => "---").join(" | ")} |`,
+    ...table.rows.map((row) => `| ${[row.header, ...row.cells].join(" | ")} |`),
+  ].join("\n");
+}
+
+export const ChartVisualRenderer: React.FC<ChartVisualRendererProps> = ({
+  data,
+  compactLabels = false,
+}) => {
+  const [copyFeedback, setCopyFeedback] = useState<"idle" | "copied" | "failed">("idle");
+  const canSwitchCartesianType = data.chartType === "bar" || data.chartType === "line";
+  const [cartesianMode, setCartesianMode] = useState<"bar" | "line">(
+    data.chartType === "line" ? "line" : "bar"
+  );
+  const chartType = canSwitchCartesianType ? cartesianMode : data.chartType;
+  const effectiveData =
+    canSwitchCartesianType && chartType !== data.chartType
+      ? { ...data, chartType }
+      : data;
+  const pointCount = Math.max(0, ...effectiveData.series.map((series) => series.values.length));
+  const chartWidth = computeCartesianIntrinsicWidth(effectiveData, compactLabels);
+  const chartHeight = compactLabels && pointCount <= 2 ? 300 : HEIGHT;
+  const chartTitle = effectiveData.title?.trim() || "Chart";
+  const markdownTable = chartToMarkdownTable(effectiveData);
 
   return (
     <figure className="chat-visual-column @container my-4 border-0 bg-transparent p-0 shadow-none">
-      <figcaption className="mb-2 px-1">
+      <figcaption className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
         <h3 className="font-serif text-[17px] font-normal tracking-tight text-neutral-900">
-          {data.title || "Chart"}
+          {effectiveData.title || "Chart"}
         </h3>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {canSwitchCartesianType ? (
+            <div
+              className="inline-flex items-center gap-0.5 rounded-full bg-neutral-100/80 p-0.5"
+              role="group"
+              aria-label="Chart type"
+            >
+              {(["bar", "line"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={chartType === mode}
+                  onClick={() => setCartesianMode(mode)}
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700 ${chartType === mode ? "bg-white text-neutral-900 shadow-xs" : "text-neutral-600 hover:text-neutral-900"}`}
+                >
+                  {mode === "bar" ? "Bar" : "Line"}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {markdownTable ? (
+            <button
+              type="button"
+              aria-label="Copy chart data"
+              onClick={async () => {
+                try {
+                  if (!navigator?.clipboard?.writeText) throw new Error("Clipboard unavailable");
+                  await navigator.clipboard.writeText(markdownTable);
+                  setCopyFeedback("copied");
+                  window.setTimeout(() => setCopyFeedback("idle"), 2000);
+                } catch {
+                  setCopyFeedback("failed");
+                }
+              }}
+              className="inline-flex min-h-7 items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-0.5 text-[11px] font-medium text-neutral-700 transition-colors hover:bg-neutral-200 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700"
+            >
+              {copyFeedback === "copied" ? (
+                <Check size={12} strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <Copy size={12} strokeWidth={2} aria-hidden="true" />
+              )}
+              <span>{copyFeedback === "copied" ? "Copied" : "Copy data"}</span>
+            </button>
+          ) : null}
+        </div>
       </figcaption>
-      <div className="w-full">
+      <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {copyFeedback === "copied"
+          ? "Copied chart data."
+          : copyFeedback === "failed"
+            ? "Couldn't copy chart data."
+            : ""}
+      </span>
+      <div className="w-full min-w-0">
         {chartType === "pie" || chartType === "doughnut" ? (
-          <PolarChart data={data} doughnut={chartType === "doughnut"} />
+          <PolarChart data={effectiveData} doughnut={chartType === "doughnut"} />
         ) : chartType === "radar" ? (
           <div
-            className="overflow-x-auto"
+            className="w-full min-w-0 overflow-x-auto"
             role="region"
-            aria-label={`Scrollable radar chart: ${data.title || "Chart"}`}
+            aria-label={`Scrollable radar chart: ${chartTitle}`}
             tabIndex={0}
           >
-            <div className="@max-sm:min-w-[420px]">
-              <RadarChart data={data} />
+            <div className="mx-auto min-w-[420px]">
+              <RadarChart data={effectiveData} />
             </div>
           </div>
         ) : (
           <div
-            className={needsCategoryScroll ? "overflow-x-auto" : "w-full min-w-0"}
-            role={needsCategoryScroll ? "region" : undefined}
-            aria-label={needsCategoryScroll ? `Scrollable chart: ${data.title || "Chart"}` : undefined}
-            tabIndex={needsCategoryScroll ? 0 : undefined}
+            className="w-full min-w-0 overflow-x-auto"
+            role="region"
+            aria-label={`Scrollable chart: ${chartTitle}`}
+            tabIndex={0}
           >
             <div
-              className={needsCategoryScroll ? "min-w-[560px]" : "w-full min-w-0"}
-              style={needsCategoryScroll ? { minWidth: `${chartMinWidth}px` } : undefined}
+              className="mx-auto"
+              style={{ width: `${chartWidth}px`, minWidth: `${chartWidth}px` }}
             >
-              <CartesianChart data={data} />
+              <CartesianChart
+                data={effectiveData}
+                compactLabels={compactLabels}
+                width={chartWidth}
+                height={chartHeight}
+              />
             </div>
           </div>
         )}
@@ -1083,9 +1377,9 @@ export const ChartVisualRenderer: React.FC<ChartVisualRendererProps> = ({ data }
       {/* Series legend for multi-series cartesian/radar charts (suppressed for pie/doughnut which have their own legend) */}
       {chartType !== "pie" &&
         chartType !== "doughnut" &&
-        !(chartType === "bar" && data.series.length === 1) && (
+        !(chartType === "bar" && effectiveData.series.length === 1) && (
           <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 px-1">
-            {data.series.map((entry, index) => (
+            {effectiveData.series.map((entry, index) => (
               <span
                 key={`${entry.label}-${index}`}
                 className="inline-flex min-w-0 max-w-full items-start gap-2 text-xs font-medium text-neutral-600"
@@ -1099,6 +1393,8 @@ export const ChartVisualRenderer: React.FC<ChartVisualRendererProps> = ({ data }
             ))}
           </div>
         )}
+
+      <ChartDataTableView data={effectiveData} />
     </figure>
   );
 };

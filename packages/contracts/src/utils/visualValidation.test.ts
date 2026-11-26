@@ -8,6 +8,7 @@ import {
   ProcessLifecyclePayloadSchema,
 } from "../schemas/intelligentUi.js";
 import {
+  classifyVisualFence,
   classifyVisualRequest,
   extractFencedBlocks,
   normalizeVisualFences,
@@ -730,4 +731,37 @@ test("[audit #2] CSS allowlist drops image-set, -webkit-image-set, cursor:url(),
   assert.match(cleanMermaid, /cubic-bezier\(/i);
   assert.match(cleanMermaid, /marker-end:\s*url\(#arrow\)/i);
   assert.match(cleanMermaid, /Mermaid OK/);
+});
+
+test("classifyVisualFence handles untagged json ripple_calculator and validateVisualResponse catches invalid a2ui/openui", () => {
+  const rippleJson = JSON.stringify({
+    type: "ripple_calculator",
+    title: "Ohm's Law",
+    expression: "current * resistance",
+    resultLabel: "Voltage (V)",
+    inputs: [
+      { id: "current", label: "Current (A)", initialValue: 2, min: 0, max: 50 },
+      { id: "resistance", label: "Resistance (Ω)", initialValue: 10, min: 1, max: 1000 },
+    ],
+  });
+  const classified = classifyVisualFence("json", rippleJson, true);
+  assert.equal(classified.kind, "intelligent-ui");
+
+  const brokenA2ui = [
+    "```a2ui",
+    '{"version":"v0.9.1","createSurface":{"surfaceId":"bad","catalogId":"https://evil.example/catalog.json"}}',
+    '{"version":"v0.9.1","updateComponents":{"surfaceId":"bad","components":[]}}',
+    "```",
+  ].join("\n");
+  const a2uiCheck = validateVisualResponse("Explain event loop", brokenA2ui);
+  assert.equal(a2uiCheck.status, "needs_repair");
+
+  const brokenOpenUi = [
+    "```openui",
+    'root = Presentation("Broken", null, [x])',
+    'x = Text("X", @Run(mutation))',
+    "```",
+  ].join("\n");
+  const openUiCheck = validateVisualResponse("Explain event loop", brokenOpenUi);
+  assert.equal(openUiCheck.status, "needs_repair");
 });

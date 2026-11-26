@@ -304,6 +304,11 @@ export const ProjectSessionView: React.FC<ProjectSessionViewProps> = ({
       replyContent = await consumeChatStream(response, (delta) => {
         replyContent += delta;
         updateStreamedReply(replyContent);
+      }, (event) => {
+        if (event.type === "ai-sdk-ui" && event.data.type === "reset-step") {
+          replyContent = typeof event.data.content === "string" ? event.data.content : "";
+          updateStreamedReply(replyContent);
+        }
       });
       activeRequestRef.current = null;
 

@@ -3,7 +3,12 @@ import { createRoot } from "react-dom/client";
 import type { ComparisonTablePayload } from "@charan-interiors/contracts";
 import { ChatMessages } from "./components/ChatMessages.js";
 import type { ChatMessage } from "./components/chatTypes.js";
+import {
+  fromAssistantUiMessage,
+  toAssistantUiMessage,
+} from "./components/assistantUiMessageAdapter.js";
 import "../../index.css";
+import "@xyflow/react/dist/style.css";
 
 const payload: ComparisonTablePayload = {
   type: "comparison_table",
@@ -33,7 +38,11 @@ ${JSON.stringify({
   subtitle: "A short, readable walkthrough",
   blocks: [
     { kind: "text", title: "The idea", body: "Waiting does not block the JavaScript thread." },
-    { kind: "callout", tone: "insight", body: "The event loop resumes work when its result is ready." },
+    {
+      kind: "callout",
+      tone: "insight",
+      body: "The event loop resumes work when its result is ready.",
+    },
     {
       kind: "steps",
       title: "The sequence",
@@ -43,45 +52,195 @@ ${JSON.stringify({
         { title: "Resume", body: "Handle the result." },
       ],
     },
+    {
+      kind: "diagram",
+      title: "Request flow",
+      direction: "LR",
+      nodes: [
+        { id: "send", title: "Send request", detail: "The browser starts the call." },
+        { id: "wait", title: "Wait for response", detail: "Other work can continue." },
+        { id: "resume", title: "Handle result", detail: "The promise settles." },
+      ],
+      edges: [
+        { from: "send", to: "wait", label: "network call" },
+        { from: "wait", to: "resume", label: "response arrives" },
+      ],
+    },
   ],
 })}
 \`\`\`
 
 Closing text remains visible.`;
+const openUiContent = `A concise explanation stays readable around the visual.
+
+\`\`\`openui
+root = Presentation("How photosynthesis stores energy", "A short, grounded explanation", [process, takeaway])
+process = Text("The process", "Plants use light to convert water and carbon dioxide into sugars and oxygen.")
+takeaway = Callout("insight", "Why it matters", "The stored chemical energy supports growth and food webs.")
+\`\`\`
+
+The closing note remains in Sara's chat.`;
+const rippleContent = `Try changing either value; the calculation stays local to this chat.
+
+\`\`\`ripple
+${JSON.stringify({
+  version: "1.0",
+  state: { price: 120, discount: 15 },
+  ui: {
+    type: "SaraCalculator",
+    props: {
+      title: "Discount calculator",
+      summary: "Adjust the price and discount to explore the result.",
+      resultLabel: "Discount amount",
+      expression: "state.price * state.discount / 100",
+      inputs: [
+        { id: "price", label: "Price", min: 0, max: 100_000, step: 1 },
+        { id: "discount", label: "Discount (%)", min: 0, max: 100, step: 0.5 },
+      ],
+    },
+  },
+})}
+\`\`\`
+
+The displayed amount is calculated from your current inputs.`;
+const a2uiContent = `A short introduction stays readable.
+
+\`\`\`a2ui
+${[
+  JSON.stringify({
+    version: "v0.9.1",
+    createSurface: { surfaceId: "request_flow", catalogId: "tosara.in:intelligent-ui:v0.9.1" },
+  }),
+  JSON.stringify({
+    version: "v0.9.1",
+    updateComponents: {
+      surfaceId: "request_flow",
+      components: [
+        {
+          id: "root",
+          component: "Presentation",
+          title: "How a web request travels",
+          subtitle: "A compact, connected explanation",
+          children: ["send", "route", "response"],
+        },
+        {
+          id: "send",
+          component: "Steps",
+          title: "1 · The browser sends",
+          steps: [
+            { title: "Build", body: "The browser creates an HTTP request." },
+            { title: "Transmit", body: "It sends the request to the server." },
+          ],
+        },
+        {
+          id: "route",
+          component: "Callout",
+          tone: "insight",
+          title: "At the server",
+          body: "The app routes the request to the correct handler.",
+        },
+        {
+          id: "response",
+          component: "Text",
+          title: "Back to the browser",
+          text: "The server returns a response that the page can display.",
+        },
+      ],
+    },
+  }),
+].join("\n")}
+\`\`\`
+
+The closing explanation stays beside the visual.`;
+const invalidA2uiContent = `Intro remains.
+
+\`\`\`a2ui
+${[
+  JSON.stringify({
+    version: "v0.9.1",
+    createSurface: { surfaceId: "unsafe", catalogId: "tosara.in:intelligent-ui:v0.9.1" },
+  }),
+  JSON.stringify({
+    version: "v0.9.1",
+    updateComponents: {
+      surfaceId: "unsafe",
+      components: [
+        { id: "root", component: "Presentation", title: "Unsupported", children: ["widget"] },
+        { id: "widget", component: "RemoteWidget", url: "https://example.invalid" },
+      ],
+    },
+  }),
+].join("\n")}
+\`\`\`
+
+Closing note remains.`;
 const planContent = `Let's make this manageable.
 
 \`\`\`sara-ui:composite
 ${JSON.stringify({
   type: "composite",
   title: "Prepare the launch",
-  blocks: [{
-    kind: "plan",
-    title: "Launch checklist",
-    steps: [
-      { title: "Define the goal", body: "Write down the outcome and who it serves." },
-      { title: "Review the work", body: "Check the result against the goal." },
-    ],
-  }],
+  blocks: [
+    {
+      kind: "plan",
+      title: "Launch checklist",
+      steps: [
+        { title: "Define the goal", body: "Write down the outcome and who it serves." },
+        { title: "Review the work", body: "Check the result against the goal." },
+      ],
+    },
+  ],
 })}
 \`\`\``;
+
+const questionnaireContent = [
+  "I can tailor the next step once I know your priority.",
+  "```sara-ui:composite",
+  JSON.stringify({
+    type: "composite",
+    title: "Choose a priority",
+    blocks: [
+      {
+        kind: "questionnaire",
+        question: "What matters most for your project?",
+        description: "Choose one; I’ll use it to shape the recommendation.",
+        choices: ["Lower cost", "Easier maintenance", "Room to scale"],
+      },
+    ],
+  }),
+  "```",
+].join("\n");
 
 function createMessage(caseName: string): ChatMessage {
   const content =
     window.localStorage.getItem("intelligent_ui_full_trace_content") ??
-    (caseName === "near-miss"
+    (caseName === "streaming-markdown"
+      ? "Sara keeps **formatting readable as the reply streams"
+      : caseName === "near-miss"
       ? "Explain whether to use TCP or UDP historically."
       : caseName === "invalid"
         ? invalidContent
         : caseName === "composite"
           ? compositeContent
-          : caseName === "plan"
-            ? planContent
-              : validContent);
+          : caseName === "openui"
+            ? openUiContent
+            : caseName === "ripple"
+              ? rippleContent
+              : caseName === "a2ui"
+                ? a2uiContent
+                : caseName === "questionnaire"
+                  ? questionnaireContent
+                  : caseName === "a2ui-invalid"
+                    ? invalidA2uiContent
+                    : caseName === "plan"
+                      ? planContent
+                      : validContent);
   return {
     id: "assistant-preview",
     role: "assistant",
     content,
     timestamp: new Date(0).toISOString(),
+    ...(caseName === "streaming-markdown" ? { isStreaming: true } : {}),
     retryPayload: {
       prompt: "Compare options",
       model: "gpt-6-luna",
@@ -92,18 +251,28 @@ function createMessage(caseName: string): ChatMessage {
 }
 
 const caseName = new URLSearchParams(window.location.search).get("case") ?? "workspace";
+const previewParams = new URLSearchParams(window.location.search);
 const root = createRoot(document.getElementById("root")!);
 
 function Preview() {
-  const [message, setMessage] = useState(createMessage(caseName));
+  const [message, setMessage] = useState(() => {
+    const source = createMessage(caseName === "assistant-ui" ? "composite" : caseName);
+    if (caseName !== "assistant-ui") return source;
+    const bridged = toAssistantUiMessage(source);
+    return fromAssistantUiMessage(bridged) ?? source;
+  });
   const [isThinking, setIsThinking] = useState(false);
+  const [submittedClarification, setSubmittedClarification] = useState("");
   return (
     <main className="mx-auto flex h-screen w-full max-w-4xl flex-col px-4 py-6">
       <ChatMessages
         messages={[message]}
         isThinking={isThinking}
         isResponding={false}
+        interactiveUiStateUserId={previewParams.get("user") ?? "preview-user"}
+        interactiveUiStateConversationId={previewParams.get("conversation") ?? "preview-conversation"}
         thinkingElapsedSeconds={0}
+        onSelectActionChip={setSubmittedClarification}
         onRetryMessage={async (_messageId, retryPayload) => {
           setIsThinking(true);
           try {
@@ -119,6 +288,11 @@ function Preview() {
           }
         }}
       />
+      {submittedClarification && (
+        <p className="mt-2 text-sm text-neutral-600" role="status">
+          Sent to Sara: {submittedClarification}
+        </p>
+      )}
     </main>
   );
 }

@@ -11,6 +11,36 @@ import {
   CompositePresentationPayloadSchema,
 } from "./intelligentUi.js";
 
+test("composite questionnaire blocks require a bounded set of unique answer choices", () => {
+  const base = {
+    type: "composite",
+    title: "Choose a direction",
+    blocks: [
+      {
+        kind: "questionnaire",
+        question: "What matters most?",
+        description: "Pick the priority that best fits your goal.",
+        choices: ["Lower cost", "Higher performance"],
+      },
+    ],
+  };
+  assert.equal(CompositePresentationPayloadSchema.safeParse(base).success, true);
+  assert.equal(
+    CompositePresentationPayloadSchema.safeParse({
+      ...base,
+      blocks: [{ ...base.blocks[0], choices: ["Lower cost", "lower COST"] }],
+    }).success,
+    false
+  );
+  assert.equal(
+    CompositePresentationPayloadSchema.safeParse({
+      ...base,
+      blocks: [{ ...base.blocks[0], choices: ["Only one answer"] }],
+    }).success,
+    false
+  );
+});
+
 test("composite plans accept only bounded step data and reject model-selected actions", () => {
   const valid = CompositePresentationPayloadSchema.safeParse({
     type: "composite",
@@ -22,14 +52,18 @@ test("composite plans accept only bounded step data and reject model-selected ac
   const withAction = CompositePresentationPayloadSchema.safeParse({
     type: "composite",
     title: "A short plan",
-    blocks: [{ kind: "plan", steps: [{ title: "Start", body: "Begin here." }], action: "run-code" }],
+    blocks: [
+      { kind: "plan", steps: [{ title: "Start", body: "Begin here." }], action: "run-code" },
+    ],
   });
   assert.equal(withAction.success, false);
 
   const withStepAction = CompositePresentationPayloadSchema.safeParse({
     type: "composite",
     title: "A short plan",
-    blocks: [{ kind: "plan", steps: [{ title: "Start", body: "Begin here.", action: "run-code" }] }],
+    blocks: [
+      { kind: "plan", steps: [{ title: "Start", body: "Begin here.", action: "run-code" }] },
+    ],
   });
   assert.equal(withStepAction.success, false);
 });
@@ -103,7 +137,13 @@ test("ArrayVisualizerPayloadSchema: validates boundaries and not-found index rul
   const negFoundRes = ArrayVisualizerPayloadSchema.safeParse({
     type: "array_visualization",
     array: [10, 20, 30],
-    result: { found: true, index: -1, totalComparisons: 1, timeComplexity: "O(1)", spaceComplexity: "O(1)" },
+    result: {
+      found: true,
+      index: -1,
+      totalComparisons: 1,
+      timeComplexity: "O(1)",
+      spaceComplexity: "O(1)",
+    },
   });
   assert.equal(negFoundRes.success, false);
 
@@ -111,7 +151,13 @@ test("ArrayVisualizerPayloadSchema: validates boundaries and not-found index rul
   const notFoundSentinelRes = ArrayVisualizerPayloadSchema.safeParse({
     type: "array_visualization",
     array: [10, 20, 30],
-    result: { found: false, index: -1, totalComparisons: 2, timeComplexity: "O(log n)", spaceComplexity: "O(1)" },
+    result: {
+      found: false,
+      index: -1,
+      totalComparisons: 2,
+      timeComplexity: "O(log n)",
+      spaceComplexity: "O(1)",
+    },
   });
   assert.equal(notFoundSentinelRes.success, true);
 
@@ -119,7 +165,13 @@ test("ArrayVisualizerPayloadSchema: validates boundaries and not-found index rul
   const oobRes = ArrayVisualizerPayloadSchema.safeParse({
     type: "array_visualization",
     array: [10, 20, 30],
-    result: { found: true, index: 3, totalComparisons: 2, timeComplexity: "O(log n)", spaceComplexity: "O(1)" },
+    result: {
+      found: true,
+      index: 3,
+      totalComparisons: 2,
+      timeComplexity: "O(log n)",
+      spaceComplexity: "O(1)",
+    },
   });
   assert.equal(oobRes.success, false);
 
@@ -127,7 +179,12 @@ test("ArrayVisualizerPayloadSchema: validates boundaries and not-found index rul
   const missingIndexRes = ArrayVisualizerPayloadSchema.safeParse({
     type: "array_visualization",
     array: [10, 20, 30],
-    result: { found: true, totalComparisons: 2, timeComplexity: "O(log n)", spaceComplexity: "O(1)" },
+    result: {
+      found: true,
+      totalComparisons: 2,
+      timeComplexity: "O(log n)",
+      spaceComplexity: "O(1)",
+    },
   });
   assert.equal(missingIndexRes.success, false);
 
@@ -152,8 +209,20 @@ test("ProcessLifecyclePayloadSchema: enforces unique state IDs and array limits"
   const dupStateRes = ProcessLifecyclePayloadSchema.safeParse({
     type: "process_lifecycle",
     states: [
-      { id: "Running", name: "Running", shortDesc: "Active", detailedExplanation: "On CPU", transitionsTo: [] },
-      { id: "running", name: "Running", shortDesc: "Active", detailedExplanation: "On CPU", transitionsTo: [] },
+      {
+        id: "Running",
+        name: "Running",
+        shortDesc: "Active",
+        detailedExplanation: "On CPU",
+        transitionsTo: [],
+      },
+      {
+        id: "running",
+        name: "Running",
+        shortDesc: "Active",
+        detailedExplanation: "On CPU",
+        transitionsTo: [],
+      },
     ],
   });
   assert.equal(dupStateRes.success, false);
@@ -209,8 +278,18 @@ test("ExecutionPipelinePayloadSchema: validates stages and nonEmpty constraints"
     title: "V8 JS Engine",
     technology: "JavaScript (V8)",
     stages: [
-      { id: "ignition", title: "Ignition Interpreter", description: "Bytecode generation", internalMechanism: "Register machine" },
-      { id: "turbofan", title: "TurboFan JIT", description: "Optimization", internalMechanism: "Sea of Nodes IR" },
+      {
+        id: "ignition",
+        title: "Ignition Interpreter",
+        description: "Bytecode generation",
+        internalMechanism: "Register machine",
+      },
+      {
+        id: "turbofan",
+        title: "TurboFan JIT",
+        description: "Optimization",
+        internalMechanism: "Sea of Nodes IR",
+      },
     ],
   });
   assert.equal(validRes.success, true);

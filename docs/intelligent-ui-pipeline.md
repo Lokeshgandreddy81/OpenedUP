@@ -1,86 +1,70 @@
-# Intelligent UI comparison pipeline
+# Intelligent UI dynamic pipeline
 
-This map follows a comparison request from chat routing through persistence and rendering. Provider credentials stay in the provider adapter and are never part of comparison content.
+This map follows a dynamic Intelligent UI response from adaptive prompting through validation, persistence, and rendering. Provider credentials stay in the provider adapter and are never part of visual content.
 
-## Intent gate
+## Dynamic format selection
 
-- **Input:** latest user message from chat history.
-- **Output:** comparison intent accepted or `null` to continue ordinary chat.
-- **Failure behavior:** empty, historical, or factual near-miss prompts stay on normal text generation. There is no error response to render.
-- **Owner:** `backend/src/domains/chat/application/comparisonGeneration.ts` (`isComparisonIntent`).
-- **Proof:** `backend/src/domains/chat/application/intelligentUiCrossStage.test.ts` and `frontend/e2e/comparison-workspace.spec.ts` (full trace near-miss scenario).
+- **Input:** latest user message, conversation history, and active model.
+- **Output:** model-selected presentation (`prose`, `sara-ui:table`, `sara-ui:chart`, `sara-ui:composite`, `sara-ui:ripple`/`ripple`, `mermaid`, `sara-ui:gantt`, `sara-ui:array`, `sara-ui:lifecycle`, `sara-ui:pipeline`, `a2ui`, or `openui`).
+- **Failure behavior:** direct facts, greetings, and near-miss prompts stay on ordinary prose; no regex pre-router forces a visual.
+- **Owner:** `backend/src/domains/chat/application/chat.service.ts` (`ADAPTIVE_INTELLIGENT_UI_INSTRUCTION`) and `backend/src/domains/chat/application/tools.service.ts` (`<visual_learning_protocol>`).
+- **Proof:** `backend/src/domains/chat/application/intelligentUiCrossStage.test.ts`, `backend/src/domains/chat/application/promptOptimization.test.ts`, and `frontend/e2e/comparison-workspace.spec.ts` (full trace near-miss scenario).
 
 ## Flag gates
 
-- **Input:** master switch, user cohort, provider allowlist, and `provider:model` allowlist.
-- **Output:** enabled/disabled decision for this request.
-- **Failure behavior:** a missing or non-matching gate disables structured generation and uses the normal chat path; no visual fields are added.
-- **Owner:** `backend/src/domains/chat/application/intelligentUiV1Gate.ts`, called from `backend/src/domains/chat/application/chat.service.ts`.
-- **Proof:** `backend/src/domains/chat/application/intelligentUiCrossStage.test.ts` (each gate failure) and `backend/src/domains/chat/application/intelligentUiV1Gate.test.ts`.
+- **Input:** adaptive flag, kill-switch (`"false"`/`"0"`), optional user cohort, provider allowlist, and `provider:model` allowlist.
+- **Output:** enabled by default for valid chat models unless disabled by kill-switch or restricted by explicit allowlists.
+- **Failure behavior:** when disabled, adaptive UI prompting is omitted and ordinary chat runs without visual instructions.
+- **Owner:** `backend/src/domains/chat/application/intelligentUiAdaptiveGate.ts`, called from `backend/src/domains/chat/application/chat.service.ts`, paired with `frontend/src/features/chat/intelligentUiFeatureFlag.ts`.
+- **Proof:** `backend/src/domains/chat/application/intelligentUiAdaptiveGate.test.ts`, `backend/src/domains/chat/application/intelligentUiCrossStage.test.ts`, and `frontend/src/features/chat/intelligentUiFeatureFlag.test.ts`.
 
 ## Request build
 
-- **Input:** user conversation, system instruction, allowlisted model request parameters, and optional tool search results.
-- **Output:** bounded JSON-only comparison prompt with explicit scalar row fields and top-level cells; provider request asks for JSON mode.
-- **Failure behavior:** search is bounded and degrades to no sources. A prompt or request construction error is caught by the chat dispatcher and reported through its normal error response.
-- **Owner:** `backend/src/domains/chat/application/comparisonGeneration.ts`.
-- **Proof:** `backend/src/domains/chat/application/comparisonGeneration.test.ts` (JSON request and search degradation) and `backend/src/domains/chat/providers/googleComparisonWire.test.ts` (wire format).
+- **Input:** user conversation, active model, adaptive gate decision (`isIntelligentUiAdaptiveEnabled`), and optional tool definitions.
+- **Output:** multi-provider chat request carrying `ADAPTIVE_INTELLIGENT_UI_INSTRUCTION` and `<visual_learning_protocol>` when adaptive Intelligent UI is enabled.
+- **Failure behavior:** if the adaptive gate is disabled (`false`/`0` kill-switch or cohort/allowlist exclusion), visual instructions are omitted and ordinary chat runs without visual prompting.
+- **Owner:** `backend/src/domains/chat/application/chat.service.ts` (`processChat`, `processChatStream`) and `backend/src/domains/chat/application/tools.service.ts`.
+- **Proof:** `backend/src/domains/chat/application/intelligentUiCrossStage.test.ts` and `backend/src/domains/chat/application/promptOptimization.test.ts`.
 
 ## Provider call
 
-- **Input:** generated request and server-resolved provider credentials.
-- **Output:** provider text and provider metadata.
-- **Failure behavior:** provider timeouts abort the request; provider errors are redacted and lead to text fallback. If fallback also fails or is empty, a fixed plain comparison table is returned. Client cancellation stops work because there is no live client to receive a response.
-- **Owner:** `backend/src/domains/chat/providers/llm.service.ts` and `backend/src/domains/chat/application/comparisonGeneration.ts`.
-- **Proof:** `backend/src/domains/chat/providers/googleComparisonWire.test.ts` (timeout and provider failures), `backend/src/domains/chat/application/comparisonGeneration.test.ts` (empty fallback and timeout).
+- **Input:** built chat request and server-resolved provider credentials.
+- **Output:** streamed or non-streamed provider text, tool-loop steps (`anthropicToolLoop.ts`), and provider metadata (`finishReason`).
+- **Failure behavior:** provider timeouts abort the request; provider errors are redacted by the controller and mapped to user-readable responses.
+- **Owner:** `backend/src/domains/chat/providers/llm.service.ts` (`generateMultiProviderChat`, `streamMultiProviderChat`) and `backend/src/domains/chat/providers/anthropicToolLoop.ts`.
+- **Proof:** `backend/src/domains/chat/application/intelligentUiCrossStage.test.ts` and `backend/src/domains/chat/providers/anthropicToolLoop.test.ts`.
 
-## Parse
+## Parse & Validate
 
-- **Input:** provider response text.
-- **Output:** parsed JSON object, including JSON inside supported markdown fences.
-- **Failure behavior:** invalid or truncated JSON is sent through at most two repair attempts, then ordinary text fallback.
-- **Owner:** `backend/src/domains/chat/application/comparisonGeneration.ts` (`parseJsonPayload`).
-- **Proof:** `backend/src/domains/chat/application/comparisonGeneration.test.ts` (malformed output repair/fallback) and `backend/src/domains/chat/providers/googleComparisonWire.test.ts` (fenced/truncated responses).
-
-## Validate
-
-- **Input:** parsed candidate payload plus tool-sourced evidence records.
-- **Output:** schema-valid comparison payload.
-- **Failure behavior:** schema issues are included in a repair request; after the repair limit the result becomes plain text.
-- **Owner:** `backend/src/domains/chat/application/comparisonGeneration.ts` and `packages/contracts/src/schemas/comparisonTable.ts`.
-- **Proof:** `backend/src/domains/chat/application/comparisonGeneration.test.ts` (invalid cell reference repair and exhausted repair loop).
+- **Input:** provider response text (streamed or non-streamed) and `finishReason`.
+- **Output:** validated visual fences (`sara-ui:table`, `sara-ui:comparison_table`, `sara-ui:chart`, `sara-ui:composite`, `sara-ui:ripple`/`ripple`, `sara-ui:gantt`, `sara-ui:array`, `sara-ui:lifecycle`, `sara-ui:pipeline`, `mermaid`, `a2ui`, `openui`) or ordinary prose.
+- **Failure behavior:** fenced blocks are parsed and checked against `@charan-interiors/contracts` schemas by `validateVisualResponse`; invalid or truncated fences trigger bounded repair.
+- **Owner:** `backend/src/domains/chat/application/presentationDelivery.ts` (`finalizePresentationResponse`) and `packages/contracts/src/utils/visualValidation.ts` (`validateVisualResponse`).
+- **Proof:** `packages/contracts/src/utils/visualValidation.test.ts` and `backend/src/domains/chat/application/presentationDelivery.test.ts`.
 
 ## Repair
 
-- **Input:** validation diagnostics and the previous model draft.
-- **Output:** a corrected candidate for parse and validation.
-- **Failure behavior:** repair provider errors, malformed repair output, and still-invalid results converge on plain text; no unbounded loop is possible.
-- **Owner:** `backend/src/domains/chat/application/comparisonGeneration.ts`.
-- **Proof:** `backend/src/domains/chat/application/comparisonGeneration.test.ts` (invalid cell reference repaired; invalid three times falls back).
-
-## Search
-
-- **Input:** learner request and optional `SearchProvider`.
-- **Output:** source records or an empty list.
-- **Failure behavior:** disabled search, empty results, rejection, or timeout all degrade to an unsourced comparison. The default adapter returns `[]` without network access.
-- **Owner:** `backend/src/domains/chat/application/comparisonGeneration.ts`.
-- **Proof:** `backend/src/domains/chat/application/comparisonGeneration.test.ts` (`default search adapter returns no sources and makes no network calls`; empty/error/timeout cases).
+- **Input:** validation diagnostics, `finishReason`, and the previous model draft.
+- **Output:** a repaired visual response or clean prose fallback.
+- **Failure behavior:** `finalizePresentationResponse` runs at most two targeted repair passes (`MAX_VISUAL_REPAIR_ATTEMPTS = 2`) via `llm.service.ts`; if repair fails or remains invalid, broken visual fences are stripped (`stripBrokenVisualFences`) and readable prose is preserved with an honest notice.
+- **Owner:** `backend/src/domains/chat/application/presentationDelivery.ts` (`finalizePresentationResponse`).
+- **Proof:** `backend/src/domains/chat/application/presentationDelivery.test.ts` (valid `openui` pass-through, broken `openui` repair/stripping, and fallback notice).
 
 ## Evidence
 
-- **Input:** tool records, model evidence claims, and user-supplied sources.
-- **Output:** trusted evidence with real tool URLs, or unsourced evidence with model-written URLs removed.
-- **Failure behavior:** invalid URLs are dropped; unsupported claims remain unsourced and display the estimate badge. Search snippets are untrusted prompt data, not instructions.
-- **Owner:** `backend/src/domains/chat/application/comparisonGeneration.ts` (`searchSources`, `sanitizeComparisonEvidence`) and `frontend/src/features/chat/components/intelligent-ui/IntelligentUiDispatcher.tsx`.
-- **Proof:** `backend/src/domains/chat/application/comparisonGeneration.test.ts` (URL stripping, hostile snippets, unsourced claims) and `frontend/src/features/chat/intelligentUiVisualPipeline.test.ts` (unsourced badge).
+- **Input:** parsed `sara-ui:table` / `sara-ui:comparison_table` payloads.
+- **Output:** sanitized table evidence with unverified or invalid model-written URLs removed.
+- **Failure behavior:** invalid URLs are stripped; unsupported claims remain unsourced and render with the estimate indicator. `comparisonGeneration.ts` still provides `sanitizeComparisonEvidence` to this production stage; its regex intent detector and generated-comparison request path are used only by evaluation and test tooling.
+- **Owner:** `backend/src/domains/chat/application/presentationDelivery.ts` (`sanitizeTableEvidenceInContent`) and `frontend/src/features/chat/components/intelligent-ui/IntelligentUiDispatcher.tsx`.
+- **Proof:** `backend/src/domains/chat/application/presentationDelivery.test.ts` and `frontend/src/features/chat/intelligentUiVisualPipeline.test.ts`.
 
 ## Dispatcher
 
-- **Input:** chat request and server-resolved user/provider/model gates.
-- **Output:** structured workspace content for accepted gated comparisons, otherwise ordinary model content.
-- **Failure behavior:** gate rejection falls through to normal generation; comparison failures return plain text/table. Provider exceptions are mapped to redacted, user-readable errors by the HTTP handler.
-- **Owner:** `backend/src/domains/chat/application/chat.service.ts`, `backend/src/domains/chat/application/intelligentUiV1Gate.ts`, and `backend/src/domains/chat/http/chat.controller.ts`.
-- **Proof:** `backend/src/domains/chat/application/intelligentUiCrossStage.test.ts` (gates, dispatch, repair, fallback) and `backend/src/domains/chat/providers/googleComparisonWire.test.ts`.
+- **Input:** chat request, adaptive gate decision, and streamed/non-streamed draft response.
+- **Output:** validated, evidence-sanitized visual fences (`sara-ui:table`, `sara-ui:ripple`, `sara-ui:composite`, `sara-ui:chart`, `mermaid`, etc.) or ordinary prose.
+- **Failure behavior:** malformed visuals run through bounded repair (`finalizePresentationResponse`); exhausted repair strips broken fences and preserves readable prose with an honest notice. Provider exceptions are mapped to redacted, user-readable errors by the HTTP handler.
+- **Owner:** `backend/src/domains/chat/application/chat.service.ts` (`finalizeChatPresentation`), `backend/src/domains/chat/application/presentationDelivery.ts`, `backend/src/domains/chat/application/intelligentUiAdaptiveGate.ts`, and `backend/src/domains/chat/http/chat.controller.ts`.
+- **Proof:** `backend/src/domains/chat/application/intelligentUiCrossStage.test.ts` and `backend/src/domains/chat/application/presentationDelivery.test.ts`.
 
 ## Save
 

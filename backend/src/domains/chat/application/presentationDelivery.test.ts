@@ -162,6 +162,10 @@ test("[audit #3] triggers zero repair calls for valid normalized alias payloads"
       req: "Visualize binary search array",
       draft: '```sara-ui:array\n{"type":"array","array":[2,5,8,12],"target":8,"steps":[{"step":1,"low":0,"high":3,"mid":1,"action":"eliminate_left","explanation":"go right"}]}\n```',
     },
+    {
+      req: "Help me explore compound interest",
+      draft: '```sara-ui:ripple\n{"type":"ripple_calculator","title":"Compound Interest","expression":"principal * (1 + rate)","resultLabel":"Total","inputs":[{"id":"principal","label":"Principal","initialValue":100,"min":10,"max":1000,"step":10},{"id":"rate","label":"Rate","initialValue":0.05,"min":0.01,"max":0.5,"step":0.01}]}\n```',
+    },
   ];
   for (const item of aliases) {
     let repairCalls = 0;
@@ -246,4 +250,93 @@ test("[audit #9] stripBrokenVisualFences preserves valid sibling visual blocks a
   assert.match(unclosedResult, /Intro paragraph\./);
   assert.match(unclosedResult, /Key takeaway: Latency drops by 40% after caching is enabled\./);
   assert.doesNotMatch(unclosedResult, /"title":"Cut off/);
+});
+
+test("repairs broken untagged json ripple calculator and strips cleanly on fallback", async () => {
+  const brokenJsonRipple = [
+    "Explore kinetic energy interactively:",
+    "",
+    "```json",
+    '{"expression":"0.5 * mass * velocity * velocity","resultLabel":"Kinetic Energy","inputs":[{"id":"mass","label":"Mass","initialValue":10,"min":1,"max":100}]}',
+    "```",
+  ].join("\n");
+
+  let repairCalls = 0;
+  const repaired = await finalizePresentationResponse(
+    "Help me explore kinetic energy",
+    brokenJsonRipple,
+    async () => {
+      repairCalls += 1;
+      return [
+        "Explore kinetic energy interactively:",
+        "",
+        "```sara-ui:ripple",
+        '{"type":"ripple_calculator","title":"Kinetic Energy","expression":"0.5 * mass * velocity * velocity","resultLabel":"Energy (J)","inputs":[{"id":"mass","label":"Mass (kg)","initialValue":10,"min":1,"max":100},{"id":"velocity","label":"Velocity (m/s)","initialValue":5,"min":1,"max":50}]}',
+        "```",
+      ].join("\n");
+    },
+    { maxRepairAttempts: 1 }
+  );
+
+  assert.equal(repairCalls, 1);
+  assert.match(repaired, /```sara-ui:ripple/);
+
+  const fallback = await finalizePresentationResponse(
+    "Help me explore kinetic energy",
+    brokenJsonRipple,
+    async () => {
+      throw new Error("repair failed");
+    },
+    { maxRepairAttempts: 1 }
+  );
+
+  assert.match(fallback, /Explore kinetic energy interactively:/);
+  assert.doesNotMatch(fallback, /"resultLabel":"Kinetic Energy"/);
+  assert.match(fallback, /Visual could not be rendered/i);
+});
+
+test("validates valid openui with zero repair calls and strips broken openui on fallback", async () => {
+  const validOpenUi = [
+    "Here is an overview:",
+    "",
+    "```openui",
+    'root = Presentation("Event loop", null, [queue])',
+    'queue = Text("Queue", "Tasks wait in the callback queue until the call stack is clear.")',
+    "```",
+  ].join("\n");
+
+  let repairCalls = 0;
+  const accepted = await finalizePresentationResponse(
+    "Explain the JS event loop",
+    validOpenUi,
+    async () => {
+      repairCalls += 1;
+      return validOpenUi;
+    }
+  );
+
+  assert.equal(repairCalls, 0);
+  assert.match(accepted, /```openui/);
+
+  const brokenOpenUi = [
+    "Here is an overview:",
+    "",
+    "```openui",
+    'root = Presentation("Broken", null, [queue])',
+    'queue = Text("Queue", @Run(mutation))',
+    "```",
+  ].join("\n");
+
+  const fallback = await finalizePresentationResponse(
+    "Explain the JS event loop",
+    brokenOpenUi,
+    async () => {
+      throw new Error("repair failed");
+    },
+    { maxRepairAttempts: 1 }
+  );
+
+  assert.match(fallback, /Here is an overview:/);
+  assert.doesNotMatch(fallback, /@Run\(mutation\)/);
+  assert.match(fallback, /Visual could not be rendered/i);
 });
