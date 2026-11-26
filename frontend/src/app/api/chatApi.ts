@@ -63,6 +63,7 @@ export async function consumeChatStream(
   let agUiThreadId: string | null = null;
   let agUiRunClosed = false;
   let agUiActiveMessageId: string | null = null;
+  let terminalEventReceived = false;
   const agUiMessages = new Map<string, AgUiMessage>();
   const handleEvent = (event: string) => {
     const eventName = event.match(/^event:\s*(.+)$/m)?.[1]?.trim();
@@ -170,6 +171,7 @@ export async function consumeChatStream(
             }
           }
           agUiRunClosed = true;
+          terminalEventReceived = true;
         } else if (candidateAgUiType === "RUN_ERROR") {
           const message = typeof data.message === "string" ? data.message.trim() : "";
           if (!message) throw protocolError("RUN_ERROR must include a readable message.");
@@ -214,6 +216,7 @@ export async function consumeChatStream(
     if (eventName === "done" && typeof data.content === "string") {
       finalContent = data.content;
     }
+    if (eventName === "done") terminalEventReceived = true;
     if (eventName === "progress" && data.type === "clarification") {
       clarificationRequested = true;
     }
@@ -240,7 +243,11 @@ export async function consumeChatStream(
       pending += decoder.decode(value, { stream: !done });
       const events = pending.split(/\r?\n\r?\n/);
       pending = events.pop() || "";
-      for (const event of events) handleEvent(event);
+      for (const event of events) {
+        handleEvent(event);
+        if (terminalEventReceived) break;
+      }
+      if (terminalEventReceived) break;
       if (done) {
         completed = true;
         if (pending.trim()) handleEvent(pending);

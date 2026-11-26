@@ -509,7 +509,17 @@ function normalizePipeline(raw: RecordValue): unknown {
 
 function normalizeTable(raw: RecordValue): unknown {
   const rawColumns = list(first(raw.columns, raw.headers));
-  const columns = rawColumns.map((value, index) => {
+  const rawCriteria = list(raw.criteria);
+  const columnSource = rawColumns.length
+    ? rawColumns
+    : rawCriteria.map((value) => {
+        const criterion = record(value) ?? {};
+        return {
+          key: first(criterion.id, criterion.key),
+          header: first(criterion.name, criterion.header, criterion.label),
+        };
+      });
+  const columns = columnSource.map((value, index) => {
     const column = record(value);
     const header = text(
       column ? first(column.header, column.name, column.label, column.key) : value,

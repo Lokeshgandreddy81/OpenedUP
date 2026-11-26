@@ -753,8 +753,8 @@ function StreamingVisualSkeleton({
       role="status"
       aria-live="polite"
     >
-      <span className="inline-flex items-center gap-2 rounded-full border border-neutral-200/80 bg-neutral-50 px-3.5 py-1 text-xs font-medium text-neutral-600 shadow-2xs">
-        <span className="h-1.5 w-1.5 rounded-full bg-neutral-900 animate-pulse motion-reduce:animate-none" />
+      <span className="inline-flex items-center gap-2 text-[13px] font-medium text-neutral-600">
+        <span className="h-1.5 w-1.5 rounded-full bg-blue-500 animate-pulse motion-reduce:animate-none" />
         {repairStatus || "Preparing visual…"}
       </span>
     </div>
@@ -819,8 +819,8 @@ function renderVisualOrCodeBlock({
           role="status"
           aria-live="polite"
         >
-          <span className="inline-flex items-center gap-2 rounded-full border border-amber-200/80 bg-amber-50/80 px-3.5 py-1 text-xs font-medium text-amber-950 shadow-2xs">
-            <span className="h-1.5 w-1.5 rounded-full bg-amber-600 animate-pulse motion-reduce:animate-none" />
+          <span className="inline-flex items-center gap-2 text-[13px] font-medium text-neutral-600">
+            <span className="h-1.5 w-1.5 rounded-full bg-blue-500 animate-pulse motion-reduce:animate-none" />
             {repairStatus}
           </span>
         </div>

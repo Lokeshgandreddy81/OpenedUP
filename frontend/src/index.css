@@ -1431,47 +1431,26 @@ select:focus-visible,
   z-index: 0;
   inset: -2.5rem -3.5rem;
   border-radius: 46%;
-  background:
-    radial-gradient(ellipse at 18% 34%, rgb(111 174 255 / 38%), transparent 48%),
-    radial-gradient(ellipse at 54% 52%, rgb(169 143 255 / 32%), transparent 51%),
-    radial-gradient(ellipse at 84% 35%, rgb(255 165 195 / 30%), transparent 46%),
-    radial-gradient(ellipse at 48% 92%, rgb(102 207 255 / 23%), transparent 48%);
+  background: radial-gradient(ellipse at 48% 46%, rgb(235 242 255 / 76%), transparent 64%);
   content: "";
-  filter: blur(38px);
+  filter: blur(30px);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 650ms ease-out;
+  transition: opacity 320ms ease-out;
 }
 
 .assistant-response-streaming .assistant-response-glow {
-  opacity: 1;
-  animation: chat-color-drift 8s ease-in-out infinite alternate;
+  opacity: 0.62;
 }
 
 .assistant-response-settling .assistant-response-glow {
   opacity: 0;
 }
 
-@keyframes chat-color-drift {
-  0% {
-    transform: translate3d(-3%, -2%, 0) scale(0.92);
-    filter: blur(38px) hue-rotate(-8deg);
-  }
-  50% {
-    transform: translate3d(1%, 2%, 0) scale(1.06);
-    filter: blur(46px) hue-rotate(8deg);
-  }
-  100% {
-    transform: translate3d(3%, -1%, 0) scale(0.98);
-    filter: blur(40px) hue-rotate(0deg);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .assistant-response-streaming .assistant-response-glow {
-    animation: none;
-    opacity: 0.82;
-    filter: blur(38px);
+    opacity: 0.42;
+    filter: blur(30px);
   }
 
   .assistant-response-glow {

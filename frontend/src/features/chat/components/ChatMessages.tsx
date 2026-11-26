@@ -683,18 +683,6 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                         />
                       </div>
                     )}
-                    {message.isStreaming &&
-                      message.id === lastAssistantMessageId &&
-                      visualRepairStatus && (
-                        <div
-                          role="status"
-                          aria-live="polite"
-                          className="mb-3 inline-flex items-center gap-2 rounded-full border border-amber-200/80 bg-amber-50/80 px-3 py-1 text-[12px] font-medium text-amber-950"
-                        >
-                          <span className="h-1.5 w-1.5 rounded-full bg-amber-600 animate-pulse motion-reduce:animate-none" />
-                          <span>{visualRepairStatus}</span>
-                        </div>
-                      )}
                     {/* Assistant prose and structured Markdown */}
                     <div
                       className={`w-full select-text ${isError ? "rounded-xl border-0 bg-neutral-100 px-4 py-3 text-xs font-medium text-neutral-900" : ""}`}

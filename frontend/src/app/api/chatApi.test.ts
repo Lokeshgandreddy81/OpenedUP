@@ -41,6 +41,29 @@ test("keeps the streamed text when a completion event has no final content", asy
   assert.equal(content, "answer");
 });
 
+test("finishes the Sara stream on its terminal event even if the response body stays open", async () => {
+  let streamController!: ReadableStreamDefaultController<Uint8Array>;
+  const response = new Response(
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        streamController = controller;
+        controller.enqueue(
+          new TextEncoder().encode(
+            `event: token\ndata: ${JSON.stringify({ delta: "Complete answer." })}\n\nevent: done\ndata: ${JSON.stringify({ content: "Complete answer." })}\n\n`
+          )
+        );
+      },
+    })
+  );
+
+  const result = await Promise.race([
+    consumeChatStream(response, () => undefined),
+    new Promise<string>((resolve) => setTimeout(() => resolve("timed out"), 1_000)),
+  ]);
+  if (result === "timed out") streamController.close();
+  assert.equal(result, "Complete answer.");
+});
+
 function agUiEvent(type: string, fields: Record<string, unknown> = {}): string {
   return `data: ${JSON.stringify({ type, ...fields })}`;
 }
