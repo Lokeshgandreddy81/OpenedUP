@@ -29,3 +29,30 @@ test("comparison workspace derives display columns from criteria when omitted", 
     comparisonWorkspaceFixtures.normal.criteria?.map(({ id, name }) => ({ key: id, header: name }))
   );
 });
+
+test("comparison workspace repairs missing criterion IDs and name-based cell references", () => {
+  const source = comparisonWorkspaceFixtures.normal;
+  const modelPayload = {
+    ...source,
+    columns: undefined,
+    criteria: source.criteria?.map(({ name, weight, direction }) => ({ name, weight, direction })),
+    cells: source.cells?.map(({ optionId, criterionId, score }) => ({
+      option: optionId,
+      criterion: source.criteria?.find(({ id }) => id === criterionId)?.name,
+      score,
+    })),
+  };
+  const resolution = resolveIntelligentUi(modelPayload);
+
+  assert.equal(resolution.status, "ready");
+  if (resolution.status !== "ready" || resolution.payload.type !== "comparison_table") return;
+
+  assert.deepEqual(
+    resolution.payload.criteria?.map(({ id, name }) => ({ id, name })),
+    source.criteria?.map(({ id, name }) => ({ id, name }))
+  );
+  assert.deepEqual(
+    resolution.payload.cells?.map(({ optionId, criterionId }) => ({ optionId, criterionId })),
+    source.cells?.map(({ optionId, criterionId }) => ({ optionId, criterionId }))
+  );
+});

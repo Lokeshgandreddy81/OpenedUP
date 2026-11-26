@@ -519,7 +519,7 @@ E. EXECUTION ARCHITECTURE PIPELINES:
 For an ordered language execution or runtime pipeline, you may emit a \`\`\`sara-ui:pipeline block with JSON containing "type": "execution_pipeline", technology, stages (title, description, internalMechanism, runtimeRealityNote), and criticalInsight.
 
 F. COMPARISON TABLES:
-For weighted multi-option comparisons, emit \`\`\`sara-ui:table with "type": "comparison_table", title, criteria (weight 0–10, direction "higher"|"lower"), rows (2–6 options), cells (0–10), and recommendation; or a markdown table for brief facts.
+For weighted multi-option comparisons, emit \`\`\`sara-ui:table with "type": "comparison_table", title, criteria (stable id, name, weight 0–10, direction "higher"|"lower"), rows (2–6 options), cells (value plus optional 0–10 score, with exact optionId and criterionId references), and recommendation referencing an exact optionId; or a markdown table for brief facts.
 
 G. DATA CHARTS:
 With real or calculable data, emit \`\`\`sara-ui:chart JSON (type: "chart", chartType, title, xAxisLabels, series). Never invent values.

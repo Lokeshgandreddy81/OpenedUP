@@ -510,13 +510,35 @@ function normalizePipeline(raw: RecordValue): unknown {
 function normalizeTable(raw: RecordValue): unknown {
   const rawColumns = list(first(raw.columns, raw.headers));
   const rawCriteria = list(raw.criteria);
+  const generatedCriterionIds = new Set<string>();
+  const criteria = rawCriteria.map((value, index) => {
+    const criterion = record(value) ?? {};
+    const name = text(
+      first(criterion.name, criterion.label, criterion.header, criterion.criterion, value),
+      `Criterion ${index + 1}`
+    );
+    const explicitId = text(first(criterion.id, criterion.key, criterion.slug));
+    const baseId =
+      name
+        .toLowerCase()
+        .normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, "_")
+        .replace(/^_+|_+$/g, "") || `criterion_${index + 1}`;
+    let id = explicitId || baseId;
+    if (!explicitId) {
+      let suffix = 2;
+      while (generatedCriterionIds.has(id)) id = `${baseId}_${suffix++}`;
+    }
+    generatedCriterionIds.add(id);
+    return { ...criterion, id, name };
+  });
   const columnSource = rawColumns.length
     ? rawColumns
-    : rawCriteria.map((value) => {
-        const criterion = record(value) ?? {};
+    : criteria.map((criterion) => {
         return {
-          key: first(criterion.id, criterion.key),
-          header: first(criterion.name, criterion.header, criterion.label),
+          key: criterion.id,
+          header: criterion.name,
         };
       });
   const columns = columnSource.map((value, index) => {
@@ -531,7 +553,8 @@ function normalizeTable(raw: RecordValue): unknown {
     );
     return { key, header, isPrimary: Boolean(column?.isPrimary ?? column?.is_primary) };
   });
-  const rows = list(raw.rows).map((value, rowIndex) => {
+  const rawRows = list(raw.rows);
+  const rows = rawRows.map((value, rowIndex) => {
     if (Array.isArray(value)) {
       const row: RecordValue = { criterion: text(value[0], `Feature ${rowIndex + 1}`) };
       columns.forEach((column, columnIndex) => {
@@ -550,6 +573,73 @@ function normalizeTable(raw: RecordValue): unknown {
     });
     return row;
   });
+  const referenceKey = (value: unknown) => text(value).toLowerCase();
+  const criterionIdByAlias = new Map<string, string>();
+  criteria.forEach((criterion, index) => {
+    const rawCriterion = record(rawCriteria[index]) ?? {};
+    for (const alias of [
+      criterion.id,
+      criterion.name,
+      rawCriterion.id,
+      rawCriterion.key,
+      rawCriterion.slug,
+      rawCriterion.name,
+      rawCriterion.label,
+      rawCriterion.header,
+      rawCriterion.criterion,
+    ]) {
+      const key = referenceKey(alias);
+      if (key) criterionIdByAlias.set(key, criterion.id);
+    }
+  });
+  const optionIdByAlias = new Map<string, string>();
+  rawRows.forEach((value, index) => {
+    const source = record(value) ?? {};
+    const optionId = text(rows[index]?.criterion);
+    for (const alias of [
+      optionId,
+      source.optionId,
+      source.option_id,
+      source.option,
+      source.name,
+      source.id,
+      source.key,
+    ]) {
+      const key = referenceKey(alias);
+      if (key) optionIdByAlias.set(key, optionId);
+    }
+  });
+  const cells = raw.cells === undefined
+    ? undefined
+    : list(raw.cells).map((value) => {
+        const cell = record(value) ?? {};
+        const rawOptionId = first(cell.optionId, cell.option_id, cell.option, cell.optionName, cell.option_name);
+        const rawCriterionId = first(
+          cell.criterionId,
+          cell.criterion_id,
+          cell.criterion,
+          cell.criterionName,
+          cell.criterion_name,
+          cell.metric
+        );
+        const optionKey = referenceKey(rawOptionId);
+        const criterionKey = referenceKey(rawCriterionId);
+        return {
+          ...cell,
+          optionId: optionIdByAlias.get(optionKey) ?? text(rawOptionId),
+          criterionId: criterionIdByAlias.get(criterionKey) ?? text(rawCriterionId),
+          value: first(cell.value, cell.displayValue, cell.display_value, cell.score),
+        };
+      });
+  const rawRecommendation = record(raw.recommendation);
+  const recommendation = rawRecommendation
+    ? {
+        ...rawRecommendation,
+        optionId:
+          optionIdByAlias.get(referenceKey(rawRecommendation.optionId)) ??
+          text(rawRecommendation.optionId),
+      }
+    : raw.recommendation;
   return {
     type: "comparison_table",
     title: optionalText(raw.title),
@@ -557,10 +647,10 @@ function normalizeTable(raw: RecordValue): unknown {
     rows,
     takeaway: optionalText(first(raw.takeaway, raw.summary)),
     // Preserve the optional decision-workspace contract through normalization.
-    criteria: raw.criteria,
-    cells: raw.cells,
+    criteria: raw.criteria === undefined ? undefined : criteria,
+    cells,
     evidence: raw.evidence,
-    recommendation: raw.recommendation,
+    recommendation,
   };
 }
 
