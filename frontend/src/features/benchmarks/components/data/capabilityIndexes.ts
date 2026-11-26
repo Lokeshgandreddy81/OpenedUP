@@ -29,6 +29,27 @@ function gemini4NeonCapabilityModels(
   }));
 }
 
+function gpt62CapabilityModels(
+  astra: readonly [number, number, number, number, number],
+  sol: readonly [number, number, number, number, number]
+): CapabilityIndexModel[] {
+  const efforts = ["max", "xhigh", "high", "medium", "low"] as const;
+  return [
+    ...efforts.map((effort, index) => ({
+      name: `GPT-6.2 Astra (${effort})`,
+      creator: "openai",
+      color: "#1f1f1f",
+      value: astra[index]!,
+    })),
+    ...efforts.map((effort, index) => ({
+      name: `GPT-6.2 Sol (${effort})`,
+      creator: "openai",
+      color: "#1f1f1f",
+      value: sol[index]!,
+    })),
+  ];
+}
+
 /**
  * Artificial Analysis Capability Indexes (extracted from artificialanalysis.ai /models)
  * Each index combines domain-specific evaluations; bars are sorted by weightedIndex descending.
@@ -61,7 +82,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
         color: "#cc785c",
         value: 59,
       },
-      { name: "GPT-6.2 Astra (max)", creator: "openai", color: "#1f1f1f", value: 61 },
+      ...gpt62CapabilityModels([61, 60, 59, 55, 45], [57, 55, 55, 52, 42]),
       {
         name: "Claude Sonnet 5.5 (max with fallback)",
         creator: "anthropic",
@@ -74,19 +95,19 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
         color: "#cc785c",
         value: 56,
       },
-      { name: "GPT-6.2 Sol (max)", creator: "openai", color: "#1f1f1f", value: 57 },
       { name: "GPT-6 Astra (max)", creator: "openai", color: "#1f1f1f", value: 55 },
       {
         name: "Muse Wonder Full (max)",
         creator: "meta",
         color: "#0089f4",
-        value: 54,
+        value: 55,
       },
       { name: "GPT-6.1 Sol (max)", creator: "openai", color: "#1f1f1f", value: 54 },
       { name: "Gemini 4 Argon (high)", creator: "google", color: "#34A853", value: 54 },
       { name: "Kimi K3.1 Pro", creator: "kimi", color: "#047AFE", value: 54 },
       { name: "Grok 4.7 (xhigh)", creator: "xai", color: "#736cd3", value: 52 },
       { name: "Muse Wonder (max)", creator: "meta", color: "#0089f4", value: 51 },
+      { name: "Muse Wonder (high)", creator: "meta", color: "#0089f4", value: 50 },
       { name: "Gemini 3.8 Flash (high)", creator: "google", color: "#34A853", value: 47 },
       { name: "MiMo-V2.6-Pro", creator: "xiaomi", color: "#ff6900", value: 46 },
       { name: "Qwen3.8 Max (0902)", creator: "alibaba", color: "#ff7018", value: 46 },
@@ -138,7 +159,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
         color: "#cc785c",
         value: 61,
       },
-      { name: "GPT-6.2 Astra (max)", creator: "openai", color: "#1f1f1f", value: 63 },
+      ...gpt62CapabilityModels([63, 62, 62, 57, 49], [59, 58, 58, 56, 48]),
       {
         name: "Claude Fable 5.1 (max with fallback)",
         creator: "anthropic",
@@ -157,12 +178,12 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
         color: "#0089f4",
         value: 58,
       },
-      { name: "GPT-6.2 Sol (max)", creator: "openai", color: "#1f1f1f", value: 59 },
       { name: "GPT-6 Astra (max)", creator: "openai", color: "#1f1f1f", value: 57 },
       { name: "GPT-6.1 Sol (max)", creator: "openai", color: "#1f1f1f", value: 57 },
       { name: "Kimi K3.1 Pro", creator: "kimi", color: "#047AFE", value: 57 },
       { name: "Gemini 4 Argon (high)", creator: "google", color: "#34A853", value: 56 },
-      { name: "Muse Wonder (max)", creator: "meta", color: "#0089f4", value: 55 },
+      { name: "Muse Wonder (max)", creator: "meta", color: "#0089f4", value: 54 },
+      { name: "Muse Wonder (high)", creator: "meta", color: "#0089f4", value: 54 },
       { name: "Grok 4.7 (xhigh)", creator: "xai", color: "#736cd3", value: 54 },
       { name: "DeepSeek V4.1 Flash 1017 (max)", creator: "deepseek", color: "#2243e6", value: 49 },
       { name: "DeepSeek V4.1 Flash 1017 (high)", creator: "deepseek", color: "#2243e6", value: 48 },
@@ -215,7 +236,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
         color: "#cc785c",
         value: 58,
       },
-      { name: "GPT-6.2 Astra (max)", creator: "openai", color: "#1f1f1f", value: 59 },
+      ...gpt62CapabilityModels([59, 57, 56, 53, 46], [55, 53, 51, 49, 40]),
       {
         name: "Claude Fable 5.1 (max with fallback)",
         creator: "anthropic",
@@ -223,7 +244,6 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
         value: 60,
       },
       { name: "Gemini 4 Argon (high)", creator: "google", color: "#34A853", value: 60 },
-      { name: "GPT-6.2 Sol (max)", creator: "openai", color: "#1f1f1f", value: 55 },
       { name: "GPT-6 Astra (max)", creator: "openai", color: "#1f1f1f", value: 59 },
       { name: "GPT-6.1 Sol (max)", creator: "openai", color: "#1f1f1f", value: 58 },
       {
@@ -237,10 +257,11 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
         name: "Muse Wonder Full (max)",
         creator: "meta",
         color: "#0089f4",
-        value: 55,
+        value: 51,
       },
       { name: "Grok 4.7 (xhigh)", creator: "xai", color: "#736cd3", value: 54 },
-      { name: "Muse Wonder (max)", creator: "meta", color: "#0089f4", value: 52 },
+      { name: "Muse Wonder (max)", creator: "meta", color: "#0089f4", value: 47 },
+      { name: "Muse Wonder (high)", creator: "meta", color: "#0089f4", value: 46 },
       { name: "Gemini 3.8 Flash (high)", creator: "google", color: "#34A853", value: 52 },
       { name: "Step 5 Preview", creator: "stepfun", color: "#00F5E7", value: 46 },
       { name: "Qwen3.8 Max (0902)", creator: "alibaba", color: "#ff7018", value: 46 },
@@ -298,7 +319,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
         color: "#cc785c",
         value: 65,
       },
-      { name: "GPT-6.2 Astra (max)", creator: "openai", color: "#1f1f1f", value: 57 },
+      ...gpt62CapabilityModels([57, 55, 54, 50, 42], [53, 52, 51, 48, 41]),
       {
         name: "Claude Sonnet 5.5 (max with fallback)",
         creator: "anthropic",
@@ -311,7 +332,6 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
         color: "#cc785c",
         value: 58,
       },
-      { name: "GPT-6.2 Sol (max)", creator: "openai", color: "#1f1f1f", value: 53 },
       { name: "GPT-6 Astra (max)", creator: "openai", color: "#1f1f1f", value: 52 },
       { name: "GPT-6.1 Sol (max)", creator: "openai", color: "#1f1f1f", value: 51 },
       { name: "Kimi K3.1 Pro", creator: "kimi", color: "#047AFE", value: 51 },
@@ -375,7 +395,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
         name: "Muse Wonder Full (max)",
         creator: "meta",
         color: "#0089f4",
-        value: 57,
+        value: 52,
       },
       {
         name: "Claude Fable 5.1 (max with fallback)",
@@ -388,7 +408,7 @@ export const CAPABILITY_INDEXES: CapabilityIndexConfig[] = [
       { name: "GPT-6 Astra (max)", creator: "openai", color: "#1f1f1f", value: 55 },
       { name: "Kimi K3.1 Pro", creator: "kimi", color: "#047AFE", value: 55 },
       { name: "GPT-6.1 Sol (max)", creator: "openai", color: "#1f1f1f", value: 54 },
-      { name: "Muse Wonder (max)", creator: "meta", color: "#0089f4", value: 54 },
+      { name: "Muse Wonder (max)", creator: "meta", color: "#0089f4", value: 49 },
       { name: "Grok 4.7 (xhigh)", creator: "xai", color: "#736cd3", value: 47 },
       { name: "GLM-5.3 (max)", creator: "zai", color: "#1c7ff8", value: 47 },
       { name: "MiMo-V2.6-Pro", creator: "xiaomi", color: "#ff6900", value: 47 },

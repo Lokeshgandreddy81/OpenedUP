@@ -6,7 +6,8 @@ import {
   executeSendUserFile,
   type SandboxPaths,
 } from "./sandboxManager.js";
-import { SkillRepository } from "../repositories/skillRepository.js";
+import type { SkillChatPort } from "./skillChatPort.js";
+import { getSkillChatPort } from "./skillRepositoryProvider.js";
 import path from "node:path";
 import { VercelSandboxExecutor } from "./sandboxExecutor.js";
 import { resolveSandboxPath, MAX_READ_BYTES } from "./sandboxManager.js";
@@ -98,7 +99,7 @@ export async function executeSandboxTool(
   input: Record<string, unknown>,
   conversationId: string,
   paths?: SandboxPaths,
-  repo: SkillRepository = new SkillRepository(),
+  repo: SkillChatPort = getSkillChatPort(),
   userId?: string | null,
   orgId?: string | null
 ): Promise<{ content: string; isError?: boolean }> {
@@ -147,7 +148,7 @@ async function executeOnVercelSandbox(
   input: Record<string, unknown>,
   conversationId: string,
   paths: SandboxPaths,
-  repo: SkillRepository,
+  repo: SkillChatPort,
   userId?: string | null,
   orgId?: string | null
 ): Promise<{ content: string; isError?: boolean }> {

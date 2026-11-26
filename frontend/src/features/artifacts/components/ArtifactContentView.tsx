@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Code2, Copy, Eye, Minus, Plus, X } from "lucide-react";
 import {
   classifyVisualFence,
@@ -169,6 +169,10 @@ export const ArtifactContentView: React.FC<ArtifactContentViewProps> = ({
   const [activeTab, setActiveTab] = useState<"preview" | "code">(
     canRenderLive ? "preview" : "code"
   );
+
+  useEffect(() => {
+    setActiveTab(canRenderLive ? "preview" : "code");
+  }, [canRenderLive]);
 
   const handleCopy = async () => {
     try {

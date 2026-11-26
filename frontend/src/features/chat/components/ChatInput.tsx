@@ -339,6 +339,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const [plusMenuMaxHeight, setPlusMenuMaxHeight] = useState<number>(360);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const modelMenuRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const plusMenuRef = useRef<HTMLDivElement>(null);
   const plusButtonRef = useRef<HTMLButtonElement>(null);
@@ -380,6 +381,11 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   );
 
   const showModelHoverCard = (model: AiModelOption, target: HTMLButtonElement) => {
+    // The capability text is already visible in each model row on narrow screens.
+    // Suppress the hover-only card there so it cannot cover the model selector or composer.
+    if (window.innerWidth < 768 || window.matchMedia("(hover: none), (pointer: coarse)").matches) {
+      return;
+    }
     if (modelHoverTimeoutRef.current) clearTimeout(modelHoverTimeoutRef.current);
     const rect = target.getBoundingClientRect();
     const cardWidth = 256;
@@ -505,7 +511,11 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   // Close dropdown on outside click
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(e.target as Node) &&
+        !modelMenuRef.current?.contains(e.target as Node)
+      ) {
         setIsModelDropdownOpen(false);
         setActiveSubmenu(null);
         setModelHoverCard(null);
@@ -530,7 +540,9 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       }
     };
     const handleScroll = () => {
-      setIsPlusMenuOpen(false);
+      // Keep the mobile popover reachable while the viewport adjusts around the
+      // on-screen keyboard; it is fixed to the composer at phone sizes.
+      if (window.innerWidth >= 768) setIsPlusMenuOpen(false);
     };
     if (isPlusMenuOpen) {
       document.addEventListener("mousedown", handleClickOutside);
@@ -948,14 +960,25 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
                 {/* Plus popover menu with boundary flipping and overflow prevention */}
                 {isPlusMenuOpen && (
-                  <div
+                  (() => {
+                    const menu = (
+                      <div
                     ref={plusMenuRef}
                     onClick={(e) => e.stopPropagation()}
                     style={{ maxHeight: `${plusMenuMaxHeight}px` }}
-                    className={`absolute left-0 ${
+                    className={`chat-composer-context-menu absolute left-0 max-md:fixed max-md:left-2 max-md:right-2 max-md:top-auto max-md:bottom-[calc(5rem+env(safe-area-inset-bottom))] max-md:mb-0 max-md:w-auto ${
                       plusMenuDirection === "down" ? "top-full mt-2" : "bottom-full mb-2"
-                    } w-[228px] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl bg-white border-0 shadow-2xl ring-1 ring-black/5 p-1.5 z-50 text-[12px] animate-in fade-in zoom-in-95 duration-100 select-none text-neutral-700`}
+                    } w-[228px] max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] overflow-y-auto rounded-2xl bg-white border-0 shadow-2xl ring-1 ring-black/5 p-1.5 z-50 text-[12px] animate-in fade-in zoom-in-95 duration-100 select-none text-neutral-700`}
                   >
+                    <button
+                      type="button"
+                      aria-label="Close context menu"
+                      onClick={() => setIsPlusMenuOpen(false)}
+                      className="chat-context-menu-close hidden max-md:flex min-h-11 w-full items-center justify-between border-b border-neutral-100 px-2.5 text-sm font-medium text-neutral-600"
+                    >
+                      <span>Add to chat</span>
+                      <span aria-hidden="true">×</span>
+                    </button>
                     {/* Add files or photos */}
                     <button
                       type="button"
@@ -1061,7 +1084,10 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                       </div>
                       <ChevronRight size={13} className="text-neutral-400 shrink-0" />
                     </button>
-                  </div>
+                      </div>
+                    );
+                    return window.innerWidth < 768 ? createPortal(menu, document.body) : menu;
+                  })()
                 )}
               </div>
             )}
@@ -1100,9 +1126,12 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                       const estimatedHeight = supportsEffort ? 430 : 370;
                       const isUp = spaceBelow < estimatedHeight && spaceAbove > spaceBelow;
                       setModelMenuDirection(isUp ? "up" : "down");
-                      const availableHeight = Math.max(200, (isUp ? spaceAbove : spaceBelow) - 16);
+                      const availableHeight =
+                        window.innerWidth < 768
+                          ? Math.max(200, window.innerHeight - 112)
+                          : Math.max(200, (isUp ? spaceAbove : spaceBelow) - 16);
                       setDropdownMaxHeight(Math.min(480, availableHeight));
-                      setHasFlyoutRoom(spaceLeft >= 630 && window.innerWidth >= 640);
+                      setHasFlyoutRoom(spaceLeft >= 630 && window.innerWidth >= 768);
                       setIsModelDropdownOpen(true);
                       setActiveSubmenu(null);
                     }
@@ -1110,7 +1139,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   aria-expanded={isModelDropdownOpen}
                   aria-label={`Select model. Current model: ${currentModelName}`}
                   title={currentModelName}
-                  className={`min-h-10 flex items-center gap-1.5 rounded-full border border-transparent px-2.5 py-1 text-[12px] font-medium text-neutral-700 transition-all duration-150 cursor-pointer hover:text-neutral-950 hover:bg-neutral-100/80 hover:border-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 sm:gap-2 ${
+                  className={`min-h-11 flex items-center gap-1.5 rounded-full border border-transparent px-2.5 py-1 text-[12px] font-medium text-neutral-700 transition-all duration-150 cursor-pointer hover:text-neutral-950 hover:bg-neutral-100/80 hover:border-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 sm:gap-2 ${
                     chapterContextLabel
                       ? "max-w-[min(56vw,360px)]"
                     : "max-w-[min(44vw,360px)] max-lg:max-w-[min(28vw,180px)] max-[340px]:max-w-[64px]"
@@ -1138,10 +1167,14 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 </button>
 
                 {isModelDropdownOpen && (
-                  <div
+                  (() => {
+                    const menu = (
+                      <div
+                    ref={modelMenuRef}
+                    onClick={(event) => event.stopPropagation()}
                     className={`absolute right-0 ${
                       modelMenuDirection === "down" ? "top-full mt-2" : "bottom-full mb-2"
-                    } z-50 flex items-start gap-2 animate-in fade-in zoom-in-95 duration-100 select-none`}
+                    } chat-model-selector-dropdown z-50 flex items-start gap-2 animate-in fade-in zoom-in-95 duration-100 select-none max-md:fixed max-md:left-2 max-md:right-2 max-md:top-auto max-md:bottom-[calc(5rem+env(safe-area-inset-bottom))] max-md:mb-0 max-md:w-auto`}
                   >
                     {/* Effort Submenu Flyout (opens to the left side when space allows) */}
                     {hasFlyoutRoom && activeSubmenu === "effort" && (
@@ -1488,7 +1521,10 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                         </>
                       )}
                     </div>
-                  </div>
+                      </div>
+                    );
+                    return window.innerWidth < 768 ? createPortal(menu, document.body) : menu;
+                  })()
                 )}
               </div>
 

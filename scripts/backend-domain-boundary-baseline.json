@@ -1,0 +1,99 @@
+{
+  "allowedEdges": [
+    {
+      "source": "backend/src/domains/chat/application/chat.service.ts",
+      "target": "backend/src/domains/skills/application/chatSkillRuntime.ts",
+      "reason": "Skills application API owns tool setup, sandbox mounting, repository access, and Anthropic loop execution for Chat."
+    },
+    {
+      "source": "backend/src/domains/chat/application/chat.service.ts",
+      "target": "backend/src/domains/skills/application/chatSkillContext.ts",
+      "reason": "Skills application API owns visible skill lookup, prompt construction, and package file reads for Chat."
+    },
+    {
+      "source": "backend/src/domains/chat/http/chat.controller.ts",
+      "target": "backend/src/domains/conversations/repositories/conversationRepository.ts",
+      "reason": "Existing cross-domain dependency; replace with an owned application contract in the relevant migration slice."
+    },
+    {
+      "source": "backend/src/domains/chat/http/chat.controller.ts",
+      "target": "backend/src/domains/credentials/application/requestCredential.ts",
+      "reason": "Existing cross-domain dependency; replace with an owned application contract in the relevant migration slice."
+    },
+    {
+      "source": "backend/src/domains/credentials/http/credential.controller.ts",
+      "target": "backend/src/domains/chat/providers/llm.service.ts",
+      "reason": "Existing cross-domain dependency; replace with an owned application contract in the relevant migration slice."
+    },
+    {
+      "source": "backend/src/domains/documents/application/pdf.service.ts",
+      "target": "backend/src/domains/chat/providers/llm.service.ts",
+      "reason": "Existing cross-domain dependency; replace with an owned application contract in the relevant migration slice."
+    },
+    {
+      "source": "backend/src/domains/documents/application/pdf.service.ts",
+      "target": "backend/src/domains/receipts/application/chapterRepair.ts",
+      "reason": "Existing cross-domain dependency; replace with an owned application contract in the relevant migration slice."
+    },
+    {
+      "source": "backend/src/domains/documents/http/pdf.controller.ts",
+      "target": "backend/src/domains/chat/providers/providerErrors.ts",
+      "reason": "Existing cross-domain dependency; replace with an owned application contract in the relevant migration slice."
+    },
+    {
+      "source": "backend/src/domains/documents/http/pdf.controller.ts",
+      "target": "backend/src/domains/credentials/application/requestCredential.ts",
+      "reason": "Existing cross-domain dependency; replace with an owned application contract in the relevant migration slice."
+    },
+    {
+      "source": "backend/src/domains/receipts/application/duplicate.service.ts",
+      "target": "backend/src/domains/chat/providers/llm.service.ts",
+      "reason": "Existing cross-domain dependency; replace with an owned application contract in the relevant migration slice."
+    },
+    {
+      "source": "backend/src/domains/receipts/application/receipt.service.ts",
+      "target": "backend/src/domains/chat/providers/llm.service.ts",
+      "reason": "Existing cross-domain dependency; replace with an owned application contract in the relevant migration slice."
+    },
+    {
+      "source": "backend/src/domains/receipts/http/analytics.controller.ts",
+      "target": "backend/src/domains/chat/application/chat.service.ts",
+      "reason": "Existing cross-domain dependency; replace with an owned application contract in the relevant migration slice."
+    },
+    {
+      "source": "backend/src/domains/receipts/http/analytics.controller.ts",
+      "target": "backend/src/domains/chat/providers/providerErrors.ts",
+      "reason": "Existing cross-domain dependency; replace with an owned application contract in the relevant migration slice."
+    },
+    {
+      "source": "backend/src/domains/receipts/http/analytics.controller.ts",
+      "target": "backend/src/domains/credentials/application/requestCredential.ts",
+      "reason": "Existing cross-domain dependency; replace with an owned application contract in the relevant migration slice."
+    },
+    {
+      "source": "backend/src/domains/scheduled/application/scheduledTaskService.ts",
+      "target": "backend/src/domains/chat/application/chat.service.ts",
+      "reason": "Existing cross-domain dependency; replace with an owned application contract in the relevant migration slice."
+    },
+    {
+      "source": "backend/src/domains/scheduled/application/scheduledTaskService.ts",
+      "target": "backend/src/domains/chat/providers/providerErrors.ts",
+      "reason": "Existing cross-domain dependency; replace with an owned application contract in the relevant migration slice."
+    },
+    {
+      "source": "backend/src/domains/scheduled/application/scheduledTaskService.ts",
+      "target": "backend/src/domains/conversations/repositories/conversationRepository.ts",
+      "reason": "Existing cross-domain dependency; replace with an owned application contract in the relevant migration slice."
+    },
+    {
+      "source": "backend/src/domains/scheduled/application/scheduledTaskService.ts",
+      "target": "backend/src/domains/credentials/application/credentialVault.ts",
+      "reason": "Existing cross-domain dependency; replace with an owned application contract in the relevant migration slice."
+    },
+    {
+      "source": "backend/src/domains/skills/application/anthropicToolLoop.ts",
+      "target": "backend/src/domains/chat/providers/llm.service.ts",
+      "reason": "Existing cross-domain dependency; replace with an owned application contract in the relevant migration slice."
+    }
+  ]
+}

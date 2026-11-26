@@ -189,7 +189,7 @@ test("AA Coding Agent Index v2.1: 40 unique complete rows and equal-weight index
   }
 });
 
-test("coding-agent token usage maps the published source rows and filters by catalog models", () => {
+test("coding-agent token usage maps published source rows and filters selected configurations", () => {
   assert.equal(CODING_AGENT_TOKEN_USAGE_MODELS.length, 40);
   assert.equal(DEFAULT_CODING_AGENT_TOKEN_USAGE_MODEL_IDS.length, 18);
   assert.deepEqual(
@@ -232,15 +232,12 @@ test("coding-agent token usage maps the published source rows and filters by cat
     ordered.slice(0, 18).map((model) => model.id)
   );
 
-  const allCatalogIds = BENCHMARK_MODELS.map((model) => model.id);
-  const selected = filterCodingAgentTokenUsageModels(
-    CODING_AGENT_TOKEN_USAGE_MODELS,
-    CODING_AGENT_TOKEN_USAGE_MODELS.map((model) => model.id),
-    ["mistral-large-4-preview"],
-    allCatalogIds
+  const selectedIds = ordered.slice(0, 3).map((model) => model.id);
+  const selected = filterCodingAgentTokenUsageModels(CODING_AGENT_TOKEN_USAGE_MODELS, selectedIds);
+  assert.deepEqual(
+    selected.map((model) => model.id),
+    selectedIds
   );
-  assert.ok(selected.length > 0);
-  assert.ok(selected.every((model) => model.catalogModelIds.includes("mistral-large-4-preview")));
 });
 
 test("BENCHMARK_MODELS & CREATOR_METADATA: calibration, pricing, and metadata consistency", () => {
@@ -322,14 +319,16 @@ test("Muse Wonder Full does not report unpublished token pricing as free", () =>
 });
 
 test("Artificial Analysis evaluation snapshots preserve full published leaderboard coverage", () => {
-  assert.equal(CRITPT_V2_HARD_RESULTS.length, 33);
+  assert.equal(CRITPT_V2_HARD_RESULTS.length, 41);
   assert.equal(AA_3D_V1_RESULTS.length, 27);
   assert.equal(AA_ROBOTICS_V0_1_RESULTS.length, 8);
 
   const critPtScores = new Map(CRITPT_V2_HARD_RESULTS.map(({ id, value }) => [id, value]));
   assert.equal(critPtScores.get("claude-fable-5-2"), 86.3);
   assert.equal(critPtScores.get("gpt-6-astra-medium"), 84.0);
-  assert.equal(critPtScores.get("gpt-6-2-astra"), 83.7);
+  assert.equal(critPtScores.get("gpt-6-2-astra"), 71.5);
+  assert.equal(critPtScores.get("gpt-6-2-astra-xhigh"), 70.5);
+  assert.equal(critPtScores.get("gpt-6-2-sol"), 62.5);
   assert.deepEqual(
     ["xhigh", "high", "medium", "low"].map((effort) => critPtScores.get(`gemini-4-neon-${effort}`)),
     [60.5, 59, 61.5, 62]

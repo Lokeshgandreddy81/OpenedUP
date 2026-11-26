@@ -17,7 +17,10 @@ import {
   requireSupabaseUser,
 } from "./platform/auth/supabaseAuth.js";
 import { conversationRouter } from "./domains/conversations/http/conversation.routes.js";
-import { artifactRouter } from "./domains/artifacts/http/artifact.routes.js";
+import { createArtifactHandlers } from "./domains/artifacts/http/artifact.controller.js";
+import { createArtifactRouter } from "./domains/artifacts/http/artifact.routes.js";
+import { ArtifactRepository } from "./domains/artifacts/repositories/artifactRepository.js";
+import { getDatabaseClient, getDatabaseDriverName } from "./platform/database/databaseClient.js";
 import { credentialRouter } from "./domains/credentials/http/credential.routes.js";
 import { projectRouter } from "./domains/projects/http/project.routes.js";
 import { scheduledTaskRouter } from "./domains/scheduled/http/scheduledTask.routes.js";
@@ -114,7 +117,12 @@ export function createApp(): Express {
   app.use("/api", skillRouter);
   app.use("/api/scheduled-tasks", scheduledTaskRouter);
   app.use("/api/conversations", requireSupabaseUser, conversationRouter);
-  app.use("/api/artifacts", requireSupabaseUser, artifactRouter);
+  const artifacts = new ArtifactRepository(getDatabaseClient(), getDatabaseDriverName());
+  app.use(
+    "/api/artifacts",
+    requireSupabaseUser,
+    createArtifactRouter(createArtifactHandlers(artifacts))
+  );
   app.use("/api/credentials", requireSupabaseUser, credentialRouter);
   app.use("/api/projects", requireSupabaseUser, projectRouter);
 

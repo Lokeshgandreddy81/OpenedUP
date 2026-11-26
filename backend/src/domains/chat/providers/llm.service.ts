@@ -582,6 +582,7 @@ export async function generateMultiProviderChatStream(
         });
         if (fallback.text?.trim()) {
           text = fallback.text;
+          googleFinishReason ??= fallback.finishReason;
           onDelta(text);
         }
       } else if (provider === "anthropic") {
@@ -599,6 +600,7 @@ export async function generateMultiProviderChatStream(
         });
         if (fallback.text?.trim()) {
           text = fallback.text;
+          providerFinishReason ??= fallback.finishReason;
           onDelta(text);
         }
       } else {
@@ -618,6 +620,7 @@ export async function generateMultiProviderChatStream(
         });
         if (fallback.text?.trim()) {
           text = fallback.text;
+          providerFinishReason ??= fallback.finishReason;
           onDelta(text);
         }
       }

@@ -90,6 +90,11 @@ const AuthCallbackPage = lazyWithRetry(() =>
     default: AuthCallbackPage,
   }))
 );
+const ResetPasswordPage = lazyWithRetry(() =>
+  import("./features/auth/pages/ResetPasswordPage").then(({ ResetPasswordPage }) => ({
+    default: ResetPasswordPage,
+  }))
+);
 const PrivacyPolicyPage = lazyWithRetry(() =>
   import("./features/legal").then(({ PrivacyPolicyPage }) => ({
     default: PrivacyPolicyPage,
@@ -174,7 +179,14 @@ export const AppShell: React.FC = () => {
             </PageRoute>
           }
         />
-        <Route path="/reset-password" element={<Navigate to="/sign-in" replace />} />
+        <Route
+          path="/reset-password"
+          element={
+            <PageRoute name="Reset password" fallback={<div className="min-h-dvh bg-white" />}>
+              <ResetPasswordPage />
+            </PageRoute>
+          }
+        />
         <Route path="/login" element={<Navigate to="/sign-in" replace />} />
         <Route path="/signup" element={<Navigate to="/sign-in" replace />} />
         <Route

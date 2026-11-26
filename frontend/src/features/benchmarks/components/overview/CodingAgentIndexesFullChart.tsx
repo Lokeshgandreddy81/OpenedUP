@@ -6,6 +6,9 @@ import {
   resolveCodingAgentToModelIds,
   type CodingAgentModelItem,
 } from "../data/codingAgentBenchmarks";
+import { ARTIFICIAL_ANALYSIS_CODING_AGENT_LEADERBOARD } from "../data/aaCodingAgentLeaderboard";
+import { CODING_AGENT_TOKEN_USAGE_MODELS } from "../data/codingAgentTokenUsage";
+import { BENCHMARK_MODELS, CREATOR_METADATA } from "../data/benchmarkModels";
 import { BENCHMARK_CATALOG_FILTER_ITEMS } from "../ui/ChartCardControls";
 import { BenchmarkModelsFilterDropdown } from "../ui/BenchmarkModelsFilterDropdown";
 import { SaraLogoMark } from "../ui/SaraLogoMark";
@@ -36,7 +39,48 @@ const DEFAULT_CATALOG_MODEL_IDS = Array.from(
   new Set(DEFAULT_CODING_AGENT_MODEL_IDS.flatMap(resolveCodingAgentToModelIds))
 );
 
-const metricValueFor = (item: CodingAgentModelItem, tab: MetricTab): number => {
+type CodingAgentChartItem = Omit<CodingAgentModelItem, "turnsPerTask" | "isDefault15"> & {
+  catalogModelIds?: string[];
+};
+
+const AA_CODING_AGENT_MODELS: CodingAgentChartItem[] =
+  ARTIFICIAL_ANALYSIS_CODING_AGENT_LEADERBOARD.flatMap((row) => {
+    const sourceModel = CODING_AGENT_TOKEN_USAGE_MODELS.find((model) => model.id === row.id);
+    if (!sourceModel?.catalogModelIds.length) return [];
+
+    const configuration = row.label.replace(`${row.agent} - `, "");
+    const catalogModel = BENCHMARK_MODELS.find((model) =>
+      sourceModel.catalogModelIds.includes(model.id)
+    );
+    const creator = catalogModel?.creator ?? "openai";
+    const creatorName = CREATOR_METADATA[creator]?.name ?? sourceModel.creatorName;
+    const minutes = row.wallTimeSeconds / 60;
+
+    return [
+      {
+        id: row.id,
+        name: configuration,
+        modelLines: sourceModel.modelLines,
+        agentName: row.agent,
+        creatorId: creator,
+        creatorName,
+        modelColor: CREATOR_METADATA[creator]?.accentColor ?? sourceModel.modelColor,
+        agentColor: sourceModel.modelColor,
+        providerDisplay: sourceModel.providerDisplay,
+        indexScore: Math.round(row.index * 100),
+        costUsd: row.costUsd,
+        costDisplay: row.costUsd == null ? undefined : `$${row.costUsd.toFixed(2)}`,
+        executionTimeMinutes: minutes,
+        timeDisplay: minutes >= 60 ? `${(minutes / 60).toFixed(1)}h` : `${minutes.toFixed(1)}m`,
+        deepSweRate: row.frontierCode * 100,
+        terminalBenchRate: row.terminalBench * 100,
+        sweAtlasRate: row.sweAtlas * 100,
+        catalogModelIds: sourceModel.catalogModelIds,
+      },
+    ];
+  });
+
+const metricValueFor = (item: CodingAgentChartItem, tab: MetricTab): number => {
   switch (tab) {
     case "cost":
       return item.costUsd || 1;
@@ -53,7 +97,7 @@ const metricValueFor = (item: CodingAgentModelItem, tab: MetricTab): number => {
   }
 };
 
-const metricDisplayFor = (item: CodingAgentModelItem, tab: MetricTab): string => {
+const metricDisplayFor = (item: CodingAgentChartItem, tab: MetricTab): string => {
   switch (tab) {
     case "cost":
       return item.costDisplay || `$${item.costUsd}`;
@@ -80,7 +124,7 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
   const [selectedCatalogIds, setSelectedCatalogIds] = useState<string[]>(() =>
     BENCHMARK_CATALOG_FILTER_ITEMS.map((model) => model.id)
   );
-  const [hoveredModel, setHoveredModel] = useState<CodingAgentModelItem | null>(null);
+  const [hoveredModel, setHoveredModel] = useState<CodingAgentChartItem | null>(null);
   const [tooltipPos, setTooltipPos] = useState<{ x: number; y: number } | null>(null);
   const [isMetricInfoOpen, setIsMetricInfoOpen] = useState(false);
 
@@ -148,9 +192,13 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
 
   // Show every measured coding-agent configuration tied to a selected catalog model.
   const activeModels = useMemo(() => {
-    const selected = ALL_CODING_AGENT_MODELS.filter((model) =>
-      resolveCodingAgentToModelIds(model.id).some((id) => selectedCatalogIds.includes(id))
-    );
+    const measuredModels: CodingAgentChartItem[] = isPerformance && metricTab === "index"
+      ? AA_CODING_AGENT_MODELS
+      : ALL_CODING_AGENT_MODELS;
+    const selected = measuredModels.filter((model) => {
+      const catalogIds = model.catalogModelIds ?? resolveCodingAgentToModelIds(model.id);
+      return catalogIds.some((id) => selectedCatalogIds.includes(id));
+    });
 
     switch (metricTab) {
       case "index":
@@ -178,13 +226,18 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
           .filter((m) => m.sweAtlasRate !== undefined)
           .sort((a, b) => (b.sweAtlasRate ?? 0) - (a.sweAtlasRate ?? 0));
     }
-  }, [metricTab, selectedCatalogIds]);
+  }, [isPerformance, metricTab, selectedCatalogIds]);
 
   const catalogOptions = useMemo(() => {
+    const sourceDrivenIndex = isPerformance && metricTab === "index";
+    const measuredModels: CodingAgentChartItem[] = sourceDrivenIndex
+      ? AA_CODING_AGENT_MODELS
+      : ALL_CODING_AGENT_MODELS;
     const availableModelIds = new Set(
-      ALL_CODING_AGENT_MODELS.flatMap((model) => {
-        const hasMetric =
-          metricTab === "cost"
+      measuredModels.flatMap((model) => {
+        const hasMetric = sourceDrivenIndex
+          ? true
+          : metricTab === "cost"
             ? model.costUsd !== null
             : metricTab === "scoreByBenchmark" || metricTab === "deepSwe"
               ? model.deepSweRate !== undefined
@@ -193,14 +246,14 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
                 : metricTab === "sweAtlas"
                   ? model.sweAtlasRate !== undefined
                   : true;
-        return hasMetric ? resolveCodingAgentToModelIds(model.id) : [];
+        return hasMetric ? model.catalogModelIds ?? resolveCodingAgentToModelIds(model.id) : [];
       })
     );
     return BENCHMARK_CATALOG_FILTER_ITEMS.map((item) => ({
       ...item,
-      badge: availableModelIds.has(item.id) ? "Has data" : "No data",
+      badge: availableModelIds.has(item.id) ? "Has data" : "Not benchmarked",
     }));
-  }, [metricTab]);
+  }, [isPerformance, metricTab]);
 
   const maxMetricValue = useMemo(() => {
     switch (metricTab) {
@@ -225,10 +278,10 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
   const pageCount = Math.max(1, Math.ceil(activeModels.length / pageSize));
   const safePage = Math.min(page, pageCount - 1);
   const pageItems = activeModels.slice(safePage * pageSize, (safePage + 1) * pageSize);
-  const SVG_HEIGHT = 150;
+  const SVG_HEIGHT = 320;
   const SVG_TOTAL_WIDTH = Math.max(1, chartWidth);
-  const BASELINE_Y = 148;
-  const MAX_BAR_HEIGHT = 130;
+  const BASELINE_Y = 198;
+  const MAX_BAR_HEIGHT = 145;
   const slotGap = 12;
   const slotWidth =
     (SVG_TOTAL_WIDTH - slotGap * Math.max(0, pageItems.length - 1)) / Math.max(1, pageItems.length);
@@ -238,7 +291,7 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
   useEffect(() => {
     const updateLayout = () => {
       const width = Math.max(
-        320,
+        240,
         Math.round(chartRef.current?.clientWidth ?? window.innerWidth - 96)
       );
       setChartWidth(width);
@@ -314,7 +367,7 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
           </div>
         )}
 
-        <div className={isPerformance ? "p-6 sm:p-8" : ""}>
+        <div className={isPerformance ? "p-6 sm:p-10 lg:p-12" : ""}>
           {/* Overview variant: pill-style tab bar inside the card */}
           {!isPerformance && (
             <div className="mb-5 flex items-center justify-center">
@@ -341,7 +394,7 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
           )}
 
           {/* ── Title, Subtitle & Action Controls Row ── */}
-          <div className="mb-3 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div className="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
             <div className="flex min-w-0 flex-col">
               <h3 className="font-serif text-[26px] sm:text-[28px] font-normal text-neutral-900 tracking-tight leading-tight">
                 {header.title}
@@ -382,7 +435,7 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
           </div>
 
           {/* ── SVG Chart Area ── */}
-          <div ref={chartRef} className="mt-4 w-full">
+          <div ref={chartRef} className="relative mt-7 w-full">
             <svg
               ref={svgRef}
               viewBox={`0 0 ${SVG_TOTAL_WIDTH} ${SVG_HEIGHT}`}
@@ -529,7 +582,7 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
             </svg>
 
             <div
-              className="grid w-full gap-3 pt-1 pb-1"
+              className="pointer-events-none absolute left-0 right-0 top-[207px] grid w-full gap-3"
               style={{ gridTemplateColumns: `repeat(${pageItems.length}, minmax(0, 1fr))` }}
               aria-hidden="true"
             >
@@ -543,18 +596,18 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
             </div>
 
             <div
-              className="grid w-full gap-3 pt-1 pb-1"
+              className="pointer-events-none absolute left-0 right-0 top-[232px] grid w-full gap-3"
               style={{ gridTemplateColumns: `repeat(${pageItems.length}, minmax(0, 1fr))` }}
             >
               {pageItems.map((item) => (
                 <div
                   key={`${item.id}-label`}
-                  className="min-w-0 px-1 text-center text-[10px] font-medium leading-tight text-neutral-600"
+                  className="min-w-0 min-h-[52px] px-1 text-center text-[10px] font-medium leading-tight text-neutral-600"
                   title={`${item.agentName} ${item.modelLines.join(" ")} ${
                     metricTab === "cost" || metricTab === "time" ? (item.providerDisplay ?? "") : ""
                   }`.trim()}
                 >
-                  <span className="line-clamp-4 break-words">
+                  <span className="line-clamp-none break-words lg:line-clamp-4">
                     {item.agentName} {item.modelLines.join(" ")}
                     {(metricTab === "cost" || metricTab === "time") && item.providerDisplay
                       ? ` ${item.providerDisplay}`

@@ -1,7 +1,6 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { SkillRecord } from "../repositories/skillRepository.js";
 import {
   getSandboxExecutor,
   type SandboxExecutor,
@@ -18,6 +17,12 @@ export interface SandboxPaths {
   workspaceDir: string;
   skillsMountDir: string;
   attachmentsDir: string;
+}
+
+export interface SkillMount {
+  name: string;
+  scope: "builtin" | "org" | "user" | "directory";
+  storagePath: string;
 }
 
 export interface BashResult {
@@ -72,7 +77,7 @@ function clearSkillMount(skillsMountDir: string): void {
  */
 export function initSandbox(
   conversationId: string,
-  enabledSkills: SkillRecord[] = []
+  enabledSkills: SkillMount[] = []
 ): SandboxPaths {
   const baseDir = getSandboxBaseDir(conversationId);
   const workspaceDir = path.join(baseDir, "workspace");
@@ -190,7 +195,10 @@ export function resolveSandboxPath(
 
   // Check symlink escape on fullPath or lowest existing ancestor directory
   let checkWorkspaceDir = fullPath;
-  while (!fs.existsSync(checkWorkspaceDir) && checkWorkspaceDir !== path.dirname(checkWorkspaceDir)) {
+  while (
+    !fs.existsSync(checkWorkspaceDir) &&
+    checkWorkspaceDir !== path.dirname(checkWorkspaceDir)
+  ) {
     checkWorkspaceDir = path.dirname(checkWorkspaceDir);
   }
   if (fs.existsSync(checkWorkspaceDir)) {

@@ -733,7 +733,7 @@ export function validateVisualResponse(
     };
   }
 
-  if (isTruncatedByProvider && (hasTruncatedFence || validVisualTypes.length === 0)) {
+  if (isTruncatedByProvider) {
     issues.push("The model response hit its output token limit before finishing the visual.");
   }
 

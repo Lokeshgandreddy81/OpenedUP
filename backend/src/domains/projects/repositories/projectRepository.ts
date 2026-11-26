@@ -12,7 +12,10 @@ import {
 export class ProjectRepository {
   private readonly db: DatabaseClient;
 
-  constructor(db?: DatabaseClient | BetterSqliteDatabase) {
+  constructor(
+    db?: DatabaseClient | BetterSqliteDatabase,
+    private readonly skillAssignments?: ProjectSkillAssignmentPruner
+  ) {
     this.db = asDatabaseClient(db);
   }
 
@@ -25,18 +28,16 @@ export class ProjectRepository {
   }
 
   async replace(userId: string, request: ReplaceProjectsRequest): Promise<ProjectSnapshot[]> {
+    const skillAssignments = this.skillAssignments;
+    if (!skillAssignments) {
+      throw new Error(
+        "Project skill assignment cleanup is not configured for project replacement."
+      );
+    }
+
     await this.db.transaction(async (tx) => {
       const retainedProjectIds = request.projects.map((project) => project.id);
-      if (retainedProjectIds.length === 0) {
-        await tx.run("DELETE FROM project_skills WHERE user_id = ?", [userId]);
-      } else {
-        const placeholders = retainedProjectIds.map(() => "?").join(", ");
-        await tx.run(
-          `DELETE FROM project_skills
-           WHERE user_id = ? AND project_id NOT IN (${placeholders})`,
-          [userId, ...retainedProjectIds]
-        );
-      }
+      await skillAssignments.removeAssignmentsOutsideProjects(tx, userId, retainedProjectIds);
       await tx.run("DELETE FROM project_snapshots WHERE user_id = ?", [userId]);
       for (const project of request.projects) {
         await tx.run(
@@ -66,4 +67,12 @@ export class ProjectRepository {
     })();
     return { imported, skipped: request.projects.length - imported };
   }
+}
+
+export interface ProjectSkillAssignmentPruner {
+  removeAssignmentsOutsideProjects(
+    transaction: DatabaseClient,
+    userId: string,
+    retainedProjectIds: readonly string[]
+  ): Promise<void>;
 }

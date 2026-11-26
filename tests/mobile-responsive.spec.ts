@@ -272,12 +272,12 @@ test.describe("Sara mobile responsive route audit", () => {
     expect(violations, "Responsive checks failed; see audit-screenshots/mobile-audit-findings.json").toEqual([]);
   });
 
-  test("catch-all and reset password routes resolve to their documented destinations", async ({ page }) => {
+  test("catch-all resolves and reset password form renders responsively", async ({ page }) => {
     await installFixtures(page);
     await page.setViewportSize({ width: 320, height: portraitHeight });
     await page.goto("/reset-password", { waitUntil: "domcontentloaded" });
-    await expect(page).toHaveURL(/\/sign-in$/);
-    await expect(page.getByRole("button", { name: /continue with google/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Reset your password" })).toBeVisible();
+    await inspect(page, "reset-password", 320, "portrait");
     for (const width of [...widths, 667]) {
       const viewport = width === 667 ? "landscape" : "portrait";
       await page.setViewportSize({ width, height: viewport === "landscape" ? 375 : portraitHeight });

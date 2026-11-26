@@ -56,7 +56,6 @@ export const ProjectWorkspaceView: React.FC<ProjectWorkspaceViewProps> = ({
   );
   const [isHeaderMenuOpen, setIsHeaderMenuOpen] = useState(false);
   const [isInstructionsModalOpen, setIsInstructionsModalOpen] = useState(false);
-  const [isEditDetailsModalOpen, setIsEditDetailsModalOpen] = useState(false);
   const [isSessionSearchOpen, setIsSessionSearchOpen] = useState(false);
   const [sessionSearch, setSessionSearch] = useState("");
   const [instructionsText, setInstructionsText] = useState(project.customInstructions || "");
@@ -73,8 +72,6 @@ export const ProjectWorkspaceView: React.FC<ProjectWorkspaceViewProps> = ({
       if (e.key === "Escape") {
         if (isInstructionsModalOpen) {
           setIsInstructionsModalOpen(false);
-        } else if (isEditDetailsModalOpen) {
-          setIsEditDetailsModalOpen(false);
         } else if (isHeaderMenuOpen) {
           setIsHeaderMenuOpen(false);
         } else if (isSessionSearchOpen) {
@@ -85,7 +82,7 @@ export const ProjectWorkspaceView: React.FC<ProjectWorkspaceViewProps> = ({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isInstructionsModalOpen, isEditDetailsModalOpen, isHeaderMenuOpen, isSessionSearchOpen]);
+  }, [isInstructionsModalOpen, isHeaderMenuOpen, isSessionSearchOpen]);
 
   // Click outside header dropdown
   useEffect(() => {
@@ -246,7 +243,7 @@ export const ProjectWorkspaceView: React.FC<ProjectWorkspaceViewProps> = ({
                       setIsHeaderMenuOpen(false);
                       setProjectName(project.name);
                       setProjectDescription(project.description || "");
-                      setIsEditDetailsModalOpen(true);
+                      setIsInstructionsModalOpen(true);
                     }}
                     className="w-full text-left px-3.5 py-2 text-neutral-700 hover:bg-neutral-50 flex items-center gap-2.5 cursor-pointer font-medium transition-colors"
                   >
@@ -608,7 +605,7 @@ export const ProjectWorkspaceView: React.FC<ProjectWorkspaceViewProps> = ({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:w-[480px] max-w-lg h-full bg-white border-l border-neutral-200/60 shadow-2xl p-6 sm:p-7 flex flex-col justify-between animate-in slide-in-from-right duration-200 overflow-y-auto"
+            className="w-full sm:w-[480px] max-w-lg h-full max-lg:h-dvh max-lg:pt-[max(1.5rem,env(safe-area-inset-top))] max-lg:pb-[max(1.5rem,env(safe-area-inset-bottom))] bg-white border-l border-neutral-200/60 shadow-2xl p-6 sm:p-7 flex flex-col justify-between animate-in slide-in-from-right duration-200 overflow-y-auto"
           >
             <div>
               <div className="flex items-center justify-between mb-5">
@@ -639,6 +636,8 @@ export const ProjectWorkspaceView: React.FC<ProjectWorkspaceViewProps> = ({
                   </span>
                 </div>
                 <input
+                  type="text"
+                  autoComplete="off"
                   value={projectName}
                   onChange={(e) => setProjectName(e.target.value)}
                   maxLength={200}
@@ -654,6 +653,7 @@ export const ProjectWorkspaceView: React.FC<ProjectWorkspaceViewProps> = ({
                 </div>
                 <textarea
                   rows={2}
+                  autoComplete="off"
                   value={projectDescription}
                   onChange={(e) => setProjectDescription(e.target.value)}
                   maxLength={4000}

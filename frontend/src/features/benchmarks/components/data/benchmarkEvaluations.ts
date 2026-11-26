@@ -58,9 +58,23 @@ export const CRITPT_V2_HARD_RESULTS: readonly EvaluationResult[] = [
     id: "gpt-6-2-astra",
     name: "GPT-6.2 Astra (max)",
     creator: "openai",
-    value: 83.7,
+    value: 71.5,
     modelId: "gpt-6-2-astra-max",
   },
+  ...(
+    [
+      ["xhigh", 70.5],
+      ["high", 71.5],
+      ["medium", 67.5],
+      ["low", 61.0],
+    ] as const
+  ).map(([effort, value]): EvaluationResult => ({
+    id: `gpt-6-2-astra-${effort}`,
+    name: `GPT-6.2 Astra (${effort})`,
+    creator: "openai",
+    value,
+    modelId: `gpt-6-2-astra-${effort}`,
+  })),
   {
     id: "gemini-4-carbon",
     name: "Gemini 4 Carbon (high)",
@@ -107,9 +121,23 @@ export const CRITPT_V2_HARD_RESULTS: readonly EvaluationResult[] = [
     id: "gpt-6-2-sol",
     name: "GPT-6.2 Sol (max)",
     creator: "openai",
-    value: 78.6,
+    value: 62.5,
     modelId: "gpt-6-2-sol-max",
   },
+  ...(
+    [
+      ["xhigh", 62.5],
+      ["high", 61.5],
+      ["medium", 64.0],
+      ["low", 58.0],
+    ] as const
+  ).map(([effort, value]): EvaluationResult => ({
+    id: `gpt-6-2-sol-${effort}`,
+    name: `GPT-6.2 Sol (${effort})`,
+    creator: "openai",
+    value,
+    modelId: `gpt-6-2-sol-${effort}`,
+  })),
   {
     id: "claude-sonnet-5-5",
     name: "Claude Sonnet 5.5 (max, default fallback)",

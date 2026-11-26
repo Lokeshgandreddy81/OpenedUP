@@ -26,7 +26,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "python", "src")))
 
 from eval.schema import GoldDocumentLabel
-from tools.label.ingest import compute_sha256, ingest_pdf
+from tools.label.ingest import compute_sha256, ingest_pdf, load_corpus_index, save_corpus_index
 from tools.label.server import LabelingServer
 
 
@@ -85,6 +85,13 @@ class TestLabelingServer(unittest.TestCase):
             corpus_dir=cls.corpus_dir,
         )
         cls.sha2 = cls.rec2["sha256"]
+
+        # Labeling servers fail closed for records without a split. These two
+        # fixture PDFs belong to the dev corpus used by the prefill/save tests.
+        index = load_corpus_index(cls.corpus_dir)
+        index[cls.sha1]["split"] = "dev"
+        index[cls.sha2]["split"] = "dev"
+        save_corpus_index(cls.corpus_dir, index)
 
         # Start dev server on ephemeral port (e.g. 18081)
         cls.dev_port = 18081
@@ -307,13 +314,22 @@ class TestLabelingServer(unittest.TestCase):
             self.assertIn("blind labeling mode", data["message"])
 
     def test_backward_compatible_documents_without_split(self):
-        """Documents without a 'split' field in index.json are served under any split."""
-        dev_url = f"http://127.0.0.1:{self.dev_port}/api/documents"
-        with urllib.request.urlopen(dev_url) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            shas = [d["sha256"] for d in data]
-            self.assertIn(self.sha1, shas)
-            self.assertIn(self.sha2, shas)
+        """Unclassified legacy documents are hidden from both splits."""
+        index = load_corpus_index(self.corpus_dir)
+        index[self.sha1].pop("split")
+        save_corpus_index(self.corpus_dir, index)
+        try:
+            for port, expected_sha in ((self.dev_port, self.sha2), (self.test_port, None)):
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/documents") as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                    shas = [d["sha256"] for d in data]
+                    self.assertNotIn(self.sha1, shas)
+                    if expected_sha is not None:
+                        self.assertIn(expected_sha, shas)
+        finally:
+            index = load_corpus_index(self.corpus_dir)
+            index[self.sha1]["split"] = "dev"
+            save_corpus_index(self.corpus_dir, index)
 
     def test_split_isolation_filtering_and_save_rejection(self):
         """When entries specify 'split', GET /api/documents isolates splits and POST /api/save-label rejects mismatches."""

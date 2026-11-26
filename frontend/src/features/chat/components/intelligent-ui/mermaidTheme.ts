@@ -334,7 +334,7 @@ export function validateRenderedMermaidSvg(
   }
 
   // Extract visible text from SVG text/tspan/HTML label nodes
-  const textMatches = [...svg.matchAll(/<(?:text|tspan|p|span|div)\b[^>]*>([\s\S]*?)<\/(?:text|tspan|p|span|div)>/gi)]
+  const textMatches = [...svg.matchAll(/<text\b[^>]*>([\s\S]*?)<\/text>/gi)]
     .map((m) => normalizeForLabelMatch(m[1] ?? ""))
     .filter((value) => value.length > 0);
   if (textMatches.length === 0 && source.trim().length > 0) {
@@ -345,17 +345,38 @@ export function validateRenderedMermaidSvg(
   if (/(?:^|\n)\s*(?:graph|flowchart)\b/i.test(source)) {
     const expectedNodes = extractFlowchartNodes(source);
     if (expectedNodes.size >= 2) {
-      const renderedCorpus = textMatches.join(" ");
-      let matched = 0;
-      for (const label of expectedNodes.values()) {
-        const normalizedLabel = normalizeForLabelMatch(label);
-        if (!normalizedLabel) continue;
-        // Match full label or first significant token (>=3 chars) for wrapped multi-line tspan labels
-        const firstToken = normalizedLabel.split(/\s+/).find((t) => t.length >= 3) ?? normalizedLabel;
-        if (renderedCorpus.includes(normalizedLabel) || renderedCorpus.includes(firstToken)) {
-          matched += 1;
+      const expectedLabels = [...expectedNodes.values()]
+        .map(normalizeForLabelMatch)
+        .filter(Boolean);
+      // A label only matches when all of its meaningful words appear together in
+      // one rendered SVG text element. Match labels to distinct elements so a
+      // shared prefix (for example, "Service") cannot validate several nodes.
+      const candidates = expectedLabels.map((label) => {
+        const tokens = label.split(/\s+/).filter((token) => token.length >= 3);
+        return textMatches.flatMap((rendered, index) => {
+          const matches = tokens.length > 0
+            ? tokens.every((token) => rendered.includes(token))
+            : rendered.includes(label);
+          return matches ? [index] : [];
+        });
+      });
+      const matchedRenderedLabel = new Map<number, number>();
+      const assign = (expectedIndex: number, visited: Set<number>): boolean => {
+        for (const renderedIndex of candidates[expectedIndex] ?? []) {
+          if (visited.has(renderedIndex)) continue;
+          visited.add(renderedIndex);
+          const existingExpected = matchedRenderedLabel.get(renderedIndex);
+          if (existingExpected === undefined || assign(existingExpected, visited)) {
+            matchedRenderedLabel.set(renderedIndex, expectedIndex);
+            return true;
+          }
         }
-      }
+        return false;
+      };
+      let matched = 0;
+      expectedLabels.forEach((_label, index) => {
+        if (assign(index, new Set())) matched += 1;
+      });
       const coverage = matched / expectedNodes.size;
       const minCoverage = options?.minLabelCoverage ?? 0.8;
       if (coverage < minCoverage) {

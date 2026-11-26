@@ -57,6 +57,9 @@ jobs:
       - name: Check Feature Import Boundaries
         run: npm run check:feature-boundaries
 
+      - name: Check Backend Domain Import Boundaries
+        run: npm run check:backend-domain-boundaries
+
       - name: Linting
         run: npm run lint
 

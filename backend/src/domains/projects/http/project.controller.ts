@@ -12,9 +12,10 @@ import {
   downloadUserUpload,
   storeProjectSnapshotResponse,
 } from "../../../platform/storage/supabaseStorage.js";
-import { ProjectRepository } from "../repositories/projectRepository.js";
+import type { ProjectRepository } from "../repositories/projectRepository.js";
+import { createProjectRepository } from "../../../composition/projectRepository.js";
 
-const projects = new ProjectRepository();
+const projects = createProjectRepository();
 const INLINE_PROJECT_RESPONSE_MAX_BYTES = 3 * 1024 * 1024;
 type ProjectSnapshotReference = { snapshotPath: string };
 

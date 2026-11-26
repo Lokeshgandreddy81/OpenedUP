@@ -2,18 +2,18 @@ import { test, describe, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { getChatDatabase } from "../../../platform/database/chatDatabase.js";
 import { SkillRepository } from "../repositories/skillRepository.js";
-import { ConversationRepository } from "../../conversations/repositories/conversationRepository.js";
+import { createConversationRepository } from "../../../composition/conversationRepository.js";
 import { seedBuiltinSkills } from "./seedBuiltinSkills.js";
 
 describe("Phase 4: Project-Level Default Skills & Inheritance", () => {
   let db: ReturnType<typeof getChatDatabase>;
   let skillRepo: SkillRepository;
-  let convRepo: ConversationRepository;
+  let convRepo: ReturnType<typeof createConversationRepository>;
 
   beforeEach(async () => {
     db = getChatDatabase();
     skillRepo = new SkillRepository(db);
-    convRepo = new ConversationRepository(db);
+    convRepo = createConversationRepository(db);
     await seedBuiltinSkills(skillRepo);
   });
 

@@ -407,7 +407,7 @@ export const IntelligenceIndexFullChart: React.FC = () => {
                 className="min-w-0 text-center text-[10px] leading-tight text-neutral-600 font-medium"
                 title={item.name}
               >
-                <span className="line-clamp-3 break-words">{item.name}</span>
+                <span className="line-clamp-none break-words lg:line-clamp-3">{item.name}</span>
               </div>
             ))}
           </div>
@@ -660,7 +660,7 @@ export const BenchmarkBarCard: React.FC<{
                   aria-label={`${item.name}, ${item.value}${metricLabel === "Lower is better" ? " US dollars per task" : ""}`}
                 >
                   {/* Value text above bar */}
-                  <span className="text-[10.5px] sm:text-[11px] font-mono leading-none mb-2 select-none text-neutral-600 font-medium truncate max-w-full text-center">
+                  <span className="max-w-full text-center text-[10.5px] font-mono font-medium leading-tight text-neutral-600 mb-2 select-none max-sm:whitespace-normal max-sm:break-words sm:text-[11px] sm:truncate">
                     {item.label}
                   </span>
 
@@ -734,7 +734,7 @@ export const BenchmarkBarCard: React.FC<{
           <span className="mr-2 inline-block transition-transform group-open:rotate-90">▶</span>
           View all chart data ({items.length} models with data)
         </summary>
-        <div className="mt-3 overflow-x-auto no-scrollbar">
+        <div className="mt-3 overflow-x-auto no-scrollbar" data-mobile-horizontal-scroll="intentional">
           <table className="w-full min-w-[480px] border-collapse text-left text-[12px] tabular-nums">
             <thead className="border-b border-neutral-200 text-neutral-500">
               <tr>
@@ -1219,7 +1219,7 @@ function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
           />
         </div>
       </div>
-      <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white px-2 py-3 sm:px-4">
+      <div className="overflow-hidden rounded-2xl bg-white px-2 py-3 sm:px-4">
         <div className="w-full overflow-x-auto no-scrollbar">
           <svg
             viewBox={`0 0 ${MODEL_TRADEOFF_CHART_WIDTH} ${MODEL_TRADEOFF_CHART_HEIGHT}`}
@@ -1317,6 +1317,7 @@ function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
                 getBenchmarkChartColor(
                   CREATOR_METADATA[model.creator]?.accentColor ?? getCreatorColor(model.creator)
                 );
+              const pointLabel = `${model.name}, ${model.creatorDisplayName}, Intelligence Index ${score}, $${cost.toFixed(4)} per task${isTied ? ", shares chart coordinates with other models" : ""}`;
               return (
                 <g key={model.id}>
                   {isTied && (
@@ -1334,15 +1335,16 @@ function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
                   <circle
                     cx={visibleX}
                     cy={visibleY}
-                    r={activePointId === model.id ? 7 : 5.5}
-                    fill={color}
-                    fillOpacity="0.9"
-                    stroke="white"
-                    strokeWidth="1.5"
                     role="img"
                     tabIndex={0}
-                    aria-label={`${model.name}, ${model.creatorDisplayName}, Intelligence Index ${score}, $${cost.toFixed(4)} per task${isTied ? ", shares chart coordinates with other models" : ""}`}
-                    className="cursor-pointer transition-[r,opacity] hover:opacity-100 focus:outline-none focus-visible:stroke-neutral-900 focus-visible:stroke-[2.5]"
+                    aria-label={pointLabel}
+                    r="1"
+                    fill="transparent"
+                    stroke="transparent"
+                    strokeWidth="44"
+                    vectorEffect="non-scaling-stroke"
+                    pointerEvents="stroke"
+                    className="cursor-pointer focus:outline-none focus-visible:stroke-neutral-900 focus-visible:stroke-[2.5]"
                     onFocus={() => setActivePointId(model.id)}
                     onBlur={() => setActivePointId(null)}
                     onMouseEnter={() => setActivePointId(model.id)}
@@ -1350,6 +1352,18 @@ function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
                   >
                     <title>{`${model.name} · ${model.creatorDisplayName} · Intelligence ${score} · ${formatCostTick(cost)} per task${isTied ? " · tied coordinate" : ""}`}</title>
                   </circle>
+                  <circle
+                    cx={visibleX}
+                    cy={visibleY}
+                    r={activePointId === model.id ? 7 : 5.5}
+                    fill={color}
+                    fillOpacity="0.9"
+                    stroke="white"
+                    strokeWidth="1.5"
+                    pointerEvents="none"
+                    aria-hidden="true"
+                    className="transition-[r,opacity]"
+                  />
                 </g>
               );
             })}

@@ -117,7 +117,9 @@ export const AuthPage: React.FC = () => {
         aria-label="Discover Sara"
         className="group relative isolate flex min-h-[230px] flex-col justify-end overflow-hidden bg-neutral-950 px-7 py-8 sm:min-h-[280px] sm:px-10 sm:py-10 lg:min-h-dvh lg:px-14 lg:py-14 xl:px-20 xl:py-16"
       >
-        <AuthImageCarousel />
+        <video aria-hidden="true" autoPlay loop muted playsInline poster="/videos/hero-poster.jpg" className="absolute inset-0 -z-20 h-full w-full object-cover">
+          <source src="/videos/hero-bg.mp4" type="video/mp4" />
+        </video>
         <div
           aria-hidden="true"
           className="absolute inset-0 -z-10 bg-gradient-to-t from-black/75 via-black/35 to-black/25"
@@ -161,6 +163,13 @@ export const AuthPage: React.FC = () => {
             )}
             <span>Continue with Google</span>
           </button>
+
+          <Link
+            to="/reset-password"
+            className="mt-5 inline-flex min-h-11 items-center text-sm font-medium text-neutral-600 underline decoration-neutral-300 underline-offset-4 transition hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2"
+          >
+            Forgot your password?
+          </Link>
 
           <p className="mt-5 max-w-[390px] text-[12px] leading-[1.6] text-neutral-500">
             By continuing, you agree to our{" "}

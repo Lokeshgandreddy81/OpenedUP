@@ -4,7 +4,18 @@ import {
   asDatabaseClient,
   type DatabaseClient,
 } from "../../../platform/database/databaseClient.js";
-import { SkillRepository } from "../../skills/repositories/skillRepository.js";
+
+export interface ProjectSkillInheritancePort {
+  inheritProjectSkills(
+    transaction: DatabaseClient,
+    input: {
+      conversationId: string;
+      projectId: string;
+      userId: string;
+      orgId?: string | null | undefined;
+    }
+  ): Promise<void>;
+}
 
 export interface StoredMessage {
   id: string;
@@ -29,7 +40,10 @@ export interface StoredConversation {
 export class ConversationRepository {
   private readonly db: DatabaseClient;
 
-  constructor(db?: DatabaseClient | BetterSqliteDatabase) {
+  constructor(
+    db?: DatabaseClient | BetterSqliteDatabase,
+    private readonly projectSkillInheritance?: ProjectSkillInheritancePort
+  ) {
     this.db = asDatabaseClient(db);
   }
 
@@ -74,6 +88,11 @@ export class ConversationRepository {
     projectId?: string,
     orgId?: string | null
   ): Promise<StoredConversation> {
+    const projectSkillInheritance = this.projectSkillInheritance;
+    if (projectId && !projectSkillInheritance) {
+      throw new Error("Project skill inheritance is not configured for conversation creation.");
+    }
+
     const now = Date.now();
     const id = randomUUID();
     await this.db.transaction(async (tx) => {
@@ -82,8 +101,13 @@ export class ConversationRepository {
          VALUES (?, ?, ?, ?, ?, ?)`,
         [id, userId, title, model, now, now]
       );
-      if (projectId) {
-        await new SkillRepository(tx).inheritProjectSkills(id, projectId, userId, orgId);
+      if (projectId && projectSkillInheritance) {
+        await projectSkillInheritance.inheritProjectSkills(tx, {
+          conversationId: id,
+          projectId,
+          userId,
+          orgId,
+        });
       }
     })();
 

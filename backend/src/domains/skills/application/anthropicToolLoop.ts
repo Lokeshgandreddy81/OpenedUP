@@ -5,7 +5,8 @@ import {
   handleSkillToolCall,
   type SkillToolResult,
 } from "./skillToolHandler.js";
-import { SkillRepository } from "../repositories/skillRepository.js";
+import type { SkillChatPort } from "./skillChatPort.js";
+import { getSkillChatPort } from "./skillRepositoryProvider.js";
 import { readSkillFile } from "./skillStorage.js";
 import { parseSkillMd } from "./skillParser.js";
 
@@ -38,7 +39,7 @@ export interface AnthropicToolLoopOptions {
   tools?: unknown[];
   maxTokens?: number;
   maxIterations?: number;
-  repo?: SkillRepository;
+  repo?: SkillChatPort;
   signal?: AbortSignal;
   fetchFn?: (url: string, init: RequestInit) => Promise<Response>;
   onActivity?: (summary: string) => void;
@@ -68,7 +69,7 @@ export async function runAnthropicToolLoop(
   const maxIterations = options.maxIterations ?? MAX_TOOL_ITERATIONS;
   const tools = options.tools ?? [SKILL_TOOL_DEFINITION];
   const maxTokens = options.maxTokens ?? 4096;
-  const repo = options.repo ?? new SkillRepository();
+  const repo = options.repo ?? getSkillChatPort();
 
   const conversationHistory = [...options.messages];
   const toolTraces: ToolCallTrace[] = [];

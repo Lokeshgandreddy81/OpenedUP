@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { openChatDatabase } from "../../../platform/database/chatDatabase.js";
-import { setSkillRepository } from "../../skills/http/skill.controller.js";
+import { setSkillRepository } from "../../skills/application/skillRepositoryProvider.js";
 import { SkillRepository } from "../../skills/repositories/skillRepository.js";
 import { resolveChatSkillsContext } from "./chat.service.js";
 import { executeSkills } from "./skillRegistry.js";
@@ -34,6 +34,13 @@ test("chat prompt only loads skills from a conversation owned by the requesting 
 
     const ownerContext = await resolveChatSkillsContext(payload, { userId: "user-victim" });
     assert.equal(ownerContext.conversationSkills[0]?.id, privateSkill.id);
+    assert.deepEqual(Object.keys(ownerContext.conversationSkills[0] ?? {}).sort(), [
+      "description",
+      "id",
+      "name",
+      "scope",
+      "storagePath",
+    ]);
     assert.match(ownerContext.progressiveSkillsPrompt, /Victim private skill/);
   } finally {
     setSkillRepository(null);

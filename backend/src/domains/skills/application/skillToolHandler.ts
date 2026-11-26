@@ -1,4 +1,5 @@
-import { SkillRepository } from "../repositories/skillRepository.js";
+import type { SkillChatPort } from "./skillChatPort.js";
+import { getSkillChatPort } from "./skillRepositoryProvider.js";
 import { parseSkillMd } from "./skillParser.js";
 import { readSkillFile } from "./skillStorage.js";
 import { checkSkillToolRateLimit } from "./rateLimits.js";
@@ -33,7 +34,7 @@ export async function handleSkillToolCall(
   skillName: string,
   conversationId: string,
   userId?: string | null,
-  repo: SkillRepository = new SkillRepository(),
+  repo: SkillChatPort = getSkillChatPort(),
   orgId?: string | null
 ): Promise<SkillToolResult> {
   const rateLimitStatus = checkSkillToolRateLimit(conversationId);

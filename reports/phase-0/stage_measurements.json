@@ -1,0 +1,68 @@
+[
+  {
+    "pdf": "Task Decomposition Bible",
+    "path": "loki/PDF Library/09_AI_Reference_Library/02_The_Task_Decomposition_Bible/02_The_Task_Decomposition_Bible.pdf",
+    "total_pages": 69,
+    "total_words": 12380,
+    "total_chapters": 66,
+    "has_explicit_structure": true,
+    "producing_tier": "Tier 2: Regex / Keyword Page Scan",
+    "tier_citation": "pdf_chapter_extractor.py:935-1106",
+    "toc_bookmarks_count": 0,
+    "visual_markers_count": 10,
+    "timing_breakdown_ms": {
+      "doc_open": 6.72,
+      "text_extraction": 92.57,
+      "title_extraction": 0.0,
+      "tier1_bookmarks_eval": 3.1,
+      "tier2_regex_page_scan": 119.21,
+      "tier3_visual_typography_eval": 362.55,
+      "tier4_semantic_partition_eval": 12.07,
+      "total_parse_with_pymupdf_wall_ms": 116.27
+    }
+  },
+  {
+    "pdf": "The RAG Masterclass",
+    "path": "loki/PDF Library/04_Context_Engineering/01_The_RAG_Masterclass/01_The_RAG_Masterclass.pdf",
+    "total_pages": 100,
+    "total_words": 45153,
+    "total_chapters": 129,
+    "has_explicit_structure": true,
+    "producing_tier": "Tier 2: Regex / Keyword Page Scan",
+    "tier_citation": "pdf_chapter_extractor.py:935-1106",
+    "toc_bookmarks_count": 0,
+    "visual_markers_count": 20,
+    "timing_breakdown_ms": {
+      "doc_open": 1.54,
+      "text_extraction": 360.32,
+      "title_extraction": 0.0,
+      "tier1_bookmarks_eval": 0.18,
+      "tier2_regex_page_scan": 460.55,
+      "tier3_visual_typography_eval": 1470.48,
+      "tier4_semantic_partition_eval": 42.23,
+      "total_parse_with_pymupdf_wall_ms": 637.96
+    }
+  },
+  {
+    "pdf": "Lokesh Resume",
+    "path": "loki/PDF Library/00_Individual_References/Lokesh_resume/Lokesh_resume.pdf",
+    "total_pages": 1,
+    "total_words": 601,
+    "total_chapters": 1,
+    "has_explicit_structure": true,
+    "producing_tier": "Tier 2: Regex / Keyword Page Scan",
+    "tier_citation": "pdf_chapter_extractor.py:935-1106",
+    "toc_bookmarks_count": 0,
+    "visual_markers_count": 1,
+    "timing_breakdown_ms": {
+      "doc_open": 1.3,
+      "text_extraction": 13.8,
+      "title_extraction": 0.0,
+      "tier1_bookmarks_eval": 0.17,
+      "tier2_regex_page_scan": 51.7,
+      "tier3_visual_typography_eval": 24.84,
+      "tier4_semantic_partition_eval": 0.0,
+      "total_parse_with_pymupdf_wall_ms": 52.2
+    }
+  }
+]

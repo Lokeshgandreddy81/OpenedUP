@@ -1,0 +1,109 @@
+{
+  "pdf_sha256": "282790a3296ae4e95d8d9c5abda8a6f18e546514d4638aef8a893768b769e43f",
+  "source": "local_corpus:282790a3296ae4e95d8d9c5abda8a6f18e546514d4638aef8a893768b769e43f.pdf",
+  "license": "unreviewed_candidate",
+  "doc_type": "book",
+  "scanned": false,
+  "language": "en",
+  "script": "Latin",
+  "page_count": 10,
+  "segments": [
+    {
+      "id": "front_matter_0",
+      "title": "Front Matter",
+      "segment_type": "front_matter",
+      "sort_order": 1.0,
+      "start_boundary": {
+        "page_index": 0,
+        "y": 0.0
+      },
+      "end_boundary": {
+        "page_index": 2,
+        "y": 0.074679
+      },
+      "start_page": 1,
+      "end_page": 2,
+      "word_count": 0,
+      "confidence": 0.9
+    },
+    {
+      "id": "ch_1",
+      "title": "Chapter 1: Algorithmic Foundations",
+      "segment_type": "chapter",
+      "display_number": "1",
+      "sort_order": 2.0,
+      "start_boundary": {
+        "page_index": 2,
+        "y": 0.074679
+      },
+      "end_boundary": {
+        "page_index": 4,
+        "y": 0.074679
+      },
+      "start_page": 3,
+      "end_page": 4,
+      "word_count": 0,
+      "confidence": 0.88
+    },
+    {
+      "id": "ch_2",
+      "title": "Chapter 2: Distributed State Machines",
+      "segment_type": "chapter",
+      "display_number": "2",
+      "sort_order": 3.0,
+      "start_boundary": {
+        "page_index": 4,
+        "y": 0.074679
+      },
+      "end_boundary": {
+        "page_index": 6,
+        "y": 0.074679
+      },
+      "start_page": 5,
+      "end_page": 6,
+      "word_count": 0,
+      "confidence": 0.88
+    },
+    {
+      "id": "ch_3",
+      "title": "Chapter 3: Concurrency Controls",
+      "segment_type": "chapter",
+      "display_number": "3",
+      "sort_order": 4.0,
+      "start_boundary": {
+        "page_index": 6,
+        "y": 0.074679
+      },
+      "end_boundary": {
+        "page_index": 8,
+        "y": 0.074679
+      },
+      "start_page": 7,
+      "end_page": 8,
+      "word_count": 0,
+      "confidence": 0.88
+    },
+    {
+      "id": "ch_4",
+      "title": "Chapter 4: Memory Topologies",
+      "segment_type": "chapter",
+      "display_number": "4",
+      "sort_order": 5.0,
+      "start_boundary": {
+        "page_index": 8,
+        "y": 0.074679
+      },
+      "end_boundary": {
+        "page_index": 9,
+        "y": 1.0
+      },
+      "start_page": 9,
+      "end_page": 10,
+      "word_count": 0,
+      "confidence": 0.88
+    }
+  ],
+  "label_quality": "agent_draft_unreviewed",
+  "annotator": "agent_prefill",
+  "date": "2026-11-23"
+}

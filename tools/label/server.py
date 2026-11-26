@@ -128,8 +128,7 @@ body {{ font-family: system-ui, sans-serif; margin: 0; padding: 20px; }}
         index = load_corpus_index(self.server.corpus_dir)
         docs = []
         for sha, entry in sorted(index.items()):
-            entry_split = entry.get("split")
-            if entry_split and entry_split != self.server.split:
+            if not isinstance(entry, dict) or entry.get("split") != self.server.split:
                 continue
             docs.append({
                 "sha256": sha,
@@ -137,39 +136,39 @@ body {{ font-family: system-ui, sans-serif; margin: 0; padding: 20px; }}
                 "page_count": entry.get("page_count", 0),
                 "doc_type": entry.get("doc_type", ""),
                 "source": entry.get("source", ""),
-                "split": entry_split or self.server.split,
+                "split": self.server.split,
             })
         self._json_response(docs)
 
-    def _resolve_pdf(self, sha256: str) -> Optional[str]:
-        if not sha256:
+    def _split_entry(self, sha256: Optional[str]) -> Optional[Dict[str, Any]]:
+        if not isinstance(sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", sha256):
             return None
-        index = load_corpus_index(self.server.corpus_dir)
-        if sha256 in index:
-            rel = index[sha256].get("relative_path")
-            if rel:
-                full = os.path.join(self.server.corpus_dir, rel)
-                if os.path.exists(full):
-                    return full
-        # Direct lookup
-        direct = os.path.join(self.server.corpus_dir, "pdfs", f"{sha256}.pdf")
-        if os.path.exists(direct):
-            return direct
+        entry = load_corpus_index(self.server.corpus_dir).get(sha256)
+        if not isinstance(entry, dict) or entry.get("split") != self.server.split:
+            return None
+        return entry
 
-        # Fallback to labels search
-        for sdir in [self.server.labels_dir, "gold/dev", "gold/test", "fixtures/eval/dev", "fixtures/eval/test"]:
-            if os.path.exists(sdir):
-                for fname in os.listdir(sdir):
-                    if fname.endswith(".json"):
-                        try:
-                            with open(os.path.join(sdir, fname), "r", encoding="utf-8") as f:
-                                ldata = json.load(f)
-                            if ldata.get("pdf_sha256") == sha256:
-                                src = ldata.get("source")
-                                if src and os.path.exists(src):
-                                    return os.path.abspath(src)
-                        except Exception:
-                            pass
+    def _corpus_path(self, relative_path: str) -> Optional[str]:
+        corpus_root = os.path.realpath(self.server.corpus_dir)
+        candidate = os.path.realpath(os.path.join(corpus_root, relative_path))
+        try:
+            if os.path.commonpath((corpus_root, candidate)) != corpus_root:
+                return None
+        except ValueError:
+            return None
+        return candidate
+
+    def _resolve_pdf(self, sha256: str) -> Optional[str]:
+        entry = self._split_entry(sha256)
+        if entry is None:
+            return None
+        relative_paths = [entry.get("relative_path"), os.path.join("pdfs", f"{sha256}.pdf")]
+        for relative_path in relative_paths:
+            if not isinstance(relative_path, str) or not relative_path:
+                continue
+            full_path = self._corpus_path(relative_path)
+            if full_path and os.path.isfile(full_path):
+                return full_path
         return None
 
     def _serve_thumbnail(self, sha256: Optional[str], page: int):
@@ -300,8 +299,11 @@ body {{ font-family: system-ui, sans-serif; margin: 0; padding: 20px; }}
         self._json_response({"proposals": [], "source": "none", "message": "No prefill source available."})
 
     def _serve_existing_label(self, sha256: Optional[str]):
-        if not sha256:
+        if not isinstance(sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", sha256):
             self.send_error(400, "Missing sha256")
+            return
+        if self._split_entry(sha256) is None:
+            self.send_error(404, "Document not found in this split")
             return
         label_dir = os.path.join(self.server.labels_dir)
         if os.path.exists(label_dir):
@@ -326,14 +328,22 @@ body {{ font-family: system-ui, sans-serif; margin: 0; padding: 20px; }}
             return
 
         target_sha = data.get("pdf_sha256")
-        if target_sha:
-            index = load_corpus_index(self.server.corpus_dir)
-            entry = index.get(target_sha)
-            if entry and entry.get("split") and entry.get("split") != self.server.split:
-                self._json_response({
-                    "error": f"Split mismatch: document {target_sha[:16]} belongs to '{entry['split']}' split, cannot save in '{self.server.split}' server."
-                }, status=400)
-                return
+        entry = self._split_entry(target_sha)
+        if entry is None:
+            indexed_entry = (
+                load_corpus_index(self.server.corpus_dir).get(target_sha)
+                if isinstance(target_sha, str) and re.fullmatch(r"[0-9a-f]{64}", target_sha)
+                else None
+            )
+            if isinstance(indexed_entry, dict) and indexed_entry.get("split") in ("dev", "test"):
+                error = (
+                    f"Split mismatch: document {target_sha[:16]} belongs to "
+                    f"'{indexed_entry['split']}' split, cannot save in '{self.server.split}' server."
+                )
+            else:
+                error = "Document must have a valid SHA-256 and an explicit matching corpus split."
+            self._json_response({"error": error}, status=400)
+            return
 
         # Missing quality metadata must stay out of reviewed evaluation sets.
         label_quality = data.get("label_quality") or "agent_draft_unreviewed"

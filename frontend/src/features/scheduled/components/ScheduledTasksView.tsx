@@ -876,6 +876,7 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
               <input
                 ref={searchInputRef}
                 type="text"
+                autoComplete="off"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search tasks..."
@@ -1019,7 +1020,7 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                       {/* Title & Frequency */}
                       <div className="min-w-0 flex-1">
                         <span
-                          className={`block truncate text-[12px] leading-tight ${
+                        className={`block max-lg:break-words max-lg:[overflow-wrap:anywhere] lg:truncate text-[12px] leading-tight ${
                             isSelected
                               ? "font-medium text-neutral-950"
                               : "font-normal text-neutral-800"
@@ -1131,7 +1132,7 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
               <ChevronRight size={12} className="text-neutral-400 shrink-0" />
               <div className="flex items-center gap-1.5 min-w-0">
                 <span className="text-[13px] select-none shrink-0">{selectedTask.icon}</span>
-                <span className="text-[12px] font-medium text-neutral-900 truncate max-w-[130px] sm:max-w-[320px]">
+                <span className="max-lg:max-w-[min(42vw,320px)] max-lg:whitespace-normal max-lg:break-words max-lg:[overflow-wrap:anywhere] text-[12px] font-medium text-neutral-900 lg:truncate lg:max-w-[320px]">
                   {selectedTask.title}
                 </span>
               </div>
@@ -1258,7 +1259,7 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
 
                 <div className="min-w-0 flex-1 flex flex-col gap-1.5">
                   <div className="flex items-center gap-2 min-w-0">
-                    <h2 className="font-serif text-xl sm:text-2xl font-normal text-neutral-900 tracking-tight leading-tight truncate">
+                    <h2 className="max-lg:break-words max-lg:[overflow-wrap:anywhere] font-serif text-xl sm:text-2xl font-normal text-neutral-900 tracking-tight leading-tight lg:truncate">
                       {selectedTask.title}
                     </h2>
                     <button
@@ -1654,14 +1655,14 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[70] bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-6 animate-in fade-in duration-150"
+          className="fixed inset-0 z-[70] bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6 animate-in fade-in duration-150"
           onClick={(e) => {
             if (e.target === e.currentTarget) {
               setIsCreateModalOpen(false);
             }
           }}
         >
-          <div className="bg-white rounded-3xl shadow-2xl border border-neutral-200/60 w-full max-w-[560px] max-h-[90vh] overflow-y-auto cool-scrollbar p-6 sm:p-7 animate-in zoom-in-95 duration-150 relative text-left flex flex-col">
+          <div className="bg-white rounded-3xl shadow-2xl border border-neutral-200/60 w-full max-w-[560px] max-h-[90vh] max-h-[calc(100dvh-2rem)] overflow-y-auto cool-scrollbar p-6 sm:p-7 animate-in zoom-in-95 duration-150 relative text-left flex flex-col">
             {/* Header: Title + Close Icon */}
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-serif text-xl sm:text-2xl font-normal text-neutral-900 tracking-tight">
@@ -1714,6 +1715,7 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                 <div className="flex-1 min-w-0">
                   <input
                     type="text"
+                    autoComplete="off"
                     value={modalTitle}
                     onChange={(e) => setModalTitle(e.target.value)}
                     placeholder="Task title (optional)"
@@ -1727,6 +1729,7 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                 <textarea
                   ref={modalInputRef}
                   rows={4}
+                  autoComplete="off"
                   value={modalPrompt}
                   onChange={(e) => setModalPrompt(e.target.value)}
                   placeholder="Instructions..."

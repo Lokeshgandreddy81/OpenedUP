@@ -1,19 +1,13 @@
 import React, { useMemo, useRef, useState } from "react";
-import { Info, Plus, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Info, Plus, X } from "lucide-react";
 import {
   ALL_CODING_AGENT_MODELS,
   DEFAULT_CODING_AGENT_MODEL_IDS,
-  resolveCodingAgentToModelIds,
   type CodingAgentModelItem,
 } from "../data/codingAgentBenchmarks";
 import { ChartModelLabels } from "../ui/ChartModelLabels";
 import { chartLabelSlotWidth } from "../ui/chartModelLabelLayout";
-import {
-  BENCHMARK_CATALOG_FILTER_ITEMS,
-  ColorByControl,
-  ModelsFilterControl,
-  type ColorBy,
-} from "../ui/ChartCardControls";
+import { ModelsFilterControl } from "../ui/ChartCardControls";
 
 type CostTab = "costToRun" | "costDistribution" | "totalCost";
 
@@ -67,13 +61,13 @@ const COST_NOTES: { id: string; title: string; body: string[] }[] = [
 ];
 
 // ── Chart geometry ──
-const SVG_HEIGHT = 265;
-const BASELINE_Y = 175;
+const SVG_HEIGHT = 320;
+const BASELINE_Y = 198;
 const MAX_BAR_HEIGHT = 145;
 const COST_MAX_USD = 16;
-const GRIDLINE_FRACTIONS = [0.25, 0.5, 0.75, 1];
 const FOLD_SIZE = 10;
 const SVG_MIN_WIDTH = 1140;
+const COST_CHART_PAGE_SIZE = 9;
 
 const formatUsd = (value: number): string => `$${value.toFixed(2)}`;
 const formatTotalUsd = (value: number): string => `$${Math.round(value).toLocaleString("en-US")}`;
@@ -110,42 +104,23 @@ const costPercentilesFor = (model: CodingAgentModelItem): CostPercentiles => {
 
 export const CostChartCard: React.FC = () => {
   const [activeTab, setActiveTab] = useState<CostTab>("costToRun");
-  const [colorBy, setColorBy] = useState<ColorBy>("model");
   const [selectedModelIds, setSelectedModelIds] = useState<string[]>(() => [
     ...DEFAULT_CODING_AGENT_MODEL_IDS,
   ]);
-  const [selectedCatalogIds, setSelectedCatalogIds] = useState<string[]>(() =>
-    BENCHMARK_CATALOG_FILTER_ITEMS.map((model) => model.id)
-  );
   const [hoveredModel, setHoveredModel] = useState<CodingAgentModelItem | null>(null);
   const [tooltipPos, setTooltipPos] = useState<{ x: number; y: number } | null>(null);
   const [openNoteIds, setOpenNoteIds] = useState<string[]>([]);
+  const [page, setPage] = useState(0);
 
   const containerRef = useRef<HTMLDivElement>(null);
 
   const chartModels = useMemo(
     () =>
       ALL_CODING_AGENT_MODELS.filter(
-        (model) =>
-          selectedModelIds.includes(model.id) &&
-          model.costUsd !== null &&
-          (selectedCatalogIds.length === BENCHMARK_CATALOG_FILTER_ITEMS.length ||
-            resolveCodingAgentToModelIds(model.id).some((id) => selectedCatalogIds.includes(id)))
+        (model) => selectedModelIds.includes(model.id) && model.costUsd !== null
       ).sort((a, b) => (a.costUsd ?? 0) - (b.costUsd ?? 0)),
-    [selectedModelIds, selectedCatalogIds]
+    [selectedModelIds]
   );
-
-  const catalogOptions = useMemo(() => {
-    const availableModelIds = new Set(
-      ALL_CODING_AGENT_MODELS.filter((model) => model.costUsd !== null).flatMap((model) =>
-        resolveCodingAgentToModelIds(model.id)
-      )
-    );
-    return BENCHMARK_CATALOG_FILTER_ITEMS.map((item) => ({
-      ...item,
-      badge: availableModelIds.has(item.id) ? "Has data" : "No data",
-    }));
-  }, []);
 
   const distributionRows = useMemo(
     () =>
@@ -177,6 +152,15 @@ export const CostChartCard: React.FC = () => {
     return Math.ceil(rawMax / step) * step;
   }, [totalCostRows]);
 
+  const pageCount = Math.max(1, Math.ceil(chartModels.length / COST_CHART_PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
+  const pageStart = safePage * COST_CHART_PAGE_SIZE;
+  const pageModels = chartModels.slice(pageStart, pageStart + COST_CHART_PAGE_SIZE);
+  const pageDistributionRows = distributionRows.slice(pageStart, pageStart + COST_CHART_PAGE_SIZE);
+  const pageTotalCostRows = totalCostRows.slice(pageStart, pageStart + COST_CHART_PAGE_SIZE);
+
+  React.useEffect(() => setPage(0), [activeTab, selectedModelIds]);
+
   const toggleNote = (noteId: string) => {
     setOpenNoteIds((prev) =>
       prev.includes(noteId) ? prev.filter((id) => id !== noteId) : [...prev, noteId]
@@ -184,10 +168,10 @@ export const CostChartCard: React.FC = () => {
   };
 
   const slotWidth = Math.max(
-    chartLabelSlotWidth(chartModels),
-    SVG_MIN_WIDTH / Math.max(1, chartModels.length)
+    chartLabelSlotWidth(pageModels),
+    SVG_MIN_WIDTH / Math.max(1, pageModels.length)
   );
-  const SVG_TOTAL_WIDTH = slotWidth * Math.max(1, chartModels.length);
+  const SVG_TOTAL_WIDTH = slotWidth * Math.max(1, pageModels.length);
   const barWidth = Math.min(46, Math.max(36, slotWidth - 28));
 
   const header = TAB_HEADERS[activeTab];
@@ -226,12 +210,13 @@ export const CostChartCard: React.FC = () => {
   ) => (
     <svg
       viewBox={`0 0 ${SVG_TOTAL_WIDTH} ${SVG_HEIGHT}`}
-      className="w-full h-auto overflow-visible select-none"
-      style={{ minWidth: `${SVG_TOTAL_WIDTH}px`, maxHeight: "310px" }}
+      className="block w-full overflow-visible select-none"
+      style={{ height: SVG_HEIGHT, minWidth: SVG_TOTAL_WIDTH }}
+      preserveAspectRatio="none"
     >
       <defs>
         {rows.map(({ model, value }, index) => {
-          if (!model.splitColor || colorBy !== "model") return null;
+          if (!model.splitColor) return null;
           const cx = index * slotWidth + slotWidth / 2;
           const bx = cx - barWidth / 2;
           const bh = Math.max(16, (value / maxValue) * MAX_BAR_HEIGHT);
@@ -244,30 +229,13 @@ export const CostChartCard: React.FC = () => {
         })}
       </defs>
 
-      {/* Gridlines */}
-      {GRIDLINE_FRACTIONS.map((fraction) => {
-        const y = yForValue(fraction * maxValue, maxValue);
-        return (
-          <line
-            key={fraction}
-            x1={0}
-            x2={SVG_TOTAL_WIDTH}
-            y1={y}
-            y2={y}
-            stroke="#E5E7EB"
-            strokeWidth={1}
-            strokeDasharray="3 4"
-          />
-        );
-      })}
-
       {/* Baseline */}
       <line
         x1={0}
         x2={SVG_TOTAL_WIDTH}
         y1={BASELINE_Y}
         y2={BASELINE_Y}
-        stroke="#E5E7EB"
+        stroke="#E5E5E5"
         strokeWidth={1}
       />
 
@@ -276,8 +244,8 @@ export const CostChartCard: React.FC = () => {
         const bx = cx - barWidth / 2;
         const bh = Math.max(16, (value / maxValue) * MAX_BAR_HEIGHT);
         const by = BASELINE_Y - bh;
-        const solidColor = colorBy === "model" ? model.modelColor : model.agentColor;
-        const isSplit = colorBy === "model" && !!model.splitColor;
+        const solidColor = model.modelColor;
+        const isSplit = !!model.splitColor;
         const hasFold = showEstimateFold && (model.costDisplay ?? "").includes("*");
 
         return (
@@ -342,39 +310,23 @@ export const CostChartCard: React.FC = () => {
   const renderDistributionChart = () => (
     <svg
       viewBox={`0 0 ${SVG_TOTAL_WIDTH} ${SVG_HEIGHT}`}
-      className="w-full h-auto overflow-visible select-none"
-      style={{ minWidth: `${SVG_TOTAL_WIDTH}px`, maxHeight: "310px" }}
+      className="block w-full overflow-visible select-none"
+      style={{ height: SVG_HEIGHT, minWidth: SVG_TOTAL_WIDTH }}
+      preserveAspectRatio="none"
     >
-      {/* Gridlines */}
-      {GRIDLINE_FRACTIONS.map((fraction) => {
-        const y = yForValue(fraction * distributionMax, distributionMax);
-        return (
-          <line
-            key={fraction}
-            x1={0}
-            x2={SVG_TOTAL_WIDTH}
-            y1={y}
-            y2={y}
-            stroke="#E5E7EB"
-            strokeWidth={1}
-            strokeDasharray="3 4"
-          />
-        );
-      })}
-
       {/* Baseline */}
       <line
         x1={0}
         x2={SVG_TOTAL_WIDTH}
         y1={BASELINE_Y}
         y2={BASELINE_Y}
-        stroke="#E5E7EB"
+        stroke="#E5E5E5"
         strokeWidth={1}
       />
 
-      {distributionRows.map(({ model, percentiles }, index) => {
+      {pageDistributionRows.map(({ model, percentiles }, index) => {
         const cx = index * slotWidth + slotWidth / 2;
-        const color = colorBy === "model" ? model.modelColor : model.agentColor;
+        const color = model.modelColor;
         const yP95 = yForValue(percentiles.p95, distributionMax);
         const yP75 = yForValue(percentiles.p75, distributionMax);
         const yP50 = yForValue(percentiles.p50, distributionMax);
@@ -457,7 +409,7 @@ export const CostChartCard: React.FC = () => {
   );
 
   return (
-    <div className="w-full max-w-[1560px] mx-auto font-sans px-1">
+    <div className="w-full max-w-[1560px] mx-auto font-sans">
       <div ref={containerRef} className="w-full bg-white relative select-none">
         {/* ── Tab bar ── */}
         <div className="flex justify-center px-6 sm:px-8 pt-4 pb-3">
@@ -468,7 +420,10 @@ export const CostChartCard: React.FC = () => {
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setActiveTab(tab.id)}
+                  onClick={() => {
+                    setActiveTab(tab.id);
+                    setPage(0);
+                  }}
                   className={`shrink-0 whitespace-nowrap px-3.5 py-1.5 text-[11px] font-medium transition-colors duration-150 cursor-pointer ${
                     isActive
                       ? "bg-neutral-900 text-white shadow-xs"
@@ -482,11 +437,11 @@ export const CostChartCard: React.FC = () => {
           </div>
         </div>
 
-        <div className="p-6 sm:p-8">
+        <div className="p-6 sm:p-10 lg:p-12">
           {/* ── Title, Subtitle & Action Controls Row ── */}
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-2">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-5 mb-8">
             <div className="flex flex-col max-w-2xl">
-              <h3 className="font-serif text-[24px] sm:text-[26px] font-normal text-neutral-900 tracking-tight leading-tight">
+              <h3 className="font-serif text-[26px] sm:text-[28px] font-normal text-neutral-900 tracking-tight leading-tight">
                 {header.title}
               </h3>
               <p className="text-[12.5px] text-neutral-500 mt-1 leading-normal">
@@ -495,27 +450,21 @@ export const CostChartCard: React.FC = () => {
             </div>
 
             <div className="flex flex-col items-end gap-2.5 shrink-0 self-start sm:self-auto">
-              <ColorByControl value={colorBy} onChange={setColorBy} />
               <ModelsFilterControl
                 models={ALL_CODING_AGENT_MODELS}
                 selectedIds={selectedModelIds}
                 onChangeSelection={setSelectedModelIds}
                 defaultIds={DEFAULT_CODING_AGENT_MODEL_IDS}
-                swatchColorFor={(model) =>
-                  colorBy === "model" ? model.modelColor : model.agentColor
-                }
-                selectedCatalogIds={selectedCatalogIds}
-                onChangeCatalogSelection={setSelectedCatalogIds}
-                catalogOptions={catalogOptions}
+                swatchColorFor={(model) => model.modelColor}
               />
             </div>
           </div>
 
           {/* ── Charts ── */}
           {chartModels.length === 0 ? (
-            <div className="flex items-center justify-center h-[265px]">
+            <div className="flex items-center justify-center h-[320px]">
               <p className="text-[13px] text-neutral-500">
-                {selectedModelIds.length === 0 || selectedCatalogIds.length === 0
+                {selectedModelIds.length === 0
                   ? "No models selected."
                   : "Cost measurements are unavailable for the selected models."}
               </p>
@@ -524,7 +473,7 @@ export const CostChartCard: React.FC = () => {
             <div className="w-full overflow-x-auto no-scrollbar">
               {activeTab === "costToRun" &&
                 renderBarChart(
-                  chartModels.map((model) => ({
+                  pageModels.map((model) => ({
                     model,
                     value: model.costUsd ?? 0,
                     label: model.costDisplay ?? formatUsd(model.costUsd ?? 0),
@@ -539,7 +488,7 @@ export const CostChartCard: React.FC = () => {
 
               {activeTab === "totalCost" &&
                 renderBarChart(
-                  totalCostRows.map(({ model, total }) => ({
+                  pageTotalCostRows.map(({ model, total }) => ({
                     model,
                     value: total,
                     label: formatTotalUsd(total),
@@ -642,6 +591,38 @@ export const CostChartCard: React.FC = () => {
                         </div>
                       </>
                     )}
+                  </div>
+                </div>
+              )}
+
+              {pageCount > 1 && (
+                <div className="flex items-center justify-between gap-4 mt-5 text-[12px] text-neutral-500">
+                  <span className="tabular-nums">
+                    Showing {pageStart + 1}–
+                    {Math.min(pageStart + COST_CHART_PAGE_SIZE, chartModels.length)} of {chartModels.length} measured configurations
+                  </span>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      aria-label="Previous cost chart page"
+                      disabled={safePage === 0}
+                      onClick={() => setPage(safePage - 1)}
+                      className="p-1 text-neutral-400 hover:text-neutral-900 disabled:opacity-35 disabled:cursor-default cursor-pointer"
+                    >
+                      <ChevronLeft size={18} />
+                    </button>
+                    <span className="min-w-[2.5rem] text-center tabular-nums">
+                      {safePage + 1} / {pageCount}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Next cost chart page"
+                      disabled={safePage >= pageCount - 1}
+                      onClick={() => setPage(safePage + 1)}
+                      className="p-1 text-neutral-600 hover:text-neutral-900 disabled:opacity-35 disabled:cursor-default cursor-pointer"
+                    >
+                      <ChevronRight size={18} />
+                    </button>
                   </div>
                 </div>
               )}

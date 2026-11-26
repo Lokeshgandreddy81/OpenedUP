@@ -946,6 +946,16 @@ test("[audit #8] validateRenderedMermaidSvg accepts valid diagrams with <br/>, m
     "Diagram missing 2 of 5 labels (60%) must be rejected under 0.8 threshold"
   );
   assert.match(missingTwoRes.reason ?? "", /3\/5/);
+
+  const sharedPrefixSource = `flowchart LR
+  A[Service Auth] --> B[Service Billing]
+  B --> C[Service Catalog]
+  C --> D[Service Orders]
+  D --> E[Service Search]`;
+  const oneSharedPrefixLabelSvg = `<svg viewBox="0 0 800 300"><text>Service Auth</text></svg>`;
+  const sharedPrefixResult = validateRenderedMermaidSvg(oneSharedPrefixLabelSvg, sharedPrefixSource);
+  assert.equal(sharedPrefixResult.valid, false, "One label must not satisfy five nodes with a shared prefix");
+  assert.match(sharedPrefixResult.reason ?? "", /1\/5/);
 });
 
 test("AI SDK UI stream crosses the chat boundary and renders only the validated Sara surface", async () => {

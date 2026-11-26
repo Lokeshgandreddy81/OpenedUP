@@ -378,6 +378,10 @@ export const CREATOR_METADATA: Record<
 type Gpt62Family = "astra" | "sol";
 type Gpt62Effort = "max" | "xhigh" | "high" | "medium" | "low";
 
+/**
+ * GPT-6.2 release comparison snapshot from Artificial Analysis, checked 2026-11-20.
+ * The AA comparison reports each effort level separately; blank fields elsewhere remain unpublished.
+ */
 const GPT62_MODEL_DATA: Record<
   Gpt62Family,
   {
@@ -392,6 +396,13 @@ const GPT62_MODEL_DATA: Record<
     outputSpeed: Record<Gpt62Effort, number>;
     timeToFirstAnswer: Record<Gpt62Effort, number>;
     intelligence: Record<Gpt62Effort, number>;
+    briefcase: Record<Gpt62Effort, number>;
+    automationBench: Record<Gpt62Effort, number>;
+    terminalBench: Record<Gpt62Effort, number>;
+    frontierCode: Record<Gpt62Effort, number>;
+    gdpPdf: Record<Gpt62Effort, number>;
+    hleDiamond: Record<Gpt62Effort, number>;
+    terminalBenchScience: Record<Gpt62Effort, number>;
   }
 > = {
   astra: {
@@ -402,10 +413,17 @@ const GPT62_MODEL_DATA: Record<
     costPerTask: { max: 4, xhigh: 2.52, high: 2.07, medium: 1.62, low: 0.66 },
     sharedBlend: 16,
     sourceBlend: 5.88,
-    timePerTask: { max: 11.5, xhigh: 5.9, high: 4.8, medium: 3.7, low: 1.4 },
-    outputSpeed: { max: 66, xhigh: 63, high: 62, medium: 60, low: 60 },
-    timeToFirstAnswer: { max: 134.86, xhigh: 35.96, high: 15.01, medium: 2.68, low: 2.38 },
+    timePerTask: { max: 14.3, xhigh: 7.7, high: 6.2, medium: 4.8, low: 2.0 },
+    outputSpeed: { max: 48, xhigh: 48, high: 48, medium: 45, low: 44 },
+    timeToFirstAnswer: { max: 203.16, xhigh: 65.18, high: 25.27, medium: 3.91, low: 2.87 },
     intelligence: { max: 62, xhigh: 62, high: 60, medium: 57, low: 46 },
+    briefcase: { max: 1644, xhigh: 1594, high: 1570, medium: 1408, low: 1039 },
+    automationBench: { max: 77.2, xhigh: 76.1, high: 76.0, medium: 72.8, low: 68.6 },
+    terminalBench: { max: 64.1, xhigh: 64.1, high: 60.1, medium: 58.6, low: 51.0 },
+    frontierCode: { max: 45.4, xhigh: 49.0, high: 47.1, medium: 46.6, low: 32.7 },
+    gdpPdf: { max: 29.8, xhigh: 28.0, high: 28.6, medium: 28.4, low: 28.0 },
+    hleDiamond: { max: 72.2, xhigh: 67.3, high: 65.9, medium: 56.0, low: 47.7 },
+    terminalBenchScience: { max: 78.1, xhigh: 78.6, high: 75.2, medium: 74.8, low: 51.0 },
   },
   sol: {
     label: "Sol",
@@ -415,10 +433,17 @@ const GPT62_MODEL_DATA: Record<
     costPerTask: { max: 1.01, xhigh: 0.65, high: 0.56, medium: 0.41, low: 0.18 },
     sharedBlend: 4,
     sourceBlend: 1.47,
-    timePerTask: { max: 7.9, xhigh: 5.1, high: 4.3, medium: 3.1, low: 1.4 },
-    outputSpeed: { max: 85, xhigh: 80, high: 78, medium: 74, low: 71 },
-    timeToFirstAnswer: { max: 57.55, xhigh: 18.95, high: 5.6, medium: 2.65, low: 1.72 },
+    timePerTask: { max: 9.4, xhigh: 5.8, high: 5.0, medium: 3.5, low: 1.6 },
+    outputSpeed: { max: 72, xhigh: 70, high: 68, medium: 66, low: 62 },
+    timeToFirstAnswer: { max: 80.62, xhigh: 32.96, high: 12.41, medium: 3.36, low: 2.02 },
     intelligence: { max: 57, xhigh: 56, high: 55, medium: 53, low: 41 },
+    briefcase: { max: 1612, xhigh: 1580, high: 1541, medium: 1495, low: 1229 },
+    automationBench: { max: 71.3, xhigh: 70.6, high: 69.9, medium: 70.3, low: 63.2 },
+    terminalBench: { max: 60.1, xhigh: 56.1, high: 58.6, medium: 56.1, low: 37.9 },
+    frontierCode: { max: 44.4, xhigh: 42.8, high: 40.2, medium: 41.4, low: 31.4 },
+    gdpPdf: { max: 30.0, xhigh: 28.4, high: 28.8, medium: 29.2, low: 28.6 },
+    hleDiamond: { max: 64.0, xhigh: 61.8, high: 58.3, medium: 50.7, low: 34.5 },
+    terminalBenchScience: { max: 67.6, xhigh: 66.7, high: 67.6, medium: 60.5, low: 37.1 },
   },
 };
 
@@ -452,21 +477,21 @@ function createGpt62Model(family: Gpt62Family, effort: Gpt62Effort): AIModelBenc
       omniscienceAccuracy: null,
       omniscienceNonHallucination: null,
       math500: null,
-      briefcaseV11: null,
+      briefcaseV11: data.briefcase[effort],
       gdpvalAa: null,
-      terminalBench40: null,
-      frontierCode20: null,
+      terminalBench40: data.terminalBench[effort],
+      frontierCode20: data.frontierCode[effort],
       analystAgentAa: null,
       itBenchAa: null,
-      automationBenchAa: null,
+      automationBenchAa: data.automationBench[effort],
       harveyLabAa: null,
-      gdpPdfAllPass: null,
-      hleDiamond: null,
-      terminalBenchScience01: null,
+      gdpPdfAllPass: data.gdpPdf[effort],
+      hleDiamond: data.hleDiamond[effort],
+      terminalBenchScience01: data.terminalBenchScience[effort],
     },
     performance: {
       outputSpeedTokensPerSec: { median: data.outputSpeed[effort] },
-      ttftSeconds: null,
+      ttftSeconds: { median: data.timeToFirstAnswer[effort] },
       timeToFirstAnswerTokenSeconds: data.timeToFirstAnswer[effort],
       endToEnd500TokensSec: null,
       timePerTaskMinutes: data.timePerTask[effort],
@@ -488,6 +513,7 @@ function createGpt62Model(family: Gpt62Family, effort: Gpt62Effort): AIModelBenc
 
 type Gemini4NeonEffort = "xhigh" | "high" | "medium" | "low";
 
+// Artificial Analysis Gemini 4 Neon profile, checked November 20, 2026.
 const GEMINI_4_NEON_EFFORT_DATA: Record<
   Gemini4NeonEffort,
   {
@@ -633,8 +659,7 @@ function createGemini4NeonModel(effort: Gemini4NeonEffort): AIModelBenchmark {
     },
     summary: `${name} scores ${data.intelligence} on the Artificial Analysis Intelligence Index v5.0.1.`,
     tags: ["reasoning", "frontier", "coding", "agentic", "multimodal"],
-    officialUrl:
-      "https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-neon/",
+    officialUrl: "https://artificialanalysis.ai/models/gemini-4-neon",
   };
 }
 
@@ -1063,9 +1088,9 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
     maxOutputTokens: 64000,
     isReasoningModel: true,
     reasoningType: "extended-thinking",
-    modalities: ["text", "vision"],
+    modalities: ["text", "vision", "audio", "video"],
     quality: {
-      intelligenceIndex: 56,
+      intelligenceIndex: 50,
       mmluPro: null,
       gpqaDiamond: 83.2,
       sweBenchVerified: 69.6,
@@ -1082,34 +1107,84 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       itBenchAa: null,
       automationBenchAa: 71.3,
       harveyLabAa: 13.1,
-      gdpPdfAllPass: 32.6,
+      gdpPdfAllPass: 33,
       hleDiamond: null,
       terminalBenchScience01: 37.1,
     },
     performance: {
-      outputSpeedTokensPerSec: {
-        median: 120,
-        p90: 138,
-      },
-      ttftSeconds: {
-        median: 0.65,
-        p90: 0.81,
-      },
-      endToEnd500TokensSec: 4.82,
-      reasoningDurationMedianSec: 1,
+      outputSpeedTokensPerSec: null,
+      ttftSeconds: null,
+      timeToFirstAnswerTokenSeconds: null,
+      endToEnd500TokensSec: null,
     },
     pricing: {
       blendedPricePer1M: 0,
       inputPricePer1M: 0,
       outputPricePer1M: 0,
       cacheHitPricePer1M: 0,
-      costPerTaskUsd: 0,
+      costPerTaskUsd: null,
     },
     pricingAvailable: false,
     summary:
-      "Muse Wonder Full (max) included in Sara Analysis’s benchmark snapshot; reported by Meta. Intelligence score: 56/100, throughput: 120 tok/s.",
-    tags: ["reasoning", "open-weights", "coding", "agentic"],
-    officialUrl: "https://artificialanalysis.ai",
+      "Artificial Analysis Intelligence Index v5.0.1 reports Muse Wonder Full (max) at 50. Public task cost and performance measurements are unavailable.",
+    tags: ["reasoning", "multimodal", "coding", "agentic"],
+    officialUrl: "https://artificialanalysis.ai/models/muse-wonder-full",
+  },
+  {
+    id: "muse-wonder-high",
+    name: "Muse Wonder (high)",
+    creator: "meta",
+    creatorDisplayName: "Meta",
+    releaseDate: "2026-10-12",
+    weightsType: "proprietary",
+    contextWindowTokens: 1000000,
+    maxOutputTokens: 64000,
+    isReasoningModel: true,
+    reasoningType: "extended-thinking",
+    modalities: ["text", "vision", "audio", "video"],
+    quality: {
+      intelligenceIndex: 41,
+      mmluPro: null,
+      gpqaDiamond: null,
+      sweBenchVerified: null,
+      humanitiesLastExam: null,
+      chatbotArenaElo: null,
+      omniscienceAccuracy: null,
+      omniscienceNonHallucination: null,
+      math500: null,
+      briefcaseV11: 1610,
+      gdpvalAa: null,
+      terminalBench40: 38.4,
+      frontierCode20: 26.6,
+      analystAgentAa: null,
+      itBenchAa: null,
+      automationBenchAa: 67.2,
+      harveyLabAa: null,
+      gdpPdfAllPass: 29.2,
+      hleDiamond: 34.5,
+      terminalBenchScience01: 21.9,
+      critPtV2HardSubset: 51,
+    },
+    performance: {
+      outputSpeedTokensPerSec: { median: 118 },
+      ttftSeconds: null,
+      timeToFirstAnswerTokenSeconds: 10.12,
+      endToEnd500TokensSec: null,
+      timePerTaskMinutes: 9.4,
+    },
+    pricing: {
+      blendedPricePer1M: 8,
+      sourceBlendedPricePer1M: 2.94,
+      sourceBlendedPriceBasis: "Artificial Analysis 7:2:1 cache-hit/input/output mix",
+      inputPricePer1M: 4,
+      outputPricePer1M: 20,
+      cacheHitPricePer1M: 0.2,
+      costPerTaskUsd: 4.56,
+    },
+    summary:
+      "Muse Wonder (high) scores 41 on Artificial Analysis Intelligence Index v5.0.1. Source-reported task cost is $4.56; input supports text, image, speech, and video.",
+    tags: ["reasoning", "multimodal", "coding", "agentic"],
+    officialUrl: "https://artificialanalysis.ai/models/muse-wonder",
   },
   {
     id: "kimi-k3-1-pro",
@@ -1182,9 +1257,9 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
     maxOutputTokens: 64000,
     isReasoningModel: true,
     reasoningType: "extended-thinking",
-    modalities: ["text", "vision"],
+    modalities: ["text", "vision", "audio", "video"],
     quality: {
-      intelligenceIndex: 52,
+      intelligenceIndex: 44,
       mmluPro: null,
       gpqaDiamond: 80.8,
       sweBenchVerified: 67.4,
@@ -1525,27 +1600,27 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
     name: "Muse Wonder (max)",
     creator: "meta",
     creatorDisplayName: "Meta",
-    releaseDate: "2026-09-20",
+    releaseDate: "2026-10-12",
     weightsType: "proprietary",
-    contextWindowTokens: 1050000,
+    contextWindowTokens: 1000000,
     maxOutputTokens: 64000,
     isReasoningModel: true,
     reasoningType: "extended-thinking",
-    modalities: ["text", "vision"],
+    modalities: ["text", "vision", "audio", "video"],
     quality: {
-      intelligenceIndex: 52,
+      intelligenceIndex: 44,
       mmluPro: null,
       gpqaDiamond: 78.4,
       sweBenchVerified: 65.2,
       humanitiesLastExam: 50,
       chatbotArenaElo: 1422,
-      omniscienceAccuracy: 41.1,
-      omniscienceNonHallucination: 73.5,
+      omniscienceAccuracy: 38,
+      omniscienceNonHallucination: 79.1,
       math500: 91.6,
       briefcaseV11: 1659,
       gdpvalAa: 1770,
       terminalBench40: 52,
-      frontierCode20: null,
+      frontierCode20: 27.9,
       analystAgentAa: null,
       itBenchAa: null,
       automationBenchAa: 68.1,
@@ -1553,30 +1628,28 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       gdpPdfAllPass: 30.6,
       hleDiamond: 39.0,
       terminalBenchScience01: 25.7,
+      critPtV2HardSubset: 50.5,
     },
     performance: {
-      outputSpeedTokensPerSec: {
-        median: 176,
-        p90: 202,
-      },
-      ttftSeconds: {
-        median: 35.99,
-        p90: 44.99,
-      },
-      endToEnd500TokensSec: 50.16,
-      reasoningDurationMedianSec: 36,
+      outputSpeedTokensPerSec: { median: 114 },
+      ttftSeconds: null,
+      timeToFirstAnswerTokenSeconds: 20.92,
+      endToEnd500TokensSec: null,
+      timePerTaskMinutes: 14.1,
     },
     pricing: {
-      blendedPricePer1M: 4.52,
-      inputPricePer1M: 2.712,
-      outputPricePer1M: 8.136,
-      cacheHitPricePer1M: 0.678,
-      costPerTaskUsd: 0.0226,
+      blendedPricePer1M: 8,
+      sourceBlendedPricePer1M: 2.94,
+      sourceBlendedPriceBasis: "Artificial Analysis 7:2:1 cache-hit/input/output mix",
+      inputPricePer1M: 4,
+      outputPricePer1M: 20,
+      cacheHitPricePer1M: 0.2,
+      costPerTaskUsd: 6.95,
     },
     summary:
-      "Muse Wonder (max) included in Sara Analysis’s benchmark snapshot; reported by Meta. Intelligence score: 52/100, throughput: 176 tok/s.",
-    tags: ["reasoning", "open-weights", "high-throughput", "coding", "agentic"],
-    officialUrl: "https://artificialanalysis.ai",
+      "Muse Wonder (max) scores 44 on Artificial Analysis Intelligence Index v5.0.1. Source-reported task cost is $6.95; input supports text, image, speech, and video.",
+    tags: ["reasoning", "multimodal", "coding", "agentic"],
+    officialUrl: "https://artificialanalysis.ai/models/muse-wonder",
   },
   {
     id: "gpt-6-astra-xhigh",
@@ -17003,6 +17076,7 @@ export const AA_INTELLIGENCE_INDEX_TOKEN_TOTALS_BY_MODEL_ID: Record<
   "nemotron-3-5-super-vl": { inputTokens: 4_651_335_463, outputTokens: 119_398_188 },
   "aa-inkling-2-small": { inputTokens: 18_068_482_463, outputTokens: 154_410_981 },
   "muse-wonder-full-max": { inputTokens: 8_601_063_103, outputTokens: 111_539_103 },
+  "muse-wonder-high": { inputTokens: 7_110_000_000, outputTokens: 72_800_000 },
   "aa-mistral-large-4-high": { inputTokens: 7_471_723_649, outputTokens: 107_091_351 },
   "deepseek-v4-1-flash-max": { inputTokens: 19_783_376_740, outputTokens: 174_355_958 },
   "deepseek-v4-pro-0813-max": { inputTokens: 13_000_000_000, outputTokens: 119_000_000 },

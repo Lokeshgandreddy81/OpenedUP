@@ -158,6 +158,7 @@ export const CREATOR_DISPLAY_NAMES: Record<string, string> = {
 export const CREATOR_LOGO_MAP: Record<string, string> = {
   // Frontier labs
   anthropic: "/img/logos/anthropic.svg",
+  cognition: "/img/logos/devin.svg", // Devin product symbol from the official brand assets.
   openai: "/img/logos/openai.svg",
   recursive: "/img/logos/recursive.png",
   openrouter: "/img/logos/openrouter.png",

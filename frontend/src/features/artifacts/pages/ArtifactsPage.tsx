@@ -1332,11 +1332,11 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
             onClick={(e) => e.stopPropagation()}
             className="flex max-h-[min(88vh,920px)] w-full max-w-6xl flex-col rounded-[28px] border border-neutral-200/60 bg-white p-5 shadow-[0_28px_90px_rgba(0,0,0,0.22)] md:p-7"
           >
-            <div className="flex items-center justify-between pb-4 border-b border-neutral-200/60">
-              <div className="min-w-0 pr-4">
+            <div className="flex items-center justify-between pb-4 border-b border-neutral-200/60 max-sm:flex-col max-sm:items-stretch max-sm:gap-3">
+              <div className="min-w-0 pr-4 max-sm:pr-0">
                 <h2
                   id="artifact-preview-title"
-                  className="max-w-[min(65vw,720px)] truncate text-[20px] font-serif font-semibold tracking-tight text-neutral-950"
+                  className="max-w-[min(65vw,720px)] truncate text-[20px] font-serif font-semibold tracking-tight text-neutral-950 max-sm:max-w-full max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere]"
                 >
                   {presentArtifactTitle(selectedArtifact.title)}
                 </h2>
@@ -1346,7 +1346,7 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
                     : `${selectedArtifact.category === "Documents" ? "Document" : selectedArtifact.language || "Code"} · ${formatArtifactSize(selectedArtifact.content.length)} · ${formatUpdatedAt(selectedArtifact.updatedAt)}`}
                 </span>
               </div>
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex shrink-0 items-center gap-2 max-sm:justify-between max-sm:gap-1">
                 <button
                   type="button"
                   aria-label="Export artifact"
@@ -1397,6 +1397,7 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
               }
             >
               <ArtifactContentView
+                key={selectedArtifact.id}
                 category={selectedArtifact.category}
                 content={selectedArtifact.content}
                 language={selectedArtifact.language}

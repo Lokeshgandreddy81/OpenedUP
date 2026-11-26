@@ -1142,11 +1142,11 @@ export const ProjectsScreen: React.FC<{
                       <div className="relative z-10 flex min-w-0 flex-1 flex-col justify-between pointer-events-none">
                         <div className="flex min-w-0 items-start justify-between gap-3 pb-3">
                           <div className="min-w-0">
-                            <h3 className="max-sm:break-words max-sm:[overflow-wrap:anywhere] font-serif text-[18px] sm:text-[19px] leading-snug font-normal text-neutral-900 transition-colors group-hover:text-neutral-950 sm:truncate">
+                            <h3 className="max-lg:break-words max-lg:[overflow-wrap:anywhere] font-serif text-[18px] sm:text-[19px] leading-snug font-normal text-neutral-900 transition-colors group-hover:text-neutral-950 lg:truncate">
                               {project.name}
                             </h3>
                             {project.description && (
-                              <p className="mt-1.5 line-clamp-2 max-sm:line-clamp-none text-[13px] leading-relaxed text-neutral-600">
+                              <p className="mt-1.5 line-clamp-2 max-lg:line-clamp-none text-[13px] leading-relaxed text-neutral-600">
                                 {project.description}
                               </p>
                             )}

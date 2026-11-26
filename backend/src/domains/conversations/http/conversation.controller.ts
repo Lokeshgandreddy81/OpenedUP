@@ -5,7 +5,7 @@ import type {
   UpdateConversationMessageAttachmentsRequest,
   UpdateConversationRequest,
 } from "@charan-interiors/contracts";
-import { ConversationRepository } from "../repositories/conversationRepository.js";
+import { createConversationRepository } from "../../../composition/conversationRepository.js";
 import { getRequestIdentity } from "../../../platform/auth/identity.js";
 import {
   deleteUserUploads,
@@ -28,7 +28,7 @@ function attachmentStoragePaths(messages: Array<{ metadata: Record<string, unkno
   });
 }
 
-const conversations = new ConversationRepository();
+const conversations = createConversationRepository();
 
 async function deleteUnreferencedUserUploads(userId: string, objectPaths: string[]): Promise<void> {
   const referencedPaths = await conversations.getReferencedUploadPaths();

@@ -2681,3 +2681,33 @@ select:focus-visible,
     display: inline;
   }
 }
+
+@media (max-width: 1023px) {
+  .chat-sidebar-conversation-actions {
+    opacity: 1 !important;
+  }
+}
+@media (max-width: 1023px) {
+  .chat-composer-context-menu > button {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 767px) {
+  .chat-composer-context-menu {
+    position: fixed !important;
+    inset-inline: 0.5rem !important;
+    inset-block-start: auto !important;
+    inset-block-end: calc(5rem + env(safe-area-inset-bottom)) !important;
+    width: auto !important;
+    max-height: calc(100dvh - 6rem - env(safe-area-inset-bottom)) !important;
+  }
+
+  .chat-model-selector-dropdown {
+    position: fixed !important;
+    inset-inline: 0.5rem !important;
+    inset-block-start: auto !important;
+    inset-block-end: calc(5rem + env(safe-area-inset-bottom)) !important;
+    width: auto !important;
+  }
+}

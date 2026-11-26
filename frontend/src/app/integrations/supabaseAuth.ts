@@ -31,6 +31,18 @@ export async function signInForChat(): Promise<void> {
   if (error) throw error;
 }
 
+export async function requestPasswordReset(email: string): Promise<void> {
+  const { error } = await requireSupabase().auth.resetPasswordForEmail(email, {
+    redirectTo: authCallbackUrl("/reset-password?mode=update"),
+  });
+  if (error) throw error;
+}
+
+export async function updatePassword(password: string): Promise<void> {
+  const { error } = await requireSupabase().auth.updateUser({ password });
+  if (error) throw error;
+}
+
 export async function getSupabaseAccessToken(): Promise<string | null> {
   const isMockAuthEnabled =
     import.meta.env.DEV && import.meta.env.VITE_E2E_MOCK_AUTH === "true";

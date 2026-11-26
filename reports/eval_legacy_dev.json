@@ -1,0 +1,646 @@
+{
+  "evaluation_protocol": "Chapter Extraction Playbook Phase 2",
+  "metrics": {
+    "by_doc_type": {
+      "book": {
+        "auto_accept_rate": {
+          "ci_95": [
+            0.3424,
+            1.0
+          ],
+          "n": 2,
+          "rate": 1.0
+        },
+        "boundary_f1_t0_notitle": {
+          "ci_95": [
+            0.8504,
+            1.0
+          ],
+          "f1": 0.901
+        },
+        "boundary_f1_t0_primary": {
+          "ci_95": [
+            0.7538,
+            0.8425
+          ],
+          "f1": 0.8125,
+          "precision": 0.8082901554404145,
+          "recall": 0.8167539267015707
+        },
+        "boundary_f1_t1_with_title": {
+          "ci_95": [
+            0.7538,
+            0.8425
+          ],
+          "f1": 0.8125
+        },
+        "document_exact_rate": {
+          "ci_95": [
+            0.0,
+            0.6576
+          ],
+          "n": 2,
+          "rate": 0.0
+        },
+        "error_detection_recall": {
+          "ci_95": [
+            0.0,
+            0.0507
+          ],
+          "n": 72,
+          "rate": 0.0
+        },
+        "llm_usage": {
+          "avg_calls_per_doc": 0.0,
+          "avg_tokens_per_doc": 0.0
+        },
+        "n_docs": 2,
+        "name": "book",
+        "no_structure_misroute_rate": {
+          "ci_95": null,
+          "n": 0,
+          "rate": null
+        },
+        "silent_wrong_rate": {
+          "ci_95": [
+            0.3424,
+            1.0
+          ],
+          "n": 2,
+          "rate": 1.0,
+          "rule_of_three_bound": null
+        },
+        "type_accuracy": 0.8323699421965318
+      },
+      "other": {
+        "auto_accept_rate": {
+          "ci_95": [
+            0.2065,
+            1.0
+          ],
+          "n": 1,
+          "rate": 1.0
+        },
+        "boundary_f1_t0_notitle": {
+          "ci_95": [
+            1.0,
+            1.0
+          ],
+          "f1": 1.0
+        },
+        "boundary_f1_t0_primary": {
+          "ci_95": [
+            1.0,
+            1.0
+          ],
+          "f1": 1.0,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "boundary_f1_t1_with_title": {
+          "ci_95": [
+            1.0,
+            1.0
+          ],
+          "f1": 1.0
+        },
+        "document_exact_rate": {
+          "ci_95": [
+            0.2065,
+            1.0
+          ],
+          "n": 1,
+          "rate": 1.0
+        },
+        "error_detection_recall": {
+          "ci_95": null,
+          "n": 0,
+          "rate": null
+        },
+        "llm_usage": {
+          "avg_calls_per_doc": 0.0,
+          "avg_tokens_per_doc": 0.0
+        },
+        "n_docs": 1,
+        "name": "other",
+        "no_structure_misroute_rate": {
+          "ci_95": null,
+          "n": 0,
+          "rate": null
+        },
+        "silent_wrong_rate": {
+          "ci_95": [
+            0.0,
+            0.7935
+          ],
+          "n": 1,
+          "rate": 0.0,
+          "rule_of_three_bound": 3.0
+        },
+        "type_accuracy": 1.0
+      }
+    },
+    "by_language": {
+      "en": {
+        "auto_accept_rate": {
+          "ci_95": [
+            0.4385,
+            1.0
+          ],
+          "n": 3,
+          "rate": 1.0
+        },
+        "boundary_f1_t0_notitle": {
+          "ci_95": [
+            0.8504,
+            1.0
+          ],
+          "f1": 0.901
+        },
+        "boundary_f1_t0_primary": {
+          "ci_95": [
+            0.7538,
+            1.0
+          ],
+          "f1": 0.8125,
+          "precision": 0.8082901554404145,
+          "recall": 0.8167539267015707
+        },
+        "boundary_f1_t1_with_title": {
+          "ci_95": [
+            0.7538,
+            1.0
+          ],
+          "f1": 0.8125
+        },
+        "document_exact_rate": {
+          "ci_95": [
+            0.0615,
+            0.7923
+          ],
+          "n": 3,
+          "rate": 0.3333
+        },
+        "error_detection_recall": {
+          "ci_95": [
+            0.0,
+            0.0507
+          ],
+          "n": 72,
+          "rate": 0.0
+        },
+        "llm_usage": {
+          "avg_calls_per_doc": 0.0,
+          "avg_tokens_per_doc": 0.0
+        },
+        "n_docs": 3,
+        "name": "en",
+        "no_structure_misroute_rate": {
+          "ci_95": null,
+          "n": 0,
+          "rate": null
+        },
+        "silent_wrong_rate": {
+          "ci_95": [
+            0.2077,
+            0.9385
+          ],
+          "n": 3,
+          "rate": 0.6667,
+          "rule_of_three_bound": null
+        },
+        "type_accuracy": 0.8323699421965318
+      }
+    },
+    "by_scanned": {
+      "digital": {
+        "auto_accept_rate": {
+          "ci_95": [
+            0.4385,
+            1.0
+          ],
+          "n": 3,
+          "rate": 1.0
+        },
+        "boundary_f1_t0_notitle": {
+          "ci_95": [
+            0.8504,
+            1.0
+          ],
+          "f1": 0.901
+        },
+        "boundary_f1_t0_primary": {
+          "ci_95": [
+            0.7538,
+            1.0
+          ],
+          "f1": 0.8125,
+          "precision": 0.8082901554404145,
+          "recall": 0.8167539267015707
+        },
+        "boundary_f1_t1_with_title": {
+          "ci_95": [
+            0.7538,
+            1.0
+          ],
+          "f1": 0.8125
+        },
+        "document_exact_rate": {
+          "ci_95": [
+            0.0615,
+            0.7923
+          ],
+          "n": 3,
+          "rate": 0.3333
+        },
+        "error_detection_recall": {
+          "ci_95": [
+            0.0,
+            0.0507
+          ],
+          "n": 72,
+          "rate": 0.0
+        },
+        "llm_usage": {
+          "avg_calls_per_doc": 0.0,
+          "avg_tokens_per_doc": 0.0
+        },
+        "n_docs": 3,
+        "name": "digital",
+        "no_structure_misroute_rate": {
+          "ci_95": null,
+          "n": 0,
+          "rate": null
+        },
+        "silent_wrong_rate": {
+          "ci_95": [
+            0.2077,
+            0.9385
+          ],
+          "n": 3,
+          "rate": 0.6667,
+          "rule_of_three_bound": null
+        },
+        "type_accuracy": 0.8323699421965318
+      }
+    },
+    "by_script": {
+      "Latin": {
+        "auto_accept_rate": {
+          "ci_95": [
+            0.2065,
+            1.0
+          ],
+          "n": 1,
+          "rate": 1.0
+        },
+        "boundary_f1_t0_notitle": {
+          "ci_95": [
+            1.0,
+            1.0
+          ],
+          "f1": 1.0
+        },
+        "boundary_f1_t0_primary": {
+          "ci_95": [
+            1.0,
+            1.0
+          ],
+          "f1": 1.0,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "boundary_f1_t1_with_title": {
+          "ci_95": [
+            1.0,
+            1.0
+          ],
+          "f1": 1.0
+        },
+        "document_exact_rate": {
+          "ci_95": [
+            0.2065,
+            1.0
+          ],
+          "n": 1,
+          "rate": 1.0
+        },
+        "error_detection_recall": {
+          "ci_95": null,
+          "n": 0,
+          "rate": null
+        },
+        "llm_usage": {
+          "avg_calls_per_doc": 0.0,
+          "avg_tokens_per_doc": 0.0
+        },
+        "n_docs": 1,
+        "name": "Latin",
+        "no_structure_misroute_rate": {
+          "ci_95": null,
+          "n": 0,
+          "rate": null
+        },
+        "silent_wrong_rate": {
+          "ci_95": [
+            0.0,
+            0.7935
+          ],
+          "n": 1,
+          "rate": 0.0,
+          "rule_of_three_bound": 3.0
+        },
+        "type_accuracy": 1.0
+      },
+      "latin": {
+        "auto_accept_rate": {
+          "ci_95": [
+            0.3424,
+            1.0
+          ],
+          "n": 2,
+          "rate": 1.0
+        },
+        "boundary_f1_t0_notitle": {
+          "ci_95": [
+            0.8504,
+            1.0
+          ],
+          "f1": 0.901
+        },
+        "boundary_f1_t0_primary": {
+          "ci_95": [
+            0.7538,
+            0.8425
+          ],
+          "f1": 0.8125,
+          "precision": 0.8082901554404145,
+          "recall": 0.8167539267015707
+        },
+        "boundary_f1_t1_with_title": {
+          "ci_95": [
+            0.7538,
+            0.8425
+          ],
+          "f1": 0.8125
+        },
+        "document_exact_rate": {
+          "ci_95": [
+            0.0,
+            0.6576
+          ],
+          "n": 2,
+          "rate": 0.0
+        },
+        "error_detection_recall": {
+          "ci_95": [
+            0.0,
+            0.0507
+          ],
+          "n": 72,
+          "rate": 0.0
+        },
+        "llm_usage": {
+          "avg_calls_per_doc": 0.0,
+          "avg_tokens_per_doc": 0.0
+        },
+        "n_docs": 2,
+        "name": "latin",
+        "no_structure_misroute_rate": {
+          "ci_95": null,
+          "n": 0,
+          "rate": null
+        },
+        "silent_wrong_rate": {
+          "ci_95": [
+            0.3424,
+            1.0
+          ],
+          "n": 2,
+          "rate": 1.0,
+          "rule_of_three_bound": null
+        },
+        "type_accuracy": 0.8323699421965318
+      }
+    },
+    "failing_documents": [
+      {
+        "confidence": 0.95,
+        "doc_id": "ee1d6f28fa9cab249c86699dc61ce0fa65abccb977f1eb1329b402792bd85b69",
+        "doc_type": "book",
+        "reasons": [
+          "Missed 19 gold boundary(s)",
+          "Extra 21 predicted boundary(s)",
+          "Title mismatch on page-matched boundary",
+          "Segment type mismatch on matched boundary (81.5%)"
+        ],
+        "status": "auto_accepted"
+      },
+      {
+        "confidence": 0.95,
+        "doc_id": "ed1b7688772f0e895f3e4c65d8cec961a0aa2da37fe534fe408313dd8abc4445",
+        "doc_type": "book",
+        "reasons": [
+          "Missed 16 gold boundary(s)",
+          "Extra 16 predicted boundary(s)",
+          "Title mismatch on page-matched boundary",
+          "Segment type mismatch on matched boundary (86.2%)"
+        ],
+        "status": "auto_accepted"
+      }
+    ],
+    "overall": {
+      "auto_accept_rate": {
+        "ci_95": [
+          0.4385,
+          1.0
+        ],
+        "n": 3,
+        "rate": 1.0
+      },
+      "boundary_f1_t0_notitle": {
+        "ci_95": [
+          0.8504,
+          1.0
+        ],
+        "f1": 0.901
+      },
+      "boundary_f1_t0_primary": {
+        "ci_95": [
+          0.7538,
+          1.0
+        ],
+        "f1": 0.8125,
+        "precision": 0.8082901554404145,
+        "recall": 0.8167539267015707
+      },
+      "boundary_f1_t1_with_title": {
+        "ci_95": [
+          0.7538,
+          1.0
+        ],
+        "f1": 0.8125
+      },
+      "document_exact_rate": {
+        "ci_95": [
+          0.0615,
+          0.7923
+        ],
+        "n": 3,
+        "rate": 0.3333
+      },
+      "error_detection_recall": {
+        "ci_95": [
+          0.0,
+          0.0507
+        ],
+        "n": 72,
+        "rate": 0.0
+      },
+      "llm_usage": {
+        "avg_calls_per_doc": 0.0,
+        "avg_tokens_per_doc": 0.0
+      },
+      "n_docs": 3,
+      "name": "overall",
+      "no_structure_misroute_rate": {
+        "ci_95": null,
+        "n": 0,
+        "rate": null
+      },
+      "silent_wrong_rate": {
+        "ci_95": [
+          0.2077,
+          0.9385
+        ],
+        "n": 3,
+        "rate": 0.6667,
+        "rule_of_three_bound": null
+      },
+      "type_accuracy": 0.8323699421965318
+    },
+    "reliability_table": [
+      {
+        "bucket": "[0.0, 0.1)",
+        "doc_count": 0,
+        "errors": 0,
+        "mean_boundary_f1": 0.0,
+        "mean_confidence": 0.05,
+        "observed_exact_rate": 0.0
+      },
+      {
+        "bucket": "[0.1, 0.2)",
+        "doc_count": 0,
+        "errors": 0,
+        "mean_boundary_f1": 0.0,
+        "mean_confidence": 0.15,
+        "observed_exact_rate": 0.0
+      },
+      {
+        "bucket": "[0.2, 0.3)",
+        "doc_count": 0,
+        "errors": 0,
+        "mean_boundary_f1": 0.0,
+        "mean_confidence": 0.25,
+        "observed_exact_rate": 0.0
+      },
+      {
+        "bucket": "[0.3, 0.4)",
+        "doc_count": 0,
+        "errors": 0,
+        "mean_boundary_f1": 0.0,
+        "mean_confidence": 0.35,
+        "observed_exact_rate": 0.0
+      },
+      {
+        "bucket": "[0.4, 0.5)",
+        "doc_count": 0,
+        "errors": 0,
+        "mean_boundary_f1": 0.0,
+        "mean_confidence": 0.45,
+        "observed_exact_rate": 0.0
+      },
+      {
+        "bucket": "[0.5, 0.6)",
+        "doc_count": 0,
+        "errors": 0,
+        "mean_boundary_f1": 0.0,
+        "mean_confidence": 0.55,
+        "observed_exact_rate": 0.0
+      },
+      {
+        "bucket": "[0.6, 0.7)",
+        "doc_count": 0,
+        "errors": 0,
+        "mean_boundary_f1": 0.0,
+        "mean_confidence": 0.65,
+        "observed_exact_rate": 0.0
+      },
+      {
+        "bucket": "[0.7, 0.8)",
+        "doc_count": 0,
+        "errors": 0,
+        "mean_boundary_f1": 0.0,
+        "mean_confidence": 0.75,
+        "observed_exact_rate": 0.0
+      },
+      {
+        "bucket": "[0.8, 0.9)",
+        "doc_count": 0,
+        "errors": 0,
+        "mean_boundary_f1": 0.0,
+        "mean_confidence": 0.85,
+        "observed_exact_rate": 0.0
+      },
+      {
+        "bucket": "[0.9, 1.0)",
+        "doc_count": 3,
+        "errors": 2,
+        "mean_boundary_f1": 0.8655,
+        "mean_confidence": 0.95,
+        "observed_exact_rate": 0.3333
+      }
+    ]
+  },
+  "pipeline_name": "legacy",
+  "runtime_timings": {
+    "by_doc_type": {
+      "book": {
+        "p50_ms": 316.48,
+        "p95_ms": 492.8
+      },
+      "other": {
+        "p50_ms": 159.09,
+        "p95_ms": 159.09
+      }
+    },
+    "by_language": {
+      "en": {
+        "p50_ms": 159.09,
+        "p95_ms": 477.06
+      }
+    },
+    "by_scanned": {
+      "digital": {
+        "p50_ms": 159.09,
+        "p95_ms": 477.06
+      }
+    },
+    "by_script": {
+      "Latin": {
+        "p50_ms": 159.09,
+        "p95_ms": 159.09
+      },
+      "latin": {
+        "p50_ms": 316.48,
+        "p95_ms": 492.8
+      }
+    },
+    "overall": {
+      "p50_ms": 159.09,
+      "p95_ms": 477.06
+    }
+  },
+  "split": "dev",
+  "total_documents": 3
+}

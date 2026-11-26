@@ -14,6 +14,7 @@ export interface CodingAgentTokenUsageModel extends FilterableModel {
 const normalizedModelName = (value: string) =>
   value
     .toLowerCase()
+    .replace(/\b(?:default\s+fallback|with\s+fallback|fallback)\b/g, " ")
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 
@@ -21,7 +22,29 @@ const CATALOG_NAME_ALIASES: Record<string, string> = {
   "mistral large 4": "mistral large 4 preview",
 };
 
-const catalogIdsFor = (agent: string, configuration: string, modelNames: string[]) => {
+const wrapModelLabel = (value: string, maxLength = 15) => {
+  const words = value.split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let line = "";
+
+  for (const word of words) {
+    if (line && `${line} ${word}`.length > maxLength) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = line ? `${line} ${word}` : word;
+    }
+  }
+
+  if (line) lines.push(line);
+  return lines;
+};
+
+export const catalogIdsForArtificialAnalysisRow = (
+  agent: string,
+  configuration: string,
+  modelNames: string[]
+) => {
   if (agent === "Devin Fusion CLI") {
     return resolveCodingAgentToModelIds("devin-fusion-opus-luna");
   }
@@ -37,10 +60,9 @@ const catalogIdsFor = (agent: string, configuration: string, modelNames: string[
       normalizedModelName(CATALOG_NAME_ALIASES[normalizedModelName(name)] ?? name)
     )
   );
-  return BENCHMARK_MODELS.filter((model) => {
-    const modelBase = model.name.split(" (")[0] ?? model.name;
-    return normalizedNames.has(normalizedModelName(modelBase));
-  }).map((model) => model.id);
+  return BENCHMARK_MODELS.filter((model) => normalizedNames.has(normalizedModelName(model.name))).map(
+    (model) => model.id
+  );
 };
 
 const modelLinesFor = (configuration: string, modelBase: string) => {
@@ -52,7 +74,8 @@ const modelLinesFor = (configuration: string, modelBase: string) => {
         .split(",")
         .map((part) => part.trim())
         .filter(Boolean);
-  return configuration.includes(" + ") ? details : [modelBase, ...details];
+  const lines = configuration.includes(" + ") ? details : [modelBase, ...details];
+  return lines.flatMap((line) => wrapModelLabel(line)).slice(0, 3);
 };
 
 export const CODING_AGENT_TOKEN_USAGE_MODELS: CodingAgentTokenUsageModel[] =
@@ -71,7 +94,7 @@ export const CODING_AGENT_TOKEN_USAGE_MODELS: CodingAgentTokenUsageModel[] =
       modelLines: modelLinesFor(configuration, modelBase).slice(0, 3),
       providerDisplay: representative?.providerDisplay,
       totalTokens: row.totalTokens / 1_000_000,
-      catalogModelIds: catalogIdsFor(row.agent, configuration, modelNames),
+      catalogModelIds: catalogIdsForArtificialAnalysisRow(row.agent, configuration, modelNames),
     };
   });
 
@@ -82,17 +105,8 @@ export const DEFAULT_CODING_AGENT_TOKEN_USAGE_MODEL_IDS = [...CODING_AGENT_TOKEN
 
 export const filterCodingAgentTokenUsageModels = (
   models: CodingAgentTokenUsageModel[],
-  selectedModelIds: string[],
-  selectedCatalogIds: string[],
-  allCatalogIds: string[]
+  selectedModelIds: string[]
 ) =>
   models
-    .filter(
-      (model) =>
-        selectedModelIds.includes(model.id) &&
-        (selectedCatalogIds.length === allCatalogIds.length &&
-        allCatalogIds.every((id) => selectedCatalogIds.includes(id))
-          ? true
-          : model.catalogModelIds.some((id) => selectedCatalogIds.includes(id)))
-    )
+    .filter((model) => selectedModelIds.includes(model.id))
     .sort((a, b) => b.totalTokens - a.totalTokens);

@@ -1,13 +1,14 @@
-import React, { useMemo, useRef, useState } from "react";
-import { Info } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Info } from "lucide-react";
 import {
   CODING_AGENT_TOKEN_USAGE_MODELS,
   DEFAULT_CODING_AGENT_TOKEN_USAGE_MODEL_IDS,
   filterCodingAgentTokenUsageModels,
 } from "../data/codingAgentTokenUsage";
-import { BENCHMARK_CATALOG_FILTER_ITEMS, ModelsFilterControl } from "../ui/ChartCardControls";
-const TOKEN_USAGE_COLOR = "#D07A5D";
+import { ModelsFilterControl } from "../ui/ChartCardControls";
+import { getBenchmarkChartColor } from "../ui/creatorBranding";
 const MAX_TOTAL_TOKENS_M = 30;
+const TOKEN_USAGE_PAGE_SIZE = 8;
 
 const formatM = (value: number): string => {
   if (value < 1) return `${Math.round(value * 1000)}k`;
@@ -16,70 +17,52 @@ const formatM = (value: number): string => {
 };
 
 // ── Chart geometry ──
-const SVG_HEIGHT = 265;
-const BASELINE_Y = 175;
+const SVG_HEIGHT = 320;
+const BASELINE_Y = 198;
 const MAX_BAR_HEIGHT = 145;
-const GRIDLINE_VALUES = [5, 10, 15, 20, 25];
 
 export const TokenUsageChartCard: React.FC = () => {
   const [selectedModelIds, setSelectedModelIds] = useState<string[]>(() => [
     ...DEFAULT_CODING_AGENT_TOKEN_USAGE_MODEL_IDS,
   ]);
-  const [selectedCatalogIds, setSelectedCatalogIds] = useState<string[]>(() =>
-    BENCHMARK_CATALOG_FILTER_ITEMS.map((model) => model.id)
-  );
   const [hoveredModel, setHoveredModel] = useState<
     (typeof CODING_AGENT_TOKEN_USAGE_MODELS)[number] | null
   >(null);
   const [tooltipPos, setTooltipPos] = useState<{ x: number; y: number } | null>(null);
+  const [page, setPage] = useState(0);
 
   const containerRef = useRef<HTMLDivElement>(null);
 
   const chartModels = useMemo(
-    () =>
-      filterCodingAgentTokenUsageModels(
-        CODING_AGENT_TOKEN_USAGE_MODELS,
-        selectedModelIds,
-        selectedCatalogIds,
-        BENCHMARK_CATALOG_FILTER_ITEMS.map((item) => item.id)
-      ),
-    [selectedModelIds, selectedCatalogIds]
+    () => filterCodingAgentTokenUsageModels(CODING_AGENT_TOKEN_USAGE_MODELS, selectedModelIds),
+    [selectedModelIds]
+  );
+  const pageCount = Math.max(1, Math.ceil(chartModels.length / TOKEN_USAGE_PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
+  const pageModels = chartModels.slice(
+    safePage * TOKEN_USAGE_PAGE_SIZE,
+    (safePage + 1) * TOKEN_USAGE_PAGE_SIZE
   );
 
-  const catalogOptions = useMemo(() => {
-    const availableModelIds = new Set(
-      CODING_AGENT_TOKEN_USAGE_MODELS.flatMap((model) => model.catalogModelIds)
-    );
-    return BENCHMARK_CATALOG_FILTER_ITEMS.map((item) => ({
-      ...item,
-      badge: availableModelIds.has(item.id) ? "Has data" : "No data",
-    }));
-  }, []);
+  useEffect(() => setPage(0), [selectedModelIds]);
 
   const effectiveMaxTokens = useMemo(() => {
     const maxObserved = Math.max(...chartModels.map((model) => model.totalTokens), 0.1);
     return Math.max(MAX_TOTAL_TOKENS_M, Math.ceil(maxObserved / 5) * 5);
   }, [chartModels]);
 
-  const SVG_TOTAL_WIDTH = Math.max(1140, chartModels.length * 76);
-  const slotWidth = SVG_TOTAL_WIDTH / Math.max(1, chartModels.length);
+  const SVG_TOTAL_WIDTH = Math.max(1140, pageModels.length * 100);
+  const slotWidth = SVG_TOTAL_WIDTH / Math.max(1, pageModels.length);
   const barWidth = Math.min(46, Math.max(36, slotWidth - 28));
 
   return (
-    <div className="w-full max-w-[1560px] mx-auto font-sans px-1">
-      <div ref={containerRef} className="w-full bg-white relative select-none">
-        {/* ── Tab bar ── */}
-        <div className="flex items-center gap-1 px-6 sm:px-8 pt-4 pb-3 border-b border-transparent">
-          <span className="px-3.5 py-1.5 text-[11px] font-medium bg-neutral-100 text-neutral-900 select-none">
-            Token Usage
-          </span>
-        </div>
-
-        <div className="p-6 sm:p-8">
+    <div className="w-full max-w-[1560px] mx-auto font-sans">
+      <div ref={containerRef} className="w-full bg-white relative select-none overflow-x-auto" data-mobile-horizontal-scroll="intentional">
+        <div className="p-6 sm:p-10 lg:p-12">
           {/* ── Title, Subtitle & Action Controls Row ── */}
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-2">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-5 mb-8">
             <div className="flex flex-col max-w-2xl">
-              <h3 className="font-serif text-[24px] sm:text-[26px] font-normal text-neutral-900 tracking-tight leading-tight">
+              <h3 className="font-serif text-[26px] sm:text-[28px] font-normal text-neutral-900 tracking-tight leading-tight">
                 Token Usage per Task
               </h3>
               <p className="text-[12.5px] text-neutral-500 mt-1 leading-normal">
@@ -94,31 +77,15 @@ export const TokenUsageChartCard: React.FC = () => {
                 onChangeSelection={setSelectedModelIds}
                 defaultIds={DEFAULT_CODING_AGENT_TOKEN_USAGE_MODEL_IDS}
                 swatchColorFor={(model) => model.modelColor}
-                selectedCatalogIds={selectedCatalogIds}
-                onChangeCatalogSelection={setSelectedCatalogIds}
-                catalogOptions={catalogOptions}
               />
-            </div>
-          </div>
-
-          {/* ── Legend + Watermark ── */}
-          <div className="flex items-center justify-between w-full mb-2">
-            <div className="flex items-center gap-4">
-              <span className="inline-flex items-center gap-1.5 text-[12px] text-neutral-600">
-                <span
-                  className="w-2.5 h-2.5 rounded-full"
-                  style={{ backgroundColor: TOKEN_USAGE_COLOR }}
-                />
-                Total tokens per task
-              </span>
             </div>
           </div>
 
           {/* ── Chart ── */}
           {chartModels.length === 0 ? (
-            <div className="flex items-center justify-center h-[265px]">
+            <div className="flex items-center justify-center h-[320px]">
               <p className="text-[13px] text-neutral-500">
-                {selectedModelIds.length === 0 || selectedCatalogIds.length === 0
+                {selectedModelIds.length === 0
                   ? "No models selected."
                   : "No token measurements are available for the selected models."}
               </p>
@@ -129,32 +96,25 @@ export const TokenUsageChartCard: React.FC = () => {
                 role="img"
                 aria-labelledby="coding-agent-token-chart-title coding-agent-token-chart-description"
                 viewBox={`0 0 ${SVG_TOTAL_WIDTH} ${SVG_HEIGHT}`}
-                className="w-full h-auto overflow-visible select-none"
-                style={{ minWidth: `${SVG_TOTAL_WIDTH}px`, maxHeight: "310px" }}
+                className="block w-full overflow-visible select-none"
+                style={{ height: SVG_HEIGHT, minWidth: SVG_TOTAL_WIDTH }}
+                preserveAspectRatio="none"
               >
                 <title id="coding-agent-token-chart-title">Mean tokens per coding task</title>
                 <desc id="coding-agent-token-chart-description">
                   Bar chart comparing the mean total tokens per task for selected coding-agent
                   configurations. Exact values are available in the data table after the chart.
                 </desc>
-                {/* Gridlines */}
-                {GRIDLINE_VALUES.map((value) => {
-                  const y = BASELINE_Y - (value / effectiveMaxTokens) * MAX_BAR_HEIGHT;
-                  return (
-                    <line
-                      key={value}
-                      x1={0}
-                      x2={SVG_TOTAL_WIDTH}
-                      y1={y}
-                      y2={y}
-                      stroke="#E5E7EB"
-                      strokeWidth={1}
-                      strokeDasharray="3 4"
-                    />
-                  );
-                })}
+                <line
+                  x1={0}
+                  x2={SVG_TOTAL_WIDTH}
+                  y1={BASELINE_Y}
+                  y2={BASELINE_Y}
+                  stroke="#E5E5E5"
+                  strokeWidth={1}
+                />
 
-                {chartModels.map((model, index) => {
+                {pageModels.map((model, index) => {
                   const cx = index * slotWidth + slotWidth / 2;
                   const bx = cx - barWidth / 2;
 
@@ -169,15 +129,14 @@ export const TokenUsageChartCard: React.FC = () => {
                         width={barWidth}
                         height={totalHeight}
                         rx={2.5}
-                        fill={TOKEN_USAGE_COLOR}
+                        fill={getBenchmarkChartColor(model.modelColor)}
                       />
 
-                      {/* Total label above bar */}
                       <text
                         x={cx}
-                        y={topY - 8}
+                        y={totalHeight >= 20 ? topY + Math.min(20, totalHeight / 2 + 4) : topY - 7}
                         textAnchor="middle"
-                        fill="#0F172A"
+                        fill={totalHeight >= 20 ? "#FFFFFF" : "#404040"}
                         fontSize={11.5}
                         fontWeight={600}
                         className="select-none font-sans tabular-nums pointer-events-none"
@@ -286,6 +245,32 @@ export const TokenUsageChartCard: React.FC = () => {
                   );
                 })}
               </svg>
+
+              {pageCount > 1 && (
+                <div className="mt-5 flex items-center justify-end gap-2 text-sm text-neutral-600">
+                  <button
+                    type="button"
+                    aria-label="Previous Token Usage results"
+                    disabled={safePage === 0}
+                    onClick={() => setPage(safePage - 1)}
+                    className="p-1.5 text-neutral-700 transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-30"
+                  >
+                    <ChevronLeft size={16} />
+                  </button>
+                  <span className="tabular-nums">
+                    {safePage + 1} / {pageCount}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Next Token Usage results"
+                    disabled={safePage >= pageCount - 1}
+                    onClick={() => setPage(safePage + 1)}
+                    className="p-1.5 text-neutral-700 transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-30"
+                  >
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
+              )}
 
               <table className="sr-only">
                 <caption>

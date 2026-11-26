@@ -1,24 +1,23 @@
-import React, { useMemo, useRef, useState } from "react";
-import { Info, Plus, X } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Info, Plus, X } from "lucide-react";
 import {
   ALL_CODING_AGENT_MODELS,
   DEFAULT_CODING_AGENT_MODEL_IDS,
   hasSafetyRefusalMeasurements,
-  resolveCodingAgentToModelIds,
   type CodingAgentModelItem,
   type SafetyRefusalBreakdown,
 } from "../data/codingAgentBenchmarks";
 import { ChartModelLabels } from "../ui/ChartModelLabels";
 import { chartLabelSlotWidth } from "../ui/chartModelLabelLayout";
-import { BENCHMARK_CATALOG_FILTER_ITEMS, ModelsFilterControl } from "../ui/ChartCardControls";
+import { ModelsFilterControl } from "../ui/ChartCardControls";
 
 type SafetyTab = "index" | "deepSwe" | "terminalBench" | "sweAtlas";
 
 const SAFETY_TABS: { id: SafetyTab; label: string }[] = [
   { id: "index", label: "Index" },
-  { id: "deepSwe", label: "DeepSWE v1.1" },
-  { id: "terminalBench", label: "Terminal-Bench 4.0" },
-  { id: "sweAtlas", label: "SWE-Atlas-QnA" },
+  { id: "deepSwe", label: "FrontierCode-AA 2.0" },
+  { id: "terminalBench", label: "Terminal-Bench 4.1" },
+  { id: "sweAtlas", label: "SWE-Atlas-QnA-AA" },
 ];
 
 const TAB_HEADERS: Record<SafetyTab, { title: string; subtitle: string }> = {
@@ -28,15 +27,15 @@ const TAB_HEADERS: Record<SafetyTab, { title: string; subtitle: string }> = {
       "Share of retained task attempts with a safety refusal (%) · Equal weight per benchmark · Lower is better",
   },
   deepSwe: {
-    title: "Safety Refusal Rate: DeepSWE v1.1",
+    title: "Safety Refusal Rate: FrontierCode-AA 2.0",
     subtitle: "Share of retained task attempts with a safety refusal (%) · Lower is better",
   },
   terminalBench: {
-    title: "Safety Refusal Rate: Terminal-Bench 4.0",
+    title: "Safety Refusal Rate: Terminal-Bench 4.1",
     subtitle: "Share of retained task attempts with a safety refusal (%) · Lower is better",
   },
   sweAtlas: {
-    title: "Safety Refusal Rate: SWE-Atlas-QnA",
+    title: "Safety Refusal Rate: SWE-Atlas-QnA-AA",
     subtitle: "Share of retained task attempts with a safety refusal (%) · Lower is better",
   },
 };
@@ -65,7 +64,7 @@ const SAFETY_NOTES: { id: string; title: string; body: string[] }[] = [
     title: "Safety Refusal Outcomes",
     body: [
       "Rates show the share of retained task attempts that ended in a safety refusal rather than a normal response. Blocked attempts were declined outright, while fallback attempts were re-routed to Claude Opus 4.8 or Claude Opus 5 after the primary configuration refused.",
-      "Values on the index view combine DeepSWE v1.1, Terminal-Bench 4.0, and SWE-Atlas-QnA with equal weight per benchmark.",
+      "Values on the index view combine FrontierCode-AA 2.0, Terminal-Bench 4.1, and SWE-Atlas-QnA-AA with equal weight per benchmark.",
     ],
   },
   {
@@ -78,13 +77,15 @@ const SAFETY_NOTES: { id: string; title: string; body: string[] }[] = [
 ];
 
 // ── Chart geometry ──
-const SVG_HEIGHT = 265;
-const BASELINE_Y = 175;
+const SVG_HEIGHT = 320;
+const BASELINE_Y = 198;
 const MAX_BAR_HEIGHT = 145;
 const MIN_BAR_HEIGHT = 18;
 const MIN_SEGMENT_LABEL_HEIGHT = 13;
-const GRIDLINE_FRACTIONS = [0.25, 0.5, 0.75, 1];
 const SVG_MIN_WIDTH = 1140;
+// Keep the nine currently measured configurations together on one page while
+// leaving room for pagination if the refusal dataset grows.
+const SAFETY_REFUSAL_PAGE_SIZE = 12;
 
 const SCALE_STEPS = [0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 75, 100];
 
@@ -108,46 +109,27 @@ export const SafetyRefusalChartCard: React.FC<SafetyRefusalChartCardProps> = ({
   const [selectedModelIds, setSelectedModelIds] = useState<string[]>(() => [
     ...DEFAULT_CODING_AGENT_MODEL_IDS,
   ]);
-  const [selectedCatalogIds, setSelectedCatalogIds] = useState<string[]>(() =>
-    BENCHMARK_CATALOG_FILTER_ITEMS.map((model) => model.id)
-  );
   const [hoveredModel, setHoveredModel] = useState<CodingAgentModelItem | null>(null);
   const [tooltipPos, setTooltipPos] = useState<{ x: number; y: number } | null>(null);
   const [openNoteIds, setOpenNoteIds] = useState<string[]>([]);
+  const [page, setPage] = useState(0);
 
   const containerRef = useRef<HTMLDivElement>(null);
 
   const metricRows = useMemo(
     () =>
       ALL_CODING_AGENT_MODELS.flatMap((model) => {
-        // This shared zero object marks configurations without measured refusal data.
-        // Keep explicit per-model zero rates, but don't plot missing data as 0%.
-        if (
-          !hasSafetyRefusalMeasurements(model) ||
-          !selectedModelIds.includes(model.id) ||
-          (selectedCatalogIds.length !== BENCHMARK_CATALOG_FILTER_ITEMS.length &&
-            !resolveCodingAgentToModelIds(model.id).some((id) => selectedCatalogIds.includes(id)))
-        ) {
+        // Null marks a benchmark without a published measurement; a measured 0% stays visible.
+        if (!hasSafetyRefusalMeasurements(model, activeTab) || !selectedModelIds.includes(model.id)) {
           return [];
         }
         const rates = model.safetyRefusals;
         const breakdown = rates[activeTab];
+        if (!breakdown) return [];
         return [{ model, breakdown, total: refusalTotal(breakdown) }];
       }).sort((a, b) => b.total - a.total),
-    [activeTab, selectedModelIds, selectedCatalogIds]
+    [activeTab, selectedModelIds]
   );
-
-  const catalogOptions = useMemo(() => {
-    const availableModelIds = new Set(
-      ALL_CODING_AGENT_MODELS.filter(hasSafetyRefusalMeasurements).flatMap((model) =>
-        resolveCodingAgentToModelIds(model.id)
-      )
-    );
-    return BENCHMARK_CATALOG_FILTER_ITEMS.map((item) => ({
-      ...item,
-      badge: availableModelIds.has(item.id) ? "Has data" : "No data",
-    }));
-  }, []);
 
   const scaleMax = useMemo(() => {
     const rawMax = Math.max(...metricRows.map((row) => row.total), 0.1);
@@ -157,6 +139,16 @@ export const SafetyRefusalChartCard: React.FC<SafetyRefusalChartCardProps> = ({
   const visibleCategories = CATEGORY_ORDER.filter((category) =>
     metricRows.some((row) => row.breakdown[category] > 0)
   );
+  const pageCount = Math.max(1, Math.ceil(metricRows.length / SAFETY_REFUSAL_PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
+  const pageRows = metricRows.slice(
+    safePage * SAFETY_REFUSAL_PAGE_SIZE,
+    (safePage + 1) * SAFETY_REFUSAL_PAGE_SIZE
+  );
+  const firstVisibleResult = metricRows.length === 0 ? 0 : safePage * SAFETY_REFUSAL_PAGE_SIZE + 1;
+  const lastVisibleResult = Math.min((safePage + 1) * SAFETY_REFUSAL_PAGE_SIZE, metricRows.length);
+
+  useEffect(() => setPage(0), [activeTab, selectedModelIds]);
 
   const header = TAB_HEADERS[activeTab];
 
@@ -167,10 +159,10 @@ export const SafetyRefusalChartCard: React.FC<SafetyRefusalChartCardProps> = ({
   };
 
   const slotWidth = Math.max(
-    chartLabelSlotWidth(metricRows.map((row) => row.model)),
-    SVG_MIN_WIDTH / Math.max(1, metricRows.length)
+    chartLabelSlotWidth(pageRows.map((row) => row.model)),
+    SVG_MIN_WIDTH / Math.max(1, pageRows.length)
   );
-  const SVG_TOTAL_WIDTH = slotWidth * Math.max(1, metricRows.length);
+  const SVG_TOTAL_WIDTH = slotWidth * Math.max(1, pageRows.length);
   const barWidth = Math.min(46, Math.max(36, slotWidth - 28));
 
   const yForValue = (value: number): number => BASELINE_Y - (value / scaleMax) * MAX_BAR_HEIGHT;
@@ -199,7 +191,7 @@ export const SafetyRefusalChartCard: React.FC<SafetyRefusalChartCardProps> = ({
   const hoveredBreakdown = hoveredModel?.safetyRefusals?.[activeTab] ?? null;
 
   return (
-    <div className="w-full max-w-[1560px] mx-auto font-sans px-1">
+    <div className="w-full max-w-[1560px] mx-auto font-sans">
       <div ref={containerRef} className="w-full bg-white relative select-none">
         {/* ── Tab bar ── */}
         <div className="flex justify-center px-6 sm:px-8 pt-4 pb-3">
@@ -224,11 +216,11 @@ export const SafetyRefusalChartCard: React.FC<SafetyRefusalChartCardProps> = ({
           </div>
         </div>
 
-        <div className="p-6 sm:p-8">
+        <div className="p-6 sm:p-10 lg:p-12">
           {/* ── Title, Subtitle & Action Controls Row ── */}
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-2">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-5 mb-8">
             <div className="flex flex-col max-w-2xl">
-              <h3 className="font-serif text-[24px] sm:text-[26px] font-normal text-neutral-900 tracking-tight leading-tight">
+              <h3 className="font-serif text-[26px] sm:text-[28px] font-normal text-neutral-900 tracking-tight leading-tight">
                 {header.title}
               </h3>
               <p className="text-[12.5px] text-neutral-500 mt-1 leading-normal">
@@ -243,15 +235,12 @@ export const SafetyRefusalChartCard: React.FC<SafetyRefusalChartCardProps> = ({
                 onChangeSelection={setSelectedModelIds}
                 defaultIds={DEFAULT_CODING_AGENT_MODEL_IDS}
                 swatchColorFor={(model) => model.modelColor}
-                selectedCatalogIds={selectedCatalogIds}
-                onChangeCatalogSelection={setSelectedCatalogIds}
-                catalogOptions={catalogOptions}
               />
             </div>
           </div>
 
           {/* ── Legend ── */}
-          <div className="flex items-center justify-between w-full mb-2">
+          <div className="flex items-center justify-between w-full mb-6">
             <div className="flex items-center gap-4">
               {visibleCategories.map((category) => (
                 <span
@@ -292,7 +281,7 @@ export const SafetyRefusalChartCard: React.FC<SafetyRefusalChartCardProps> = ({
 
           {/* ── Chart ── */}
           {metricRows.length === 0 ? (
-            <div className="flex items-center justify-center h-[265px]">
+            <div className="flex items-center justify-center h-[320px]">
               <p className="text-[13px] text-neutral-500">
                 {selectedModelIds.length === 0
                   ? "No models selected."
@@ -303,8 +292,9 @@ export const SafetyRefusalChartCard: React.FC<SafetyRefusalChartCardProps> = ({
             <div className="w-full overflow-x-auto no-scrollbar">
               <svg
                 viewBox={`0 0 ${SVG_TOTAL_WIDTH} ${SVG_HEIGHT}`}
-                className="w-full h-auto overflow-visible select-none"
-                style={{ minWidth: `${SVG_TOTAL_WIDTH}px`, maxHeight: "310px" }}
+                className="block w-full overflow-visible select-none"
+                style={{ height: SVG_HEIGHT, minWidth: SVG_TOTAL_WIDTH }}
+                preserveAspectRatio="none"
               >
                 <defs>
                   <pattern
@@ -318,34 +308,17 @@ export const SafetyRefusalChartCard: React.FC<SafetyRefusalChartCardProps> = ({
                   </pattern>
                 </defs>
 
-                {/* Gridlines */}
-                {GRIDLINE_FRACTIONS.map((fraction) => {
-                  const y = yForValue(fraction * scaleMax);
-                  return (
-                    <line
-                      key={fraction}
-                      x1={0}
-                      x2={SVG_TOTAL_WIDTH}
-                      y1={y}
-                      y2={y}
-                      stroke="#E5E7EB"
-                      strokeWidth={1}
-                      strokeDasharray="3 4"
-                    />
-                  );
-                })}
-
                 {/* Baseline */}
                 <line
                   x1={0}
                   x2={SVG_TOTAL_WIDTH}
                   y1={BASELINE_Y}
                   y2={BASELINE_Y}
-                  stroke="#E5E7EB"
+                  stroke="#E5E5E5"
                   strokeWidth={1}
                 />
 
-                {metricRows.map(({ model, breakdown, total }, index) => {
+                {pageRows.map(({ model, breakdown, total }, index) => {
                   const cx = index * slotWidth + slotWidth / 2;
                   const bx = cx - barWidth / 2;
                   const totalHeight =
@@ -391,7 +364,7 @@ export const SafetyRefusalChartCard: React.FC<SafetyRefusalChartCardProps> = ({
                                   : CATEGORY_COLORS[segment.category]
                               }
                             />
-                            {height >= MIN_SEGMENT_LABEL_HEIGHT && (
+                            {segments.length > 1 && height >= MIN_SEGMENT_LABEL_HEIGHT && (
                               <text
                                 x={cx}
                                 y={y + height / 2 + 4}
@@ -438,6 +411,38 @@ export const SafetyRefusalChartCard: React.FC<SafetyRefusalChartCardProps> = ({
                   );
                 })}
               </svg>
+
+              <div className="mt-5 flex min-h-8 items-center justify-between gap-4 text-sm text-neutral-500">
+                <span className="text-xs tabular-nums" aria-live="polite">
+                  Showing {firstVisibleResult}–{lastVisibleResult} of {metricRows.length} measured
+                  configurations · {selectedModelIds.length} selected
+                </span>
+                {pageCount > 1 && (
+                  <div className="flex shrink-0 items-center gap-2 text-neutral-600">
+                    <button
+                      type="button"
+                      aria-label="Previous Safety Refusals results"
+                      disabled={safePage === 0}
+                      onClick={() => setPage(safePage - 1)}
+                      className="p-1.5 text-neutral-700 transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-30"
+                    >
+                      <ChevronLeft size={16} />
+                    </button>
+                    <span className="tabular-nums">
+                      {safePage + 1} / {pageCount}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Next Safety Refusals results"
+                      disabled={safePage >= pageCount - 1}
+                      onClick={() => setPage(safePage + 1)}
+                      className="p-1.5 text-neutral-700 transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-30"
+                    >
+                      <ChevronRight size={16} />
+                    </button>
+                  </div>
+                )}
+              </div>
 
               {/* Interactive Tooltip Card */}
               {hoveredModel && tooltipPos && hoveredBreakdown && (

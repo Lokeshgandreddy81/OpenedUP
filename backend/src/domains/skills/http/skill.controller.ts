@@ -1,11 +1,12 @@
 import crypto from "node:crypto";
 import type { Request, Response } from "express";
 import {
-  SkillRepository,
   type SkillScope,
   type SkillRecord,
   type SkillApprovalStatus,
 } from "../repositories/skillRepository.js";
+import { getSkillRepository } from "../application/skillRepositoryProvider.js";
+export { getSkillRepository, setSkillRepository } from "../application/skillRepositoryProvider.js";
 import {
   parseSkillZip,
   parseSkillPackage,
@@ -29,8 +30,6 @@ import {
   downloadUserUpload,
 } from "../../../platform/storage/supabaseStorage.js";
 
-let activeRepository: SkillRepository | null = null;
-
 function normalizeRawFiles(value: unknown): RawFileInput[] {
   if (value === undefined || value === null) return [];
   if (!Array.isArray(value)) throw new SkillValidationError("Skill files must be an array.");
@@ -47,15 +46,6 @@ function normalizeRawFiles(value: unknown): RawFileInput[] {
       content: Buffer.from(file["content"], "utf8"),
     };
   });
-}
-
-export function getSkillRepository(): SkillRepository {
-  activeRepository ??= new SkillRepository();
-  return activeRepository;
-}
-
-export function setSkillRepository(repo: SkillRepository | null): void {
-  activeRepository = repo;
 }
 
 function canEditSkill(skill: SkillRecord, userId: string, isAdmin: boolean): boolean {
@@ -817,9 +807,7 @@ export async function downloadConversationFile(req: Request, res: Response): Pro
   // Symlink protection: ensure canonical path is strictly inside baseDir
   const realTarget = fs.realpathSync(targetPath);
   const realBase = fs.realpathSync(baseDir);
-  const isInside =
-    realTarget === realBase ||
-    realTarget.startsWith(realBase + path.sep);
+  const isInside = realTarget === realBase || realTarget.startsWith(realBase + path.sep);
   if (!isInside) {
     res.status(404).json({ error: "File not found.", requestId: req.id });
     return;

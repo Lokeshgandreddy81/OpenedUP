@@ -4,11 +4,7 @@ import type {
   ArtifactRequest,
   ImportArtifactsRequest,
 } from "@charan-interiors/contracts";
-import type { Database as BetterSqliteDatabase } from "better-sqlite3";
-import {
-  asDatabaseClient,
-  type DatabaseClient,
-} from "../../../platform/database/databaseClient.js";
+import type { DatabaseClient } from "../../../platform/database/databaseTypes.js";
 
 export interface StoredArtifact {
   id: string;
@@ -64,9 +60,15 @@ function readTags(raw: unknown): string[] {
 
 export class ArtifactRepository {
   private readonly db: DatabaseClient;
+  readonly driverName: "postgres" | "sqlite";
 
-  constructor(db?: DatabaseClient | BetterSqliteDatabase) {
-    this.db = asDatabaseClient(db);
+  constructor(db: DatabaseClient, driverName: "postgres" | "sqlite") {
+    this.db = db;
+    this.driverName = driverName;
+  }
+
+  async healthCheck(): Promise<void> {
+    await this.db.get("SELECT 1 AS ready FROM chat_artifacts LIMIT 1");
   }
 
   async list(userId: string): Promise<StoredArtifact[]> {

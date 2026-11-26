@@ -1,0 +1,111 @@
+{
+  "pdf_sha256": "355f3aaa12537e66594f8c1f6eba1cb60fc1f210b404de11079282ffaf2dfa03",
+  "source": "local_corpus:355f3aaa12537e66594f8c1f6eba1cb60fc1f210b404de11079282ffaf2dfa03.pdf",
+  "license": "unreviewed_candidate",
+  "doc_type": "book",
+  "scanned": false,
+  "language": "en",
+  "script": "Latin",
+  "page_count": 10,
+  "segments": [
+    {
+      "id": "front_matter_0",
+      "title": "Front Matter",
+      "segment_type": "front_matter",
+      "sort_order": 1.0,
+      "start_boundary": {
+        "page_index": 0,
+        "y": 0.0
+      },
+      "end_boundary": {
+        "page_index": 0,
+        "y": 0.258152
+      },
+      "start_page": 1,
+      "end_page": 1,
+      "word_count": 0,
+      "confidence": 0.9
+    },
+    {
+      "id": "part_1",
+      "title": "Architectural Reference Manual",
+      "segment_type": "part",
+      "sort_order": 2.0,
+      "start_boundary": {
+        "page_index": 0,
+        "y": 0.258152
+      },
+      "end_boundary": {
+        "page_index": 1,
+        "y": 0.074679
+      },
+      "start_page": 1,
+      "end_page": 1,
+      "word_count": 0,
+      "confidence": 0.8137
+    },
+    {
+      "id": "part_1_ch_1",
+      "title": "Chapter 1: Algorithmic Foundations",
+      "segment_type": "chapter",
+      "display_number": "1",
+      "sort_order": 3.0,
+      "parent_part_id": "part_1",
+      "start_boundary": {
+        "page_index": 1,
+        "y": 0.074679
+      },
+      "end_boundary": {
+        "page_index": 4,
+        "y": 0.074679
+      },
+      "start_page": 2,
+      "end_page": 4,
+      "word_count": 0,
+      "confidence": 0.896
+    },
+    {
+      "id": "part_1_ch_2",
+      "title": "Chapter 2: Distributed State Machines",
+      "segment_type": "chapter",
+      "display_number": "2",
+      "sort_order": 4.0,
+      "parent_part_id": "part_1",
+      "start_boundary": {
+        "page_index": 4,
+        "y": 0.074679
+      },
+      "end_boundary": {
+        "page_index": 7,
+        "y": 0.074679
+      },
+      "start_page": 5,
+      "end_page": 7,
+      "word_count": 0,
+      "confidence": 0.896
+    },
+    {
+      "id": "part_1_ch_3",
+      "title": "Chapter 3: Concurrency Controls",
+      "segment_type": "chapter",
+      "display_number": "3",
+      "sort_order": 5.0,
+      "parent_part_id": "part_1",
+      "start_boundary": {
+        "page_index": 7,
+        "y": 0.074679
+      },
+      "end_boundary": {
+        "page_index": 9,
+        "y": 1.0
+      },
+      "start_page": 8,
+      "end_page": 10,
+      "word_count": 0,
+      "confidence": 0.896
+    }
+  ],
+  "label_quality": "agent_draft_unreviewed",
+  "annotator": "agent_prefill",
+  "date": "2026-11-23"
+}

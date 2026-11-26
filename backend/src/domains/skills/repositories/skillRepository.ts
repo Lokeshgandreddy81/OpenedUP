@@ -598,6 +598,23 @@ export class SkillRepository {
     return await this.getProjectSkills(userId, projectId, orgId);
   }
 
+  async removeProjectAssignmentsOutsideProjects(
+    userId: string,
+    retainedProjectIds: readonly string[]
+  ): Promise<void> {
+    if (retainedProjectIds.length === 0) {
+      await this.db.run("DELETE FROM project_skills WHERE user_id = ?", [userId]);
+      return;
+    }
+
+    const placeholders = retainedProjectIds.map(() => "?").join(", ");
+    await this.db.run(
+      `DELETE FROM project_skills
+       WHERE user_id = ? AND project_id NOT IN (${placeholders})`,
+      [userId, ...retainedProjectIds]
+    );
+  }
+
   async logUsage(
     conversationId: string | null,
     skill: string,
@@ -951,9 +968,7 @@ export class SkillRepository {
 
     const isBuiltin = dirSkill.scope === "builtin";
     const isApprovedDirectory =
-      dirSkill.scope === "directory" &&
-      dirSkill.isActive &&
-      dirSkill.approvalStatus === "approved";
+      dirSkill.scope === "directory" && dirSkill.isActive && dirSkill.approvalStatus === "approved";
     const isOwner = dirSkill.ownerId === userId;
 
     if (!isBuiltin && !isApprovedDirectory && !isOwner) {

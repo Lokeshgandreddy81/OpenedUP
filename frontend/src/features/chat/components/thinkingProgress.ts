@@ -227,9 +227,7 @@ export function extractVisualRepairStatus(event: {
   if (event.type !== "progress") return null;
   if (event.data.type !== "status") return null;
   const summary =
-    typeof event.data.summary === "string"
-      ? event.data.summary.replace(/\s+/g, " ").trim()
-      : "";
+    typeof event.data.summary === "string" ? event.data.summary.replace(/\s+/g, " ").trim() : "";
   if (!summary || !/repair/i.test(summary)) return null;
   return summary.slice(0, 180);
 }

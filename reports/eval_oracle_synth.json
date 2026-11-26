@@ -1,0 +1,997 @@
+{
+  "by_pattern": {
+    "drop_caps": {
+      "auto_accept_rate": 1.0,
+      "boundary_f1_t0_title": 1.0,
+      "document_exact_rate": 1.0,
+      "n_docs": 8,
+      "pattern": "drop_caps",
+      "silent_wrong_rate": 0.0
+    },
+    "front_matter_mimic": {
+      "auto_accept_rate": 1.0,
+      "boundary_f1_t0_title": 1.0,
+      "document_exact_rate": 1.0,
+      "n_docs": 8,
+      "pattern": "front_matter_mimic",
+      "silent_wrong_rate": 0.0
+    },
+    "list_of_figures": {
+      "auto_accept_rate": 1.0,
+      "boundary_f1_t0_title": 1.0,
+      "document_exact_rate": 1.0,
+      "n_docs": 8,
+      "pattern": "list_of_figures",
+      "silent_wrong_rate": 0.0
+    },
+    "mid_page_chapter_start": {
+      "auto_accept_rate": 1.0,
+      "boundary_f1_t0_title": 1.0,
+      "document_exact_rate": 1.0,
+      "n_docs": 8,
+      "pattern": "mid_page_chapter_start",
+      "silent_wrong_rate": 0.0
+    },
+    "multilingual_headings": {
+      "auto_accept_rate": 1.0,
+      "boundary_f1_t0_title": 1.0,
+      "document_exact_rate": 1.0,
+      "n_docs": 8,
+      "pattern": "multilingual_headings",
+      "silent_wrong_rate": 0.0
+    },
+    "no_bookmarks": {
+      "auto_accept_rate": 1.0,
+      "boundary_f1_t0_title": 1.0,
+      "document_exact_rate": 1.0,
+      "n_docs": 8,
+      "pattern": "no_bookmarks",
+      "silent_wrong_rate": 0.0
+    },
+    "no_structure": {
+      "auto_accept_rate": 1.0,
+      "boundary_f1_t0_title": 1.0,
+      "document_exact_rate": 1.0,
+      "n_docs": 8,
+      "pattern": "no_structure",
+      "silent_wrong_rate": 0.0
+    },
+    "no_toc": {
+      "auto_accept_rate": 1.0,
+      "boundary_f1_t0_title": 1.0,
+      "document_exact_rate": 1.0,
+      "n_docs": 8,
+      "pattern": "no_toc",
+      "silent_wrong_rate": 0.0
+    },
+    "offset_page_numbers": {
+      "auto_accept_rate": 1.0,
+      "boundary_f1_t0_title": 1.0,
+      "document_exact_rate": 1.0,
+      "n_docs": 8,
+      "pattern": "offset_page_numbers",
+      "silent_wrong_rate": 0.0
+    },
+    "opener_no_page_number": {
+      "auto_accept_rate": 1.0,
+      "boundary_f1_t0_title": 1.0,
+      "document_exact_rate": 1.0,
+      "n_docs": 8,
+      "pattern": "opener_no_page_number",
+      "silent_wrong_rate": 0.0
+    },
+    "part_chapter_section": {
+      "auto_accept_rate": 1.0,
+      "boundary_f1_t0_title": 1.0,
+      "document_exact_rate": 1.0,
+      "n_docs": 8,
+      "pattern": "part_chapter_section",
+      "silent_wrong_rate": 0.0
+    },
+    "part_divider_page": {
+      "auto_accept_rate": 1.0,
+      "boundary_f1_t0_title": 1.0,
+      "document_exact_rate": 1.0,
+      "n_docs": 8,
+      "pattern": "part_divider_page",
+      "silent_wrong_rate": 0.0
+    },
+    "per_chapter_numbering": {
+      "auto_accept_rate": 1.0,
+      "boundary_f1_t0_title": 1.0,
+      "document_exact_rate": 1.0,
+      "n_docs": 8,
+      "pattern": "per_chapter_numbering",
+      "silent_wrong_rate": 0.0
+    },
+    "restarting_chapter_numbers": {
+      "auto_accept_rate": 1.0,
+      "boundary_f1_t0_title": 1.0,
+      "document_exact_rate": 1.0,
+      "n_docs": 8,
+      "pattern": "restarting_chapter_numbers",
+      "silent_wrong_rate": 0.0
+    },
+    "roman_numeral_front_matter": {
+      "auto_accept_rate": 1.0,
+      "boundary_f1_t0_title": 1.0,
+      "document_exact_rate": 1.0,
+      "n_docs": 8,
+      "pattern": "roman_numeral_front_matter",
+      "silent_wrong_rate": 0.0
+    },
+    "running_headers": {
+      "auto_accept_rate": 1.0,
+      "boundary_f1_t0_title": 1.0,
+      "document_exact_rate": 1.0,
+      "n_docs": 8,
+      "pattern": "running_headers",
+      "silent_wrong_rate": 0.0
+    },
+    "sunken_chapter_opener": {
+      "auto_accept_rate": 1.0,
+      "boundary_f1_t0_title": 1.0,
+      "document_exact_rate": 1.0,
+      "n_docs": 8,
+      "pattern": "sunken_chapter_opener",
+      "silent_wrong_rate": 0.0
+    },
+    "toc_folio_mismatch": {
+      "auto_accept_rate": 1.0,
+      "boundary_f1_t0_title": 1.0,
+      "document_exact_rate": 1.0,
+      "n_docs": 8,
+      "pattern": "toc_folio_mismatch",
+      "silent_wrong_rate": 0.0
+    },
+    "toc_with_offset": {
+      "auto_accept_rate": 1.0,
+      "boundary_f1_t0_title": 1.0,
+      "document_exact_rate": 1.0,
+      "n_docs": 8,
+      "pattern": "toc_with_offset",
+      "silent_wrong_rate": 0.0
+    },
+    "two_column": {
+      "auto_accept_rate": 1.0,
+      "boundary_f1_t0_title": 1.0,
+      "document_exact_rate": 1.0,
+      "n_docs": 8,
+      "pattern": "two_column",
+      "silent_wrong_rate": 0.0
+    },
+    "unnumbered_chapters": {
+      "auto_accept_rate": 1.0,
+      "boundary_f1_t0_title": 1.0,
+      "document_exact_rate": 1.0,
+      "n_docs": 8,
+      "pattern": "unnumbered_chapters",
+      "silent_wrong_rate": 0.0
+    },
+    "wrong_bookmarks": {
+      "auto_accept_rate": 1.0,
+      "boundary_f1_t0_title": 1.0,
+      "document_exact_rate": 1.0,
+      "n_docs": 8,
+      "pattern": "wrong_bookmarks",
+      "silent_wrong_rate": 0.0
+    }
+  },
+  "evaluation_protocol": "Chapter Extraction Playbook Phase 2",
+  "metrics": {
+    "by_doc_type": {
+      "book": {
+        "auto_accept_rate": {
+          "ci_95": [
+            0.9725,
+            1.0
+          ],
+          "n": 136,
+          "rate": 1.0
+        },
+        "boundary_f1_t0_notitle": {
+          "ci_95": [
+            1.0,
+            1.0
+          ],
+          "f1": 1.0
+        },
+        "boundary_f1_t0_primary": {
+          "ci_95": [
+            1.0,
+            1.0
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "boundary_f1_t1_with_title": {
+          "ci_95": [
+            1.0,
+            1.0
+          ],
+          "f1": 1.0
+        },
+        "document_exact_rate": {
+          "ci_95": [
+            0.9725,
+            1.0
+          ],
+          "n": 136,
+          "rate": 1.0
+        },
+        "error_detection_recall": {
+          "ci_95": null,
+          "n": 0,
+          "rate": null
+        },
+        "llm_usage": {
+          "avg_calls_per_doc": 0.0,
+          "avg_tokens_per_doc": 0.0
+        },
+        "n_docs": 136,
+        "name": "book",
+        "no_structure_misroute_rate": {
+          "ci_95": null,
+          "n": 0,
+          "rate": null
+        },
+        "silent_wrong_rate": {
+          "ci_95": [
+            0.0,
+            0.0275
+          ],
+          "n": 136,
+          "rate": 0.0,
+          "rule_of_three_bound": 0.022058823529411766
+        },
+        "type_accuracy": 1.0
+      },
+      "manual": {
+        "auto_accept_rate": {
+          "ci_95": [
+            0.8064,
+            1.0
+          ],
+          "n": 16,
+          "rate": 1.0
+        },
+        "boundary_f1_t0_notitle": {
+          "ci_95": [
+            1.0,
+            1.0
+          ],
+          "f1": 1.0
+        },
+        "boundary_f1_t0_primary": {
+          "ci_95": [
+            1.0,
+            1.0
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "boundary_f1_t1_with_title": {
+          "ci_95": [
+            1.0,
+            1.0
+          ],
+          "f1": 1.0
+        },
+        "document_exact_rate": {
+          "ci_95": [
+            0.8064,
+            1.0
+          ],
+          "n": 16,
+          "rate": 1.0
+        },
+        "error_detection_recall": {
+          "ci_95": null,
+          "n": 0,
+          "rate": null
+        },
+        "llm_usage": {
+          "avg_calls_per_doc": 0.0,
+          "avg_tokens_per_doc": 0.0
+        },
+        "n_docs": 16,
+        "name": "manual",
+        "no_structure_misroute_rate": {
+          "ci_95": null,
+          "n": 0,
+          "rate": null
+        },
+        "silent_wrong_rate": {
+          "ci_95": [
+            0.0,
+            0.1936
+          ],
+          "n": 16,
+          "rate": 0.0,
+          "rule_of_three_bound": 0.1875
+        },
+        "type_accuracy": 1.0
+      },
+      "paper": {
+        "auto_accept_rate": {
+          "ci_95": [
+            0.6756,
+            1.0
+          ],
+          "n": 8,
+          "rate": 1.0
+        },
+        "boundary_f1_t0_notitle": {
+          "ci_95": [
+            1.0,
+            1.0
+          ],
+          "f1": 1.0
+        },
+        "boundary_f1_t0_primary": {
+          "ci_95": [
+            1.0,
+            1.0
+          ],
+          "f1": 1.0,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "boundary_f1_t1_with_title": {
+          "ci_95": [
+            1.0,
+            1.0
+          ],
+          "f1": 1.0
+        },
+        "document_exact_rate": {
+          "ci_95": [
+            0.6756,
+            1.0
+          ],
+          "n": 8,
+          "rate": 1.0
+        },
+        "error_detection_recall": {
+          "ci_95": null,
+          "n": 0,
+          "rate": null
+        },
+        "llm_usage": {
+          "avg_calls_per_doc": 0.0,
+          "avg_tokens_per_doc": 0.0
+        },
+        "n_docs": 8,
+        "name": "paper",
+        "no_structure_misroute_rate": {
+          "ci_95": null,
+          "n": 0,
+          "rate": null
+        },
+        "silent_wrong_rate": {
+          "ci_95": [
+            0.0,
+            0.3244
+          ],
+          "n": 8,
+          "rate": 0.0,
+          "rule_of_three_bound": 0.375
+        },
+        "type_accuracy": 1.0
+      },
+      "textbook": {
+        "auto_accept_rate": {
+          "ci_95": [
+            0.8064,
+            1.0
+          ],
+          "n": 16,
+          "rate": 1.0
+        },
+        "boundary_f1_t0_notitle": {
+          "ci_95": [
+            1.0,
+            1.0
+          ],
+          "f1": 1.0
+        },
+        "boundary_f1_t0_primary": {
+          "ci_95": [
+            1.0,
+            1.0
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "boundary_f1_t1_with_title": {
+          "ci_95": [
+            1.0,
+            1.0
+          ],
+          "f1": 1.0
+        },
+        "document_exact_rate": {
+          "ci_95": [
+            0.8064,
+            1.0
+          ],
+          "n": 16,
+          "rate": 1.0
+        },
+        "error_detection_recall": {
+          "ci_95": null,
+          "n": 0,
+          "rate": null
+        },
+        "llm_usage": {
+          "avg_calls_per_doc": 0.0,
+          "avg_tokens_per_doc": 0.0
+        },
+        "n_docs": 16,
+        "name": "textbook",
+        "no_structure_misroute_rate": {
+          "ci_95": null,
+          "n": 0,
+          "rate": null
+        },
+        "silent_wrong_rate": {
+          "ci_95": [
+            0.0,
+            0.1936
+          ],
+          "n": 16,
+          "rate": 0.0,
+          "rule_of_three_bound": 0.1875
+        },
+        "type_accuracy": 1.0
+      }
+    },
+    "by_language": {
+      "en": {
+        "auto_accept_rate": {
+          "ci_95": [
+            0.9776,
+            1.0
+          ],
+          "n": 168,
+          "rate": 1.0
+        },
+        "boundary_f1_t0_notitle": {
+          "ci_95": [
+            1.0,
+            1.0
+          ],
+          "f1": 1.0
+        },
+        "boundary_f1_t0_primary": {
+          "ci_95": [
+            1.0,
+            1.0
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "boundary_f1_t1_with_title": {
+          "ci_95": [
+            1.0,
+            1.0
+          ],
+          "f1": 1.0
+        },
+        "document_exact_rate": {
+          "ci_95": [
+            0.9776,
+            1.0
+          ],
+          "n": 168,
+          "rate": 1.0
+        },
+        "error_detection_recall": {
+          "ci_95": null,
+          "n": 0,
+          "rate": null
+        },
+        "llm_usage": {
+          "avg_calls_per_doc": 0.0,
+          "avg_tokens_per_doc": 0.0
+        },
+        "n_docs": 168,
+        "name": "en",
+        "no_structure_misroute_rate": {
+          "ci_95": null,
+          "n": 0,
+          "rate": null
+        },
+        "silent_wrong_rate": {
+          "ci_95": [
+            0.0,
+            0.0224
+          ],
+          "n": 168,
+          "rate": 0.0,
+          "rule_of_three_bound": 0.017857142857142856
+        },
+        "type_accuracy": 1.0
+      },
+      "zh": {
+        "auto_accept_rate": {
+          "ci_95": [
+            0.6756,
+            1.0
+          ],
+          "n": 8,
+          "rate": 1.0
+        },
+        "boundary_f1_t0_notitle": {
+          "ci_95": [
+            1.0,
+            1.0
+          ],
+          "f1": 1.0
+        },
+        "boundary_f1_t0_primary": {
+          "ci_95": [
+            1.0,
+            1.0
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "boundary_f1_t1_with_title": {
+          "ci_95": [
+            1.0,
+            1.0
+          ],
+          "f1": 1.0
+        },
+        "document_exact_rate": {
+          "ci_95": [
+            0.6756,
+            1.0
+          ],
+          "n": 8,
+          "rate": 1.0
+        },
+        "error_detection_recall": {
+          "ci_95": null,
+          "n": 0,
+          "rate": null
+        },
+        "llm_usage": {
+          "avg_calls_per_doc": 0.0,
+          "avg_tokens_per_doc": 0.0
+        },
+        "n_docs": 8,
+        "name": "zh",
+        "no_structure_misroute_rate": {
+          "ci_95": null,
+          "n": 0,
+          "rate": null
+        },
+        "silent_wrong_rate": {
+          "ci_95": [
+            0.0,
+            0.3244
+          ],
+          "n": 8,
+          "rate": 0.0,
+          "rule_of_three_bound": 0.375
+        },
+        "type_accuracy": 1.0
+      }
+    },
+    "by_scanned": {
+      "digital": {
+        "auto_accept_rate": {
+          "ci_95": [
+            0.9786,
+            1.0
+          ],
+          "n": 176,
+          "rate": 1.0
+        },
+        "boundary_f1_t0_notitle": {
+          "ci_95": [
+            1.0,
+            1.0
+          ],
+          "f1": 1.0
+        },
+        "boundary_f1_t0_primary": {
+          "ci_95": [
+            1.0,
+            1.0
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "boundary_f1_t1_with_title": {
+          "ci_95": [
+            1.0,
+            1.0
+          ],
+          "f1": 1.0
+        },
+        "document_exact_rate": {
+          "ci_95": [
+            0.9786,
+            1.0
+          ],
+          "n": 176,
+          "rate": 1.0
+        },
+        "error_detection_recall": {
+          "ci_95": null,
+          "n": 0,
+          "rate": null
+        },
+        "llm_usage": {
+          "avg_calls_per_doc": 0.0,
+          "avg_tokens_per_doc": 0.0
+        },
+        "n_docs": 176,
+        "name": "digital",
+        "no_structure_misroute_rate": {
+          "ci_95": null,
+          "n": 0,
+          "rate": null
+        },
+        "silent_wrong_rate": {
+          "ci_95": [
+            0.0,
+            0.0214
+          ],
+          "n": 176,
+          "rate": 0.0,
+          "rule_of_three_bound": 0.017045454545454544
+        },
+        "type_accuracy": 1.0
+      }
+    },
+    "by_script": {
+      "Han": {
+        "auto_accept_rate": {
+          "ci_95": [
+            0.6756,
+            1.0
+          ],
+          "n": 8,
+          "rate": 1.0
+        },
+        "boundary_f1_t0_notitle": {
+          "ci_95": [
+            1.0,
+            1.0
+          ],
+          "f1": 1.0
+        },
+        "boundary_f1_t0_primary": {
+          "ci_95": [
+            1.0,
+            1.0
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "boundary_f1_t1_with_title": {
+          "ci_95": [
+            1.0,
+            1.0
+          ],
+          "f1": 1.0
+        },
+        "document_exact_rate": {
+          "ci_95": [
+            0.6756,
+            1.0
+          ],
+          "n": 8,
+          "rate": 1.0
+        },
+        "error_detection_recall": {
+          "ci_95": null,
+          "n": 0,
+          "rate": null
+        },
+        "llm_usage": {
+          "avg_calls_per_doc": 0.0,
+          "avg_tokens_per_doc": 0.0
+        },
+        "n_docs": 8,
+        "name": "Han",
+        "no_structure_misroute_rate": {
+          "ci_95": null,
+          "n": 0,
+          "rate": null
+        },
+        "silent_wrong_rate": {
+          "ci_95": [
+            0.0,
+            0.3244
+          ],
+          "n": 8,
+          "rate": 0.0,
+          "rule_of_three_bound": 0.375
+        },
+        "type_accuracy": 1.0
+      },
+      "Latin": {
+        "auto_accept_rate": {
+          "ci_95": [
+            0.9776,
+            1.0
+          ],
+          "n": 168,
+          "rate": 1.0
+        },
+        "boundary_f1_t0_notitle": {
+          "ci_95": [
+            1.0,
+            1.0
+          ],
+          "f1": 1.0
+        },
+        "boundary_f1_t0_primary": {
+          "ci_95": [
+            1.0,
+            1.0
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "boundary_f1_t1_with_title": {
+          "ci_95": [
+            1.0,
+            1.0
+          ],
+          "f1": 1.0
+        },
+        "document_exact_rate": {
+          "ci_95": [
+            0.9776,
+            1.0
+          ],
+          "n": 168,
+          "rate": 1.0
+        },
+        "error_detection_recall": {
+          "ci_95": null,
+          "n": 0,
+          "rate": null
+        },
+        "llm_usage": {
+          "avg_calls_per_doc": 0.0,
+          "avg_tokens_per_doc": 0.0
+        },
+        "n_docs": 168,
+        "name": "Latin",
+        "no_structure_misroute_rate": {
+          "ci_95": null,
+          "n": 0,
+          "rate": null
+        },
+        "silent_wrong_rate": {
+          "ci_95": [
+            0.0,
+            0.0224
+          ],
+          "n": 168,
+          "rate": 0.0,
+          "rule_of_three_bound": 0.017857142857142856
+        },
+        "type_accuracy": 1.0
+      }
+    },
+    "failing_documents": [],
+    "overall": {
+      "auto_accept_rate": {
+        "ci_95": [
+          0.9786,
+          1.0
+        ],
+        "n": 176,
+        "rate": 1.0
+      },
+      "boundary_f1_t0_notitle": {
+        "ci_95": [
+          1.0,
+          1.0
+        ],
+        "f1": 1.0
+      },
+      "boundary_f1_t0_primary": {
+        "ci_95": [
+          1.0,
+          1.0
+        ],
+        "f1": 1.0,
+        "precision": 1.0,
+        "recall": 1.0
+      },
+      "boundary_f1_t1_with_title": {
+        "ci_95": [
+          1.0,
+          1.0
+        ],
+        "f1": 1.0
+      },
+      "document_exact_rate": {
+        "ci_95": [
+          0.9786,
+          1.0
+        ],
+        "n": 176,
+        "rate": 1.0
+      },
+      "error_detection_recall": {
+        "ci_95": null,
+        "n": 0,
+        "rate": null
+      },
+      "llm_usage": {
+        "avg_calls_per_doc": 0.0,
+        "avg_tokens_per_doc": 0.0
+      },
+      "n_docs": 176,
+      "name": "overall",
+      "no_structure_misroute_rate": {
+        "ci_95": null,
+        "n": 0,
+        "rate": null
+      },
+      "silent_wrong_rate": {
+        "ci_95": [
+          0.0,
+          0.0214
+        ],
+        "n": 176,
+        "rate": 0.0,
+        "rule_of_three_bound": 0.017045454545454544
+      },
+      "type_accuracy": 1.0
+    },
+    "reliability_table": [
+      {
+        "bucket": "[0.0, 0.1)",
+        "doc_count": 0,
+        "errors": 0,
+        "mean_boundary_f1": 0.0,
+        "mean_confidence": 0.05,
+        "observed_exact_rate": 0.0
+      },
+      {
+        "bucket": "[0.1, 0.2)",
+        "doc_count": 0,
+        "errors": 0,
+        "mean_boundary_f1": 0.0,
+        "mean_confidence": 0.15,
+        "observed_exact_rate": 0.0
+      },
+      {
+        "bucket": "[0.2, 0.3)",
+        "doc_count": 0,
+        "errors": 0,
+        "mean_boundary_f1": 0.0,
+        "mean_confidence": 0.25,
+        "observed_exact_rate": 0.0
+      },
+      {
+        "bucket": "[0.3, 0.4)",
+        "doc_count": 0,
+        "errors": 0,
+        "mean_boundary_f1": 0.0,
+        "mean_confidence": 0.35,
+        "observed_exact_rate": 0.0
+      },
+      {
+        "bucket": "[0.4, 0.5)",
+        "doc_count": 0,
+        "errors": 0,
+        "mean_boundary_f1": 0.0,
+        "mean_confidence": 0.45,
+        "observed_exact_rate": 0.0
+      },
+      {
+        "bucket": "[0.5, 0.6)",
+        "doc_count": 0,
+        "errors": 0,
+        "mean_boundary_f1": 0.0,
+        "mean_confidence": 0.55,
+        "observed_exact_rate": 0.0
+      },
+      {
+        "bucket": "[0.6, 0.7)",
+        "doc_count": 0,
+        "errors": 0,
+        "mean_boundary_f1": 0.0,
+        "mean_confidence": 0.65,
+        "observed_exact_rate": 0.0
+      },
+      {
+        "bucket": "[0.7, 0.8)",
+        "doc_count": 0,
+        "errors": 0,
+        "mean_boundary_f1": 0.0,
+        "mean_confidence": 0.75,
+        "observed_exact_rate": 0.0
+      },
+      {
+        "bucket": "[0.8, 0.9)",
+        "doc_count": 0,
+        "errors": 0,
+        "mean_boundary_f1": 0.0,
+        "mean_confidence": 0.85,
+        "observed_exact_rate": 0.0
+      },
+      {
+        "bucket": "[0.9, 1.0)",
+        "doc_count": 176,
+        "errors": 0,
+        "mean_boundary_f1": 1.0,
+        "mean_confidence": 1.0,
+        "observed_exact_rate": 1.0
+      }
+    ]
+  },
+  "pipeline_name": "oracle",
+  "runtime_timings": {
+    "by_doc_type": {
+      "book": {
+        "p50_ms": 0.01,
+        "p95_ms": 0.02
+      },
+      "manual": {
+        "p50_ms": 0.01,
+        "p95_ms": 0.03
+      },
+      "paper": {
+        "p50_ms": 0.01,
+        "p95_ms": 0.01
+      },
+      "textbook": {
+        "p50_ms": 0.01,
+        "p95_ms": 0.02
+      }
+    },
+    "by_language": {
+      "en": {
+        "p50_ms": 0.01,
+        "p95_ms": 0.02
+      },
+      "zh": {
+        "p50_ms": 0.01,
+        "p95_ms": 0.02
+      }
+    },
+    "by_scanned": {
+      "digital": {
+        "p50_ms": 0.01,
+        "p95_ms": 0.02
+      }
+    },
+    "by_script": {
+      "Han": {
+        "p50_ms": 0.01,
+        "p95_ms": 0.02
+      },
+      "Latin": {
+        "p50_ms": 0.01,
+        "p95_ms": 0.02
+      }
+    },
+    "overall": {
+      "p50_ms": 0.01,
+      "p95_ms": 0.02
+    }
+  },
+  "split": "synth",
+  "total_documents": 176
+}

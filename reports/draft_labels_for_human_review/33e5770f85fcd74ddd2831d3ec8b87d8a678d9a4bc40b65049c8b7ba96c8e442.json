@@ -1,0 +1,105 @@
+{
+  "pdf_sha256": "33e5770f85fcd74ddd2831d3ec8b87d8a678d9a4bc40b65049c8b7ba96c8e442",
+  "source": "local_corpus:33e5770f85fcd74ddd2831d3ec8b87d8a678d9a4bc40b65049c8b7ba96c8e442.pdf",
+  "license": "unreviewed_candidate",
+  "doc_type": "book",
+  "scanned": false,
+  "language": "en",
+  "script": "Latin",
+  "page_count": 9,
+  "segments": [
+    {
+      "id": "front_matter_0",
+      "title": "Front Matter",
+      "segment_type": "front_matter",
+      "sort_order": 1.0,
+      "start_boundary": {
+        "page_index": 0,
+        "y": 0.0
+      },
+      "end_boundary": {
+        "page_index": 1,
+        "y": 0.074679
+      },
+      "start_page": 1,
+      "end_page": 1,
+      "word_count": 0,
+      "confidence": 0.9
+    },
+    {
+      "id": "ch_1",
+      "title": "Algorithmic Foundations",
+      "segment_type": "chapter",
+      "sort_order": 2.0,
+      "start_boundary": {
+        "page_index": 1,
+        "y": 0.074679
+      },
+      "end_boundary": {
+        "page_index": 3,
+        "y": 0.074679
+      },
+      "start_page": 2,
+      "end_page": 3,
+      "word_count": 0,
+      "confidence": 0.82
+    },
+    {
+      "id": "ch_2",
+      "title": "Distributed State Machines",
+      "segment_type": "chapter",
+      "sort_order": 3.0,
+      "start_boundary": {
+        "page_index": 3,
+        "y": 0.074679
+      },
+      "end_boundary": {
+        "page_index": 5,
+        "y": 0.074679
+      },
+      "start_page": 4,
+      "end_page": 5,
+      "word_count": 0,
+      "confidence": 0.82
+    },
+    {
+      "id": "ch_3",
+      "title": "Concurrency Controls",
+      "segment_type": "chapter",
+      "sort_order": 4.0,
+      "start_boundary": {
+        "page_index": 5,
+        "y": 0.074679
+      },
+      "end_boundary": {
+        "page_index": 7,
+        "y": 0.074679
+      },
+      "start_page": 6,
+      "end_page": 7,
+      "word_count": 0,
+      "confidence": 0.82
+    },
+    {
+      "id": "ch_4",
+      "title": "Memory Topologies",
+      "segment_type": "chapter",
+      "sort_order": 5.0,
+      "start_boundary": {
+        "page_index": 7,
+        "y": 0.074679
+      },
+      "end_boundary": {
+        "page_index": 8,
+        "y": 1.0
+      },
+      "start_page": 8,
+      "end_page": 9,
+      "word_count": 0,
+      "confidence": 0.82
+    }
+  ],
+  "label_quality": "agent_draft_unreviewed",
+  "annotator": "agent_prefill",
+  "date": "2026-11-23"
+}

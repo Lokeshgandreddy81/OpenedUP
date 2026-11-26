@@ -3,7 +3,7 @@ import test from "node:test";
 import type { ProjectSnapshot } from "@charan-interiors/contracts";
 import { openChatDatabase } from "../../../platform/database/chatDatabase.js";
 import { SkillRepository } from "../../skills/repositories/skillRepository.js";
-import { ProjectRepository } from "./projectRepository.js";
+import { createProjectRepository } from "../../../composition/projectRepository.js";
 
 function createProject(id: string): ProjectSnapshot {
   return {
@@ -18,7 +18,7 @@ function createProject(id: string): ProjectSnapshot {
 
 test("replacing a user's projects prunes only that user's stale skill associations", async () => {
   const db = openChatDatabase(":memory:");
-  const projects = new ProjectRepository(db);
+  const projects = createProjectRepository(db);
   const skills = new SkillRepository(db);
   const skill = await skills.create({
     name: "project-skill",

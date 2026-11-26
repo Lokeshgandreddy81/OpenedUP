@@ -6,6 +6,10 @@
 export function assertProductionConfig(): void {
   const isProductionRuntime =
     process.env["NODE_ENV"] === "production" ||
+<<<<<<< HEAD
+=======
+    process.env["VERCEL"] === "1" ||
+>>>>>>> 9de0e57 (wip: preserve workspace changes before rebase onto origin/main)
     process.env["OPENEDUP_CONTAINER_RUNTIME"] === "1";
   if (!isProductionRuntime) {
     return;

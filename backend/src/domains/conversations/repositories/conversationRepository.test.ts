@@ -106,6 +106,74 @@ test("ConversationRepository: lifecycle, CRUD, message appending, and sequential
   assert.equal(afterDelete, null);
 });
 
+test("ConversationRepository: project skill inheritance runs inside conversation creation transaction", async () => {
+  let inheritedInput:
+    | {
+        conversationId: string;
+        projectId: string;
+        userId: string;
+        orgId?: string | null | undefined;
+      }
+    | undefined;
+  const repo = new ConversationRepository(undefined, {
+    async inheritProjectSkills(transaction, input) {
+      const inserted = await transaction.get<{ id: string }>(
+        "SELECT id FROM conversations WHERE id = ? AND user_id = ?",
+        [input.conversationId, input.userId]
+      );
+      assert.ok(inserted, "conversation row is visible before project skills are inherited");
+      inheritedInput = input;
+    },
+  });
+
+  const conversation = await repo.create(
+    "project-owner",
+    "Project chat",
+    "model-a",
+    "project-a",
+    "org-a"
+  );
+
+  assert.deepEqual(inheritedInput, {
+    conversationId: conversation.id,
+    projectId: "project-a",
+    userId: "project-owner",
+    orgId: "org-a",
+  });
+  assert.ok(await repo.get("project-owner", conversation.id));
+});
+
+test("ConversationRepository: rolls back creation when project skill inheritance fails", async () => {
+  const userId = "project-owner-rollback";
+  const repo = new ConversationRepository(undefined, {
+    async inheritProjectSkills(transaction, input) {
+      const inserted = await transaction.get<{ id: string }>(
+        "SELECT id FROM conversations WHERE id = ? AND user_id = ?",
+        [input.conversationId, input.userId]
+      );
+      assert.ok(inserted, "conversation insert and skill inheritance share the transaction");
+      throw new Error("skill inheritance failed");
+    },
+  });
+
+  await assert.rejects(
+    repo.create(userId, "Project chat", "model-a", "project-a"),
+    /skill inheritance failed/
+  );
+  assert.deepEqual(await new ConversationRepository().list(userId), []);
+});
+
+test("ConversationRepository: refuses project creation when the skill contract is not wired", async () => {
+  const userId = "project-owner-unwired";
+  const repo = new ConversationRepository();
+
+  await assert.rejects(
+    repo.create(userId, "Project chat", "model-a", "project-a"),
+    /Project skill inheritance is not configured/
+  );
+  assert.deepEqual(await repo.list(userId), []);
+});
+
 test("ConversationRepository: edge cases and error handling", async () => {
   const repo = new ConversationRepository();
   const userId = "test-user-789";

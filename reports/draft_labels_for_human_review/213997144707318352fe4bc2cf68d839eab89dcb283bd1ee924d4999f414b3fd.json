@@ -1,0 +1,128 @@
+{
+  "pdf_sha256": "213997144707318352fe4bc2cf68d839eab89dcb283bd1ee924d4999f414b3fd",
+  "source": "local_corpus:213997144707318352fe4bc2cf68d839eab89dcb283bd1ee924d4999f414b3fd.pdf",
+  "license": "unreviewed_candidate",
+  "doc_type": "book",
+  "scanned": false,
+  "language": "en",
+  "script": "Latin",
+  "page_count": 16,
+  "segments": [
+    {
+      "id": "front_matter_0",
+      "title": "Front Matter",
+      "segment_type": "front_matter",
+      "sort_order": 1.0,
+      "start_boundary": {
+        "page_index": 0,
+        "y": 0.0
+      },
+      "end_boundary": {
+        "page_index": 1,
+        "y": 0.074679
+      },
+      "start_page": 1,
+      "end_page": 1,
+      "word_count": 0,
+      "confidence": 0.9
+    },
+    {
+      "id": "ch_1",
+      "title": "Chapter 1: Algorithmic Foundations",
+      "segment_type": "chapter",
+      "display_number": "1",
+      "sort_order": 2.0,
+      "start_boundary": {
+        "page_index": 1,
+        "y": 0.074679
+      },
+      "end_boundary": {
+        "page_index": 4,
+        "y": 0.074679
+      },
+      "start_page": 2,
+      "end_page": 4,
+      "word_count": 0,
+      "confidence": 0.88
+    },
+    {
+      "id": "ch_2",
+      "title": "Chapter 2: Distributed State Machines",
+      "segment_type": "chapter",
+      "display_number": "2",
+      "sort_order": 3.0,
+      "start_boundary": {
+        "page_index": 4,
+        "y": 0.074679
+      },
+      "end_boundary": {
+        "page_index": 7,
+        "y": 0.074679
+      },
+      "start_page": 5,
+      "end_page": 7,
+      "word_count": 0,
+      "confidence": 0.88
+    },
+    {
+      "id": "ch_3",
+      "title": "Chapter 3: Concurrency Controls",
+      "segment_type": "chapter",
+      "display_number": "3",
+      "sort_order": 4.0,
+      "start_boundary": {
+        "page_index": 7,
+        "y": 0.074679
+      },
+      "end_boundary": {
+        "page_index": 10,
+        "y": 0.074679
+      },
+      "start_page": 8,
+      "end_page": 10,
+      "word_count": 0,
+      "confidence": 0.88
+    },
+    {
+      "id": "ch_4",
+      "title": "Chapter 4: Memory Topologies",
+      "segment_type": "chapter",
+      "display_number": "4",
+      "sort_order": 5.0,
+      "start_boundary": {
+        "page_index": 10,
+        "y": 0.074679
+      },
+      "end_boundary": {
+        "page_index": 13,
+        "y": 0.074679
+      },
+      "start_page": 11,
+      "end_page": 13,
+      "word_count": 0,
+      "confidence": 0.88
+    },
+    {
+      "id": "ch_5",
+      "title": "Chapter 5: Cache Invalidation Protocols",
+      "segment_type": "chapter",
+      "display_number": "5",
+      "sort_order": 6.0,
+      "start_boundary": {
+        "page_index": 13,
+        "y": 0.074679
+      },
+      "end_boundary": {
+        "page_index": 15,
+        "y": 1.0
+      },
+      "start_page": 14,
+      "end_page": 16,
+      "word_count": 0,
+      "confidence": 0.88
+    }
+  ],
+  "label_quality": "agent_draft_unreviewed",
+  "annotator": "agent_prefill",
+  "date": "2026-11-23"
+}

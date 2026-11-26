@@ -6,11 +6,16 @@
   "main": "dist/server.js",
   "scripts": {
     "dev": "tsx watch src/index.ts",
+<<<<<<< HEAD
     "build": "esbuild src/index.ts --bundle --platform=node --target=node24 --format=esm --packages=external --outfile=dist/server.js && esbuild src/scheduledWorker.ts --bundle --platform=node --target=node24 --format=esm --packages=external --outfile=dist/scheduled-worker.js && esbuild src/uploadCleanupWorker.ts --bundle --platform=node --target=node24 --format=esm --packages=external --outfile=dist/upload-cleanup-worker.js",
     "build:feedback": "esbuild src/feedbackServer.ts --bundle --platform=node --target=node24 --format=esm --packages=external --outfile=dist/feedback-server.js",
+=======
+    "build": "esbuild src/index.ts --bundle --platform=node --target=node24 --format=esm --packages=external --outfile=dist/server.js && esbuild src/scheduledWorker.ts --bundle --platform=node --target=node24 --format=esm --packages=external --outfile=dist/scheduled-worker.js && esbuild src/uploadCleanupWorker.ts --bundle --platform=node --target=node24 --format=esm --packages=external --outfile=dist/upload-cleanup-worker.js && node scripts/buildArtifactsRehearsal.mjs",
+>>>>>>> 9de0e57 (wip: preserve workspace changes before rebase onto origin/main)
     "start": "node dist/server.js",
     "start:scheduled-worker": "node dist/scheduled-worker.js",
     "start:upload-cleanup-worker": "node dist/upload-cleanup-worker.js",
+    "start:artifacts:rehearsal": "node dist/artifacts-rehearsal.js",
     "test": "NODE_OPTIONS='--max-old-space-size=4096' SANDBOX_MODE=unsafe-local tsx --test --test-concurrency=1 'src/**/*.test.ts'",
     "e2e:skills": "tsx src/domains/skills/scripts/runLiveSkillsE2E.ts",
     "test:byok-live": "tsx scripts/runByokLiveMatrix.ts",

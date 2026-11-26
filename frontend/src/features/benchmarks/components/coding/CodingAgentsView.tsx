@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from "react";
-import { Minus, Plus } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { List, Minus, Plus } from "lucide-react";
 import {
   BenchmarkBarCard,
   type BenchmarkChartItem,
@@ -13,10 +13,8 @@ import { SafetyRefusalChartCard } from "./SafetyRefusalChartCard";
 import { ArtificialAnalysisCodingAgentLeaderboard } from "./ArtificialAnalysisCodingAgentLeaderboard";
 import {
   ALL_CODING_AGENT_MODELS,
-  ARTIFICIAL_ANALYSIS_CODING_AGENT_RESULTS,
   type CodingAgentModelItem,
 } from "../data/codingAgentBenchmarks";
-import { SaraLogoMark } from "../ui/SaraLogoMark";
 
 export interface CodingAgentsViewProps {
   onSelectModel?: (modelId: string) => void;
@@ -89,7 +87,7 @@ interface CodingAgentSection {
 }
 
 const CODING_AGENT_SECTIONS: CodingAgentSection[] = [
-  { id: "performance", label: "Performance" },
+  { id: "performance", label: "Sara Analysis Coding Index" },
   { id: "token-usage", label: "Token Usage" },
   { id: "cost", label: "Cost" },
   { id: "execution-time", label: "Execution Time" },
@@ -97,21 +95,6 @@ const CODING_AGENT_SECTIONS: CodingAgentSection[] = [
 ];
 
 const DEFAULT_SECTION_ID = "performance";
-
-interface CodingAgentSectionHeadingProps {
-  title: string;
-}
-
-const CodingAgentSectionHeading: React.FC<CodingAgentSectionHeadingProps> = ({ title }) => (
-  <div>
-    <div className="flex items-center gap-2.5">
-      <SaraLogoMark size={16} color="#171717" className="shrink-0" />
-      <h2 className="font-serif text-[26px] sm:text-[28px] font-normal text-neutral-900 tracking-tight leading-tight">
-        {title}
-      </h2>
-    </div>
-  </div>
-);
 
 const CODING_AGENT_FAQ_ITEMS: { q: string; a: string }[] = [
   {
@@ -171,7 +154,7 @@ const CodingAgentsFaq: React.FC = () => {
   };
 
   return (
-    <section className="w-full flex flex-col gap-6 mt-16 py-2 px-1">
+    <section className="w-full flex flex-col gap-6 py-2 px-1">
       <h2 className="font-serif text-[22px] sm:text-[24px] font-normal text-neutral-900 tracking-tight leading-tight">
         Frequently Asked Questions
       </h2>
@@ -180,11 +163,11 @@ const CodingAgentsFaq: React.FC = () => {
         {CODING_AGENT_FAQ_ITEMS.map((item, idx) => {
           const isOpen = Boolean(openFaq[idx]);
           return (
-            <div key={idx} className="py-2 sm:py-3.5">
+            <div key={idx} className="py-3.5">
               <button
                 type="button"
                 onClick={() => toggleFaq(idx)}
-                className="w-full min-h-[44px] flex items-center justify-between text-left text-xs sm:text-[13px] font-semibold text-neutral-900 hover:text-[#0047FF] transition-colors cursor-pointer"
+                className="w-full flex items-center justify-between text-left text-xs sm:text-[13px] font-semibold text-neutral-900 hover:text-[#0047FF] transition-colors cursor-pointer"
               >
                 <span>{item.q}</span>
                 {isOpen ? (
@@ -206,14 +189,10 @@ const CodingAgentsFaq: React.FC = () => {
   );
 };
 
-export const CodingAgentsView: React.FC<CodingAgentsViewProps> = () => {
+export const CodingAgentsView: React.FC<CodingAgentsViewProps> = ({ onSelectModel }) => {
   const [activeSection, setActiveSection] = useState(DEFAULT_SECTION_ID);
-  const [showAllComparisonRows, setShowAllComparisonRows] = useState(false);
-  const comparisonRows = useMemo(
-    () => [...ARTIFICIAL_ANALYSIS_CODING_AGENT_RESULTS].sort((a, b) => b.indexScore - a.indexScore),
-    []
-  );
-
+  const [isSectionNavVisible, setIsSectionNavVisible] = useState(false);
+  const [isSectionMenuOpen, setIsSectionMenuOpen] = useState(false);
   const handleSectionClick = (sectionId: string) => {
     setActiveSection(sectionId);
     document
@@ -221,202 +200,134 @@ export const CodingAgentsView: React.FC<CodingAgentsViewProps> = () => {
       ?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
+  useEffect(() => {
+    const scrollRoot = document.getElementById("coding-agent-sections")?.closest("main") ?? null;
+    const targets = CODING_AGENT_SECTIONS.map((section) =>
+      document.getElementById(`coding-agent-${section.id}`)
+    ).filter((target): target is HTMLElement => target instanceof HTMLElement);
+    if (targets.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const topmostVisible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((left, right) => left.boundingClientRect.top - right.boundingClientRect.top)[0];
+        if (topmostVisible) setActiveSection(topmostVisible.target.id.replace("coding-agent-", ""));
+      },
+      { root: scrollRoot, rootMargin: "-24px 0px -68% 0px", threshold: 0 }
+    );
+
+    targets.forEach((target) => observer.observe(target));
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const scrollRoot = document.getElementById("coding-agent-sections")?.closest("main") ?? null;
+    const indexChart = document.getElementById("coding-agent-index-chart");
+    if (!indexChart) return;
+
+    const updateVisibility = () => {
+      const rootTop = scrollRoot?.getBoundingClientRect().top ?? 0;
+      const hasPassedIndexChart = indexChart.getBoundingClientRect().bottom <= rootTop + 12;
+      setIsSectionNavVisible(hasPassedIndexChart);
+      if (!hasPassedIndexChart) setIsSectionMenuOpen(false);
+    };
+
+    updateVisibility();
+    const scrollTarget: Window | HTMLElement = scrollRoot ?? window;
+    scrollTarget.addEventListener("scroll", updateVisibility, { passive: true });
+    window.addEventListener("resize", updateVisibility);
+    return () => {
+      scrollTarget.removeEventListener("scroll", updateVisibility);
+      window.removeEventListener("resize", updateVisibility);
+    };
+  }, []);
+
   return (
     <div className="w-full max-w-[1560px] mx-auto pb-16 animate-in fade-in duration-150 px-3 sm:px-6">
-      <div className="w-full max-w-[1080px] mx-auto flex flex-col gap-12 sm:gap-14">
+      <div className="w-full max-w-[1080px] mx-auto flex flex-col gap-16 sm:gap-20 mb-20">
         <BenchmarkBarCard config={CODING_AGENT_METRIC_CARDS.index} />
         <BenchmarkBarCard config={CODING_AGENT_METRIC_CARDS.time} />
         <BenchmarkBarCard config={CODING_AGENT_METRIC_CARDS.cost} />
       </div>
 
-      {/* Mobile section navigation */}
-      <div className="flex lg:hidden overflow-x-auto no-scrollbar gap-1 py-2 mt-8 mb-2 sticky top-0 bg-white/95 backdrop-blur-xs z-10 -mx-3 px-3 sm:-mx-6 sm:px-6 border-b border-transparent">
-        {CODING_AGENT_SECTIONS.map((section) => {
-          const isActive = section.id === activeSection;
-          return (
-            <button
-              key={section.id}
-              type="button"
-              onClick={() => handleSectionClick(section.id)}
-              className={`px-3.5 py-1.5 min-h-[36px] text-[11px] whitespace-nowrap flex items-center gap-1.5 transition-colors duration-150 shrink-0 cursor-pointer ${
-                isActive
-                  ? "bg-neutral-900 text-white font-medium shadow-xs"
-                  : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
-              }`}
-            >
-              <span>{section.label}</span>
-              {section.isNew && (
-                <span
-                  className={`text-[9px] font-bold px-1 ${isActive ? "bg-white/20 text-white" : "bg-neutral-200 text-neutral-700"}`}
-                >
-                  NEW
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="flex flex-col lg:flex-row gap-8 lg:gap-12 mt-6 lg:mt-20">
-        {/* Section navigation */}
-        <aside className="hidden lg:flex flex-col gap-1 w-[208px] shrink-0 sticky top-6 self-start">
-          {CODING_AGENT_SECTIONS.map((section) => {
-            const isActive = section.id === activeSection;
-            return (
-              <button
-                key={section.id}
-                type="button"
-                onClick={() => handleSectionClick(section.id)}
-                className={`flex items-center px-3 py-2 text-left text-[13px] transition-colors duration-150 cursor-pointer ${
-                  isActive
-                    ? "bg-neutral-900 text-white font-medium"
-                    : "text-neutral-500 font-medium hover:bg-neutral-50 hover:text-neutral-800"
-                }`}
-              >
-                <span>
-                  {section.label}
-                  {section.isNew && (
-                    <span className="text-[10px] font-medium tracking-wide text-neutral-400 ml-1">
-                      · NEW
-                    </span>
-                  )}
-                </span>
-              </button>
-            );
-          })}
-        </aside>
-
-        {/* Sections column */}
-        <div className="flex-1 min-w-0 flex flex-col gap-16 lg:gap-20">
-          {/* Performance section */}
-          <section id="coding-agent-performance" className="scroll-mt-24 flex flex-col gap-6">
-            <CodingAgentSectionHeading title="Performance" />
-
+      <div id="coding-agent-sections" className="flex flex-col gap-28 lg:gap-32">
+        {/* Performance section */}
+        <section id="coding-agent-performance" className="mx-auto w-full max-w-6xl scroll-mt-6">
+          <div id="coding-agent-index-chart">
             <CodingAgentIndexesFullChart variant="performance" />
+          </div>
 
-            <div className="overflow-hidden border border-transparent bg-white">
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-transparent px-4 py-4 sm:px-5">
-                <div>
-                  <h3 className="font-serif text-lg font-normal tracking-tight text-neutral-900">
-                    Sara Analysis Coding Agent Index v2.1
-                  </h3>
-                </div>
-                <a
-                  href="https://artificialanalysis.ai/agents/coding-agents/comparisons/claude-code-vs-codex"
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label="Open source comparison"
-                  className="inline-flex shrink-0 items-center bg-neutral-100 px-3 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-200 hover:text-neutral-950"
-                >
-                  Source
-                </a>
-              </div>
-              <div className="overflow-x-auto no-scrollbar">
-                <table className="w-full min-w-[980px] text-left text-xs tabular-nums">
-                  <thead className="bg-neutral-50 text-[11px] uppercase tracking-normal text-neutral-600">
-                    <tr>
-                      <th className="whitespace-nowrap px-4 py-3 font-semibold">Model / effort</th>
-                      <th className="whitespace-nowrap px-3 py-3 font-semibold">Agent</th>
-                      <th className="whitespace-nowrap px-3 py-3 text-right font-semibold">
-                        Index
-                      </th>
-                      <th className="whitespace-nowrap px-3 py-3 text-right font-semibold">
-                        FrontierCode-AA 2.0
-                      </th>
-                      <th className="whitespace-nowrap px-3 py-3 text-right font-semibold">
-                        Terminal-Bench 4.1
-                      </th>
-                      <th className="whitespace-nowrap px-3 py-3 text-right font-semibold">
-                        SWE-Atlas-QnA-AA
-                      </th>
-                      <th className="whitespace-nowrap px-3 py-3 text-right font-semibold">
-                        Cost / task
-                      </th>
-                      <th className="whitespace-nowrap px-3 py-3 text-right font-semibold">
-                        Time / task
-                      </th>
-                      <th className="whitespace-nowrap px-4 py-3 text-right font-semibold">
-                        Tokens / task
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-neutral-100 text-neutral-700">
-                    {comparisonRows
-                      .slice(0, showAllComparisonRows ? comparisonRows.length : 2)
-                      .map((result) => (
-                        <tr key={result.id} className="hover:bg-neutral-50/70">
-                          <th
-                            scope="row"
-                            className="whitespace-nowrap px-4 py-3 font-medium text-neutral-900"
-                          >
-                            {result.model}{" "}
-                            <span className="font-normal capitalize text-neutral-500">
-                              ({result.effort})
-                            </span>
-                          </th>
-                          <td className="px-3 py-3 text-neutral-500">{result.agent}</td>
-                          <td className="px-3 py-3 text-right font-semibold">
-                            {result.indexScore}
-                          </td>
-                          <td className="px-3 py-3 text-right">{result.frontierCodeAa20}</td>
-                          <td className="px-3 py-3 text-right">{result.terminalBench41}</td>
-                          <td className="px-3 py-3 text-right">{result.sweAtlasQnaAa}</td>
-                          <td className="px-3 py-3 text-right">${result.costUsd.toFixed(2)}</td>
-                          <td className="px-3 py-3 text-right">{result.timeDisplay}</td>
-                          <td className="px-4 py-3 text-right">
-                            {result.tokensMillions < 1
-                              ? `${(result.tokensMillions * 1000).toFixed(0)}k`
-                              : `${result.tokensMillions.toFixed(2)}M`}
-                          </td>
-                        </tr>
-                      ))}
-                  </tbody>
-                </table>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowAllComparisonRows((current) => !current)}
-                aria-expanded={showAllComparisonRows}
-                className="w-full border-t border-transparent px-4 py-3 text-left text-xs text-neutral-700 transition-colors hover:bg-neutral-50 sm:px-5"
-              >
-                {showAllComparisonRows
-                  ? "Show fewer results"
-                  : `View all ${comparisonRows.length} results`}
-              </button>
-            </div>
+          <div className="mt-16 flex flex-col gap-14">
+            <ArtificialAnalysisCodingAgentLeaderboard onSelectModel={onSelectModel} />
+          </div>
+        </section>
 
-            <ArtificialAnalysisCodingAgentLeaderboard />
-          </section>
+        {/* Token Usage section */}
+        <section id="coding-agent-token-usage" className="mx-auto w-full max-w-6xl scroll-mt-6">
+          <TokenUsageChartCard />
+        </section>
 
-          {/* Token Usage section */}
-          <section id="coding-agent-token-usage" className="scroll-mt-24 flex flex-col gap-6">
-            <CodingAgentSectionHeading title="Token Usage" />
+        {/* Cost section */}
+        <section id="coding-agent-cost" className="mx-auto w-full max-w-6xl scroll-mt-6">
+          <CostChartCard />
+        </section>
 
-            <TokenUsageChartCard />
-          </section>
+        {/* Execution Time section */}
+        <section id="coding-agent-execution-time" className="mx-auto w-full max-w-6xl scroll-mt-6">
+          <ExecutionTimeChartCard />
+        </section>
 
-          {/* Cost section */}
-          <section id="coding-agent-cost" className="scroll-mt-24 flex flex-col gap-6">
-            <CodingAgentSectionHeading title="Cost" />
-
-            <CostChartCard />
-          </section>
-
-          {/* Execution Time section */}
-          <section id="coding-agent-execution-time" className="scroll-mt-24 flex flex-col gap-6">
-            <CodingAgentSectionHeading title="Execution Time" />
-
-            <ExecutionTimeChartCard />
-          </section>
-
-          {/* Safety Refusals section */}
-          <section id="coding-agent-safety-refusals" className="scroll-mt-24 flex flex-col gap-6">
-            <CodingAgentSectionHeading title="Safety Refusals" />
-
-            <SafetyRefusalChartCard />
-          </section>
-        </div>
+        {/* Safety Refusals section */}
+        <section id="coding-agent-safety-refusals" className="mx-auto w-full max-w-6xl scroll-mt-6">
+          <SafetyRefusalChartCard />
+        </section>
       </div>
+
+      {isSectionNavVisible && (
+        <div className="fixed right-3 top-1/2 z-40 -translate-y-1/2 sm:right-5">
+          <div className="relative">
+            {isSectionMenuOpen && (
+              <nav
+                aria-label="Coding agent chart sections"
+                className="absolute right-full top-1/2 mr-2 max-h-[70vh] w-52 -translate-y-1/2 overflow-y-auto border border-neutral-200 bg-white p-1 shadow-lg"
+              >
+                {CODING_AGENT_SECTIONS.map((section) => {
+                  const isActive = activeSection === section.id;
+                  return (
+                    <button
+                      key={section.id}
+                      type="button"
+                      onClick={() => {
+                        handleSectionClick(section.id);
+                        setIsSectionMenuOpen(false);
+                      }}
+                      aria-current={isActive ? "location" : undefined}
+                      className={`block w-full px-2.5 py-1.5 text-left text-xs leading-5 transition-colors ${
+                        isActive
+                          ? "bg-neutral-100 text-neutral-900"
+                          : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
+                      }`}
+                    >
+                      {section.label}
+                    </button>
+                  );
+                })}
+              </nav>
+            )}
+            <button
+              type="button"
+              aria-label="Jump to coding agent chart section"
+              aria-expanded={isSectionMenuOpen}
+              aria-haspopup="true"
+              onClick={() => setIsSectionMenuOpen((open) => !open)}
+              className="flex h-8 w-8 items-center justify-center border border-neutral-200 bg-white/90 text-neutral-600 shadow-sm transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-500"
+            >
+              <List size={15} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
 
       <CodingAgentsFaq />
     </div>

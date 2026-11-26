@@ -1,7 +1,7 @@
 import type { CodingAgentModelItem } from "../data/codingAgentBenchmarks";
 import { getCreatorColor, getCreatorName, resolveCreatorLogo } from "./creatorBranding";
 
-const BASELINE_Y = 175;
+const BASELINE_Y = 198;
 const AGENT_LOGO_SIZE = 12;
 const AGENT_LOGO_GAP = 3;
 const AGENT_NAME_FONT_SIZE = 11.5;

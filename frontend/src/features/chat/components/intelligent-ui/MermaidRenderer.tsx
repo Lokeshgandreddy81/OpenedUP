@@ -95,14 +95,6 @@ function makeResponsiveSvg(svg: string, maxHeight: number | null): string {
     return `<svg${responsiveAttributes} width="100%" preserveAspectRatio="xMidYMid meet" style="display:block;width:100%;height:auto;max-width:100%;${heightRule}overflow:visible;">`;
   });
 
-  // Ensure foreignObject elements never clip labels or multi-line text
-  cleaned = cleaned.replace(/<foreignObject\b([^>]*)>/gi, (match, attrs: string) => {
-    if (/style="/i.test(attrs)) {
-      return `<foreignObject${attrs.replace(/style="([^"]*)"/i, 'style="$1;overflow:visible !important;')}>`;
-    }
-    return `<foreignObject${attrs} style="overflow:visible !important;">`;
-  });
-
   return sanitizeSvgMarkup(cleaned);
 }
 
@@ -123,8 +115,9 @@ async function renderMermaidSource(source: string, renderId: string) {
   const styledSource = beautifyMermaidChart(rawSource);
   try {
     const styledResult = await mermaid.render(renderId, styledSource);
-    const check = validateRenderedMermaidSvg(styledResult.svg, rawSource);
-    if (check.valid) return styledResult;
+    const sanitizedSvg = makeResponsiveSvg(styledResult.svg, null);
+    const check = validateRenderedMermaidSvg(sanitizedSvg, rawSource);
+    if (check.valid) return { ...styledResult, svg: sanitizedSvg };
     if (styledSource === rawSource) throw new Error(check.reason || "Invalid rendered SVG.");
   } catch (styledError) {
     // Styling is an enhancement. If our rewrite or style injection is rejected,
@@ -132,11 +125,12 @@ async function renderMermaidSource(source: string, renderId: string) {
     if (styledSource === rawSource) throw styledError;
   }
   const rawResult = await mermaid.render(`${renderId}_raw`, rawSource);
-  const rawCheck = validateRenderedMermaidSvg(rawResult.svg, rawSource);
+  const sanitizedSvg = makeResponsiveSvg(rawResult.svg, null);
+  const rawCheck = validateRenderedMermaidSvg(sanitizedSvg, rawSource);
   if (!rawCheck.valid) {
     throw new Error(rawCheck.reason || "Rendered diagram SVG failed visibility validation.");
   }
-  return rawResult;
+  return { ...rawResult, svg: sanitizedSvg };
 }
 
 export const MermaidRenderer: React.FC<MermaidRendererProps> = ({

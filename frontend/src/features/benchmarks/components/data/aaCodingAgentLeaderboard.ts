@@ -1,5 +1,5 @@
-/** Public AA Coding Agent Index v2.1 snapshot, checked November 19, 2026.
- * All 40 available leaderboard configurations; unavailable entries are excluded as AA does.
+/** Public AA Coding Agent Index v2.1 snapshot, checked November 20, 2026.
+ * Available leaderboard configurations; rows are limited to published source data.
  * Scores are stored as source fractions (0–1); costs, wall time, and tokens are source means.
  * Source: https://artificialanalysis.ai/agents/coding-agents
  */
@@ -11,7 +11,7 @@ export interface ArtificialAnalysisCodingAgentLeaderboardRow {
   frontierCode: number;
   terminalBench: number;
   sweAtlas: number;
-  costUsd: number;
+  costUsd: number | null;
   wallTimeSeconds: number;
   totalTokens: number;
   /** Some source rows publish percentage scores only to whole-percent precision. */

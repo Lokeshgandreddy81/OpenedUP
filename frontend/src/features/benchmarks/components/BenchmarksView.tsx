@@ -144,6 +144,12 @@ export const BenchmarksView: React.FC<BenchmarksViewProps> = ({
     setIsModalOpen(true);
   };
 
+  const handleNavigateToModel = (model: AIModelBenchmark) => {
+    setSelectedModel(model);
+    setActiveTab("overview");
+    setIsModalOpen(true);
+  };
+
   // Start a two-model comparison with a stable baseline and the chosen target.
   const handleCompareSingle = (model: AIModelBenchmark) => {
     setCompareModelIds((prev) => {
@@ -328,7 +334,7 @@ export const BenchmarksView: React.FC<BenchmarksViewProps> = ({
           <CodingAgentsView
             onSelectModel={(modelId) => {
               const m = getModelById(modelId) || getModelById(resolveCodingAgentToModelId(modelId));
-              if (m) handleSelectModel(m);
+              if (m) handleNavigateToModel(m);
             }}
             onBackToOverview={() => setActiveTab("overview")}
           />
@@ -350,14 +356,8 @@ export const BenchmarksView: React.FC<BenchmarksViewProps> = ({
               <LLMLeaderboardView
                 models={BENCHMARK_MODELS}
                 selectedModelId={selectedModel?.id}
-                onSelectModel={(model) => {
-                  setSelectedModel(model);
-                  setActiveTab("overview");
-                }}
-                onNavigateToModels={(model) => {
-                  setSelectedModel(model);
-                  setActiveTab("overview");
-                }}
+                onSelectModel={handleNavigateToModel}
+                onNavigateToModels={handleNavigateToModel}
                 onCompareSingle={handleCompareSingle}
                 searchInputRef={searchInputRef}
               />
