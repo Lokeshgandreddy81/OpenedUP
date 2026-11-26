@@ -212,6 +212,47 @@ test("[audit #4] slow repair times out on its own budget, emits status, and pres
   assert.match(result, /Visual could not be rendered/i);
 });
 
+test("aborting the request signal cancels an in-flight visual repair", async () => {
+  const requestController = new AbortController();
+  let repairSignalAborted = false;
+  let repairStarted!: () => void;
+  const started = new Promise<void>((resolve) => {
+    repairStarted = resolve;
+  });
+  const draft = "Intro.\n\n```mermaid\nflowchart TD\n  A -->\n```";
+  const resultPromise = finalizePresentationResponse(
+    "Draw a flowchart.",
+    draft,
+    async (context) => {
+      repairStarted();
+      await new Promise<void>((resolve) => {
+        context?.signal.addEventListener("abort", () => {
+          repairSignalAborted = true;
+          resolve();
+        }, { once: true });
+      });
+      return "";
+    },
+    { maxRepairAttempts: 1, repairTimeoutMs: 1_000, signal: requestController.signal }
+  );
+
+  await started;
+  requestController.abort();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const completedPromptly = await Promise.race([
+    resultPromise.then(() => true),
+    new Promise<boolean>((resolve) => {
+      timer = setTimeout(() => resolve(false), 100);
+    }),
+  ]);
+  if (timer) clearTimeout(timer);
+  assert.equal(completedPromptly, true);
+  const result = await resultPromise;
+
+  assert.equal(repairSignalAborted, true);
+  assert.match(result, /Visual could not be rendered/i);
+});
+
 test("[audit #9] stripBrokenVisualFences preserves valid sibling visual blocks and trailing prose on fallback", async () => {
   // 1. Valid Mermaid + broken JSON chart -> valid Mermaid MUST survive when repair fails
   const mixedDraft = [

@@ -41,6 +41,16 @@ test("keeps the streamed text when a completion event has no final content", asy
   assert.equal(content, "answer");
 });
 
+test("accepts non-empty authoritative completion content when no token delta was sent", async () => {
+  const finalContent = "The finalized answer arrived in the done event.";
+  const content = await consumeChatStream(
+    sseResponse([`event: done\ndata: ${JSON.stringify({ content: finalContent })}`]),
+    () => undefined
+  );
+
+  assert.equal(content, finalContent);
+});
+
 test("finishes the Sara stream on its terminal event even if the response body stays open", async () => {
   let streamController!: ReadableStreamDefaultController<Uint8Array>;
   const response = new Response(

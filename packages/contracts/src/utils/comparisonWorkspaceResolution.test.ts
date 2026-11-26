@@ -87,3 +87,30 @@ test("comparison workspace maps model option IDs to row labels in cells and reco
   );
   assert.equal(resolution.payload.recommendation?.optionId, "32 GB RAM");
 });
+
+test("comparison workspace maps row display labels and identifier aliases to canonical option labels", () => {
+  const resolution = resolveIntelligentUi({
+    type: "comparison_table",
+    columns: [{ key: "price", header: "Price" }],
+    criteria: [{ id: "price", name: "Price" }],
+    rows: [
+      { id: "option-a", label: "Option A", price: "$10" },
+      { optionId: "option-b", option_name: "Option B", price: "$12" },
+    ],
+    cells: [
+      { optionId: "option-a", criterionId: "price", value: "$10" },
+      { optionId: "option-b", criterionId: "price", value: "$12" },
+    ],
+  });
+
+  assert.equal(resolution.status, "ready");
+  if (resolution.status !== "ready" || resolution.payload.type !== "comparison_table") return;
+  assert.deepEqual(
+    resolution.payload.rows.map(({ criterion }) => criterion),
+    ["Option A", "Option B"]
+  );
+  assert.deepEqual(
+    resolution.payload.cells?.map(({ optionId }) => optionId),
+    ["Option A", "Option B"]
+  );
+});

@@ -28,6 +28,7 @@ export interface FinalizeVisualOptions {
   finishReason?: string;
   maxRepairAttempts?: number;
   repairTimeoutMs?: number;
+  signal?: AbortSignal;
   onStatus?: (status: string) => void;
   messages?: ChatMessage[];
 }
@@ -217,11 +218,16 @@ export async function finalizePresentationResponse(
   let lastCheck = initialCheck;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    if (options?.signal?.aborted) break;
     options?.onStatus?.(
       attempt === 1 ? "Repairing visual formatting…" : `Retrying visual repair (attempt ${attempt})…`
     );
     const attemptController = new AbortController();
+    const abortAttemptFromParent = () => attemptController.abort(options?.signal?.reason);
+    options?.signal?.addEventListener("abort", abortAttemptFromParent, { once: true });
+    if (options?.signal?.aborted) abortAttemptFromParent();
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let removeParentAbortListener = () => {};
     try {
       const timeoutPromise = new Promise<never>((_resolve, reject) => {
         timer = setTimeout(() => {
@@ -229,6 +235,17 @@ export async function finalizePresentationResponse(
           reject(new Error("Visual repair timed out."));
         }, repairTimeoutMs);
       });
+      const parentSignal = options?.signal;
+      const parentAbortPromise = parentSignal
+        ? new Promise<never>((_resolve, reject) => {
+            const rejectOnParentAbort = () =>
+              reject(parentSignal.reason ?? new Error("Request was aborted."));
+            removeParentAbortListener = () =>
+              parentSignal.removeEventListener("abort", rejectOnParentAbort);
+            if (parentSignal.aborted) rejectOnParentAbort();
+            else parentSignal.addEventListener("abort", rejectOnParentAbort, { once: true });
+          })
+        : new Promise<never>(() => {});
       const repairedRaw = await Promise.race([
         repair({
           attempt,
@@ -238,6 +255,7 @@ export async function finalizePresentationResponse(
           signal: attemptController.signal,
         }),
         timeoutPromise,
+        parentAbortPromise,
       ]);
       if (!repairedRaw?.trim()) continue;
       const repairedNormalized = canonicalizeAll(repairedRaw);
@@ -250,6 +268,8 @@ export async function finalizePresentationResponse(
       // Continue to remaining bounded attempt or honest fallback below.
     } finally {
       if (timer) clearTimeout(timer);
+      removeParentAbortListener();
+      options?.signal?.removeEventListener("abort", abortAttemptFromParent);
     }
   }
 

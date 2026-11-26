@@ -82,6 +82,7 @@ async function finalizeChatPresentation(
   options?: {
     finishReason?: string | undefined;
     onProgress?: ((event: ChatProgressEvent) => void) | undefined;
+    signal?: AbortSignal | undefined;
   }
 ): Promise<string> {
   const request =
@@ -109,6 +110,7 @@ async function finalizeChatPresentation(
       return repaired.text;
     },
     {
+      ...(params.signal ? { signal: params.signal } : {}),
       ...(options?.finishReason ? { finishReason: options.finishReason } : {}),
       ...(options?.onProgress
         ? {
@@ -281,7 +283,11 @@ export async function processChat(
         injectedBaseUrl: options?.injectedBaseUrl,
         signal: options?.signal,
       },
-      { finishReason: loopResult.stopReason, onProgress: options?.onProgress }
+      {
+        finishReason: loopResult.stopReason,
+        onProgress: options?.onProgress,
+        signal: options?.signal,
+      }
     );
     const elapsedMs = Date.now() - startTime;
     const thinkingSeconds = Math.max(1, Math.round(elapsedMs / 1000));
@@ -337,7 +343,7 @@ export async function processChat(
       allowLocalHttpForTests: options?.allowLocalHttpForTests,
       signal: options?.signal,
     },
-    { finishReason, onProgress: options?.onProgress }
+    { finishReason, onProgress: options?.onProgress, signal: options?.signal }
   );
 
   const elapsedMs = Date.now() - startTime;
@@ -461,7 +467,11 @@ export async function processChatStream(
         injectedBaseUrl: options.injectedBaseUrl,
         signal: options.signal,
       },
-      { finishReason: loopResult.stopReason, onProgress: options?.onProgress }
+      {
+        finishReason: loopResult.stopReason,
+        onProgress: options?.onProgress,
+        signal: options?.signal,
+      }
     );
     const thinkingSeconds = Math.max(1, Math.round((Date.now() - startTime) / 1000));
     const modelUsed = customModel?.trim() || meta.upstreamModelId;
@@ -517,7 +527,11 @@ export async function processChatStream(
       allowLocalHttpForTests: options?.allowLocalHttpForTests,
       signal: options?.signal,
     },
-    { finishReason: generated.finishReason, onProgress: options?.onProgress }
+    {
+      finishReason: generated.finishReason,
+      onProgress: options?.onProgress,
+      signal: options?.signal,
+    }
   );
   const thinkingSeconds = Math.max(1, Math.round((Date.now() - startTime) / 1000));
   return {

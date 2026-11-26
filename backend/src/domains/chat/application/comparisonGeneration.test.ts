@@ -493,6 +493,7 @@ test("model-written URLs are stripped and their evidence is marked unsourced", (
       ],
       cells: [
         { optionId: "A", criterionId: "price", value: "$10", score: 8, evidenceIds: ["web-1"] },
+        { optionId: "B", criterionId: "price", value: "$12", score: 6 },
       ],
     })
   );

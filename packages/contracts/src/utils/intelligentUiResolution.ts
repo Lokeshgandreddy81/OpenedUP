@@ -564,7 +564,21 @@ function normalizeTable(raw: RecordValue): unknown {
     }
     const source = record(value) ?? {};
     const criterion = text(
-      first(source.criterion, source.feature, source.metric, source.name),
+      first(
+        source.criterion,
+        source.feature,
+        source.metric,
+        source.label,
+        source.optionName,
+        source.option_name,
+        source.title,
+        source.name,
+        source.option,
+        source.optionId,
+        source.option_id,
+        source.id,
+        source.key
+      ),
       `Feature ${rowIndex + 1}`
     );
     const row: RecordValue = { criterion };
@@ -601,7 +615,11 @@ function normalizeTable(raw: RecordValue): unknown {
       source.optionId,
       source.option_id,
       source.option,
+      source.optionName,
+      source.option_name,
       source.name,
+      source.label,
+      source.title,
       source.id,
       source.key,
     ]) {
