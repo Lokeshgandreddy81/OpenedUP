@@ -428,6 +428,16 @@ export async function generateMultiProviderChatStream(
   assertTextRequestFitsContextWindow(params, maxTokens, allImages.length > 0);
 
   const cleanApiKey = apiKey.replace(/[^\x21-\x7E]/g, "");
+  const emitDelta = (delta: string) => {
+    text += delta;
+    onDelta(delta);
+  };
+  const recoverInterruptedStream = (error: unknown) => {
+    if (!text.trim() || params.signal?.aborted || !isTransientProviderNetworkError(error)) {
+      throw error;
+    }
+    providerFinishReason ??= "STREAM_INTERRUPTED";
+  };
 
   if (provider === "google") {
     const contents = buildGeminiContents(params.messages, allImages);
@@ -447,17 +457,20 @@ export async function generateMultiProviderChatStream(
           : {}),
       },
     });
-    for await (const chunk of stream) {
-      const candidates = (chunk as { candidates?: Array<{ finishReason?: unknown }> }).candidates;
-      googleFinishReason ??= safeProviderReason(candidates?.[0]?.finishReason);
-      const promptFeedback = (chunk as { promptFeedback?: { blockReason?: unknown } })
-        .promptFeedback;
-      googleBlockReason ??= safeProviderReason(promptFeedback?.blockReason);
-      const delta = chunk.text || "";
-      if (delta) {
-        text += delta;
-        onDelta(delta);
+    try {
+      for await (const chunk of stream) {
+        const candidates = (chunk as { candidates?: Array<{ finishReason?: unknown }> }).candidates;
+        googleFinishReason ??= safeProviderReason(candidates?.[0]?.finishReason);
+        const promptFeedback = (chunk as { promptFeedback?: { blockReason?: unknown } })
+          .promptFeedback;
+        googleBlockReason ??= safeProviderReason(promptFeedback?.blockReason);
+        const delta = chunk.text || "";
+        if (delta) {
+          emitDelta(delta);
+        }
       }
+    } catch (error) {
+      recoverInterruptedStream(error);
     }
     modelUsed = upstreamModelId;
   } else if (provider === "anthropic") {
@@ -478,22 +491,26 @@ export async function generateMultiProviderChatStream(
         messages: buildAnthropicMessages(params.messages, allImages),
       }),
     });
-    text = await consumeSseResponse(
-      response,
-      (data) => {
-        const item = data as { type?: string; delta?: { type?: string; text?: string } };
-        return item.type === "content_block_delta" && item.delta?.type === "text_delta"
-          ? item.delta.text || null
-          : null;
-      },
-      onDelta,
-      (data) => {
-        const item = data as { type?: string; delta?: { stop_reason?: unknown } };
-        if (item.type === "message_delta") {
-          providerFinishReason ??= safeProviderReason(item.delta?.stop_reason);
+    try {
+      text = await consumeSseResponse(
+        response,
+        (data) => {
+          const item = data as { type?: string; delta?: { type?: string; text?: string } };
+          return item.type === "content_block_delta" && item.delta?.type === "text_delta"
+            ? item.delta.text || null
+            : null;
+        },
+        emitDelta,
+        (data) => {
+          const item = data as { type?: string; delta?: { stop_reason?: unknown } };
+          if (item.type === "message_delta") {
+            providerFinishReason ??= safeProviderReason(item.delta?.stop_reason);
+          }
         }
-      }
-    );
+      );
+    } catch (error) {
+      recoverInterruptedStream(error);
+    }
   } else {
     const response = await fetchProvider(`${baseUrl.replace(/\/+$/, "")}/chat/completions`, {
       method: "POST",
@@ -517,28 +534,32 @@ export async function generateMultiProviderChatStream(
         ),
       }),
     });
-    text = await consumeSseResponse(
-      response,
-      (data) => {
-        const item = data as {
-          choices?: Array<{
-            delta?: { content?: string | Array<{ text?: string }> };
-            finish_reason?: unknown;
-          }>;
-        };
-        const content = item.choices?.[0]?.delta?.content;
-        return typeof content === "string"
-          ? content
-          : Array.isArray(content)
-            ? content.map((part) => part.text || "").join("")
-            : null;
-      },
-      onDelta,
-      (data) => {
-        const item = data as { choices?: Array<{ finish_reason?: unknown }> };
-        providerFinishReason ??= safeProviderReason(item.choices?.[0]?.finish_reason);
-      }
-    );
+    try {
+      text = await consumeSseResponse(
+        response,
+        (data) => {
+          const item = data as {
+            choices?: Array<{
+              delta?: { content?: string | Array<{ text?: string }> };
+              finish_reason?: unknown;
+            }>;
+          };
+          const content = item.choices?.[0]?.delta?.content;
+          return typeof content === "string"
+            ? content
+            : Array.isArray(content)
+              ? content.map((part) => part.text || "").join("")
+              : null;
+        },
+        emitDelta,
+        (data) => {
+          const item = data as { choices?: Array<{ finish_reason?: unknown }> };
+          providerFinishReason ??= safeProviderReason(item.choices?.[0]?.finish_reason);
+        }
+      );
+    } catch (error) {
+      recoverInterruptedStream(error);
+    }
   }
   // If streaming finished without emitting any visible text, fall back once to non-streaming
   // with a boosted token budget before failing the turn. This recovers from streaming chunk drops,

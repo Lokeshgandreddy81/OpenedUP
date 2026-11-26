@@ -1708,6 +1708,45 @@ test("OpenAI-compatible streaming delivers fragmented SSE deltas and final conte
   });
 });
 
+test("OpenAI-compatible streaming preserves partial text after a network interruption", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => {
+    let hasSentPartial = false;
+    return new Response(
+      new ReadableStream<Uint8Array>({
+        pull(controller) {
+          if (!hasSentPartial) {
+            hasSentPartial = true;
+            controller.enqueue(
+              new TextEncoder().encode('data: {"choices":[{"delta":{"content":"partial"}}]}\n\n')
+            );
+          } else {
+            controller.error(
+              Object.assign(new Error("upstream connection reset"), { code: "ECONNRESET" })
+            );
+          }
+        },
+      }),
+      { headers: { "Content-Type": "text/event-stream" } }
+    );
+  });
+
+  const deltas: string[] = [];
+  const result = await generateMultiProviderChatStream(
+    {
+      modelId: "deepseek-v4.1-flash",
+      messages: [{ role: "user", content: "hello" }],
+      systemInstruction: "Be concise.",
+      injectedApiKey: "test-provider-key",
+      injectedBaseUrl: "https://1.1.1.1/v1",
+    },
+    (delta) => deltas.push(delta)
+  );
+
+  assert.equal(result.text, "partial");
+  assert.equal(result.finishReason, "STREAM_INTERRUPTED");
+  assert.deepEqual(deltas, ["partial"]);
+});
+
 test("OpenAI-compatible empty streams preserve safe finish reasons", async (t) => {
   t.mock.method(globalThis, "fetch", async () =>
     chunkedSseResponse(['data: {"choices":[{"delta":{},"finish_reason":"length"}]}\n\n'])

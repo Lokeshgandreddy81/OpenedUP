@@ -186,7 +186,9 @@ export async function finalizePresentationResponse(
   });
 
   if (initialCheck.status === "not_visual") {
-    return draft;
+    return options?.finishReason === "STREAM_INTERRUPTED"
+      ? `${draft.trim()}\n\n_Response stream was interrupted; this answer may be incomplete. Retry to get a complete response._`
+      : draft;
   }
 
   if (initialCheck.status === "valid") {

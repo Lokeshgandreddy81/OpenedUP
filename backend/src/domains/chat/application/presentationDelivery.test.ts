@@ -135,6 +135,18 @@ test("detects truncated visual output via finishReason and repairs it", async ()
   assert.match(result, /Server-->>Client: 200 OK/);
 });
 
+test("marks interrupted prose as incomplete instead of silently presenting it as complete", async () => {
+  const result = await finalizePresentationResponse(
+    "Explain how virtual memory works.",
+    "Virtual memory lets an operating system",
+    async () => "",
+    { finishReason: "STREAM_INTERRUPTED" }
+  );
+
+  assert.match(result, /Virtual memory lets an operating system/);
+  assert.match(result, /stream was interrupted; this answer may be incomplete/i);
+});
+
 test("does not make a second model call for ordinary prose requests", async () => {
   let repairCalls = 0;
   const draft = "Explain durable queues in a paragraph.";
