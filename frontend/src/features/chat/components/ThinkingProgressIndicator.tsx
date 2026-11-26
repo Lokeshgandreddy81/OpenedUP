@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Check, ChevronDown, ListTodo, Loader2 } from "lucide-react";
 import { TosaraThinkingAnimation } from "./TosaraThinkingAnimation";
+import { AgentSwarmPanel } from "./AgentSwarmPanel";
 import {
   getSimpleThinkingLabel,
   SIMPLE_THINKING_LABEL_INTERVAL_SECONDS,
@@ -62,6 +63,17 @@ export function ThinkingProgressIndicator({
           {elapsed}
         </span>
       </div>
+    );
+  }
+
+  if (progress.mode === "swarm") {
+    return (
+      <AgentSwarmPanel
+        swarm={progress.swarm}
+        elapsedSeconds={elapsedSeconds}
+        isArchived={isArchived}
+        defaultExpanded={defaultExpanded}
+      />
     );
   }
 

@@ -1,4 +1,4 @@
-import { type ChatProgressEvent, type ChatRequest } from "@charan-interiors/contracts";
+import { type ChatProgressEvent, type ChatRequest, type ChatSwarmState } from "@charan-interiors/contracts";
 import {
   getModelMeta,
   getUnsupportedInputMessage,
@@ -27,6 +27,30 @@ import {
   PRESENTATION_REPAIR_SYSTEM,
 } from "./presentationDelivery.js";
 import { isIntelligentUiAdaptiveEnabled } from "./intelligentUiAdaptiveGate.js";
+import {
+  runAgentSwarmOrchestration,
+  shouldActivateAgentSwarm,
+} from "./agentSwarmOrchestrator.js";
+
+const SUBAGENT_TOOL_DEFINITION = {
+  name: "Subagent",
+  description:
+    "Delegate a focused, self-contained subtask to an isolated specialist subagent and receive its concise findings.",
+  input_schema: {
+    type: "object",
+    properties: {
+      role: {
+        type: "string",
+        description: "Specialist role title, e.g. 'Security Auditor' or 'Systems Architect'.",
+      },
+      prompt: {
+        type: "string",
+        description: "Clear, self-contained task description and expected output.",
+      },
+    },
+    required: ["role", "prompt"],
+  },
+} as const;
 
 export const CHAT_GENERATION_TIMEOUT_MS = 90_000;
 
@@ -161,6 +185,7 @@ export async function processChat(
   thoughtDetails: string[];
   modelUsed: string;
   providerUsed: string;
+  swarmState?: ChatSwarmState | undefined;
 }> {
   const startTime = Date.now();
   const { messages, model, customModel, customProvider, effort, images } = payload;
@@ -219,12 +244,31 @@ export async function processChat(
       conversationId: payload.conversationId,
       userId: options?.userId ?? "dev-user",
       orgId: options?.orgId ?? null,
-      tools: [SKILL_TOOL_DEFINITION, ...SANDBOX_TOOLS],
+      tools: [SKILL_TOOL_DEFINITION, SUBAGENT_TOOL_DEFINITION, ...SANDBOX_TOOLS],
       repo: skillRepo,
       onActivity: (summary) => options?.onProgress?.({ type: "status", summary, kind: "step" }),
       ...(options.signal ? { signal: options.signal } : {}),
-      executeCustomTool: (name, input) =>
-        executeSandboxTool(
+      executeCustomTool: async (name, input) => {
+        if (name === "Subagent") {
+          const role = String(input["role"] || "Specialist Subagent").slice(0, 100);
+          const prompt = String(input["prompt"] || "").slice(0, 12_000);
+          if (!prompt.trim()) {
+            return { content: "Error: Subagent prompt cannot be empty.", isError: true };
+          }
+          const subRes = await generateMultiProviderChat({
+            modelId: model,
+            customModel,
+            customProvider,
+            effort,
+            messages: [{ role: "user", content: prompt }],
+            systemInstruction: `You are specialist subagent "${role}". Complete only this delegated subtask with precision and conciseness.`,
+            injectedApiKey: options.injectedApiKey,
+            injectedBaseUrl: options.injectedBaseUrl,
+            signal: options.signal,
+          });
+          return { content: subRes.text };
+        }
+        return executeSandboxTool(
           name,
           input,
           payload.conversationId!,
@@ -232,7 +276,8 @@ export async function processChat(
           skillRepo,
           options?.userId,
           options?.orgId
-        ),
+        );
+      },
     });
     const content = await finalizeChatPresentation(
       stripChatProgressMetadata(loopResult.finalText),
@@ -288,6 +333,42 @@ export async function processChat(
     allowLocalHttpForTests: options?.allowLocalHttpForTests,
     signal: options?.signal,
   };
+
+  if (shouldActivateAgentSwarm(payload, { promptTier })) {
+    const swarmResult = await runAgentSwarmOrchestration({
+      payload,
+      baseParams: requestParams,
+      systemInstruction,
+      onProgress: options?.onProgress,
+    });
+    const content = await finalizeChatPresentation(
+      stripChatProgressMetadata(swarmResult.text),
+      {
+        ...requestParams,
+        messages,
+        systemInstruction,
+      },
+      { finishReason: swarmResult.finishReason, onProgress: options?.onProgress }
+    );
+    const elapsedMs = Date.now() - startTime;
+    const thinkingSeconds = Math.max(1, Math.round(elapsedMs / 1000));
+    return {
+      content,
+      thinkingTime: `${thinkingSeconds}s`,
+      stepTitle: "Multi-agent swarm coordination",
+      stepDescription: `Coordinated ${swarmResult.swarmState.agents.length} specialist subagents across 2 deliberation rounds.`,
+      thoughtDetails: [
+        ...toolTraces.thoughtDetails,
+        ...skills.traces,
+        ...swarmResult.thoughtDetails,
+        `Completed swarm synthesis via ${swarmResult.providerUsed.toUpperCase()} (${swarmResult.modelUsed}) in ${thinkingSeconds}s.`,
+      ],
+      modelUsed: swarmResult.modelUsed,
+      providerUsed: swarmResult.providerUsed,
+      swarmState: swarmResult.swarmState,
+    };
+  }
+
   const { text, modelUsed, providerUsed, finishReason } = await generateMultiProviderChat({
     ...requestParams,
     messages,
@@ -343,6 +424,7 @@ export async function processChatStream(
   modelUsed: string;
   providerUsed: string;
   finishReason?: string | undefined;
+  swarmState?: ChatSwarmState | undefined;
 }> {
   const startTime = Date.now();
   const { messages, model, customModel, customProvider, effort, images } = payload;
@@ -400,12 +482,31 @@ export async function processChatStream(
       conversationId: payload.conversationId,
       userId: options?.userId ?? "dev-user",
       orgId: options?.orgId ?? null,
-      tools: [SKILL_TOOL_DEFINITION, ...SANDBOX_TOOLS],
+      tools: [SKILL_TOOL_DEFINITION, SUBAGENT_TOOL_DEFINITION, ...SANDBOX_TOOLS],
       repo: skillRepo,
       onActivity: (summary) => options.onProgress?.({ type: "status", summary, kind: "step" }),
       ...(options.signal ? { signal: options.signal } : {}),
-      executeCustomTool: (name, input) =>
-        executeSandboxTool(
+      executeCustomTool: async (name, input) => {
+        if (name === "Subagent") {
+          const role = String(input["role"] || "Specialist Subagent").slice(0, 100);
+          const prompt = String(input["prompt"] || "").slice(0, 12_000);
+          if (!prompt.trim()) {
+            return { content: "Error: Subagent prompt cannot be empty.", isError: true };
+          }
+          const subRes = await generateMultiProviderChat({
+            modelId: model,
+            customModel,
+            customProvider,
+            effort,
+            messages: [{ role: "user", content: prompt }],
+            systemInstruction: `You are specialist subagent "${role}". Complete only this delegated subtask with precision and conciseness.`,
+            injectedApiKey: options.injectedApiKey,
+            injectedBaseUrl: options.injectedBaseUrl,
+            signal: options.signal,
+          });
+          return { content: subRes.text };
+        }
+        return executeSandboxTool(
           name,
           input,
           payload.conversationId!,
@@ -413,7 +514,8 @@ export async function processChatStream(
           skillRepo,
           options.userId,
           options.orgId
-        ),
+        );
+      },
     });
     const progressHandler = createChatProgressDeltaHandler(onDelta, options?.onProgress);
     if (loopResult.finalText) progressHandler.push(loopResult.finalText);
@@ -460,6 +562,64 @@ export async function processChatStream(
   }
 
   const progressHandler = createChatProgressDeltaHandler(onDelta, options?.onProgress);
+
+  if (shouldActivateAgentSwarm(payload, { promptTier })) {
+    const swarmResult = await runAgentSwarmOrchestration({
+      payload,
+      baseParams: {
+        modelId: model,
+        customModel,
+        customProvider,
+        effort,
+        images,
+        imagePages,
+        injectedApiKey: options?.injectedApiKey,
+        injectedBaseUrl: options?.injectedBaseUrl,
+        allowLocalHttpForTests: options?.allowLocalHttpForTests,
+        signal: options?.signal,
+      },
+      systemInstruction,
+      onProgress: options?.onProgress,
+      onDelta: progressHandler.push,
+    });
+    progressHandler.finish();
+    const content = await finalizeChatPresentation(
+      progressHandler.content(),
+      {
+        messages,
+        modelId: model,
+        customModel,
+        customProvider,
+        systemInstruction,
+        effort,
+        images,
+        imagePages,
+        injectedApiKey: options?.injectedApiKey,
+        injectedBaseUrl: options?.injectedBaseUrl,
+        allowLocalHttpForTests: options?.allowLocalHttpForTests,
+        signal: options?.signal,
+      },
+      { finishReason: swarmResult.finishReason, onProgress: options?.onProgress }
+    );
+    const thinkingSeconds = Math.max(1, Math.round((Date.now() - startTime) / 1000));
+    return {
+      content,
+      thinkingTime: `${thinkingSeconds}s`,
+      stepTitle: "Multi-agent swarm coordination",
+      stepDescription: `Coordinated ${swarmResult.swarmState.agents.length} specialist subagents across 2 deliberation rounds.`,
+      thoughtDetails: [
+        ...toolTraces.thoughtDetails,
+        ...skills.traces,
+        ...swarmResult.thoughtDetails,
+        `Completed swarm streaming via ${swarmResult.providerUsed.toUpperCase()} (${swarmResult.modelUsed}) in ${thinkingSeconds}s.`,
+      ],
+      modelUsed: swarmResult.modelUsed,
+      providerUsed: swarmResult.providerUsed,
+      ...(swarmResult.finishReason ? { finishReason: swarmResult.finishReason } : {}),
+      swarmState: swarmResult.swarmState,
+    };
+  }
+
   const generated = await generateMultiProviderChatStream(
     {
       modelId: model,

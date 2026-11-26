@@ -1628,6 +1628,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             timestamp: new Date().toISOString(),
             thinkingTime: `${elapsedThinking}s`,
             ...(requestProgress.mode === "tasks" ? { taskPlan: requestProgress.tasks } : {}),
+            ...(requestProgress.mode === "swarm" ? { swarmState: requestProgress.swarm } : {}),
           });
           pendingStreamMessageId = null;
           setIsThinking(false);
@@ -1653,6 +1654,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     metadata: {
                       thinkingTime: assistantMessage.thinkingTime,
                       actionChips: assistantMessage.actionChips,
+                      ...(requestProgress.mode === "swarm"
+                        ? { swarmState: requestProgress.swarm }
+                        : {}),
                       ...(assistantMessage.taskPlan ? { taskPlan: assistantMessage.taskPlan } : {}),
                     },
                   }),
@@ -1761,6 +1765,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               generationStatus: "stopped",
               thinkingTime: streamedAssistantMessage.thinkingTime ?? `${elapsedSeconds}s`,
               ...(requestProgress.mode === "tasks" ? { taskPlan: requestProgress.tasks } : {}),
+            ...(requestProgress.mode === "swarm" ? { swarmState: requestProgress.swarm } : {}),
               retryPayload: { prompt: text, model, effort, attachments },
             };
             if (isTemporaryChat) {

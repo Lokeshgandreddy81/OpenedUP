@@ -18,6 +18,7 @@ const ACTIVITY_BY_TOOL: Record<string, string> = {
   Write: "Writing the requested changes",
   Edit: "Updating the requested file",
   Bash: "Running the requested command",
+  Subagent: "Delegating to a specialist subagent",
 };
 
 export interface ToolCallTrace {

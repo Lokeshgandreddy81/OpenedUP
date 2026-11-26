@@ -1,7 +1,16 @@
-import type { ChatClarificationRequest, ChatProgressTask } from "@charan-interiors/contracts";
+import type {
+  ChatAgentMessage,
+  ChatClarificationRequest,
+  ChatProgressTask,
+  ChatSubagentNode,
+  ChatSwarmPhase,
+  ChatSwarmState,
+} from "@charan-interiors/contracts";
 
 export type LiveChatProgress =
-  { mode: "status"; summary: string } | { mode: "tasks"; tasks: ChatProgressTask[] };
+  | { mode: "status"; summary: string }
+  | { mode: "tasks"; tasks: ChatProgressTask[] }
+  | { mode: "swarm"; swarm: ChatSwarmState };
 
 const SIMPLE_THINKING_LABELS = [
   "Reading your question",
@@ -122,6 +131,59 @@ export function applyChatProgressEvent(
   raw: Record<string, unknown>
 ): LiveChatProgress | null {
   if (raw.type === "clarification") return current;
+  if (raw.type === "swarm_started") {
+    const swarmId = typeof raw.swarmId === "string" ? raw.swarmId : "";
+    const goal = typeof raw.goal === "string" ? raw.goal : "";
+    const agents = Array.isArray(raw.agents) ? (raw.agents as ChatSubagentNode[]) : [];
+    if (!swarmId || agents.length === 0) return current;
+    return {
+      mode: "swarm",
+      swarm: {
+        swarmId,
+        goal,
+        phase: "planning",
+        agents,
+        messages: [],
+      },
+    };
+  }
+  if (raw.type === "swarm_phase") {
+    if (!current || current.mode !== "swarm" || current.swarm.swarmId !== raw.swarmId) {
+      return current;
+    }
+    const phase = raw.phase as ChatSwarmPhase;
+    return {
+      mode: "swarm",
+      swarm: { ...current.swarm, phase },
+    };
+  }
+  if (raw.type === "swarm_agent_update") {
+    if (!current || current.mode !== "swarm" || current.swarm.swarmId !== raw.swarmId) {
+      return current;
+    }
+    const updated = raw.agent as ChatSubagentNode | undefined;
+    if (!updated?.id) return current;
+    const exists = current.swarm.agents.some((a) => a.id === updated.id);
+    const agents = exists
+      ? current.swarm.agents.map((a) => (a.id === updated.id ? { ...a, ...updated } : a))
+      : [...current.swarm.agents, updated];
+    return {
+      mode: "swarm",
+      swarm: { ...current.swarm, agents },
+    };
+  }
+  if (raw.type === "swarm_message") {
+    if (!current || current.mode !== "swarm" || current.swarm.swarmId !== raw.swarmId) {
+      return current;
+    }
+    const msg = raw.message as ChatAgentMessage | undefined;
+    if (!msg?.id) return current;
+    if (current.swarm.messages.some((m) => m.id === msg.id)) return current;
+    return {
+      mode: "swarm",
+      swarm: { ...current.swarm, messages: [...current.swarm.messages, msg] },
+    };
+  }
   if (raw.type === "plan") {
     const tasks = validTasks(raw.tasks);
     return tasks ? { mode: "tasks", tasks } : current;
@@ -154,7 +216,12 @@ export function applyChatProgressEvent(
   }
 
   const summary = typeof raw.summary === "string" ? raw.summary.replace(/\s+/g, " ").trim() : "";
-  if (!summary || (raw.type === "status" && current?.mode === "tasks")) return current;
+  if (
+    !summary ||
+    (raw.type === "status" && (current?.mode === "tasks" || current?.mode === "swarm"))
+  ) {
+    return current;
+  }
   return { mode: "status", summary: summary.slice(0, 180) };
 }
 

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import type { ChatMessage } from "./chatTypes";
 import { isComparisonWorkspaceStage, type LiveChatProgress } from "./thinkingProgress";
+import { AgentSwarmPanel } from "./AgentSwarmPanel";
 import { AssistantResponse } from "./AssistantResponse";
 import { isNearLatest, preserveScrollAnchor, type ScrollAnchor } from "./chatScrollBehavior";
 import { ImageLightboxModal } from "./ImageLightboxModal";
@@ -604,6 +605,10 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
               isThinking &&
               message.id === lastAssistantMessageId &&
               thinkingProgress?.mode === "tasks";
+            const isLiveSwarm =
+              isThinking &&
+              message.id === lastAssistantMessageId &&
+              thinkingProgress?.mode === "swarm";
             const responsePhaseLabel = thinkingLabel || "Thinking";
             const isComparisonWorkspaceLoading =
               isThinking &&
@@ -618,7 +623,9 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                   className="group/assistant flex items-start w-full max-w-full"
                 >
                   <div className="min-w-0 flex-1">
-                    {((isThinkingOnThisResponse && thinkingProgress?.mode !== "tasks") ||
+                    {((isThinkingOnThisResponse &&
+                      thinkingProgress?.mode !== "tasks" &&
+                      thinkingProgress?.mode !== "swarm") ||
                       (hasCompletedResponse && thinkingDuration) ||
                       isStopped ||
                       isError) && (
@@ -661,6 +668,23 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                             <span className="leading-none">Thought for {thinkingDuration}</span>
                           </div>
                         )}
+                      </div>
+                    )}
+                    {isLiveSwarm && thinkingProgress?.mode === "swarm" && (
+                      <div className="mb-4">
+                        <AgentSwarmPanel
+                          swarm={thinkingProgress.swarm}
+                          elapsedSeconds={thinkingElapsedSeconds}
+                        />
+                      </div>
+                    )}
+                    {!isLiveSwarm && message.swarmState && (
+                      <div className="mb-4">
+                        <AgentSwarmPanel
+                          swarm={message.swarmState}
+                          isArchived
+                          defaultExpanded={message.id === lastAssistantMessageId}
+                        />
                       </div>
                     )}
                     {isLiveTaskPlan && thinkingProgress?.mode === "tasks" && (

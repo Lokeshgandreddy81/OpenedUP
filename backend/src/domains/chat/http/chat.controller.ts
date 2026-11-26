@@ -314,7 +314,13 @@ export async function handleChatStream(
           if (progress.type === "plan") {
             progress.tasks.forEach((task) => progressTaskTitles.set(task.id, task.title));
           }
-          if (progress.type === "clarification") {
+          if (
+            progress.type === "clarification" ||
+            progress.type === "swarm_started" ||
+            progress.type === "swarm_agent_update" ||
+            progress.type === "swarm_message" ||
+            progress.type === "swarm_phase"
+          ) {
             sendEvent("progress", progress);
             return;
           }
@@ -362,6 +368,7 @@ export async function handleChatStream(
       modelUsed: result.modelUsed,
       providerUsed: result.providerUsed,
       ...(result.finishReason ? { finishReason: result.finishReason } : {}),
+      ...(result.swarmState ? { swarmState: result.swarmState } : {}),
     });
     res.end();
   } catch (error: unknown) {
