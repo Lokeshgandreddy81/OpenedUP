@@ -114,3 +114,42 @@ test("comparison workspace maps row display labels and identifier aliases to can
     ["Option A", "Option B"]
   );
 });
+
+test("comparison workspace prefers a declared row alias over a stale cell option ID", () => {
+  const resolution = resolveIntelligentUi({
+    type: "comparison_table",
+    columns: [{ key: "price", header: "Price" }],
+    criteria: [{ id: "price", name: "Price" }],
+    rows: [
+      { id: "postgres-id", name: "PostgreSQL", price: "$0" },
+      { id: "mongo-id", name: "MongoDB", price: "$0" },
+    ],
+    cells: [
+      {
+        optionId: "stale-postgres-id",
+        option: "PostgreSQL",
+        criterionId: "price",
+        value: "$0",
+      },
+      {
+        optionId: "stale-mongo-id",
+        option_name: "MongoDB",
+        criterionId: "price",
+        value: "$0",
+      },
+    ],
+    recommendation: {
+      optionId: "stale-postgres-id",
+      option: "PostgreSQL",
+      rationale: "The data model is relational.",
+    },
+  });
+
+  assert.equal(resolution.status, "ready");
+  if (resolution.status !== "ready" || resolution.payload.type !== "comparison_table") return;
+  assert.deepEqual(
+    resolution.payload.cells?.map(({ optionId }) => optionId),
+    ["PostgreSQL", "MongoDB"]
+  );
+  assert.equal(resolution.payload.recommendation?.optionId, "PostgreSQL");
+});

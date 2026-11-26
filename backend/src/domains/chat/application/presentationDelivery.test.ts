@@ -48,6 +48,26 @@ test("preserves a valid sara-ui:chart without unnecessary repair", async () => {
   assert.match(result, /sara-ui:chart/);
 });
 
+test("keeps comparison visuals when a stale option ID has a valid row label alias", async () => {
+  const comparison = `\`\`\`sara-ui:table
+{"type":"comparison_table","title":"PostgreSQL vs MongoDB","columns":[{"key":"integrity","header":"Data integrity"}],"criteria":[{"id":"integrity","name":"Data integrity","weight":8,"direction":"higher"}],"rows":[{"id":"postgres-id","name":"PostgreSQL","integrity":"Strong"},{"id":"mongo-id","name":"MongoDB","integrity":"Flexible"}],"cells":[{"optionId":"stale-postgres-id","option":"PostgreSQL","criterionId":"integrity","value":"Strong","score":9},{"optionId":"stale-mongo-id","option_name":"MongoDB","criterionId":"integrity","value":"Flexible","score":7}],"recommendation":{"optionId":"PostgreSQL","rationale":"The model is relational."}}
+\`\`\``;
+  let repairCalls = 0;
+
+  const result = await finalizePresentationResponse(
+    "Compare PostgreSQL and MongoDB with adjustable weights and recommend one.",
+    comparison,
+    async () => {
+      repairCalls += 1;
+      return "";
+    }
+  );
+
+  assert.equal(repairCalls, 0);
+  assert.match(result, /```sara-ui:table/);
+  assert.doesNotMatch(result, /Visual could not be rendered/i);
+});
+
 test("repairs an unsupported visual envelope into the canonical presentation contract", async () => {
   const draft = '```sara-ui:unknown\n{"sections":[]}\n```';
   const repaired = `\`\`\`sara-ui:composite

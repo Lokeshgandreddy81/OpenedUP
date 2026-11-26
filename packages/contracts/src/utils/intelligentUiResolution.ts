@@ -627,35 +627,58 @@ function normalizeTable(raw: RecordValue): unknown {
       if (key) optionIdByAlias.set(key, optionId);
     }
   });
+  const resolveReference = (values: unknown[], aliases: Map<string, string>) => {
+    for (const value of values) {
+      const resolved = aliases.get(referenceKey(value));
+      if (resolved) return resolved;
+    }
+    return text(first(...values));
+  };
   const cells = raw.cells === undefined
     ? undefined
     : list(raw.cells).map((value) => {
         const cell = record(value) ?? {};
-        const rawOptionId = first(cell.optionId, cell.option_id, cell.option, cell.optionName, cell.option_name);
-        const rawCriterionId = first(
+        const optionAliases = [
+          cell.optionId,
+          cell.option_id,
+          cell.option,
+          cell.optionName,
+          cell.option_name,
+        ];
+        const criterionAliases = [
           cell.criterionId,
           cell.criterion_id,
           cell.criterion,
           cell.criterionName,
           cell.criterion_name,
           cell.metric
-        );
-        const optionKey = referenceKey(rawOptionId);
-        const criterionKey = referenceKey(rawCriterionId);
+        ];
         return {
           ...cell,
-          optionId: optionIdByAlias.get(optionKey) ?? text(rawOptionId),
-          criterionId: criterionIdByAlias.get(criterionKey) ?? text(rawCriterionId),
+          optionId: resolveReference(optionAliases, optionIdByAlias),
+          criterionId: resolveReference(criterionAliases, criterionIdByAlias),
           value: first(cell.value, cell.displayValue, cell.display_value, cell.score),
         };
       });
   const rawRecommendation = record(raw.recommendation);
+  const recommendationAliases = rawRecommendation
+    ? [
+        rawRecommendation.optionId,
+        rawRecommendation.option_id,
+        rawRecommendation.option,
+        rawRecommendation.optionName,
+        rawRecommendation.option_name,
+        rawRecommendation.name,
+        rawRecommendation.label,
+        rawRecommendation.title,
+        rawRecommendation.id,
+        rawRecommendation.key,
+      ]
+    : [];
   const recommendation = rawRecommendation
     ? {
         ...rawRecommendation,
-        optionId:
-          optionIdByAlias.get(referenceKey(rawRecommendation.optionId)) ??
-          text(rawRecommendation.optionId),
+        optionId: resolveReference(recommendationAliases, optionIdByAlias),
       }
     : raw.recommendation;
   return {

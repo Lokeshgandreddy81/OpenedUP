@@ -13,13 +13,14 @@ import {
 import { runAgenticWorkspaceTools } from "./tools.service.js";
 import { executeSkills } from "./skillRegistry.js";
 import { getSkillRepository } from "../../skills/http/skill.controller.js";
-import { buildSkillsPrompt } from "../../skills/application/promptBuilder.js";
-import { readSkillFile } from "../../skills/application/skillStorage.js";
+import {
+  loadChatSkillsContext,
+  type ChatSkillsContext,
+} from "../../skills/application/chatSkillContext.js";
 import { runAnthropicToolLoop } from "../../skills/application/anthropicToolLoop.js";
 import { initSandbox } from "../../skills/application/sandboxManager.js";
 import { SANDBOX_TOOLS, executeSandboxTool } from "../../skills/application/sandboxTools.js";
 import { SKILL_TOOL_DEFINITION } from "../../skills/application/skillToolHandler.js";
-import type { SkillRecord } from "../../skills/repositories/skillRepository.js";
 import { createChatProgressDeltaHandler, stripChatProgressMetadata } from "./chatProgress.js";
 import {
   finalizePresentationResponse,
@@ -145,43 +146,8 @@ export function buildCompositeSystemInstruction(params: {
 export async function resolveChatSkillsContext(
   payload: ChatRequest,
   options?: ProcessChatOptions
-): Promise<{
-  progressiveSkillsPrompt: string;
-  conversationSkills: SkillRecord[];
-}> {
-  try {
-    const skillRepo = getSkillRepository();
-    const userId = options?.userId ?? "dev-user";
-    const orgId = options?.orgId ?? null;
-    const conversationSkills = payload.conversationId
-      ? await skillRepo.getConversationSkills(payload.conversationId, userId, orgId)
-      : [];
-    const visibleSkills = await skillRepo.listVisible(userId, orgId);
-    const visibleById = new Map(visibleSkills.map((skill) => [skill.id, skill]));
-    const requestedIds = payload.packageSkillIds ?? [];
-    const skillsForPrompt = requestedIds.length
-      ? requestedIds.flatMap((id) => {
-          const skill = visibleById.get(id);
-          return skill ? [skill] : [];
-        })
-      : conversationSkills;
-    const skillInstructions = await Promise.all(
-      skillsForPrompt.map(async (skill) => {
-        if (!skill.storagePath) return { skill, content: "" };
-        const content = await readSkillFile(skill.storagePath, "SKILL.md");
-        return {
-          skill,
-          content: content?.toString("utf8").slice(0, 60_000) ?? "",
-        };
-      })
-    );
-    return {
-      progressiveSkillsPrompt: buildSkillsPrompt(skillInstructions),
-      conversationSkills,
-    };
-  } catch {
-    return { progressiveSkillsPrompt: "", conversationSkills: [] };
-  }
+): Promise<ChatSkillsContext> {
+  return loadChatSkillsContext(payload, options);
 }
 
 export async function processChat(
