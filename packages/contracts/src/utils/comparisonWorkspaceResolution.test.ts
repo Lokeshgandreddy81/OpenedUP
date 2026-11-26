@@ -56,3 +56,34 @@ test("comparison workspace repairs missing criterion IDs and name-based cell ref
     source.cells?.map(({ optionId, criterionId }) => ({ optionId, criterionId }))
   );
 });
+
+test("comparison workspace maps model option IDs to row labels in cells and recommendation", () => {
+  const modelPayload = {
+    type: "comparison_table",
+    title: "16 GB vs. 32 GB RAM for CS Students",
+    criteria: [
+      { id: "cost", name: "Cost / Value", weight: 7, direction: "lower" },
+      { id: "battery", name: "Battery Life", weight: 6, direction: "higher" },
+    ],
+    rows: [
+      { id: "16gb", name: "16 GB RAM" },
+      { id: "32gb", name: "32 GB RAM" },
+    ],
+    cells: [
+      { optionId: "16gb", criterionId: "cost", value: "Lower upfront cost", score: 8 },
+      { optionId: "32gb", criterionId: "cost", value: "Higher upfront cost", score: 6 },
+      { optionId: "16gb", criterionId: "battery", value: "Good", score: 7 },
+      { optionId: "32gb", criterionId: "battery", value: "Good", score: 7 },
+    ],
+    recommendation: { optionId: "32gb", rationale: "More headroom for demanding coursework." },
+  };
+  const resolution = resolveIntelligentUi(modelPayload);
+
+  assert.equal(resolution.status, "ready");
+  if (resolution.status !== "ready" || resolution.payload.type !== "comparison_table") return;
+  assert.deepEqual(
+    resolution.payload.cells?.map(({ optionId }) => optionId),
+    ["16 GB RAM", "32 GB RAM", "16 GB RAM", "32 GB RAM"]
+  );
+  assert.equal(resolution.payload.recommendation?.optionId, "32 GB RAM");
+});
