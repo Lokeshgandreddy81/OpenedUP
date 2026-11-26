@@ -48,6 +48,19 @@ test("workspace cells must reference real options, criteria, and evidence", () =
   assert.equal(ComparisonTablePayloadSchema.safeParse(invalidCriterion).success, false);
 });
 
+test("decision workspaces require a cell for every option and criterion pair", () => {
+  for (const missingCells of [undefined, []]) {
+    const incomplete = structuredClone(comparisonWorkspaceFixtures.normal);
+    if (missingCells === undefined) delete (incomplete as { cells?: unknown }).cells;
+    else incomplete.cells = missingCells;
+    assert.equal(ComparisonTablePayloadSchema.safeParse(incomplete).success, false);
+  }
+
+  const missingPair = structuredClone(comparisonWorkspaceFixtures.normal);
+  missingPair.cells.pop();
+  assert.equal(ComparisonTablePayloadSchema.safeParse(missingPair).success, false);
+});
+
 test("decision workspaces keep the option count between two and six", () => {
   const oneOption = structuredClone(comparisonWorkspaceFixtures.twoOptions);
   oneOption.rows = oneOption.rows.slice(0, 1);

@@ -352,6 +352,13 @@ export const ComparisonTablePayloadSchema = z
           message: "Workspace criteria must cover every comparison column.",
         });
       }
+      if (payload.criteria && cells.length !== payload.rows.length * criteria.length) {
+        context.addIssue({
+          code: "custom",
+          path: ["cells"],
+          message: "A decision workspace must provide one cell for every option and criterion pair.",
+        });
+      }
       criteria.forEach((criterion, index) => {
         if (criterionIds.has(criterion.id)) {
           context.addIssue({
