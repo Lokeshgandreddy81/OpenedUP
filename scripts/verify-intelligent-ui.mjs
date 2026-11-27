@@ -12,6 +12,7 @@ const targetedTests = [
   "packages/contracts/src/utils/a2uiSaraSurface.test.ts",
   "packages/contracts/src/utils/openUiSaraSurface.test.ts",
   "packages/contracts/src/utils/rippleSaraCalculator.test.ts",
+  "packages/contracts/src/utils/compositePresentation.test.ts",
   "packages/contracts/src/utils/comparisonWorkspaceResolution.test.ts",
   "frontend/src/features/chat/comparison-workspace/ComparisonTableSurface.test.ts",
   "frontend/src/features/chat/comparison-workspace/ComparisonWorkspace.test.ts",
@@ -52,6 +53,8 @@ const lintTargets = [
   "packages/contracts/src/utils/openUiSaraSurface.test.ts",
   "packages/contracts/src/utils/rippleSaraCalculator.ts",
   "packages/contracts/src/utils/rippleSaraCalculator.test.ts",
+  "packages/contracts/src/utils/compositePresentation.ts",
+  "packages/contracts/src/utils/compositePresentation.test.ts",
   "scripts/verify-intelligent-ui.mjs",
 ];
 
