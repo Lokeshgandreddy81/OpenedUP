@@ -260,9 +260,10 @@ async function main() {
 
       console.log('[autonomous-sync] Pushing accumulated daily commits to origin main...');
       run('git push origin main');
-      console.log('[autonomous-sync] Successfully pushed daily release to origin main! Deploying to www.tosara.in.');
-      updateTeamBus(agentId, 'DEPLOYED_TO_PRODUCTION', {
-        dailyReleaseAt: new Date().toISOString(),
+      console.log('[autonomous-sync] Successfully pushed daily release to origin main. Production deployment is not verified by this script.');
+      updateTeamBus(agentId, 'PUSHED_TO_MAIN', {
+        deploymentStatus: 'unverified',
+        pushedAt: new Date().toISOString(),
       });
     } else {
       console.log(`[autonomous-sync] Verified locally. Remote push deferred to CEO Orchestrator at 8:00 PM IST.`);
