@@ -27,23 +27,45 @@ test("agent activity shows compact delegation rows and the completed thinking ti
             name: "Release reviewer",
             role: "Risk review",
             objective: "Find release-blocking risks.",
+            delegatedInstruction: "Review rollback and release risks.",
             status: "completed",
             reviewStatus: "not_required",
             summary: "## Findings\n\n- Confirm the rollback path is **tested**.",
           },
         ],
-        messages: [],
+        delegatedContext: [{ role: "user", content: "Review the release plan." }],
+        toolsAvailable: false,
+        messages: [
+          {
+            id: "review-handoff",
+            from: "reviewer",
+            to: "coordinator",
+            round: 2,
+            content: "Verify rollback readiness before release.",
+            status: "completed",
+          },
+        ],
         toolEvents: [],
       },
       elapsedSeconds: 12,
     })
   );
 
-  assert.match(markup, /General/);
   assert.match(markup, /Release reviewer/);
   assert.match(markup, /Thought for 12s/);
-  assert.match(markup, /1 subagents/);
-  assert.doesNotMatch(markup, /Agent report|Tool activity|Assigned work/);
+  assert.match(markup, /1 subagent/);
+  assert.match(markup, /<summary[^>]*data-testid="chat-agent-row"/);
+  assert.match(markup, /Find release-blocking risks\./);
+  assert.match(markup, /Prompt sent/);
+  assert.match(markup, /Review rollback and release risks\./);
+  assert.match(markup, /User context/);
+  assert.match(markup, /Review the release plan\./);
+  assert.match(markup, /Output/);
+  assert.doesNotMatch(markup, /Coordination|Release reviewer → Sara|Verify rollback readiness before release\./);
+  assert.match(markup, /class="space-y-1\.5" aria-label="Subagents"/);
+  assert.match(markup, /px-2\.5 py-1\.5 text-sm text-neutral-900/);
+  assert.doesNotMatch(markup, /Tool activity|Tools are not connected/);
+  assert.doesNotMatch(markup, />General</);
   assert.doesNotMatch(markup, /agent-swarm-cell-active/);
 });
 
@@ -73,12 +95,13 @@ test("active agent marks follow running and peer-review states only", async () =
 
   const runningMarkup = render("running");
   assert.match(runningMarkup, /data-agent-status="running"/);
-  assert.match(runningMarkup, /aria-label="Architecture specialist analysis, Working"/);
+  assert.match(runningMarkup, /aria-label="Architecture specialist analysis; Working"/);
   assert.match(runningMarkup, /agent-swarm-cell-active/);
+  assert.match(runningMarkup, /Calling 1 agent/);
 
   const reviewingMarkup = render("completed", "pending");
   assert.match(reviewingMarkup, /data-review-status="pending"/);
-  assert.match(reviewingMarkup, /aria-label="Architecture specialist analysis, Reviewing"/);
+  assert.match(reviewingMarkup, /aria-label="Architecture specialist analysis; Reviewing"/);
   assert.match(reviewingMarkup, /agent-swarm-cell-active/);
 
   const completeMarkup = render("completed", "completed");

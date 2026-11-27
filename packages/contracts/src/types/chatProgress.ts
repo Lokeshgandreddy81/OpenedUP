@@ -24,10 +24,16 @@ export interface ChatSubagentNode {
   name: string;
   role: string;
   objective: string;
+  delegatedInstruction?: string;
   status: ChatSubagentStatus;
   reviewStatus?: ChatSubagentReviewStatus;
   summary?: string;
   durationMs?: number;
+}
+
+export interface ChatAgentContextMessage {
+  role: "user" | "assistant";
+  content: string;
 }
 
 export interface ChatAgentMessage {
@@ -53,6 +59,8 @@ export interface ChatSwarmState {
   goal: string;
   phase: ChatSwarmPhase;
   planningFallback?: boolean;
+  delegatedContext?: ChatAgentContextMessage[];
+  toolsAvailable?: boolean;
   agents: ChatSubagentNode[];
   messages: ChatAgentMessage[];
   toolEvents: ChatAgentToolEvent[];
@@ -86,6 +94,8 @@ export type ChatProgressEvent =
       goal: string;
       agents: ChatSubagentNode[];
       planningFallback?: boolean;
+      delegatedContext?: ChatAgentContextMessage[];
+      toolsAvailable?: boolean;
     }
   | { type: "swarm_agent_update"; swarmId: string; agent: ChatSubagentNode }
   | { type: "swarm_tool_update"; swarmId: string; toolEvent: ChatAgentToolEvent }

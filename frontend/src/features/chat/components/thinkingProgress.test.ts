@@ -45,13 +45,22 @@ test("swarm progress events track subagent lifecycle and inter-agent messages", 
         name: "Architect",
         role: "Protocols",
         objective: "Explain Raft",
+        delegatedInstruction: "Explain Raft's leader election from the supplied context.",
         status: "queued",
       },
     ],
+    delegatedContext: [{ role: "user", content: "How does Raft work?" }],
+    toolsAvailable: true,
   });
   assert.equal(progress?.mode, "swarm");
   if (progress?.mode === "swarm") {
     assert.equal(progress.swarm.agents[0]?.status, "queued");
+    assert.equal(
+      progress.swarm.agents[0]?.delegatedInstruction,
+      "Explain Raft's leader election from the supplied context."
+    );
+    assert.equal(progress.swarm.delegatedContext?.[0]?.content, "How does Raft work?");
+    assert.equal(progress.swarm.toolsAvailable, true);
   }
 
   progress = applyChatProgressEvent(progress, {
@@ -115,6 +124,66 @@ test("swarm progress events track subagent lifecycle and inter-agent messages", 
     assert.equal(progress.swarm.messages.length, 1);
     assert.equal(progress.swarm.toolEvents[0]?.status, "completed");
   }
+});
+
+test("invalid or unknown agent updates do not create invented swarm rows", () => {
+  const progress = applyChatProgressEvent(null, {
+    type: "swarm_started",
+    swarmId: "swarm-validated",
+    goal: "Review the plan",
+    agents: [
+      {
+        id: "known",
+        name: "Known specialist",
+        role: "Review",
+        objective: "Review the plan.",
+        status: "queued",
+      },
+    ],
+  });
+  const invalid = applyChatProgressEvent(progress, {
+    type: "swarm_agent_update",
+    swarmId: "swarm-validated",
+    agent: { id: "invented", name: "Made up", status: "running" },
+  });
+  assert.equal(invalid, progress);
+
+  const unknown = applyChatProgressEvent(progress, {
+    type: "swarm_agent_update",
+    swarmId: "swarm-validated",
+    agent: {
+      id: "invented",
+      name: "Made up",
+      role: "Review",
+      objective: "Not planned.",
+      status: "running",
+    },
+  });
+  assert.equal(unknown, progress);
+});
+
+test("tool updates are ignored when the swarm has no tool runtime", () => {
+  const progress = applyChatProgressEvent(null, {
+    type: "swarm_started",
+    swarmId: "swarm-no-tools",
+    goal: "Review the plan",
+    agents: [],
+    toolsAvailable: false,
+  });
+  assert.equal(
+    applyChatProgressEvent(progress, {
+      type: "swarm_tool_update",
+      swarmId: "swarm-no-tools",
+      toolEvent: {
+        id: "unavailable-tool",
+        agentId: "arch",
+        toolName: "Search",
+        status: "completed",
+        summary: "Pretended search.",
+      },
+    }),
+    progress
+  );
 });
 
 test("swarm progress appears during planning and adopts the terminal state from the done event", () => {

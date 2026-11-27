@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { ChevronDown } from "lucide-react";
 import type {
   ChatSubagentNode,
   ChatSubagentReviewStatus,
@@ -49,7 +50,7 @@ function AgentState({
 
   return (
     <span
-      className="grid h-5 w-5 shrink-0 grid-cols-4 gap-[2px]"
+      className="grid h-4 w-4 shrink-0 grid-cols-4 gap-px"
       aria-label={label}
       title={label}
       role="img"
@@ -57,11 +58,64 @@ function AgentState({
       {Array.from({ length: 16 }, (_, index) => (
         <span
           key={index}
-          className={`h-[3px] w-[3px] rounded-[0.5px] ${color} ${active ? "agent-swarm-cell-active motion-reduce:animate-none" : ""}`}
+          className={`h-[2px] w-[2px] rounded-[0.5px] ${color} ${active ? "agent-swarm-cell-active motion-reduce:animate-none" : ""}`}
           style={active ? { animationDelay: `${index * 45}ms` } : undefined}
         />
       ))}
     </span>
+  );
+}
+
+function AgentTrace({ agent, swarm }: { agent: ChatSubagentNode; swarm: ChatSwarmState }) {
+  const toolEvents = swarm.toolEvents.filter((event) => event.agentId === agent.id);
+
+  return (
+    <div className="ml-5 max-w-2xl space-y-3 border-l border-neutral-200 py-1 pl-3 text-sm text-neutral-700">
+      <p className="whitespace-pre-wrap">{agent.objective}</p>
+
+      {agent.delegatedInstruction && (
+        <section>
+          <h4 className="font-medium text-neutral-900">Prompt sent</h4>
+          <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap font-sans text-xs leading-5">
+            {agent.delegatedInstruction}
+          </pre>
+          {swarm.delegatedContext?.map((message, index) => (
+            <div key={`${message.role}-${index}`} className="mt-2">
+              <div className="text-[11px] text-neutral-500">
+                {message.role === "user" ? "User context" : "Sara context"}
+              </div>
+              <pre className="max-h-48 overflow-auto whitespace-pre-wrap font-sans text-xs leading-5">
+                {message.content}
+              </pre>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {agent.summary && (
+        <section aria-live={agent.status === "running" ? "polite" : undefined}>
+          <h4 className="font-medium text-neutral-900">
+            {agent.status === "completed" ? "Output" : "Current output"}
+          </h4>
+          <pre className="mt-1 max-h-80 overflow-auto whitespace-pre-wrap font-sans text-xs leading-5">
+            {agent.summary}
+          </pre>
+        </section>
+      )}
+
+      {toolEvents.length > 0 && (
+        <section>
+          <h4 className="font-medium text-neutral-900">Tools</h4>
+          <ul className="mt-1 space-y-1">
+            {toolEvents.map((event) => (
+              <li key={event.id}>
+                {event.toolName} · {event.status}: {event.summary}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
   );
 }
 
@@ -72,6 +126,7 @@ export function AgentSwarmPanel({
 }: AgentSwarmPanelProps) {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
   const totalCount = swarm.agents.length;
+  const countLabel = `${totalCount} ${totalCount === 1 ? "subagent" : "subagents"}`;
   const elapsed = Math.floor(elapsedSeconds);
   const completedCount = swarm.agents.filter((agent) => agent.status === "completed").length;
   const failedCount = swarm.agents.filter(
@@ -85,25 +140,17 @@ export function AgentSwarmPanel({
         ? `Failed${completedCount > 0 ? ` · ${completedCount} complete` : ""}`
         : swarm.phase === "cancelled"
           ? `Cancelled${completedCount > 0 ? ` · ${completedCount} complete` : ""}`
-          : totalCount === 0
-            ? swarm.phase === "planning"
-              ? "Planning agents"
-              : swarm.phase === "spawning"
-                ? "Starting agents"
-                : swarm.phase === "deliberating"
-                  ? "Reviewing findings"
-                  : swarm.phase === "handoffs"
-                    ? "Coordinating agents"
-                    : "Combining findings"
-            : `Thinking ${elapsed}s`;
-  const activeAgent = swarm.agents.find(agentIsActive);
-  const failedAgent = swarm.agents.find(
-    (agent) => agent.status === "failed" || agent.reviewStatus === "failed"
-  );
-  const queuedAgent = swarm.agents.find((agent) => agent.status === "queued");
-  const cancelledAgent = swarm.agents.find((agent) => agent.status === "cancelled");
-  const groupAgent = activeAgent ?? failedAgent ?? queuedAgent ?? cancelledAgent;
-
+          : swarm.phase === "planning"
+            ? "Planning agents"
+            : swarm.phase === "spawning"
+              ? `Calling ${totalCount} ${totalCount === 1 ? "agent" : "agents"}`
+              : swarm.phase === "deliberating"
+                ? "Reviewing findings"
+                : swarm.phase === "handoffs"
+                  ? "Coordinating agents"
+                  : swarm.phase === "synthesizing"
+                    ? "Combining findings"
+                    : `Thinking ${elapsed}s`;
   return (
     <section
       aria-label="Agent activity"
@@ -116,53 +163,64 @@ export function AgentSwarmPanel({
         </p>
       ) : (
         <>
+          {swarm.planningFallback && (
+            <p className="mb-2 text-xs text-neutral-500" role="status">
+              Built-in assignments · planner unavailable
+            </p>
+          )}
+          <button
+            type="button"
+            aria-expanded={isExpanded}
+            aria-label={`${isExpanded ? "Hide" : "Show"} ${countLabel}`}
+            onClick={() => setIsExpanded((previous) => !previous)}
+            className="mb-2 inline-flex items-center gap-2 text-sm text-neutral-500 transition-colors hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700"
+          >
+            <AgentState status="completed" active={false} />
+            <span>{countLabel}</span>
+            <ChevronDown
+              size={14}
+              aria-hidden="true"
+              className={`transition-transform ${isExpanded ? "rotate-180" : ""}`}
+            />
+          </button>
           {isExpanded && (
             <div className="space-y-1.5" aria-label="Subagents">
               {swarm.agents.map((agent) => (
-                <div
-                  key={agent.id}
-                  data-testid="chat-agent-row"
-                  data-agent-status={agent.status}
-                  data-review-status={agent.reviewStatus ?? "none"}
-                  aria-label={`${agent.name}, ${statusLabel(agent.status, agent.reviewStatus)}`}
-                  className="flex w-fit max-w-full items-center gap-3 rounded-xl bg-neutral-100 px-4 py-4 text-base text-neutral-900"
-                >
-                  <AgentState status={agent.status} reviewStatus={agent.reviewStatus} />
-                  <span className="shrink-0 text-neutral-500">General</span>
-                  <span className="truncate">{agent.name}</span>
-                  {(agent.status === "failed" || agent.reviewStatus === "failed") && (
-                    <span className="shrink-0 text-sm text-red-600" role="status">
-                      Failed
-                    </span>
-                  )}
-                  {agent.status === "cancelled" && (
-                    <span className="shrink-0 text-sm text-neutral-500" role="status">
-                      Stopped
-                    </span>
-                  )}
-                </div>
+                <details key={agent.id} className="space-y-1.5">
+                  <summary
+                    data-testid="chat-agent-row"
+                    data-agent-status={agent.status}
+                    data-review-status={agent.reviewStatus ?? "none"}
+                    aria-label={`${agent.name}; ${statusLabel(agent.status, agent.reviewStatus)}`}
+                    className="group flex w-fit max-w-full cursor-pointer list-none items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700"
+                  >
+                    <AgentState status={agent.status} reviewStatus={agent.reviewStatus} />
+                    <span className="truncate">{agent.name}</span>
+                    {(agent.status === "failed" || agent.reviewStatus === "failed") && (
+                      <span className="shrink-0 text-xs text-red-600" role="status">
+                        Failed
+                      </span>
+                    )}
+                    {agent.status === "cancelled" && (
+                      <span className="shrink-0 text-xs text-neutral-500" role="status">
+                        Stopped
+                      </span>
+                    )}
+                    <ChevronDown
+                      size={13}
+                      aria-hidden="true"
+                      className="shrink-0 text-neutral-400 transition-transform group-open:rotate-180"
+                    />
+                  </summary>
+                  <AgentTrace agent={agent} swarm={swarm} />
+                </details>
               ))}
             </div>
           )}
 
-          <p className="mt-3 px-1 text-sm text-neutral-500" aria-live="polite">
+          <p className="mt-2 px-1 text-sm text-neutral-500" aria-live="polite">
             {completionLabel}
           </p>
-
-          <button
-            type="button"
-            aria-expanded={isExpanded}
-            aria-label={`${isExpanded ? "Hide" : "Show"} ${totalCount} subagents`}
-            onClick={() => setIsExpanded((previous) => !previous)}
-            className="mt-3 inline-flex items-center gap-3 rounded-xl bg-neutral-100 px-4 py-3 text-base text-neutral-900 transition-colors hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700"
-          >
-            <AgentState
-              status={groupAgent?.status ?? "completed"}
-              reviewStatus={groupAgent?.reviewStatus}
-              active={Boolean(activeAgent)}
-            />
-            {totalCount} subagents
-          </button>
         </>
       )}
     </section>

@@ -28,6 +28,25 @@ test("coordinator routes direct and complex prompts without keyword matching", a
   });
   assert.deepEqual(routeDirect, { mode: "direct" });
 
+  const explicitDelegation = await resolveAgentSwarmRoute({
+    ...params,
+    payload: makeRequest({
+      messages: [{ role: "user", content: "Use separate specialists to assess this launch." }],
+    }),
+    deps: {
+      generateChat: async () => ({
+        text: '{"mode":"direct"}',
+        modelUsed: "gemini-3.8-flash",
+        providerUsed: "google",
+      }),
+      generateChatStream: async () => {
+        throw new Error("Streaming is not expected in this test.");
+      },
+    },
+  });
+  assert.equal(explicitDelegation.mode, "swarm");
+  if (explicitDelegation.mode === "swarm") assert.equal(explicitDelegation.planningFallback, true);
+
   const routeSwarm = await resolveAgentSwarmRoute({
     ...params,
     payload: makeRequest({
@@ -101,6 +120,7 @@ test("runAgentSwarmOrchestration decomposes, executes specialists in parallel, c
   const deltas: string[] = [];
   let callCount = 0;
   let streamCallCount = 0;
+  const delegatedPrompts: string[] = [];
 
   const result = await runAgentSwarmOrchestration({
     payload: makeRequest({
@@ -163,9 +183,10 @@ test("runAgentSwarmOrchestration decomposes, executes specialists in parallel, c
       generateChatStream: async (params, onDelta) => {
         streamCallCount += 1;
         if (
-          params.systemInstruction.startsWith("You are specialist subagent") &&
+          params.systemInstruction.includes("specialist analyst assigned") &&
           !params.systemInstruction.includes("Round 1 reports")
         ) {
+          delegatedPrompts.push(params.systemInstruction);
           const text = `Specialist brief for ${params.systemInstruction.slice(0, 40)}`;
           onDelta(text.slice(0, 28));
           onDelta(text.slice(28));
@@ -195,6 +216,19 @@ test("runAgentSwarmOrchestration decomposes, executes specialists in parallel, c
   assert.equal(result.swarmState.phase, "completed");
   assert.equal(result.swarmState.agents.length, 2);
   assert.ok(result.swarmState.agents.every((a) => a.status === "completed"));
+  assert.equal(result.swarmState.toolsAvailable, false);
+  assert.deepEqual(result.swarmState.delegatedContext, [
+    { role: "user", content: "Release a swarm of specialists to explain Distributed Consensus." },
+  ]);
+  assert.equal(delegatedPrompts.length, 2);
+  assert.ok(
+    delegatedPrompts.every((prompt) => prompt.includes("Your sole responsibility:")),
+    "each specialist model call receives its recorded assignment instruction"
+  );
+  assert.deepEqual(
+    new Set(result.swarmState.agents.map((agent) => agent.delegatedInstruction)),
+    new Set(delegatedPrompts)
+  );
   assert.ok(result.swarmState.agents.every((a) => a.reviewStatus === "completed"));
   assert.ok(result.swarmState.agents.every((a) => a.summary?.startsWith("Specialist brief for")));
   // 2 reports + 2 peer reviews + 2 explicit handoff responses.
@@ -251,7 +285,7 @@ test("specialist executions overlap instead of running as sequential role prompt
           };
         }
         if (
-          params.systemInstruction.startsWith("You are specialist subagent") &&
+          params.systemInstruction.includes("specialist analyst assigned") &&
           !params.systemInstruction.includes("Round 1 reports")
         ) {
           specialistStarts += 1;
@@ -287,7 +321,7 @@ test("specialist executions overlap instead of running as sequential role prompt
   assert.equal(result.swarmState.agents.filter((agent) => agent.status === "completed").length, 2);
 });
 
-test("specialist session adapter receives isolated session IDs and publishes tool lifecycle events", async () => {
+test("an injected tool-capable session adapter publishes observed tool lifecycle events", async () => {
   const events: ChatProgressEvent[] = [];
   const sessionIds = new Set<string>();
   const result = await runAgentSwarmOrchestration({
@@ -296,6 +330,7 @@ test("specialist session adapter receives isolated session IDs and publishes too
     systemInstruction: "You are Sara.",
     onProgress: (event) => events.push(event),
     deps: {
+      toolsAvailable: true,
       generateChat: async (params) => {
         if (params.systemInstruction.includes("request coordinator")) {
           return {
@@ -357,6 +392,7 @@ test("specialist session adapter receives isolated session IDs and publishes too
   });
 
   assert.equal(sessionIds.size, 2);
+  assert.equal(result.swarmState.toolsAvailable, true);
   assert.equal(result.swarmState.toolEvents.length, 2);
   assert.ok(result.swarmState.toolEvents.every((event) => event.status === "completed"));
   assert.notEqual(result.swarmState.toolEvents[0]?.id, result.swarmState.toolEvents[1]?.id);
@@ -384,7 +420,7 @@ test("runAgentSwarmOrchestration reports failed peer reviews instead of presenti
           };
         }
         if (params.systemInstruction.includes("Round 1 reports")) {
-          if (params.systemInstruction.includes('"Architect"')) throw new Error("Provider timeout");
+          if (params.systemInstruction.includes("Architect")) throw new Error("Provider timeout");
           return {
             text: JSON.stringify({ targetAgentId: "a", message: "The report is consistent." }),
             modelUsed: "gemini-3.8-flash",
@@ -433,7 +469,7 @@ test("runAgentSwarmOrchestration does not count an empty peer critique as a comp
           };
         }
         if (params.systemInstruction.includes("Round 1 reports")) {
-          if (params.systemInstruction.includes('"Architect"'))
+          if (params.systemInstruction.includes("Architect"))
             return { text: "  ", modelUsed: "gemini-3.8-flash", providerUsed: "google" };
           return {
             text: JSON.stringify({ targetAgentId: "a", message: "The report is consistent." }),
@@ -481,7 +517,7 @@ test("runAgentSwarmOrchestration marks a specialist with an empty report as fail
             providerUsed: "google",
           };
         }
-        if (params.systemInstruction.includes('"Architect"')) {
+        if (params.systemInstruction.includes("Architect")) {
           return { text: "  \n", modelUsed: "gemini-3.8-flash", providerUsed: "google" };
         }
         return {

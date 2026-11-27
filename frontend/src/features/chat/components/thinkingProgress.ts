@@ -52,6 +52,8 @@ export function normalizeChatSwarmState(value: unknown): ChatSwarmState | null {
       typeof agent.name !== "string" ||
       typeof agent.role !== "string" ||
       typeof agent.objective !== "string" ||
+      (agent.delegatedInstruction !== undefined &&
+        typeof agent.delegatedInstruction !== "string") ||
       typeof agent.status !== "string" ||
       !SUBAGENT_STATUSES.has(agent.status) ||
       (agent.reviewStatus !== undefined &&
@@ -64,6 +66,9 @@ export function normalizeChatSwarmState(value: unknown): ChatSwarmState | null {
       name: agent.name,
       role: agent.role,
       objective: agent.objective,
+      ...(typeof agent.delegatedInstruction === "string"
+        ? { delegatedInstruction: agent.delegatedInstruction.slice(0, 4_000) }
+        : {}),
       status: agent.status as ChatSubagentNode["status"],
       ...(typeof agent.reviewStatus === "string"
         ? { reviewStatus: agent.reviewStatus as NonNullable<ChatSubagentNode["reviewStatus"]> }
@@ -76,6 +81,24 @@ export function normalizeChatSwarmState(value: unknown): ChatSwarmState | null {
         : {}),
     });
   }
+
+  const delegatedContext: NonNullable<ChatSwarmState["delegatedContext"]> = [];
+  if (candidate.delegatedContext !== undefined) {
+    if (!Array.isArray(candidate.delegatedContext) || candidate.delegatedContext.length > 6)
+      return null;
+    for (const rawMessage of candidate.delegatedContext) {
+      if (!rawMessage || typeof rawMessage !== "object" || Array.isArray(rawMessage)) return null;
+      const message = rawMessage as Record<string, unknown>;
+      if (
+        (message.role !== "user" && message.role !== "assistant") ||
+        typeof message.content !== "string"
+      )
+        return null;
+      delegatedContext.push({ role: message.role, content: message.content.slice(0, 40_000) });
+    }
+  }
+  if (candidate.toolsAvailable !== undefined && typeof candidate.toolsAvailable !== "boolean")
+    return null;
 
   if (!Array.isArray(candidate.messages) || candidate.messages.length > 32) return null;
   const messages: ChatAgentMessage[] = [];
@@ -145,6 +168,10 @@ export function normalizeChatSwarmState(value: unknown): ChatSwarmState | null {
     phase: candidate.phase as ChatSwarmPhase,
     ...(typeof candidate.planningFallback === "boolean"
       ? { planningFallback: candidate.planningFallback }
+      : {}),
+    ...(candidate.delegatedContext !== undefined ? { delegatedContext } : {}),
+    ...(typeof candidate.toolsAvailable === "boolean"
+      ? { toolsAvailable: candidate.toolsAvailable }
       : {}),
     agents,
     messages,
@@ -282,6 +309,8 @@ export function applyChatProgressEvent(
       ...(typeof raw.planningFallback === "boolean"
         ? { planningFallback: raw.planningFallback }
         : {}),
+      ...(Array.isArray(raw.delegatedContext) ? { delegatedContext: raw.delegatedContext } : {}),
+      ...(typeof raw.toolsAvailable === "boolean" ? { toolsAvailable: raw.toolsAvailable } : {}),
       agents,
       messages: [],
       toolEvents: [],
@@ -311,12 +340,17 @@ export function applyChatProgressEvent(
     if (!current || current.mode !== "swarm" || current.swarm.swarmId !== raw.swarmId) {
       return current;
     }
-    const updated = raw.agent as ChatSubagentNode | undefined;
+    const normalized = normalizeChatSwarmState({
+      ...current.swarm,
+      agents: [raw.agent],
+    });
+    const updated = normalized?.agents[0];
     if (!updated?.id) return current;
     const exists = current.swarm.agents.some((a) => a.id === updated.id);
-    const agents = exists
-      ? current.swarm.agents.map((a) => (a.id === updated.id ? { ...a, ...updated } : a))
-      : [...current.swarm.agents, updated];
+    if (!exists) return current;
+    const agents = current.swarm.agents.map((a) =>
+      a.id === updated.id ? { ...a, ...updated } : a
+    );
     return {
       mode: "swarm",
       swarm: { ...current.swarm, agents },
@@ -344,6 +378,7 @@ export function applyChatProgressEvent(
   if (raw.type === "swarm_tool_update") {
     if (!current || current.mode !== "swarm" || current.swarm.swarmId !== raw.swarmId)
       return current;
+    if (current.swarm.toolsAvailable === false) return current;
     const candidate = raw.toolEvent;
     if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return current;
     const rawToolEvent = candidate as Record<string, unknown>;
