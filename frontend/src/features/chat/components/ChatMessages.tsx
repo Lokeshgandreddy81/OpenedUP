@@ -898,7 +898,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
         <button
           type="button"
           onClick={jumpToLatest}
-          className={`chat-jump-to-latest group absolute bottom-4 left-1/2 z-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 ${isGeneratingLatest ? "is-generating" : ""}`}
+          className={`chat-jump-to-latest group absolute bottom-4 z-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 ${isGeneratingLatest ? "is-generating" : ""}`}
           aria-label={
             isGeneratingLatest
               ? "Generating response. Jump to latest message"

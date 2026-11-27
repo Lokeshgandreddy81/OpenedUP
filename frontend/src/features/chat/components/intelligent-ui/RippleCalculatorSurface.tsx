@@ -65,7 +65,7 @@ export const RippleCalculatorSurface: React.FC<{
               onChange={(event) =>
                 setValues((current) => ({ ...current, [input.id]: event.target.value }))
               }
-              className="w-full border-0 border-b border-neutral-300 bg-transparent px-0 py-2 text-[15px] tabular-nums text-neutral-900 outline-none transition-colors focus:border-neutral-800 focus:ring-0"
+              className="ripple-calculator-input w-full border-0 border-b border-neutral-300 bg-transparent px-0 py-2 text-[15px] tabular-nums text-neutral-900 outline-none transition-colors focus:border-neutral-800 focus:ring-0"
             />
             <span className="sr-only">
               Range {input.min} to {input.max}

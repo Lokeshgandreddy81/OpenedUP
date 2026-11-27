@@ -518,10 +518,13 @@ function layoutDiagram(data: PresentationDiagramBlock): {
   graph.setDefaultEdgeLabel(() => ({}));
 
   const prepared = data.nodes.map((node) => {
-    const titleLines = wrapLines(node.title, 26);
+    const isVertical = data.direction === "TB";
+    const titleLines = wrapLines(node.title, isVertical ? 30 : 26);
     const detailLines = node.detail ? wrapLines(node.detail, 30) : [];
-    const width = 228;
-    const height = 28 + titleLines.length * 18 + detailLines.length * 15 + 18;
+    const width = isVertical ? 260 : 228;
+    const height = isVertical
+      ? 38 + titleLines.length * 22 + detailLines.length * 22
+      : 28 + titleLines.length * 18 + detailLines.length * 15 + 18;
     graph.setNode(node.id, { width, height });
     return { ...node, width, height, titleLines, detailLines };
   });
@@ -556,7 +559,7 @@ function layoutDiagram(data: PresentationDiagramBlock): {
   return {
     nodes,
     edges,
-    width: Math.max(360, (size.width ?? 360) + 40),
+    width: Math.max(data.direction === "TB" ? 320 : 360, (size.width ?? 360) + 40),
     height: Math.max(180, (size.height ?? 180) + 40),
   };
 }
@@ -586,13 +589,19 @@ const SaraDiagramNode = ({ data }: NodeProps<Node<SaraDiagramNodeData>>) => {
             type="button"
             onClick={() => onSelectSuggestion(`Explain ${data.title} in more detail.`)}
             aria-label={`Ask Sara to explain ${data.title}`}
-            className="nodrag nopan shrink-0 rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-medium text-neutral-700 transition-colors hover:bg-neutral-200 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700"
+            className={`nodrag nopan shrink-0 rounded-full bg-neutral-100 px-2 py-0.5 ${data.direction === "TB" ? "text-[11px]" : "text-[10px]"} font-medium text-neutral-700 transition-colors hover:bg-neutral-200 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700`}
           >
             Explain
           </button>
         ) : null}
       </div>
-      {data.detail && <p className="mt-1 text-[12px] leading-[18px] text-neutral-600">{data.detail}</p>}
+      {data.detail && (
+        <p
+          className={`mt-1 ${data.direction === "TB" ? "text-[14px] leading-[19px]" : "text-[12px] leading-[18px]"} text-neutral-600`}
+        >
+          {data.detail}
+        </p>
+      )}
       <Handle type="source" position={sourcePosition} className="!h-1 !w-1 !border-0 !bg-transparent" />
     </div>
   );
@@ -600,7 +609,7 @@ const SaraDiagramNode = ({ data }: NodeProps<Node<SaraDiagramNodeData>>) => {
 
 const saraDiagramNodeTypes = { saraDiagram: SaraDiagramNode };
 const diagramFitOptions = {
-  padding: { top: "16px", right: "16px", bottom: "88px", left: "16px" },
+  padding: { top: "16px", right: "16px", bottom: "56px", left: "16px" },
 } as const;
 
 const DiagramCanvasControls = () => {
@@ -609,7 +618,7 @@ const DiagramCanvasControls = () => {
     "flex size-8 items-center justify-center rounded-md bg-neutral-100 text-neutral-600 transition hover:bg-neutral-200 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500";
 
   return (
-    <div className="mt-2 flex justify-end gap-1.5 pr-2" aria-label="Diagram controls">
+    <div className="mt-2 flex justify-center gap-1.5" aria-label="Diagram controls">
       <button type="button" className={buttonClass} aria-label="Zoom out" onClick={() => zoomOut()}>
         <Minus size={15} aria-hidden="true" />
       </button>
@@ -666,12 +675,12 @@ const PresentationDiagram: React.FC<{ data: PresentationDiagramBlock }> = ({ dat
         type: "smoothstep",
         markerEnd: { type: MarkerType.ArrowClosed, color: "#737b87" },
         style: { stroke: "#737b87", strokeWidth: 1.5 },
-        labelStyle: { fill: "#525a66", fontSize: 11, fontWeight: 500 },
+        labelStyle: { fill: "#525a66", fontSize: direction === "TB" ? 14 : 12, fontWeight: 500 },
         labelBgStyle: { fill: "#fff", fillOpacity: 0.94 },
         labelBgPadding: [5, 3],
         labelBgBorderRadius: 4,
       })),
-    [layout.edges]
+    [direction, layout.edges]
   );
 
   return (
@@ -690,7 +699,7 @@ const PresentationDiagram: React.FC<{ data: PresentationDiagramBlock }> = ({ dat
         <DiagramCanvasControls />
         <div
           ref={canvasRef}
-          className="h-[380px] overflow-hidden rounded-lg bg-gradient-to-br from-neutral-50/70 via-white to-blue-50/30 sm:h-[320px]"
+          className="h-[400px] overflow-hidden rounded-lg bg-gradient-to-br from-neutral-50/70 via-white to-blue-50/30 sm:h-[320px]"
           role="region"
           aria-label="Interactive diagram canvas"
         >

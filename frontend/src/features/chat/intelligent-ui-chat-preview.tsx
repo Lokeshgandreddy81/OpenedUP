@@ -254,7 +254,7 @@ const caseName = new URLSearchParams(window.location.search).get("case") ?? "wor
 const previewParams = new URLSearchParams(window.location.search);
 const root = createRoot(document.getElementById("root")!);
 
-function Preview() {
+export function Preview() {
   const [message, setMessage] = useState(() => {
     const source = createMessage(caseName === "assistant-ui" ? "composite" : caseName);
     if (caseName !== "assistant-ui") return source;

@@ -317,6 +317,19 @@ test.describe("comparison workspace integration", () => {
       return element.getBoundingClientRect().right - fitButton.getBoundingClientRect().right;
     });
     expect(controlsInset).toBeGreaterThanOrEqual(8);
+    const controlsCenterOffset = await diagram.evaluate((element) => {
+      const controls = element.querySelector('[aria-label="Diagram controls"]')!;
+      const canvas = element.querySelector('[aria-label="Interactive diagram canvas"]')!;
+      const buttons = controls.querySelectorAll("button");
+      const firstButton = buttons[0]!.getBoundingClientRect();
+      const lastButton = buttons[buttons.length - 1]!.getBoundingClientRect();
+      const canvasBounds = canvas.getBoundingClientRect();
+      return Math.abs(
+        firstButton.left + (lastButton.right - firstButton.left) / 2 -
+          (canvasBounds.left + canvasBounds.width / 2)
+      );
+    });
+    expect(controlsCenterOffset).toBeLessThan(16);
     const nodesFitCanvas = await diagram.evaluate((element) => {
       const canvas = element.querySelector('[aria-label="Interactive diagram canvas"]')!;
       const bounds = canvas.getBoundingClientRect();
@@ -331,6 +344,20 @@ test.describe("comparison workspace integration", () => {
       });
     });
     expect(nodesFitCanvas).toBe(true);
+    const nodeDescriptionsOutsideCards = await diagram.evaluate((element) => {
+      const canvas = element.querySelector('[aria-label="Interactive diagram canvas"]')!;
+      return [...canvas.querySelectorAll(".react-flow__node [role='group']")].flatMap((node) => {
+        const paragraphs = node.querySelectorAll("p");
+        const detail = paragraphs[1];
+        if (!detail) return [];
+        const nodeBounds = node.getBoundingClientRect();
+        const detailBounds = detail.getBoundingClientRect();
+        return detailBounds.top >= nodeBounds.top && detailBounds.bottom <= nodeBounds.bottom - 4
+          ? []
+          : [{ label: node.getAttribute("aria-label"), nodeBounds: nodeBounds.toJSON(), detailBounds: detailBounds.toJSON() }];
+      });
+    });
+    expect(nodeDescriptionsOutsideCards).toEqual([]);
 
     const visualMetrics = await presentation.evaluate((element) => {
       const heading = element.querySelector("h2")!;
@@ -368,6 +395,29 @@ test.describe("comparison workspace integration", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       375
     );
+    const messageLog = page.getByRole("log", { name: "Chat messages" });
+    const secondStepDescription = presentation
+      .locator('[data-presentation-block="steps"] li')
+      .nth(1)
+      .locator("p");
+    await messageLog.evaluate((element) => {
+      element.scrollTop = 0;
+    });
+    const jumpToLatest = page.getByRole("button", { name: "Jump to latest message" });
+    await expect(jumpToLatest).toBeVisible();
+    const jumpButtonBounds = await jumpToLatest.boundingBox();
+    const secondStepDescriptionBounds = await secondStepDescription.boundingBox();
+    expect(jumpButtonBounds).not.toBeNull();
+    expect(secondStepDescriptionBounds).not.toBeNull();
+    expect(jumpButtonBounds!.x + jumpButtonBounds!.width).toBeLessThanOrEqual(
+      await page.evaluate(() => document.documentElement.clientWidth)
+    );
+    expect(
+      jumpButtonBounds!.x < secondStepDescriptionBounds!.x + secondStepDescriptionBounds!.width &&
+        jumpButtonBounds!.x + jumpButtonBounds!.width > secondStepDescriptionBounds!.x &&
+        jumpButtonBounds!.y < secondStepDescriptionBounds!.y + secondStepDescriptionBounds!.height &&
+        jumpButtonBounds!.y + jumpButtonBounds!.height > secondStepDescriptionBounds!.y
+    ).toBe(false);
     await page.setViewportSize({ width: 375, height: 1024 });
     await presentation.scrollIntoViewIfNeeded();
     await presentation.screenshot({ path: "test-results/intelligent-ui-composite-card.png" });

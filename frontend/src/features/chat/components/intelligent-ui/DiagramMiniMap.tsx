@@ -151,7 +151,7 @@ export const DiagramMiniMap: React.FC<DiagramMiniMapProps> = ({
 
   if (!geometry || geometry.nodes.length === 0 || zoom <= 1 || !viewportMarker) return null;
 
-  const [x, y, width, height] = geometry.viewBox;
+  const [, , width, height] = geometry.viewBox;
   const [markerX, markerY, markerWidth, markerHeight] = viewportMarker;
 
   const moveToPointer = (clientX: number, clientY: number) => {

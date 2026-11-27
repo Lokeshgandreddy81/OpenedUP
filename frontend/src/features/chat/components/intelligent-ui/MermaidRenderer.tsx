@@ -86,7 +86,7 @@ function formatMermaidSource(source: string): string {
 }
 
 function makeResponsiveSvg(svg: string, maxHeight: number | null): string {
-  let cleaned = svg.replace(/<svg\b([^>]*)>/i, (_tag, attributes: string) => {
+  const cleaned = svg.replace(/<svg\b([^>]*)>/i, (_tag, attributes: string) => {
     const responsiveAttributes = attributes
       .replace(/\swidth="[^"]*"/i, "")
       .replace(/\sheight="[^"]*"/i, "")
@@ -142,7 +142,6 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
   const [svgHtml, setSvgHtml] = useState<string>("");
   const [previewSvgHtml, setPreviewSvgHtml] = useState<string>("");
   const [renderError, setRenderError] = useState<string | null>(null);
-  const [isLargeDiagram, setIsLargeDiagram] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [renderedChart, setRenderedChart] = useState("");
   const expandedDialogRef = useRef<HTMLElement>(null);
@@ -214,7 +213,6 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
       setPreviewSvgHtml("");
       setRenderedChart("");
       setRenderError(null);
-      setIsLargeDiagram(false);
       return;
     }
 
@@ -230,7 +228,6 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
       setSvgHtml("");
       setPreviewSvgHtml("");
       setRenderedChart("");
-      setIsLargeDiagram(false);
       setRenderError(null);
       try {
         const renderId = `mermaid_${uniqueId}_${Date.now()}`;
@@ -243,7 +240,6 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
             viewWidth > 0 &&
             viewHeight > 0 &&
             (viewWidth > 1200 || viewHeight > 480 || viewHeight / viewWidth > 0.56);
-          setIsLargeDiagram(shouldOfferExpandedView);
           setIsExpanded(false);
           // Keep Mermaid's measured viewBox, while letting the chat column own the width.
           const responsiveSvg = makeResponsiveSvg(svg, shouldOfferExpandedView ? 420 : 560);

@@ -23,8 +23,8 @@
 }
 
 .sara-presentation-diagram .react-flow__attribution {
-  right: 8px;
-  bottom: 8px;
+  right: 12px;
+  bottom: 12px;
   border-radius: 4px;
   background: rgb(255 255 255 / 88%);
   padding: 3px 6px;
@@ -32,6 +32,22 @@
 
 .sara-presentation-diagram .react-flow__attribution a {
   color: #596273;
+}
+
+.sara-presentation-diagram .react-flow__node p {
+  max-width: none;
+  margin: 0;
+  line-height: 1.4;
+}
+
+.ripple-calculator-input {
+  appearance: textfield;
+}
+
+.ripple-calculator-input::-webkit-inner-spin-button,
+.ripple-calculator-input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
 }
 
 [data-roadmap-detail-open="true"] button[aria-label^="Back"] {
@@ -1322,6 +1338,7 @@ select:focus-visible,
 }
 
 .chat-jump-to-latest {
+  right: -8px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1344,11 +1361,11 @@ select:focus-visible,
   color: #0f172a;
   border-color: rgba(203, 213, 225, 0.95);
   box-shadow: 0 6px 20px -2px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.06);
-  transform: translate(-50%, -2px) scale(1.05);
+  transform: translateY(-2px) scale(1.05);
 }
 
 .chat-jump-to-latest:active {
-  transform: translate(-50%, 0) scale(0.95);
+  transform: translateY(0) scale(0.95);
   box-shadow: 0 2px 6px -1px rgba(15, 23, 42, 0.08);
 }
 
@@ -1360,11 +1377,11 @@ select:focus-visible,
 @keyframes jump-btn-enter {
   0% {
     opacity: 0;
-    transform: translate(-50%, 10px) scale(0.85);
+    transform: translateY(10px) scale(0.85);
   }
   100% {
     opacity: 1;
-    transform: translate(-50%, 0) scale(1);
+    transform: translateY(0) scale(1);
   }
 }
 

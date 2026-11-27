@@ -20,7 +20,7 @@ import {
   type SkillItem,
   type SkillScope,
 } from "../services/skillsApi";
-import { extractPdfText } from "../../artifacts";
+import { extractPdfText } from "../../artifacts/services/pdfTextImport";
 
 interface SkillCreatorModalProps {
   isOpen: boolean;
