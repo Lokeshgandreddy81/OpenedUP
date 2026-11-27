@@ -205,9 +205,12 @@ export function shouldUseChapterEngineV2(
   }
 
   const rawPct = env["CHAPTER_ENGINE_V2_ROLLOUT_PCT"];
-  if (rawPct !== undefined && /^\d+$/.test(rawPct)) {
-    const parsedPct = Number(rawPct);
-    if (Number.isInteger(parsedPct) && parsedPct > 0 && parsedPct <= 100 && bucket < parsedPct) {
+  if (rawPct !== undefined && rawPct !== "") {
+    if (!/^(?:100|[1-9]?\d)$/.test(rawPct)) {
+      return { enabled: false, reason: "flag_disabled", bucket };
+    }
+    const rolloutPct = Number(rawPct);
+    if (rolloutPct > 0 && bucket < rolloutPct) {
       return { enabled: true, reason: "rollout_bucket", bucket };
     }
   }
@@ -258,7 +261,7 @@ async function runShadowComparison(params: {
     const v2Count = v2Chapters.length;
     const v2Status = (v2Output["status"] as string) || "unknown";
     const v2Confidence = typeof v2Output["confidence"] === "number" ? v2Output["confidence"] : 0.0;
-    const pipelineVersion = (v2Output["pipeline_version"] as string) || "5a.1.0";
+    const pipelineVersion = (v2Output["pipeline_version"] as string) || "5a.3.0";
 
     const boundaryDiffs: Array<{
       chapter_index: number;
@@ -524,7 +527,7 @@ export async function parsePdfChapters(
             total_words: typeof v2Output["total_words"] === "number" ? v2Output["total_words"] : undefined,
             chapters: normalizedChapters,
             document_hash: documentHash,
-            pipeline_version: (v2Output["pipeline_version"] as string) || "5a.1.0",
+            pipeline_version: (v2Output["pipeline_version"] as string) || "5a.3.0",
             status: v2Output["status"] as ParsedPdfResult["status"],
             confidence: typeof v2Output["confidence"] === "number" ? v2Output["confidence"] : undefined,
             uncertain_boundaries: v2Output["uncertain_boundaries"] as ParsedPdfResult["uncertain_boundaries"],
