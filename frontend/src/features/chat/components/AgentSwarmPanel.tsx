@@ -120,6 +120,9 @@ export function AgentSwarmPanel({
     (agent) => agent.status === "failed" || agent.reviewStatus === "failed"
   ).length;
   const cancelledCount = swarm.agents.filter((agent) => agent.status === "cancelled").length;
+  const isActiveRun = ["planning", "spawning", "deliberating", "handoffs", "synthesizing"].includes(
+    swarm.phase
+  );
   const completionLabel =
     swarm.phase === "completed"
       ? `Thought for ${elapsed}s${failedCount > 0 ? ` · ${failedCount} failed` : ""}${cancelledCount > 0 ? ` · ${cancelledCount} stopped` : ""}`
@@ -203,6 +206,23 @@ export function AgentSwarmPanel({
                 </details>
               ))}
             </div>
+          )}
+
+          {isExpanded && isActiveRun && swarm.messages.length > 0 && (
+            <section aria-label="Agent coordination" className="mt-3 max-w-2xl space-y-2">
+              <h3 className="text-xs font-medium text-neutral-500">Coordination</h3>
+              <ul className="space-y-2">
+                {swarm.messages.map((message) => (
+                  <li key={message.id} className="border-l border-neutral-200 pl-3">
+                    <p className="text-xs text-neutral-500">
+                      {message.from} → {message.to} · Round {message.round}
+                      {message.status === "completed" ? " · completed" : ""}
+                    </p>
+                    <p className="text-sm text-neutral-800">{message.content}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
 
           <p className="mt-2 px-1 text-sm text-neutral-500" aria-live="polite">

@@ -4,7 +4,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-test("agent activity shows compact delegation rows and the completed thinking time", async () => {
+test("completed agent activity keeps compact rows and hides coordination details", async () => {
   registerHooks({
     load(url, context, nextLoad) {
       if (url.endsWith("katex/dist/katex.min.css")) {
@@ -67,6 +67,43 @@ test("agent activity shows compact delegation rows and the completed thinking ti
   assert.doesNotMatch(markup, /Tool activity|Tools are not connected/);
   assert.doesNotMatch(markup, />General</);
   assert.doesNotMatch(markup, /agent-swarm-cell-active/);
+});
+
+test("active agent activity shows live coordination messages", async () => {
+  const { AgentSwarmPanel } = await import("./AgentSwarmPanel.js");
+  const markup = renderToStaticMarkup(
+    createElement(AgentSwarmPanel, {
+      swarm: {
+        swarmId: "run-coordination",
+        goal: "Review the design",
+        phase: "deliberating",
+        agents: [
+          {
+            id: "architecture",
+            name: "Architecture specialist",
+            role: "Architecture",
+            objective: "Review the design.",
+            status: "running",
+          },
+        ],
+        messages: [
+          {
+            id: "handoff-1",
+            from: "Architecture specialist",
+            to: "Reliability specialist",
+            round: 2,
+            content: "Please validate failover behavior.",
+            status: "completed",
+          },
+        ],
+        toolEvents: [],
+      },
+    })
+  );
+
+  assert.match(markup, /aria-label="Agent coordination"/);
+  assert.match(markup, /Architecture specialist → Reliability specialist/);
+  assert.match(markup, /Please validate failover behavior\./);
 });
 
 test("active agent marks follow running and peer-review states only", async () => {
