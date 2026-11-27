@@ -4,7 +4,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-test("agent reports render Markdown without announcing guessed completion percentages", async () => {
+test("agent activity shows compact delegation rows and the completed thinking time", async () => {
   registerHooks({
     load(url, context, nextLoad) {
       if (url.endsWith("katex/dist/katex.min.css")) {
@@ -21,7 +21,6 @@ test("agent reports render Markdown without announcing guessed completion percen
         swarmId: "run-1",
         goal: "Review the release plan",
         phase: "completed",
-        planningFallback: true,
         agents: [
           {
             id: "reviewer",
@@ -34,29 +33,17 @@ test("agent reports render Markdown without announcing guessed completion percen
           },
         ],
         messages: [],
-        toolEvents: [
-          {
-            id: "search-1",
-            agentId: "reviewer",
-            toolName: "Search",
-            status: "completed",
-            summary: "Checked current release notes.",
-            durationMs: 240,
-          },
-        ],
+        toolEvents: [],
       },
-      isArchived: true,
+      elapsedSeconds: 12,
     })
   );
 
-  assert.match(markup, /<h[2-6][^>]*>Findings<\/h[2-6]>/);
-  assert.match(markup, /<ul>/);
-  assert.match(markup, /<strong>tested<\/strong>/);
-  assert.match(markup, /Default plan used/);
-  assert.match(markup, /Tool activity/);
-  assert.match(markup, /Checked current release notes/);
-  assert.doesNotMatch(markup, /role="progressbar"|aria-valuenow=/);
-  assert.doesNotMatch(markup, /speech-playback-control/);
+  assert.match(markup, /General/);
+  assert.match(markup, /Release reviewer/);
+  assert.match(markup, /Thought for 12s/);
+  assert.match(markup, /1 subagents/);
+  assert.doesNotMatch(markup, /Agent report|Tool activity|Assigned work/);
 });
 
 test("agent panel labels failed and cancelled terminal runs honestly", async () => {
@@ -71,15 +58,13 @@ test("agent panel labels failed and cancelled terminal runs honestly", async () 
   const failedMarkup = renderToStaticMarkup(
     createElement(AgentSwarmPanel, {
       swarm: { ...state, phase: "failed" },
-      isArchived: true,
     })
   );
   const cancelledMarkup = renderToStaticMarkup(
     createElement(AgentSwarmPanel, {
       swarm: { ...state, phase: "cancelled" },
-      isArchived: true,
     })
   );
-  assert.match(failedMarkup, /Run failed/);
-  assert.match(cancelledMarkup, /Run cancelled/);
+  assert.match(failedMarkup, />Failed</);
+  assert.match(cancelledMarkup, />Cancelled</);
 });

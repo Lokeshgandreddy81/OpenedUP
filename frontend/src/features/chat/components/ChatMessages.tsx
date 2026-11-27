@@ -682,7 +682,6 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                       <div className="mb-4">
                         <AgentSwarmPanel
                           swarm={message.swarmState}
-                          isArchived
                           defaultExpanded={message.id === lastAssistantMessageId}
                         />
                       </div>

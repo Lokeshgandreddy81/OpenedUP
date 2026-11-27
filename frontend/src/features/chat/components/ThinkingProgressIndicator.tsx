@@ -71,7 +71,6 @@ export function ThinkingProgressIndicator({
       <AgentSwarmPanel
         swarm={progress.swarm}
         elapsedSeconds={elapsedSeconds}
-        isArchived={isArchived}
         defaultExpanded={defaultExpanded}
       />
     );

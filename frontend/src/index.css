@@ -1,5 +1,27 @@
 @import "tailwindcss";
 
+@keyframes agent-swarm-cell-pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.72);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.agent-swarm-cell-active {
+  animation: agent-swarm-cell-pulse 900ms ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-swarm-cell-active {
+    animation: none;
+  }
+}
+
 .sara-presentation-diagram .react-flow__attribution {
   right: 8px;
   bottom: 8px;
