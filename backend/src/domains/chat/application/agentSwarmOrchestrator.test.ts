@@ -325,6 +325,7 @@ test("specialist executions overlap instead of running as sequential role prompt
 test("Sara shares a live coordinator update and releases a now-redundant specialist", async () => {
   const events: ChatProgressEvent[] = [];
   let releasedSignal: AbortSignal | undefined;
+  let telemetry: unknown;
   const result = await runAgentSwarmOrchestration({
     payload: makeRequest({ swarmMode: "swarm" }),
     baseParams: { modelId: "gemini-3.8-flash" },
@@ -349,6 +350,12 @@ test("Sara shares a live coordinator update and releases a now-redundant special
       ],
     },
     onProgress: (event) => events.push(event),
+    resolveSupervisionMode: () => "active",
+    telemetrySink: {
+      record: (record) => {
+        telemetry = record;
+      },
+    },
     deps: {
       generateChat: async (params) => {
         if (params.systemInstruction.includes("live swarm supervisor")) {
@@ -413,6 +420,15 @@ test("Sara shares a live coordinator update and releases a now-redundant special
     )
   );
   assert.equal(result.text, "Final answer using the completed pricing review.");
+  const recorded = telemetry as {
+    specialists: Array<{ outcome: string }>;
+    usage: { callsMissingUsage: number };
+    supervision: { releasesEffective: number; activeSavedCriticalPath: boolean | null };
+  };
+  assert.equal(recorded.specialists[1]?.outcome, "released_aborted");
+  assert.ok(recorded.usage.callsMissingUsage >= 1);
+  assert.equal(recorded.supervision.releasesEffective, 1);
+  assert.equal(recorded.supervision.activeSavedCriticalPath, true);
 });
 
 test("a settled specialist phase starts synthesis without waiting for supervision", async () => {
@@ -443,6 +459,7 @@ test("a settled specialist phase starts synthesis without waiting for supervisio
   const supervisorCallStarted = new Promise<void>((resolve) => (supervisorStarted = resolve));
   const synthesisCallStarted = new Promise<void>((resolve) => (synthesisStarted = resolve));
   let supervisionSignal: AbortSignal | undefined;
+  let telemetry: unknown;
 
   const run = runAgentSwarmOrchestration({
     payload: makeRequest({ swarmMode: "swarm" }),
@@ -461,6 +478,12 @@ test("a settled specialist phase starts synthesis without waiting for supervisio
           objective: "Explain the second view.",
         },
       ],
+    },
+    resolveSupervisionMode: () => "active",
+    telemetrySink: {
+      record: (record) => {
+        telemetry = record;
+      },
     },
     deps: {
       generateChat: async (params) => {
@@ -510,6 +533,12 @@ test("a settled specialist phase starts synthesis without waiting for supervisio
   const result = await run;
   assert.equal(result.text, "Sara's final answer.");
   assert.ok(result.swarmState.agents.every((agent) => agent.status === "completed"));
+  const recorded = telemetry as {
+    supervision: { checksAbortedOnPhaseClose: number };
+    phases: { supervisionBlockingTailMs: number };
+  };
+  assert.equal(recorded.supervision.checksAbortedOnPhaseClose, 1);
+  assert.equal(recorded.phases.supervisionBlockingTailMs, 0);
 });
 
 test("a late supervisor decision cannot release a completed specialist or run stale checks", async () => {
@@ -960,4 +989,181 @@ test("cancelling an active specialist marks it cancelled and ends the swarm with
   assert.ok(
     !events.some((event) => event.type === "swarm_phase" && event.phase === "synthesizing")
   );
+});
+
+test("shadow supervision is invisible and telemetry excludes user and model text", async () => {
+  let resolveSecond!: (value: {
+    text: string;
+    modelUsed: string;
+    providerUsed: "google";
+    usage: { inputTokens: number; outputTokens: number; totalTokens: number };
+  }) => void;
+  const second = new Promise<{
+    text: string;
+    modelUsed: string;
+    providerUsed: "google";
+    usage: { inputTokens: number; outputTokens: number; totalTokens: number };
+  }>((resolve) => (resolveSecond = resolve));
+  const events: ChatProgressEvent[] = [];
+  const sentinel = "PRIVATE-SWARM-SENTINEL";
+  let record: unknown;
+  const run = runAgentSwarmOrchestration({
+    payload: makeRequest({ messages: [{ role: "user", content: `Question ${sentinel}` }] }),
+    baseParams: { modelId: "gemini-3.8-flash" },
+    systemInstruction: "Sara",
+    plan: {
+      mode: "swarm",
+      goal: "Evaluate two bounded perspectives",
+      planningFallback: false,
+      specialists: [
+        { id: "first", name: "First", role: "Research", objective: "First area." },
+        { id: "second", name: "Second", role: "Analysis", objective: "Second area." },
+      ],
+    },
+    resolveSupervisionMode: () => "shadow",
+    telemetrySink: {
+      record: (value) => {
+        record = value;
+      },
+    },
+    onProgress: (event) => events.push(event),
+    deps: {
+      generateChat: async (params) => {
+        if (params.systemInstruction.includes("live swarm supervisor")) {
+          return {
+            text: JSON.stringify({
+              update: `leak ${sentinel}`,
+              releaseAgentId: "second",
+              reason: `covered ${sentinel}`,
+            }),
+            modelUsed: "gemini-3.8-flash",
+            providerUsed: "google",
+            usage: { inputTokens: 20, outputTokens: 10, totalTokens: 30 },
+          };
+        }
+        if (params.systemInstruction.includes("Review your peer specialists")) {
+          return {
+            text: '{"targetAgentId":"coordinator","message":"Review complete."}',
+            modelUsed: "gemini-3.8-flash",
+            providerUsed: "google",
+          };
+        }
+        return {
+          text: `Final response ${sentinel}`,
+          modelUsed: "gemini-3.8-flash",
+          providerUsed: "google",
+        };
+      },
+      generateChatStream: async () => {
+        throw new Error("Streaming is not expected in this test.");
+      },
+      runAgentSession: async ({ agentId }) =>
+        agentId === "first"
+          ? {
+              text: `First findings ${sentinel}`,
+              modelUsed: "gemini-3.8-flash",
+              providerUsed: "google",
+              usage: { inputTokens: 15, outputTokens: 10, totalTokens: 25 },
+            }
+          : second,
+    },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  resolveSecond({
+    text: `Second findings ${sentinel}`,
+    modelUsed: "gemini-3.8-flash",
+    providerUsed: "google",
+    usage: { inputTokens: 15, outputTokens: 20, totalTokens: 35 },
+  });
+  const result = await run;
+  const telemetryJson = JSON.stringify(record);
+  assert.equal(
+    result.swarmState.agents.every((agent) => agent.status === "completed"),
+    true
+  );
+  assert.equal(
+    events.some(
+      (event) =>
+        event.type === "swarm_message" &&
+        event.message.from === "coordinator" &&
+        event.message.kind === "update"
+    ),
+    false
+  );
+  assert.equal(telemetryJson.includes(sentinel), false);
+  assert.equal(telemetryJson.includes("covered"), false);
+  const value = record as {
+    supervisionMode: string;
+    supervision: { counterfactualCriticalPathSavedMs: number | null };
+    specialists: Array<{
+      shadowCounterfactual: {
+        postDecisionElapsedMs: number;
+        estimatedOutputTokensSaved: number | null;
+        estimateBasis: string;
+      } | null;
+    }>;
+  };
+  assert.equal(value.supervisionMode, "shadow");
+  assert.ok((value.specialists[1]?.shadowCounterfactual?.postDecisionElapsedMs ?? 0) > 0);
+  assert.equal(
+    value.specialists[1]?.shadowCounterfactual?.estimateBasis,
+    "total_duration_fallback"
+  );
+  assert.ok((value.specialists[1]?.shadowCounterfactual?.estimatedOutputTokensSaved ?? 0) > 0);
+  assert.equal(typeof value.supervision.counterfactualCriticalPathSavedMs, "number");
+});
+
+test("telemetry sink sync and async failures never fail the response", async () => {
+  for (const telemetrySink of [
+    {
+      record: () => {
+        throw new Error("sync sink failure");
+      },
+    },
+    {
+      record: async () => {
+        throw new Error("async sink failure");
+      },
+    },
+  ]) {
+    const result = await runAgentSwarmOrchestration({
+      payload: makeRequest({ swarmMode: "swarm" }),
+      baseParams: { modelId: "gemini-3.8-flash" },
+      systemInstruction: "Sara",
+      plan: {
+        mode: "swarm",
+        goal: "Two lenses",
+        planningFallback: false,
+        specialists: [
+          { id: "a", name: "A", role: "One", objective: "First." },
+          { id: "b", name: "B", role: "Two", objective: "Second." },
+        ],
+      },
+      resolveSupervisionMode: () => "disabled",
+      telemetrySink,
+      deps: {
+        generateChat: async (params) => {
+          if (params.systemInstruction.includes("live swarm supervisor"))
+            throw new Error("Disabled supervision should not run.");
+          if (params.systemInstruction.includes("Review your peer specialists"))
+            return {
+              text: '{"targetAgentId":"coordinator","message":"Reviewed."}',
+              modelUsed: "gemini-3.8-flash",
+              providerUsed: "google",
+            };
+          return { text: "Final answer.", modelUsed: "gemini-3.8-flash", providerUsed: "google" };
+        },
+        generateChatStream: async () => {
+          throw new Error("Streaming is not expected in this test.");
+        },
+        runAgentSession: async ({ agentId }) => ({
+          text: `Report ${agentId}`,
+          modelUsed: "gemini-3.8-flash",
+          providerUsed: "google",
+          usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+        }),
+      },
+    });
+    assert.equal(result.text, "Final answer.");
+  }
 });
