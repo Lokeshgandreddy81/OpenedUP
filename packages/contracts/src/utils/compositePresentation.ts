@@ -50,6 +50,15 @@ function normalizeBlocks(raw: RecordValue): unknown[] {
       const block = record(value);
       if (!block) return value;
       if (typeof block.kind === "string") {
+        if (block.kind === "text" || block.kind === "callout") {
+          const body = text(
+            block.body ?? block.content ?? block.text ?? block.description ?? block.summary
+          );
+          const title = text(block.title ?? block.heading);
+          return body
+            ? { ...block, ...(title ? { title } : {}), body }
+            : block;
+        }
         // Normalize common minor variations on explicit kinds
         if (block.kind === "diagram") {
           return {

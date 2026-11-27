@@ -79,6 +79,32 @@ test("canonicalizes renderable visual fences and leaves ordinary code untouched"
   assert.match(result.content, /```typescript[\s\S]*const example/);
 });
 
+test("canonicalizes explicitly typed text blocks when the model uses a content alias", () => {
+  const response = [
+    "The recommendation and trade-offs follow.",
+    "```sara-ui:composite",
+    JSON.stringify({
+      type: "composite",
+      title: "Scooter recommendation",
+      blocks: [
+        {
+          kind: "text",
+          title: "Recommendation",
+          content: "Choose the Ather Rizta for its safety and storage.",
+        },
+      ],
+    }),
+    "```",
+  ].join("\n\n");
+
+  const result = canonicalizeCompositePresentationFences(response);
+  assert.equal(result.presentationCount, 1);
+  assert.match(
+    result.content,
+    /"body": "Choose the Ather Rizta for its safety and storage\."/
+  );
+});
+
 test("does not treat unrelated data objects as presentations", () => {
   assert.equal(normalizeCompositePresentationInput({ type: "custom", value: 3 }), undefined);
 });

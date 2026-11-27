@@ -320,6 +320,47 @@ test.describe("comparison workspace integration", () => {
     await page.screenshot({ path: "test-results/intelligent-ui-prose-recommendation.png" });
   });
 
+  test("composite research renders typed text blocks when the model uses content aliases", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1720, height: 1090 });
+    const payload = {
+      type: "composite",
+      title: "Scooter recommendation",
+      blocks: [
+        {
+          kind: "text",
+          title: "Recommendation",
+          content:
+            "Ather Rizta is the top choice for active safety and everyday storage on a city commute.",
+        },
+        {
+          kind: "text",
+          title: "Trade-offs by Model",
+          summary:
+            "TVS iQube offers a longer warranty, while Bajaj Chetak emphasizes its metal body and entry price.",
+        },
+      ],
+    };
+    const content = [
+      "Specialist research is ready.",
+      "```sara-ui:composite",
+      JSON.stringify(payload),
+      "```",
+    ].join("\n\n");
+    await page.addInitScript((value) => {
+      localStorage.setItem("intelligent_ui_full_trace_content", value);
+    }, content);
+    await page.goto("/intelligent-ui-chat-preview.html");
+
+    const presentation = page.getByRole("article", { name: "Scooter recommendation" });
+    await expect(presentation).toBeVisible();
+    await expect(page.getByRole("alert", { name: "Visualization error" })).toHaveCount(0);
+    await expect(presentation.getByText("Ather Rizta is the top choice")).toBeVisible();
+    await expect(presentation.getByText("TVS iQube offers a longer warranty")).toBeVisible();
+    await page.screenshot({ path: "test-results/intelligent-ui-composite-recovery.png" });
+  });
+
   test("composite generative UI keeps Sara's editorial style and fits a mobile chat", async ({
     page,
   }) => {
