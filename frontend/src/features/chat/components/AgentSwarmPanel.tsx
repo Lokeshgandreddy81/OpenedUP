@@ -71,7 +71,7 @@ function AgentState({
 function AgentTrace({ agent, swarm }: { agent: ChatSubagentNode; swarm: ChatSwarmState }) {
 
   return (
-    <div className="ml-5 max-w-2xl space-y-3 border-l border-neutral-200 py-1 pl-3 text-sm text-neutral-700">
+    <div className="ml-5 max-w-2xl space-y-3 py-1 pl-3 text-sm text-neutral-700">
       <p className="whitespace-pre-wrap">{agent.objective}</p>
 
       {agent.delegatedInstruction && (
@@ -98,7 +98,7 @@ function AgentTrace({ agent, swarm }: { agent: ChatSubagentNode; swarm: ChatSwar
           <h4 className="font-medium text-neutral-900">
             {agent.status === "completed" ? "Output" : "Current output"}
           </h4>
-          <div className="agent-trace-output mt-1 max-h-80 overflow-auto bg-white px-3 py-2.5">
+          <div className="agent-trace-output mt-1 max-h-[min(70vh,42rem)] overflow-auto bg-white px-3 py-2.5">
             <AssistantResponse
               content={agent.summary}
               isStreaming={agent.status === "running"}
@@ -114,15 +114,15 @@ function AgentTrace({ agent, swarm }: { agent: ChatSubagentNode; swarm: ChatSwar
 
 function coordinationStatus(status?: "sent" | "completed" | "failed") {
   if (status === "failed") {
-    return { label: "Needs attention", icon: CircleAlert, className: "text-red-700 bg-red-50/70" };
+    return { label: "Needs attention", icon: CircleAlert, className: "text-red-800 bg-red-100/70" };
   }
   if (status === "completed") {
-    return { label: "Delivered", icon: Check, className: "text-neutral-600 bg-neutral-50" };
+    return { label: "Delivered", icon: Check, className: "text-neutral-700 bg-neutral-100" };
   }
   if (status === "sent") {
-    return { label: "Sending", icon: LoaderCircle, className: "text-indigo-700 bg-indigo-50/70" };
+    return { label: "Sending", icon: LoaderCircle, className: "text-indigo-800 bg-indigo-100/70" };
   }
-  return { label: "Shared", icon: Share2, className: "text-neutral-500 bg-neutral-50" };
+  return { label: "Shared", icon: Share2, className: "text-neutral-700 bg-neutral-100" };
 }
 
 function coordinationAgentName(agentId: string, agents: ChatSubagentNode[]) {
@@ -253,14 +253,14 @@ export function AgentSwarmPanel({
                 <h3 className="font-serif text-base font-medium tracking-tight text-neutral-900">
                   Coordination
                 </h3>
-                <span className="text-xs tabular-nums text-neutral-500">
+                <span className="text-[13px] font-medium tabular-nums text-neutral-600">
                   {swarm.messages.length} {swarm.messages.length === 1 ? "handoff" : "handoffs"}
                 </span>
               </header>
               <div className="space-y-4">
                 {coordinationRounds.map(([round, messages]) => (
                   <section key={round} aria-label={`Round ${round}`} className="space-y-2">
-                    <h4 className="text-[10px] font-medium uppercase tracking-[0.12em] tabular-nums text-neutral-500">
+                    <h4 className="inline-flex w-fit rounded-full bg-neutral-200/70 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.1em] tabular-nums text-neutral-800">
                       Round {round}
                     </h4>
                     <ol className="space-y-3">
@@ -270,19 +270,19 @@ export function AgentSwarmPanel({
                         return (
                           <li key={message.id} className="min-w-0 py-1">
                             <div className="flex min-w-0 flex-wrap items-center gap-2">
-                              <span className="max-w-full truncate text-xs font-medium text-neutral-800">
+                              <span className="max-w-full truncate text-sm font-medium text-neutral-900">
                                 {coordinationAgentName(message.from, swarm.agents)}
                               </span>
-                              <ArrowRight size={13} className="shrink-0 text-neutral-400" aria-hidden="true" />
-                              <span className="max-w-full truncate text-xs font-medium text-neutral-800">
+                              <ArrowRight size={14} className="shrink-0 text-neutral-500" aria-hidden="true" />
+                              <span className="max-w-full truncate text-sm font-medium text-neutral-900">
                                 {coordinationAgentName(message.to, swarm.agents)}
                               </span>
                               <span
-                                className={`ml-auto inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-medium ${status.className}`}
+                                className={`ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${status.className}`}
                                 role={message.status === "failed" ? "status" : undefined}
                               >
                                 <StatusIcon
-                                  size={11}
+                                  size={12}
                                   aria-hidden="true"
                                   className={message.status === "sent" ? "animate-spin motion-reduce:animate-none" : ""}
                                 />

@@ -2240,6 +2240,45 @@ select:focus-visible,
 .assistant-table-scroll tr:last-child td {
   border-bottom: 0;
 }
+.agent-trace-output .assistant-table-scroll th {
+  padding: 0.55rem 0.65rem 0.65rem;
+  border-bottom: 0;
+  background-color: #f4f4f1;
+  font-size: 0.8rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.agent-trace-output .assistant-table-scroll.assistant-markdown-table thead th:first-child {
+  background-color: #f4f4f1;
+}
+.agent-trace-output .assistant-table-scroll td {
+  padding: 0.65rem;
+  border-bottom: 0;
+}
+.agent-trace-output .assistant-table-scroll tbody tr:nth-child(even) td {
+  background-color: #f8f8f6;
+}
+.agent-trace-output .assistant-table-scroll tbody tr:nth-child(odd) td {
+  background-color: #fcfcfb;
+}
+.agent-trace-output .assistant-table-scroll.assistant-markdown-table tbody tr:nth-child(even) > :first-child {
+  background-color: #f8f8f6;
+}
+.agent-trace-output .assistant-table-scroll.assistant-markdown-table tbody tr:nth-child(odd) > :first-child {
+  background-color: #fcfcfb;
+}
+.agent-trace-output .assistant-table-scroll tr:hover td {
+  background-color: transparent;
+}
+.agent-trace-output .assistant-streaming-caret {
+  display: none;
+}
+.agent-trace-output .assistant-mobile-table-row {
+  padding: 0.7rem;
+  border-radius: 0.5rem;
+  background-color: #fafaf8;
+  border-bottom: 0;
+}
 .assistant-mobile-table {
   min-width: 0;
   gap: 0.95rem;
