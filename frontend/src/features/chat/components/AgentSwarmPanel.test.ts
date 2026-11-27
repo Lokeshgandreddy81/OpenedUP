@@ -31,7 +31,7 @@ test("completed agent activity keeps compact rows and hides coordination details
             status: "completed",
             reviewStatus: "not_required",
             summary:
-              "## Findings\n\n- Confirm the rollback path is **tested**.\n\n| Check | Status |\n| --- | --- |\n| Rollback | Ready |",
+              "## Findings\n\n- Confirm the rollback path is **tested**.\n\n| Check | Status |\n| --- | --- |\n| Rollback | Ready |\n\n**Specialist Brief: iPhone 16 Pro**\n\nAs the iPhone Specialist, here is the verified analysis centered on the **iPhone 16 Pro**:\n\n*  **Pricing:** Starts at **$999** for the 128GB baseline model.\n*  **Camera Quality:** Equipped with a 48MP Fusion main camera and 5x telephoto zoom.\n*  **Battery Life:** Rated for up to 27 hours of local video playback.\n\n**Unverified / Caveats:** Exact battery capacity figures are not published.",
           },
         ],
         delegatedContext: [{ role: "user", content: "Review the release plan." }],
@@ -66,6 +66,9 @@ test("completed agent activity keeps compact rows and hides coordination details
   assert.match(markup, /<strong>tested<\/strong>/);
   assert.match(markup, /<ul><li>/);
   assert.match(markup, /assistant-markdown-table/);
+  assert.match(markup, /<strong>Specialist Brief: iPhone 16 Pro<\/strong>/);
+  assert.match(markup, /<li><strong>Pricing:<\/strong> Starts at <strong>\$999<\/strong>/);
+  assert.match(markup, /<strong>Unverified \/ Caveats:<\/strong>/);
   assert.doesNotMatch(markup, /<pre[^>]*>## Findings/);
   assert.doesNotMatch(markup, /\*\*/);
   assert.doesNotMatch(markup, /Coordination|Release reviewer → Sara|Verify rollback readiness before release\./);
