@@ -683,6 +683,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                         <AgentSwarmPanel
                           swarm={message.swarmState}
                           defaultExpanded={message.id === lastAssistantMessageId}
+                          showCompletionDuration={false}
                         />
                       </div>
                     )}

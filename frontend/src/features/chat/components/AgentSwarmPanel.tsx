@@ -11,6 +11,7 @@ interface AgentSwarmPanelProps {
   swarm: ChatSwarmState;
   elapsedSeconds?: number;
   defaultExpanded?: boolean;
+  showCompletionDuration?: boolean;
 }
 
 function agentIsActive(agent: ChatSubagentNode) {
@@ -110,6 +111,7 @@ export function AgentSwarmPanel({
   swarm,
   elapsedSeconds = 0,
   defaultExpanded = true,
+  showCompletionDuration = true,
 }: AgentSwarmPanelProps) {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
   const totalCount = swarm.agents.length;
@@ -125,7 +127,13 @@ export function AgentSwarmPanel({
   );
   const completionLabel =
     swarm.phase === "completed"
-      ? `Thought for ${elapsed}s${failedCount > 0 ? ` · ${failedCount} failed` : ""}${cancelledCount > 0 ? ` · ${cancelledCount} stopped` : ""}`
+      ? [
+          showCompletionDuration ? `Thought for ${elapsed}s` : "",
+          failedCount > 0 ? `${failedCount} failed` : "",
+          cancelledCount > 0 ? `${cancelledCount} stopped` : "",
+        ]
+          .filter(Boolean)
+          .join(" · ")
       : swarm.phase === "failed"
         ? `Failed${completedCount > 0 ? ` · ${completedCount} complete` : ""}`
         : swarm.phase === "cancelled"
@@ -225,9 +233,11 @@ export function AgentSwarmPanel({
             </section>
           )}
 
-          <p className="mt-2 px-1 text-sm text-neutral-500" aria-live="polite">
-            {completionLabel}
-          </p>
+          {completionLabel && (
+            <p className="mt-2 px-1 text-sm text-neutral-500" aria-live="polite">
+              {completionLabel}
+            </p>
+          )}
         </>
       )}
     </section>
