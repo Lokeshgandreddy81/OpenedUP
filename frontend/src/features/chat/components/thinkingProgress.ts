@@ -12,6 +12,104 @@ export type LiveChatProgress =
   | { mode: "tasks"; tasks: ChatProgressTask[] }
   | { mode: "swarm"; swarm: ChatSwarmState };
 
+const SWARM_PHASES = new Set<ChatSwarmPhase>([
+  "planning",
+  "spawning",
+  "deliberating",
+  "synthesizing",
+  "completed",
+]);
+const SUBAGENT_STATUSES = new Set(["queued", "running", "completed", "failed"]);
+const REVIEW_STATUSES = new Set(["pending", "completed", "failed", "not_required"]);
+
+export function normalizeChatSwarmState(value: unknown): ChatSwarmState | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const candidate = value as Record<string, unknown>;
+  if (
+    typeof candidate.swarmId !== "string" ||
+    !candidate.swarmId.trim() ||
+    typeof candidate.goal !== "string" ||
+    typeof candidate.phase !== "string" ||
+    !SWARM_PHASES.has(candidate.phase as ChatSwarmPhase) ||
+    (candidate.planningFallback !== undefined && typeof candidate.planningFallback !== "boolean") ||
+    !Array.isArray(candidate.agents) ||
+    candidate.agents.length > 8
+  ) {
+    return null;
+  }
+
+  const agents: ChatSubagentNode[] = [];
+  for (const rawAgent of candidate.agents) {
+    if (!rawAgent || typeof rawAgent !== "object" || Array.isArray(rawAgent)) return null;
+    const agent = rawAgent as Record<string, unknown>;
+    if (
+      typeof agent.id !== "string" ||
+      !agent.id.trim() ||
+      typeof agent.name !== "string" ||
+      typeof agent.role !== "string" ||
+      typeof agent.objective !== "string" ||
+      typeof agent.status !== "string" ||
+      !SUBAGENT_STATUSES.has(agent.status) ||
+      (agent.reviewStatus !== undefined &&
+        (typeof agent.reviewStatus !== "string" || !REVIEW_STATUSES.has(agent.reviewStatus)))
+    ) {
+      return null;
+    }
+    agents.push({
+      id: agent.id,
+      name: agent.name,
+      role: agent.role,
+      objective: agent.objective,
+      status: agent.status as ChatSubagentNode["status"],
+      ...(typeof agent.reviewStatus === "string"
+        ? { reviewStatus: agent.reviewStatus as NonNullable<ChatSubagentNode["reviewStatus"]> }
+        : {}),
+      ...(typeof agent.summary === "string" ? { summary: agent.summary.slice(0, 4_000) } : {}),
+      ...(typeof agent.durationMs === "number" &&
+      Number.isFinite(agent.durationMs) &&
+      agent.durationMs >= 0
+        ? { durationMs: agent.durationMs }
+        : {}),
+    });
+  }
+
+  if (!Array.isArray(candidate.messages) || candidate.messages.length > 32) return null;
+  const messages: ChatAgentMessage[] = [];
+  for (const rawMessage of candidate.messages) {
+    if (!rawMessage || typeof rawMessage !== "object" || Array.isArray(rawMessage)) return null;
+    const message = rawMessage as Record<string, unknown>;
+    if (
+      typeof message.id !== "string" ||
+      typeof message.from !== "string" ||
+      typeof message.to !== "string" ||
+      typeof message.round !== "number" ||
+      !Number.isInteger(message.round) ||
+      message.round < 1 ||
+      typeof message.content !== "string"
+    ) {
+      return null;
+    }
+    messages.push({
+      id: message.id,
+      from: message.from,
+      to: message.to,
+      round: message.round,
+      content: message.content.slice(0, 1_000),
+    });
+  }
+
+  return {
+    swarmId: candidate.swarmId,
+    goal: candidate.goal.slice(0, 160),
+    phase: candidate.phase as ChatSwarmPhase,
+    ...(typeof candidate.planningFallback === "boolean"
+      ? { planningFallback: candidate.planningFallback }
+      : {}),
+    agents,
+    messages,
+  };
+}
+
 const SIMPLE_THINKING_LABELS = [
   "Reading your question",
   "Framing a clear response",
@@ -134,18 +232,26 @@ export function applyChatProgressEvent(
   if (raw.type === "swarm_started") {
     const swarmId = typeof raw.swarmId === "string" ? raw.swarmId : "";
     const goal = typeof raw.goal === "string" ? raw.goal : "";
-    const agents = Array.isArray(raw.agents) ? (raw.agents as ChatSubagentNode[]) : [];
-    if (!swarmId || agents.length === 0) return current;
+    const agents = Array.isArray(raw.agents) ? raw.agents : [];
+    const swarm = normalizeChatSwarmState({
+      swarmId,
+      goal,
+      phase: "planning",
+      ...(typeof raw.planningFallback === "boolean"
+        ? { planningFallback: raw.planningFallback }
+        : {}),
+      agents,
+      messages: [],
+    });
+    if (!swarm) return current;
     return {
       mode: "swarm",
-      swarm: {
-        swarmId,
-        goal,
-        phase: "planning",
-        agents,
-        messages: [],
-      },
+      swarm,
     };
+  }
+  if (raw.type === "done") {
+    const swarm = normalizeChatSwarmState(raw.swarmState);
+    return swarm ? { mode: "swarm", swarm } : current;
   }
   if (raw.type === "swarm_phase") {
     if (!current || current.mode !== "swarm" || current.swarm.swarmId !== raw.swarmId) {

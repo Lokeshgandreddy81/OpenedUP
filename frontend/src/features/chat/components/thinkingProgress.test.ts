@@ -63,6 +63,7 @@ test("swarm progress events track subagent lifecycle and inter-agent messages", 
       role: "Protocols",
       objective: "Explain Raft",
       status: "completed",
+      reviewStatus: "failed",
       summary: "Raft uses leader election.",
     },
   });
@@ -87,6 +88,78 @@ test("swarm progress events track subagent lifecycle and inter-agent messages", 
   if (progress?.mode === "swarm") {
     assert.equal(progress.swarm.phase, "completed");
     assert.equal(progress.swarm.agents[0]?.status, "completed");
+    assert.equal(progress.swarm.agents[0]?.reviewStatus, "failed");
     assert.equal(progress.swarm.messages.length, 1);
   }
+});
+
+test("swarm progress appears during planning and adopts the terminal state from the done event", () => {
+  let progress = applyChatProgressEvent(null, {
+    type: "swarm_started",
+    swarmId: "swarm-live",
+    goal: "Coordinate the launch review",
+    agents: [],
+  });
+
+  assert.equal(progress?.mode, "swarm");
+  if (progress?.mode === "swarm") {
+    assert.equal(progress.swarm.phase, "planning");
+    assert.equal(progress.swarm.agents.length, 0);
+  }
+
+  progress = applyChatProgressEvent(progress, {
+    type: "done",
+    swarmState: {
+      swarmId: "swarm-live",
+      goal: "Coordinate the launch review",
+      phase: "completed",
+      planningFallback: true,
+      agents: [
+        {
+          id: "qa",
+          name: "QA specialist",
+          role: "Release verification",
+          objective: "Identify launch-blocking risks.",
+          status: "completed",
+          summary: "Ran independent release analysis with a concrete finding.",
+          durationMs: 1200,
+        },
+      ],
+      messages: [
+        {
+          id: "swarm-live-r2-qa",
+          from: "qa",
+          to: "coordinator",
+          round: 2,
+          content: "Keep the canary gate dependent on the load test.",
+        },
+      ],
+    },
+  });
+
+  assert.equal(progress?.mode, "swarm");
+  if (progress?.mode === "swarm") {
+    assert.equal(progress.swarm.phase, "completed");
+    assert.equal(progress.swarm.planningFallback, true);
+    assert.equal(
+      progress.swarm.agents[0]?.summary,
+      "Ran independent release analysis with a concrete finding."
+    );
+    assert.equal(progress.swarm.messages[0]?.round, 2);
+  }
+});
+
+test("invalid terminal swarm data does not erase valid live progress", () => {
+  const progress = applyChatProgressEvent(
+    applyChatProgressEvent(null, {
+      type: "swarm_started",
+      swarmId: "swarm-live",
+      goal: "Coordinate the launch review",
+      agents: [],
+    }),
+    { type: "done", swarmState: { swarmId: "swarm-live", agents: "invalid" } }
+  );
+
+  assert.equal(progress?.mode, "swarm");
+  if (progress?.mode === "swarm") assert.equal(progress.swarm.swarmId, "swarm-live");
 });

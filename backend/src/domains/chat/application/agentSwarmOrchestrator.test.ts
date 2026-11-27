@@ -1,10 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { ChatProgressEvent, ChatRequest } from "@charan-interiors/contracts";
-import {
-  runAgentSwarmOrchestration,
-  shouldActivateAgentSwarm,
-} from "./agentSwarmOrchestrator.js";
+import { runAgentSwarmOrchestration, shouldActivateAgentSwarm } from "./agentSwarmOrchestrator.js";
 
 function makeRequest(overrides?: Partial<ChatRequest>): ChatRequest {
   return {
@@ -22,17 +19,15 @@ test("shouldActivateAgentSwarm activates on explicit swarm/subagent prompts and 
         messages: [
           {
             role: "user",
-            content: "Release a swarm of specialist agents to explain Raft vs PBFT and debate edge cases.",
+            content:
+              "Release a swarm of specialist agents to explain Raft vs PBFT and debate edge cases.",
           },
         ],
       })
     ),
     true
   );
-  assert.equal(
-    shouldActivateAgentSwarm(makeRequest({ swarmMode: "swarm" })),
-    true
-  );
+  assert.equal(shouldActivateAgentSwarm(makeRequest({ swarmMode: "swarm" })), true);
   assert.equal(
     shouldActivateAgentSwarm(
       makeRequest({
@@ -131,13 +126,211 @@ test("runAgentSwarmOrchestration decomposes, executes specialists in parallel, c
   assert.equal(result.swarmState.phase, "completed");
   assert.equal(result.swarmState.agents.length, 2);
   assert.ok(result.swarmState.agents.every((a) => a.status === "completed"));
+  assert.ok(result.swarmState.agents.every((a) => a.reviewStatus === "completed"));
+  assert.ok(result.swarmState.agents.every((a) => a.summary?.startsWith("Specialist brief for")));
   // 2 Round 1 messages + 2 Round 2 inter-agent coordination messages
   assert.equal(result.swarmState.messages.length, 4);
+  assert.equal(result.swarmState.messages.filter((m) => m.round === 2).length, 2);
+  const swarmStartedEvents = events.filter((e) => e.type === "swarm_started");
+  assert.equal(swarmStartedEvents.length, 2);
   assert.equal(
-    result.swarmState.messages.filter((m) => m.round === 2).length,
+    swarmStartedEvents[0]?.type === "swarm_started" ? swarmStartedEvents[0].agents.length : -1,
+    0
+  );
+  assert.equal(
+    swarmStartedEvents[1]?.type === "swarm_started" ? swarmStartedEvents[1].agents.length : -1,
     2
   );
-  assert.ok(events.some((e) => e.type === "swarm_started"));
   assert.ok(events.some((e) => e.type === "swarm_phase" && e.phase === "deliberating"));
   assert.ok(events.some((e) => e.type === "swarm_phase" && e.phase === "completed"));
+});
+
+test("runAgentSwarmOrchestration reports failed peer reviews instead of presenting them as completed", async () => {
+  const result = await runAgentSwarmOrchestration({
+    payload: makeRequest({ swarmMode: "swarm" }),
+    baseParams: { modelId: "gemini-3.8-flash" },
+    systemInstruction: "You are Sara.",
+    deps: {
+      generateChat: async (params) => {
+        if (params.systemInstruction.includes("Swarm Coordinator")) {
+          return {
+            text: JSON.stringify({
+              goal: "Explain consensus",
+              specialists: [
+                { id: "a", name: "Architect", role: "Protocols", objective: "Explain Raft." },
+                { id: "b", name: "Auditor", role: "Risks", objective: "Audit Raft." },
+              ],
+            }),
+            modelUsed: "gemini-3.8-flash",
+            providerUsed: "google",
+          };
+        }
+        if (params.systemInstruction.includes("Round 1 reports")) {
+          if (params.systemInstruction.includes('"Architect"')) throw new Error("Provider timeout");
+          return {
+            text: JSON.stringify({ targetAgentId: "a", message: "The report is consistent." }),
+            modelUsed: "gemini-3.8-flash",
+            providerUsed: "google",
+          };
+        }
+        return {
+          text: "Specialist findings.",
+          modelUsed: "gemini-3.8-flash",
+          providerUsed: "google",
+        };
+      },
+      generateChatStream: async () => {
+        throw new Error("Streaming is not expected in this test.");
+      },
+    },
+  });
+
+  assert.equal(result.swarmState.messages.filter((message) => message.round === 2).length, 1);
+  assert.equal(result.swarmState.agents.find((agent) => agent.id === "a")?.reviewStatus, "failed");
+  assert.equal(
+    result.swarmState.agents.find((agent) => agent.id === "b")?.reviewStatus,
+    "completed"
+  );
+  assert.ok(result.thoughtDetails.some((detail) => detail.includes("1 peer review failed")));
+});
+
+test("runAgentSwarmOrchestration does not count an empty peer critique as a completed review", async () => {
+  const result = await runAgentSwarmOrchestration({
+    payload: makeRequest({ swarmMode: "swarm" }),
+    baseParams: { modelId: "gemini-3.8-flash" },
+    systemInstruction: "You are Sara.",
+    deps: {
+      generateChat: async (params) => {
+        if (params.systemInstruction.includes("Swarm Coordinator")) {
+          return {
+            text: JSON.stringify({
+              goal: "Explain consensus",
+              specialists: [
+                { id: "a", name: "Architect", role: "Protocols", objective: "Explain Raft." },
+                { id: "b", name: "Auditor", role: "Risks", objective: "Audit Raft." },
+              ],
+            }),
+            modelUsed: "gemini-3.8-flash",
+            providerUsed: "google",
+          };
+        }
+        if (params.systemInstruction.includes("Round 1 reports")) {
+          if (params.systemInstruction.includes('"Architect"'))
+            return { text: "  ", modelUsed: "gemini-3.8-flash", providerUsed: "google" };
+          return {
+            text: JSON.stringify({ targetAgentId: "a", message: "The report is consistent." }),
+            modelUsed: "gemini-3.8-flash",
+            providerUsed: "google",
+          };
+        }
+        return {
+          text: `Specialist findings for ${params.messages[0]?.content}`,
+          modelUsed: "gemini-3.8-flash",
+          providerUsed: "google",
+        };
+      },
+      generateChatStream: async () => {
+        throw new Error("Streaming is not expected in this test.");
+      },
+    },
+  });
+
+  assert.equal(result.swarmState.messages.filter((message) => message.round === 2).length, 1);
+  assert.equal(result.swarmState.agents.find((agent) => agent.id === "a")?.reviewStatus, "failed");
+  assert.equal(
+    result.swarmState.agents.find((agent) => agent.id === "b")?.reviewStatus,
+    "completed"
+  );
+});
+
+test("runAgentSwarmOrchestration marks a specialist with an empty report as failed", async () => {
+  const result = await runAgentSwarmOrchestration({
+    payload: makeRequest({ swarmMode: "swarm" }),
+    baseParams: { modelId: "gemini-3.8-flash" },
+    systemInstruction: "You are Sara.",
+    deps: {
+      generateChat: async (params) => {
+        if (params.systemInstruction.includes("Swarm Coordinator")) {
+          return {
+            text: JSON.stringify({
+              goal: "Explain consensus",
+              specialists: [
+                { id: "a", name: "Architect", role: "Protocols", objective: "Explain Raft." },
+                { id: "b", name: "Auditor", role: "Risks", objective: "Audit Raft." },
+              ],
+            }),
+            modelUsed: "gemini-3.8-flash",
+            providerUsed: "google",
+          };
+        }
+        if (params.systemInstruction.includes('"Architect"')) {
+          return { text: "  \n", modelUsed: "gemini-3.8-flash", providerUsed: "google" };
+        }
+        return {
+          text: "Specialist findings.",
+          modelUsed: "gemini-3.8-flash",
+          providerUsed: "google",
+        };
+      },
+      generateChatStream: async () => {
+        throw new Error("Streaming is not expected in this test.");
+      },
+    },
+  });
+
+  assert.equal(result.swarmState.agents.find((agent) => agent.id === "a")?.status, "failed");
+  assert.equal(
+    result.swarmState.agents.find((agent) => agent.id === "a")?.summary,
+    "Specialist returned an empty report."
+  );
+  assert.equal(result.swarmState.agents.find((agent) => agent.id === "b")?.status, "completed");
+  assert.equal(result.swarmState.messages.filter((message) => message.round === 1).length, 1);
+  assert.equal(result.swarmState.messages[0]?.content, "Specialist findings.");
+});
+
+test("runAgentSwarmOrchestration identifies when coordinator planning falls back to default specialists", async () => {
+  const events: ChatProgressEvent[] = [];
+  const result = await runAgentSwarmOrchestration({
+    payload: makeRequest({ swarmMode: "swarm" }),
+    baseParams: { modelId: "gemini-3.8-flash" },
+    systemInstruction: "You are Sara.",
+    onProgress: (event) => events.push(event),
+    deps: {
+      generateChat: async (params) => {
+        if (params.systemInstruction.includes("Swarm Coordinator")) {
+          throw new Error("Coordinator unavailable");
+        }
+        if (params.systemInstruction.includes("Round 1 reports")) {
+          return {
+            text: JSON.stringify({
+              targetAgentId: "domain-architect",
+              message: "Review completed.",
+            }),
+            modelUsed: "gemini-3.8-flash",
+            providerUsed: "google",
+          };
+        }
+        return {
+          text: "Specialist findings.",
+          modelUsed: "gemini-3.8-flash",
+          providerUsed: "google",
+        };
+      },
+      generateChatStream: async () => {
+        throw new Error("Streaming is not expected in this test.");
+      },
+    },
+  });
+
+  assert.equal(result.swarmState.planningFallback, true);
+  assert.ok(
+    result.thoughtDetails.includes(
+      "Coordinator planning failed validation; used the built-in specialist plan."
+    )
+  );
+  const plannedEvent = events.filter((event) => event.type === "swarm_started").pop();
+  assert.equal(
+    plannedEvent?.type === "swarm_started" ? plannedEvent.planningFallback : false,
+    true
+  );
 });

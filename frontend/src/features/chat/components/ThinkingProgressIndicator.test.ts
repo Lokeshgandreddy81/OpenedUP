@@ -1,8 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ThinkingProgressIndicator } from "./ThinkingProgressIndicator.js";
+
+registerHooks({
+  load(url, context, nextLoad) {
+    if (url.endsWith("katex/dist/katex.min.css")) {
+      return { format: "module", source: "export default {};", shortCircuit: true };
+    }
+    return nextLoad(url, context);
+  },
+});
+
+const { ThinkingProgressIndicator } = await import("./ThinkingProgressIndicator.js");
 
 test("task plan uses the surrounding chat surface without a card border or shadow", () => {
   const markup = renderToStaticMarkup(

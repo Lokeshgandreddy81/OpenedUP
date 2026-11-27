@@ -788,8 +788,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       const existing = attachmentPreviewRequestsRef.current.get(requestKey);
       if (existing) return existing;
 
-      let request!: Promise<string | undefined>;
-      request = (async () => {
+      const request = Promise.resolve().then(async () => {
         try {
           const response = await authenticatedChatFetch(
             `/api/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/attachments/${attachmentIndex}`,
@@ -821,7 +820,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             attachmentPreviewRequestsRef.current.delete(requestKey);
           }
         }
-      })();
+      });
       attachmentPreviewRequestsRef.current.set(requestKey, request);
       return request;
     },
@@ -1575,6 +1574,15 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 });
                 return;
               }
+              if (event.type === "done") {
+                requestProgress =
+                  applyChatProgressEvent(requestProgress, {
+                    type: "done",
+                    swarmState: event.data.swarmState,
+                  }) ?? requestProgress;
+                if (requestProgress.mode === "swarm") setThinkingProgress(requestProgress);
+                return;
+              }
               if (event.type !== "progress") return;
               const repairStatus = extractVisualRepairStatus(event);
               if (repairStatus) {
@@ -1590,7 +1598,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 setIsResponding(true);
                 return;
               }
-              requestProgress = applyChatProgressEvent(requestProgress, event.data) ?? requestProgress;
+              requestProgress =
+                applyChatProgressEvent(requestProgress, event.data) ?? requestProgress;
               setThinkingProgress(requestProgress);
             }
           );
@@ -1765,7 +1774,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               generationStatus: "stopped",
               thinkingTime: streamedAssistantMessage.thinkingTime ?? `${elapsedSeconds}s`,
               ...(requestProgress.mode === "tasks" ? { taskPlan: requestProgress.tasks } : {}),
-            ...(requestProgress.mode === "swarm" ? { swarmState: requestProgress.swarm } : {}),
+              ...(requestProgress.mode === "swarm" ? { swarmState: requestProgress.swarm } : {}),
               retryPayload: { prompt: text, model, effort, attachments },
             };
             if (isTemporaryChat) {
@@ -1966,9 +1975,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         .slice(0, messageIndex)
         .reverse()
         .find((item) => item.role === "user")?.content;
-      const { extractArtifactDraftFromAssistantMessage } = await import(
-        "../../artifacts/utils/artifactFormats"
-      );
+      const { extractArtifactDraftFromAssistantMessage } =
+        await import("../../artifacts/utils/artifactFormats");
       const { category, language, content, title } = extractArtifactDraftFromAssistantMessage(
         message.content,
         previousUserMessage

@@ -20,6 +20,7 @@ interface AssistantResponseProps {
   repairStatus?: string | null;
   onSelectSuggestion?: (prompt: string) => void;
   interactiveUiStateScope?: InteractiveUiMessageScope;
+  showSpeechPlayback?: boolean;
 }
 
 export const AssistantResponse = React.memo(function AssistantResponse({
@@ -29,6 +30,7 @@ export const AssistantResponse = React.memo(function AssistantResponse({
   repairStatus = null,
   onSelectSuggestion,
   interactiveUiStateScope,
+  showSpeechPlayback = true,
 }: AssistantResponseProps) {
   const [isSettling, setIsSettling] = useState(false);
   const [streamAnnouncement, setStreamAnnouncement] = useState("");
@@ -95,7 +97,7 @@ export const AssistantResponse = React.memo(function AssistantResponse({
           interactiveUiStateScope={interactiveUiStateScope}
         />
       </div>
-      <SpeechPlaybackControl content={content} isStreaming={isStreaming} />
+      {showSpeechPlayback && <SpeechPlaybackControl content={content} isStreaming={isStreaming} />}
     </div>
   );
 });
@@ -748,11 +750,7 @@ function StreamingVisualSkeleton({
   }
 
   return (
-    <div
-      className="my-4 flex items-center justify-center py-2"
-      role="status"
-      aria-live="polite"
-    >
+    <div className="my-4 flex items-center justify-center py-2" role="status" aria-live="polite">
       <span className="inline-flex items-center gap-2 text-[13px] font-medium text-neutral-600">
         <span className="h-1.5 w-1.5 rounded-full bg-blue-500 animate-pulse motion-reduce:animate-none" />
         {repairStatus || "Preparing visual…"}

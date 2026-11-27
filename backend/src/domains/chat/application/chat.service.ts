@@ -1,4 +1,8 @@
-import { type ChatProgressEvent, type ChatRequest, type ChatSwarmState } from "@charan-interiors/contracts";
+import {
+  type ChatProgressEvent,
+  type ChatRequest,
+  type ChatSwarmState,
+} from "@charan-interiors/contracts";
 import {
   getModelMeta,
   getUnsupportedInputMessage,
@@ -27,10 +31,7 @@ import {
   PRESENTATION_REPAIR_SYSTEM,
 } from "./presentationDelivery.js";
 import { isIntelligentUiAdaptiveEnabled } from "./intelligentUiAdaptiveGate.js";
-import {
-  runAgentSwarmOrchestration,
-  shouldActivateAgentSwarm,
-} from "./agentSwarmOrchestrator.js";
+import { runAgentSwarmOrchestration, shouldActivateAgentSwarm } from "./agentSwarmOrchestrator.js";
 
 const SUBAGENT_TOOL_DEFINITION = {
   name: "Subagent",
@@ -356,7 +357,7 @@ export async function processChat(
       content,
       thinkingTime: `${thinkingSeconds}s`,
       stepTitle: "Multi-agent swarm coordination",
-      stepDescription: `Coordinated ${swarmResult.swarmState.agents.length} specialist subagents across 2 deliberation rounds.`,
+      stepDescription: `${swarmResult.swarmState.agents.filter((agent) => agent.status === "completed").length} of ${swarmResult.swarmState.agents.length} specialists completed; ${swarmResult.swarmState.agents.filter((agent) => agent.reviewStatus === "completed").length} peer reviews completed and ${swarmResult.swarmState.agents.filter((agent) => agent.reviewStatus === "failed").length} failed.`,
       thoughtDetails: [
         ...toolTraces.thoughtDetails,
         ...skills.traces,
@@ -606,7 +607,7 @@ export async function processChatStream(
       content,
       thinkingTime: `${thinkingSeconds}s`,
       stepTitle: "Multi-agent swarm coordination",
-      stepDescription: `Coordinated ${swarmResult.swarmState.agents.length} specialist subagents across 2 deliberation rounds.`,
+      stepDescription: `${swarmResult.swarmState.agents.filter((agent) => agent.status === "completed").length} of ${swarmResult.swarmState.agents.length} specialists completed; ${swarmResult.swarmState.agents.filter((agent) => agent.reviewStatus === "completed").length} peer reviews completed and ${swarmResult.swarmState.agents.filter((agent) => agent.reviewStatus === "failed").length} failed.`,
       thoughtDetails: [
         ...toolTraces.thoughtDetails,
         ...skills.traces,

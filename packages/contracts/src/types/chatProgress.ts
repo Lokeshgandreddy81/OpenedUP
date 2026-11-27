@@ -7,13 +7,10 @@ export interface ChatProgressTask {
 }
 
 export type ChatSubagentStatus = "queued" | "running" | "completed" | "failed";
+export type ChatSubagentReviewStatus = "pending" | "completed" | "failed" | "not_required";
 
 export type ChatSwarmPhase =
-  | "planning"
-  | "spawning"
-  | "deliberating"
-  | "synthesizing"
-  | "completed";
+  "planning" | "spawning" | "deliberating" | "synthesizing" | "completed";
 
 export interface ChatSubagentNode {
   id: string;
@@ -21,6 +18,7 @@ export interface ChatSubagentNode {
   role: string;
   objective: string;
   status: ChatSubagentStatus;
+  reviewStatus?: ChatSubagentReviewStatus;
   summary?: string;
   durationMs?: number;
 }
@@ -37,6 +35,7 @@ export interface ChatSwarmState {
   swarmId: string;
   goal: string;
   phase: ChatSwarmPhase;
+  planningFallback?: boolean;
   agents: ChatSubagentNode[];
   messages: ChatAgentMessage[];
 }
@@ -63,7 +62,13 @@ export type ChatProgressEvent =
   | { type: "task"; taskId: string; status: Exclude<ChatTaskStatus, "pending"> }
   | { type: "status"; summary: string; kind: "approach" | "step" }
   | ({ type: "clarification" } & ChatClarificationRequest)
-  | { type: "swarm_started"; swarmId: string; goal: string; agents: ChatSubagentNode[] }
+  | {
+      type: "swarm_started";
+      swarmId: string;
+      goal: string;
+      agents: ChatSubagentNode[];
+      planningFallback?: boolean;
+    }
   | { type: "swarm_agent_update"; swarmId: string; agent: ChatSubagentNode }
   | { type: "swarm_message"; swarmId: string; message: ChatAgentMessage }
   | { type: "swarm_phase"; swarmId: string; phase: ChatSwarmPhase };

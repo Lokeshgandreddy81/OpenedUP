@@ -92,10 +92,12 @@ function sanitizeAgentId(raw: string, index: number): string {
 function buildFallbackSpecialists(userQuery: string): {
   goal: string;
   specialists: PlannedSpecialist[];
+  planningFallback: true;
 } {
   const compactGoal = userQuery.replace(/\s+/g, " ").trim().slice(0, 140) || "Analyze user request";
   return {
     goal: compactGoal,
+    planningFallback: true,
     specialists: [
       {
         id: "domain-architect",
@@ -122,7 +124,7 @@ function buildFallbackSpecialists(userQuery: string): {
 function parsePlannerResponse(
   rawText: string,
   userQuery: string
-): { goal: string; specialists: PlannedSpecialist[] } {
+): { goal: string; specialists: PlannedSpecialist[]; planningFallback: boolean } {
   const jsonMatch = rawText.match(/\{[\s\S]*\}/);
   if (!jsonMatch) {
     return buildFallbackSpecialists(userQuery);
@@ -168,7 +170,7 @@ function parsePlannerResponse(
       typeof parsed.goal === "string" && parsed.goal.trim()
         ? parsed.goal.trim().slice(0, 160)
         : buildFallbackSpecialists(userQuery).goal;
-    return { goal, specialists };
+    return { goal, specialists, planningFallback: false };
   } catch {
     return buildFallbackSpecialists(userQuery);
   }
@@ -230,6 +232,14 @@ export async function runAgentSwarmOrchestration(
     summary: "Coordinator decomposing task into specialist subagents",
     kind: "step",
   });
+  params.onProgress?.({
+    type: "swarm_started",
+    swarmId,
+    goal:
+      latestUserMessage.replace(/\s+/g, " ").trim().slice(0, 160) ||
+      "Coordinate specialist analysis",
+    agents: [],
+  });
 
   const plannerPrompt = `You are Sara's Swarm Coordinator.
 Decompose the user's request into 3 distinct, non-overlapping specialist subagents tailored to the exact subject matter (2 to 4 specialists max).
@@ -246,7 +256,11 @@ Return ONLY valid JSON with this exact schema:
   ]
 }`;
 
-  let planResult: { goal: string; specialists: PlannedSpecialist[] };
+  let planResult: {
+    goal: string;
+    specialists: PlannedSpecialist[];
+    planningFallback: boolean;
+  };
   try {
     const planned = await deps.generateChat({
       ...params.baseParams,
@@ -278,7 +292,13 @@ Return ONLY valid JSON with this exact schema:
     swarmId,
     goal: planResult.goal,
     agents: agents.map((a) => ({ ...a })),
+    planningFallback: planResult.planningFallback,
   });
+  if (planResult.planningFallback) {
+    thoughtDetails.push(
+      "Coordinator planning failed validation; used the built-in specialist plan."
+    );
+  }
   thoughtDetails.push(
     `Swarm [${swarmId}]: Planned ${agents.length} specialist subagents (${agents.map((a) => a.name).join(", ")}).`
   );
@@ -308,10 +328,12 @@ Do NOT attempt to write the final user-facing essay. Provide a dense, accurate, 
           systemInstruction: specialistSystem,
         });
         const durationMs = Date.now() - startedAt;
+        const report = res.text.replace(/\r\n/g, "\n").trim();
+        if (!report) throw new Error("Specialist returned an empty report.");
         agent.status = "completed";
         agent.durationMs = durationMs;
-        agent.summary = summarizeText(res.text, 200);
-        round1Reports.set(agent.id, res.text.trim());
+        agent.summary = report.slice(0, 4_000);
+        round1Reports.set(agent.id, report);
 
         params.onProgress?.({
           type: "swarm_agent_update",
@@ -324,7 +346,7 @@ Do NOT attempt to write the final user-facing essay. Provide a dense, accurate, 
           from: agent.id,
           to: "coordinator",
           round: 1,
-          content: summarizeText(res.text, 450),
+          content: summarizeText(report, 450),
         };
         messages.push(msg);
         params.onProgress?.({ type: "swarm_message", swarmId, message: msg });
@@ -354,6 +376,15 @@ Do NOT attempt to write the final user-facing essay. Provide a dense, accurate, 
   // Phase 3: Inter-Agent Coordination & Peer Deliberation (Round 2)
   if (completedAgents.length >= 2) {
     params.onProgress?.({ type: "swarm_phase", swarmId, phase: "deliberating" });
+
+    for (const agent of completedAgents) {
+      agent.reviewStatus = "pending";
+      params.onProgress?.({
+        type: "swarm_agent_update",
+        swarmId,
+        agent: { ...agent },
+      });
+    }
 
     await Promise.all(
       completedAgents.map(async (agent) => {
@@ -387,6 +418,7 @@ Return ONLY valid JSON:
             responseFormat: "json",
           });
           const parsed = parseCoordinationResponse(coordRes.text, peerIds);
+          if (!parsed.message.trim()) throw new Error("Peer review returned an empty message.");
           const msg: ChatAgentMessage = {
             id: `${swarmId}-r2-${agent.id}`,
             from: agent.id,
@@ -395,15 +427,30 @@ Return ONLY valid JSON:
             content: parsed.message,
           };
           messages.push(msg);
+          agent.reviewStatus = "completed";
           params.onProgress?.({ type: "swarm_message", swarmId, message: msg });
+          params.onProgress?.({
+            type: "swarm_agent_update",
+            swarmId,
+            agent: { ...agent },
+          });
         } catch {
-          // Non-fatal: Round 1 findings remain intact for synthesis
+          agent.reviewStatus = "failed";
+          params.onProgress?.({
+            type: "swarm_agent_update",
+            swarmId,
+            agent: { ...agent },
+          });
         }
       })
     );
+    const peerMessageCount = messages.filter((message) => message.round === 2).length;
+    const failedReviewCount = completedAgents.length - peerMessageCount;
     thoughtDetails.push(
-      `Swarm [${swarmId}]: Completed Round 2 inter-agent coordination across ${completedAgents.length} specialists.`
+      `Swarm [${swarmId}]: Round 2 recorded ${peerMessageCount} peer messages; ${failedReviewCount} peer review${failedReviewCount === 1 ? "" : "s"} failed.`
     );
+  } else {
+    for (const agent of completedAgents) agent.reviewStatus = "not_required";
   }
 
   // Phase 4: Coordinator Synthesis
@@ -418,9 +465,7 @@ Return ONLY valid JSON:
     ),
     "",
     "### Round 2 — Inter-Agent Coordination & Peer Critique",
-    ...messages
-      .filter((m) => m.round === 2)
-      .map((m) => `- **${m.from} → ${m.to}**: ${m.content}`),
+    ...messages.filter((m) => m.round === 2).map((m) => `- **${m.from} → ${m.to}**: ${m.content}`),
   ].join("\n");
 
   const synthesisSystemInstruction = `${params.systemInstruction}
@@ -428,6 +473,7 @@ Return ONLY valid JSON:
 <multi_agent_swarm_dossier>
 You are the Coordinator (Sara) synthesizing the verified outputs of your specialist subagent swarm.
 Integrate their Round 1 specialist insights and Round 2 peer critiques into one cohesive, authoritative, crystal-clear response for the user.
+Do not invent agent perspectives, disagreements, handoffs, or findings. Attribute claims only to reports or peer messages present in this dossier. If the reports do not disagree, do not manufacture a disagreement. If an agent report or peer message is missing, do not imply that agent completed that work.
 Briefly attribute key specialist perspectives or resolved tensions where helpful, without exposing raw internal JSON or tool boilerplate.
 
 ${dossier}
@@ -452,6 +498,7 @@ ${dossier}
     swarmId,
     goal: planResult.goal,
     phase: "completed",
+    planningFallback: planResult.planningFallback,
     agents,
     messages,
   };
