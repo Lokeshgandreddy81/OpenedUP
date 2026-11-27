@@ -4,6 +4,7 @@ import type {
   ComparisonTableColumn,
   ComparisonTableRow,
 } from "@charan-interiors/contracts";
+import { comparisonCellText } from "../../comparison-workspace/comparisonCellText.js";
 
 interface EducationalTableRendererProps {
   data: ComparisonTablePayload;
@@ -18,9 +19,10 @@ const COLUMN_ACCENTS = [
 ];
 
 function renderTableCell(value: string): React.ReactNode {
-  if (!value) return "—";
-  if (/<br\s*\/?>/i.test(value)) {
-    const parts = value.split(/<br\s*\/?>/i);
+  const cleanValue = comparisonCellText(value);
+  if (!cleanValue) return "—";
+  if (/<br\s*\/?>/i.test(cleanValue)) {
+    const parts = cleanValue.split(/<br\s*\/?>/i);
     return parts.map((part, idx) => (
       <React.Fragment key={idx}>
         {idx > 0 && <br />}
@@ -28,7 +30,7 @@ function renderTableCell(value: string): React.ReactNode {
       </React.Fragment>
     ));
   }
-  return value;
+  return cleanValue;
 }
 
 export const EducationalTableRenderer: React.FC<EducationalTableRendererProps> = ({ data }) => {

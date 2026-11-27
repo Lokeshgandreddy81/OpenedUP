@@ -25,6 +25,7 @@ import {
   type ComparisonWorkspaceData,
   type ComparisonWorkspaceOption,
 } from "./comparisonWorkspaceState.js";
+import { comparisonCellText } from "./comparisonCellText.js";
 
 type RankedOption = ComparisonWorkspaceOption & { score: number | null };
 
@@ -774,7 +775,9 @@ export const ComparisonWorkspace: React.FC<ComparisonWorkspaceProps> = ({
                         className="max-w-64 px-3 py-3 align-top text-neutral-700"
                       >
                         <div>
-                          {cell ? String(cell.value) : (option.values[criterion.id] ?? "—")}
+                          {comparisonCellText(
+                            String(cell ? cell.value : (option.values[criterion.id] ?? "—"))
+                          )}
                         </div>
                         {cell?.score !== undefined && (
                           <CellScoreControl

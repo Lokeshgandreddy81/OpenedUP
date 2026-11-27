@@ -140,6 +140,44 @@ function stripBrokenVisualFences(draft: string): string {
     .trim();
 }
 
+function markdownTableCells(line: string): string[] | null {
+  const trimmed = line.trim();
+  if (!trimmed.includes("|")) return null;
+  const withoutOuterPipes = trimmed.replace(/^\|/, "").replace(/\|$/, "");
+  const cells = withoutOuterPipes.split(/(?<!\\)\|/).map((cell) => cell.trim());
+  return cells.length >= 2 ? cells : null;
+}
+
+function hasMarkdownTable(content: string): boolean {
+  const lines = content.replace(/\r\n?/g, "\n").split("\n");
+  let insideFence = false;
+  for (let index = 0; index < lines.length - 1; index += 1) {
+    const line = lines[index] ?? "";
+    if (/^\s*`{3,}/.test(line)) {
+      insideFence = !insideFence;
+      continue;
+    }
+    if (insideFence) continue;
+
+    const header = markdownTableCells(line);
+    const separator = markdownTableCells(lines[index + 1] ?? "");
+    if (
+      header &&
+      separator?.length === header.length &&
+      separator.every((cell) => /^:?-{3,}:?$/.test(cell.replace(/\s/g, "")))
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function hasComparisonTableVisualFence(content: string): boolean {
+  return extractFencedBlocks(content).some((fence) =>
+    /^sara-ui:(?:table|comparison_table)$/i.test(fence.language.trim())
+  );
+}
+
 /**
  * Builds an honest, transparent failure notice when bounded repair cannot produce
  * a verified visual. Never masquerades a text-only fallback as a successful
@@ -271,6 +309,14 @@ export async function finalizePresentationResponse(
       removeParentAbortListener();
       options?.signal?.removeEventListener("abort", abortAttemptFromParent);
     }
+  }
+
+  const readableProse = stripBrokenVisualFences(initialNormalized);
+  // A structured visual is optional when the model already supplied a readable
+  // Markdown table. Keep that answer even when the visual payload is invalid;
+  // exposing schema validation details makes a usable response look broken.
+  if (hasComparisonTableVisualFence(initialNormalized) && hasMarkdownTable(readableProse)) {
+    return readableProse;
   }
 
   return buildHonestVisualFallback(

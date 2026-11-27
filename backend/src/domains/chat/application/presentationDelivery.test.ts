@@ -180,6 +180,31 @@ test("does not make a second model call for ordinary prose requests", async () =
   assert.equal(repairCalls, 0);
 });
 
+test("keeps a Markdown comparison table when an optional structured table stays invalid", async () => {
+  const readableTable = [
+    "Laptop comparison:",
+    "",
+    "| Feature | MacBook Air | Dell XPS |",
+    "| --- | --- | --- |",
+    "| Price | $999 | $1,199 |",
+    "| Battery | Up to 18 hours | Up to 16 hours |",
+    "",
+    "Recommendation: choose the MacBook Air for most students.",
+  ].join("\n");
+  const invalidStructuredTable = `${readableTable}\n\n\`\`\`sara-ui:table\n{"type":"comparison_table","title":"Laptop comparison","columns":[{"key":"price","header":"Price"}],"rows":[]}\n\`\`\``;
+
+  const result = await finalizePresentationResponse(
+    "Compare the MacBook Air and Dell XPS 13 for a student. Show a compact comparison table and recommend one.",
+    invalidStructuredTable,
+    async () => invalidStructuredTable,
+    { maxRepairAttempts: 1 }
+  );
+
+  assert.match(result, /\| Feature \| MacBook Air \| Dell XPS \|/);
+  assert.match(result, /Recommendation: choose the MacBook Air/);
+  assert.doesNotMatch(result, /sara-ui:table|Visual could not be rendered|rows: Too small/i);
+});
+
 test("[audit #3] triggers zero repair calls for valid normalized alias payloads", async () => {
   const aliases = [
     {
