@@ -114,15 +114,15 @@ function AgentTrace({ agent, swarm }: { agent: ChatSubagentNode; swarm: ChatSwar
 
 function coordinationStatus(status?: "sent" | "completed" | "failed") {
   if (status === "failed") {
-    return { label: "Needs attention", icon: CircleAlert, className: "text-red-800 bg-red-100/70" };
+    return { label: "Needs attention", icon: CircleAlert, className: "text-rose-800 bg-rose-50" };
   }
   if (status === "completed") {
-    return { label: "Delivered", icon: Check, className: "text-neutral-700 bg-neutral-100" };
+    return { label: "Delivered", icon: Check, className: "text-emerald-800 bg-emerald-50" };
   }
   if (status === "sent") {
-    return { label: "Sending", icon: LoaderCircle, className: "text-indigo-800 bg-indigo-100/70" };
+    return { label: "Sending", icon: LoaderCircle, className: "text-indigo-800 bg-indigo-50" };
   }
-  return { label: "Shared", icon: Share2, className: "text-neutral-700 bg-neutral-100" };
+  return { label: "Shared", icon: Share2, className: "text-sky-800 bg-sky-50" };
 }
 
 function coordinationAgentName(agentId: string, agents: ChatSubagentNode[]) {
@@ -260,7 +260,7 @@ export function AgentSwarmPanel({
               <div className="space-y-4">
                 {coordinationRounds.map(([round, messages]) => (
                   <section key={round} aria-label={`Round ${round}`} className="space-y-2">
-                    <h4 className="inline-flex w-fit rounded-full bg-neutral-200/70 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.1em] tabular-nums text-neutral-800">
+                    <h4 className="inline-flex w-fit rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-semibold uppercase tracking-[0.1em] tabular-nums text-neutral-700">
                       Round {round}
                     </h4>
                     <ol className="space-y-3">
@@ -278,7 +278,7 @@ export function AgentSwarmPanel({
                                 {coordinationAgentName(message.to, swarm.agents)}
                               </span>
                               <span
-                                className={`ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${status.className}`}
+                                className={`ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${status.className}`}
                                 role={message.status === "failed" ? "status" : undefined}
                               >
                                 <StatusIcon
