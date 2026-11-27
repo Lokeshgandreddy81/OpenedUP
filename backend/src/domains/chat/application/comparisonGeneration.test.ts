@@ -76,6 +76,26 @@ test("progress callback errors do not block a valid workspace", async () => {
   assert.match(result?.content ?? "", /sara-ui:table/);
 });
 
+test("comparison generation converts a prose recommendation naming one option into structured UI data", async () => {
+  const result = await generateComparisonWorkspace({
+    messages,
+    systemInstruction: "Base instructions",
+    requestParams,
+    enabled: true,
+    generate: async () =>
+      model(JSON.stringify(validPayload({
+        recommendation: "Choose option A because it has the lower listed price.",
+      }))),
+  });
+
+  assert.equal(result?.valid, true);
+  assert.match(result?.content ?? "", /"optionId":"A"/);
+  assert.match(
+    result?.content ?? "",
+    /"rationale":"Choose option A because it has the lower listed price\."/
+  );
+});
+
 test("empty plain-text fallback returns the safe table instead of blank content", async () => {
   const replies = ["bad JSON", "still bad", "also bad", "  "];
   let calls = 0;

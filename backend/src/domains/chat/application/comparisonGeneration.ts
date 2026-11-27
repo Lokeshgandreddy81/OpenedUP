@@ -291,7 +291,11 @@ export function validateComparisonPayload(value: unknown):
       payload: ComparisonTablePayload;
     }
   | { success: false; issues: string[] } {
-  const result = ComparisonTablePayloadSchema.safeParse(value);
+  const candidate =
+    value && typeof value === "object" && !Array.isArray(value)
+      ? normalizeProseRecommendation(value as Record<string, unknown>)
+      : value;
+  const result = ComparisonTablePayloadSchema.safeParse(candidate);
   if (result.success) {
     return { success: true, payload: result.data as unknown as ComparisonTablePayload };
   }
@@ -300,6 +304,39 @@ export function validateComparisonPayload(value: unknown):
     issues: result.error.issues.map(
       (issue) => `${issue.path.join(".") || "payload"}: ${issue.message}`
     ),
+  };
+}
+
+function normalizeProseRecommendation(payload: Record<string, unknown>): Record<string, unknown> {
+  const recommendation = payload.recommendation;
+  if (typeof recommendation !== "string" || !recommendation.trim()) return payload;
+
+  const optionLabels = Array.isArray(payload.rows)
+    ? payload.rows
+        .map((row) =>
+          row && typeof row === "object" && !Array.isArray(row)
+            ? (row as Record<string, unknown>).criterion
+            : undefined
+        )
+        .filter((label): label is string => typeof label === "string" && Boolean(label.trim()))
+    : [];
+  const matches = optionLabels.filter((label) => {
+    const escaped = label.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}(?=$|[^\\p{L}\\p{N}])`, "iu").test(
+      recommendation
+    );
+  });
+  if (matches.length !== 1) {
+    const { recommendation: _omitted, ...withoutRecommendation } = payload;
+    return withoutRecommendation;
+  }
+
+  return {
+    ...payload,
+    recommendation: {
+      optionId: matches[0],
+      rationale: recommendation.trim(),
+    },
   };
 }
 
