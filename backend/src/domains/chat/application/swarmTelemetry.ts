@@ -1,4 +1,5 @@
 import type { EnvelopeParseStatus } from "@charan-interiors/contracts";
+import type { VerificationSkippedReason, VerificationTriggerReason } from "./verificationGate.js";
 
 export type SupervisionMode = "active" | "shadow" | "disabled";
 
@@ -95,6 +96,18 @@ export interface SwarmRunTelemetry {
     peerReviewOutputTokens: number;
     handoffReplyInputTokens: number;
     handoffReplyOutputTokens: number;
+  };
+  verification: {
+    triggered: boolean;
+    triggerReasons: VerificationTriggerReason[];
+    skippedReason: VerificationSkippedReason | null;
+    ran: boolean;
+    outcome: "clean" | "issues_found" | "failed" | "timed_out" | "skipped";
+    issuesCount: number;
+    parseStatus: EnvelopeParseStatus | null;
+    elapsedMs: number;
+    inputTokens: number | null;
+    outputTokens: number | null;
   };
 }
 

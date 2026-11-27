@@ -141,6 +141,38 @@ test("swarm progress events track subagent lifecycle and inter-agent messages", 
   }
 });
 
+test("verification issues and legacy peer messages both survive progress normalization", () => {
+  let progress = applyChatProgressEvent(null, {
+    type: "swarm_started",
+    swarmId: "swarm-history",
+    goal: "Compare two options",
+    agents: [],
+  });
+  progress = applyChatProgressEvent(progress, {
+    type: "swarm_message",
+    swarmId: "swarm-history",
+    message: { id: "old-review", from: "a", to: "b", round: 2, content: "Historical review" },
+  });
+  progress = applyChatProgressEvent(progress, {
+    type: "swarm_message",
+    swarmId: "swarm-history",
+    message: {
+      id: "audit-issue",
+      from: "verifier",
+      to: "coordinator",
+      round: 4,
+      kind: "verification",
+      content: "A concrete issue was found.",
+    },
+  });
+
+  assert.equal(progress?.mode, "swarm");
+  if (progress?.mode === "swarm") {
+    assert.equal(progress.swarm.messages[0]?.content, "Historical review");
+    assert.equal(progress.swarm.messages[1]?.kind, "verification");
+  }
+});
+
 test("invalid or unknown agent updates do not create invented swarm rows", () => {
   const progress = applyChatProgressEvent(null, {
     type: "swarm_started",

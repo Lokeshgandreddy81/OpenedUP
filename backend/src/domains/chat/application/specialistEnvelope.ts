@@ -142,7 +142,7 @@ function fallbackEnvelope(rawText: string): SpecialistEnvelope {
   return {
     confidence: "low",
     unverifiedAssumptionsCount: 0,
-    hasBlockingGap: true,
+    hasBlockingGap: false,
     axisPosition: null,
     headline: compact(firstSentence, 180) || "Unstructured specialist findings",
     conclusion: compact(firstSentence, 900),

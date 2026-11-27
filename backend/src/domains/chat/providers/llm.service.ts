@@ -25,6 +25,7 @@ export interface LlmGenerateParams {
   injectedBaseUrl?: string | undefined;
   customProvider?: ProviderId | undefined;
   responseFormat?: "json" | undefined;
+  maxOutputTokens?: number | undefined;
   /** Test-only opt-in for a loopback fake Google HTTP server. */
   allowLocalHttpForTests?: boolean | undefined;
   signal?: AbortSignal | undefined;
@@ -416,9 +417,11 @@ export async function generateMultiProviderChatStream(
       : (provider === "openai" && isOpenAiReasoningModel(upstreamModelId));
   const effectiveEffort = supportsNativeEffort ? effort : "medium";
   const modelMeta = getModelMeta(resolveLiveModelId(params.modelId));
-  const maxTokens =
+  const maxTokens = Math.min(
     modelMeta.maxOutputTokens ??
-    (supportsNativeEffort ? 8192 : maxOutputTokensForEffort("medium"));
+      (supportsNativeEffort ? 8192 : maxOutputTokensForEffort("medium")),
+    params.maxOutputTokens ?? Number.POSITIVE_INFINITY
+  );
   let text = "";
   let googleFinishReason: string | undefined;
   let googleBlockReason: string | undefined;
@@ -1507,9 +1510,11 @@ export async function generateMultiProviderChat(
       : (provider === "openai" && isOpenAiReasoningModel(upstreamModelId));
   const effectiveEffort = supportsNativeEffort ? effort : "medium";
   const modelMeta = getModelMeta(resolveLiveModelId(params.modelId));
-  const maxTokens =
+  const maxTokens = Math.min(
     modelMeta.maxOutputTokens ??
-    (supportsNativeEffort ? 8192 : maxOutputTokensForEffort("medium"));
+      (supportsNativeEffort ? 8192 : maxOutputTokensForEffort("medium")),
+    params.maxOutputTokens ?? Number.POSITIVE_INFINITY
+  );
   const allImages = resolveAllImages(params);
   assertTextRequestFitsContextWindow(params, maxTokens, allImages.length > 0);
 

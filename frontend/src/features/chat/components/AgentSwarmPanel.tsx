@@ -220,6 +220,7 @@ function coordinationRoundLabel(round: number) {
   if (round === 1) return "Updates to Sara";
   if (round === 2) return "Peer review";
   if (round === 3) return "Follow-up";
+  if (round === 4) return "Verification issues";
   return `Round ${round}`;
 }
 
@@ -247,7 +248,9 @@ export function AgentSwarmPanel({
   const coordinationMessages = swarm.messages.filter(
     (message) => message.round > 1 || message.kind === "update"
   );
-  const handoffCount = coordinationMessages.filter((message) => message.round > 1).length;
+  const handoffCount = coordinationMessages.filter(
+    (message) => message.round > 1 && message.kind !== "verification"
+  ).length;
   const updateCount = coordinationMessages.filter((message) => message.kind === "update").length;
   const isTerminalRun = ["completed", "failed", "cancelled"].includes(swarm.phase);
   const hasCoordination = coordinationMessages.length > 0;
@@ -405,16 +408,22 @@ export function AgentSwarmPanel({
                               ) : (
                                 <>
                                   <span className="max-w-full truncate text-sm text-neutral-700">
-                                    {coordinationAgentName(message.from, swarm.agents)}
+                                    {message.kind === "verification"
+                                      ? "Sara’s verifier"
+                                      : coordinationAgentName(message.from, swarm.agents)}
                                   </span>
-                                  <ArrowRight
-                                    size={14}
-                                    className="shrink-0 text-neutral-500"
-                                    aria-hidden="true"
-                                  />
-                                  <span className="max-w-full truncate text-sm text-neutral-700">
-                                    {coordinationAgentName(message.to, swarm.agents)}
-                                  </span>
+                                  {message.kind !== "verification" && (
+                                    <>
+                                      <ArrowRight
+                                        size={14}
+                                        className="shrink-0 text-neutral-500"
+                                        aria-hidden="true"
+                                      />
+                                      <span className="max-w-full truncate text-sm text-neutral-700">
+                                        {coordinationAgentName(message.to, swarm.agents)}
+                                      </span>
+                                    </>
+                                  )}
                                 </>
                               )}
                               {statusLabel && (

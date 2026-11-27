@@ -163,6 +163,13 @@ test("specialist deadline preserves completed envelopes and marks stragglers tim
             providerUsed: "google",
           };
         }
+        if (params.maxOutputTokens === 700) {
+          return {
+            text: '{"verdict":"clean","issues":[]}',
+            modelUsed: "gemini-3.8-flash",
+            providerUsed: "google",
+          };
+        }
         return new Promise(() => undefined);
       },
       generateChatStream: async () => {
@@ -180,7 +187,7 @@ test("specialist deadline preserves completed envelopes and marks stragglers tim
   assert.equal(result.swarmState.agents.find((agent) => agent.id === "b")?.status, "timed_out");
 });
 
-test("coordination is skipped when fewer than ten seconds remain before synthesis reserve", async () => {
+test("verification skips when its minimum window is unavailable", async () => {
   let now = 0;
   let coordinationCalls = 0;
   const telemetry: import("./swarmTelemetry.js").SwarmRunTelemetry[] = [];
@@ -209,17 +216,26 @@ test("coordination is skipped when fewer than ten seconds remain before synthesi
         if (params.systemInstruction.includes("<multi_agent_swarm_dossier>")) {
           return { text: "Sara's answer.", modelUsed: "gemini-3.8-flash", providerUsed: "google" };
         }
-        if (params.systemInstruction.includes("Your sole responsibility: Explain Raft.")) {
-          now = 56_000;
+        if (params.systemInstruction.includes("Your sole responsibility:")) {
+          if (params.systemInstruction.includes("Explain Raft.")) now = 56_000;
           return {
-            text: "Architect findings.",
+            text: JSON.stringify({
+              confidence: "high",
+              hasBlockingGap: true,
+              axisPosition: null,
+              headline: "Specialist finding",
+              conclusion: "Coverage remains incomplete.",
+              keyPoints: [],
+              assumptions: [],
+              gaps: ["A blocking detail remains unresolved."],
+            }),
             modelUsed: "gemini-3.8-flash",
             providerUsed: "google",
           };
         }
-        if (params.systemInstruction.includes("Your sole responsibility: Audit Raft.")) {
+        if (params.maxOutputTokens === 700) {
           return {
-            text: "Auditor findings.",
+            text: '{"verdict":"clean","issues":[]}',
             modelUsed: "gemini-3.8-flash",
             providerUsed: "google",
           };
@@ -236,7 +252,9 @@ test("coordination is skipped when fewer than ten seconds remain before synthesi
   assert.equal(coordinationCalls, 0);
   assert.equal(result.swarmState.messages.filter((message) => message.round > 1).length, 0);
   await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(telemetry[0]?.coordination.skippedReason, "skipped_budget");
+  assert.equal(telemetry[0]?.verification.triggered, true);
+  assert.equal(telemetry[0]?.verification.skippedReason, "insufficient_budget");
+  assert.equal(telemetry[0]?.verification.ran, false);
 });
 
 test("explicit swarm mode forces a fallback plan; off and voice skip the coordinator", async () => {
@@ -273,7 +291,7 @@ test("explicit swarm mode forces a fallback plan; off and voice skip the coordin
   assert.equal(calls, 1);
 });
 
-test("runAgentSwarmOrchestration decomposes, executes specialists in parallel, coordinates Round 2, and streams synthesis", async () => {
+test("runAgentSwarmOrchestration skips routine peer chatter and streams synthesis", async () => {
   const events: ChatProgressEvent[] = [];
   const deltas: string[] = [];
   let callCount = 0;
@@ -366,9 +384,8 @@ test("runAgentSwarmOrchestration decomposes, executes specialists in parallel, c
     },
   });
 
-  // 1 planner + 2 peer reviews + 2 handoff replies. Both specialists finish
-  // before a live release check is needed in this parallel run.
-  assert.equal(callCount, 5);
+  // The two prose fallbacks produce no machine-gatable verification trigger.
+  assert.equal(callCount, 1);
   assert.equal(streamCallCount, 3);
   assert.equal(result.text, "Synthesized consensus answer.");
   assert.equal(deltas.join(""), "Synthesized consensus answer.");
@@ -401,23 +418,15 @@ test("runAgentSwarmOrchestration decomposes, executes specialists in parallel, c
     new Set(result.swarmState.agents.map((agent) => agent.delegatedInstruction)),
     new Set(delegatedPrompts)
   );
-  assert.ok(result.swarmState.agents.every((a) => a.reviewStatus === "completed"));
+  assert.ok(result.swarmState.agents.every((a) => a.reviewStatus === "not_required"));
   assert.ok(result.swarmState.agents.every((a) => a.summary?.startsWith("Specialist brief for")));
-  // 2 reports + 2 peer reviews + 2 explicit handoff responses.
-  assert.equal(result.swarmState.messages.length, 6);
-  assert.equal(result.swarmState.messages.filter((m) => m.round === 2).length, 2);
-  assert.equal(result.swarmState.messages.filter((m) => m.round === 3).length, 2);
-  assert.ok(
-    result.swarmState.messages.filter((m) => m.round === 2).every((m) => m.status === "completed")
-  );
+  assert.equal(result.swarmState.messages.filter((message) => message.round > 1).length, 0);
   const swarmStartedEvents = events.filter((e) => e.type === "swarm_started");
   assert.equal(swarmStartedEvents.length, 1);
   assert.equal(
     swarmStartedEvents[0]?.type === "swarm_started" ? swarmStartedEvents[0].agents.length : -1,
     2
   );
-  assert.ok(events.some((e) => e.type === "swarm_phase" && e.phase === "deliberating"));
-  assert.ok(events.some((e) => e.type === "swarm_phase" && e.phase === "handoffs"));
   assert.ok(events.some((e) => e.type === "swarm_phase" && e.phase === "completed"));
   assert.ok(
     !events.some(
@@ -886,36 +895,92 @@ test("an injected tool-capable session adapter publishes observed tool lifecycle
   assert.equal(events.filter((event) => event.type === "swarm_tool_update").length, 4);
 });
 
-test("runAgentSwarmOrchestration reports failed peer reviews instead of presenting them as completed", async () => {
+test("one bounded verifier audits a real structured conflict and Sara receives its issue", async () => {
+  const events: ChatProgressEvent[] = [];
+  const records: import("./swarmTelemetry.js").SwarmRunTelemetry[] = [];
+  let verifierCalls = 0;
+  let specialistResponses = 0;
+  let synthesisPrompt = "";
+  const sentinel = "private-audit-detail";
+  const axis = {
+    axisId: "deployment_timing",
+    question: "When should deployment happen?",
+    allowedPositions: ["now", "later"],
+  };
   const result = await runAgentSwarmOrchestration({
     payload: makeRequest({ swarmMode: "swarm" }),
     baseParams: { modelId: "gemini-3.8-flash" },
     systemInstruction: "You are Sara.",
+    plan: {
+      mode: "swarm",
+      goal: "Choose deployment timing",
+      decisionAxis: axis,
+      planningFallback: false,
+      specialists: [
+        {
+          id: "a",
+          name: "Release Analyst",
+          role: "Release",
+          objective: "Assess release readiness.",
+          decisionAxis: axis,
+        },
+        {
+          id: "b",
+          name: "Risk Analyst",
+          role: "Risk",
+          objective: "Assess release risk.",
+          decisionAxis: axis,
+        },
+      ],
+    },
+    resolveSupervisionMode: () => "disabled",
+    telemetrySink: {
+      record: (record) => {
+        records.push(record);
+      },
+    },
+    onProgress: (event) => events.push(event),
     deps: {
       generateChat: async (params) => {
-        if (params.systemInstruction.includes("request coordinator")) {
+        if (params.maxOutputTokens === 700) {
+          verifierCalls += 1;
           return {
             text: JSON.stringify({
-              goal: "Explain consensus",
-              specialists: [
-                { id: "a", name: "Architect", role: "Protocols", objective: "Explain Raft." },
-                { id: "b", name: "Auditor", role: "Risks", objective: "Audit Raft." },
+              verdict: "issues_found",
+              issues: [
+                {
+                  kind: "contradiction",
+                  summary: "The timing recommendations conflict.",
+                  affectedSlots: [0, 1],
+                  guidanceForSara: sentinel,
+                },
               ],
             }),
             modelUsed: "gemini-3.8-flash",
             providerUsed: "google",
+            usage: { inputTokens: 25, outputTokens: 30, totalTokens: 55 },
           };
         }
-        if (params.systemInstruction.includes("Round 1 reports")) {
-          if (params.systemInstruction.includes("Architect")) throw new Error("Provider timeout");
+        if (params.systemInstruction.includes("<multi_agent_swarm_dossier>")) {
+          synthesisPrompt = params.systemInstruction;
           return {
-            text: JSON.stringify({ targetAgentId: "a", message: "The report is consistent." }),
+            text: "Recommend staged deployment.",
             modelUsed: "gemini-3.8-flash",
             providerUsed: "google",
           };
         }
+        const position = specialistResponses++ === 0 ? "now" : "later";
         return {
-          text: "Specialist findings.",
+          text: JSON.stringify({
+            confidence: "high",
+            hasBlockingGap: false,
+            axisPosition: { axisId: axis.axisId, position },
+            headline: `Assess ${position}`,
+            conclusion: `Deployment should happen ${position}.`,
+            keyPoints: [{ claim: `Timing ${position}`, basis: "reasoning", confidence: "high" }],
+            assumptions: [],
+            gaps: [],
+          }),
           modelUsed: "gemini-3.8-flash",
           providerUsed: "google",
         };
@@ -926,46 +991,85 @@ test("runAgentSwarmOrchestration reports failed peer reviews instead of presenti
     },
   });
 
-  assert.equal(result.swarmState.messages.filter((message) => message.round === 2).length, 1);
-  assert.equal(result.swarmState.agents.find((agent) => agent.id === "a")?.reviewStatus, "failed");
+  assert.equal(verifierCalls, 1);
+  assert.match(synthesisPrompt, /The timing recommendations conflict/);
+  assert.match(synthesisPrompt, new RegExp(sentinel));
+  assert.equal(result.text, "Recommend staged deployment.");
   assert.equal(
-    result.swarmState.agents.find((agent) => agent.id === "b")?.reviewStatus,
-    "completed"
+    result.swarmState.messages.filter((message) => message.kind === "verification").length,
+    1
   );
-  assert.ok(result.thoughtDetails.some((detail) => detail.includes("1 peer review failed")));
+  assert.equal(records[0]?.coordination.peerReviewsRun, 0);
+  assert.equal(records[0]?.coordination.handoffRepliesRun, 0);
+  assert.equal(records[0]?.verification.outcome, "issues_found");
+  assert.equal(records[0]?.verification.issuesCount, 1);
+  assert.equal(JSON.stringify(records[0]).includes(sentinel), false);
+  assert.ok(
+    events.some((event) => event.type === "swarm_message" && event.message.kind === "verification")
+  );
 });
 
-test("runAgentSwarmOrchestration does not count an empty peer critique as a completed review", async () => {
+test("verifier provider failure fails open to Sara synthesis", async () => {
+  let synthesisStarted = false;
+  let specialistResponses = 0;
   const result = await runAgentSwarmOrchestration({
     payload: makeRequest({ swarmMode: "swarm" }),
     baseParams: { modelId: "gemini-3.8-flash" },
     systemInstruction: "You are Sara.",
+    plan: {
+      mode: "swarm",
+      goal: "Assess release readiness",
+      decisionAxis: { axisId: "release", question: "Release?", allowedPositions: ["now", "later"] },
+      planningFallback: false,
+      specialists: [
+        {
+          id: "a",
+          name: "A",
+          role: "Release",
+          objective: "Assess A.",
+          decisionAxis: {
+            axisId: "release",
+            question: "Release?",
+            allowedPositions: ["now", "later"],
+          },
+        },
+        {
+          id: "b",
+          name: "B",
+          role: "Risk",
+          objective: "Assess B.",
+          decisionAxis: {
+            axisId: "release",
+            question: "Release?",
+            allowedPositions: ["now", "later"],
+          },
+        },
+      ],
+    },
+    resolveSupervisionMode: () => "disabled",
     deps: {
       generateChat: async (params) => {
-        if (params.systemInstruction.includes("request coordinator")) {
+        if (params.maxOutputTokens === 700) throw new Error("Verifier unavailable");
+        if (params.systemInstruction.includes("<multi_agent_swarm_dossier>")) {
+          synthesisStarted = true;
           return {
-            text: JSON.stringify({
-              goal: "Explain consensus",
-              specialists: [
-                { id: "a", name: "Architect", role: "Protocols", objective: "Explain Raft." },
-                { id: "b", name: "Auditor", role: "Risks", objective: "Audit Raft." },
-              ],
-            }),
+            text: "Partial but useful answer.",
             modelUsed: "gemini-3.8-flash",
             providerUsed: "google",
           };
         }
-        if (params.systemInstruction.includes("Round 1 reports")) {
-          if (params.systemInstruction.includes("Architect"))
-            return { text: "  ", modelUsed: "gemini-3.8-flash", providerUsed: "google" };
-          return {
-            text: JSON.stringify({ targetAgentId: "a", message: "The report is consistent." }),
-            modelUsed: "gemini-3.8-flash",
-            providerUsed: "google",
-          };
-        }
+        const position = specialistResponses++ === 0 ? "now" : "later";
         return {
-          text: `Specialist findings for ${params.messages[0]?.content}`,
+          text: JSON.stringify({
+            confidence: "high",
+            hasBlockingGap: false,
+            axisPosition: { axisId: "release", position },
+            headline: "Finding",
+            conclusion: "Conclusion",
+            keyPoints: [],
+            assumptions: [],
+            gaps: [],
+          }),
           modelUsed: "gemini-3.8-flash",
           providerUsed: "google",
         };
@@ -975,13 +1079,78 @@ test("runAgentSwarmOrchestration does not count an empty peer critique as a comp
       },
     },
   });
+  assert.equal(synthesisStarted, true);
+  assert.equal(result.text, "Partial but useful answer.");
+});
 
-  assert.equal(result.swarmState.messages.filter((message) => message.round === 2).length, 1);
-  assert.equal(result.swarmState.agents.find((agent) => agent.id === "a")?.reviewStatus, "failed");
-  assert.equal(
-    result.swarmState.agents.find((agent) => agent.id === "b")?.reviewStatus,
-    "completed"
-  );
+test("verifier timeout aborts its provider call and still reaches synthesis", async (context) => {
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  let now = 0;
+  let verifierSignal: AbortSignal | undefined;
+  let verifierStarted!: () => void;
+  const started = new Promise<void>((resolve) => (verifierStarted = resolve));
+  const telemetry: import("./swarmTelemetry.js").SwarmRunTelemetry[] = [];
+  const resultPromise = runAgentSwarmOrchestration({
+    payload: makeRequest({ swarmMode: "swarm" }),
+    baseParams: { modelId: "gemini-3.8-flash" },
+    systemInstruction: "You are Sara.",
+    budgetClock: new SwarmBudgetClock(() => now, 90_000, 25_000, now),
+    resolveSupervisionMode: () => "disabled",
+    telemetrySink: {
+      record: (record) => {
+        telemetry.push(record);
+      },
+    },
+    plan: {
+      mode: "swarm",
+      goal: "Assess the recommendation",
+      planningFallback: false,
+      specialists: [
+        { id: "a", name: "Analyst A", role: "Analysis", objective: "Assess A." },
+        { id: "b", name: "Analyst B", role: "Analysis", objective: "Assess B." },
+      ],
+    },
+    deps: {
+      generateChat: async (params) => {
+        if (params.maxOutputTokens === 700) {
+          verifierSignal = params.signal;
+          verifierStarted();
+          return new Promise(() => undefined);
+        }
+        return {
+          text: "Sara's partial answer.",
+          modelUsed: "gemini-3.8-flash",
+          providerUsed: "google",
+        };
+      },
+      generateChatStream: async () => {
+        throw new Error("Streaming is not expected in this test.");
+      },
+      runAgentSession: async () => ({
+        text: JSON.stringify({
+          confidence: "low",
+          hasBlockingGap: false,
+          axisPosition: null,
+          headline: "Uncertain finding",
+          conclusion: "A key detail needs verification.",
+          keyPoints: [],
+          assumptions: [],
+          gaps: [],
+        }),
+        modelUsed: "gemini-3.8-flash",
+        providerUsed: "google",
+      }),
+    },
+  });
+
+  await started;
+  context.mock.timers.tick(15_000);
+  now = 15_000;
+  const result = await resultPromise;
+  assert.equal(verifierSignal?.aborted, true);
+  assert.equal(result.text, "Sara's partial answer.");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(telemetry[0]?.verification.outcome, "timed_out");
 });
 
 test("runAgentSwarmOrchestration marks a specialist with an empty report as failed", async () => {
@@ -1343,7 +1512,8 @@ test("telemetry sink sync and async failures never fail the response", async () 
 });
 
 test("structured specialist results reach Sara as formatted findings and retain only parse enums in telemetry", async () => {
-  let peerReviewInput = "";
+  const events: ChatProgressEvent[] = [];
+  let verifierInput = "";
   let synthesisInstruction = "";
   let telemetry: unknown;
   const result = await runAgentSwarmOrchestration({
@@ -1392,12 +1562,13 @@ test("structured specialist results reach Sara as formatted findings and retain 
         telemetry = record;
       },
     },
+    onProgress: (event) => events.push(event),
     deps: {
       generateChat: async (params) => {
-        if (params.systemInstruction.includes("Review your peer specialists")) {
-          peerReviewInput += params.messages.map((message) => message.content).join("\n");
+        if (params.maxOutputTokens === 700) {
+          verifierInput = params.messages.map((message) => message.content).join("\n");
           return {
-            text: '{"targetAgentId":"coordinator","message":"Review complete."}',
+            text: '{"verdict":"clean","issues":[]}',
             modelUsed: "gemini-3.8-flash",
             providerUsed: "google",
           };
@@ -1446,7 +1617,11 @@ test("structured specialist results reach Sara as formatted findings and retain 
     result.swarmState.agents.map((agent) => agent.specialistResult?.axisPosition?.position),
     ["staged", "defer"]
   );
-  assert.match(peerReviewInput, /### Headline/);
+  assert.match(verifierInput, /### Headline/);
+  assert.equal(
+    events.some((event) => event.type === "swarm_message" && event.message.kind === "verification"),
+    false
+  );
   assert.match(synthesisInstruction, /### Claims/);
   assert.match(synthesisInstruction, /reasoning \| high/);
   assert.doesNotMatch(synthesisInstruction, /"confidence"\s*:/);

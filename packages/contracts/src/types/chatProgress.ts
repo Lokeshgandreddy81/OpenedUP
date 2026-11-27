@@ -77,7 +77,7 @@ export interface ChatAgentMessage {
   to: string;
   round: number;
   content: string;
-  kind?: "update";
+  kind?: "update" | "verification";
   status?: "sent" | "completed" | "failed";
 }
 

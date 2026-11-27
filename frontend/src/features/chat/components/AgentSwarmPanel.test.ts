@@ -162,6 +162,44 @@ test("active agent activity shows live coordination messages", async () => {
   assert.doesNotMatch(markup, /\*\*/);
 });
 
+test("a real verification issue is visible without inflating handoff counts", async () => {
+  const { AgentSwarmPanel } = await import("./AgentSwarmPanel.js");
+  const markup = renderToStaticMarkup(
+    createElement(AgentSwarmPanel, {
+      swarm: {
+        swarmId: "run-verification",
+        goal: "Compare two options",
+        phase: "synthesizing",
+        agents: [
+          {
+            id: "analyst",
+            name: "Analyst",
+            role: "Review",
+            objective: "Compare options.",
+            status: "completed",
+          },
+        ],
+        messages: [
+          {
+            id: "verification-issue",
+            from: "verifier",
+            to: "coordinator",
+            round: 4,
+            kind: "verification",
+            content: "**Contradiction:** The recommendations conflict.",
+          },
+        ],
+        toolEvents: [],
+      },
+    })
+  );
+
+  assert.match(markup, /Verification issues/);
+  assert.match(markup, /Sara’s verifier/);
+  assert.match(markup, /The recommendations conflict/);
+  assert.doesNotMatch(markup, /1 handoff/);
+});
+
 test("active coordination shows Sara's updates and explains early agent release", async () => {
   const { AgentSwarmPanel } = await import("./AgentSwarmPanel.js");
   const markup = renderToStaticMarkup(

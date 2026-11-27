@@ -248,7 +248,9 @@ export function normalizeChatSwarmState(value: unknown): ChatSwarmState | null {
       to: message.to,
       round: message.round,
       content: message.content.slice(0, 1_000),
-      ...(message.kind === "update" ? { kind: "update" as const } : {}),
+      ...(message.kind === "update" || message.kind === "verification"
+        ? { kind: message.kind }
+        : {}),
       ...(message.status === "sent" || message.status === "completed" || message.status === "failed"
         ? { status: message.status }
         : {}),

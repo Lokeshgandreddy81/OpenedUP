@@ -2,9 +2,9 @@
 
 ## Next Agent Prompt
 
-Status: orchestration is live; slices 06–08 and 10 are implemented. Supervision is detached from specialist completion and fenced at phase close. Per-run text-free telemetry is emitted through the injected sink (defaulting to the structured application logger), with deterministic shadow sampling and explicit missing-usage accounting. Specialist responses normalize to bounded envelopes, prose fallback, and Markdown prompt input; raw specialist token deltas are no longer shown in coordination. Phase leases share a request deadline and reserve 25 seconds for synthesis. The default adapter remains text-only; tool execution is intentionally left for a later tool-runtime integration. Production ingestion of telemetry and live review of the new cards remain unverified.
+Status: orchestration is live; slices 06–10 are implemented. Supervision is detached from specialist completion and fenced at phase close. Per-run text-free telemetry is emitted through the injected sink (defaulting to the structured application logger), with deterministic shadow sampling and explicit missing-usage accounting. Specialist responses normalize to bounded envelopes, prose fallback, and Markdown prompt input; raw specialist token deltas are no longer shown in coordination. Routine peer reviews and directed replies are removed; one bounded verifier runs only for explicit structured triggers and preserves the synthesis reserve. The default adapter remains text-only; tool execution is intentionally left for a later tool-runtime integration. Production telemetry ingestion and fresh local card review remain unverified: the local app requires Google sign-in before a new swarm can be run.
 
-Next pickup: complete the staging telemetry and live-card pre-flight checks, then replace routine peer review and directed replies with deterministic machine-gated conditions and at most one bounded verifier ([slice 09](slices/09-conditional-verification.md)). Review baseline telemetry once staging or production traces are available. Update this section before ending your pass.
+Next pickup: review the supervision baseline when staging or production traces are available, then prioritize scoped tool access that gives specialists distinct evidence sources. Keep 20% shadow supervision enabled until its compute and critical-path ROI is measurable.
 
 Global checklist:
 
@@ -17,19 +17,19 @@ Global checklist:
 - [x] Record privacy-safe per-run telemetry and compare active with 20% shadow supervision. ([slice 07](slices/07-baseline-telemetry.md))
 - [x] Return compact specialist results with explicit mechanical signals and synthesis-readable claims. ([slice 08](slices/08-structured-results.md))
 - [x] Derive phase deadlines from the request deadline while protecting at least 25 seconds for synthesis. ([slice 10](slices/10-phase-budgets.md))
-- [ ] Remove routine peer-review chatter; run at most one bounded verifier only for explicit machine-gatable triggers. ([slice 09](slices/09-conditional-verification.md))
+- [x] Remove routine peer-review chatter; run at most one bounded verifier only for explicit machine-gatable triggers. ([slice 09](slices/09-conditional-verification.md))
 
 The orchestrator now creates a stable sessionId per specialist and calls the `runAgentSession` adapter with isolated prompt/messages, cancellation, streamed report updates, and an `onToolEvent` callback. The default adapter uses a separate provider call and does not execute tools. A future tool runtime can be connected behind this seam without changing scheduling, SSE projection, handoffs, synthesis, or panel state. This is session isolation at the orchestration boundary, not a separate OS process. New telemetry must contain no prompts, user text, reports, or model output. No database migration is planned; new contract fields remain optional so archived runs without them continue to render.
 
 ## Goal and boundaries
 
-For a normal full chat turn, Sara's coordinator chooses whether the request should be answered directly or decomposed. When decomposed, Sara plans distinct roles, starts their work in parallel, records real results and failures, runs explicit cross-review/handoffs, then streams one synthesized answer. The UI shows the live run and preserves its final report. Simple questions remain direct; voice and explicit `swarmMode: off` stay direct; explicit `swarmMode: swarm` forces decomposition.
+For a normal full chat turn, Sara's coordinator chooses whether the request should be answered directly or decomposed. When decomposed, Sara plans distinct roles, starts their work in parallel, records results and failures, conditionally audits concrete structured risk signals, then streams one synthesized answer. The UI shows the live run and preserves its final report. Simple questions remain direct; voice and explicit `swarmMode: off` stay direct; explicit `swarmMode: swarm` forces decomposition.
 
 Keep the current shared request and SSE protocol compatible where possible. Keep `packages/contracts` as the sole owner of wire state, the backend orchestrator as the owner of run lifecycle, the frontend reducer as the owner of client projection, and `AgentSwarmPanel` as the owner of presentation. Tool implementations plug into the session adapter and must report actual tool activity; the orchestration layer must not fabricate tool events or claim independent OS processes.
 
 ## Code reconnaissance
 
-- `backend/src/domains/chat/application/agentSwarmOrchestrator.ts` owns coordinator routing, parallel specialist calls, peer critique and handoff responses, failure states, and streamed synthesis.
+- `backend/src/domains/chat/application/agentSwarmOrchestrator.ts` owns coordinator routing, parallel specialist calls, supervision, conditional verification, failure states, and streamed synthesis. Legacy peer-review and handoff events remain read-only presentation data.
 - `backend/src/domains/chat/application/chat.service.ts` resolves the coordinator route before provider tool-loop selection in streaming and non-streaming paths.
 - `backend/src/domains/chat/http/chat.controller.ts` streams typed swarm events and a terminal `done` snapshot.
 - `packages/contracts/src/types/chatProgress.ts` owns the event and state shapes.
@@ -44,7 +44,7 @@ Three independent plan drafts agreed that the visible event path and most orches
 2. One backend state machine owns the run. SSE and persisted terminal state are projections of that state.
 3. A specialist is `completed` only after a non-empty report. A review is complete only after its review result exists. A run is complete only after synthesis returns.
 4. Partial specialist or review failure is shown as partial; cancellation and total failure are terminal and do not erase useful completed work.
-5. Synthesis can cite only reports and review messages actually present in its dossier.
+5. Synthesis can cite only reports and any bounded verification issues actually present in its dossier.
 6. Model-directed routing replaces the keyword regex as the automatic route decision. Explicit request mode and voice constraints remain host-owned.
 7. Existing non-swarm answers, response persistence, validation, visual rendering, SSE token protocol, and archived conversations continue to work.
 8. Specialist completion never waits for supervision. A closed specialist phase cannot be mutated by a late supervisor response.
@@ -62,8 +62,8 @@ Three independent plan drafts agreed that the visible event path and most orches
 6. [06 — Nonblocking supervision](slices/06-nonblocking-supervision.md): detached serialized checks, a phase-close abort fence, and deterministic settlement/release tests. **Done** in the current pass.
 7. [07 — Baseline telemetry](slices/07-baseline-telemetry.md): privacy-safe run records, 20% shadow decisions, explicit missing usage, release outcomes, and independent critical-path accounting.
 8. [08 — Structured results](slices/08-structured-results.md): compact specialist envelopes with validated mechanical fields and typed archived/UI projections; retain plain-text fallback for legacy runs.
-10. [10 — Request-deadline budgets](slices/10-phase-budgets.md): use the actual request deadline, 25-second synthesis reserve, planner cap, and coordination minimum window to bound upstream phases.
-9. [09 — Conditional verification](slices/09-conditional-verification.md): remove routine peer reviews and replies; trigger no verifier by default, and cap flagged runs at one adversarial pass.
+9. [10 — Request-deadline budgets](slices/10-phase-budgets.md): use the actual request deadline, 25-second synthesis reserve, planner cap, and coordination minimum window to bound upstream phases. **Done**.
+10. [09 — Conditional verification](slices/09-conditional-verification.md): remove routine peer reviews and replies; trigger no verifier by default, and cap flagged runs at one adversarial pass. **Done**.
 
 Each slice preserves existing SSE and archived-state behavior; new result fields are optional. Re-run the smallest owning gate after each fix, then run the repository's required typecheck, test, and build gates before an atomic commit/push.
 
@@ -74,13 +74,13 @@ Any slice that changes the UI must use `screenshot-critique` as its last visual 
 ## Known issues and limits
 
 - The default session adapter shares the selected provider/model and has no tool executor; a tool-capable adapter is the next integration.
-- Existing topology can make up to 17 provider calls for a four-specialist run. Baseline telemetry will determine which calls create measurable value.
+- Single-shot specialists still share the same text context; real information asymmetry depends on future scoped tool integrations.
 - Provider results expose normalized input/output/total token counts, but not cached-token counts; aborted streams may omit final usage entirely.
 - Free-text claims cannot be reliably compared by deterministic code. Structured machine-gatable signals only trigger verification; they do not establish factual truth.
-- The request deadline remains 90 seconds. Phase leases now protect a 25-second synthesis reserve; conditional verification will use the same clock in slice 09.
+- The request deadline remains 90 seconds. Phase leases protect a 25-second synthesis reserve; conditional verification shares the same clock.
 - A fully automatic model route adds a coordinator request to full chat. Slice 01 must bound its prompt/output and preserve abort behavior.
 - Exact concurrent message arrival order is nondeterministic; tests should assert causality and terminal state, not incidental ordering.
 
 ## Next Agent Prompt
 
-Complete the pre-flight checks first: verify a complete telemetry record from a staging swarm run, and inspect live cards for structured output, prose fallback, and completed-versus-released contrast. Then continue at slice 09: remove routine peer-review and handoff-reply calls, add at most one bounded verifier for validated mechanical triggers, and have Sara handle ordinary prose disagreements during synthesis. Preserve text-free telemetry and the compact structured specialist contract. Keep provider tool execution out of scope. Update this handoff and global checklist after the slice lands.
+When a signed-in local or staging session is available, verify full telemetry serialization and inspect structured, fallback, completed, and released cards. This pre-flight is observational and does not block the shipped verifier. Keep shadow supervision enabled until traces establish ROI; next, add scoped tools that give specialists distinct evidence sources. Preserve legacy archived rounds and text-free telemetry.

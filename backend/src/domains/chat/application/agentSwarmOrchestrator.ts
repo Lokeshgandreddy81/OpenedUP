@@ -29,6 +29,8 @@ import {
 } from "./swarmTelemetry.js";
 import { formatEnvelopeForPrompt, parseSpecialistEnvelope } from "./specialistEnvelope.js";
 import { runWithPhaseLease, SwarmBudgetClock } from "./swarmBudgetClock.js";
+import { parseVerificationAudit } from "./verificationAudit.js";
+import { evaluateVerificationTrigger } from "./verificationGate.js";
 
 const MAX_SPECIALIST_AGENTS = 4;
 const MIN_SPECIALIST_AGENTS = 2;
@@ -49,7 +51,7 @@ const DEFAULT_SWARM_DEPS: SwarmLlmDeps = {
   toolsAvailable: false,
 };
 
-type SwarmCallPhase = "general" | "supervision" | "peerReview" | "handoffReply";
+type SwarmCallPhase = "general" | "supervision" | "verification";
 
 function hasReportedUsage(usage: LlmGenerateResult["usage"]): boolean {
   return Boolean(
@@ -81,12 +83,9 @@ function recordCallUsage(
   if (phase === "supervision") {
     telemetry.supervision.inputTokens += inputTokens;
     telemetry.supervision.outputTokens += outputTokens;
-  } else if (phase === "peerReview") {
-    telemetry.coordination.peerReviewInputTokens += inputTokens;
-    telemetry.coordination.peerReviewOutputTokens += outputTokens;
-  } else if (phase === "handoffReply") {
-    telemetry.coordination.handoffReplyInputTokens += inputTokens;
-    telemetry.coordination.handoffReplyOutputTokens += outputTokens;
+  } else if (phase === "verification") {
+    telemetry.verification.inputTokens = (telemetry.verification.inputTokens ?? 0) + inputTokens;
+    telemetry.verification.outputTokens = (telemetry.verification.outputTokens ?? 0) + outputTokens;
   }
 }
 
@@ -155,6 +154,18 @@ function createSwarmTelemetry(
       peerReviewOutputTokens: 0,
       handoffReplyInputTokens: 0,
       handoffReplyOutputTokens: 0,
+    },
+    verification: {
+      triggered: false,
+      triggerReasons: [],
+      skippedReason: null,
+      ran: false,
+      outcome: "skipped",
+      issuesCount: 0,
+      parseStatus: null,
+      elapsedMs: 0,
+      inputTokens: null,
+      outputTokens: null,
     },
   };
 
@@ -535,33 +546,6 @@ function throwIfAborted(signal?: AbortSignal): void {
   }
 }
 
-function parseCoordinationResponse(
-  rawText: string,
-  peerIds: string[]
-): { targetAgentId: string; message: string } {
-  const fallbackTarget = peerIds[0] ?? "coordinator";
-  const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-  if (jsonMatch) {
-    try {
-      const parsed = JSON.parse(jsonMatch[0]) as Record<string, unknown>;
-      const rawTarget = typeof parsed.targetAgentId === "string" ? parsed.targetAgentId.trim() : "";
-      const targetAgentId =
-        rawTarget === "coordinator" || peerIds.includes(rawTarget) ? rawTarget : fallbackTarget;
-      const message =
-        typeof parsed.message === "string" && parsed.message.trim()
-          ? parsed.message.trim().slice(0, 600)
-          : summarizeText(rawText, 400);
-      return { targetAgentId, message };
-    } catch {
-      // Fall through to raw text summary
-    }
-  }
-  return {
-    targetAgentId: fallbackTarget,
-    message: summarizeText(rawText, 400),
-  };
-}
-
 function parseAgentReleaseDecision(
   rawText: string,
   activeAgentIds: string[]
@@ -610,8 +594,8 @@ function linkedAbortController(parentSignal?: AbortSignal): {
  * Executes a full multi-agent swarm lifecycle:
  * 1. Coordinator decomposes the goal into 2–4 specialist subagents.
  * 2. Specialist subagents execute in parallel and report findings.
- * 3. Specialists coordinate in Round 2 (peer critique, edge-case checks, handoffs).
- * 4. Coordinator synthesizes the final response (streamed when `onDelta` is provided).
+ * 3. A bounded verifier checks explicit structured risk signals when needed.
+ * 4. Sara synthesizes the final response (streamed when `onDelta` is provided).
  */
 async function runAgentSwarmOrchestrationInternal(
   params: RunAgentSwarmParams,
@@ -1154,173 +1138,91 @@ async function runAgentSwarmOrchestrationInternal(
     throw new Error("All specialist subagents failed to complete their analysis.");
   }
 
-  // Phase 3: Inter-Agent Coordination & Peer Deliberation (Round 2)
-  const coordinationBudgetMs = budgetClock.remainingPreSynthesisMs();
-  const hasCoordinationBudget = coordinationBudgetMs >= 10_000;
-  if (!hasCoordinationBudget && completedAgents.length >= 2) {
+  // Phase 3: Run one bounded adversarial audit only when structured signals justify it.
+  for (const agent of completedAgents) agent.reviewStatus = "not_required";
+  const verification = evaluateVerificationTrigger({
+    specialists: agents.map((agent, slotIndex) => ({
+      outcome: telemetry.specialists[slotIndex]!.outcome,
+      ...(agent.specialistResult ? { envelope: agent.specialistResult } : {}),
+    })),
+    remainingPreSynthesisMs: budgetClock.remainingPreSynthesisMs(),
+  });
+  telemetry.verification.triggered = verification.triggerReasons.length > 0;
+  telemetry.verification.triggerReasons = verification.triggerReasons;
+  telemetry.verification.skippedReason = verification.skippedReason;
+  if (verification.skippedReason === "insufficient_budget") {
     telemetry.coordination.skippedReason = "skipped_budget";
   }
-  const coordinationLease = hasCoordinationBudget
-    ? budgetClock.leasePhase(params.baseParams.signal, coordinationBudgetMs, "coordination")
-    : undefined;
-  try {
-    if (completedAgents.length >= 2 && coordinationLease) {
-      const peerReviewStartedAt = performance.now();
-      params.onProgress?.({ type: "swarm_phase", swarmId, phase: "deliberating" });
+  let verificationAudit: ReturnType<typeof parseVerificationAudit> = null;
 
-      for (const agent of completedAgents) {
-        agent.reviewStatus = "pending";
-        params.onProgress?.({
-          type: "swarm_agent_update",
-          swarmId,
-          agent: { ...agent },
-        });
+  if (verification.shouldRun) {
+    const verificationStartedAt = performance.now();
+    const verificationLease = budgetClock.leasePhase(
+      params.baseParams.signal,
+      Math.min(15_000, budgetClock.remainingPreSynthesisMs()),
+      "verification"
+    );
+    telemetry.verification.ran = true;
+    telemetry.totalModelCalls += 1;
+    const findings = agents
+      .map((agent, slotIndex) => {
+        const specialist = telemetry.specialists[slotIndex]!;
+        if (agent.specialistResult) {
+          return `## Specialist slot ${slotIndex}\n${formatEnvelopeForPrompt(agent.specialistResult)}`;
+        }
+        if (specialist.outcome === "failed" || specialist.outcome === "timed_out") {
+          return `## Uncovered specialist slot ${slotIndex}\nAssignment: ${agent.objective}\nOutcome: ${specialist.outcome}`;
+        }
+        return "";
+      })
+      .filter(Boolean)
+      .join("\n\n");
+    const auditPrompt = `Audit only these explicit verification triggers: ${verification.triggerReasons.join(", ")}. You are an adversarial auditor, not a peer reviewer. Do not praise, summarize, or rewrite. Check the specialist findings only for direct contradictions, unsupported leaps, or material coverage gaps relevant to the triggers. Return verdict "clean" with an empty issues array when the tension is superficial. Limit issues to four. Each issue must contain kind (contradiction | unsupported_claim | coverage_gap), one-sentence summary, affectedSlots (zero-based specialist indices), and concrete guidanceForSara.\n\n${findings}`;
+    try {
+      const auditResponse = await runWithPhaseLease(
+        deps.generateChat({
+          ...params.baseParams,
+          signal: verificationLease.signal,
+          messages: [{ role: "user", content: auditPrompt }],
+          systemInstruction:
+            'Return only JSON matching {"verdict":"clean|issues_found","issues":[{"kind":"contradiction|unsupported_claim|coverage_gap","summary":"...","affectedSlots":[0],"guidanceForSara":"..."}]}.',
+          responseFormat: "json",
+          maxOutputTokens: 700,
+        }),
+        verificationLease
+      );
+      recordCallUsage(telemetry, "verification", auditResponse.usage);
+      const parsedAudit = parseVerificationAudit(auditResponse.text);
+      if (!parsedAudit) {
+        telemetry.verification.outcome = "failed";
+      } else {
+        telemetry.verification.outcome = parsedAudit.verdict;
+        telemetry.verification.issuesCount = parsedAudit.issues.length;
+        telemetry.verification.parseStatus = parsedAudit.parseStatus;
+        if (parsedAudit.issues.length > 0) {
+          const auditMessage: ChatAgentMessage = {
+            id: `${swarmId}-verification`,
+            from: "verifier",
+            to: "coordinator",
+            round: 4,
+            kind: "verification",
+            content: parsedAudit.issues
+              .map((issue) => `**${issue.kind.replaceAll("_", " ")}:** ${issue.summary}`)
+              .join("\n\n"),
+          };
+          messages.push(auditMessage);
+          params.onProgress?.({ type: "swarm_message", swarmId, message: auditMessage });
+        }
+        verificationAudit = parsedAudit;
       }
-
-      await Promise.all(
-        completedAgents.map(async (agent) => {
-          const peers = completedAgents.filter((p) => p.id !== agent.id);
-          const peerIds = peers.map((p) => p.id);
-          const peerBriefs = peers
-            .map(
-              (p) =>
-                `[${p.id} — ${p.name}]:\n${(round1Reports.get(p.id) ?? p.summary ?? "").slice(0, 1200)}`
-            )
-            .join("\n\n");
-
-          const coordPrompt = `You are ${agent.name} (${agent.role}), a specialist model call within Sara's coordinated analysis.
-Review your peer specialists' Round 1 reports and send ONE concise coordination message (a challenge, edge-case correction, agreement, or synthesis handoff) to the most relevant peer (${peerIds.join(", ")}) or "coordinator".
-Return ONLY valid JSON:
-{
-  "targetAgentId": "${peerIds[0]}",
-  "message": "1-3 concise sentences directly addressing the peer's finding."
-}`;
-
-          let reviewUsageRecorded = false;
-          try {
-            telemetry.coordination.peerReviewsRun += 1;
-            telemetry.totalModelCalls += 1;
-            const coordRes = await runWithPhaseLease(
-              deps.generateChat({
-                ...params.baseParams,
-                signal: coordinationLease.signal,
-                messages: [
-                  {
-                    role: "user",
-                    content: `User Question: ${latestUserMessage}\n\nYour Round 1 Report:\n${(round1Reports.get(agent.id) ?? "").slice(0, 1000)}\n\nPeer Reports:\n${peerBriefs}`,
-                  },
-                ],
-                systemInstruction: coordPrompt,
-                responseFormat: "json",
-              }),
-              coordinationLease
-            );
-            recordCallUsage(telemetry, "peerReview", coordRes.usage);
-            reviewUsageRecorded = true;
-            const parsed = parseCoordinationResponse(coordRes.text, peerIds);
-            if (!parsed.message.trim()) throw new Error("Peer review returned an empty message.");
-            const msg: ChatAgentMessage = {
-              id: `${swarmId}-r2-${agent.id}`,
-              from: agent.id,
-              to: parsed.targetAgentId,
-              round: 2,
-              content: parsed.message,
-            };
-            messages.push(msg);
-            agent.reviewStatus = "completed";
-            params.onProgress?.({ type: "swarm_message", swarmId, message: msg });
-            params.onProgress?.({
-              type: "swarm_agent_update",
-              swarmId,
-              agent: { ...agent },
-            });
-          } catch {
-            if (!reviewUsageRecorded) recordCallUsage(telemetry, "peerReview", undefined);
-            agent.reviewStatus = "failed";
-            params.onProgress?.({
-              type: "swarm_agent_update",
-              swarmId,
-              agent: { ...agent },
-            });
-          }
-        })
-      );
-      telemetry.phases.peerReviewMs += performance.now() - peerReviewStartedAt;
-      throwIfAborted(params.baseParams.signal);
-      const peerMessageCount = messages.filter((message) => message.round === 2).length;
-      const failedReviewCount = completedAgents.length - peerMessageCount;
-      thoughtDetails.push(
-        `Swarm [${swarmId}]: Round 2 recorded ${peerMessageCount} peer messages; ${failedReviewCount} peer review${failedReviewCount === 1 ? "" : "s"} failed.`
-      );
-
-      const handoffs = messages.filter(
-        (message) =>
-          message.round === 2 &&
-          message.to !== "coordinator" &&
-          completedAgents.some((agent) => agent.id === message.to)
-      );
-      if (handoffs.length && !coordinationLease.signal.aborted) {
-        const handoffStartedAt = performance.now();
-        params.onProgress?.({ type: "swarm_phase", swarmId, phase: "handoffs" });
-        await Promise.all(
-          handoffs.map(async (handoff) => {
-            const recipient = completedAgents.find((agent) => agent.id === handoff.to);
-            if (!recipient) return;
-            handoff.status = "sent";
-            telemetry.coordination.handoffsSent += 1;
-            params.onProgress?.({ type: "swarm_message", swarmId, message: { ...handoff } });
-            let replyUsageRecorded = false;
-            try {
-              telemetry.coordination.handoffRepliesRun += 1;
-              telemetry.totalModelCalls += 1;
-              const response = await runWithPhaseLease(
-                deps.generateChat({
-                  ...params.baseParams,
-                  signal: coordinationLease.signal,
-                  messages: [
-                    {
-                      role: "user",
-                      content: `User request: ${latestUserMessage}\n\nYour report: ${round1Reports.get(recipient.id) ?? ""}\n\nHandoff from ${handoff.from}: ${handoff.content}\n\nAddress the handoff directly. Correct or refine your report if needed. Return only the response, at most 120 words.`,
-                    },
-                  ],
-                  systemInstruction: `You are ${recipient.name}, responding to a specific peer handoff within your assigned specialty: ${recipient.objective}`,
-                }),
-                coordinationLease
-              );
-              recordCallUsage(telemetry, "handoffReply", response.usage);
-              replyUsageRecorded = true;
-              const reply = response.text.trim();
-              if (!reply) throw new Error("Handoff response was empty.");
-              handoff.status = "completed";
-              const responseMessage: ChatAgentMessage = {
-                id: `${swarmId}-r3-${recipient.id}-${handoff.from}`,
-                from: recipient.id,
-                to: handoff.from,
-                round: 3,
-                content: reply.slice(0, 1200),
-                status: "completed",
-              };
-              messages.push(responseMessage);
-              params.onProgress?.({ type: "swarm_message", swarmId, message: { ...handoff } });
-              params.onProgress?.({ type: "swarm_message", swarmId, message: responseMessage });
-            } catch {
-              if (!replyUsageRecorded) recordCallUsage(telemetry, "handoffReply", undefined);
-              handoff.status = "failed";
-              params.onProgress?.({ type: "swarm_message", swarmId, message: { ...handoff } });
-            }
-          })
-        );
-        telemetry.phases.handoffRepliesMs += performance.now() - handoffStartedAt;
-        throwIfAborted(params.baseParams.signal);
-        thoughtDetails.push(
-          `Swarm [${swarmId}]: Resolved ${handoffs.filter((message) => message.status === "completed").length}/${handoffs.length} peer handoffs.`
-        );
-      }
-    } else {
-      for (const agent of completedAgents) agent.reviewStatus = "not_required";
+    } catch {
+      if (params.baseParams.signal?.aborted) throwIfAborted(params.baseParams.signal);
+      telemetry.verification.outcome = verificationLease.didPhaseTimeout() ? "timed_out" : "failed";
+      recordCallUsage(telemetry, "verification", undefined);
+    } finally {
+      telemetry.verification.elapsedMs = Math.floor(performance.now() - verificationStartedAt);
+      verificationLease.dispose();
     }
-  } finally {
-    coordinationLease?.dispose();
   }
 
   // Phase 4: Coordinator Synthesis
@@ -1329,7 +1231,7 @@ Return ONLY valid JSON:
   const dossier = [
     `Swarm Goal: ${planResult.goal}`,
     "",
-    "### Round 1 — Specialist Subagent Reports",
+    "### Specialist Findings",
     ...completedAgents.map(
       (a) => `#### ${a.name} (${a.role})\n${round1Reports.get(a.id) ?? a.summary ?? ""}`
     ),
@@ -1339,24 +1241,32 @@ Return ONLY valid JSON:
           ...timedOutAgents.map((agent) => `- ${agent.name}: ${agent.objective} (timed out)`),
         ]
       : []),
-    "",
-    "### Peer Reviews and Handoffs",
-    ...messages
-      .filter((m) => m.round >= 2)
-      .map(
-        (m) =>
-          `- **Round ${m.round}: ${m.from} → ${m.to}${m.status ? ` (${m.status})` : ""}**: ${m.content}`
-      ),
+    ...(agents.some((agent) => agent.status === "failed")
+      ? [
+          "### Failed Specialist Assignments",
+          ...agents
+            .filter((agent) => agent.status === "failed")
+            .map((agent) => `- ${agent.name}: ${agent.objective} (failed)`),
+        ]
+      : []),
+    ...(verificationAudit?.issues.length
+      ? [
+          "### Verification Issues",
+          ...verificationAudit.issues.map(
+            (issue) => `- ${issue.kind}: ${issue.summary} Guidance: ${issue.guidanceForSara}`
+          ),
+        ]
+      : []),
   ].join("\n");
 
   const synthesisSystemInstruction = `${params.systemInstruction}
 
 <multi_agent_swarm_dossier>
-You are the Coordinator (Sara) synthesizing the verified outputs of your specialist subagent swarm.
-Integrate their Round 1 specialist insights and Round 2 peer critiques into one cohesive, authoritative, crystal-clear response for the user.
-Do not invent agent perspectives, disagreements, handoffs, or findings. Attribute claims only to reports or peer messages present in this dossier. If the reports do not disagree, do not manufacture a disagreement. If an agent report or peer message is missing, do not imply that agent completed that work. If a specialist timed out, state the resulting coverage gap and do not fabricate its findings.
+You are Sara synthesizing the structured findings from your specialist team into one clear response for the user.
+Compare specialist claims, assumptions, and gaps directly. Surface unresolved trade-offs honestly instead of smoothing them over. Do not invent disagreements or findings. If a specialist failed or timed out, state the resulting coverage gap and do not fabricate its findings.
+${verificationAudit?.issues.length ? "Use the bounded verification issues below to resolve or disclose the flagged tension." : "No verification issues are attached; still compare the findings directly and explain any unresolved disagreement."}
 Briefly attribute key specialist perspectives or resolved tensions where helpful, without exposing raw internal JSON or tool boilerplate.
-Keep agent coordination, peer-review rounds, and handoff details in the activity UI. Do not add a coordination log, handoff log, or round-by-round execution recap to the user-facing answer unless the user explicitly asks for that trace.
+Keep internal coordination and audit details out of the user-facing answer unless the user explicitly asks for that trace.
 
 ${dossier}
 </multi_agent_swarm_dossier>`;
