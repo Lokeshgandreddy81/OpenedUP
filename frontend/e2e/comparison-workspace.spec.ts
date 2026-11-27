@@ -278,6 +278,48 @@ test.describe("comparison workspace integration", () => {
     await expect(page.getByText("This conclusion needs more data.")).toBeVisible();
   });
 
+  test("comparison visuals render when their prose recommendation discusses multiple options", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1720, height: 1090 });
+    const payload = {
+      type: "comparison_table",
+      title: "Electric scooter comparison",
+      columns: [{ key: "range", header: "Range" }],
+      rows: [
+        { criterion: "Ather Rizta", range: "123 km" },
+        { criterion: "TVS iQube", range: "100 km" },
+        { criterion: "Bajaj Chetak", range: "110 km" },
+      ],
+      criteria: [{ id: "range", name: "Range", weight: 5, direction: "higher" }],
+      cells: [
+        { optionId: "Ather Rizta", criterionId: "range", value: "123 km", score: 8 },
+        { optionId: "TVS iQube", criterionId: "range", value: "100 km", score: 6 },
+        { optionId: "Bajaj Chetak", criterionId: "range", value: "110 km", score: 7 },
+      ],
+      recommendation:
+        "Choose the Ather Rizta for safety, or TVS iQube or Bajaj Chetak for warranty value.",
+    };
+    const content = [
+      "Specialist research is ready.",
+      "```sara-ui:table",
+      JSON.stringify(payload),
+      "```",
+      "Recommendation: choose the Ather Rizta for its safety features.",
+    ].join("\n\n");
+    await page.addInitScript((value) => {
+      localStorage.setItem("intelligent_ui_full_trace_content", value);
+    }, content);
+    await page.goto("/intelligent-ui-chat-preview.html");
+
+    const workspace = page.getByTestId("comparison-workspace");
+    await expect(workspace).toBeVisible();
+    await expect(page.getByRole("alert", { name: "Visualization error" })).toHaveCount(0);
+    await expect(page.getByText("Specialist research is ready.")).toBeVisible();
+    await expect(page.getByText("Recommendation: choose the Ather Rizta for its safety features.")).toBeVisible();
+    await page.screenshot({ path: "test-results/intelligent-ui-prose-recommendation.png" });
+  });
+
   test("composite generative UI keeps Sara's editorial style and fits a mobile chat", async ({
     page,
   }) => {

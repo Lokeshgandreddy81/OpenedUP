@@ -675,12 +675,30 @@ function normalizeTable(raw: RecordValue): unknown {
         rawRecommendation.key,
       ]
     : [];
-  const recommendation = rawRecommendation
-    ? {
-        ...rawRecommendation,
-        optionId: resolveReference(recommendationAliases, optionIdByAlias),
-      }
-    : raw.recommendation;
+  let recommendation: unknown;
+  if (rawRecommendation) {
+    recommendation = {
+      ...rawRecommendation,
+      optionId: resolveReference(recommendationAliases, optionIdByAlias),
+    };
+  } else if (typeof raw.recommendation === "string") {
+    const matches = new Set(
+      [...optionIdByAlias.entries()]
+        .filter(([alias]) => {
+          const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}(?=$|[^\\p{L}\\p{N}])`, "iu").test(
+            raw.recommendation as string
+          );
+        })
+        .map(([, optionId]) => optionId)
+    );
+    const rationale = raw.recommendation.trim().slice(0, 5_000);
+    if (matches.size === 1 && rationale) {
+      recommendation = { optionId: matches.values().next().value, rationale };
+    }
+  } else {
+    recommendation = raw.recommendation;
+  }
   return {
     type: "comparison_table",
     title: optionalText(raw.title),

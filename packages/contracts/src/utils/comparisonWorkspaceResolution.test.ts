@@ -18,6 +18,18 @@ test("comparison workspace metadata survives the canonical visual resolver", () 
   );
 });
 
+test("comparison workspace remains renderable when a prose recommendation discusses multiple options", () => {
+  const modelPayload = {
+    ...comparisonWorkspaceFixtures.normal,
+    recommendation: "Choose Alpha for value, or choose Beta for quality.",
+  };
+  const resolution = resolveIntelligentUi(modelPayload);
+
+  assert.equal(resolution.status, "ready");
+  if (resolution.status !== "ready" || resolution.payload.type !== "comparison_table") return;
+  assert.equal(resolution.payload.recommendation, undefined);
+});
+
 test("comparison workspace derives display columns from criteria when omitted", () => {
   const { columns: _columns, ...modelPayload } = comparisonWorkspaceFixtures.normal;
   const resolution = resolveIntelligentUi(modelPayload);

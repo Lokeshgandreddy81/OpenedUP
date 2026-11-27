@@ -103,6 +103,48 @@ test("invalid visual shows an error while AssistantResponse preserves surroundin
   assert.match(markup, /And this closing note stays too\./);
 });
 
+test("AssistantResponse renders comparison data when the recommendation discusses multiple options", async () => {
+  registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith("katex/dist/katex.min.css")) {
+        return { format: "module", source: "export default {};", shortCircuit: true };
+      }
+      return nextLoad(url, context);
+    },
+  });
+  const { AssistantResponse } = await import("./components/AssistantResponse.js");
+  const payload = {
+    type: "comparison_table",
+    title: "Scooter comparison",
+    columns: [{ key: "range", header: "Range" }],
+    rows: [
+      { criterion: "Ather Rizta", range: "123 km" },
+      { criterion: "TVS iQube", range: "100 km" },
+      { criterion: "Bajaj Chetak", range: "110 km" },
+    ],
+    criteria: [{ id: "range", name: "Range", weight: 5, direction: "higher" }],
+    cells: [
+      { optionId: "Ather Rizta", criterionId: "range", value: "123 km", score: 8 },
+      { optionId: "TVS iQube", criterionId: "range", value: "100 km", score: 6 },
+      { optionId: "Bajaj Chetak", criterionId: "range", value: "110 km", score: 7 },
+    ],
+    recommendation:
+      "Choose the Ather Rizta for safety, or TVS iQube or Bajaj Chetak for warranty value.",
+  };
+  const markup = renderToStaticMarkup(
+    createElement(AssistantResponse, {
+      isStreaming: false,
+      content: `Research summary stays visible.\n\n\`\`\`sara-ui:table\n${JSON.stringify(payload)}\n\`\`\``,
+    })
+  );
+
+  assert.doesNotMatch(markup, /Visualization error/);
+  assert.match(markup, /comparison-workspace/);
+  assert.match(markup, /Research summary stays visible\./);
+  assert.match(markup, /Ather Rizta/);
+  assert.match(markup, /Bajaj Chetak/);
+});
+
 test("AssistantResponse renders every validated composite block through the host-owned json-render registry", async () => {
   registerHooks({
     load(url, context, nextLoad) {
