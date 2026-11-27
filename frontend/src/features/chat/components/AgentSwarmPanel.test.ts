@@ -4,7 +4,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-test("completed agent activity keeps compact rows and hides coordination details", async () => {
+test("completed agent activity keeps a compact handoff history control", async () => {
   registerHooks({
     load(url, context, nextLoad) {
       if (url.endsWith("katex/dist/katex.min.css")) {
@@ -71,7 +71,11 @@ test("completed agent activity keeps compact rows and hides coordination details
   assert.match(markup, /<strong>Unverified \/ Caveats:<\/strong>/);
   assert.doesNotMatch(markup, /<pre[^>]*>## Findings/);
   assert.doesNotMatch(markup, /\*\*/);
-  assert.doesNotMatch(markup, /Coordination|Release reviewer → Sara|Verify rollback readiness before release\./);
+  assert.match(markup, />Review 1 handoff</);
+  assert.doesNotMatch(
+    markup,
+    /aria-label="Agent handoffs"|Release reviewer → Sara|Verify rollback readiness before release\./
+  );
   assert.match(markup, /class="space-y-1\.5" aria-label="Subagents"/);
   assert.match(markup, /px-2\.5 py-1\.5 text-sm text-neutral-900/);
   assert.doesNotMatch(markup, /Tool activity|Tools are not connected/);
@@ -141,18 +145,20 @@ test("active agent activity shows live coordination messages", async () => {
     })
   );
 
-  assert.match(markup, /aria-label="Agent coordination"/);
+  assert.match(markup, /aria-label="Agent handoffs"/);
+  assert.match(markup, />Agent handoffs</);
   assert.match(markup, /Architecture specialist/);
   assert.match(markup, /Reliability specialist/);
   assert.match(markup, /Coordinator/);
   assert.match(markup, /Peer review/);
   assert.match(markup, /Follow-up/);
-  assert.match(markup, /3 messages/);
+  assert.match(markup, /3 handoffs/);
   assert.doesNotMatch(markup, /Initial report|Finding \| Status \|/);
   assert.match(markup, /Please <strong>validate<\/strong> failover behavior\./);
-  assert.match(markup, />Delivered</);
-  assert.match(markup, />Sending</);
-  assert.match(markup, />Shared</);
+  assert.match(markup, />Reply received</);
+  assert.match(markup, />Awaiting reply</);
+  assert.doesNotMatch(markup, />Delivered|>Sending|>Shared/);
+  assert.doesNotMatch(markup, /rounded-full px-2\.5 py-1 text-xs font-semibold/);
   assert.doesNotMatch(markup, /\*\*/);
 });
 

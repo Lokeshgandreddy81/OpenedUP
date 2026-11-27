@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ArrowRight, Check, ChevronDown, CircleAlert, LoaderCircle, Share2 } from "lucide-react";
+import { ArrowRight, ChevronDown } from "lucide-react";
 import type {
   ChatSubagentNode,
   ChatSubagentReviewStatus,
@@ -69,7 +69,6 @@ function AgentState({
 }
 
 function AgentTrace({ agent, swarm }: { agent: ChatSubagentNode; swarm: ChatSwarmState }) {
-
   return (
     <div className="ml-5 max-w-2xl space-y-3 py-1 pl-3 text-sm text-neutral-700">
       <p className="whitespace-pre-wrap">{agent.objective}</p>
@@ -107,22 +106,18 @@ function AgentTrace({ agent, swarm }: { agent: ChatSubagentNode; swarm: ChatSwar
           </div>
         </section>
       )}
-
     </div>
   );
 }
 
-function coordinationStatus(status?: "sent" | "completed" | "failed") {
-  if (status === "failed") {
-    return { label: "Needs attention", icon: CircleAlert, className: "text-rose-800 bg-rose-50" };
-  }
-  if (status === "completed") {
-    return { label: "Delivered", icon: Check, className: "text-emerald-800 bg-emerald-50" };
-  }
-  if (status === "sent") {
-    return { label: "Sending", icon: LoaderCircle, className: "text-indigo-800 bg-indigo-50" };
-  }
-  return { label: "Shared", icon: Share2, className: "text-sky-800 bg-sky-50" };
+function coordinationStatusLabel(
+  status: "sent" | "completed" | "failed" | undefined,
+  round: number
+) {
+  if (status === "failed") return "Reply unavailable";
+  if (status === "sent") return "Awaiting reply";
+  if (status === "completed" && round === 2) return "Reply received";
+  return null;
 }
 
 function coordinationAgentName(agentId: string, agents: ChatSubagentNode[]) {
@@ -143,6 +138,7 @@ export function AgentSwarmPanel({
   showCompletionDuration = true,
 }: AgentSwarmPanelProps) {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
+  const [isCoordinationExpanded, setIsCoordinationExpanded] = useState(false);
   const totalCount = swarm.agents.length;
   const countLabel = `${totalCount} ${totalCount === 1 ? "subagent" : "subagents"}`;
   const elapsed = Math.floor(elapsedSeconds);
@@ -155,7 +151,10 @@ export function AgentSwarmPanel({
     swarm.phase
   );
   const coordinationMessages = swarm.messages.filter((message) => message.round > 1);
-  const showCoordinationFeed = isExpanded && isActiveRun && coordinationMessages.length > 0;
+  const isTerminalRun = ["completed", "failed", "cancelled"].includes(swarm.phase);
+  const hasCoordination = coordinationMessages.length > 0;
+  const showCoordinationFeed =
+    isExpanded && hasCoordination && (isActiveRun || (isTerminalRun && isCoordinationExpanded));
   const coordinationRounds = Array.from(
     coordinationMessages.reduce((rounds, message) => {
       const messages = rounds.get(message.round) ?? [];
@@ -256,49 +255,49 @@ export function AgentSwarmPanel({
           )}
 
           {showCoordinationFeed && (
-            <section aria-label="Agent coordination" className="mt-4 max-w-2xl space-y-3">
+            <section aria-label="Agent handoffs" className="mt-4 max-w-2xl space-y-3">
               <header className="flex items-baseline justify-between gap-3">
-                <h3 className="font-serif text-base font-medium tracking-tight text-neutral-900">
-                  Coordination
+                <h3 className="font-serif text-base font-normal tracking-tight text-neutral-900">
+                  Agent handoffs
                 </h3>
                 <span className="text-[13px] font-medium tabular-nums text-neutral-600">
                   {coordinationMessages.length}{" "}
-                  {coordinationMessages.length === 1 ? "message" : "messages"}
+                  {coordinationMessages.length === 1 ? "handoff" : "handoffs"}
                 </span>
               </header>
               <div className="space-y-4">
                 {coordinationRounds.map(([round, messages]) => (
                   <section key={round} aria-label={`Round ${round}`} className="space-y-2">
-                    <h4 className="inline-flex w-fit rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-semibold tracking-[0.02em] text-neutral-700">
+                    <h4 className="text-xs font-medium tracking-wide text-neutral-500">
                       {coordinationRoundLabel(round)}
                     </h4>
                     <ol className="space-y-3">
                       {messages.map((message) => {
-                        const status = coordinationStatus(message.status);
-                        const StatusIcon = status.icon;
+                        const statusLabel = coordinationStatusLabel(message.status, message.round);
                         return (
                           <li key={message.id} className="min-w-0 py-1">
                             <div className="flex min-w-0 flex-wrap items-center gap-2">
-                              <span className="max-w-full truncate text-sm font-medium text-neutral-900">
+                              <span className="max-w-full truncate text-sm text-neutral-700">
                                 {coordinationAgentName(message.from, swarm.agents)}
                               </span>
-                              <ArrowRight size={14} className="shrink-0 text-neutral-500" aria-hidden="true" />
-                              <span className="max-w-full truncate text-sm font-medium text-neutral-900">
+                              <ArrowRight
+                                size={14}
+                                className="shrink-0 text-neutral-500"
+                                aria-hidden="true"
+                              />
+                              <span className="max-w-full truncate text-sm text-neutral-700">
                                 {coordinationAgentName(message.to, swarm.agents)}
                               </span>
-                              <span
-                                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${status.className}`}
-                                role={message.status === "failed" ? "status" : undefined}
-                              >
-                                <StatusIcon
-                                  size={12}
-                                  aria-hidden="true"
-                                  className={message.status === "sent" ? "animate-spin motion-reduce:animate-none" : ""}
-                                />
-                                {status.label}
-                              </span>
+                              {statusLabel && (
+                                <span
+                                  className="text-xs text-neutral-500"
+                                  role={message.status === "failed" ? "status" : undefined}
+                                >
+                                  {statusLabel}
+                                </span>
+                              )}
                             </div>
-                            <div className="mt-1.5 min-w-0 text-sm text-neutral-700">
+                            <div className="mt-1.5 min-w-0 text-sm leading-6 text-neutral-700">
                               <AssistantResponse
                                 content={message.content}
                                 isStreaming={false}
@@ -315,7 +314,26 @@ export function AgentSwarmPanel({
             </section>
           )}
 
-          {completionLabel && !showCoordinationFeed && (
+          {isExpanded && isTerminalRun && hasCoordination && (
+            <button
+              type="button"
+              aria-expanded={isCoordinationExpanded}
+              onClick={() => setIsCoordinationExpanded((expanded) => !expanded)}
+              className="mt-3 inline-flex items-center gap-1.5 px-1 py-1 text-sm text-neutral-500 transition-colors hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700"
+            >
+              <span>
+                {isCoordinationExpanded ? "Hide" : "Review"} {coordinationMessages.length}{" "}
+                {coordinationMessages.length === 1 ? "handoff" : "handoffs"}
+              </span>
+              <ChevronDown
+                size={14}
+                aria-hidden="true"
+                className={`transition-transform ${isCoordinationExpanded ? "rotate-180" : ""}`}
+              />
+            </button>
+          )}
+
+          {completionLabel && (!showCoordinationFeed || isTerminalRun) && (
             <p className="mt-2 px-1 text-sm text-neutral-500" aria-live="polite">
               {completionLabel}
             </p>
