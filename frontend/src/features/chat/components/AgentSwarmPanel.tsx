@@ -24,6 +24,7 @@ function statusLabel(status: ChatSubagentStatus, reviewStatus?: ChatSubagentRevi
   if (reviewStatus === "failed") return "Review failed";
   if (status === "running") return "Working";
   if (status === "completed") return "Complete";
+  if (status === "released") return "Released";
   if (status === "failed") return "Failed";
   if (status === "cancelled") return "Stopped";
   return "Queued";
@@ -45,9 +46,11 @@ function AgentState({
         ? "bg-neutral-400"
         : status === "cancelled"
           ? "bg-neutral-300"
-          : active
-            ? "bg-neutral-700"
-            : "bg-neutral-500";
+          : status === "released"
+            ? "bg-neutral-400"
+            : active
+              ? "bg-neutral-700"
+              : "bg-neutral-500";
   const label = statusLabel(status, reviewStatus);
 
   return (
@@ -72,6 +75,9 @@ function AgentTrace({ agent, swarm }: { agent: ChatSubagentNode; swarm: ChatSwar
   return (
     <div className="ml-5 max-w-2xl space-y-3 py-1 pl-3 text-sm text-neutral-700">
       <p className="whitespace-pre-wrap">{agent.objective}</p>
+      {agent.releaseReason && (
+        <p className="text-xs text-neutral-500">Sara released this agent: {agent.releaseReason}</p>
+      )}
 
       {agent.delegatedInstruction && (
         <section>
@@ -126,6 +132,7 @@ function coordinationAgentName(agentId: string, agents: ChatSubagentNode[]) {
 }
 
 function coordinationRoundLabel(round: number) {
+  if (round === 1) return "Updates to Sara";
   if (round === 2) return "Peer review";
   if (round === 3) return "Follow-up";
   return `Round ${round}`;
@@ -147,10 +154,15 @@ export function AgentSwarmPanel({
     (agent) => agent.status === "failed" || agent.reviewStatus === "failed"
   ).length;
   const cancelledCount = swarm.agents.filter((agent) => agent.status === "cancelled").length;
+  const releasedCount = swarm.agents.filter((agent) => agent.status === "released").length;
   const isActiveRun = ["planning", "spawning", "deliberating", "handoffs", "synthesizing"].includes(
     swarm.phase
   );
-  const coordinationMessages = swarm.messages.filter((message) => message.round > 1);
+  const coordinationMessages = swarm.messages.filter(
+    (message) => message.round > 1 || message.kind === "update"
+  );
+  const handoffCount = coordinationMessages.filter((message) => message.round > 1).length;
+  const updateCount = coordinationMessages.filter((message) => message.kind === "update").length;
   const isTerminalRun = ["completed", "failed", "cancelled"].includes(swarm.phase);
   const hasCoordination = coordinationMessages.length > 0;
   const showCoordinationFeed =
@@ -168,6 +180,7 @@ export function AgentSwarmPanel({
       ? [
           showCompletionDuration ? `Thought for ${elapsed}s` : "",
           failedCount > 0 ? `${failedCount} failed` : "",
+          releasedCount > 0 ? `${releasedCount} released` : "",
           cancelledCount > 0 ? `${cancelledCount} stopped` : "",
         ]
           .filter(Boolean)
@@ -255,14 +268,22 @@ export function AgentSwarmPanel({
           )}
 
           {showCoordinationFeed && (
-            <section aria-label="Agent handoffs" className="mt-4 max-w-2xl space-y-3">
+            <section aria-label="Agent coordination" className="mt-4 max-w-2xl space-y-3">
               <header className="flex items-baseline justify-between gap-3">
                 <h3 className="font-serif text-base font-normal tracking-tight text-neutral-900">
-                  Agent handoffs
+                  Agent coordination
                 </h3>
                 <span className="text-[13px] font-medium tabular-nums text-neutral-600">
-                  {coordinationMessages.length}{" "}
-                  {coordinationMessages.length === 1 ? "handoff" : "handoffs"}
+                  {[
+                    updateCount > 0
+                      ? `${updateCount} ${updateCount === 1 ? "update" : "updates"}`
+                      : "",
+                    handoffCount > 0
+                      ? `${handoffCount} ${handoffCount === 1 ? "handoff" : "handoffs"}`
+                      : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </span>
               </header>
               <div className="space-y-4">
@@ -277,17 +298,25 @@ export function AgentSwarmPanel({
                         return (
                           <li key={message.id} className="min-w-0 py-1">
                             <div className="flex min-w-0 flex-wrap items-center gap-2">
-                              <span className="max-w-full truncate text-sm text-neutral-700">
-                                {coordinationAgentName(message.from, swarm.agents)}
-                              </span>
-                              <ArrowRight
-                                size={14}
-                                className="shrink-0 text-neutral-500"
-                                aria-hidden="true"
-                              />
-                              <span className="max-w-full truncate text-sm text-neutral-700">
-                                {coordinationAgentName(message.to, swarm.agents)}
-                              </span>
+                              {message.kind === "update" ? (
+                                <span className="max-w-full truncate text-sm text-neutral-700">
+                                  Coordinator update
+                                </span>
+                              ) : (
+                                <>
+                                  <span className="max-w-full truncate text-sm text-neutral-700">
+                                    {coordinationAgentName(message.from, swarm.agents)}
+                                  </span>
+                                  <ArrowRight
+                                    size={14}
+                                    className="shrink-0 text-neutral-500"
+                                    aria-hidden="true"
+                                  />
+                                  <span className="max-w-full truncate text-sm text-neutral-700">
+                                    {coordinationAgentName(message.to, swarm.agents)}
+                                  </span>
+                                </>
+                              )}
                               {statusLabel && (
                                 <span
                                   className="text-xs text-neutral-500"
@@ -321,10 +350,7 @@ export function AgentSwarmPanel({
               onClick={() => setIsCoordinationExpanded((expanded) => !expanded)}
               className="mt-3 inline-flex items-center gap-1.5 px-1 py-1 text-sm text-neutral-500 transition-colors hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700"
             >
-              <span>
-                {isCoordinationExpanded ? "Hide" : "Review"} {coordinationMessages.length}{" "}
-                {coordinationMessages.length === 1 ? "handoff" : "handoffs"}
-              </span>
+              <span>{isCoordinationExpanded ? "Hide" : "Review"} coordination</span>
               <ChevronDown
                 size={14}
                 aria-hidden="true"

@@ -6,7 +6,8 @@ export interface ChatProgressTask {
   status: ChatTaskStatus;
 }
 
-export type ChatSubagentStatus = "queued" | "running" | "completed" | "failed" | "cancelled";
+export type ChatSubagentStatus =
+  "queued" | "running" | "completed" | "released" | "failed" | "cancelled";
 export type ChatSubagentReviewStatus = "pending" | "completed" | "failed" | "not_required";
 
 export type ChatSwarmPhase =
@@ -28,6 +29,7 @@ export interface ChatSubagentNode {
   status: ChatSubagentStatus;
   reviewStatus?: ChatSubagentReviewStatus;
   summary?: string;
+  releaseReason?: string;
   durationMs?: number;
 }
 
@@ -42,6 +44,7 @@ export interface ChatAgentMessage {
   to: string;
   round: number;
   content: string;
+  kind?: "update";
   status?: "sent" | "completed" | "failed";
 }
 

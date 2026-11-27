@@ -208,7 +208,8 @@ test("runAgentSwarmOrchestration decomposes, executes specialists in parallel, c
     },
   });
 
-  // 1 planner + 2 peer reviews + 2 recipient handoff replies use generateChat.
+  // 1 planner + 2 peer reviews + 2 handoff replies. Both specialists finish
+  // before a live release check is needed in this parallel run.
   assert.equal(callCount, 5);
   assert.equal(streamCallCount, 3);
   assert.equal(result.text, "Synthesized consensus answer.");
@@ -319,6 +320,99 @@ test("specialist executions overlap instead of running as sequential role prompt
   const result = await resultPromise;
   assert.equal(specialistStarts, 2);
   assert.equal(result.swarmState.agents.filter((agent) => agent.status === "completed").length, 2);
+});
+
+test("Sara shares a live coordinator update and releases a now-redundant specialist", async () => {
+  const events: ChatProgressEvent[] = [];
+  let releasedSignal: AbortSignal | undefined;
+  const result = await runAgentSwarmOrchestration({
+    payload: makeRequest({ swarmMode: "swarm" }),
+    baseParams: { modelId: "gemini-3.8-flash" },
+    systemInstruction: "You are Sara.",
+    plan: {
+      mode: "swarm",
+      goal: "Compare launch costs",
+      planningFallback: false,
+      specialists: [
+        {
+          id: "pricing",
+          name: "Pricing specialist",
+          role: "Pricing",
+          objective: "Compare the launch costs.",
+        },
+        {
+          id: "budget",
+          name: "Budget specialist",
+          role: "Budget",
+          objective: "Assess whether launch costs fit the stated budget.",
+        },
+      ],
+    },
+    onProgress: (event) => events.push(event),
+    deps: {
+      generateChat: async (params) => {
+        if (params.systemInstruction.includes("live swarm supervisor")) {
+          return {
+            text: JSON.stringify({
+              update: "The pricing review covers both options and fits the stated budget.",
+              releaseAgentId: "budget",
+              reason: "The completed pricing review already evaluates the same budget constraint.",
+            }),
+            modelUsed: "gemini-3.8-flash",
+            providerUsed: "google",
+          };
+        }
+        return {
+          text: "Final answer using the completed pricing review.",
+          modelUsed: "gemini-3.8-flash",
+          providerUsed: "google",
+        };
+      },
+      generateChatStream: async () => {
+        throw new Error("Streaming is not expected in this test.");
+      },
+      runAgentSession: async ({ agentId, signal }) => {
+        if (agentId === "pricing") {
+          return {
+            text: "Option A costs $40; option B costs $35 and both fit the $50 budget.",
+            modelUsed: "gemini-3.8-flash",
+            providerUsed: "google",
+          };
+        }
+        releasedSignal = signal;
+        return new Promise((_resolve, reject) => {
+          signal?.addEventListener("abort", () => reject(signal.reason ?? new Error("Released")), {
+            once: true,
+          });
+        });
+      },
+    },
+  });
+
+  const releasedAgent = result.swarmState.agents.find((agent) => agent.id === "budget");
+  assert.equal(releasedAgent?.status, "released");
+  assert.equal(
+    releasedAgent?.releaseReason,
+    "The completed pricing review already evaluates the same budget constraint."
+  );
+  assert.equal(releasedSignal?.aborted, true);
+  assert.equal(
+    result.swarmState.agents.find((agent) => agent.id === "pricing")?.status,
+    "completed"
+  );
+  assert.equal(
+    result.swarmState.messages.find((message) => message.kind === "update")?.content,
+    "The pricing review covers both options and fits the stated budget."
+  );
+  assert.ok(
+    events.some(
+      (event) =>
+        event.type === "swarm_agent_update" &&
+        event.agent.id === "budget" &&
+        event.agent.status === "released"
+    )
+  );
+  assert.equal(result.text, "Final answer using the completed pricing review.");
 });
 
 test("an injected tool-capable session adapter publishes observed tool lifecycle events", async () => {

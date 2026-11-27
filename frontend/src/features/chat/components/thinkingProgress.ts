@@ -23,7 +23,14 @@ const SWARM_PHASES = new Set<ChatSwarmPhase>([
   "failed",
   "cancelled",
 ]);
-const SUBAGENT_STATUSES = new Set(["queued", "running", "completed", "failed", "cancelled"]);
+const SUBAGENT_STATUSES = new Set([
+  "queued",
+  "running",
+  "completed",
+  "released",
+  "failed",
+  "cancelled",
+]);
 const REVIEW_STATUSES = new Set(["pending", "completed", "failed", "not_required"]);
 
 export function normalizeChatSwarmState(value: unknown): ChatSwarmState | null {
@@ -74,6 +81,9 @@ export function normalizeChatSwarmState(value: unknown): ChatSwarmState | null {
         ? { reviewStatus: agent.reviewStatus as NonNullable<ChatSubagentNode["reviewStatus"]> }
         : {}),
       ...(typeof agent.summary === "string" ? { summary: agent.summary.slice(0, 4_000) } : {}),
+      ...(typeof agent.releaseReason === "string"
+        ? { releaseReason: agent.releaseReason.slice(0, 280) }
+        : {}),
       ...(typeof agent.durationMs === "number" &&
       Number.isFinite(agent.durationMs) &&
       agent.durationMs >= 0
@@ -126,6 +136,7 @@ export function normalizeChatSwarmState(value: unknown): ChatSwarmState | null {
       to: message.to,
       round: message.round,
       content: message.content.slice(0, 1_000),
+      ...(message.kind === "update" ? { kind: "update" as const } : {}),
       ...(message.status === "sent" || message.status === "completed" || message.status === "failed"
         ? { status: message.status }
         : {}),

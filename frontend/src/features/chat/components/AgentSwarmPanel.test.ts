@@ -71,10 +71,10 @@ test("completed agent activity keeps a compact handoff history control", async (
   assert.match(markup, /<strong>Unverified \/ Caveats:<\/strong>/);
   assert.doesNotMatch(markup, /<pre[^>]*>## Findings/);
   assert.doesNotMatch(markup, /\*\*/);
-  assert.match(markup, />Review 1 handoff</);
+  assert.match(markup, />Review coordination</);
   assert.doesNotMatch(
     markup,
-    /aria-label="Agent handoffs"|Release reviewer → Sara|Verify rollback readiness before release\./
+    /aria-label="Agent coordination"|Release reviewer → Sara|Verify rollback readiness before release\./
   );
   assert.match(markup, /class="space-y-1\.5" aria-label="Subagents"/);
   assert.match(markup, /px-2\.5 py-1\.5 text-sm text-neutral-900/);
@@ -145,8 +145,8 @@ test("active agent activity shows live coordination messages", async () => {
     })
   );
 
-  assert.match(markup, /aria-label="Agent handoffs"/);
-  assert.match(markup, />Agent handoffs</);
+  assert.match(markup, /aria-label="Agent coordination"/);
+  assert.match(markup, />Agent coordination</);
   assert.match(markup, /Architecture specialist/);
   assert.match(markup, /Reliability specialist/);
   assert.match(markup, /Coordinator/);
@@ -160,6 +160,53 @@ test("active agent activity shows live coordination messages", async () => {
   assert.doesNotMatch(markup, />Delivered|>Sending|>Shared/);
   assert.doesNotMatch(markup, /rounded-full px-2\.5 py-1 text-xs font-semibold/);
   assert.doesNotMatch(markup, /\*\*/);
+});
+
+test("active coordination shows Sara's updates and explains early agent release", async () => {
+  const { AgentSwarmPanel } = await import("./AgentSwarmPanel.js");
+  const markup = renderToStaticMarkup(
+    createElement(AgentSwarmPanel, {
+      swarm: {
+        swarmId: "run-release",
+        goal: "Compare launch costs",
+        phase: "deliberating",
+        agents: [
+          {
+            id: "pricing",
+            name: "Pricing specialist",
+            role: "Pricing",
+            objective: "Compare the launch costs.",
+            status: "completed",
+          },
+          {
+            id: "budget",
+            name: "Budget specialist",
+            role: "Budget",
+            objective: "Assess whether launch costs fit the budget.",
+            status: "released",
+            releaseReason: "The pricing review already covered the budget constraint.",
+          },
+        ],
+        messages: [
+          {
+            id: "coordinator-update-1",
+            from: "coordinator",
+            to: "user",
+            round: 1,
+            kind: "update",
+            content: "The pricing review covers both options and fits the stated budget.",
+          },
+        ],
+        toolEvents: [],
+      },
+    })
+  );
+
+  assert.match(markup, /Coordinator update/);
+  assert.match(markup, /Updates to Sara/);
+  assert.match(markup, /The pricing review covers both options/);
+  assert.match(markup, /Budget specialist; Released/);
+  assert.match(markup, /Sara released this agent: The pricing review already covered/);
 });
 
 test("active agent marks follow running and peer-review states only", async () => {
