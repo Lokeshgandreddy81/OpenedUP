@@ -411,11 +411,15 @@ async function runAgentSwarmOrchestrationInternal(
   const agentControllers = new Map(
     agents.map((agent) => [agent.id, linkedAbortController(params.baseParams.signal)])
   );
+  const supervisionController = linkedAbortController(params.baseParams.signal);
+  const pendingSpecialistWorkers = new Set(agents.map((agent) => agent.id));
   const releaseReasons = new Map<string, string>();
+  let phaseClosed = false;
   let releaseReviewQueue: Promise<void> = Promise.resolve();
 
-  const reviewRemainingWork = (reportingAgent: ChatSubagentNode): Promise<void> => {
+  const reviewRemainingWork = (reportingAgent: ChatSubagentNode): void => {
     const review = async () => {
+      if (phaseClosed || supervisionController.controller.signal.aborted) return;
       const activeAgents = agents.filter((agent) => agent.status === "running");
       if (activeAgents.length === 0) return;
 
@@ -449,11 +453,14 @@ async function runAgentSwarmOrchestrationInternal(
           ],
           systemInstruction: reviewSystemInstruction,
           responseFormat: "json",
+          signal: supervisionController.controller.signal,
         });
       } catch {
         return;
       }
 
+      await Promise.resolve();
+      if (phaseClosed || supervisionController.controller.signal.aborted) return;
       const decision = parseAgentReleaseDecision(
         response.text,
         activeAgents.map((agent) => agent.id)
@@ -489,11 +496,7 @@ async function runAgentSwarmOrchestrationInternal(
     };
 
     const queuedReview = releaseReviewQueue.then(review, review);
-    releaseReviewQueue = queuedReview.then(
-      () => undefined,
-      () => undefined
-    );
-    return queuedReview;
+    releaseReviewQueue = queuedReview.catch(() => undefined);
   };
 
   await Promise.all(
@@ -585,7 +588,7 @@ async function runAgentSwarmOrchestrationInternal(
         };
         messages.push(msg);
         params.onProgress?.({ type: "swarm_message", swarmId, message: msg });
-        await reviewRemainingWork(agent);
+        reviewRemainingWork(agent);
         thoughtDetails.push(
           `Subagent [${agent.name}]: Completed Round 1 analysis in ${Math.max(1, Math.round(durationMs / 1000))}s.`
         );
@@ -616,6 +619,12 @@ async function runAgentSwarmOrchestrationInternal(
         );
       } finally {
         agentControllers.get(agent.id)?.cleanup();
+        pendingSpecialistWorkers.delete(agent.id);
+        if (pendingSpecialistWorkers.size === 0 && !phaseClosed) {
+          phaseClosed = true;
+          supervisionController.controller.abort("specialists_settled");
+          supervisionController.cleanup();
+        }
       }
     })
   );

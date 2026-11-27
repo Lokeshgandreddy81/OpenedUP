@@ -415,6 +415,199 @@ test("Sara shares a live coordinator update and releases a now-redundant special
   assert.equal(result.text, "Final answer using the completed pricing review.");
 });
 
+test("a settled specialist phase starts synthesis without waiting for supervision", async () => {
+  let resolveFirst!: (value: { text: string; modelUsed: string; providerUsed: "google" }) => void;
+  let resolveSecond!: (value: { text: string; modelUsed: string; providerUsed: "google" }) => void;
+  let resolveSynthesis!: (value: {
+    text: string;
+    modelUsed: string;
+    providerUsed: "google";
+  }) => void;
+  let supervisorStarted!: () => void;
+  let synthesisStarted!: () => void;
+  const firstReport = new Promise<{
+    text: string;
+    modelUsed: string;
+    providerUsed: "google";
+  }>((resolve) => (resolveFirst = resolve));
+  const secondReport = new Promise<{
+    text: string;
+    modelUsed: string;
+    providerUsed: "google";
+  }>((resolve) => (resolveSecond = resolve));
+  const synthesis = new Promise<{
+    text: string;
+    modelUsed: string;
+    providerUsed: "google";
+  }>((resolve) => (resolveSynthesis = resolve));
+  const supervisorCallStarted = new Promise<void>((resolve) => (supervisorStarted = resolve));
+  const synthesisCallStarted = new Promise<void>((resolve) => (synthesisStarted = resolve));
+  let supervisionSignal: AbortSignal | undefined;
+
+  const run = runAgentSwarmOrchestration({
+    payload: makeRequest({ swarmMode: "swarm" }),
+    baseParams: { modelId: "gemini-3.8-flash" },
+    systemInstruction: "You are Sara.",
+    plan: {
+      mode: "swarm",
+      goal: "Explain two perspectives",
+      planningFallback: false,
+      specialists: [
+        { id: "first", name: "First", role: "Research", objective: "Explain the first view." },
+        {
+          id: "second",
+          name: "Second",
+          role: "Analysis",
+          objective: "Explain the second view.",
+        },
+      ],
+    },
+    deps: {
+      generateChat: async (params) => {
+        if (params.systemInstruction.includes("live swarm supervisor")) {
+          supervisionSignal = params.signal;
+          supervisorStarted();
+          return new Promise((_resolve, reject) => {
+            params.signal?.addEventListener(
+              "abort",
+              () => reject(params.signal?.reason ?? new Error("Supervisor aborted")),
+              { once: true }
+            );
+          });
+        }
+        if (params.systemInstruction.includes("Review your peer specialists")) {
+          return {
+            text: '{"targetAgentId":"coordinator","message":"No handoff needed."}',
+            modelUsed: "gemini-3.8-flash",
+            providerUsed: "google",
+          };
+        }
+        synthesisStarted();
+        return synthesis;
+      },
+      generateChatStream: async () => {
+        throw new Error("Streaming is not expected in this test.");
+      },
+      runAgentSession: async ({ agentId }) => (agentId === "first" ? firstReport : secondReport),
+    },
+  });
+
+  const providerResult = {
+    modelUsed: "gemini-3.8-flash",
+    providerUsed: "google" as const,
+  };
+  resolveFirst({ ...providerResult, text: "First specialist report." });
+  await supervisorCallStarted;
+  resolveSecond({ ...providerResult, text: "Second specialist report." });
+  const synthesisStartedBeforeTimeout = await Promise.race([
+    synthesisCallStarted.then(() => true),
+    new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 100)),
+  ]);
+
+  assert.equal(synthesisStartedBeforeTimeout, true);
+  assert.equal(supervisionSignal?.aborted, true);
+  resolveSynthesis({ ...providerResult, text: "Sara's final answer." });
+  const result = await run;
+  assert.equal(result.text, "Sara's final answer.");
+  assert.ok(result.swarmState.agents.every((agent) => agent.status === "completed"));
+});
+
+test("a late supervisor decision cannot release a completed specialist or run stale checks", async () => {
+  let resolveFirst!: (value: { text: string; modelUsed: string; providerUsed: "google" }) => void;
+  let resolveSecond!: (value: { text: string; modelUsed: string; providerUsed: "google" }) => void;
+  let resolveSupervisor!: (value: {
+    text: string;
+    modelUsed: string;
+    providerUsed: "google";
+  }) => void;
+  let supervisorStarted!: () => void;
+  const firstReport = new Promise<{
+    text: string;
+    modelUsed: string;
+    providerUsed: "google";
+  }>((resolve) => (resolveFirst = resolve));
+  const secondReport = new Promise<{
+    text: string;
+    modelUsed: string;
+    providerUsed: "google";
+  }>((resolve) => (resolveSecond = resolve));
+  const supervisorCallStarted = new Promise<void>((resolve) => (supervisorStarted = resolve));
+  let supervisorCalls = 0;
+
+  const run = runAgentSwarmOrchestration({
+    payload: makeRequest({ swarmMode: "swarm" }),
+    baseParams: { modelId: "gemini-3.8-flash" },
+    systemInstruction: "You are Sara.",
+    plan: {
+      mode: "swarm",
+      goal: "Explain two perspectives",
+      planningFallback: false,
+      specialists: [
+        { id: "first", name: "First", role: "Research", objective: "Explain the first view." },
+        {
+          id: "second",
+          name: "Second",
+          role: "Analysis",
+          objective: "Explain the second view.",
+        },
+      ],
+    },
+    deps: {
+      generateChat: async (params) => {
+        if (params.systemInstruction.includes("live swarm supervisor")) {
+          supervisorCalls += 1;
+          supervisorStarted();
+          return new Promise((resolve) => (resolveSupervisor = resolve));
+        }
+        if (params.systemInstruction.includes("Review your peer specialists")) {
+          return {
+            text: '{"targetAgentId":"coordinator","message":"No handoff needed."}',
+            modelUsed: "gemini-3.8-flash",
+            providerUsed: "google",
+          };
+        }
+        return {
+          text: "Final answer using both completed reports.",
+          modelUsed: "gemini-3.8-flash",
+          providerUsed: "google",
+        };
+      },
+      generateChatStream: async () => {
+        throw new Error("Streaming is not expected in this test.");
+      },
+      runAgentSession: async ({ agentId }) => (agentId === "first" ? firstReport : secondReport),
+    },
+  });
+
+  const providerResult = {
+    modelUsed: "gemini-3.8-flash",
+    providerUsed: "google" as const,
+  };
+  resolveFirst({ ...providerResult, text: "First specialist report." });
+  await supervisorCallStarted;
+  resolveSecond({ ...providerResult, text: "Second specialist report." });
+  resolveSupervisor({
+    ...providerResult,
+    text: '{"update":"","releaseAgentId":"second","reason":"The first report covered it."}',
+  });
+
+  const result = await run;
+  assert.equal(supervisorCalls, 1);
+  assert.equal(
+    result.swarmState.agents.find((agent) => agent.id === "second")?.status,
+    "completed"
+  );
+  assert.equal(
+    result.swarmState.agents.find((agent) => agent.id === "second")?.summary,
+    "Second specialist report."
+  );
+  assert.equal(
+    result.swarmState.messages.some((message) => message.kind === "update"),
+    false
+  );
+  assert.equal(result.text, "Final answer using both completed reports.");
+});
+
 test("an injected tool-capable session adapter publishes observed tool lifecycle events", async () => {
   const events: ChatProgressEvent[] = [];
   const sessionIds = new Set<string>();

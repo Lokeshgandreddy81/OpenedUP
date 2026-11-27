@@ -2,9 +2,9 @@
 
 ## Next Agent Prompt
 
-Status: orchestration layer implemented on 2026-11-27. Coordinator routing, parallel specialist sessions, peer reviews, reciprocal handoffs, cancellation, final synthesis, and a `runAgentSession` adapter seam are in place. Shared contracts and the panel accept tool lifecycle events and preserve them in archived state. The default adapter remains text-only; tool execution is intentionally left for the upcoming tool implementation. Verification: backend 417 passed/1 skipped, frontend 263/263, contracts 92/92, typecheck and build passed, Intelligent UI verifier 28/28. A dedicated swarm HTTP/SSE run and visual review of the activity rows remain outstanding.
+Status: orchestration is live; the next refinement is in progress. On 2026-11-28 the specialist phase was decoupled from supervision: workers no longer await supervisor calls, the serialized supervisor queue receives its own abort signal, and closing the specialist phase cancels pending supervision. Focused backend lifecycle tests and workspace typechecks pass. The default adapter remains text-only; tool execution is intentionally left for a later tool-runtime integration.
 
-Next pickup: attach the tool runtime to `runAgentSession`, emitting `onToolEvent` transitions with stable toolCallIds. Then prove one prompt through HTTP/SSE and review live and archived states at desktop and 375px. Do not claim identical behavior until the tool adapter and visual checks pass.
+Next pickup: add privacy-safe baseline telemetry, including 20% shadow supervision and separate compute versus critical-path measures ([slice 07](slices/07-baseline-telemetry.md)). Then add structured specialist results, replace routine peer review with a deterministic trigger plus one bounded verifier, and enforce request-deadline phase budgets ([slices 08–10](slices/08-structured-results.md), [09 — conditional verification](slices/09-conditional-verification.md), [10 — phase budgets](slices/10-phase-budgets.md)). Update this section before ending your pass.
 
 Global checklist:
 
@@ -13,8 +13,13 @@ Global checklist:
 - [x] Make explicit review edges and handoffs inspectable and ensure synthesis uses only returned reports and review messages. ([slice 03](slices/03-review-handoffs.md))
 - [ ] Refine live and archived UI to show actual assignments, arriving reports, review transitions, failures, and coordinator synthesis in Sara's visual system. ([slice 04](slices/04-visible-workflow.md))
 - [ ] Prove the one-prompt end-to-end flow with deterministic provider fixtures and browser evidence. ([slice 05](slices/05-end-to-end-proof.md))
+- [x] Keep supervision off the specialist critical path and fence late decisions after the phase closes. ([slice 06](slices/06-nonblocking-supervision.md))
+- [ ] Record privacy-safe per-run telemetry and compare active with 20% shadow supervision. ([slice 07](slices/07-baseline-telemetry.md))
+- [ ] Return compact specialist results with explicit mechanical signals and synthesis-readable claims. ([slice 08](slices/08-structured-results.md))
+- [ ] Remove routine peer-review chatter; run at most one bounded verifier only for explicit machine-gatable triggers. ([slice 09](slices/09-conditional-verification.md))
+- [ ] Derive phase deadlines from the request deadline while protecting at least 25 seconds for synthesis. ([slice 10](slices/10-phase-budgets.md))
 
-The orchestrator now creates a stable sessionId per specialist and calls the `runAgentSession` adapter with isolated prompt/messages, cancellation, streamed report updates, and an `onToolEvent` callback. The default adapter uses a separate provider call and does not execute tools. A future tool runtime can be connected behind this seam without changing scheduling, SSE projection, handoffs, synthesis, or panel state. This is session isolation at the orchestration boundary, not a separate OS process. No provider data, environment flags, production settings, commits, or pushes are part of this work.
+The orchestrator now creates a stable sessionId per specialist and calls the `runAgentSession` adapter with isolated prompt/messages, cancellation, streamed report updates, and an `onToolEvent` callback. The default adapter uses a separate provider call and does not execute tools. A future tool runtime can be connected behind this seam without changing scheduling, SSE projection, handoffs, synthesis, or panel state. This is session isolation at the orchestration boundary, not a separate OS process. New telemetry must contain no prompts, user text, reports, or model output. No database migration is planned; new contract fields remain optional so archived runs without them continue to render.
 
 ## Goal and boundaries
 
@@ -42,6 +47,10 @@ Three independent plan drafts agreed that the visible event path and most orches
 5. Synthesis can cite only reports and review messages actually present in its dossier.
 6. Model-directed routing replaces the keyword regex as the automatic route decision. Explicit request mode and voice constraints remain host-owned.
 7. Existing non-swarm answers, response persistence, validation, visual rendering, SSE token protocol, and archived conversations continue to work.
+8. Specialist completion never waits for supervision. A closed specialist phase cannot be mutated by a late supervisor response.
+9. Telemetry is text-free; missing provider usage stays explicitly missing and is never counted as zero measured usage.
+10. TypeScript gates compare only explicit constrained fields; free-text claims are evaluated by Sara or one bounded verifier, never by pretending string matching detects semantic contradiction.
+11. Every phase deadline is bounded by the request deadline, with at least 25 seconds reserved for synthesis.
 
 ## Slice graph and gates
 
@@ -50,8 +59,13 @@ Three independent plan drafts agreed that the visible event path and most orches
 3. [03 — Review and handoff records](slices/03-review-handoffs.md): define review assignments/edges and result transitions; synthesize only completed evidence; test successful and failed handoffs.
 4. [04 — Visible workflow](slices/04-visible-workflow.md): render truthful live and archived activity, including failures and cancellation, with keyboard and mobile behavior checked in the app.
 5. [05 — End-to-end proof](slices/05-end-to-end-proof.md): deterministic provider-backed one-prompt flow through HTTP/SSE, reducer, panel, final synthesis, and archive. Run typecheck, tests, build, and Intelligent UI verification.
+6. [06 — Nonblocking supervision](slices/06-nonblocking-supervision.md): detached serialized checks, a phase-close abort fence, and deterministic settlement/release tests. **Done** in the current pass.
+7. [07 — Baseline telemetry](slices/07-baseline-telemetry.md): privacy-safe run records, 20% shadow decisions, explicit missing usage, release outcomes, and independent critical-path accounting.
+8. [08 — Structured results](slices/08-structured-results.md): compact specialist envelopes with validated mechanical fields and typed archived/UI projections; retain plain-text fallback for legacy runs.
+9. [09 — Conditional verification](slices/09-conditional-verification.md): remove routine peer reviews and replies; trigger no verifier by default, and cap flagged runs at one adversarial pass.
+10. [10 — Request-deadline budgets](slices/10-phase-budgets.md): use the actual request deadline, 25-second synthesis reserve, planner cap, and verifier minimum window to bound upstream phases.
 
-Each slice preserves existing contracts unless its own seam requires a narrow additive contract change. Re-run the smallest owning gate after each fix. Do not commit or push without a separate user request.
+Each slice preserves existing SSE and archived-state behavior; new result fields are optional. Re-run the smallest owning gate after each fix, then run the repository's required typecheck, test, and build gates before an atomic commit/push.
 
 ## Visual review gates
 
@@ -60,10 +74,13 @@ Any slice that changes the UI must use `screenshot-critique` as its last visual 
 ## Known issues and limits
 
 - The default session adapter shares the selected provider/model and has no tool executor; a tool-capable adapter is the next integration.
-- Multi-call orchestration can approach the existing 90-second chat timeout and incurs extra provider cost.
+- Existing topology can make up to 17 provider calls for a four-specialist run. Baseline telemetry will determine which calls create measurable value.
+- Provider results expose normalized input/output/total token counts, but not cached-token counts; aborted streams may omit final usage entirely.
+- Free-text claims cannot be reliably compared by deterministic code. Structured machine-gatable signals only trigger verification; they do not establish factual truth.
+- The 90-second request timeout is currently global. Phase budgets are not implemented yet; synthesis protection is introduced in slice 10.
 - A fully automatic model route adds a coordinator request to full chat. Slice 01 must bound its prompt/output and preserve abort behavior.
 - Exact concurrent message arrival order is nondeterministic; tests should assert causality and terminal state, not incidental ordering.
 
 ## Next Agent Prompt
 
-Connect the upcoming tool runtime to `runAgentSession` and its `onToolEvent` callback. Keep tool execution policy and implementations in that adapter. Then verify live and archived panel behavior, HTTP/SSE events, failure/cancellation, handoffs, and synthesis. Do not commit or push without a separate request.
+Continue the orchestration refinement from slice 07. Add text-free per-run telemetry and 20% shadow supervision; do not log generated roles, assignments, prompts, reports, or outputs. Preserve absent usage as missing, track release lag and running count, and measure compute savings separately from whether a release shortens the critical path. Add deterministic tests for shadow and active behavior. Keep provider tool execution out of scope. Update this handoff and the global checklist before ending your pass.
