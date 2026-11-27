@@ -59,13 +59,25 @@ test("coordinator routes direct and complex prompts without keyword matching", a
         text: JSON.stringify({
           mode: "swarm",
           goal: "Recommend a datastore for course enrollment",
+          decisionAxis: {
+            axisId: "datastore_choice",
+            question: "Which datastore should the team choose?",
+            allowedPositions: ["postgresql", "mongodb"],
+          },
           specialists: [
-            { id: "data", name: "Data modeler", role: "Data", objective: "Compare data models." },
+            {
+              id: "data",
+              name: "Data modeler",
+              role: "Data",
+              objective: "Compare data models.",
+              doNotCover: ["operational cost comparison"],
+            },
             {
               id: "operations",
               name: "Operations reviewer",
               role: "Ops",
               objective: "Compare operational costs.",
+              doNotCover: ["data model comparison"],
             },
           ],
         }),
@@ -78,7 +90,12 @@ test("coordinator routes direct and complex prompts without keyword matching", a
     },
   });
   assert.equal(routeSwarm.mode, "swarm");
-  if (routeSwarm.mode === "swarm") assert.equal(routeSwarm.specialists.length, 2);
+  if (routeSwarm.mode === "swarm") {
+    assert.equal(routeSwarm.specialists.length, 2);
+    assert.equal(routeSwarm.specialists[0]?.doNotCover?.[0], "operational cost comparison");
+    assert.equal(routeSwarm.specialists[1]?.decisionAxis?.axisId, "datastore_choice");
+    assert.deepEqual(routeSwarm.decisionAxis?.allowedPositions, ["postgresql", "mongodb"]);
+  }
 });
 
 test("explicit swarm mode forces a fallback plan; off and voice skip the coordinator", async () => {
@@ -217,6 +234,19 @@ test("runAgentSwarmOrchestration decomposes, executes specialists in parallel, c
   assert.equal(result.swarmState.phase, "completed");
   assert.equal(result.swarmState.agents.length, 2);
   assert.ok(result.swarmState.agents.every((a) => a.status === "completed"));
+  assert.ok(
+    result.swarmState.agents.every((a) => a.specialistResult?.parseStatus === "prose_fallback")
+  );
+  assert.ok(result.swarmState.agents.every((a) => a.specialistResult?.confidence === "low"));
+  assert.ok(
+    !events.some(
+      (event) =>
+        event.type === "swarm_agent_update" &&
+        event.agent.status === "running" &&
+        event.agent.summary?.includes("Specialist brief")
+    ),
+    "raw specialist token streams do not reach coordination cards"
+  );
   assert.equal(result.swarmState.toolsAvailable, false);
   assert.deepEqual(result.swarmState.delegatedContext, [
     { role: "user", content: "Release a swarm of specialists to explain Distributed Consensus." },
@@ -249,13 +279,10 @@ test("runAgentSwarmOrchestration decomposes, executes specialists in parallel, c
   assert.ok(events.some((e) => e.type === "swarm_phase" && e.phase === "handoffs"));
   assert.ok(events.some((e) => e.type === "swarm_phase" && e.phase === "completed"));
   assert.ok(
-    events.some(
-      (event) =>
-        event.type === "swarm_agent_update" &&
-        event.agent.status === "running" &&
-        Boolean(event.agent.summary)
+    !events.some(
+      (event) => event.type === "swarm_agent_update" && event.agent.status === "running" && Boolean(event.agent.summary)
     ),
-    "streaming workers publish partial reports while they are still running"
+    "specialist cards wait for a complete parsed result instead of showing raw tokens"
   );
 });
 
@@ -833,7 +860,7 @@ test("runAgentSwarmOrchestration marks a specialist with an empty report as fail
             providerUsed: "google",
           };
         }
-        if (params.systemInstruction.includes("Architect")) {
+        if (params.systemInstruction.includes("Your sole responsibility: Explain Raft.")) {
           return { text: "  \n", modelUsed: "gemini-3.8-flash", providerUsed: "google" };
         }
         return {
@@ -855,7 +882,7 @@ test("runAgentSwarmOrchestration marks a specialist with an empty report as fail
   );
   assert.equal(result.swarmState.agents.find((agent) => agent.id === "b")?.status, "completed");
   assert.equal(result.swarmState.messages.filter((message) => message.round === 1).length, 1);
-  assert.equal(result.swarmState.messages[0]?.content, "Specialist findings.");
+  assert.match(result.swarmState.messages[0]?.content ?? "", /### Headline\s+Specialist findings\./);
 });
 
 test("runAgentSwarmOrchestration identifies when coordinator planning falls back to default specialists", async () => {
@@ -1166,4 +1193,119 @@ test("telemetry sink sync and async failures never fail the response", async () 
     });
     assert.equal(result.text, "Final answer.");
   }
+});
+
+test("structured specialist results reach Sara as formatted findings and retain only parse enums in telemetry", async () => {
+  let peerReviewInput = "";
+  let synthesisInstruction = "";
+  let telemetry: unknown;
+  const result = await runAgentSwarmOrchestration({
+    payload: makeRequest({ swarmMode: "swarm" }),
+    baseParams: { modelId: "gemini-3.8-flash" },
+    systemInstruction: "Sara",
+    plan: {
+      mode: "swarm",
+      goal: "Choose a migration approach",
+      planningFallback: false,
+      decisionAxis: {
+        axisId: "migration_timing",
+        question: "When should the migration happen?",
+        allowedPositions: ["now", "staged", "defer"],
+      },
+      specialists: [
+        {
+          id: "reliability",
+          name: "Reliability analyst",
+          role: "Reliability",
+          objective: "Assess rollout risk.",
+          doNotCover: ["migration cost, owned by Cost analyst"],
+          decisionAxis: {
+            axisId: "migration_timing",
+            question: "When should the migration happen?",
+            allowedPositions: ["now", "staged", "defer"],
+          },
+        },
+        {
+          id: "cost",
+          name: "Cost analyst",
+          role: "Cost",
+          objective: "Assess migration cost.",
+          doNotCover: ["rollout risk, owned by Reliability analyst"],
+          decisionAxis: {
+            axisId: "migration_timing",
+            question: "When should the migration happen?",
+            allowedPositions: ["now", "staged", "defer"],
+          },
+        },
+      ],
+    },
+    resolveSupervisionMode: () => "disabled",
+    telemetrySink: {
+      record: (record) => {
+        telemetry = record;
+      },
+    },
+    deps: {
+      generateChat: async (params) => {
+        if (params.systemInstruction.includes("Review your peer specialists")) {
+          peerReviewInput += params.messages.map((message) => message.content).join("\n");
+          return {
+            text: '{"targetAgentId":"coordinator","message":"Review complete."}',
+            modelUsed: "gemini-3.8-flash",
+            providerUsed: "google",
+          };
+        }
+        synthesisInstruction = params.systemInstruction;
+        return {
+          text: "Recommend a staged rollout.",
+          modelUsed: "gemini-3.8-flash",
+          providerUsed: "google",
+        };
+      },
+      generateChatStream: async () => {
+        throw new Error("Streaming is not expected in this test.");
+      },
+      runAgentSession: async ({ agentId, params }) => {
+        assert.ok(params.systemInstruction.includes("Do not cover these sibling assignments:"));
+        assert.ok(params.systemInstruction.includes("Decision axis:"));
+        return {
+          text: JSON.stringify({
+            confidence: "high",
+            hasBlockingGap: false,
+            axisPosition: {
+              axisId: "migration_timing",
+              position: agentId === "cost" ? "defer" : "staged",
+            },
+            headline: `${agentId} supports a staged rollout.`,
+            conclusion: "A staged rollout limits operational risk.",
+            keyPoints: [
+              { claim: "The change can be rolled back.", basis: "reasoning", confidence: "high" },
+            ],
+            assumptions: ["Monitoring is available."],
+            gaps: [],
+          }),
+          modelUsed: "gemini-3.8-flash",
+          providerUsed: "google",
+          usage: { inputTokens: 5, outputTokens: 12, totalTokens: 17 },
+        };
+      },
+    },
+  });
+
+  assert.ok(
+    result.swarmState.agents.every((agent) => agent.specialistResult?.parseStatus === "strict_json")
+  );
+  assert.deepEqual(
+    result.swarmState.agents.map((agent) => agent.specialistResult?.axisPosition?.position),
+    ["staged", "defer"]
+  );
+  assert.match(peerReviewInput, /### Headline/);
+  assert.match(synthesisInstruction, /### Claims/);
+  assert.match(synthesisInstruction, /reasoning \| high/);
+  assert.doesNotMatch(synthesisInstruction, /"confidence"\s*:/);
+  const record = telemetry as { specialists: Array<{ parseStatus: string | null }> };
+  assert.deepEqual(
+    record.specialists.map((specialist) => specialist.parseStatus),
+    ["strict_json", "strict_json"]
+  );
 });

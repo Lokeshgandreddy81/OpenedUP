@@ -2,9 +2,9 @@
 
 ## Next Agent Prompt
 
-Status: orchestration is live; the next refinement is in progress. On 2026-11-28 the specialist phase was decoupled from supervision: workers no longer await supervisor calls, the serialized supervisor queue receives its own abort signal, and closing the specialist phase cancels pending supervision. Focused backend lifecycle tests and workspace typechecks pass. The default adapter remains text-only; tool execution is intentionally left for a later tool-runtime integration.
+Status: orchestration is live; slices 06–08 are implemented. Supervision is detached from specialist completion and fenced at phase close. Per-run text-free telemetry is emitted through the injected sink (defaulting to the structured application logger), with deterministic shadow sampling and explicit missing-usage accounting. Specialist responses now normalize to bounded envelopes, prose fallback, and Markdown prompt input; raw specialist token deltas are no longer shown in coordination. The default adapter remains text-only; tool execution is intentionally left for a later tool-runtime integration. Production ingestion of telemetry has not yet been verified.
 
-Next pickup: add privacy-safe baseline telemetry, including 20% shadow supervision and separate compute versus critical-path measures ([slice 07](slices/07-baseline-telemetry.md)). Then add structured specialist results, replace routine peer review with a deterministic trigger plus one bounded verifier, and enforce request-deadline phase budgets ([slices 08–10](slices/08-structured-results.md), [09 — conditional verification](slices/09-conditional-verification.md), [10 — phase budgets](slices/10-phase-budgets.md)). Update this section before ending your pass.
+Next pickup: replace routine peer review and directed replies with deterministic machine-gated conditions and at most one bounded verifier ([slice 09](slices/09-conditional-verification.md)), then enforce request-deadline phase budgets with protected synthesis time ([slice 10](slices/10-phase-budgets.md)). Review baseline telemetry once staging or production traces are available. Update this section before ending your pass.
 
 Global checklist:
 
@@ -14,8 +14,8 @@ Global checklist:
 - [ ] Refine live and archived UI to show actual assignments, arriving reports, review transitions, failures, and coordinator synthesis in Sara's visual system. ([slice 04](slices/04-visible-workflow.md))
 - [ ] Prove the one-prompt end-to-end flow with deterministic provider fixtures and browser evidence. ([slice 05](slices/05-end-to-end-proof.md))
 - [x] Keep supervision off the specialist critical path and fence late decisions after the phase closes. ([slice 06](slices/06-nonblocking-supervision.md))
-- [ ] Record privacy-safe per-run telemetry and compare active with 20% shadow supervision. ([slice 07](slices/07-baseline-telemetry.md))
-- [ ] Return compact specialist results with explicit mechanical signals and synthesis-readable claims. ([slice 08](slices/08-structured-results.md))
+- [x] Record privacy-safe per-run telemetry and compare active with 20% shadow supervision. ([slice 07](slices/07-baseline-telemetry.md))
+- [x] Return compact specialist results with explicit mechanical signals and synthesis-readable claims. ([slice 08](slices/08-structured-results.md))
 - [ ] Remove routine peer-review chatter; run at most one bounded verifier only for explicit machine-gatable triggers. ([slice 09](slices/09-conditional-verification.md))
 - [ ] Derive phase deadlines from the request deadline while protecting at least 25 seconds for synthesis. ([slice 10](slices/10-phase-budgets.md))
 
@@ -83,4 +83,4 @@ Any slice that changes the UI must use `screenshot-critique` as its last visual 
 
 ## Next Agent Prompt
 
-Continue the orchestration refinement from slice 07. Add text-free per-run telemetry and 20% shadow supervision; do not log generated roles, assignments, prompts, reports, or outputs. Preserve absent usage as missing, track release lag and running count, and measure compute savings separately from whether a release shortens the critical path. Add deterministic tests for shadow and active behavior. Keep provider tool execution out of scope. Update this handoff and the global checklist before ending your pass.
+Continue orchestration refinement at slice 09. Remove routine peer-review and handoff-reply calls, add only one bounded verifier when validated mechanical signals or strict planner risk require it, and have Sara handle ordinary prose disagreements during synthesis. Preserve text-free telemetry and the compact structured specialist contract. Keep provider tool execution out of scope. Update this handoff and global checklist after the slice lands.

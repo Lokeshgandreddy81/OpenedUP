@@ -72,9 +72,26 @@ function AgentState({
 }
 
 function AgentTrace({ agent, swarm }: { agent: ChatSubagentNode; swarm: ChatSwarmState }) {
+  const result = agent.specialistResult;
   return (
     <div className="ml-5 max-w-2xl space-y-3 py-1 pl-3 text-sm text-neutral-700">
       <p className="whitespace-pre-wrap">{agent.objective}</p>
+      {agent.doNotCover && agent.doNotCover.length > 0 && (
+        <section>
+          <h4 className="font-medium text-neutral-900">Scope boundaries</h4>
+          <ul className="mt-1 list-disc space-y-1 pl-5">
+            {agent.doNotCover.map((boundary) => (
+              <li key={boundary}>{boundary}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {agent.decisionAxis && (
+        <p className="text-xs text-neutral-500">
+          Decision axis · {agent.decisionAxis.question} (
+          {agent.decisionAxis.allowedPositions.join(" · ")})
+        </p>
+      )}
       {agent.releaseReason && (
         <p className="text-xs text-neutral-500">Sara released this agent: {agent.releaseReason}</p>
       )}
@@ -98,19 +115,80 @@ function AgentTrace({ agent, swarm }: { agent: ChatSubagentNode; swarm: ChatSwar
         </section>
       )}
 
-      {agent.summary && (
-        <section aria-live={agent.status === "running" ? "polite" : undefined}>
-          <h4 className="font-medium text-neutral-900">
-            {agent.status === "completed" ? "Output" : "Current output"}
-          </h4>
-          <div className="agent-trace-output mt-1 max-h-[min(70vh,42rem)] overflow-auto bg-white px-3 py-2.5">
-            <AssistantResponse
-              content={agent.summary}
-              isStreaming={agent.status === "running"}
-              showSpeechPlayback={false}
-            />
+      {result ? (
+        <section
+          aria-live={agent.status === "running" ? "polite" : undefined}
+          className="space-y-3"
+        >
+          <div>
+            <h4 className="font-medium text-neutral-900">Conclusion</h4>
+            <p className="mt-1 whitespace-pre-wrap">{result.conclusion || result.headline}</p>
           </div>
+          {result.keyPoints.length > 0 && (
+            <section>
+              <h4 className="font-medium text-neutral-900">Key findings</h4>
+              <ul className="mt-1 list-disc space-y-1 pl-5">
+                {result.keyPoints.map((point, index) => (
+                  <li key={`${index}-${point.claim}`}>
+                    {point.claim}{" "}
+                    <span className="text-xs text-neutral-500">
+                      {point.basis} · {point.confidence}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {result.assumptions.length > 0 && (
+            <section>
+              <h4 className="font-medium text-neutral-900">Assumptions</h4>
+              <ul className="mt-1 list-disc space-y-1 pl-5">
+                {result.assumptions.map((assumption) => (
+                  <li key={assumption}>{assumption}</li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {result.gaps.length > 0 && (
+            <section>
+              <h4 className="font-medium text-neutral-900">Gaps</h4>
+              <ul className="mt-1 list-disc space-y-1 pl-5">
+                {result.gaps.map((gap) => (
+                  <li key={gap}>{gap}</li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {result.rawFallbackText && (
+            <details className="pt-1">
+              <summary className="cursor-pointer text-xs text-neutral-500">
+                Original specialist note
+              </summary>
+              <div className="mt-2">
+                <AssistantResponse
+                  content={result.rawFallbackText}
+                  isStreaming={false}
+                  showSpeechPlayback={false}
+                />
+              </div>
+            </details>
+          )}
         </section>
+      ) : (
+        agent.summary && (
+          <section aria-live={agent.status === "running" ? "polite" : undefined}>
+            <h4 className="font-medium text-neutral-900">
+              {agent.status === "completed" ? "Output" : "Current output"}
+            </h4>
+            <div className="agent-trace-output mt-1 max-h-[min(70vh,42rem)] overflow-auto bg-white px-3 py-2.5">
+              <AssistantResponse
+                content={agent.summary}
+                isStreaming={agent.status === "running"}
+                showSpeechPlayback={false}
+              />
+            </div>
+          </section>
+        )
       )}
     </div>
   );
@@ -245,6 +323,19 @@ export function AgentSwarmPanel({
                   >
                     <AgentState status={agent.status} reviewStatus={agent.reviewStatus} />
                     <span className="truncate">{agent.name}</span>
+                    {agent.specialistResult && (
+                      <>
+                        <span className="min-w-0 flex-1 truncate text-xs text-neutral-600">
+                          {agent.specialistResult.headline}
+                        </span>
+                        <span className="shrink-0 text-[11px] text-neutral-500">
+                          {agent.specialistResult.confidence} ·{" "}
+                          {agent.specialistResult.unverifiedAssumptionsCount} assumption
+                          {agent.specialistResult.unverifiedAssumptionsCount === 1 ? "" : "s"}
+                          {agent.specialistResult.hasBlockingGap ? " · gap" : ""}
+                        </span>
+                      </>
+                    )}
                     {(agent.status === "failed" || agent.reviewStatus === "failed") && (
                       <span className="shrink-0 text-xs text-red-600" role="status">
                         Failed

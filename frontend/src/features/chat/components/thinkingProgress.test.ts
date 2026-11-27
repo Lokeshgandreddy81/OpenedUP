@@ -74,6 +74,20 @@ test("swarm progress events track subagent lifecycle and inter-agent messages", 
       status: "completed",
       reviewStatus: "failed",
       summary: "Raft uses leader election.",
+      specialistResult: {
+        confidence: "medium",
+        unverifiedAssumptionsCount: 1,
+        hasBlockingGap: false,
+        axisPosition: null,
+        headline: "Raft elects a leader.",
+        conclusion: "The leader coordinates log replication.",
+        keyPoints: [
+          { claim: "Terms prevent stale leaders.", basis: "reasoning", confidence: "high" },
+        ],
+        assumptions: ["The cluster can reach a majority."],
+        gaps: [],
+        parseStatus: "strict_json",
+      },
     },
   });
   progress = applyChatProgressEvent(progress, {
@@ -121,6 +135,7 @@ test("swarm progress events track subagent lifecycle and inter-agent messages", 
     assert.equal(progress.swarm.phase, "completed");
     assert.equal(progress.swarm.agents[0]?.status, "completed");
     assert.equal(progress.swarm.agents[0]?.reviewStatus, "failed");
+    assert.equal(progress.swarm.agents[0]?.specialistResult?.headline, "Raft elects a leader.");
     assert.equal(progress.swarm.messages.length, 1);
     assert.equal(progress.swarm.toolEvents[0]?.status, "completed");
   }

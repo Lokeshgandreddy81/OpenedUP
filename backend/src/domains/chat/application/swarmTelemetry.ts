@@ -1,3 +1,5 @@
+import type { EnvelopeParseStatus } from "@charan-interiors/contracts";
+
 export type SupervisionMode = "active" | "shadow" | "disabled";
 
 export type SpecialistOutcome =
@@ -35,6 +37,7 @@ export interface SpecialistTelemetry {
   inputTokens: number | null;
   outputTokens: number | null;
   shadowCounterfactual: ShadowCounterfactual | null;
+  parseStatus: EnvelopeParseStatus | null;
 }
 
 export interface SwarmRunTelemetry {

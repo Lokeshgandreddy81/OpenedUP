@@ -6,6 +6,10 @@ import type {
   ChatSubagentNode,
   ChatSwarmPhase,
   ChatSwarmState,
+  ConfidenceLevel,
+  EnvelopeParseStatus,
+  PlannedDecisionAxis,
+  SpecialistEnvelope,
 } from "@charan-interiors/contracts";
 
 export type LiveChatProgress =
@@ -32,6 +36,96 @@ const SUBAGENT_STATUSES = new Set([
   "cancelled",
 ]);
 const REVIEW_STATUSES = new Set(["pending", "completed", "failed", "not_required"]);
+
+function normalizeDecisionAxis(value: unknown): PlannedDecisionAxis | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const axis = value as Record<string, unknown>;
+  if (
+    typeof axis.axisId !== "string" ||
+    typeof axis.question !== "string" ||
+    !Array.isArray(axis.allowedPositions)
+  )
+    return null;
+  const allowedPositions = axis.allowedPositions
+    .filter(
+      (position): position is string => typeof position === "string" && Boolean(position.trim())
+    )
+    .slice(0, 4)
+    .map((position) => position.slice(0, 48));
+  return allowedPositions.length >= 2
+    ? { axisId: axis.axisId.slice(0, 48), question: axis.question.slice(0, 180), allowedPositions }
+    : null;
+}
+
+function normalizeSpecialistEnvelope(value: unknown): SpecialistEnvelope | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const envelope = value as Record<string, unknown>;
+  const confidence = envelope.confidence;
+  const parseStatus = envelope.parseStatus;
+  if (
+    (confidence !== "high" && confidence !== "medium" && confidence !== "low") ||
+    (parseStatus !== "strict_json" &&
+      parseStatus !== "repaired_json" &&
+      parseStatus !== "prose_fallback") ||
+    typeof envelope.headline !== "string" ||
+    typeof envelope.conclusion !== "string" ||
+    typeof envelope.hasBlockingGap !== "boolean" ||
+    !Array.isArray(envelope.keyPoints) ||
+    !Array.isArray(envelope.assumptions) ||
+    !Array.isArray(envelope.gaps)
+  )
+    return null;
+  const keyPoints = envelope.keyPoints.slice(0, 5).flatMap((value) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return [];
+    const point = value as Record<string, unknown>;
+    if (
+      typeof point.claim !== "string" ||
+      (point.basis !== "user_context" &&
+        point.basis !== "reasoning" &&
+        point.basis !== "assumption") ||
+      (point.confidence !== "high" && point.confidence !== "medium" && point.confidence !== "low")
+    )
+      return [];
+    return [
+      {
+        claim: point.claim.slice(0, 220),
+        basis: point.basis as SpecialistEnvelope["keyPoints"][number]["basis"],
+        confidence: point.confidence as ConfidenceLevel,
+      },
+    ];
+  });
+  const cleanStrings = (items: unknown[], limit: number) =>
+    items
+      .filter((item): item is string => typeof item === "string" && Boolean(item.trim()))
+      .slice(0, limit)
+      .map((item) => item.trim().slice(0, 220));
+  const rawAxis = envelope.axisPosition;
+  const axisPosition =
+    rawAxis && typeof rawAxis === "object" && !Array.isArray(rawAxis)
+      ? (rawAxis as Record<string, unknown>)
+      : null;
+  const normalized: SpecialistEnvelope = {
+    confidence: confidence as ConfidenceLevel,
+    unverifiedAssumptionsCount: Math.max(0, Number(envelope.unverifiedAssumptionsCount) || 0),
+    hasBlockingGap: envelope.hasBlockingGap,
+    axisPosition:
+      axisPosition &&
+      typeof axisPosition.axisId === "string" &&
+      typeof axisPosition.position === "string"
+        ? { axisId: axisPosition.axisId.slice(0, 48), position: axisPosition.position.slice(0, 48) }
+        : null,
+    headline: envelope.headline.slice(0, 180),
+    conclusion: envelope.conclusion.slice(0, 900),
+    keyPoints,
+    assumptions: cleanStrings(envelope.assumptions, 4),
+    gaps: cleanStrings(envelope.gaps, 3),
+    parseStatus: parseStatus as EnvelopeParseStatus,
+    ...(parseStatus === "prose_fallback" && typeof envelope.rawFallbackText === "string"
+      ? { rawFallbackText: envelope.rawFallbackText.slice(0, 4_000) }
+      : {}),
+  };
+  return normalized;
+}
 
 export function normalizeChatSwarmState(value: unknown): ChatSwarmState | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -68,11 +162,27 @@ export function normalizeChatSwarmState(value: unknown): ChatSwarmState | null {
     ) {
       return null;
     }
+    const decisionAxis =
+      agent.decisionAxis === null ? null : normalizeDecisionAxis(agent.decisionAxis);
+    const specialistResult = normalizeSpecialistEnvelope(agent.specialistResult);
     agents.push({
       id: agent.id,
       name: agent.name,
       role: agent.role,
       objective: agent.objective,
+      ...(Array.isArray(agent.doNotCover)
+        ? {
+            doNotCover: agent.doNotCover
+              .filter((item): item is string => typeof item === "string")
+              .slice(0, 4)
+              .map((item) => item.slice(0, 160)),
+          }
+        : {}),
+      ...(decisionAxis !== null
+        ? { decisionAxis }
+        : agent.decisionAxis === null
+          ? { decisionAxis: null }
+          : {}),
       ...(typeof agent.delegatedInstruction === "string"
         ? { delegatedInstruction: agent.delegatedInstruction.slice(0, 4_000) }
         : {}),
@@ -81,6 +191,7 @@ export function normalizeChatSwarmState(value: unknown): ChatSwarmState | null {
         ? { reviewStatus: agent.reviewStatus as NonNullable<ChatSubagentNode["reviewStatus"]> }
         : {}),
       ...(typeof agent.summary === "string" ? { summary: agent.summary.slice(0, 4_000) } : {}),
+      ...(specialistResult ? { specialistResult } : {}),
       ...(typeof agent.releaseReason === "string"
         ? { releaseReason: agent.releaseReason.slice(0, 280) }
         : {}),

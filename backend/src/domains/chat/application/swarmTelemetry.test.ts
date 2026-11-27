@@ -104,6 +104,7 @@ test("counterfactual critical path accounts for all shadow releases", () => {
     usageReported: true,
     inputTokens: 100,
     outputTokens: 20,
+    parseStatus: null,
     shadowCounterfactual:
       decision === null
         ? null

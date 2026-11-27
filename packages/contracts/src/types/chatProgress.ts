@@ -10,6 +10,36 @@ export type ChatSubagentStatus =
   "queued" | "running" | "completed" | "released" | "failed" | "cancelled";
 export type ChatSubagentReviewStatus = "pending" | "completed" | "failed" | "not_required";
 
+export type ClaimBasis = "user_context" | "reasoning" | "assumption";
+export type ConfidenceLevel = "high" | "medium" | "low";
+export type EnvelopeParseStatus = "strict_json" | "repaired_json" | "prose_fallback";
+
+export interface PlannedDecisionAxis {
+  axisId: string;
+  question: string;
+  allowedPositions: string[];
+}
+
+export interface SpecialistClaim {
+  claim: string;
+  basis: ClaimBasis;
+  confidence: ConfidenceLevel;
+}
+
+export interface SpecialistEnvelope {
+  confidence: ConfidenceLevel;
+  unverifiedAssumptionsCount: number;
+  hasBlockingGap: boolean;
+  axisPosition: { axisId: string; position: string } | null;
+  headline: string;
+  conclusion: string;
+  keyPoints: SpecialistClaim[];
+  assumptions: string[];
+  gaps: string[];
+  parseStatus: EnvelopeParseStatus;
+  rawFallbackText?: string;
+}
+
 export type ChatSwarmPhase =
   | "planning"
   | "spawning"
@@ -25,8 +55,11 @@ export interface ChatSubagentNode {
   name: string;
   role: string;
   objective: string;
+  doNotCover?: string[];
+  decisionAxis?: PlannedDecisionAxis | null;
   delegatedInstruction?: string;
   status: ChatSubagentStatus;
+  specialistResult?: SpecialistEnvelope;
   reviewStatus?: ChatSubagentReviewStatus;
   summary?: string;
   releaseReason?: string;

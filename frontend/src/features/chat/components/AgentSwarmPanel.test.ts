@@ -343,3 +343,52 @@ test("agent panel labels failed and cancelled terminal runs honestly", async () 
   assert.match(failedMarkup, />Failed</);
   assert.match(cancelledMarkup, />Cancelled</);
 });
+
+test("structured specialist result is scannable and expands detailed findings", async () => {
+  const { AgentSwarmPanel } = await import("./AgentSwarmPanel.js");
+  const markup = renderToStaticMarkup(
+    createElement(AgentSwarmPanel, {
+      swarm: {
+        swarmId: "run-structured",
+        goal: "Review the release plan",
+        phase: "completed",
+        agents: [
+          {
+            id: "reviewer",
+            name: "Release reviewer",
+            role: "Risk review",
+            objective: "Find release-blocking risks.",
+            status: "completed",
+            summary: "The rollback path needs a rehearsal.",
+            specialistResult: {
+              confidence: "medium",
+              unverifiedAssumptionsCount: 1,
+              hasBlockingGap: true,
+              axisPosition: null,
+              headline: "The rollback path needs a rehearsal.",
+              conclusion: "Rehearse rollback before release.",
+              keyPoints: [
+                {
+                  claim: "Recovery time is unmeasured.",
+                  basis: "assumption",
+                  confidence: "medium",
+                },
+              ],
+              assumptions: ["The rehearsal environment matches production."],
+              gaps: ["No measured recovery time is available."],
+              parseStatus: "strict_json",
+            },
+          },
+        ],
+        messages: [],
+        toolEvents: [],
+      },
+    })
+  );
+
+  assert.match(markup, /The rollback path needs a rehearsal\./);
+  assert.match(markup, /medium · 1 assumption · gap/);
+  assert.match(markup, /Conclusion/);
+  assert.match(markup, /Recovery time is unmeasured\./);
+  assert.match(markup, /The rehearsal environment matches production\./);
+});
