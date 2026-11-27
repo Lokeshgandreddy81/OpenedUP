@@ -1,5 +1,7 @@
 import fs from "node:fs";
+import console from "node:console";
 import path from "node:path";
+import process from "node:process";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 

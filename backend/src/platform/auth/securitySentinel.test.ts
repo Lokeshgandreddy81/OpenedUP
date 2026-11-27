@@ -11,7 +11,7 @@ import {
   verifySupabaseAccessToken,
   InvalidSupabaseAccessTokenError,
 } from "./supabaseAuth.js";
-// @ts-ignore - audit-secrets.mjs is an ES module script
+// @ts-expect-error The repository audit CLI is JavaScript and does not publish declarations.
 import { runSecretsAudit } from "../../../../scripts/audit-secrets.mjs";
 
 function mockRes() {

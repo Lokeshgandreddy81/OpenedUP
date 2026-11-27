@@ -12,7 +12,10 @@
  */
 
 import fs from 'node:fs';
+import console from 'node:console';
 import path from 'node:path';
+import process from 'node:process';
+import { setTimeout } from 'node:timers';
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -84,7 +87,11 @@ async function acquireLock(agentId) {
             continue;
           }
         } catch {
-          try { fs.unlinkSync(LOCK_FILE); } catch {}
+          try {
+            fs.unlinkSync(LOCK_FILE);
+          } catch {
+            // The lock may already have been removed by another process.
+          }
           continue;
         }
 
@@ -126,7 +133,9 @@ function updateTeamBus(agentId, status, details = {}) {
     if (fs.existsSync(BUS_FILE)) {
       try {
         busData = JSON.parse(fs.readFileSync(BUS_FILE, 'utf8'));
-      } catch {}
+      } catch {
+        // Keep the existing team bus data when the file is temporarily malformed.
+      }
     }
 
     busData.agents[agentId] = {
@@ -245,6 +254,7 @@ async function main() {
       try {
         run('git pull --rebase origin main');
       } catch {
+        // Fetching the branch below handles failures from pull --rebase.
         run('git fetch origin main');
       }
 

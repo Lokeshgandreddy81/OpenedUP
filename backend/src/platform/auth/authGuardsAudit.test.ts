@@ -127,6 +127,8 @@ test("security audit: API authorization guards enforce strict JWT verification &
 
     try {
       fs.rmSync(directory, { recursive: true, force: true });
-    } catch {}
+    } catch {
+      // Temporary directory cleanup is best-effort after the assertions finish.
+    }
   }
 });

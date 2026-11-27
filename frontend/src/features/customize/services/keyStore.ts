@@ -581,20 +581,16 @@ export function useProviderKeys() {
     async (provider: ProviderId, baseUrl: string) => {
       if (!user) throw new Error("Sign in before saving a provider endpoint.");
       const requestUserId = user.uid;
-      try {
-        const response = await fetchAccountCredentialRequest(requestUserId, "/api/credentials", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ provider, baseUrl }),
-        });
-        if (!response.ok) {
-          throw await getCredentialError(
-            response,
-            "Could not save provider endpoint to your account."
-          );
-        }
-      } catch (err) {
-        throw err;
+      const response = await fetchAccountCredentialRequest(requestUserId, "/api/credentials", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ provider, baseUrl }),
+      });
+      if (!response.ok) {
+        throw await getCredentialError(
+          response,
+          "Could not save provider endpoint to your account."
+        );
       }
       if (currentUserIdRef.current !== requestUserId) {
         throw new Error("The signed-in account changed. Retry saving the provider endpoint.");
@@ -609,22 +605,18 @@ export function useProviderKeys() {
     async (provider: ProviderId) => {
       if (user) {
         const requestUserId = user.uid;
-        try {
-          const response = await fetchAccountCredentialRequest(
-            requestUserId,
-            `/api/credentials/${encodeURIComponent(provider)}`,
-            {
-              method: "DELETE",
-            }
-          );
-          if (!response.ok) {
-            throw await getCredentialError(
-              response,
-              "Could not remove provider key from your account."
-            );
+        const response = await fetchAccountCredentialRequest(
+          requestUserId,
+          `/api/credentials/${encodeURIComponent(provider)}`,
+          {
+            method: "DELETE",
           }
-        } catch (err) {
-          throw err;
+        );
+        if (!response.ok) {
+          throw await getCredentialError(
+            response,
+            "Could not remove provider key from your account."
+          );
         }
         if (currentUserIdRef.current !== requestUserId) {
           throw new Error("The signed-in account changed. Retry removing the provider key.");

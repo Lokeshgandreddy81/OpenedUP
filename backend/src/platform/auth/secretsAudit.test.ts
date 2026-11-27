@@ -7,7 +7,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, "..", "..", "..");
 
 test("automated secrets leak detection: repository and bundles contain zero exposed credentials", async () => {
-  // @ts-ignore
+  // @ts-expect-error The repository audit CLI is JavaScript and does not publish declarations.
   const { runSecretsAudit } = await import("../../../../scripts/audit-secrets.mjs");
   const auditResult = runSecretsAudit(ROOT_DIR);
 

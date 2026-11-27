@@ -1,3 +1,4 @@
+import console from "node:console";
 import { readFile } from "node:fs/promises";
 import { build } from "esbuild";
 

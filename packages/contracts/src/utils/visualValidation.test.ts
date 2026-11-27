@@ -77,11 +77,11 @@ test("normalizes compact single-line, 4-backtick, indented, and aliased visual f
 
   const fourBackticks = '````mermaid:flowchart\nflowchart TD\n  A[Start] --> B[End]\n````';
   const normFour = normalizeVisualFences(fourBackticks);
-  assert.match(normFour, /^```mermaid\nflowchart TD\n  A\[Start\] --> B\[End\]\n```$/);
+  assert.match(normFour, /^```mermaid\nflowchart TD\n {2}A\[Start\] --> B\[End\]\n```$/);
 
   const indented = '  ```mmd\n  sequenceDiagram\n    A->>B: ping\n  ```';
   const normIndented = normalizeVisualFences(indented);
-  assert.match(normIndented, /^```mermaid\n  sequenceDiagram\n    A->>B: ping\n```$/);
+  assert.match(normIndented, /^```mermaid\n {2}sequenceDiagram\n {4}A->>B: ping\n```$/);
 
   const compactJson = '```sara-ui:chart {"type":"chart","chartType":"bar","xAxisLabels":["A"],"series":[{"label":"S","values":[1]}]}```';
   const normJson = normalizeVisualFences(compactJson);

@@ -75,7 +75,7 @@ test("canonicalizes renderable visual fences and leaves ordinary code untouched"
   const result = canonicalizeCompositePresentationFences(response);
   assert.equal(result.presentationCount, 1);
   assert.match(result.content, /```sara-ui:composite/);
-  assert.match(result.content, /\"type\": \"composite\"/);
+  assert.match(result.content, /"type": "composite"/);
   assert.match(result.content, /```typescript[\s\S]*const example/);
 });
 

@@ -11,7 +11,9 @@
  */
 
 import fs from 'node:fs';
+import console from 'node:console';
 import path from 'node:path';
+import process from 'node:process';
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -224,7 +226,9 @@ export function runSecretsAudit() {
             }
           }
         }
-      } catch {}
+      } catch {
+        // Ignore unreadable bundle files; other bundle files are still scanned.
+      }
     }
   }
 
