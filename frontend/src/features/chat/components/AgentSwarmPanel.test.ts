@@ -30,7 +30,8 @@ test("completed agent activity keeps compact rows and hides coordination details
             delegatedInstruction: "Review rollback and release risks.",
             status: "completed",
             reviewStatus: "not_required",
-            summary: "## Findings\n\n- Confirm the rollback path is **tested**.",
+            summary:
+              "## Findings\n\n- Confirm the rollback path is **tested**.\n\n| Check | Status |\n| --- | --- |\n| Rollback | Ready |",
           },
         ],
         delegatedContext: [{ role: "user", content: "Review the release plan." }],
@@ -61,6 +62,12 @@ test("completed agent activity keeps compact rows and hides coordination details
   assert.match(markup, /User context/);
   assert.match(markup, /Review the release plan\./);
   assert.match(markup, /Output/);
+  assert.match(markup, /<h3[^>]*>Findings<\/h3>/);
+  assert.match(markup, /<strong>tested<\/strong>/);
+  assert.match(markup, /<ul><li>/);
+  assert.match(markup, /assistant-markdown-table/);
+  assert.doesNotMatch(markup, /<pre[^>]*>## Findings/);
+  assert.doesNotMatch(markup, /\*\*/);
   assert.doesNotMatch(markup, /Coordination|Release reviewer → Sara|Verify rollback readiness before release\./);
   assert.match(markup, /class="space-y-1\.5" aria-label="Subagents"/);
   assert.match(markup, /px-2\.5 py-1\.5 text-sm text-neutral-900/);
@@ -85,15 +92,37 @@ test("active agent activity shows live coordination messages", async () => {
             objective: "Review the design.",
             status: "running",
           },
+          {
+            id: "reliability",
+            name: "Reliability specialist",
+            role: "Reliability",
+            objective: "Check the recovery path.",
+            status: "running",
+          },
         ],
         messages: [
           {
             id: "handoff-1",
-            from: "Architecture specialist",
-            to: "Reliability specialist",
+            from: "architecture",
+            to: "reliability",
             round: 2,
-            content: "Please validate failover behavior.",
+            content: "Please **validate** failover behavior.",
             status: "completed",
+          },
+          {
+            id: "handoff-2",
+            from: "reliability",
+            to: "coordinator",
+            round: 3,
+            content: "I’m checking the recovery path now.",
+          },
+          {
+            id: "handoff-3",
+            from: "reliability",
+            to: "architecture",
+            round: 3,
+            content: "Please review the recovery notes.",
+            status: "sent",
           },
         ],
         toolEvents: [],
@@ -102,8 +131,17 @@ test("active agent activity shows live coordination messages", async () => {
   );
 
   assert.match(markup, /aria-label="Agent coordination"/);
-  assert.match(markup, /Architecture specialist → Reliability specialist/);
-  assert.match(markup, /Please validate failover behavior\./);
+  assert.match(markup, /Architecture specialist/);
+  assert.match(markup, /Reliability specialist/);
+  assert.match(markup, /Coordinator/);
+  assert.match(markup, /Round 2/);
+  assert.match(markup, /Round 3/);
+  assert.match(markup, /3 handoffs/);
+  assert.match(markup, /Please <strong>validate<\/strong> failover behavior\./);
+  assert.match(markup, />Delivered</);
+  assert.match(markup, />Sending</);
+  assert.match(markup, />Shared</);
+  assert.doesNotMatch(markup, /\*\*/);
 });
 
 test("active agent marks follow running and peer-review states only", async () => {

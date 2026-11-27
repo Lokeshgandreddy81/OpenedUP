@@ -1,11 +1,12 @@
 import React, { useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, CircleAlert, LoaderCircle, Share2 } from "lucide-react";
 import type {
   ChatSubagentNode,
   ChatSubagentReviewStatus,
   ChatSubagentStatus,
   ChatSwarmState,
 } from "@charan-interiors/contracts";
+import { AssistantResponse } from "./AssistantResponse";
 
 interface AgentSwarmPanelProps {
   swarm: ChatSwarmState;
@@ -97,14 +98,36 @@ function AgentTrace({ agent, swarm }: { agent: ChatSubagentNode; swarm: ChatSwar
           <h4 className="font-medium text-neutral-900">
             {agent.status === "completed" ? "Output" : "Current output"}
           </h4>
-          <pre className="mt-1 max-h-80 overflow-auto whitespace-pre-wrap font-sans text-xs leading-5">
-            {agent.summary}
-          </pre>
+          <div className="agent-trace-output mt-1 max-h-80 overflow-auto bg-white px-3 py-2.5">
+            <AssistantResponse
+              content={agent.summary}
+              isStreaming={agent.status === "running"}
+              showSpeechPlayback={false}
+            />
+          </div>
         </section>
       )}
 
     </div>
   );
+}
+
+function coordinationStatus(status?: "sent" | "completed" | "failed") {
+  if (status === "failed") {
+    return { label: "Needs attention", icon: CircleAlert, className: "text-red-700 bg-red-50/70" };
+  }
+  if (status === "completed") {
+    return { label: "Delivered", icon: Check, className: "text-neutral-600 bg-neutral-50" };
+  }
+  if (status === "sent") {
+    return { label: "Sending", icon: LoaderCircle, className: "text-indigo-700 bg-indigo-50/70" };
+  }
+  return { label: "Shared", icon: Share2, className: "text-neutral-500 bg-neutral-50" };
+}
+
+function coordinationAgentName(agentId: string, agents: ChatSubagentNode[]) {
+  if (agentId === "coordinator") return "Coordinator";
+  return agents.find((agent) => agent.id === agentId)?.name ?? agentId;
 }
 
 export function AgentSwarmPanel({
@@ -125,6 +148,14 @@ export function AgentSwarmPanel({
   const isActiveRun = ["planning", "spawning", "deliberating", "handoffs", "synthesizing"].includes(
     swarm.phase
   );
+  const coordinationRounds = Array.from(
+    swarm.messages.reduce((rounds, message) => {
+      const messages = rounds.get(message.round) ?? [];
+      messages.push(message);
+      rounds.set(message.round, messages);
+      return rounds;
+    }, new Map<number, typeof swarm.messages>())
+  ).sort(([roundA], [roundB]) => roundA - roundB);
   const completionLabel =
     swarm.phase === "completed"
       ? [
@@ -217,19 +248,61 @@ export function AgentSwarmPanel({
           )}
 
           {isExpanded && isActiveRun && swarm.messages.length > 0 && (
-            <section aria-label="Agent coordination" className="mt-3 max-w-2xl space-y-2">
-              <h3 className="text-xs font-medium text-neutral-500">Coordination</h3>
-              <ul className="space-y-2">
-                {swarm.messages.map((message) => (
-                  <li key={message.id} className="border-l border-neutral-200 pl-3">
-                    <p className="text-xs text-neutral-500">
-                      {message.from} → {message.to} · Round {message.round}
-                      {message.status === "completed" ? " · completed" : ""}
-                    </p>
-                    <p className="text-sm text-neutral-800">{message.content}</p>
-                  </li>
+            <section aria-label="Agent coordination" className="mt-4 max-w-2xl space-y-3">
+              <header className="flex items-baseline justify-between gap-3">
+                <h3 className="font-serif text-base font-medium tracking-tight text-neutral-900">
+                  Coordination
+                </h3>
+                <span className="text-xs tabular-nums text-neutral-500">
+                  {swarm.messages.length} {swarm.messages.length === 1 ? "handoff" : "handoffs"}
+                </span>
+              </header>
+              <div className="space-y-4">
+                {coordinationRounds.map(([round, messages]) => (
+                  <section key={round} aria-label={`Round ${round}`} className="space-y-2">
+                    <h4 className="text-[10px] font-medium uppercase tracking-[0.12em] tabular-nums text-neutral-500">
+                      Round {round}
+                    </h4>
+                    <ol className="space-y-3">
+                      {messages.map((message) => {
+                        const status = coordinationStatus(message.status);
+                        const StatusIcon = status.icon;
+                        return (
+                          <li key={message.id} className="min-w-0 py-1">
+                            <div className="flex min-w-0 flex-wrap items-center gap-2">
+                              <span className="max-w-full truncate text-xs font-medium text-neutral-800">
+                                {coordinationAgentName(message.from, swarm.agents)}
+                              </span>
+                              <ArrowRight size={13} className="shrink-0 text-neutral-400" aria-hidden="true" />
+                              <span className="max-w-full truncate text-xs font-medium text-neutral-800">
+                                {coordinationAgentName(message.to, swarm.agents)}
+                              </span>
+                              <span
+                                className={`ml-auto inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-medium ${status.className}`}
+                                role={message.status === "failed" ? "status" : undefined}
+                              >
+                                <StatusIcon
+                                  size={11}
+                                  aria-hidden="true"
+                                  className={message.status === "sent" ? "animate-spin motion-reduce:animate-none" : ""}
+                                />
+                                {status.label}
+                              </span>
+                            </div>
+                            <div className="mt-1.5 min-w-0 text-sm text-neutral-700">
+                              <AssistantResponse
+                                content={message.content}
+                                isStreaming={false}
+                                showSpeechPlayback={false}
+                              />
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  </section>
                 ))}
-              </ul>
+              </div>
             </section>
           )}
 
