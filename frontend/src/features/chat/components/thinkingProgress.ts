@@ -33,6 +33,7 @@ const SUBAGENT_STATUSES = new Set([
   "completed",
   "released",
   "failed",
+  "timed_out",
   "cancelled",
 ]);
 const REVIEW_STATUSES = new Set(["pending", "completed", "failed", "not_required"]);

@@ -2,9 +2,9 @@
 
 ## Next Agent Prompt
 
-Status: orchestration is live; slices 06–08 are implemented. Supervision is detached from specialist completion and fenced at phase close. Per-run text-free telemetry is emitted through the injected sink (defaulting to the structured application logger), with deterministic shadow sampling and explicit missing-usage accounting. Specialist responses now normalize to bounded envelopes, prose fallback, and Markdown prompt input; raw specialist token deltas are no longer shown in coordination. The default adapter remains text-only; tool execution is intentionally left for a later tool-runtime integration. Production ingestion of telemetry has not yet been verified.
+Status: orchestration is live; slices 06–08 and 10 are implemented. Supervision is detached from specialist completion and fenced at phase close. Per-run text-free telemetry is emitted through the injected sink (defaulting to the structured application logger), with deterministic shadow sampling and explicit missing-usage accounting. Specialist responses normalize to bounded envelopes, prose fallback, and Markdown prompt input; raw specialist token deltas are no longer shown in coordination. Phase leases share a request deadline and reserve 25 seconds for synthesis. The default adapter remains text-only; tool execution is intentionally left for a later tool-runtime integration. Production ingestion of telemetry and live review of the new cards remain unverified.
 
-Next pickup: replace routine peer review and directed replies with deterministic machine-gated conditions and at most one bounded verifier ([slice 09](slices/09-conditional-verification.md)), then enforce request-deadline phase budgets with protected synthesis time ([slice 10](slices/10-phase-budgets.md)). Review baseline telemetry once staging or production traces are available. Update this section before ending your pass.
+Next pickup: complete the staging telemetry and live-card pre-flight checks, then replace routine peer review and directed replies with deterministic machine-gated conditions and at most one bounded verifier ([slice 09](slices/09-conditional-verification.md)). Review baseline telemetry once staging or production traces are available. Update this section before ending your pass.
 
 Global checklist:
 
@@ -16,8 +16,8 @@ Global checklist:
 - [x] Keep supervision off the specialist critical path and fence late decisions after the phase closes. ([slice 06](slices/06-nonblocking-supervision.md))
 - [x] Record privacy-safe per-run telemetry and compare active with 20% shadow supervision. ([slice 07](slices/07-baseline-telemetry.md))
 - [x] Return compact specialist results with explicit mechanical signals and synthesis-readable claims. ([slice 08](slices/08-structured-results.md))
+- [x] Derive phase deadlines from the request deadline while protecting at least 25 seconds for synthesis. ([slice 10](slices/10-phase-budgets.md))
 - [ ] Remove routine peer-review chatter; run at most one bounded verifier only for explicit machine-gatable triggers. ([slice 09](slices/09-conditional-verification.md))
-- [ ] Derive phase deadlines from the request deadline while protecting at least 25 seconds for synthesis. ([slice 10](slices/10-phase-budgets.md))
 
 The orchestrator now creates a stable sessionId per specialist and calls the `runAgentSession` adapter with isolated prompt/messages, cancellation, streamed report updates, and an `onToolEvent` callback. The default adapter uses a separate provider call and does not execute tools. A future tool runtime can be connected behind this seam without changing scheduling, SSE projection, handoffs, synthesis, or panel state. This is session isolation at the orchestration boundary, not a separate OS process. New telemetry must contain no prompts, user text, reports, or model output. No database migration is planned; new contract fields remain optional so archived runs without them continue to render.
 
@@ -62,8 +62,8 @@ Three independent plan drafts agreed that the visible event path and most orches
 6. [06 — Nonblocking supervision](slices/06-nonblocking-supervision.md): detached serialized checks, a phase-close abort fence, and deterministic settlement/release tests. **Done** in the current pass.
 7. [07 — Baseline telemetry](slices/07-baseline-telemetry.md): privacy-safe run records, 20% shadow decisions, explicit missing usage, release outcomes, and independent critical-path accounting.
 8. [08 — Structured results](slices/08-structured-results.md): compact specialist envelopes with validated mechanical fields and typed archived/UI projections; retain plain-text fallback for legacy runs.
+10. [10 — Request-deadline budgets](slices/10-phase-budgets.md): use the actual request deadline, 25-second synthesis reserve, planner cap, and coordination minimum window to bound upstream phases.
 9. [09 — Conditional verification](slices/09-conditional-verification.md): remove routine peer reviews and replies; trigger no verifier by default, and cap flagged runs at one adversarial pass.
-10. [10 — Request-deadline budgets](slices/10-phase-budgets.md): use the actual request deadline, 25-second synthesis reserve, planner cap, and verifier minimum window to bound upstream phases.
 
 Each slice preserves existing SSE and archived-state behavior; new result fields are optional. Re-run the smallest owning gate after each fix, then run the repository's required typecheck, test, and build gates before an atomic commit/push.
 
@@ -77,10 +77,10 @@ Any slice that changes the UI must use `screenshot-critique` as its last visual 
 - Existing topology can make up to 17 provider calls for a four-specialist run. Baseline telemetry will determine which calls create measurable value.
 - Provider results expose normalized input/output/total token counts, but not cached-token counts; aborted streams may omit final usage entirely.
 - Free-text claims cannot be reliably compared by deterministic code. Structured machine-gatable signals only trigger verification; they do not establish factual truth.
-- The 90-second request timeout is currently global. Phase budgets are not implemented yet; synthesis protection is introduced in slice 10.
+- The request deadline remains 90 seconds. Phase leases now protect a 25-second synthesis reserve; conditional verification will use the same clock in slice 09.
 - A fully automatic model route adds a coordinator request to full chat. Slice 01 must bound its prompt/output and preserve abort behavior.
 - Exact concurrent message arrival order is nondeterministic; tests should assert causality and terminal state, not incidental ordering.
 
 ## Next Agent Prompt
 
-Continue orchestration refinement at slice 09. Remove routine peer-review and handoff-reply calls, add only one bounded verifier when validated mechanical signals or strict planner risk require it, and have Sara handle ordinary prose disagreements during synthesis. Preserve text-free telemetry and the compact structured specialist contract. Keep provider tool execution out of scope. Update this handoff and global checklist after the slice lands.
+Complete the pre-flight checks first: verify a complete telemetry record from a staging swarm run, and inspect live cards for structured output, prose fallback, and completed-versus-released contrast. Then continue at slice 09: remove routine peer-review and handoff-reply calls, add at most one bounded verifier for validated mechanical triggers, and have Sara handle ordinary prose disagreements during synthesis. Preserve text-free telemetry and the compact structured specialist contract. Keep provider tool execution out of scope. Update this handoff and global checklist after the slice lands.

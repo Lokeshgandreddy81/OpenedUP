@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import type { ChatProgressEvent, ChatRequest } from "@charan-interiors/contracts";
 import { resolveAgentSwarmRoute, runAgentSwarmOrchestration } from "./agentSwarmOrchestrator.js";
+import { SwarmBudgetClock } from "./swarmBudgetClock.js";
 
 function makeRequest(overrides?: Partial<ChatRequest>): ChatRequest {
   return {
@@ -96,6 +97,146 @@ test("coordinator routes direct and complex prompts without keyword matching", a
     assert.equal(routeSwarm.specialists[1]?.decisionAxis?.axisId, "datastore_choice");
     assert.deepEqual(routeSwarm.decisionAxis?.allowedPositions, ["postgresql", "mongodb"]);
   }
+});
+
+test("planner deadline falls back to Sara's direct route", async (context) => {
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  let now = 0;
+  let plannerSignal: AbortSignal | undefined;
+  const resultPromise = resolveAgentSwarmRoute({
+    payload: makeRequest({ swarmMode: "swarm" }),
+    baseParams: { modelId: "gemini-3.8-flash" },
+    budgetClock: new SwarmBudgetClock(() => now, 90_000, 25_000, now),
+    deps: {
+      generateChat: (params) => {
+        plannerSignal = params.signal;
+        return new Promise(() => undefined);
+      },
+      generateChatStream: async () => {
+        throw new Error("Streaming is not expected in this test.");
+      },
+    },
+  });
+
+  context.mock.timers.tick(10_000);
+  now = 10_000;
+  const result = await resultPromise;
+  assert.deepEqual(result, { mode: "direct" });
+  assert.equal(plannerSignal?.aborted, true);
+});
+
+test("specialist deadline preserves completed envelopes and marks stragglers timed out", async (context) => {
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  let now = 0;
+  const budgetClock = new SwarmBudgetClock(() => now, 90_000, 25_000, now);
+  const resultPromise = runAgentSwarmOrchestration({
+    payload: makeRequest({ swarmMode: "swarm" }),
+    baseParams: { modelId: "gemini-3.8-flash" },
+    systemInstruction: "You are Sara.",
+    plan: {
+      mode: "swarm",
+      goal: "Explain Raft",
+      specialists: [
+        { id: "a", name: "Architect", role: "Protocols", objective: "Explain Raft." },
+        { id: "b", name: "Auditor", role: "Risks", objective: "Audit Raft." },
+      ],
+      planningFallback: false,
+    },
+    budgetClock,
+    resolveSupervisionMode: () => "disabled",
+    deps: {
+      generateChat: async (params) => {
+        if (params.systemInstruction.includes("<multi_agent_swarm_dossier>")) {
+          assert.match(params.systemInstruction, /Timed-out Specialist Assignments/);
+          assert.match(params.systemInstruction, /Audit Raft\. \(timed out\)/);
+          assert.match(params.systemInstruction, /### Headline/);
+          return {
+            text: "A bounded answer with a coverage caveat.",
+            modelUsed: "gemini-3.8-flash",
+            providerUsed: "google",
+          };
+        }
+        if (params.systemInstruction.includes("Your sole responsibility: Explain Raft.")) {
+          return {
+            text: "Architect findings.",
+            modelUsed: "gemini-3.8-flash",
+            providerUsed: "google",
+          };
+        }
+        return new Promise(() => undefined);
+      },
+      generateChatStream: async () => {
+        throw new Error("Streaming is not expected in this test.");
+      },
+    },
+  });
+
+  await Promise.resolve();
+  await Promise.resolve();
+  context.mock.timers.tick(42_000);
+  now = 42_000;
+  const result = await resultPromise;
+  assert.equal(result.swarmState.agents.find((agent) => agent.id === "a")?.status, "completed");
+  assert.equal(result.swarmState.agents.find((agent) => agent.id === "b")?.status, "timed_out");
+});
+
+test("coordination is skipped when fewer than ten seconds remain before synthesis reserve", async () => {
+  let now = 0;
+  let coordinationCalls = 0;
+  const telemetry: import("./swarmTelemetry.js").SwarmRunTelemetry[] = [];
+  const result = await runAgentSwarmOrchestration({
+    payload: makeRequest({ swarmMode: "swarm" }),
+    baseParams: { modelId: "gemini-3.8-flash" },
+    systemInstruction: "You are Sara.",
+    plan: {
+      mode: "swarm",
+      goal: "Explain Raft",
+      specialists: [
+        { id: "a", name: "Architect", role: "Protocols", objective: "Explain Raft." },
+        { id: "b", name: "Auditor", role: "Risks", objective: "Audit Raft." },
+      ],
+      planningFallback: false,
+    },
+    budgetClock: new SwarmBudgetClock(() => now, 90_000, 25_000, now),
+    resolveSupervisionMode: () => "disabled",
+    telemetrySink: {
+      record: (record) => {
+        telemetry.push(record);
+      },
+    },
+    deps: {
+      generateChat: async (params) => {
+        if (params.systemInstruction.includes("<multi_agent_swarm_dossier>")) {
+          return { text: "Sara's answer.", modelUsed: "gemini-3.8-flash", providerUsed: "google" };
+        }
+        if (params.systemInstruction.includes("Your sole responsibility: Explain Raft.")) {
+          now = 56_000;
+          return {
+            text: "Architect findings.",
+            modelUsed: "gemini-3.8-flash",
+            providerUsed: "google",
+          };
+        }
+        if (params.systemInstruction.includes("Your sole responsibility: Audit Raft.")) {
+          return {
+            text: "Auditor findings.",
+            modelUsed: "gemini-3.8-flash",
+            providerUsed: "google",
+          };
+        }
+        coordinationCalls += 1;
+        return { text: "{}", modelUsed: "gemini-3.8-flash", providerUsed: "google" };
+      },
+      generateChatStream: async () => {
+        throw new Error("Streaming is not expected in this test.");
+      },
+    },
+  });
+
+  assert.equal(coordinationCalls, 0);
+  assert.equal(result.swarmState.messages.filter((message) => message.round > 1).length, 0);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(telemetry[0]?.coordination.skippedReason, "skipped_budget");
 });
 
 test("explicit swarm mode forces a fallback plan; off and voice skip the coordinator", async () => {
@@ -280,7 +421,10 @@ test("runAgentSwarmOrchestration decomposes, executes specialists in parallel, c
   assert.ok(events.some((e) => e.type === "swarm_phase" && e.phase === "completed"));
   assert.ok(
     !events.some(
-      (event) => event.type === "swarm_agent_update" && event.agent.status === "running" && Boolean(event.agent.summary)
+      (event) =>
+        event.type === "swarm_agent_update" &&
+        event.agent.status === "running" &&
+        Boolean(event.agent.summary)
     ),
     "specialist cards wait for a complete parsed result instead of showing raw tokens"
   );
@@ -882,7 +1026,10 @@ test("runAgentSwarmOrchestration marks a specialist with an empty report as fail
   );
   assert.equal(result.swarmState.agents.find((agent) => agent.id === "b")?.status, "completed");
   assert.equal(result.swarmState.messages.filter((message) => message.round === 1).length, 1);
-  assert.match(result.swarmState.messages[0]?.content ?? "", /### Headline\s+Specialist findings\./);
+  assert.match(
+    result.swarmState.messages[0]?.content ?? "",
+    /### Headline\s+Specialist findings\./
+  );
 });
 
 test("runAgentSwarmOrchestration identifies when coordinator planning falls back to default specialists", async () => {

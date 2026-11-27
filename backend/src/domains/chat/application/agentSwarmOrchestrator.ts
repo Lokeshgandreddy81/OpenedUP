@@ -28,6 +28,7 @@ import {
   type SwarmTelemetrySink,
 } from "./swarmTelemetry.js";
 import { formatEnvelopeForPrompt, parseSpecialistEnvelope } from "./specialistEnvelope.js";
+import { runWithPhaseLease, SwarmBudgetClock } from "./swarmBudgetClock.js";
 
 const MAX_SPECIALIST_AGENTS = 4;
 const MIN_SPECIALIST_AGENTS = 2;
@@ -146,6 +147,7 @@ function createSwarmTelemetry(
       counterfactualOutputTokensSaved: supervisionMode === "shadow" ? 0 : null,
     },
     coordination: {
+      skippedReason: null,
       peerReviewsRun: 0,
       handoffsSent: 0,
       handoffRepliesRun: 0,
@@ -208,6 +210,7 @@ export interface RunAgentSwarmParams {
   deps?: SwarmLlmDeps | undefined;
   resolveSupervisionMode?: ((runId: string) => SupervisionMode) | undefined;
   telemetrySink?: SwarmTelemetrySink | undefined;
+  budgetClock?: SwarmBudgetClock | undefined;
 }
 
 export interface RunAgentSwarmResult {
@@ -437,6 +440,7 @@ export async function resolveAgentSwarmRoute(params: {
   promptTier?: "full" | "voice";
   deps?: SwarmLlmDeps;
   onProgress?: ((event: ChatProgressEvent) => void) | undefined;
+  budgetClock?: SwarmBudgetClock | undefined;
 }): Promise<AgentSwarmRoute> {
   const { payload } = params;
   if (isVoiceRequest(payload, params.promptTier) || payload.swarmMode === "off") {
@@ -459,13 +463,27 @@ Choose "direct" for greetings, simple facts, and questions one focused answer ca
 When choosing swarm, create 2–4 distinct, non-overlapping specialist assignments. For each assignment, include up to 3 doNotCover boundaries naming sibling work that should stay out of scope. Add one shared decisionAxis only for genuine comparisons or decisions; otherwise return decisionAxis: null. A decision axis must include a stable snake_case axisId, a short question, and 2–4 short allowedPositions. An informational question about agent systems can be answered directly; a direct request to delegate substantive work should be honored.
 Return ONLY JSON using this schema: {"mode":"direct"} OR {"mode":"swarm","goal":"one-sentence goal","decisionAxis":null,"specialists":[{"id":"lowercase-slug","name":"short role name","role":"expertise","objective":"specific bounded work","doNotCover":["sibling boundary"],"decisionAxis":null}]}`;
   const planningStartedAt = performance.now();
+  const budgetClock = params.budgetClock ?? new SwarmBudgetClock();
+  const plannerLease = budgetClock.leasePhase(
+    params.baseParams.signal,
+    Math.min(10_000, budgetClock.remainingPreSynthesisMs()),
+    "planning"
+  );
+  if (plannerLease.budgetMs <= 0) {
+    plannerLease.dispose();
+    return { mode: "direct" };
+  }
   try {
-    const planned = await deps.generateChat({
-      ...params.baseParams,
-      messages: payload.messages.slice(-6),
-      systemInstruction: plannerPrompt,
-      responseFormat: "json",
-    });
+    const planned = await runWithPhaseLease(
+      deps.generateChat({
+        ...params.baseParams,
+        signal: plannerLease.signal,
+        messages: payload.messages.slice(-6),
+        systemInstruction: plannerPrompt,
+        responseFormat: "json",
+      }),
+      plannerLease
+    );
     const route = parsePlannerResponse(planned.text, latestUserMessage, forceSwarm);
     return route.mode === "swarm"
       ? {
@@ -480,6 +498,8 @@ Return ONLY JSON using this schema: {"mode":"direct"} OR {"mode":"swarm","goal":
         }
       : route;
   } catch {
+    if (params.baseParams.signal?.aborted) throwIfAborted(params.baseParams.signal);
+    if (plannerLease.didPhaseTimeout()) return { mode: "direct" };
     return forceSwarm
       ? {
           mode: "swarm",
@@ -496,6 +516,8 @@ Return ONLY JSON using this schema: {"mode":"direct"} OR {"mode":"swarm","goal":
           },
         }
       : { mode: "direct" };
+  } finally {
+    plannerLease.dispose();
   }
 }
 
@@ -605,6 +627,7 @@ async function runAgentSwarmOrchestrationInternal(
   const delegatedContext = recentHistory.map(({ role, content }) => ({ role, content }));
   const toolsAvailable = deps.toolsAvailable ?? false;
   const thoughtDetails: string[] = [];
+  const budgetClock = params.budgetClock ?? new SwarmBudgetClock();
 
   // Phase 1: consume the coordinator plan already used for routing.
   params.onProgress?.({
@@ -618,6 +641,7 @@ async function runAgentSwarmOrchestrationInternal(
         payload: { ...params.payload, swarmMode: "swarm" },
         baseParams: params.baseParams,
         deps,
+        budgetClock,
       });
   if (route.mode !== "swarm") throw new Error("The coordinator selected a direct response.");
   const planResult = route;
@@ -692,6 +716,19 @@ async function runAgentSwarmOrchestrationInternal(
   // Phase 2: Parallel Specialist Subagent Execution (Round 1)
   params.onProgress?.({ type: "swarm_phase", swarmId, phase: "spawning" });
 
+  const specialistBudgetMs = Math.min(
+    42_000,
+    Math.max(0, budgetClock.remainingPreSynthesisMs() - 10_000)
+  );
+  const specialistLease = budgetClock.leasePhase(
+    params.baseParams.signal,
+    specialistBudgetMs,
+    "specialists"
+  );
+  const specialistParentSignal = params.baseParams.signal
+    ? AbortSignal.any([params.baseParams.signal, specialistLease.signal])
+    : specialistLease.signal;
+
   const round1Reports = new Map<string, string>();
   const agentStartedAt = new Map<string, number>();
   const agentEndedAtOffset = new Map<string, number>();
@@ -700,9 +737,9 @@ async function runAgentSwarmOrchestrationInternal(
     { decisionOffsetMs: number; triggerSlotIndex: number; charsObservedAtDecision: number | null }
   >();
   const agentControllers = new Map(
-    agents.map((agent) => [agent.id, linkedAbortController(params.baseParams.signal)])
+    agents.map((agent) => [agent.id, linkedAbortController(specialistParentSignal)])
   );
-  const supervisionController = linkedAbortController(params.baseParams.signal);
+  const supervisionController = linkedAbortController(specialistParentSignal);
   const pendingSpecialistWorkers = new Set(agents.map((agent) => agent.id));
   const releaseReasons = new Map<string, string>();
   const releaseCriticalPathCandidates = new Map<string, boolean>();
@@ -860,187 +897,226 @@ async function runAgentSwarmOrchestrationInternal(
     releaseReviewQueue = queuedReview.catch(() => undefined);
   };
 
-  await Promise.all(
-    agents.map(async (agent) => {
-      const startedAt = Date.now();
-      agentStartedAt.set(agent.id, startedAt);
-      agent.status = "running";
-      const specialistTelemetry = specialistTelemetryById.get(agent.id)!;
-      specialistTelemetry.startedAtOffsetMs = performance.now() - runStartedAt;
-      params.onProgress?.({
-        type: "swarm_agent_update",
-        swarmId,
-        agent: { ...agent },
-      });
-
-      try {
-        let toolIndex = 0;
-        const sessionId = `${swarmId}-${agent.id}`;
-        const specialistParams: LlmGenerateParams = {
-          ...params.baseParams,
-          signal: agentControllers.get(agent.id)?.controller.signal,
-          messages: recentHistory,
-          systemInstruction: agent.delegatedInstruction ?? "",
-        };
-        let partialReport = "";
-        const onAgentDelta = (delta: string) => {
-          partialReport += delta;
-          if (delta.length > 0) {
-            specialistTelemetry.firstTokenOffsetMs ??= performance.now() - runStartedAt;
-            specialistTelemetry.charsObservedTotal =
-              (specialistTelemetry.charsObservedTotal ?? 0) + delta.length;
-          }
-        };
-        const onToolEvent = (activity: AgentSessionToolActivity) => {
-          if (!toolsAvailable) return;
-          const toolEvent: ChatAgentToolEvent = {
-            id: `${swarmId}-tool-${agent.id}-${activity.toolCallId || ++toolIndex}`,
-            agentId: agent.id,
-            toolName: activity.toolName.slice(0, 80),
-            status: activity.status,
-            summary: activity.summary.slice(0, 240),
-            ...(typeof activity.durationMs === "number" ? { durationMs: activity.durationMs } : {}),
-          };
-          const existing = toolEvents.findIndex((event) => event.id === toolEvent.id);
-          if (existing >= 0) toolEvents[existing] = toolEvent;
-          else toolEvents.push(toolEvent);
-          params.onProgress?.({ type: "swarm_tool_update", swarmId, toolEvent });
-        };
-        telemetry.totalModelCalls += 1;
-        const res = deps.runAgentSession
-          ? await deps.runAgentSession({
-              agentId: agent.id,
-              sessionId,
-              params: specialistParams,
-              signal: agentControllers.get(agent.id)?.controller.signal,
-              ...(params.onDelta ? { onDelta: onAgentDelta } : {}),
-              onToolEvent,
-            })
-          : params.onDelta
-            ? await deps.generateChatStream(specialistParams, onAgentDelta)
-            : await deps.generateChat(specialistParams);
-        if (hasReportedUsage(res.usage)) {
-          specialistTelemetry.usageReported = true;
-          specialistTelemetry.inputTokens = res.usage?.inputTokens ?? 0;
-          specialistTelemetry.outputTokens = res.usage?.outputTokens ?? 0;
-        }
-        recordCallUsage(telemetry, "general", res.usage);
-        if (releaseReasons.has(agent.id)) {
-          specialistTelemetry.outcome = "released_abort_ignored";
-          const releasedError = new Error(releaseReasons.get(agent.id));
-          releasedError.name = "AgentReleasedError";
-          throw releasedError;
-        }
-        let report = res.text || partialReport;
-        const durationMs = Date.now() - startedAt;
-        report = report.replace(/\r\n/g, "\n").trim();
-        if (!report) throw new Error("Specialist returned an empty report.");
-        const specialistResult: SpecialistEnvelope = parseSpecialistEnvelope(report, {
-          axis: agent.decisionAxis ?? null,
-        });
-        const formattedReport = formatEnvelopeForPrompt(specialistResult);
-        specialistTelemetry.parseStatus = specialistResult.parseStatus;
-        agent.status = "completed";
-        agent.specialistResult = specialistResult;
-        specialistTelemetry.outcome = "completed";
-        agent.durationMs = durationMs;
-        agent.summary = specialistResult.headline;
-        round1Reports.set(agent.id, formattedReport);
-
-        params.onProgress?.({
-          type: "swarm_agent_update",
-          swarmId,
-          agent: { ...agent },
-        });
-
-        const msg: ChatAgentMessage = {
-          id: `${swarmId}-r1-${agent.id}`,
-          from: agent.id,
-          to: "coordinator",
-          round: 1,
-          content: summarizeText(formattedReport, 450),
-        };
-        messages.push(msg);
-        params.onProgress?.({ type: "swarm_message", swarmId, message: msg });
-        reviewRemainingWork(agent);
-        thoughtDetails.push(
-          `Subagent [${agent.name}]: Completed Round 1 analysis in ${Math.max(1, Math.round(durationMs / 1000))}s.`
-        );
-      } catch (err) {
-        const durationMs = Date.now() - startedAt;
-        const releaseReason = releaseReasons.get(agent.id);
-        const cancelled =
-          params.baseParams.signal?.aborted || (err instanceof Error && err.name === "AbortError");
-        agent.status = releaseReason ? "released" : cancelled ? "cancelled" : "failed";
-        specialistTelemetry.outcome =
-          specialistTelemetry.outcome === "released_abort_ignored"
-            ? "released_abort_ignored"
-            : releaseReason
-              ? "released_aborted"
-              : cancelled
-                ? "timed_out"
-                : "failed";
-        if (!specialistTelemetry.usageReported) recordCallUsage(telemetry, "general", undefined);
-        if (releaseReason) agent.releaseReason = releaseReason;
-        agent.durationMs = durationMs;
-        agent.summary = releaseReason
-          ? agent.summary || "Sara released this assignment early."
-          : cancelled
-            ? "This specialist session was cancelled."
-            : err instanceof Error
-              ? err.message.slice(0, 140)
-              : "Subagent failed";
-        params.onProgress?.({
-          type: "swarm_agent_update",
-          swarmId,
-          agent: { ...agent },
-        });
-        thoughtDetails.push(
-          releaseReason
-            ? `Coordinator released subagent [${agent.name}]: ${releaseReason}`
-            : `Subagent [${agent.name}]: ${agent.status === "cancelled" ? "Stopped" : `Failed (${agent.summary})`}.`
-        );
-      } finally {
-        specialistTelemetry.endedAtOffsetMs = performance.now() - runStartedAt;
-        agentEndedAtOffset.set(agent.id, specialistTelemetry.endedAtOffsetMs);
-        const shadowDecision = pendingShadowDecisions.get(agent.id);
-        if (shadowDecision) {
-          const counterfactual = estimateShadowCounterfactual({
-            ...shadowDecision,
-            startedAtOffsetMs: specialistTelemetry.startedAtOffsetMs,
-            firstTokenOffsetMs: specialistTelemetry.firstTokenOffsetMs,
-            endedAtOffsetMs: specialistTelemetry.endedAtOffsetMs,
-            charsObservedTotal: specialistTelemetry.charsObservedTotal,
-            outputTokens: specialistTelemetry.outputTokens,
+  if (specialistLease.budgetMs <= 0) {
+    phaseClosed = true;
+    specialistsPhaseClosedAtOffsetMs = performance.now() - runStartedAt;
+    for (const [slotIndex, agent] of agents.entries()) {
+      agent.status = "timed_out";
+      agent.summary = "Timed out before this specialist could start.";
+      const specialist = specialistTelemetryById.get(agent.id)!;
+      specialist.outcome = "timed_out";
+      specialist.startedAtOffsetMs = specialistsPhaseClosedAtOffsetMs;
+      specialist.endedAtOffsetMs = specialistsPhaseClosedAtOffsetMs;
+      telemetry.specialists[slotIndex]!.endedAtOffsetMs = specialistsPhaseClosedAtOffsetMs;
+      params.onProgress?.({ type: "swarm_agent_update", swarmId, agent: { ...agent } });
+    }
+    supervisionController.controller.abort("specialists_settled");
+    supervisionController.cleanup();
+    specialistLease.dispose();
+  } else {
+    try {
+      await Promise.all(
+        agents.map(async (agent) => {
+          const startedAt = Date.now();
+          agentStartedAt.set(agent.id, startedAt);
+          agent.status = "running";
+          const specialistTelemetry = specialistTelemetryById.get(agent.id)!;
+          specialistTelemetry.startedAtOffsetMs = performance.now() - runStartedAt;
+          params.onProgress?.({
+            type: "swarm_agent_update",
+            swarmId,
+            agent: { ...agent },
           });
-          specialistTelemetry.shadowCounterfactual = counterfactual;
-          telemetry.supervision.counterfactualOutputTokensSaved =
-            (telemetry.supervision.counterfactualOutputTokensSaved ?? 0) +
-            (counterfactual.estimatedOutputTokensSaved ?? 0);
-        }
-        agentControllers.get(agent.id)?.cleanup();
-        pendingSpecialistWorkers.delete(agent.id);
-        if (pendingSpecialistWorkers.size === 0 && !phaseClosed) {
-          phaseClosed = true;
-          specialistsPhaseClosedAtOffsetMs = performance.now() - runStartedAt;
-          if (currentSupervisorCall && !currentSupervisorCall.metricsRecorded) {
-            currentSupervisorCall.metricsRecorded = true;
-            telemetry.supervision.checksAbortedOnPhaseClose += 1;
-            telemetry.supervision.callsMissingUsage += 1;
-            telemetry.usage.callsMissingUsage += 1;
-            telemetry.phases.supervisionCumulativeMs +=
-              performance.now() - currentSupervisorCall.startedAt;
+
+          try {
+            let toolIndex = 0;
+            const sessionId = `${swarmId}-${agent.id}`;
+            const specialistParams: LlmGenerateParams = {
+              ...params.baseParams,
+              signal: agentControllers.get(agent.id)?.controller.signal,
+              messages: recentHistory,
+              systemInstruction: agent.delegatedInstruction ?? "",
+            };
+            let partialReport = "";
+            const onAgentDelta = (delta: string) => {
+              partialReport += delta;
+              if (delta.length > 0) {
+                specialistTelemetry.firstTokenOffsetMs ??= performance.now() - runStartedAt;
+                specialistTelemetry.charsObservedTotal =
+                  (specialistTelemetry.charsObservedTotal ?? 0) + delta.length;
+              }
+            };
+            const onToolEvent = (activity: AgentSessionToolActivity) => {
+              if (!toolsAvailable) return;
+              const toolEvent: ChatAgentToolEvent = {
+                id: `${swarmId}-tool-${agent.id}-${activity.toolCallId || ++toolIndex}`,
+                agentId: agent.id,
+                toolName: activity.toolName.slice(0, 80),
+                status: activity.status,
+                summary: activity.summary.slice(0, 240),
+                ...(typeof activity.durationMs === "number"
+                  ? { durationMs: activity.durationMs }
+                  : {}),
+              };
+              const existing = toolEvents.findIndex((event) => event.id === toolEvent.id);
+              if (existing >= 0) toolEvents[existing] = toolEvent;
+              else toolEvents.push(toolEvent);
+              params.onProgress?.({ type: "swarm_tool_update", swarmId, toolEvent });
+            };
+            telemetry.totalModelCalls += 1;
+            const call = deps.runAgentSession
+              ? deps.runAgentSession({
+                  agentId: agent.id,
+                  sessionId,
+                  params: specialistParams,
+                  signal: agentControllers.get(agent.id)?.controller.signal,
+                  ...(params.onDelta ? { onDelta: onAgentDelta } : {}),
+                  onToolEvent,
+                })
+              : params.onDelta
+                ? deps.generateChatStream(specialistParams, onAgentDelta)
+                : deps.generateChat(specialistParams);
+            const res = await runWithPhaseLease(Promise.resolve(call), specialistLease);
+            if (hasReportedUsage(res.usage)) {
+              specialistTelemetry.usageReported = true;
+              specialistTelemetry.inputTokens = res.usage?.inputTokens ?? 0;
+              specialistTelemetry.outputTokens = res.usage?.outputTokens ?? 0;
+            }
+            recordCallUsage(telemetry, "general", res.usage);
+            if (releaseReasons.has(agent.id)) {
+              specialistTelemetry.outcome = "released_abort_ignored";
+              const releasedError = new Error(releaseReasons.get(agent.id));
+              releasedError.name = "AgentReleasedError";
+              throw releasedError;
+            }
+            let report = res.text || partialReport;
+            const durationMs = Date.now() - startedAt;
+            report = report.replace(/\r\n/g, "\n").trim();
+            if (!report) throw new Error("Specialist returned an empty report.");
+            const specialistResult: SpecialistEnvelope = parseSpecialistEnvelope(report, {
+              axis: agent.decisionAxis ?? null,
+            });
+            const formattedReport = formatEnvelopeForPrompt(specialistResult);
+            specialistTelemetry.parseStatus = specialistResult.parseStatus;
+            agent.status = "completed";
+            agent.specialistResult = specialistResult;
+            specialistTelemetry.outcome = "completed";
+            agent.durationMs = durationMs;
+            agent.summary = specialistResult.headline;
+            round1Reports.set(agent.id, formattedReport);
+
+            params.onProgress?.({
+              type: "swarm_agent_update",
+              swarmId,
+              agent: { ...agent },
+            });
+
+            const msg: ChatAgentMessage = {
+              id: `${swarmId}-r1-${agent.id}`,
+              from: agent.id,
+              to: "coordinator",
+              round: 1,
+              content: summarizeText(formattedReport, 450),
+            };
+            messages.push(msg);
+            params.onProgress?.({ type: "swarm_message", swarmId, message: msg });
+            reviewRemainingWork(agent);
+            thoughtDetails.push(
+              `Subagent [${agent.name}]: Completed Round 1 analysis in ${Math.max(1, Math.round(durationMs / 1000))}s.`
+            );
+          } catch (err) {
+            const durationMs = Date.now() - startedAt;
+            const releaseReason = releaseReasons.get(agent.id);
+            const phaseTimedOut =
+              specialistLease.didPhaseTimeout() && !params.baseParams.signal?.aborted;
+            const cancelled =
+              params.baseParams.signal?.aborted ||
+              (err instanceof Error && err.name === "AbortError");
+            agent.status = releaseReason
+              ? "released"
+              : phaseTimedOut
+                ? "timed_out"
+                : cancelled
+                  ? "cancelled"
+                  : "failed";
+            specialistTelemetry.outcome =
+              specialistTelemetry.outcome === "released_abort_ignored"
+                ? "released_abort_ignored"
+                : releaseReason
+                  ? "released_aborted"
+                  : phaseTimedOut
+                    ? "timed_out"
+                    : cancelled
+                      ? "timed_out"
+                      : "failed";
+            if (!specialistTelemetry.usageReported)
+              recordCallUsage(telemetry, "general", undefined);
+            if (releaseReason) agent.releaseReason = releaseReason;
+            agent.durationMs = durationMs;
+            agent.summary = releaseReason
+              ? agent.summary || "Sara released this assignment early."
+              : phaseTimedOut
+                ? "This specialist timed out before completing its assignment."
+                : cancelled
+                  ? "This specialist session was cancelled."
+                  : err instanceof Error
+                    ? err.message.slice(0, 140)
+                    : "Subagent failed";
+            params.onProgress?.({
+              type: "swarm_agent_update",
+              swarmId,
+              agent: { ...agent },
+            });
+            thoughtDetails.push(
+              releaseReason
+                ? `Coordinator released subagent [${agent.name}]: ${releaseReason}`
+                : `Subagent [${agent.name}]: ${agent.status === "cancelled" ? "Stopped" : `Failed (${agent.summary})`}.`
+            );
+          } finally {
+            specialistTelemetry.endedAtOffsetMs = performance.now() - runStartedAt;
+            agentEndedAtOffset.set(agent.id, specialistTelemetry.endedAtOffsetMs);
+            const shadowDecision = pendingShadowDecisions.get(agent.id);
+            if (shadowDecision) {
+              const counterfactual = estimateShadowCounterfactual({
+                ...shadowDecision,
+                startedAtOffsetMs: specialistTelemetry.startedAtOffsetMs,
+                firstTokenOffsetMs: specialistTelemetry.firstTokenOffsetMs,
+                endedAtOffsetMs: specialistTelemetry.endedAtOffsetMs,
+                charsObservedTotal: specialistTelemetry.charsObservedTotal,
+                outputTokens: specialistTelemetry.outputTokens,
+              });
+              specialistTelemetry.shadowCounterfactual = counterfactual;
+              telemetry.supervision.counterfactualOutputTokensSaved =
+                (telemetry.supervision.counterfactualOutputTokensSaved ?? 0) +
+                (counterfactual.estimatedOutputTokensSaved ?? 0);
+            }
+            agentControllers.get(agent.id)?.cleanup();
+            pendingSpecialistWorkers.delete(agent.id);
+            if (pendingSpecialistWorkers.size === 0 && !phaseClosed) {
+              phaseClosed = true;
+              specialistsPhaseClosedAtOffsetMs = performance.now() - runStartedAt;
+              if (currentSupervisorCall && !currentSupervisorCall.metricsRecorded) {
+                currentSupervisorCall.metricsRecorded = true;
+                telemetry.supervision.checksAbortedOnPhaseClose += 1;
+                telemetry.supervision.callsMissingUsage += 1;
+                telemetry.usage.callsMissingUsage += 1;
+                telemetry.phases.supervisionCumulativeMs +=
+                  performance.now() - currentSupervisorCall.startedAt;
+              }
+              telemetry.supervision.checksSkippedStale += Math.max(
+                0,
+                telemetry.supervision.checksQueued - telemetry.supervision.checksStarted
+              );
+              supervisionController.controller.abort("specialists_settled");
+              supervisionController.cleanup();
+            }
           }
-          telemetry.supervision.checksSkippedStale += Math.max(
-            0,
-            telemetry.supervision.checksQueued - telemetry.supervision.checksStarted
-          );
-          supervisionController.controller.abort("specialists_settled");
-          supervisionController.cleanup();
-        }
-      }
-    })
-  );
+        })
+      );
+    } finally {
+      specialistLease.dispose();
+    }
+  }
   const specialistsPhaseProceedOffsetMs = performance.now() - runStartedAt;
   telemetry.phases.supervisionBlockingTailMs = Math.floor(
     Math.max(
@@ -1073,36 +1149,46 @@ async function runAgentSwarmOrchestrationInternal(
   throwIfAborted(params.baseParams.signal);
 
   const completedAgents = agents.filter((a) => a.status === "completed");
-  if (completedAgents.length === 0) {
+  const timedOutAgents = agents.filter((agent) => agent.status === "timed_out");
+  if (completedAgents.length === 0 && timedOutAgents.length === 0) {
     throw new Error("All specialist subagents failed to complete their analysis.");
   }
 
   // Phase 3: Inter-Agent Coordination & Peer Deliberation (Round 2)
-  if (completedAgents.length >= 2) {
-    const peerReviewStartedAt = performance.now();
-    params.onProgress?.({ type: "swarm_phase", swarmId, phase: "deliberating" });
+  const coordinationBudgetMs = budgetClock.remainingPreSynthesisMs();
+  const hasCoordinationBudget = coordinationBudgetMs >= 10_000;
+  if (!hasCoordinationBudget && completedAgents.length >= 2) {
+    telemetry.coordination.skippedReason = "skipped_budget";
+  }
+  const coordinationLease = hasCoordinationBudget
+    ? budgetClock.leasePhase(params.baseParams.signal, coordinationBudgetMs, "coordination")
+    : undefined;
+  try {
+    if (completedAgents.length >= 2 && coordinationLease) {
+      const peerReviewStartedAt = performance.now();
+      params.onProgress?.({ type: "swarm_phase", swarmId, phase: "deliberating" });
 
-    for (const agent of completedAgents) {
-      agent.reviewStatus = "pending";
-      params.onProgress?.({
-        type: "swarm_agent_update",
-        swarmId,
-        agent: { ...agent },
-      });
-    }
+      for (const agent of completedAgents) {
+        agent.reviewStatus = "pending";
+        params.onProgress?.({
+          type: "swarm_agent_update",
+          swarmId,
+          agent: { ...agent },
+        });
+      }
 
-    await Promise.all(
-      completedAgents.map(async (agent) => {
-        const peers = completedAgents.filter((p) => p.id !== agent.id);
-        const peerIds = peers.map((p) => p.id);
-        const peerBriefs = peers
-          .map(
-            (p) =>
-              `[${p.id} — ${p.name}]:\n${(round1Reports.get(p.id) ?? p.summary ?? "").slice(0, 1200)}`
-          )
-          .join("\n\n");
+      await Promise.all(
+        completedAgents.map(async (agent) => {
+          const peers = completedAgents.filter((p) => p.id !== agent.id);
+          const peerIds = peers.map((p) => p.id);
+          const peerBriefs = peers
+            .map(
+              (p) =>
+                `[${p.id} — ${p.name}]:\n${(round1Reports.get(p.id) ?? p.summary ?? "").slice(0, 1200)}`
+            )
+            .join("\n\n");
 
-        const coordPrompt = `You are ${agent.name} (${agent.role}), a specialist model call within Sara's coordinated analysis.
+          const coordPrompt = `You are ${agent.name} (${agent.role}), a specialist model call within Sara's coordinated analysis.
 Review your peer specialists' Round 1 reports and send ONE concise coordination message (a challenge, edge-case correction, agreement, or synthesis handoff) to the most relevant peer (${peerIds.join(", ")}) or "coordinator".
 Return ONLY valid JSON:
 {
@@ -1110,120 +1196,131 @@ Return ONLY valid JSON:
   "message": "1-3 concise sentences directly addressing the peer's finding."
 }`;
 
-        let reviewUsageRecorded = false;
-        try {
-          telemetry.coordination.peerReviewsRun += 1;
-          telemetry.totalModelCalls += 1;
-          const coordRes = await deps.generateChat({
-            ...params.baseParams,
-            messages: [
-              {
-                role: "user",
-                content: `User Question: ${latestUserMessage}\n\nYour Round 1 Report:\n${(round1Reports.get(agent.id) ?? "").slice(0, 1000)}\n\nPeer Reports:\n${peerBriefs}`,
-              },
-            ],
-            systemInstruction: coordPrompt,
-            responseFormat: "json",
-          });
-          recordCallUsage(telemetry, "peerReview", coordRes.usage);
-          reviewUsageRecorded = true;
-          const parsed = parseCoordinationResponse(coordRes.text, peerIds);
-          if (!parsed.message.trim()) throw new Error("Peer review returned an empty message.");
-          const msg: ChatAgentMessage = {
-            id: `${swarmId}-r2-${agent.id}`,
-            from: agent.id,
-            to: parsed.targetAgentId,
-            round: 2,
-            content: parsed.message,
-          };
-          messages.push(msg);
-          agent.reviewStatus = "completed";
-          params.onProgress?.({ type: "swarm_message", swarmId, message: msg });
-          params.onProgress?.({
-            type: "swarm_agent_update",
-            swarmId,
-            agent: { ...agent },
-          });
-        } catch {
-          if (!reviewUsageRecorded) recordCallUsage(telemetry, "peerReview", undefined);
-          agent.reviewStatus = "failed";
-          params.onProgress?.({
-            type: "swarm_agent_update",
-            swarmId,
-            agent: { ...agent },
-          });
-        }
-      })
-    );
-    telemetry.phases.peerReviewMs += performance.now() - peerReviewStartedAt;
-    throwIfAborted(params.baseParams.signal);
-    const peerMessageCount = messages.filter((message) => message.round === 2).length;
-    const failedReviewCount = completedAgents.length - peerMessageCount;
-    thoughtDetails.push(
-      `Swarm [${swarmId}]: Round 2 recorded ${peerMessageCount} peer messages; ${failedReviewCount} peer review${failedReviewCount === 1 ? "" : "s"} failed.`
-    );
-
-    const handoffs = messages.filter(
-      (message) =>
-        message.round === 2 &&
-        message.to !== "coordinator" &&
-        completedAgents.some((agent) => agent.id === message.to)
-    );
-    if (handoffs.length) {
-      const handoffStartedAt = performance.now();
-      params.onProgress?.({ type: "swarm_phase", swarmId, phase: "handoffs" });
-      await Promise.all(
-        handoffs.map(async (handoff) => {
-          const recipient = completedAgents.find((agent) => agent.id === handoff.to);
-          if (!recipient) return;
-          handoff.status = "sent";
-          telemetry.coordination.handoffsSent += 1;
-          params.onProgress?.({ type: "swarm_message", swarmId, message: { ...handoff } });
-          let replyUsageRecorded = false;
+          let reviewUsageRecorded = false;
           try {
-            telemetry.coordination.handoffRepliesRun += 1;
+            telemetry.coordination.peerReviewsRun += 1;
             telemetry.totalModelCalls += 1;
-            const response = await deps.generateChat({
-              ...params.baseParams,
-              messages: [
-                {
-                  role: "user",
-                  content: `User request: ${latestUserMessage}\n\nYour report: ${round1Reports.get(recipient.id) ?? ""}\n\nHandoff from ${handoff.from}: ${handoff.content}\n\nAddress the handoff directly. Correct or refine your report if needed. Return only the response, at most 120 words.`,
-                },
-              ],
-              systemInstruction: `You are ${recipient.name}, responding to a specific peer handoff within your assigned specialty: ${recipient.objective}`,
-            });
-            recordCallUsage(telemetry, "handoffReply", response.usage);
-            replyUsageRecorded = true;
-            const reply = response.text.trim();
-            if (!reply) throw new Error("Handoff response was empty.");
-            handoff.status = "completed";
-            const responseMessage: ChatAgentMessage = {
-              id: `${swarmId}-r3-${recipient.id}-${handoff.from}`,
-              from: recipient.id,
-              to: handoff.from,
-              round: 3,
-              content: reply.slice(0, 1200),
-              status: "completed",
+            const coordRes = await runWithPhaseLease(
+              deps.generateChat({
+                ...params.baseParams,
+                signal: coordinationLease.signal,
+                messages: [
+                  {
+                    role: "user",
+                    content: `User Question: ${latestUserMessage}\n\nYour Round 1 Report:\n${(round1Reports.get(agent.id) ?? "").slice(0, 1000)}\n\nPeer Reports:\n${peerBriefs}`,
+                  },
+                ],
+                systemInstruction: coordPrompt,
+                responseFormat: "json",
+              }),
+              coordinationLease
+            );
+            recordCallUsage(telemetry, "peerReview", coordRes.usage);
+            reviewUsageRecorded = true;
+            const parsed = parseCoordinationResponse(coordRes.text, peerIds);
+            if (!parsed.message.trim()) throw new Error("Peer review returned an empty message.");
+            const msg: ChatAgentMessage = {
+              id: `${swarmId}-r2-${agent.id}`,
+              from: agent.id,
+              to: parsed.targetAgentId,
+              round: 2,
+              content: parsed.message,
             };
-            messages.push(responseMessage);
-            params.onProgress?.({ type: "swarm_message", swarmId, message: { ...handoff } });
-            params.onProgress?.({ type: "swarm_message", swarmId, message: responseMessage });
+            messages.push(msg);
+            agent.reviewStatus = "completed";
+            params.onProgress?.({ type: "swarm_message", swarmId, message: msg });
+            params.onProgress?.({
+              type: "swarm_agent_update",
+              swarmId,
+              agent: { ...agent },
+            });
           } catch {
-            if (!replyUsageRecorded) recordCallUsage(telemetry, "handoffReply", undefined);
-            handoff.status = "failed";
-            params.onProgress?.({ type: "swarm_message", swarmId, message: { ...handoff } });
+            if (!reviewUsageRecorded) recordCallUsage(telemetry, "peerReview", undefined);
+            agent.reviewStatus = "failed";
+            params.onProgress?.({
+              type: "swarm_agent_update",
+              swarmId,
+              agent: { ...agent },
+            });
           }
         })
       );
-      telemetry.phases.handoffRepliesMs += performance.now() - handoffStartedAt;
+      telemetry.phases.peerReviewMs += performance.now() - peerReviewStartedAt;
       throwIfAborted(params.baseParams.signal);
+      const peerMessageCount = messages.filter((message) => message.round === 2).length;
+      const failedReviewCount = completedAgents.length - peerMessageCount;
       thoughtDetails.push(
-        `Swarm [${swarmId}]: Resolved ${handoffs.filter((message) => message.status === "completed").length}/${handoffs.length} peer handoffs.`
+        `Swarm [${swarmId}]: Round 2 recorded ${peerMessageCount} peer messages; ${failedReviewCount} peer review${failedReviewCount === 1 ? "" : "s"} failed.`
       );
+
+      const handoffs = messages.filter(
+        (message) =>
+          message.round === 2 &&
+          message.to !== "coordinator" &&
+          completedAgents.some((agent) => agent.id === message.to)
+      );
+      if (handoffs.length && !coordinationLease.signal.aborted) {
+        const handoffStartedAt = performance.now();
+        params.onProgress?.({ type: "swarm_phase", swarmId, phase: "handoffs" });
+        await Promise.all(
+          handoffs.map(async (handoff) => {
+            const recipient = completedAgents.find((agent) => agent.id === handoff.to);
+            if (!recipient) return;
+            handoff.status = "sent";
+            telemetry.coordination.handoffsSent += 1;
+            params.onProgress?.({ type: "swarm_message", swarmId, message: { ...handoff } });
+            let replyUsageRecorded = false;
+            try {
+              telemetry.coordination.handoffRepliesRun += 1;
+              telemetry.totalModelCalls += 1;
+              const response = await runWithPhaseLease(
+                deps.generateChat({
+                  ...params.baseParams,
+                  signal: coordinationLease.signal,
+                  messages: [
+                    {
+                      role: "user",
+                      content: `User request: ${latestUserMessage}\n\nYour report: ${round1Reports.get(recipient.id) ?? ""}\n\nHandoff from ${handoff.from}: ${handoff.content}\n\nAddress the handoff directly. Correct or refine your report if needed. Return only the response, at most 120 words.`,
+                    },
+                  ],
+                  systemInstruction: `You are ${recipient.name}, responding to a specific peer handoff within your assigned specialty: ${recipient.objective}`,
+                }),
+                coordinationLease
+              );
+              recordCallUsage(telemetry, "handoffReply", response.usage);
+              replyUsageRecorded = true;
+              const reply = response.text.trim();
+              if (!reply) throw new Error("Handoff response was empty.");
+              handoff.status = "completed";
+              const responseMessage: ChatAgentMessage = {
+                id: `${swarmId}-r3-${recipient.id}-${handoff.from}`,
+                from: recipient.id,
+                to: handoff.from,
+                round: 3,
+                content: reply.slice(0, 1200),
+                status: "completed",
+              };
+              messages.push(responseMessage);
+              params.onProgress?.({ type: "swarm_message", swarmId, message: { ...handoff } });
+              params.onProgress?.({ type: "swarm_message", swarmId, message: responseMessage });
+            } catch {
+              if (!replyUsageRecorded) recordCallUsage(telemetry, "handoffReply", undefined);
+              handoff.status = "failed";
+              params.onProgress?.({ type: "swarm_message", swarmId, message: { ...handoff } });
+            }
+          })
+        );
+        telemetry.phases.handoffRepliesMs += performance.now() - handoffStartedAt;
+        throwIfAborted(params.baseParams.signal);
+        thoughtDetails.push(
+          `Swarm [${swarmId}]: Resolved ${handoffs.filter((message) => message.status === "completed").length}/${handoffs.length} peer handoffs.`
+        );
+      }
+    } else {
+      for (const agent of completedAgents) agent.reviewStatus = "not_required";
     }
-  } else {
-    for (const agent of completedAgents) agent.reviewStatus = "not_required";
+  } finally {
+    coordinationLease?.dispose();
   }
 
   // Phase 4: Coordinator Synthesis
@@ -1236,6 +1333,12 @@ Return ONLY valid JSON:
     ...completedAgents.map(
       (a) => `#### ${a.name} (${a.role})\n${round1Reports.get(a.id) ?? a.summary ?? ""}`
     ),
+    ...(timedOutAgents.length > 0
+      ? [
+          "### Timed-out Specialist Assignments",
+          ...timedOutAgents.map((agent) => `- ${agent.name}: ${agent.objective} (timed out)`),
+        ]
+      : []),
     "",
     "### Peer Reviews and Handoffs",
     ...messages
@@ -1251,7 +1354,7 @@ Return ONLY valid JSON:
 <multi_agent_swarm_dossier>
 You are the Coordinator (Sara) synthesizing the verified outputs of your specialist subagent swarm.
 Integrate their Round 1 specialist insights and Round 2 peer critiques into one cohesive, authoritative, crystal-clear response for the user.
-Do not invent agent perspectives, disagreements, handoffs, or findings. Attribute claims only to reports or peer messages present in this dossier. If the reports do not disagree, do not manufacture a disagreement. If an agent report or peer message is missing, do not imply that agent completed that work.
+Do not invent agent perspectives, disagreements, handoffs, or findings. Attribute claims only to reports or peer messages present in this dossier. If the reports do not disagree, do not manufacture a disagreement. If an agent report or peer message is missing, do not imply that agent completed that work. If a specialist timed out, state the resulting coverage gap and do not fabricate its findings.
 Briefly attribute key specialist perspectives or resolved tensions where helpful, without exposing raw internal JSON or tool boilerplate.
 Keep agent coordination, peer-review rounds, and handoff details in the activity UI. Do not add a coordination log, handoff log, or round-by-round execution recap to the user-facing answer unless the user explicitly asks for that trace.
 
@@ -1265,17 +1368,28 @@ ${dossier}
   };
 
   const synthesisStartedAt = performance.now();
+  const synthesisLease = budgetClock.leasePhase(
+    params.baseParams.signal,
+    budgetClock.remainingTotalMs(),
+    "synthesis"
+  );
   let finalGeneration: LlmGenerateResult;
   telemetry.totalModelCalls += 1;
   try {
-    finalGeneration = params.onDelta
-      ? await deps.generateChatStream(synthesisParams, params.onDelta)
-      : await deps.generateChat(synthesisParams);
+    const synthesisCall = params.onDelta
+      ? deps.generateChatStream(
+          { ...synthesisParams, signal: synthesisLease.signal },
+          params.onDelta
+        )
+      : deps.generateChat({ ...synthesisParams, signal: synthesisLease.signal });
+    finalGeneration = await runWithPhaseLease(synthesisCall, synthesisLease);
     recordCallUsage(telemetry, "general", finalGeneration.usage);
   } catch (error) {
     recordCallUsage(telemetry, "general", undefined);
     telemetry.phases.synthesisMs = performance.now() - synthesisStartedAt;
     throw error;
+  } finally {
+    synthesisLease.dispose();
   }
   telemetry.phases.synthesisMs = performance.now() - synthesisStartedAt;
 
@@ -1313,6 +1427,7 @@ export async function runAgentSwarmOrchestration(
   const supervisionMode =
     params.resolveSupervisionMode?.(runId) ?? resolveConfiguredSupervisionMode(runId);
   const runStartedAt = params.plan?.planningTelemetry?.startedAt ?? performance.now();
+  const budgetClock = params.budgetClock ?? new SwarmBudgetClock();
   const telemetry = createSwarmTelemetry(params, runId, supervisionMode);
   let state: ChatSwarmState | null = null;
   const onProgress = (event: ChatProgressEvent) => {
@@ -1364,7 +1479,7 @@ export async function runAgentSwarmOrchestration(
 
   try {
     const result = await runAgentSwarmOrchestrationInternal(
-      { ...params, onProgress },
+      { ...params, budgetClock, onProgress },
       runId,
       supervisionMode,
       telemetry,

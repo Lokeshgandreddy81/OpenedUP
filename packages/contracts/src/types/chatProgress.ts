@@ -7,7 +7,7 @@ export interface ChatProgressTask {
 }
 
 export type ChatSubagentStatus =
-  "queued" | "running" | "completed" | "released" | "failed" | "cancelled";
+  "queued" | "running" | "completed" | "released" | "failed" | "timed_out" | "cancelled";
 export type ChatSubagentReviewStatus = "pending" | "completed" | "failed" | "not_required";
 
 export type ClaimBasis = "user_context" | "reasoning" | "assumption";

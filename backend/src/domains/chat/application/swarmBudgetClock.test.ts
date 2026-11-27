@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { SwarmBudgetClock, runWithPhaseLease } from "./swarmBudgetClock.js";
+
+test("budget clock reserves synthesis time and derives remaining windows from the deadline", () => {
+  let now = 1_000;
+  const clock = new SwarmBudgetClock(() => now, 90_000, 25_000, now);
+
+  assert.equal(clock.remainingPreSynthesisMs(), 65_000);
+  assert.equal(clock.remainingTotalMs(), 90_000);
+  now += 18_000;
+  assert.equal(clock.remainingPreSynthesisMs(), 47_000);
+  assert.equal(clock.remainingTotalMs(), 72_000);
+  now = 100_000;
+  assert.equal(clock.remainingPreSynthesisMs(), 0);
+  assert.equal(clock.remainingTotalMs(), 0);
+});
+
+test("phase lease links parent abort and clears its timer on disposal", (context) => {
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  let now = 0;
+  const clock = new SwarmBudgetClock(() => now, 100, 25, now);
+  const parent = new AbortController();
+  const lease = clock.leasePhase(parent.signal, 50, "planning");
+
+  parent.abort("client_disconnected");
+  assert.equal(lease.signal.aborted, true);
+  assert.equal(lease.signal.reason, "client_disconnected");
+  assert.equal(lease.didPhaseTimeout(), false);
+  lease.dispose();
+
+  const second = clock.leasePhase(undefined, 50, "specialists");
+  second.dispose();
+  context.mock.timers.tick(60);
+  now = 60;
+  assert.equal(second.didPhaseTimeout(), false);
+});
+
+test("phase deadline aborts pending provider work and reports timeout state", async (context) => {
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  let now = 0;
+  const clock = new SwarmBudgetClock(() => now, 100, 25, now);
+  const lease = clock.leasePhase(undefined, 10, "planning");
+  const pending = runWithPhaseLease(new Promise<string>(() => undefined), lease);
+  const rejection = assert.rejects(pending, (error: Error) => error.name === "AbortError");
+
+  context.mock.timers.tick(10);
+  now = 10;
+  await rejection;
+  assert.equal(lease.didPhaseTimeout(), true);
+  lease.dispose();
+});

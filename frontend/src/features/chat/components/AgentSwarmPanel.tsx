@@ -26,6 +26,7 @@ function statusLabel(status: ChatSubagentStatus, reviewStatus?: ChatSubagentRevi
   if (status === "completed") return "Complete";
   if (status === "released") return "Released";
   if (status === "failed") return "Failed";
+  if (status === "timed_out") return "Timed out";
   if (status === "cancelled") return "Stopped";
   return "Queued";
 }
@@ -42,15 +43,17 @@ function AgentState({
   const color =
     status === "failed" || reviewStatus === "failed"
       ? "bg-red-500"
-      : status === "queued"
+      : status === "timed_out"
         ? "bg-neutral-400"
-        : status === "cancelled"
-          ? "bg-neutral-300"
-          : status === "released"
-            ? "bg-neutral-400"
-            : active
-              ? "bg-neutral-700"
-              : "bg-neutral-500";
+        : status === "queued"
+          ? "bg-neutral-400"
+          : status === "cancelled"
+            ? "bg-neutral-300"
+            : status === "released"
+              ? "bg-neutral-400"
+              : active
+                ? "bg-neutral-700"
+                : "bg-neutral-500";
   const label = statusLabel(status, reviewStatus);
 
   return (
@@ -178,7 +181,11 @@ function AgentTrace({ agent, swarm }: { agent: ChatSubagentNode; swarm: ChatSwar
         agent.summary && (
           <section aria-live={agent.status === "running" ? "polite" : undefined}>
             <h4 className="font-medium text-neutral-900">
-              {agent.status === "completed" ? "Output" : "Current output"}
+              {agent.status === "completed"
+                ? "Output"
+                : agent.status === "timed_out"
+                  ? "Timed out"
+                  : "Current output"}
             </h4>
             <div className="agent-trace-output mt-1 max-h-[min(70vh,42rem)] overflow-auto bg-white px-3 py-2.5">
               <AssistantResponse
@@ -231,6 +238,7 @@ export function AgentSwarmPanel({
   const failedCount = swarm.agents.filter(
     (agent) => agent.status === "failed" || agent.reviewStatus === "failed"
   ).length;
+  const timedOutCount = swarm.agents.filter((agent) => agent.status === "timed_out").length;
   const cancelledCount = swarm.agents.filter((agent) => agent.status === "cancelled").length;
   const releasedCount = swarm.agents.filter((agent) => agent.status === "released").length;
   const isActiveRun = ["planning", "spawning", "deliberating", "handoffs", "synthesizing"].includes(
@@ -258,6 +266,7 @@ export function AgentSwarmPanel({
       ? [
           showCompletionDuration ? `Thought for ${elapsed}s` : "",
           failedCount > 0 ? `${failedCount} failed` : "",
+          timedOutCount > 0 ? `${timedOutCount} timed out` : "",
           releasedCount > 0 ? `${releasedCount} released` : "",
           cancelledCount > 0 ? `${cancelledCount} stopped` : "",
         ]

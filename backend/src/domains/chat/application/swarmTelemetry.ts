@@ -87,6 +87,7 @@ export interface SwarmRunTelemetry {
     counterfactualOutputTokensSaved: number | null;
   };
   coordination: {
+    skippedReason: "skipped_budget" | null;
     peerReviewsRun: number;
     handoffsSent: number;
     handoffRepliesRun: number;

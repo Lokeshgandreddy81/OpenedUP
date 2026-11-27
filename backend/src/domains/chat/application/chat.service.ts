@@ -32,6 +32,7 @@ import {
 } from "./presentationDelivery.js";
 import { isIntelligentUiAdaptiveEnabled } from "./intelligentUiAdaptiveGate.js";
 import { resolveAgentSwarmRoute, runAgentSwarmOrchestration } from "./agentSwarmOrchestrator.js";
+import { SwarmBudgetClock } from "./swarmBudgetClock.js";
 
 const SUBAGENT_TOOL_DEFINITION = {
   name: "Subagent",
@@ -189,6 +190,7 @@ export async function processChat(
   swarmState?: ChatSwarmState | undefined;
 }> {
   const startTime = Date.now();
+  const budgetClock = new SwarmBudgetClock(Date.now, CHAT_GENERATION_TIMEOUT_MS, 25_000, startTime);
   const { messages, model, customModel, customProvider, effort, images } = payload;
 
   const imagePages = (
@@ -241,6 +243,7 @@ export async function processChat(
     baseParams: requestParams,
     promptTier,
     onProgress: options?.onProgress,
+    budgetClock,
   });
   if (swarmRoute.mode === "swarm") {
     const swarmResult = await runAgentSwarmOrchestration({
@@ -248,6 +251,7 @@ export async function processChat(
       baseParams: requestParams,
       systemInstruction,
       plan: swarmRoute,
+      budgetClock,
       onProgress: options?.onProgress,
     });
     const content = await finalizeChatPresentation(
@@ -429,6 +433,7 @@ export async function processChatStream(
   swarmState?: ChatSwarmState | undefined;
 }> {
   const startTime = Date.now();
+  const budgetClock = new SwarmBudgetClock(Date.now, CHAT_GENERATION_TIMEOUT_MS, 25_000, startTime);
   const { messages, model, customModel, customProvider, effort, images } = payload;
 
   const imagePages = (
@@ -480,6 +485,7 @@ export async function processChatStream(
     baseParams: requestParams,
     promptTier,
     onProgress: options?.onProgress,
+    budgetClock,
   });
   const progressHandler = createChatProgressDeltaHandler(onDelta, options?.onProgress);
   if (swarmRoute.mode === "swarm") {
@@ -488,6 +494,7 @@ export async function processChatStream(
       baseParams: requestParams,
       systemInstruction,
       plan: swarmRoute,
+      budgetClock,
       onProgress: options?.onProgress,
       onDelta: progressHandler.push,
     });

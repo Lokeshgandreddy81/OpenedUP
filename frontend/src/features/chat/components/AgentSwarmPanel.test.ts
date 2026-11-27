@@ -344,6 +344,35 @@ test("agent panel labels failed and cancelled terminal runs honestly", async () 
   assert.match(cancelledMarkup, />Cancelled</);
 });
 
+test("timed out specialist remains distinct from failure and release", async () => {
+  const { AgentSwarmPanel } = await import("./AgentSwarmPanel.js");
+  const markup = renderToStaticMarkup(
+    createElement(AgentSwarmPanel, {
+      swarm: {
+        swarmId: "run-timeout",
+        goal: "Review the design",
+        phase: "completed",
+        agents: [
+          {
+            id: "slow-reviewer",
+            name: "Slow reviewer",
+            role: "Reliability",
+            objective: "Review the recovery path.",
+            status: "timed_out",
+            summary: "This specialist timed out before completing its assignment.",
+          },
+        ],
+        messages: [],
+        toolEvents: [],
+      },
+    })
+  );
+
+  assert.match(markup, /aria-label="Timed out"/);
+  assert.match(markup, /This specialist timed out before completing its assignment/);
+  assert.doesNotMatch(markup, /aria-label="Failed"|aria-label="Released"/);
+});
+
 test("structured specialist result is scannable and expands detailed findings", async () => {
   const { AgentSwarmPanel } = await import("./AgentSwarmPanel.js");
   const markup = renderToStaticMarkup(
