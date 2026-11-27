@@ -626,6 +626,7 @@ You are the Coordinator (Sara) synthesizing the verified outputs of your special
 Integrate their Round 1 specialist insights and Round 2 peer critiques into one cohesive, authoritative, crystal-clear response for the user.
 Do not invent agent perspectives, disagreements, handoffs, or findings. Attribute claims only to reports or peer messages present in this dossier. If the reports do not disagree, do not manufacture a disagreement. If an agent report or peer message is missing, do not imply that agent completed that work.
 Briefly attribute key specialist perspectives or resolved tensions where helpful, without exposing raw internal JSON or tool boilerplate.
+Keep agent coordination, peer-review rounds, and handoff details in the activity UI. Do not add a coordination log, handoff log, or round-by-round execution recap to the user-facing answer unless the user explicitly asks for that trace.
 
 ${dossier}
 </multi_agent_swarm_dossier>`;

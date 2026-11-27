@@ -67,7 +67,6 @@ function AgentState({
 }
 
 function AgentTrace({ agent, swarm }: { agent: ChatSubagentNode; swarm: ChatSwarmState }) {
-  const toolEvents = swarm.toolEvents.filter((event) => event.agentId === agent.id);
 
   return (
     <div className="ml-5 max-w-2xl space-y-3 border-l border-neutral-200 py-1 pl-3 text-sm text-neutral-700">
@@ -103,18 +102,6 @@ function AgentTrace({ agent, swarm }: { agent: ChatSubagentNode; swarm: ChatSwar
         </section>
       )}
 
-      {toolEvents.length > 0 && (
-        <section>
-          <h4 className="font-medium text-neutral-900">Tools</h4>
-          <ul className="mt-1 space-y-1">
-            {toolEvents.map((event) => (
-              <li key={event.id}>
-                {event.toolName} · {event.status}: {event.summary}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
     </div>
   );
 }
