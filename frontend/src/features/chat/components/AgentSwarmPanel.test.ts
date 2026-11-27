@@ -44,6 +44,118 @@ test("agent activity shows compact delegation rows and the completed thinking ti
   assert.match(markup, /Thought for 12s/);
   assert.match(markup, /1 subagents/);
   assert.doesNotMatch(markup, /Agent report|Tool activity|Assigned work/);
+  assert.doesNotMatch(markup, /agent-swarm-cell-active/);
+});
+
+test("active agent marks follow running and peer-review states only", async () => {
+  const { AgentSwarmPanel } = await import("./AgentSwarmPanel.js");
+  const agent = {
+    id: "architecture",
+    name: "Architecture specialist analysis",
+    role: "Architecture",
+    objective: "Assess the current design.",
+    status: "running" as const,
+  };
+  const render = (status: "running" | "completed", reviewStatus?: "pending" | "completed") =>
+    renderToStaticMarkup(
+      createElement(AgentSwarmPanel, {
+        swarm: {
+          swarmId: "run-active",
+          goal: "Assess the system",
+          phase: "spawning",
+          agents: [{ ...agent, status, ...(reviewStatus ? { reviewStatus } : {}) }],
+          messages: [],
+          toolEvents: [],
+        },
+        elapsedSeconds: 4,
+      })
+    );
+
+  const runningMarkup = render("running");
+  assert.match(runningMarkup, /data-agent-status="running"/);
+  assert.match(runningMarkup, /aria-label="Architecture specialist analysis, Working"/);
+  assert.match(runningMarkup, /agent-swarm-cell-active/);
+
+  const reviewingMarkup = render("completed", "pending");
+  assert.match(reviewingMarkup, /data-review-status="pending"/);
+  assert.match(reviewingMarkup, /aria-label="Architecture specialist analysis, Reviewing"/);
+  assert.match(reviewingMarkup, /agent-swarm-cell-active/);
+
+  const completeMarkup = render("completed", "completed");
+  assert.doesNotMatch(completeMarkup, /agent-swarm-cell-active/);
+});
+
+test("empty planning state stays quiet and partial failures remain visible at completion", async () => {
+  const { AgentSwarmPanel } = await import("./AgentSwarmPanel.js");
+  const base = {
+    swarmId: "run-partial",
+    goal: "Assess the system",
+    agents: [],
+    messages: [],
+    toolEvents: [],
+  };
+  const planningMarkup = renderToStaticMarkup(
+    createElement(AgentSwarmPanel, {
+      swarm: { ...base, phase: "planning" },
+    })
+  );
+  assert.match(planningMarkup, /Planning agents/);
+  assert.doesNotMatch(planningMarkup, /animate-ping|agent-swarm-cell-active/);
+
+  const partialMarkup = renderToStaticMarkup(
+    createElement(AgentSwarmPanel, {
+      swarm: {
+        ...base,
+        phase: "completed",
+        agents: [
+          {
+            id: "architecture",
+            name: "Architecture specialist analysis",
+            role: "Architecture",
+            objective: "Assess the current design.",
+            status: "completed",
+          },
+          {
+            id: "security",
+            name: "Security specialist analysis",
+            role: "Security",
+            objective: "Review risks.",
+            status: "failed",
+          },
+        ],
+      },
+      elapsedSeconds: 9,
+    })
+  );
+  assert.match(partialMarkup, /Thought for 9s · 1 failed/);
+  assert.match(partialMarkup, /aria-label="Failed"/);
+
+  const stoppedMarkup = renderToStaticMarkup(
+    createElement(AgentSwarmPanel, {
+      swarm: {
+        ...base,
+        phase: "cancelled",
+        agents: [
+          {
+            id: "architecture",
+            name: "Architecture specialist analysis",
+            role: "Architecture",
+            objective: "Assess the current design.",
+            status: "completed",
+          },
+          {
+            id: "security",
+            name: "Security specialist analysis",
+            role: "Security",
+            objective: "Review risks.",
+            status: "cancelled",
+          },
+        ],
+      },
+    })
+  );
+  assert.match(stoppedMarkup, /Cancelled · 1 complete/);
+  assert.match(stoppedMarkup, /role="status">Stopped</);
 });
 
 test("agent panel labels failed and cancelled terminal runs honestly", async () => {
