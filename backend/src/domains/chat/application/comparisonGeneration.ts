@@ -236,6 +236,77 @@ function urlIsSupplied(url: string, suppliedText: string): boolean {
   return suppliedText.includes(url);
 }
 
+/** Complete omitted option/criterion pairs only from values already in each row. */
+function completeComparisonWorkspaceCells(value: unknown): unknown {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+  const payload = value as Record<string, unknown>;
+  if (
+    !Array.isArray(payload.rows) ||
+    !Array.isArray(payload.columns) ||
+    !Array.isArray(payload.criteria) ||
+    payload.rows.length < 2 ||
+    payload.rows.length > 6
+  ) {
+    return value;
+  }
+
+  const rows = payload.rows.filter(
+    (row): row is Record<string, unknown> =>
+      Boolean(row) && typeof row === "object" && !Array.isArray(row)
+  );
+  const columns = payload.columns.filter(
+    (column): column is Record<string, unknown> =>
+      Boolean(column) && typeof column === "object" && !Array.isArray(column)
+  );
+  const criteria = payload.criteria.filter(
+    (criterion): criterion is Record<string, unknown> =>
+      Boolean(criterion) && typeof criterion === "object" && !Array.isArray(criterion)
+  );
+  if (rows.length !== payload.rows.length || criteria.length !== payload.criteria.length) {
+    return value;
+  }
+
+  const cells = Array.isArray(payload.cells) ? [...payload.cells] : [];
+  // Keep full-sized grids untouched so schema validation can detect duplicates or bad references.
+  if (cells.length >= rows.length * criteria.length) return value;
+  const existingPairs = new Set(
+    cells.flatMap((cell) => {
+      if (!cell || typeof cell !== "object" || Array.isArray(cell)) return [];
+      const record = cell as Record<string, unknown>;
+      return typeof record.optionId === "string" && typeof record.criterionId === "string"
+        ? [`${record.optionId}\u0000${record.criterionId}`]
+        : [];
+    })
+  );
+
+  for (const row of rows) {
+    if (typeof row.criterion !== "string" || !row.criterion.trim()) continue;
+    for (const criterion of criteria) {
+      if (typeof criterion.id !== "string" || !criterion.id.trim()) continue;
+      const pair = `${row.criterion}\u0000${criterion.id}`;
+      if (existingPairs.has(pair)) continue;
+
+      const column = columns.find(
+        (candidate) =>
+          candidate.key === criterion.id || candidate.header === criterion.name
+      );
+      const rowValue = column && typeof column.key === "string" ? row[column.key] : undefined;
+      const scalar =
+        typeof rowValue === "string" ||
+        typeof rowValue === "boolean" ||
+        (typeof rowValue === "number" && Number.isFinite(rowValue));
+      cells.push({
+        optionId: row.criterion,
+        criterionId: criterion.id,
+        value: scalar && String(rowValue).trim() ? rowValue : "Not provided",
+      });
+      existingPairs.add(pair);
+    }
+  }
+
+  return { ...payload, cells };
+}
+
 export function sanitizeComparisonEvidence(
   payload: ComparisonTablePayload,
   messages: ChatMessage[],
@@ -444,16 +515,19 @@ export async function generateComparisonWorkspace(params: {
       diagnostics = ["payload: output must be valid JSON"];
       continue;
     }
+    const completedPayload = completeComparisonWorkspaceCells(parsed);
     const payloadWithSearchEvidence =
-      parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      completedPayload && typeof completedPayload === "object" && !Array.isArray(completedPayload)
         ? {
-            ...parsed,
+            ...completedPayload,
             evidence: [
-              ...("evidence" in parsed && Array.isArray(parsed.evidence) ? parsed.evidence : []),
+              ...("evidence" in completedPayload && Array.isArray(completedPayload.evidence)
+                ? completedPayload.evidence
+                : []),
               ...searchResults.filter(
                 (source) =>
-                  !("evidence" in parsed && Array.isArray(parsed.evidence)
-                    ? parsed.evidence
+                  !("evidence" in completedPayload && Array.isArray(completedPayload.evidence)
+                    ? completedPayload.evidence
                     : []
                   ).some((item) => item && typeof item === "object" && "id" in item && item.id === source.id)
               ),

@@ -96,6 +96,52 @@ test("comparison generation converts a prose recommendation naming one option in
   );
 });
 
+test("comparison generation fills omitted cells from row values without inventing scores", async () => {
+  const incomplete = validPayload({
+    columns: [
+      { key: "price", header: "Price" },
+      { key: "quality", header: "Quality" },
+    ],
+    rows: [
+      { criterion: "A", price: "$10", quality: "Good" },
+      { criterion: "B", price: "$12" },
+    ],
+    criteria: [
+      { id: "price", name: "Price", weight: 5, direction: "lower" },
+      { id: "quality", name: "Quality", weight: 4, direction: "higher" },
+    ],
+    cells: [
+      { optionId: "A", criterionId: "price", value: "$10", score: 8 },
+      { optionId: "A", criterionId: "quality", value: "Good", score: 7 },
+      { optionId: "B", criterionId: "price", value: "$12", score: 6 },
+    ],
+  });
+  let calls = 0;
+  const result = await generateComparisonWorkspace({
+    messages,
+    systemInstruction: "Base instructions",
+    requestParams,
+    enabled: true,
+    generate: async () => {
+      calls += 1;
+      return model(JSON.stringify(incomplete));
+    },
+  });
+
+  const payloadJson = result?.content.match(/```sara-ui:table\n([\s\S]*?)\n```/)?.[1];
+  assert.ok(payloadJson, "expected the completed comparison workspace");
+  const payload = JSON.parse(payloadJson);
+  assert.equal(result?.valid, true);
+  assert.equal(calls, 1);
+  assert.deepEqual(
+    payload.cells.find(
+      (cell: { optionId: string; criterionId: string }) =>
+        cell.optionId === "B" && cell.criterionId === "quality"
+    ),
+    { optionId: "B", criterionId: "quality", value: "Not provided", evidenceIds: [] }
+  );
+});
+
 test("empty plain-text fallback returns the safe table instead of blank content", async () => {
   const replies = ["bad JSON", "still bad", "also bad", "  "];
   let calls = 0;
