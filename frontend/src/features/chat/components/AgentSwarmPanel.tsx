@@ -130,6 +130,12 @@ function coordinationAgentName(agentId: string, agents: ChatSubagentNode[]) {
   return agents.find((agent) => agent.id === agentId)?.name ?? agentId;
 }
 
+function coordinationRoundLabel(round: number) {
+  if (round === 2) return "Peer review";
+  if (round === 3) return "Follow-up";
+  return `Round ${round}`;
+}
+
 export function AgentSwarmPanel({
   swarm,
   elapsedSeconds = 0,
@@ -148,8 +154,10 @@ export function AgentSwarmPanel({
   const isActiveRun = ["planning", "spawning", "deliberating", "handoffs", "synthesizing"].includes(
     swarm.phase
   );
+  const coordinationMessages = swarm.messages.filter((message) => message.round > 1);
+  const showCoordinationFeed = isExpanded && isActiveRun && coordinationMessages.length > 0;
   const coordinationRounds = Array.from(
-    swarm.messages.reduce((rounds, message) => {
+    coordinationMessages.reduce((rounds, message) => {
       const messages = rounds.get(message.round) ?? [];
       messages.push(message);
       rounds.set(message.round, messages);
@@ -247,21 +255,22 @@ export function AgentSwarmPanel({
             </div>
           )}
 
-          {isExpanded && isActiveRun && swarm.messages.length > 0 && (
+          {showCoordinationFeed && (
             <section aria-label="Agent coordination" className="mt-4 max-w-2xl space-y-3">
               <header className="flex items-baseline justify-between gap-3">
                 <h3 className="font-serif text-base font-medium tracking-tight text-neutral-900">
                   Coordination
                 </h3>
                 <span className="text-[13px] font-medium tabular-nums text-neutral-600">
-                  {swarm.messages.length} {swarm.messages.length === 1 ? "handoff" : "handoffs"}
+                  {coordinationMessages.length}{" "}
+                  {coordinationMessages.length === 1 ? "message" : "messages"}
                 </span>
               </header>
               <div className="space-y-4">
                 {coordinationRounds.map(([round, messages]) => (
                   <section key={round} aria-label={`Round ${round}`} className="space-y-2">
-                    <h4 className="inline-flex w-fit rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-semibold uppercase tracking-[0.1em] tabular-nums text-neutral-700">
-                      Round {round}
+                    <h4 className="inline-flex w-fit rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-semibold tracking-[0.02em] text-neutral-700">
+                      {coordinationRoundLabel(round)}
                     </h4>
                     <ol className="space-y-3">
                       {messages.map((message) => {
@@ -278,7 +287,7 @@ export function AgentSwarmPanel({
                                 {coordinationAgentName(message.to, swarm.agents)}
                               </span>
                               <span
-                                className={`ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${status.className}`}
+                                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${status.className}`}
                                 role={message.status === "failed" ? "status" : undefined}
                               >
                                 <StatusIcon
@@ -306,7 +315,7 @@ export function AgentSwarmPanel({
             </section>
           )}
 
-          {completionLabel && (
+          {completionLabel && !showCoordinationFeed && (
             <p className="mt-2 px-1 text-sm text-neutral-500" aria-live="polite">
               {completionLabel}
             </p>

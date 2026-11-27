@@ -105,6 +105,14 @@ test("active agent activity shows live coordination messages", async () => {
         ],
         messages: [
           {
+            id: "report-1",
+            from: "architecture",
+            to: "coordinator",
+            round: 1,
+            content: "## Initial report | Finding | Status | --- | --- | Recovery | Ready",
+            status: "completed",
+          },
+          {
             id: "handoff-1",
             from: "architecture",
             to: "reliability",
@@ -137,9 +145,10 @@ test("active agent activity shows live coordination messages", async () => {
   assert.match(markup, /Architecture specialist/);
   assert.match(markup, /Reliability specialist/);
   assert.match(markup, /Coordinator/);
-  assert.match(markup, /Round 2/);
-  assert.match(markup, /Round 3/);
-  assert.match(markup, /3 handoffs/);
+  assert.match(markup, /Peer review/);
+  assert.match(markup, /Follow-up/);
+  assert.match(markup, /3 messages/);
+  assert.doesNotMatch(markup, /Initial report|Finding \| Status \|/);
   assert.match(markup, /Please <strong>validate<\/strong> failover behavior\./);
   assert.match(markup, />Delivered</);
   assert.match(markup, />Sending</);
