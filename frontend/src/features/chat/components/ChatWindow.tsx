@@ -1746,7 +1746,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         const elapsedSeconds = Math.max(1, Math.ceil((Date.now() - generationStartMs) / 1000));
         if (userStoppedRequestRef.current) {
           if (streamedAssistantMessage) {
-            if (!streamedAssistantMessage.content.trim()) {
+            if (!streamedAssistantMessage.content.trim() && requestProgress.mode !== "swarm") {
               if (isTemporaryChat) {
                 setTemporaryMessages((previous) =>
                   previous.filter((message) => message.id !== streamedAssistantMessage?.id)
@@ -1774,7 +1774,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               generationStatus: "stopped",
               thinkingTime: streamedAssistantMessage.thinkingTime ?? `${elapsedSeconds}s`,
               ...(requestProgress.mode === "tasks" ? { taskPlan: requestProgress.tasks } : {}),
-              ...(requestProgress.mode === "swarm" ? { swarmState: requestProgress.swarm } : {}),
+              ...(requestProgress.mode === "swarm"
+                ? { swarmState: { ...requestProgress.swarm, phase: "cancelled" as const } }
+                : {}),
               retryPayload: { prompt: text, model, effort, attachments },
             };
             if (isTemporaryChat) {
@@ -1809,6 +1811,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       metadata: {
                         thinkingTime: stoppedMessage.thinkingTime,
                         ...(stoppedMessage.taskPlan ? { taskPlan: stoppedMessage.taskPlan } : {}),
+                        ...(stoppedMessage.swarmState
+                          ? { swarmState: stoppedMessage.swarmState }
+                          : {}),
                       },
                     }),
                   },
@@ -1837,6 +1842,21 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           isStreaming: false,
           generationStatus: "error",
           ...(requestProgress.mode === "tasks" ? { taskPlan: requestProgress.tasks } : {}),
+          ...(requestProgress.mode === "swarm"
+            ? {
+                swarmState: {
+                  ...requestProgress.swarm,
+                  phase:
+                    requestProgress.swarm.phase === "completed" ||
+                    requestProgress.swarm.phase === "failed" ||
+                    requestProgress.swarm.phase === "cancelled"
+                      ? requestProgress.swarm.phase
+                      : error instanceof Error && error.name === "AbortError"
+                        ? "cancelled"
+                        : "failed",
+                },
+              }
+            : {}),
           retryPayload: { prompt: text, model, effort, attachments },
         };
 
@@ -1861,6 +1881,32 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               )
             );
           }
+        }
+        if (
+          user &&
+          !isTemporaryChat &&
+          !targetId.startsWith("chat-") &&
+          requestProgress.mode === "swarm" &&
+          errorAssistantMessage.content
+        ) {
+          if (userMessageSavePromise) await userMessageSavePromise;
+          await authenticatedChatFetch(
+            `/api/conversations/${encodeURIComponent(targetId)}/messages`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                role: "assistant",
+                content: errorAssistantMessage.content,
+                metadata: {
+                  generationStatus: "error",
+                  swarmState: errorAssistantMessage.swarmState,
+                  thinkingTime: `${elapsedSeconds}s`,
+                },
+              }),
+            },
+            user.uid
+          ).catch(() => undefined);
         }
       } finally {
         cancelPendingStreamText();

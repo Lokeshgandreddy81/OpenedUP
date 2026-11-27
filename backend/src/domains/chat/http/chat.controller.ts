@@ -318,6 +318,7 @@ export async function handleChatStream(
             progress.type === "clarification" ||
             progress.type === "swarm_started" ||
             progress.type === "swarm_agent_update" ||
+            progress.type === "swarm_tool_update" ||
             progress.type === "swarm_message" ||
             progress.type === "swarm_phase"
           ) {

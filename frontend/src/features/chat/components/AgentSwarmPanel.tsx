@@ -18,8 +18,11 @@ const PHASE_LABELS: Record<ChatSwarmState["phase"], string> = {
   planning: "Planning work",
   spawning: "Agents working in parallel",
   deliberating: "Reviewing each other’s findings",
+  handoffs: "Resolving specialist handoffs",
   synthesizing: "Coordinator assembling the answer",
   completed: "Analysis complete",
+  failed: "Run failed",
+  cancelled: "Run cancelled",
 };
 
 function statusBadge(status: ChatSubagentStatus) {
@@ -43,6 +46,13 @@ function statusBadge(status: ChatSubagentStatus) {
         <span className="inline-flex items-center gap-1 rounded-full border border-neutral-300 bg-neutral-100 px-2 py-0.5 text-[10px] font-medium text-neutral-700">
           <XCircle size={10} aria-hidden="true" />
           Failed
+        </span>
+      );
+    case "cancelled":
+      return (
+        <span className="inline-flex items-center gap-1 rounded-full border border-neutral-200 bg-neutral-100 px-2 py-0.5 text-[10px] font-medium text-neutral-600">
+          <XCircle size={10} aria-hidden="true" />
+          Cancelled
         </span>
       );
     default:
@@ -141,6 +151,9 @@ export function AgentSwarmPanel({
         (message) => message.from === selectedAgent.id || message.to === selectedAgent.id
       )
     : swarm.messages;
+  const selectedToolEvents = selectedAgent
+    ? swarm.toolEvents.filter((event) => event.agentId === selectedAgent.id)
+    : [];
   const displaySeconds = Math.floor(elapsedSeconds);
   const elapsed = `${String(Math.floor(displaySeconds / 60)).padStart(2, "0")}:${String(
     displaySeconds % 60
@@ -253,6 +266,41 @@ export function AgentSwarmPanel({
                   <p className="text-xs text-neutral-500">No specialist reports were created.</p>
                 )}
 
+                {selectedToolEvents.length > 0 && (
+                  <div className="mt-4 border-t border-neutral-200 pt-3" aria-live="polite">
+                    <h4 className="mb-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-400">
+                      Tool activity
+                    </h4>
+                    <ol className="space-y-2">
+                      {selectedToolEvents.map((event) => (
+                        <li
+                          key={event.id}
+                          className="flex items-start gap-2 text-xs text-neutral-700"
+                        >
+                          <span className="mt-0.5 shrink-0" aria-hidden="true">
+                            {event.status === "running" ? (
+                              <Loader2 size={12} className="animate-spin" />
+                            ) : event.status === "completed" ? (
+                              <Check size={12} />
+                            ) : (
+                              <XCircle size={12} />
+                            )}
+                          </span>
+                          <span className="min-w-0">
+                            <span className="font-medium">{event.toolName}</span>
+                            <span className="ml-1 text-neutral-500">{event.summary}</span>
+                          </span>
+                          {typeof event.durationMs === "number" && (
+                            <span className="ml-auto shrink-0 font-mono text-[10px] tabular-nums text-neutral-400">
+                              {(event.durationMs / 1000).toFixed(1)}s
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
+
                 {selectedMessages.length > 0 && (
                   <div className="mt-4 border-t border-neutral-200 pt-3">
                     <div className="mb-2 flex items-center justify-between gap-2">
@@ -273,6 +321,11 @@ export function AgentSwarmPanel({
                           <div className="flex items-center gap-1.5 text-[10px] font-medium text-neutral-600">
                             <span className="rounded-full bg-neutral-100 px-2 py-0.5 font-mono tabular-nums text-neutral-800">
                               R{message.round}
+                              {message.status === "sent"
+                                ? " · awaiting response"
+                                : message.status === "failed"
+                                  ? " · response failed"
+                                  : ""}
                             </span>
                             <span className="truncate">
                               {agentNameById.get(message.from) ?? message.from}

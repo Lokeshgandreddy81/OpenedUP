@@ -50,6 +50,16 @@ async function withGoogleServer(
     const chunks: Buffer[] = [];
     for await (const chunk of request) chunks.push(Buffer.from(chunk));
     const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>;
+    const systemInstruction = JSON.stringify(body.systemInstruction ?? "");
+    if (systemInstruction.includes("Sara's request coordinator")) {
+      response.setHeader("content-type", "application/json");
+      response.end(
+        JSON.stringify({
+          candidates: [{ content: { role: "model", parts: [{ text: '{"mode":"direct"}' }] } }],
+        })
+      );
+      return;
+    }
     requests.push({ url: `http://${request.headers.host}${request.url}`, body });
     const reply = replies.shift() ?? { text: "Normal comparison answer." };
     const send = () => {
@@ -87,7 +97,8 @@ test("real chat dispatcher validates, repairs, sanitizes, and falls back dynamic
     }
   });
 
-  const tableFence = (payload: unknown) => `\`\`\`sara-ui:table\n${JSON.stringify(payload)}\n\`\`\``;
+  const tableFence = (payload: unknown) =>
+    `\`\`\`sara-ui:table\n${JSON.stringify(payload)}\n\`\`\``;
   const untrustedPayload = {
     ...comparisonPayload,
     evidence: [
@@ -134,10 +145,7 @@ test("real chat dispatcher validates, repairs, sanitizes, and falls back dynamic
       requests[0]?.url ?? "",
       new RegExp(`/models/${catalogModel.upstreamModelId}:generateContent$`)
     );
-    assert.match(
-      JSON.stringify(requests[0]?.body.systemInstruction),
-      /<adaptive_intelligent_ui>/
-    );
+    assert.match(JSON.stringify(requests[0]?.body.systemInstruction), /<adaptive_intelligent_ui>/);
 
     const repaired = await invoke();
     assert.match(repaired.content, /sara-ui:table/);
@@ -421,10 +429,18 @@ test("streaming chat receives adaptive guidance only for an allowlisted model", 
 
   const requests: Array<{ url: string; body: Record<string, unknown> }> = [];
   t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
-    requests.push({
-      url: input instanceof Request ? input.url : String(input),
-      body: JSON.parse(String(init?.body)) as Record<string, unknown>,
-    });
+    const requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    if (
+      JSON.stringify(requestBody.systemInstruction ?? "").includes("Sara's request coordinator")
+    ) {
+      return new Response(
+        JSON.stringify({
+          candidates: [{ content: { role: "model", parts: [{ text: '{"mode":"direct"}' }] } }],
+        }),
+        { headers: { "content-type": "application/json" } }
+      );
+    }
+    requests.push({ url: input instanceof Request ? input.url : String(input), body: requestBody });
     return new Response(
       `data: ${JSON.stringify({
         candidates: [{ content: { role: "model", parts: [{ text: compositeAnswer }] } }],
@@ -558,7 +574,11 @@ test("cross-stage routing handles comparisons, explanations, plans, questionnair
         kind: "questionnaire",
         question: "What will you use the device for most?",
         description: "Pick your primary college workflow so I can narrow the options.",
-        choices: ["Handwritten lecture notes", "Programming and terminal work", "Reading and annotating PDFs"],
+        choices: [
+          "Handwritten lecture notes",
+          "Programming and terminal work",
+          "Reading and annotating PDFs",
+        ],
       },
     ],
   })}\n\`\`\``;
@@ -577,10 +597,7 @@ test("cross-stage routing handles comparisons, explanations, plans, questionnair
   ];
 
   await withGoogleServer(replies, async (baseUrl, requests) => {
-    const send = (
-      content: string,
-      opts?: { model?: string; promptTier?: "full" | "voice" }
-    ) =>
+    const send = (content: string, opts?: { model?: string; promptTier?: "full" | "voice" }) =>
       processChat(
         {
           model: opts?.model ?? "gemini-3.8-flash",
@@ -598,23 +615,28 @@ test("cross-stage routing handles comparisons, explanations, plans, questionnair
     // 1. True comparison -> comparison workspace
     const comparisonRes = await send("Should I buy an electric car or keep my petrol car?");
     assert.match(comparisonRes.content, /```sara-ui:table/);
-    assert.match(
-      JSON.stringify(requests[0]?.body.systemInstruction),
-      /<adaptive_intelligent_ui>/
-    );
+    assert.match(JSON.stringify(requests[0]?.body.systemInstruction), /<adaptive_intelligent_ui>/);
 
     // 2. Explanation mentioning "or" -> adaptive composite explanation, not comparison table
     const explanationRes = await send("Explain how mitosis or meiosis works for my bio exam.");
     assert.match(explanationRes.content, /```sara-ui:composite/);
     assert.doesNotMatch(explanationRes.content, /```sara-ui:table/);
-    assert.doesNotMatch(JSON.stringify(requests[1]?.body.systemInstruction), /Return valid JSON only/);
+    assert.doesNotMatch(
+      JSON.stringify(requests[1]?.body.systemInstruction),
+      /Return valid JSON only/
+    );
     assert.match(JSON.stringify(requests[1]?.body.systemInstruction), /<adaptive_intelligent_ui>/);
 
     // 3. Plan mentioning "or" -> adaptive composite plan, not comparison table
-    const planRes = await send("Make me a 2-week study plan for organic chemistry or biochemistry.");
+    const planRes = await send(
+      "Make me a 2-week study plan for organic chemistry or biochemistry."
+    );
     assert.match(planRes.content, /```sara-ui:composite/);
     assert.match(planRes.content, /"kind"\s*:\s*"plan"/);
-    assert.doesNotMatch(JSON.stringify(requests[2]?.body.systemInstruction), /Return valid JSON only/);
+    assert.doesNotMatch(
+      JSON.stringify(requests[2]?.body.systemInstruction),
+      /Return valid JSON only/
+    );
     assert.match(JSON.stringify(requests[2]?.body.systemInstruction), /<adaptive_intelligent_ui>/);
 
     // 4. Questionnaire mentioning "or" -> adaptive composite questionnaire, not comparison table
@@ -623,47 +645,62 @@ test("cross-stage routing handles comparisons, explanations, plans, questionnair
     );
     assert.match(questionnaireRes.content, /```sara-ui:composite/);
     assert.match(questionnaireRes.content, /"kind"\s*:\s*"questionnaire"/);
-    assert.doesNotMatch(JSON.stringify(requests[3]?.body.systemInstruction), /Return valid JSON only/);
+    assert.doesNotMatch(
+      JSON.stringify(requests[3]?.body.systemInstruction),
+      /Return valid JSON only/
+    );
     assert.match(JSON.stringify(requests[3]?.body.systemInstruction), /<adaptive_intelligent_ui>/);
 
     // 5. Factual near-miss mentioning "or" -> stays prose, no comparison workspace
     const factualRes = await send("Answer factually: is TCP or UDP used for DNS?");
     assert.doesNotMatch(factualRes.content, /sara-ui:/);
-    assert.doesNotMatch(JSON.stringify(requests[4]?.body.systemInstruction), /Return valid JSON only/);
+    assert.doesNotMatch(
+      JSON.stringify(requests[4]?.body.systemInstruction),
+      /Return valid JSON only/
+    );
 
     // 6. Essay near-miss mentioning "or" -> stays prose, no comparison workspace
     const essayRes = await send("Write an essay on Python or Java for my CS class.");
     assert.doesNotMatch(essayRes.content, /sara-ui:/);
-    assert.doesNotMatch(JSON.stringify(requests[5]?.body.systemInstruction), /Return valid JSON only/);
+    assert.doesNotMatch(
+      JSON.stringify(requests[5]?.body.systemInstruction),
+      /Return valid JSON only/
+    );
 
     // 7. Voice tier suppresses adaptive prompt even when allowlisted
     const voiceRes = await send("Explain how JavaScript handles an async task.", {
       promptTier: "voice",
     });
     assert.equal(voiceRes.content, "Voice prose answer without adaptive UI.");
-    assert.doesNotMatch(JSON.stringify(requests[6]?.body.systemInstruction), /<adaptive_intelligent_ui>/);
+    assert.doesNotMatch(
+      JSON.stringify(requests[6]?.body.systemInstruction),
+      /<adaptive_intelligent_ui>/
+    );
 
     // 8. Non-allowlisted provider:model keeps adaptive prompt absent
     const nonAllowlistedRes = await send("Explain how JavaScript handles an async task.", {
       model: "gemini-3.5-flash-lite",
     });
     assert.equal(nonAllowlistedRes.content, "Non-allowlisted model prose answer.");
-    assert.doesNotMatch(JSON.stringify(requests[7]?.body.systemInstruction), /<adaptive_intelligent_ui>/);
+    assert.doesNotMatch(
+      JSON.stringify(requests[7]?.body.systemInstruction),
+      /<adaptive_intelligent_ui>/
+    );
 
     // 9. Spanish comparison -> comparison workspace
     const esComparisonRes = await send(
       "Compara PostgreSQL y MongoDB para una aplicación de chat según costo y escalabilidad."
     );
     assert.match(esComparisonRes.content, /```sara-ui:table/);
-    assert.match(
-      JSON.stringify(requests[8]?.body.systemInstruction),
-      /<adaptive_intelligent_ui>/
-    );
+    assert.match(JSON.stringify(requests[8]?.body.systemInstruction), /<adaptive_intelligent_ui>/);
 
     // 10. French explanation near-miss mentioning "ou" -> stays non-comparison prose
     const frNearMissRes = await send("Explique comment fonctionne TCP ou UDP pour le DNS.");
     assert.doesNotMatch(frNearMissRes.content, /```sara-ui:table/);
-    assert.doesNotMatch(JSON.stringify(requests[9]?.body.systemInstruction), /Return valid JSON only/);
+    assert.doesNotMatch(
+      JSON.stringify(requests[9]?.body.systemInstruction),
+      /Return valid JSON only/
+    );
 
     assert.equal(requests.length, 10);
   });
@@ -732,7 +769,10 @@ test("cross-stage routing supports multi-turn comparison follow-ups and topic ex
         }
       );
       assert.doesNotMatch(exitRes.content, /```sara-ui:table/);
-      assert.doesNotMatch(JSON.stringify(requests[1]?.body.systemInstruction), /Return valid JSON only/);
+      assert.doesNotMatch(
+        JSON.stringify(requests[1]?.body.systemInstruction),
+        /Return valid JSON only/
+      );
       assert.equal(requests.length, 2);
     }
   );
@@ -806,11 +846,17 @@ test("cross-stage format selection covers charts, diagrams, calculators, and ord
   await withGoogleServer(
     [
       { text: chartReply },
-      { text: "I cannot chart your study hours without numbers—share your daily hours and I can plot them." },
+      {
+        text: "I cannot chart your study hours without numbers—share your daily hours and I can plot them.",
+      },
       { text: diagramReply },
-      { text: "An HTTP request is a message sent by a client to a server asking for a resource or action." },
+      {
+        text: "An HTTP request is a message sent by a client to a server asking for a resource or action.",
+      },
       { text: calculatorReply },
-      { text: "Simple interest is calculated as Principal multiplied by Rate and Time: I = P * r * t." },
+      {
+        text: "Simple interest is calculated as Principal multiplied by Rate and Time: I = P * r * t.",
+      },
       { text: "Hi! How can I help with your studies today?" },
     ],
     async (baseUrl, requests) => {

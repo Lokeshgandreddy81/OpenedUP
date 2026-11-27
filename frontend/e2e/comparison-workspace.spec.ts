@@ -240,9 +240,7 @@ test.describe("comparison workspace integration", () => {
     expect(await page.evaluate(() => localStorage.getItem("intelligent_ui_v1"))).toBeNull();
   });
 
-  test("reopening saved comparison ignores stale legacy localStorage opt-out", async ({
-    page,
-  }) => {
+  test("reopening saved comparison ignores stale legacy localStorage opt-out", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/intelligent-ui-chat-preview.html?case=workspace");
     await expect(page.getByTestId("comparison-workspace")).toBeVisible();
@@ -265,7 +263,9 @@ test.describe("comparison workspace integration", () => {
   }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/intelligent-ui-chat-preview.html?case=streaming-markdown");
-    const response = page.locator('[data-message-id="assistant-preview"] .assistant-response-content');
+    const response = page.locator(
+      '[data-message-id="assistant-preview"] .assistant-response-content'
+    );
     await expect(response.locator("strong")).toHaveText("formatting readable as the reply streams");
     await expect(response).toContainText("Sara keeps formatting readable as the reply streams");
     await page.screenshot({ path: "test-results/intelligent-ui-streamdown-mobile.png" });
@@ -294,13 +294,15 @@ test.describe("comparison workspace integration", () => {
     const diagram = presentation.locator('[data-presentation-block="diagram"]');
     await expect(diagram).toBeVisible();
     await expect(diagram.getByRole("group", { name: /Send request/ })).toBeVisible();
-    await expect(diagram.getByRole("button", { name: "Ask Sara to explain Send request" })).toBeVisible();
+    await expect(
+      diagram.getByRole("button", { name: "Ask Sara to explain Send request" })
+    ).toBeVisible();
     await expect(diagram.getByRole("group", { name: /Handle result/ })).toBeVisible();
     await expect(diagram.getByRole("button", { name: "Zoom in" })).toBeVisible();
     await expect(diagram.getByRole("button", { name: "Zoom out" })).toBeVisible();
     const firstConcept = diagram.getByRole("group", { name: /Send request/ });
-    const initialConceptWidth = await firstConcept.evaluate((element) =>
-      element.getBoundingClientRect().width
+    const initialConceptWidth = await firstConcept.evaluate(
+      (element) => element.getBoundingClientRect().width
     );
     await diagram.getByRole("button", { name: "Zoom in" }).click();
     await expect
@@ -493,9 +495,7 @@ test.describe("comparison workspace integration", () => {
     await expect(
       page.getByRole("checkbox", { name: "Complete: Define the goal" })
     ).not.toBeChecked();
-    await expect(
-      page.getByRole("checkbox", { name: "Complete: Review the work" })
-    ).toBeChecked();
+    await expect(page.getByRole("checkbox", { name: "Complete: Review the work" })).toBeChecked();
     await expect(
       page.locator('[data-presentation-block="plan"]').getByRole("status")
     ).toContainText("1 of 2 complete");
@@ -658,17 +658,17 @@ test.describe("comparison workspace integration", () => {
     await expect(control).toBeVisible();
     const button = control.getByRole("button", { name: "Read aloud" });
     await expect(button).toHaveAttribute("aria-pressed", "false");
-    expect(await page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken.length)).toBe(
-      0
-    );
+    expect(
+      await page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken.length)
+    ).toBe(0);
 
     await button.focus();
     await page.keyboard.press("Enter");
     const stopButton = control.getByRole("button", { name: "Stop reading" });
     await expect(stopButton).toHaveAttribute("aria-pressed", "true");
-    expect(await page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken.length)).toBe(
-      1
-    );
+    expect(
+      await page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken.length)
+    ).toBe(1);
 
     await stopButton.click();
     await expect(control.getByRole("button", { name: "Read aloud" })).toHaveAttribute(
@@ -689,9 +689,9 @@ test.describe("comparison workspace integration", () => {
     for (const previewCase of ["composite", "ripple"] as const) {
       await page.goto(`/intelligent-ui-chat-preview.html?case=${previewCase}`);
       await expect(page.getByTestId("speech-playback-control")).toBeVisible();
-      expect(
-        await page.evaluate(() => document.documentElement.scrollWidth)
-      ).toBeLessThanOrEqual(375);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        375
+      );
     }
   });
 });

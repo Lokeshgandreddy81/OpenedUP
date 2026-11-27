@@ -79,6 +79,29 @@ test("swarm progress events track subagent lifecycle and inter-agent messages", 
     },
   });
   progress = applyChatProgressEvent(progress, {
+    type: "swarm_tool_update",
+    swarmId: "swarm-1",
+    toolEvent: {
+      id: "tool-1",
+      agentId: "arch",
+      toolName: "Search",
+      status: "running",
+      summary: "Searching references.",
+    },
+  });
+  progress = applyChatProgressEvent(progress, {
+    type: "swarm_tool_update",
+    swarmId: "swarm-1",
+    toolEvent: {
+      id: "tool-1",
+      agentId: "arch",
+      toolName: "Search",
+      status: "completed",
+      summary: "Search completed.",
+      durationMs: 80,
+    },
+  });
+  progress = applyChatProgressEvent(progress, {
     type: "swarm_phase",
     swarmId: "swarm-1",
     phase: "completed",
@@ -90,6 +113,7 @@ test("swarm progress events track subagent lifecycle and inter-agent messages", 
     assert.equal(progress.swarm.agents[0]?.status, "completed");
     assert.equal(progress.swarm.agents[0]?.reviewStatus, "failed");
     assert.equal(progress.swarm.messages.length, 1);
+    assert.equal(progress.swarm.toolEvents[0]?.status, "completed");
   }
 });
 
@@ -132,6 +156,16 @@ test("swarm progress appears during planning and adopts the terminal state from 
           to: "coordinator",
           round: 2,
           content: "Keep the canary gate dependent on the load test.",
+          status: "sent",
+        },
+      ],
+      toolEvents: [
+        {
+          id: "tool-arch",
+          agentId: "qa",
+          toolName: "Search",
+          status: "completed",
+          summary: "Checked release docs.",
         },
       ],
     },
@@ -146,6 +180,8 @@ test("swarm progress appears during planning and adopts the terminal state from 
       "Ran independent release analysis with a concrete finding."
     );
     assert.equal(progress.swarm.messages[0]?.round, 2);
+    assert.equal(progress.swarm.messages[0]?.status, "sent");
+    assert.equal(progress.swarm.toolEvents[0]?.summary, "Checked release docs.");
   }
 });
 
@@ -162,4 +198,33 @@ test("invalid terminal swarm data does not erase valid live progress", () => {
 
   assert.equal(progress?.mode, "swarm");
   if (progress?.mode === "swarm") assert.equal(progress.swarm.swarmId, "swarm-live");
+});
+
+test("swarm failure and cancellation are accepted as terminal live states", () => {
+  let progress = applyChatProgressEvent(null, {
+    type: "swarm_started",
+    swarmId: "swarm-terminal",
+    goal: "Review the plan",
+    agents: [],
+  });
+  progress = applyChatProgressEvent(progress, {
+    type: "swarm_phase",
+    swarmId: "swarm-terminal",
+    phase: "failed",
+  });
+  assert.equal(progress?.mode === "swarm" ? progress.swarm.phase : null, "failed");
+
+  progress = applyChatProgressEvent(progress, {
+    type: "swarm_phase",
+    swarmId: "swarm-terminal",
+    phase: "cancelled",
+  });
+  assert.equal(progress?.mode === "swarm" ? progress.swarm.phase : null, "cancelled");
+
+  const unchanged = applyChatProgressEvent(progress, {
+    type: "swarm_phase",
+    swarmId: "swarm-terminal",
+    phase: "not-a-phase",
+  });
+  assert.equal(unchanged, progress);
 });

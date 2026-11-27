@@ -31,7 +31,7 @@ import {
   PRESENTATION_REPAIR_SYSTEM,
 } from "./presentationDelivery.js";
 import { isIntelligentUiAdaptiveEnabled } from "./intelligentUiAdaptiveGate.js";
-import { runAgentSwarmOrchestration, shouldActivateAgentSwarm } from "./agentSwarmOrchestrator.js";
+import { resolveAgentSwarmRoute, runAgentSwarmOrchestration } from "./agentSwarmOrchestrator.js";
 
 const SUBAGENT_TOOL_DEFINITION = {
   name: "Subagent",
@@ -224,6 +224,55 @@ export async function processChat(
 
   const meta = getModelMeta(model);
   const effectiveProvider = model === "custom-model" ? customProvider || "custom" : meta.provider;
+  const requestParams = {
+    modelId: model,
+    customModel,
+    customProvider,
+    effort,
+    images,
+    imagePages,
+    injectedApiKey: options?.injectedApiKey,
+    injectedBaseUrl: options?.injectedBaseUrl,
+    allowLocalHttpForTests: options?.allowLocalHttpForTests,
+    signal: options?.signal,
+  };
+  const swarmRoute = await resolveAgentSwarmRoute({
+    payload,
+    baseParams: requestParams,
+    promptTier,
+    onProgress: options?.onProgress,
+  });
+  if (swarmRoute.mode === "swarm") {
+    const swarmResult = await runAgentSwarmOrchestration({
+      payload,
+      baseParams: requestParams,
+      systemInstruction,
+      plan: swarmRoute,
+      onProgress: options?.onProgress,
+    });
+    const content = await finalizeChatPresentation(
+      stripChatProgressMetadata(swarmResult.text),
+      { ...requestParams, messages, systemInstruction },
+      { finishReason: swarmResult.finishReason, onProgress: options?.onProgress }
+    );
+    const elapsedMs = Date.now() - startTime;
+    const thinkingSeconds = Math.max(1, Math.round(elapsedMs / 1000));
+    return {
+      content,
+      thinkingTime: `${thinkingSeconds}s`,
+      stepTitle: "Multi-agent swarm coordination",
+      stepDescription: `${swarmResult.swarmState.agents.filter((agent) => agent.status === "completed").length} of ${swarmResult.swarmState.agents.length} specialists completed; ${swarmResult.swarmState.agents.filter((agent) => agent.reviewStatus === "completed").length} peer reviews completed and ${swarmResult.swarmState.agents.filter((agent) => agent.reviewStatus === "failed").length} failed.`,
+      thoughtDetails: [
+        ...toolTraces.thoughtDetails,
+        ...skills.traces,
+        ...swarmResult.thoughtDetails,
+        `Completed swarm synthesis via ${swarmResult.providerUsed.toUpperCase()} (${swarmResult.modelUsed}) in ${thinkingSeconds}s.`,
+      ],
+      modelUsed: swarmResult.modelUsed,
+      providerUsed: swarmResult.providerUsed,
+      swarmState: swarmResult.swarmState,
+    };
+  }
 
   if (
     effectiveProvider === "anthropic" &&
@@ -322,54 +371,6 @@ export async function processChat(
     };
   }
 
-  const requestParams = {
-    modelId: model,
-    customModel,
-    customProvider,
-    effort,
-    images,
-    imagePages,
-    injectedApiKey: options?.injectedApiKey,
-    injectedBaseUrl: options?.injectedBaseUrl,
-    allowLocalHttpForTests: options?.allowLocalHttpForTests,
-    signal: options?.signal,
-  };
-
-  if (shouldActivateAgentSwarm(payload, { promptTier })) {
-    const swarmResult = await runAgentSwarmOrchestration({
-      payload,
-      baseParams: requestParams,
-      systemInstruction,
-      onProgress: options?.onProgress,
-    });
-    const content = await finalizeChatPresentation(
-      stripChatProgressMetadata(swarmResult.text),
-      {
-        ...requestParams,
-        messages,
-        systemInstruction,
-      },
-      { finishReason: swarmResult.finishReason, onProgress: options?.onProgress }
-    );
-    const elapsedMs = Date.now() - startTime;
-    const thinkingSeconds = Math.max(1, Math.round(elapsedMs / 1000));
-    return {
-      content,
-      thinkingTime: `${thinkingSeconds}s`,
-      stepTitle: "Multi-agent swarm coordination",
-      stepDescription: `${swarmResult.swarmState.agents.filter((agent) => agent.status === "completed").length} of ${swarmResult.swarmState.agents.length} specialists completed; ${swarmResult.swarmState.agents.filter((agent) => agent.reviewStatus === "completed").length} peer reviews completed and ${swarmResult.swarmState.agents.filter((agent) => agent.reviewStatus === "failed").length} failed.`,
-      thoughtDetails: [
-        ...toolTraces.thoughtDetails,
-        ...skills.traces,
-        ...swarmResult.thoughtDetails,
-        `Completed swarm synthesis via ${swarmResult.providerUsed.toUpperCase()} (${swarmResult.modelUsed}) in ${thinkingSeconds}s.`,
-      ],
-      modelUsed: swarmResult.modelUsed,
-      providerUsed: swarmResult.providerUsed,
-      swarmState: swarmResult.swarmState,
-    };
-  }
-
   const { text, modelUsed, providerUsed, finishReason } = await generateMultiProviderChat({
     ...requestParams,
     messages,
@@ -462,6 +463,58 @@ export async function processChatStream(
 
   const meta = getModelMeta(model);
   const effectiveProvider = model === "custom-model" ? customProvider || "custom" : meta.provider;
+  const requestParams = {
+    modelId: model,
+    customModel,
+    customProvider,
+    effort,
+    images,
+    imagePages,
+    injectedApiKey: options?.injectedApiKey,
+    injectedBaseUrl: options?.injectedBaseUrl,
+    allowLocalHttpForTests: options?.allowLocalHttpForTests,
+    signal: options?.signal,
+  };
+  const swarmRoute = await resolveAgentSwarmRoute({
+    payload,
+    baseParams: requestParams,
+    promptTier,
+    onProgress: options?.onProgress,
+  });
+  const progressHandler = createChatProgressDeltaHandler(onDelta, options?.onProgress);
+  if (swarmRoute.mode === "swarm") {
+    const swarmResult = await runAgentSwarmOrchestration({
+      payload,
+      baseParams: requestParams,
+      systemInstruction,
+      plan: swarmRoute,
+      onProgress: options?.onProgress,
+      onDelta: progressHandler.push,
+    });
+    progressHandler.finish();
+    const content = await finalizeChatPresentation(
+      progressHandler.content(),
+      { ...requestParams, messages, systemInstruction },
+      { finishReason: swarmResult.finishReason, onProgress: options?.onProgress }
+    );
+    const thinkingSeconds = Math.max(1, Math.round((Date.now() - startTime) / 1000));
+    return {
+      content,
+      thinkingTime: `${thinkingSeconds}s`,
+      stepTitle: "Multi-agent swarm coordination",
+      stepDescription: `${swarmResult.swarmState.agents.filter((agent) => agent.status === "completed").length} of ${swarmResult.swarmState.agents.length} specialists completed; ${swarmResult.swarmState.agents.filter((agent) => agent.reviewStatus === "completed").length} peer reviews completed and ${swarmResult.swarmState.agents.filter((agent) => agent.reviewStatus === "failed").length} failed.`,
+      thoughtDetails: [
+        ...toolTraces.thoughtDetails,
+        ...skills.traces,
+        ...swarmResult.thoughtDetails,
+        `Completed swarm streaming via ${swarmResult.providerUsed.toUpperCase()} (${swarmResult.modelUsed}) in ${thinkingSeconds}s.`,
+      ],
+      modelUsed: swarmResult.modelUsed,
+      providerUsed: swarmResult.providerUsed,
+      ...(swarmResult.finishReason ? { finishReason: swarmResult.finishReason } : {}),
+      swarmState: swarmResult.swarmState,
+    };
+  }
 
   if (
     effectiveProvider === "anthropic" &&
@@ -559,65 +612,6 @@ export async function processChatStream(
       ],
       modelUsed,
       providerUsed: "anthropic",
-    };
-  }
-
-  const progressHandler = createChatProgressDeltaHandler(onDelta, options?.onProgress);
-
-  if (shouldActivateAgentSwarm(payload, { promptTier })) {
-    const swarmResult = await runAgentSwarmOrchestration({
-      payload,
-      baseParams: {
-        modelId: model,
-        customModel,
-        customProvider,
-        effort,
-        images,
-        imagePages,
-        injectedApiKey: options?.injectedApiKey,
-        injectedBaseUrl: options?.injectedBaseUrl,
-        allowLocalHttpForTests: options?.allowLocalHttpForTests,
-        signal: options?.signal,
-      },
-      systemInstruction,
-      onProgress: options?.onProgress,
-      onDelta: progressHandler.push,
-    });
-    progressHandler.finish();
-    const content = await finalizeChatPresentation(
-      progressHandler.content(),
-      {
-        messages,
-        modelId: model,
-        customModel,
-        customProvider,
-        systemInstruction,
-        effort,
-        images,
-        imagePages,
-        injectedApiKey: options?.injectedApiKey,
-        injectedBaseUrl: options?.injectedBaseUrl,
-        allowLocalHttpForTests: options?.allowLocalHttpForTests,
-        signal: options?.signal,
-      },
-      { finishReason: swarmResult.finishReason, onProgress: options?.onProgress }
-    );
-    const thinkingSeconds = Math.max(1, Math.round((Date.now() - startTime) / 1000));
-    return {
-      content,
-      thinkingTime: `${thinkingSeconds}s`,
-      stepTitle: "Multi-agent swarm coordination",
-      stepDescription: `${swarmResult.swarmState.agents.filter((agent) => agent.status === "completed").length} of ${swarmResult.swarmState.agents.length} specialists completed; ${swarmResult.swarmState.agents.filter((agent) => agent.reviewStatus === "completed").length} peer reviews completed and ${swarmResult.swarmState.agents.filter((agent) => agent.reviewStatus === "failed").length} failed.`,
-      thoughtDetails: [
-        ...toolTraces.thoughtDetails,
-        ...skills.traces,
-        ...swarmResult.thoughtDetails,
-        `Completed swarm streaming via ${swarmResult.providerUsed.toUpperCase()} (${swarmResult.modelUsed}) in ${thinkingSeconds}s.`,
-      ],
-      modelUsed: swarmResult.modelUsed,
-      providerUsed: swarmResult.providerUsed,
-      ...(swarmResult.finishReason ? { finishReason: swarmResult.finishReason } : {}),
-      swarmState: swarmResult.swarmState,
     };
   }
 

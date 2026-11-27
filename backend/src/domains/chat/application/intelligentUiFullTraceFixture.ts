@@ -56,18 +56,27 @@ const replies =
     ? [`\`\`\`sara-ui:table\n${JSON.stringify(comparisonPayload)}\n\`\`\``]
     : scenario === "sourced"
       ? [`\`\`\`sara-ui:table\n${JSON.stringify(sourcedPayload)}\n\`\`\``]
-    : scenario === "near-miss"
-      ? ["TCP and UDP developed for different networking needs over time."]
-      : [
-          "```sara-ui:table\n{not-json\n```",
-          "```sara-ui:table\n{not-json\n```",
-          "| Option | Detail |\n|---|---|\n| Alpha | Always invalid fallback |\n| Beta | Plain table |",
-        ];
+      : scenario === "near-miss"
+        ? ["TCP and UDP developed for different networking needs over time."]
+        : [
+            "```sara-ui:table\n{not-json\n```",
+            "```sara-ui:table\n{not-json\n```",
+            "| Option | Detail |\n|---|---|\n| Alpha | Always invalid fallback |\n| Beta | Plain table |",
+          ];
 const providerRequests: Array<{ url: string; body: Record<string, unknown> }> = [];
 const providerServer: Server = createServer(async (request, response) => {
   const chunks: Buffer[] = [];
   for await (const chunk of request) chunks.push(Buffer.from(chunk));
   const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>;
+  if (JSON.stringify(body.systemInstruction ?? "").includes("Sara's request coordinator")) {
+    response.setHeader("content-type", "application/json");
+    response.end(
+      JSON.stringify({
+        candidates: [{ content: { role: "model", parts: [{ text: '{"mode":"direct"}' }] } }],
+      })
+    );
+    return;
+  }
   providerRequests.push({ url: String(request.url), body });
   const text = replies.shift() ?? "Plain response from local provider fixture.";
   response.setHeader("content-type", "application/json");
@@ -105,7 +114,11 @@ try {
   let reopenedContent: string | undefined;
   try {
     const repository = new ConversationRepository(db);
-    const conversation = await repository.create("full-trace-user", "Full trace", "gemini-3.8-flash");
+    const conversation = await repository.create(
+      "full-trace-user",
+      "Full trace",
+      "gemini-3.8-flash"
+    );
     await repository.appendMessage("full-trace-user", conversation.id, {
       id: "full-trace-user-message",
       role: "user",
@@ -120,8 +133,9 @@ try {
       status: "complete",
       metadata: {},
     });
-    reopenedContent = (await repository.get("full-trace-user", conversation.id))?.messages.at(-1)
-      ?.content;
+    reopenedContent = (await repository.get("full-trace-user", conversation.id))?.messages.at(
+      -1
+    )?.content;
   } finally {
     db.close();
     await closeServer(providerServer);
@@ -130,8 +144,7 @@ try {
   assert.equal(reopenedContent, result.content);
   const firstRequest = providerRequests[0];
   const generationConfig = firstRequest?.body.generationConfig as
-    | Record<string, unknown>
-    | undefined;
+    Record<string, unknown> | undefined;
   process.stdout.write(
     `${JSON.stringify({
       scenario,

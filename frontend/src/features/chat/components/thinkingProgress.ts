@@ -1,5 +1,6 @@
 import type {
   ChatAgentMessage,
+  ChatAgentToolEvent,
   ChatClarificationRequest,
   ChatProgressTask,
   ChatSubagentNode,
@@ -16,10 +17,13 @@ const SWARM_PHASES = new Set<ChatSwarmPhase>([
   "planning",
   "spawning",
   "deliberating",
+  "handoffs",
   "synthesizing",
   "completed",
+  "failed",
+  "cancelled",
 ]);
-const SUBAGENT_STATUSES = new Set(["queued", "running", "completed", "failed"]);
+const SUBAGENT_STATUSES = new Set(["queued", "running", "completed", "failed", "cancelled"]);
 const REVIEW_STATUSES = new Set(["pending", "completed", "failed", "not_required"]);
 
 export function normalizeChatSwarmState(value: unknown): ChatSwarmState | null {
@@ -85,7 +89,11 @@ export function normalizeChatSwarmState(value: unknown): ChatSwarmState | null {
       typeof message.round !== "number" ||
       !Number.isInteger(message.round) ||
       message.round < 1 ||
-      typeof message.content !== "string"
+      typeof message.content !== "string" ||
+      (message.status !== undefined &&
+        message.status !== "sent" &&
+        message.status !== "completed" &&
+        message.status !== "failed")
     ) {
       return null;
     }
@@ -95,7 +103,40 @@ export function normalizeChatSwarmState(value: unknown): ChatSwarmState | null {
       to: message.to,
       round: message.round,
       content: message.content.slice(0, 1_000),
+      ...(message.status === "sent" || message.status === "completed" || message.status === "failed"
+        ? { status: message.status }
+        : {}),
     });
+  }
+
+  const toolEvents: ChatAgentToolEvent[] = [];
+  if (candidate.toolEvents !== undefined) {
+    if (!Array.isArray(candidate.toolEvents) || candidate.toolEvents.length > 64) return null;
+    for (const rawToolEvent of candidate.toolEvents) {
+      if (!rawToolEvent || typeof rawToolEvent !== "object" || Array.isArray(rawToolEvent))
+        return null;
+      const event = rawToolEvent as Record<string, unknown>;
+      if (
+        typeof event.id !== "string" ||
+        typeof event.agentId !== "string" ||
+        typeof event.toolName !== "string" ||
+        typeof event.summary !== "string" ||
+        (event.status !== "running" && event.status !== "completed" && event.status !== "failed")
+      )
+        return null;
+      toolEvents.push({
+        id: event.id,
+        agentId: event.agentId,
+        toolName: event.toolName,
+        status: event.status,
+        summary: event.summary.slice(0, 240),
+        ...(typeof event.durationMs === "number" &&
+        Number.isFinite(event.durationMs) &&
+        event.durationMs >= 0
+          ? { durationMs: event.durationMs }
+          : {}),
+      });
+    }
   }
 
   return {
@@ -107,6 +148,7 @@ export function normalizeChatSwarmState(value: unknown): ChatSwarmState | null {
       : {}),
     agents,
     messages,
+    toolEvents,
   };
 }
 
@@ -242,6 +284,7 @@ export function applyChatProgressEvent(
         : {}),
       agents,
       messages: [],
+      toolEvents: [],
     });
     if (!swarm) return current;
     return {
@@ -258,6 +301,7 @@ export function applyChatProgressEvent(
       return current;
     }
     const phase = raw.phase as ChatSwarmPhase;
+    if (!SWARM_PHASES.has(phase)) return current;
     return {
       mode: "swarm",
       swarm: { ...current.swarm, phase },
@@ -284,10 +328,61 @@ export function applyChatProgressEvent(
     }
     const msg = raw.message as ChatAgentMessage | undefined;
     if (!msg?.id) return current;
-    if (current.swarm.messages.some((m) => m.id === msg.id)) return current;
+    const exists = current.swarm.messages.some((m) => m.id === msg.id);
     return {
       mode: "swarm",
-      swarm: { ...current.swarm, messages: [...current.swarm.messages, msg] },
+      swarm: {
+        ...current.swarm,
+        messages: exists
+          ? current.swarm.messages.map((message) =>
+              message.id === msg.id ? { ...message, ...msg } : message
+            )
+          : [...current.swarm.messages, msg],
+      },
+    };
+  }
+  if (raw.type === "swarm_tool_update") {
+    if (!current || current.mode !== "swarm" || current.swarm.swarmId !== raw.swarmId)
+      return current;
+    const candidate = raw.toolEvent;
+    if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return current;
+    const rawToolEvent = candidate as Record<string, unknown>;
+    if (
+      typeof rawToolEvent.id !== "string" ||
+      !rawToolEvent.id ||
+      typeof rawToolEvent.agentId !== "string" ||
+      !rawToolEvent.agentId ||
+      typeof rawToolEvent.toolName !== "string" ||
+      !rawToolEvent.toolName ||
+      typeof rawToolEvent.summary !== "string" ||
+      (rawToolEvent.status !== "running" &&
+        rawToolEvent.status !== "completed" &&
+        rawToolEvent.status !== "failed")
+    )
+      return current;
+    const event: ChatAgentToolEvent = {
+      id: rawToolEvent.id,
+      agentId: rawToolEvent.agentId,
+      toolName: rawToolEvent.toolName.slice(0, 80),
+      status: rawToolEvent.status,
+      summary: rawToolEvent.summary.slice(0, 240),
+      ...(typeof rawToolEvent.durationMs === "number" &&
+      Number.isFinite(rawToolEvent.durationMs) &&
+      rawToolEvent.durationMs >= 0
+        ? { durationMs: rawToolEvent.durationMs }
+        : {}),
+    };
+    const exists = current.swarm.toolEvents.some((toolEvent) => toolEvent.id === event.id);
+    return {
+      mode: "swarm",
+      swarm: {
+        ...current.swarm,
+        toolEvents: exists
+          ? current.swarm.toolEvents.map((toolEvent) =>
+              toolEvent.id === event.id ? { ...toolEvent, ...event } : toolEvent
+            )
+          : [...current.swarm.toolEvents, event],
+      },
     };
   }
   if (raw.type === "plan") {
