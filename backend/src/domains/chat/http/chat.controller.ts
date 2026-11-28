@@ -2,6 +2,7 @@ import type { Request, Response, NextFunction } from "express";
 import type {
   ChapterChatRequest,
   ChatRequest,
+  ChatSwarmDigest,
   WorkspaceRulesRequest,
 } from "@charan-interiors/contracts";
 import {
@@ -34,6 +35,7 @@ import { AppError } from "../../../platform/errors/errors.js";
 import { getRequestIdentity } from "../../../platform/auth/identity.js";
 import { checkAdminAccess } from "../../../platform/auth/adminAuth.js";
 import { CredentialDecryptionError } from "../../credentials/application/credentialVault.js";
+import { loadPriorSwarmDigest } from "../application/priorSwarmDigest.js";
 
 const PROVIDER_CREDENTIAL_UNAVAILABLE =
   "The saved provider key could not be opened. Re-enter it in Customize → Providers.";
@@ -174,6 +176,11 @@ export async function handleChat(req: Request, res: Response, _next: NextFunctio
     payload = await resolveStoredChatImages(req, res, payload);
     const credential = await resolveRequestProviderCredential(req, payload);
     if (!requireUserCredential(req, res, payload, credential.apiKey)) return;
+    const priorSwarmDigest = await loadPriorSwarmDigest(
+      new ConversationRepository(),
+      req.principal?.uid,
+      payload.conversationId
+    );
 
     const result = await processChat(payload, {
       injectedApiKey: credential.apiKey,
@@ -181,6 +188,7 @@ export async function handleChat(req: Request, res: Response, _next: NextFunctio
       signal: timeoutSignal,
       userId: identity.userId,
       orgId: identity.orgId,
+      ...(priorSwarmDigest ? { priorSwarmDigest } : {}),
     });
     res.json(result);
   } catch (error: unknown) {
@@ -241,9 +249,15 @@ export async function handleChatStream(
   }
 
   let credential: Awaited<ReturnType<typeof resolveRequestProviderCredential>>;
+  let priorSwarmDigest: ChatSwarmDigest | undefined;
   try {
     payload = await resolveStoredChatImages(req, res, payload);
     credential = await resolveRequestProviderCredential(req, payload);
+    priorSwarmDigest = await loadPriorSwarmDigest(
+      new ConversationRepository(),
+      req.principal?.uid,
+      payload.conversationId
+    );
   } catch (error: unknown) {
     logEvent("ERROR /api/chat/stream credential lookup", {
       requestId: req.id,
@@ -310,6 +324,7 @@ export async function handleChatStream(
         signal: requestSignal,
         userId: identity.userId,
         orgId: identity.orgId,
+        ...(priorSwarmDigest ? { priorSwarmDigest } : {}),
         onProgress: (progress) => {
           if (progress.type === "plan") {
             progress.tasks.forEach((task) => progressTaskTitles.set(task.id, task.title));

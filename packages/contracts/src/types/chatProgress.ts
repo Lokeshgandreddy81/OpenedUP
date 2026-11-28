@@ -102,7 +102,7 @@ export interface ChatAgentMessage {
   to: string;
   round: number;
   content: string;
-  kind?: "update" | "verification" | "followup" | "handoff" | "reconciliation";
+  kind?: "update" | "verification" | "followup" | "handoff" | "reconciliation" | "decision";
   status?: "sent" | "completed" | "failed";
 }
 
@@ -115,6 +115,18 @@ export interface ChatAgentToolEvent {
   durationMs?: number;
 }
 
+export interface ChatSwarmDigest {
+  agreedDecisions: Array<{ topic: string; decision: string }>;
+  agentTakeaways: Array<{
+    title: string;
+    archetype?: ChatAgentArchetype;
+    decisionAxis?: string;
+    confidence?: ConfidenceLevel;
+    takeaway: string;
+  }>;
+  unresolvedCaveats: string[];
+}
+
 export interface ChatSwarmState {
   swarmId: string;
   goal: string;
@@ -125,6 +137,7 @@ export interface ChatSwarmState {
   agents: ChatSubagentNode[];
   messages: ChatAgentMessage[];
   toolEvents: ChatAgentToolEvent[];
+  digest?: ChatSwarmDigest;
 }
 
 export interface ChatClarificationOption {

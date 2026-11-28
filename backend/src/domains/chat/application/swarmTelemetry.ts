@@ -81,6 +81,9 @@ export interface SwarmRunTelemetry {
   closedAgents?: number;
   blackboardNotes?: number;
   waitAnyResolutions?: number;
+  duplicateSpawnsBlocked?: number;
+  stalledFollowupsDetected?: number;
+  priorDigestReused?: boolean;
   plannedSpecialistCount: number;
   totalModelCalls: number;
   usage: {

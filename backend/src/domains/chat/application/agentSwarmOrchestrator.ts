@@ -9,6 +9,7 @@ import type {
   PlannedDecisionAxis,
   ChatSubagentNode,
   ChatSwarmState,
+  ChatSwarmDigest,
   SpecialistEnvelope,
 } from "@charan-interiors/contracts";
 import { getModelMeta } from "@charan-interiors/contracts";
@@ -349,6 +350,7 @@ export interface RunAgentSwarmParams {
         workspaceTools: SwarmToolDefinition[];
         coalescer: SwarmToolCoalescer;
         workspaceToolsEnabled: boolean;
+        priorDigest?: ChatSwarmDigest;
       }
     | undefined;
 }
@@ -793,6 +795,7 @@ async function runAgentSwarmOrchestrationInternal(
       budgetClock: params.budgetClock ?? new SwarmBudgetClock(),
       workspaceTools: params.dynamicLead.workspaceTools,
       workspaceToolsEnabled: params.dynamicLead.workspaceToolsEnabled,
+      ...(params.dynamicLead.priorDigest ? { priorDigest: params.dynamicLead.priorDigest } : {}),
       coalescer: params.dynamicLead.coalescer,
       ...(deps.runAgentSession ? { runAgentSession: deps.runAgentSession } : {}),
       generateChat: deps.generateChat,

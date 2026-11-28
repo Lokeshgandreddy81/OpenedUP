@@ -4,10 +4,12 @@ import {
   CHAT_AGENT_ARCHETYPES,
   type ChatProgressEvent,
   type ChatRequest,
+  type ChatSwarmDigest,
 } from "@charan-interiors/contracts";
 import { EvidenceLedger } from "./evidenceLedger.js";
 import { SwarmBudgetClock } from "./swarmBudgetClock.js";
 import {
+  buildConvergenceBrief,
   runDynamicLeadOrchestrator,
   type DynamicLeadTelemetry,
 } from "./dynamicLeadOrchestrator.js";
@@ -50,6 +52,16 @@ function turn(overrides: Partial<SwarmToolTurnResult> = {}): SwarmToolTurnResult
   return { text: "", toolCalls: [], stopReason: "tool_use", usage: null, ...overrides };
 }
 
+function priorToolResults(messages: unknown): Array<Record<string, unknown>> {
+  const rows = JSON.parse(JSON.stringify(messages)) as Array<{
+    content?: Array<{ type: string; content?: string }>;
+  }>;
+  return rows
+    .flatMap((message) => message.content ?? [])
+    .filter((block) => block.type === "tool_result")
+    .map((block) => JSON.parse(block.content ?? "{}") as Record<string, unknown>);
+}
+
 function setup(options: {
   adapter: SwarmToolTurnAdapter;
   events?: ChatProgressEvent[];
@@ -58,6 +70,7 @@ function setup(options: {
   workspaceToolsEnabled?: boolean;
   runAgentSession?: Parameters<typeof runDynamicLeadOrchestrator>[0]["runAgentSession"];
   telemetry?: DynamicLeadTelemetry;
+  priorDigest?: ChatSwarmDigest;
   signal?: AbortSignal;
   generateChat?: Parameters<typeof runDynamicLeadOrchestrator>[0]["generateChat"];
   generateChatStream?: Parameters<typeof runDynamicLeadOrchestrator>[0]["generateChatStream"];
@@ -83,6 +96,7 @@ function setup(options: {
     baseParams: { modelId: "gemini-3.8-flash" },
     systemInstruction: "You are Sara. Do not expose hidden reasoning.",
     goal: "Assess the launch plan",
+    ...(options.priorDigest ? { priorDigest: options.priorDigest } : {}),
     swarmId: "swarm-test",
     signal: options.signal ?? new AbortController().signal,
     budgetClock: options.budgetClock ?? new SwarmBudgetClock(),
@@ -228,17 +242,26 @@ test("all five dynamic coordination schemas map through Gemini and OpenAI-compat
     },
   });
   const expectedNames = ["spawn_agent", "send_input", "wait_agent", "close_agent", "share_note"];
-  assert.deepEqual(dynamicTools.map((tool) => tool.name), expectedNames);
+  assert.deepEqual(
+    dynamicTools.map((tool) => tool.name),
+    expectedNames
+  );
 
   const requests: Record<string, unknown>[] = [];
-  context.mock.method(globalThis, "fetch", async (_input: RequestInfo | URL, init?: RequestInit) => {
-    requests.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
-    const url = String(_input);
-    const body = url.includes("generateContent")
-      ? { candidates: [{ content: { parts: [{ text: "Done" }] } }] }
-      : { choices: [{ message: { content: "Done" }, finish_reason: "stop" }] };
-    return new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
-  });
+  context.mock.method(
+    globalThis,
+    "fetch",
+    async (_input: RequestInfo | URL, init?: RequestInit) => {
+      requests.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      const url = String(_input);
+      const body = url.includes("generateContent")
+        ? { candidates: [{ content: { parts: [{ text: "Done" }] } }] }
+        : { choices: [{ message: { content: "Done" }, finish_reason: "stop" }] };
+      return new Response(JSON.stringify(body), {
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+  );
   const signal = new AbortController().signal;
   const gemini = createGeminiSwarmToolTurnAdapter({
     modelId: "gemini-3.8-flash",
@@ -260,10 +283,16 @@ test("all five dynamic coordination schemas map through Gemini and OpenAI-compat
       signal,
     });
 
-  const geminiDeclarations = (requests[0]?.tools as Array<{
-    functionDeclarations: Array<{ name: string; parameters: Record<string, unknown> }>;
-  }>)[0]?.functionDeclarations ?? [];
-  assert.deepEqual(geminiDeclarations.map((tool) => tool.name), expectedNames);
+  const geminiDeclarations =
+    (
+      requests[0]?.tools as Array<{
+        functionDeclarations: Array<{ name: string; parameters: Record<string, unknown> }>;
+      }>
+    )[0]?.functionDeclarations ?? [];
+  assert.deepEqual(
+    geminiDeclarations.map((tool) => tool.name),
+    expectedNames
+  );
   for (const tool of geminiDeclarations) {
     assert.equal(tool.parameters.type, "object");
     assert.ok(!JSON.stringify(tool.parameters).includes("additionalProperties"));
@@ -273,7 +302,10 @@ test("all five dynamic coordination schemas map through Gemini and OpenAI-compat
     type: string;
     function: { name: string; parameters: Record<string, unknown> };
   }>;
-  assert.deepEqual(openAiTools.map((tool) => tool.function.name), expectedNames);
+  assert.deepEqual(
+    openAiTools.map((tool) => tool.function.name),
+    expectedNames
+  );
   assert.ok(openAiTools.every((tool) => tool.type === "function"));
   assert.deepEqual(
     openAiTools.map((tool) => tool.function.parameters),
@@ -502,7 +534,7 @@ test("aligned settled agents return empty coordination hints and synthesize dire
             name: "spawn_agent",
             input: {
               title: `Check ${i}`,
-              objective: "Check the decision.",
+              objective: `Check the decision from angle ${i}.`,
               decisionAxis: {
                 axisId: "delivery_model",
                 question: "How should it be delivered?",
@@ -822,7 +854,7 @@ test("four total spawns are allowed across settled follow-up waves", async () =>
           toolCalls: [1, 2, 3].map((i) => ({
             id: `spawn-${i}`,
             name: "spawn_agent",
-            input: { title: `Agent ${i}`, objective: "Check one scoped item." },
+            input: { title: `Agent ${i}`, objective: `Check scoped item ${i}.` },
           })),
         });
       if (turnIndex === 2)
@@ -847,7 +879,7 @@ test("four total spawns are allowed across settled follow-up waves", async () =>
             ...[4, 5].map((i) => ({
               id: `spawn-${i}`,
               name: "spawn_agent",
-              input: { title: `Agent ${i}`, objective: "Check one scoped item." },
+              input: { title: `Agent ${i}`, objective: `Check scoped item ${i}.` },
             })),
           ],
         });
@@ -1112,6 +1144,12 @@ test("handoffs and blackboard decisions reach later specialist prompts", async (
   assert.deepEqual(result.swarmState.agents[1]?.handoffFrom, ["swarm-test-dynamic-1"]);
   assert.equal(telemetryState.blackboardNotes, 1);
   assert.equal(telemetryState.handoffSpawns, 1);
+  assert.deepEqual(result.swarmState.digest?.agreedDecisions, [
+    { topic: "Budget", decision: "Keep launch spend below 100k." },
+  ]);
+  assert.ok(
+    result.swarmState.digest?.agentTakeaways.some((item) => item.title === "Risk reviewer")
+  );
 });
 
 test("wait_agent mode any reports a settled result while a peer remains active", async () => {
@@ -1274,13 +1312,21 @@ test("send_input rejects running and closed threads without corrupting their sta
       if (turnIndex === 1)
         return turn({
           toolCalls: [
-            { id: "spawn", name: "spawn_agent", input: { title: "Reviewer", objective: "Review." } },
+            {
+              id: "spawn",
+              name: "spawn_agent",
+              input: { title: "Reviewer", objective: "Review." },
+            },
           ],
         });
       if (turnIndex === 2)
         return turn({
           toolCalls: [
-            { id: "busy", name: "send_input", input: { agentId: "swarm-test-dynamic-1", message: "Too soon." } },
+            {
+              id: "busy",
+              name: "send_input",
+              input: { agentId: "swarm-test-dynamic-1", message: "Too soon." },
+            },
           ],
         });
       if (turnIndex === 3)
@@ -1298,7 +1344,11 @@ test("send_input rejects running and closed threads without corrupting their sta
       if (turnIndex === 5)
         return turn({
           toolCalls: [
-            { id: "closed", name: "send_input", input: { agentId: "swarm-test-dynamic-1", message: "Too late." } },
+            {
+              id: "closed",
+              name: "send_input",
+              input: { agentId: "swarm-test-dynamic-1", message: "Too late." },
+            },
           ],
         });
       coordinationResults.push(JSON.stringify(messages));
@@ -1321,14 +1371,13 @@ test("send_input rejects running and closed threads without corrupting their sta
   const transcript = JSON.parse(coordinationResults[0] ?? "[]") as Array<{
     content?: Array<{ type: string; content?: string }>;
   }>;
-  const toolResults = transcript.flatMap((message) => message.content ?? [])
+  const toolResults = transcript
+    .flatMap((message) => message.content ?? [])
     .filter((block) => block.type === "tool_result")
     .map((block) => JSON.parse(block.content ?? "{}") as Record<string, unknown>);
   assert.ok(toolResults.some((result) => result["status"] === "busy"));
   assert.ok(
-    toolResults.some((result) =>
-      String(result["hint"]).startsWith("Call wait_agent first")
-    )
+    toolResults.some((result) => String(result["hint"]).startsWith("Call wait_agent first"))
   );
   assert.ok(
     toolResults.some((result) => result["status"] === "rejected" && result["reason"] === "closed")
@@ -1395,6 +1444,437 @@ test("close_agent reuses a concurrency slot for an agent with handoff context", 
   assert.equal(telemetryState.handoffSpawns, 1);
 });
 
+test("coordination tool results expose current budget snapshots", async () => {
+  let turnIndex = 0;
+  const observedResults: Array<Record<string, unknown>> = [];
+  const adapter: SwarmToolTurnAdapter = {
+    providerId: "google",
+    modelUsed: "gemini-3.8-flash",
+    async runToolTurn({ messages }) {
+      turnIndex += 1;
+      observedResults.splice(0, observedResults.length, ...priorToolResults(messages));
+      if (turnIndex === 1)
+        return turn({
+          toolCalls: [
+            {
+              id: "spawn",
+              name: "spawn_agent",
+              input: { title: "Reviewer", objective: "Check launch risk." },
+            },
+            {
+              id: "note",
+              name: "share_note",
+              input: { topic: "Cap", decision: "Keep spend below 100k." },
+            },
+          ],
+        });
+      if (turnIndex === 2)
+        return turn({ toolCalls: [{ id: "wait-1", name: "wait_agent", input: { mode: "all" } }] });
+      if (turnIndex === 3)
+        return turn({
+          toolCalls: [
+            {
+              id: "followup",
+              name: "send_input",
+              input: { agentId: "swarm-test-dynamic-1", message: "Check the cap." },
+            },
+          ],
+        });
+      if (turnIndex === 4)
+        return turn({ toolCalls: [{ id: "wait-2", name: "wait_agent", input: { mode: "all" } }] });
+      if (turnIndex === 5)
+        return turn({
+          toolCalls: [
+            { id: "close", name: "close_agent", input: { agentId: "swarm-test-dynamic-1" } },
+          ],
+        });
+      return turn({ text: "The check is complete.", stopReason: "end_turn" });
+    },
+  };
+  await setup({
+    adapter,
+    generateChat: async () => ({
+      text: '{"confidence":"medium","hasBlockingGap":false,"headline":"Checked","conclusion":"Checked","keyPoints":[],"assumptions":[],"gaps":[]}',
+      modelUsed: "gemini-3.8-flash",
+      providerUsed: "google",
+    }),
+  });
+  const budget = (result: Record<string, unknown>) => result["budget"] as Record<string, number>;
+  const byStatus = (status: string) =>
+    observedResults.find((result) => result["status"] === status);
+  const spawned = byStatus("running");
+  assert.ok(spawned);
+  assert.deepEqual(budget(spawned), {
+    preSynthesisRemainingMs: 65_000,
+    spawnsRemaining: 3,
+    activeSlotsFree: 2,
+    followupsRemaining: 3,
+    turnsRemaining: 5,
+  });
+  const note = byStatus("shared");
+  assert.ok(note);
+  assert.equal(budget(note)["spawnsRemaining"], 3);
+  const waits = observedResults.filter((result) => Array.isArray(result["completed"]));
+  assert.equal(waits.length, 2);
+  assert.match(String(waits[0]?.["convergenceSummary"]), /Keep spend below 100k\./);
+  assert.equal(budget(waits[0]!)["activeSlotsFree"], 2);
+  assert.equal(budget(waits[1]!)["activeSlotsFree"], 2);
+  const followup = observedResults.find((result) => result["followupNumber"] === 1);
+  assert.ok(followup);
+  assert.equal(budget(followup)["followupsRemaining"], 2);
+  const closed = byStatus("closed");
+  assert.ok(closed);
+  assert.equal(budget(closed)["activeSlotsFree"], 3);
+  assert.equal(budget(closed)["turnsRemaining"], 1);
+});
+
+test("convergence brief keeps agreements, resolved conflicts, and critic dissent bounded", () => {
+  const brief = buildConvergenceBrief(
+    [
+      {
+        id: "analyst-1",
+        name: "Analyst",
+        role: "Specialist",
+        objective: "Review launch.",
+        archetype: "analyst",
+        status: "idle",
+        specialistResult: {
+          confidence: "high",
+          unverifiedAssumptionsCount: 0,
+          hasBlockingGap: false,
+          axisPosition: { axisId: "timing", position: "staged" },
+          headline: "Stage launch",
+          conclusion: "Launch in stages with a rollback owner.",
+          keyPoints: [],
+          assumptions: [],
+          gaps: [],
+          parseStatus: "strict_json",
+        },
+      },
+      {
+        id: "critic-1",
+        name: "Critic",
+        role: "Specialist",
+        objective: "Stress test launch.",
+        archetype: "critic",
+        status: "idle",
+        specialistResult: {
+          confidence: "low",
+          unverifiedAssumptionsCount: 0,
+          hasBlockingGap: true,
+          axisPosition: { axisId: "timing", position: "big_bang" },
+          headline: "Rollback uncertain",
+          conclusion: "Rollback ownership is still unconfirmed.",
+          keyPoints: [],
+          assumptions: [],
+          gaps: ["No named rollback owner."],
+          parseStatus: "strict_json",
+        },
+      },
+    ],
+    [{ topic: "Spend cap", decision: "Keep spend below 100k." }],
+    [
+      { summary: "Timing axis was split.", resolvedBy: "critic handoff" },
+      { summary: "Rollback ownership remains unresolved." },
+    ]
+  );
+  assert.match(brief, /Agreed Constraints/);
+  assert.match(brief, /Spend cap: Keep spend below 100k\./);
+  assert.match(brief, /Resolved Conflicts[\s\S]*Timing axis was split/);
+  assert.match(brief, /Unresolved Dissent & Blocking Gaps/);
+  assert.match(brief, /Critic: No named rollback owner\./);
+  assert.ok(brief.length <= 2_400);
+});
+
+test("duplicate objectives are blocked without consuming a slot and handoffs remain allowed", async () => {
+  let turnIndex = 0;
+  let coordinationResults: Array<Record<string, unknown>> = [];
+  const runTelemetry = telemetry();
+  const adapter: SwarmToolTurnAdapter = {
+    providerId: "google",
+    modelUsed: "gemini-3.8-flash",
+    async runToolTurn({ messages }) {
+      turnIndex += 1;
+      coordinationResults = priorToolResults(messages);
+      if (turnIndex === 1)
+        return turn({
+          toolCalls: [
+            {
+              id: "spawn-a",
+              name: "spawn_agent",
+              input: {
+                title: "Pricing A",
+                objective: "Review pricing launch assumptions and cost risks.",
+                archetype: "analyst",
+              },
+            },
+            {
+              id: "duplicate",
+              name: "spawn_agent",
+              input: {
+                title: "Pricing duplicate",
+                objective: "review pricing launch assumptions and cost risks",
+                archetype: "analyst",
+              },
+            },
+            {
+              id: "distinct",
+              name: "spawn_agent",
+              input: {
+                title: "Rollback",
+                objective: "Review rollback communications and accessibility.",
+                archetype: "analyst",
+              },
+            },
+          ],
+        });
+      if (turnIndex === 2)
+        return turn({ toolCalls: [{ id: "wait", name: "wait_agent", input: { mode: "all" } }] });
+      if (turnIndex === 3)
+        return turn({
+          toolCalls: [
+            {
+              id: "handoff",
+              name: "spawn_agent",
+              input: {
+                title: "Pricing handoff",
+                objective: "Review pricing launch assumptions and cost risks.",
+                archetype: "analyst",
+                handoffFrom: ["swarm-test-dynamic-1"],
+              },
+            },
+          ],
+        });
+      return turn({ text: "The reviews are underway.", stopReason: "end_turn" });
+    },
+  };
+  const result = await setup({
+    adapter,
+    telemetry: runTelemetry,
+    generateChat: async () => ({
+      text: '{"confidence":"medium","hasBlockingGap":false,"headline":"Checked","conclusion":"Checked","keyPoints":[],"assumptions":[],"gaps":[]}',
+      modelUsed: "gemini-3.8-flash",
+      providerUsed: "google",
+    }),
+  });
+  assert.deepEqual(
+    result.swarmState.agents.map((agent) => agent.id),
+    ["swarm-test-dynamic-1", "swarm-test-dynamic-2", "swarm-test-dynamic-3"]
+  );
+  assert.equal(result.swarmState.agents[1]?.name, "Rollback");
+  assert.deepEqual(result.swarmState.agents[2]?.handoffFrom, ["swarm-test-dynamic-1"]);
+  assert.equal(runTelemetry.duplicateSpawnsBlocked, 1);
+  assert.equal(runTelemetry.handoffSpawns, 1);
+  assert.ok(coordinationResults.some((item) => item["status"] === "duplicate_objective"));
+});
+
+test("unchanged send_input results surface a convergence_stalled hint", async () => {
+  let turnIndex = 0;
+  let latestResults: Array<Record<string, unknown>> = [];
+  let specialistCall = 0;
+  const runTelemetry = telemetry();
+  const axis = {
+    axisId: "delivery_model",
+    question: "Which delivery model is safer?",
+    allowedPositions: ["in_house", "vendor"],
+  };
+  const adapter: SwarmToolTurnAdapter = {
+    providerId: "google",
+    modelUsed: "gemini-3.8-flash",
+    async runToolTurn({ messages }) {
+      turnIndex += 1;
+      latestResults = priorToolResults(messages);
+      if (turnIndex === 1)
+        return turn({
+          toolCalls: [
+            {
+              id: "spawn-a",
+              name: "spawn_agent",
+              input: {
+                title: "Internal",
+                objective: "Assess internal delivery.",
+                decisionAxis: axis,
+              },
+            },
+            {
+              id: "spawn-b",
+              name: "spawn_agent",
+              input: { title: "Vendor", objective: "Assess vendor delivery.", decisionAxis: axis },
+            },
+          ],
+        });
+      if (turnIndex === 2)
+        return turn({
+          toolCalls: [{ id: "wait-initial", name: "wait_agent", input: { mode: "all" } }],
+        });
+      if (turnIndex === 3)
+        return turn({
+          toolCalls: [
+            {
+              id: "followup",
+              name: "send_input",
+              input: { agentId: "swarm-test-dynamic-1", message: "Recheck the delivery model." },
+            },
+          ],
+        });
+      if (turnIndex === 4)
+        return turn({
+          toolCalls: [
+            {
+              id: "wait-followup",
+              name: "wait_agent",
+              input: { agentIds: ["swarm-test-dynamic-1"], mode: "all" },
+            },
+          ],
+        });
+      return turn({ text: "The evidence remains split.", stopReason: "end_turn" });
+    },
+  };
+  await setup({
+    adapter,
+    telemetry: runTelemetry,
+    generateChat: async () => {
+      specialistCall += 1;
+      const position = specialistCall === 2 ? "vendor" : "in_house";
+      return {
+        text: JSON.stringify({
+          confidence: "medium",
+          hasBlockingGap: false,
+          axisPosition: { axisId: "delivery_model", position },
+          headline: "Delivery review",
+          conclusion: "Keep delivery in house.",
+          keyPoints: [
+            {
+              claim: "The in-house team owns delivery.",
+              basis: "user_context",
+              confidence: "medium",
+            },
+          ],
+          assumptions: [],
+          gaps: [],
+        }),
+        modelUsed: "gemini-3.8-flash",
+        providerUsed: "google",
+      };
+    },
+  });
+  const lastWait = latestResults.filter((item) => Array.isArray(item["coordinationHints"])).at(-1);
+  assert.ok(lastWait);
+  assert.ok(
+    (lastWait["coordinationHints"] as Array<Record<string, unknown>>).some(
+      (hint) => hint["type"] === "convergence_stalled"
+    )
+  );
+  assert.equal(runTelemetry.stalledFollowupsDetected, 1);
+});
+
+test("prior swarm digest is bounded in lead context and counted without logging its text", async () => {
+  let systemPrompt = "";
+  const runTelemetry = telemetry();
+  const priorDigest: ChatSwarmDigest = {
+    agreedDecisions: Array.from({ length: 20 }, (_, index) => ({
+      topic: `Decision ${index} ${"topic ".repeat(30)}`,
+      decision: `Decision text ${index} ${"detail ".repeat(80)}`,
+    })),
+    agentTakeaways: Array.from({ length: 20 }, (_, index) => ({
+      title: `Agent ${index}`,
+      archetype: "analyst",
+      decisionAxis: "delivery_model",
+      confidence: "medium",
+      takeaway: `Takeaway ${index} ${"finding ".repeat(60)}`,
+    })),
+    unresolvedCaveats: Array.from(
+      { length: 20 },
+      (_, index) => `Caveat ${index} ${"risk ".repeat(40)}`
+    ),
+  };
+  const adapter: SwarmToolTurnAdapter = {
+    providerId: "google",
+    modelUsed: "gemini-3.8-flash",
+    async runToolTurn({ systemPrompt: received }) {
+      systemPrompt = received;
+      return turn({ text: "The earlier decisions still apply.", stopReason: "end_turn" });
+    },
+  };
+  await setup({ adapter, priorDigest, telemetry: runTelemetry });
+  const start = systemPrompt.indexOf("[Prior Multi-Agent Context");
+  assert.ok(start >= 0);
+  const end = systemPrompt.indexOf("\nBefore calling tools", start);
+  assert.ok(end > start);
+  assert.ok(end - start <= 1_600);
+  assert.match(systemPrompt, /Decision 0/);
+  assert.equal(runTelemetry.priorDigestReused, true);
+});
+
+test("forced stateless synthesis receives the convergence brief with tool-free history", async () => {
+  let turnIndex = 0;
+  let synthesisPrompt = "";
+  const adapter: SwarmToolTurnAdapter = {
+    providerId: "google",
+    modelUsed: "gemini-3.8-flash",
+    async runToolTurn() {
+      turnIndex += 1;
+      if (turnIndex === 1)
+        return turn({
+          toolCalls: [
+            {
+              id: "note",
+              name: "share_note",
+              input: { topic: "Spend", decision: "Keep spend below 100k." },
+            },
+            {
+              id: "critic",
+              name: "spawn_agent",
+              input: {
+                title: "Risk critic",
+                objective: "Find blocking launch risks.",
+                archetype: "critic",
+              },
+            },
+          ],
+        });
+      if (turnIndex === 2)
+        return turn({ toolCalls: [{ id: "wait", name: "wait_agent", input: { mode: "all" } }] });
+      return turn({ text: "Truncated draft", stopReason: "max_tokens" });
+    },
+  };
+  const result = await setup({
+    adapter,
+    generateChat: async () => ({
+      text: JSON.stringify({
+        confidence: "low",
+        hasBlockingGap: true,
+        headline: "Rollback unresolved",
+        conclusion: "No rollback owner was named.",
+        keyPoints: [],
+        assumptions: [],
+        gaps: ["No rollback owner was named."],
+      }),
+      modelUsed: "gemini-3.8-flash",
+      providerUsed: "google",
+    }),
+    generateChatStream: async (params, onDelta) => {
+      synthesisPrompt = params.systemInstruction;
+      assert.deepEqual(params.messages, [{ role: "user", content: "Assess the launch plan." }]);
+      assert.equal(JSON.stringify(params.messages).includes("tool_use"), false);
+      assert.equal(JSON.stringify(params.messages).includes("functionCall"), false);
+      assert.equal("tools" in params, false);
+      onDelta("Spend remains capped, but rollback ownership is unresolved.");
+      return {
+        text: "Spend remains capped, but rollback ownership is unresolved.",
+        modelUsed: "gemini-3.8-flash",
+        providerUsed: "google",
+      };
+    },
+  });
+  assert.match(synthesisPrompt, /Agreed Constraints/);
+  assert.match(synthesisPrompt, /Keep spend below 100k\./);
+  assert.match(synthesisPrompt, /Unresolved Dissent & Blocking Gaps/);
+  assert.match(synthesisPrompt, /Risk critic/);
+  assert.equal(result.swarmState.digest?.agreedDecisions[0]?.decision, "Keep spend below 100k.");
+  assert.ok(result.swarmState.digest?.unresolvedCaveats.some((item) => item.includes("rollback")));
+});
+
 test("follow-up caps allow three total and at most two on one agent", async () => {
   let turnIndex = 0;
   let finalToolResults = "";
@@ -1412,28 +1892,50 @@ test("follow-up caps allow three total and at most two on one agent", async () =
           })),
         });
       if (turnIndex === 2)
-        return turn({ toolCalls: [{ id: "wait-initial", name: "wait_agent", input: { mode: "all" } }] });
+        return turn({
+          toolCalls: [{ id: "wait-initial", name: "wait_agent", input: { mode: "all" } }],
+        });
       if (turnIndex === 3)
         return turn({
           toolCalls: [
-            { id: "a1", name: "send_input", input: { agentId: "swarm-test-dynamic-1", message: "First follow-up." } },
+            {
+              id: "a1",
+              name: "send_input",
+              input: { agentId: "swarm-test-dynamic-1", message: "First follow-up." },
+            },
             { id: "wa1", name: "wait_agent", input: { agentIds: ["swarm-test-dynamic-1"] } },
           ],
         });
       if (turnIndex === 4)
         return turn({
           toolCalls: [
-            { id: "a2", name: "send_input", input: { agentId: "swarm-test-dynamic-1", message: "Second follow-up." } },
+            {
+              id: "a2",
+              name: "send_input",
+              input: { agentId: "swarm-test-dynamic-1", message: "Second follow-up." },
+            },
             { id: "wa2", name: "wait_agent", input: { agentIds: ["swarm-test-dynamic-1"] } },
           ],
         });
       if (turnIndex === 5)
         return turn({
           toolCalls: [
-            { id: "a3", name: "send_input", input: { agentId: "swarm-test-dynamic-1", message: "Third on agent one." } },
-            { id: "b1", name: "send_input", input: { agentId: "swarm-test-dynamic-2", message: "First on agent two." } },
+            {
+              id: "a3",
+              name: "send_input",
+              input: { agentId: "swarm-test-dynamic-1", message: "Third on agent one." },
+            },
+            {
+              id: "b1",
+              name: "send_input",
+              input: { agentId: "swarm-test-dynamic-2", message: "First on agent two." },
+            },
             { id: "wb1", name: "wait_agent", input: { agentIds: ["swarm-test-dynamic-2"] } },
-            { id: "b2", name: "send_input", input: { agentId: "swarm-test-dynamic-2", message: "Fourth total." } },
+            {
+              id: "b2",
+              name: "send_input",
+              input: { agentId: "swarm-test-dynamic-2", message: "Fourth total." },
+            },
           ],
         });
       finalToolResults = JSON.stringify(messages);
@@ -1468,7 +1970,11 @@ test("send_input is rejected below the 15-second pre-synthesis launch threshold"
       if (turnIndex === 1)
         return turn({
           toolCalls: [
-            { id: "spawn", name: "spawn_agent", input: { title: "Reviewer", objective: "Review.", useWorkspaceTools: true } },
+            {
+              id: "spawn",
+              name: "spawn_agent",
+              input: { title: "Reviewer", objective: "Review.", useWorkspaceTools: true },
+            },
           ],
         });
       if (turnIndex === 2)
@@ -1477,12 +1983,19 @@ test("send_input is rejected below the 15-second pre-synthesis launch threshold"
         now = 51_001; // 13,999ms remain before the 25s synthesis reserve.
         return turn({
           toolCalls: [
-            { id: "late-followup", name: "send_input", input: { agentId: "swarm-test-dynamic-1", message: "Check one detail." } },
+            {
+              id: "late-followup",
+              name: "send_input",
+              input: { agentId: "swarm-test-dynamic-1", message: "Check one detail." },
+            },
           ],
         });
       }
       budgetRejected = JSON.stringify(messages).includes("budget_reserve");
-      return turn({ text: "The remaining time is reserved for a complete answer.", stopReason: "end_turn" });
+      return turn({
+        text: "The remaining time is reserved for a complete answer.",
+        stopReason: "end_turn",
+      });
     },
   };
   const result = await setup({
@@ -1501,7 +2014,13 @@ test("send_input is rejected below the 15-second pre-synthesis launch threshold"
   assert.equal(budgetRejected, true);
   assert.equal(result.swarmState.agents[0]?.status, "idle");
   assert.deepEqual(childCapabilities, ["workspace_files"]);
-  assert.ok(!childRequestKeys.some((key) => ["spawn_agent", "send_input", "wait_agent", "close_agent", "share_note", "tools"].includes(key)));
+  assert.ok(
+    !childRequestKeys.some((key) =>
+      ["spawn_agent", "send_input", "wait_agent", "close_agent", "share_note", "tools"].includes(
+        key
+      )
+    )
+  );
 });
 
 test("closing a running agent aborts its controller and preserves the closed state", async () => {

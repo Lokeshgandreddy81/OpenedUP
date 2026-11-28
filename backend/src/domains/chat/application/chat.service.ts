@@ -2,6 +2,7 @@ import {
   type ChatProgressEvent,
   type ChatRequest,
   type ChatSwarmState,
+  type ChatSwarmDigest,
 } from "@charan-interiors/contracts";
 import {
   getModelMeta,
@@ -110,6 +111,7 @@ export interface ProcessChatOptions {
   orgId?: string | null;
   onProgress?: (event: ChatProgressEvent) => void;
   promptTier?: "full" | "voice";
+  priorSwarmDigest?: ChatSwarmDigest;
 }
 
 async function createSwarmRuntime(params: {
@@ -424,6 +426,7 @@ export async function processChat(
               workspaceTools: swarmRuntime.workspaceTools,
               coalescer: swarmRuntime.coalescer,
               workspaceToolsEnabled: swarmRuntime.workspaceToolsEnabled,
+              ...(options?.priorSwarmDigest ? { priorDigest: options.priorSwarmDigest } : {}),
             },
           }
         : {}),
@@ -697,6 +700,7 @@ export async function processChatStream(
               workspaceTools: swarmRuntime.workspaceTools,
               coalescer: swarmRuntime.coalescer,
               workspaceToolsEnabled: swarmRuntime.workspaceToolsEnabled,
+              ...(options?.priorSwarmDigest ? { priorDigest: options.priorSwarmDigest } : {}),
             },
           }
         : {}),

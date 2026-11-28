@@ -229,6 +229,98 @@ function coordinationRoundLabel(round: number) {
   return `Round ${round}`;
 }
 
+function CoordinationSummary({ swarm }: { swarm: ChatSwarmState }) {
+  const liveDecisions = swarm.messages
+    .filter((message) => message.kind === "decision")
+    .map((message) => message.content)
+    .slice(0, 6);
+  const decisions = swarm.digest?.agreedDecisions.length
+    ? swarm.digest.agreedDecisions.map((item) => `${item.topic}: ${item.decision}`)
+    : liveDecisions;
+  const resolved = swarm.messages
+    .filter(
+      (message) =>
+        (message.kind === "reconciliation" || message.kind === "handoff") &&
+        message.status === "completed"
+    )
+    .map((message) =>
+      message.kind === "reconciliation"
+        ? `Sara’s follow-up to ${coordinationAgentName(message.to, swarm.agents)} completed.`
+        : `Handoff from ${coordinationAgentName(message.from, swarm.agents)} to ${coordinationAgentName(message.to, swarm.agents)} completed.`
+    )
+    .slice(0, 4);
+  const liveAxisPositions = new Map<string, Map<string, string[]>>();
+  for (const agent of swarm.agents) {
+    const axis = agent.specialistResult?.axisPosition;
+    if (!axis) continue;
+    const positions = liveAxisPositions.get(axis.axisId) ?? new Map<string, string[]>();
+    const names = positions.get(axis.position) ?? [];
+    names.push(agent.name);
+    positions.set(axis.position, names);
+    liveAxisPositions.set(axis.axisId, positions);
+  }
+  const liveDivergences = [...liveAxisPositions.entries()]
+    .filter(([, positions]) => positions.size > 1)
+    .map(
+      ([axisId, positions]) =>
+        `${axisId}: ${[...positions.entries()].map(([position, names]) => `${names.join(", ")} favor ${position}`).join("; ")}`
+    );
+  const liveCaveats = swarm.agents
+    .flatMap((agent) => {
+      const result = agent.specialistResult;
+      if (!result) return [];
+      if (result.hasBlockingGap)
+        return [
+          `${agent.archetype === "critic" ? "Critic · " : ""}${agent.name}: ${result.gaps[0] ?? result.conclusion}`,
+        ];
+      if (agent.archetype === "critic" && result.gaps.length > 0)
+        return [`Critic · ${agent.name}: ${result.gaps[0]}`];
+      if (result.confidence === "low") return [`${agent.name}: low-confidence finding`];
+      return [];
+    })
+    .slice(0, 4);
+  const caveats =
+    swarm.digest?.unresolvedCaveats ?? [...liveDivergences, ...liveCaveats].slice(0, 4);
+  if (!decisions.length && !resolved.length && !caveats.length) return null;
+  return (
+    <section
+      aria-label="Coordination summary"
+      className="mt-3 max-w-2xl space-y-2 rounded-lg border border-neutral-200 bg-white/70 px-3 py-2.5 text-xs text-neutral-700"
+    >
+      {decisions.length > 0 && (
+        <div>
+          <h3 className="font-medium text-neutral-900">Agreed constraints</h3>
+          <ul className="mt-1 list-disc space-y-1 pl-4">
+            {decisions.map((decision, index) => (
+              <li key={`${index}-${decision}`}>{decision}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {resolved.length > 0 && (
+        <div>
+          <h3 className="font-medium text-neutral-900">Resolved conflicts</h3>
+          <ul className="mt-1 list-disc space-y-1 pl-4">
+            {resolved.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {caveats.length > 0 && (
+        <div>
+          <h3 className="font-medium text-neutral-900">Caveats</h3>
+          <ul className="mt-1 list-disc space-y-1 pl-4">
+            {caveats.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function archetypeLabel(archetype: NonNullable<ChatSubagentNode["archetype"]>) {
   return archetype.charAt(0).toUpperCase() + archetype.slice(1);
 }
@@ -359,6 +451,7 @@ export function AgentSwarmPanel({
             {completionLabel}
           </p>
           <ActivityTimeline activities={activities} />
+          <CoordinationSummary swarm={swarm} />
         </>
       ) : (
         <>
@@ -496,6 +589,7 @@ export function AgentSwarmPanel({
                 })}
               </div>
               <ActivityTimeline activities={activities} />
+              <CoordinationSummary swarm={swarm} />
             </div>
           </div>
 

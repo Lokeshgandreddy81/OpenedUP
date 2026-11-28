@@ -10,18 +10,14 @@ export function compactSwarmTelemetry(telemetry: SwarmRunTelemetry): Record<stri
     totalElapsedMs: telemetry.totalElapsedMs,
     hitRequestTimeout: telemetry.hitRequestTimeout,
     fallbackPlanUsed: telemetry.fallbackPlanUsed,
-    ...(telemetry.orchestrationMode !== undefined
-      ? { orchestrationMode: telemetry.orchestrationMode }
-      : {}),
-    ...(telemetry.leadTurns !== undefined ? { leadTurns: telemetry.leadTurns } : {}),
-    ...(telemetry.dynamicSpawns !== undefined ? { dynamicSpawns: telemetry.dynamicSpawns } : {}),
-    ...(telemetry.waitCalls !== undefined ? { waitCalls: telemetry.waitCalls } : {}),
+    ...(telemetry.orchestrationMode !== undefined ? { mode: telemetry.orchestrationMode } : {}),
+    ...(telemetry.leadTurns !== undefined ? { turns: telemetry.leadTurns } : {}),
+    ...(telemetry.dynamicSpawns !== undefined ? { spawns: telemetry.dynamicSpawns } : {}),
+    ...(telemetry.waitCalls !== undefined ? { waits: telemetry.waitCalls } : {}),
     ...(telemetry.interleavedLeadToolCalls !== undefined
-      ? { interleavedLeadToolCalls: telemetry.interleavedLeadToolCalls }
+      ? { leadTools: telemetry.interleavedLeadToolCalls }
       : {}),
-    ...(telemetry.conflictHintsSurfaced
-      ? { conflictHintsSurfaced: telemetry.conflictHintsSurfaced }
-      : {}),
+    ...(telemetry.conflictHintsSurfaced ? { conflicts: telemetry.conflictHintsSurfaced } : {}),
     ...(telemetry.fastTierCalls ? { fastTierCalls: telemetry.fastTierCalls } : {}),
     ...(telemetry.tierFallbacks ? { tierFallbacks: telemetry.tierFallbacks } : {}),
     ...(telemetry.followupCalls ? { followups: telemetry.followupCalls } : {}),
@@ -29,8 +25,11 @@ export function compactSwarmTelemetry(telemetry: SwarmRunTelemetry): Record<stri
     ...(telemetry.closedAgents ? { closed: telemetry.closedAgents } : {}),
     ...(telemetry.blackboardNotes ? { notes: telemetry.blackboardNotes } : {}),
     ...(telemetry.waitAnyResolutions ? { waitAny: telemetry.waitAnyResolutions } : {}),
-    plannedSpecialistCount: telemetry.plannedSpecialistCount,
-    totalModelCalls: telemetry.totalModelCalls,
+    ...(telemetry.duplicateSpawnsBlocked ? { dupBlocked: telemetry.duplicateSpawnsBlocked } : {}),
+    ...(telemetry.stalledFollowupsDetected ? { stalled: telemetry.stalledFollowupsDetected } : {}),
+    ...(telemetry.priorDigestReused ? { prior: true } : {}),
+    planned: telemetry.plannedSpecialistCount,
+    modelCalls: telemetry.totalModelCalls,
     usage: {
       input: telemetry.usage.inputTokens,
       output: telemetry.usage.outputTokens,
@@ -113,20 +112,33 @@ export function compactSwarmTelemetry(telemetry: SwarmRunTelemetry): Record<stri
     },
   };
 
-  const omitNulls = (value: unknown): unknown => {
+  const omitEmpty = (value: unknown): unknown => {
     if (Array.isArray(value))
-      return value.map((nested) => (nested === null ? null : omitNulls(nested)));
-    if (value === null) return undefined;
+      return value.map((nested) =>
+        nested === null || typeof nested === "number" || typeof nested === "boolean"
+          ? nested
+          : omitEmpty(nested)
+      );
+    if (value === null || value === 0) return undefined;
     if (typeof value !== "object") return value;
-    return Object.fromEntries(
-      Object.entries(value).flatMap(([key, nested]) => {
-        const compactValue = omitNulls(nested);
-        return compactValue === undefined ? [] : [[key, compactValue]];
-      })
-    );
+    const entries = Object.entries(value).flatMap(([key, nested]) => {
+      if (nested === null || (nested === 0 && key !== "i" && key !== "t")) return [];
+      if (Array.isArray(nested) && nested.length === 0) return [];
+      const compactValue = nested === 0 && (key === "i" || key === "t") ? 0 : omitEmpty(nested);
+      if (
+        compactValue === undefined ||
+        (typeof compactValue === "object" &&
+          compactValue !== null &&
+          !Array.isArray(compactValue) &&
+          Object.keys(compactValue).length === 0)
+      )
+        return [];
+      return [[key, compactValue]];
+    });
+    return Object.fromEntries(entries);
   };
 
-  return omitNulls(compact) as Record<string, unknown>;
+  return omitEmpty(compact) as Record<string, unknown>;
 }
 
 export function createSwarmTelemetrySink(

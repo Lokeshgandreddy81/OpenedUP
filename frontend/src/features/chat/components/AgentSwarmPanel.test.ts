@@ -464,9 +464,84 @@ test("stateful agent statuses and follow-up/handoff messages are visible", async
   const pricingSource = coordination.indexOf(">Pricing review</span>", pricingTarget + 1);
   const riskTarget = coordination.indexOf(">Risk review</span>", pricingSource);
   assert.ok(sara >= 0 && pricingTarget > sara, "Sara’s follow-up is attributed to its target");
-  assert.ok(pricingSource > pricingTarget && riskTarget > pricingSource, "handoff shows source → target");
+  assert.ok(
+    pricingSource > pricingTarget && riskTarget > pricingSource,
+    "handoff shows source → target"
+  );
   assert.match(coordination.slice(sara, pricingTarget), /<svg[^>]*aria-hidden="true"/);
   assert.match(coordination.slice(pricingSource, riskTarget), /<svg[^>]*aria-hidden="true"/);
+});
+
+test("coordination summary renders live notes and persisted digest inside the activity rail", async () => {
+  const { AgentSwarmPanel } = await import("./AgentSwarmPanel.js");
+  const sharedState = {
+    swarmId: "summary-run",
+    goal: "Review a release plan",
+    phase: "completed" as const,
+    agents: [
+      {
+        id: "critic-1",
+        name: "Risk critic",
+        role: "Critic",
+        objective: "Find blocking launch risks.",
+        archetype: "critic" as const,
+        status: "idle" as const,
+      },
+    ],
+    messages: [
+      {
+        id: "decision-1",
+        from: "Sara",
+        to: "Shared constraints",
+        round: 1,
+        kind: "decision" as const,
+        status: "completed" as const,
+        content: "Spend cap: Stay below 100k.",
+      },
+      {
+        id: "resolved-1",
+        from: "Sara",
+        to: "Risk critic",
+        round: 1,
+        kind: "reconciliation" as const,
+        status: "completed" as const,
+        content: "Sara shared verified findings for this handoff.",
+      },
+    ],
+    toolEvents: [],
+  };
+  const liveMarkup = renderToStaticMarkup(createElement(AgentSwarmPanel, { swarm: sharedState }));
+  const reloadedMarkup = renderToStaticMarkup(
+    createElement(AgentSwarmPanel, {
+      swarm: {
+        ...sharedState,
+        digest: {
+          agreedDecisions: [{ topic: "Spend cap", decision: "Stay below 100k." }],
+          agentTakeaways: [
+            {
+              title: "Risk critic",
+              archetype: "critic",
+              confidence: "low",
+              takeaway: "Rollback owner is missing.",
+            },
+          ],
+          unresolvedCaveats: ["Critic: rollback owner is not confirmed."],
+        },
+      },
+    })
+  );
+  for (const markup of [liveMarkup, reloadedMarkup]) {
+    assert.match(markup, /aria-label="Coordination summary"/);
+    assert.match(markup, /Agreed constraints/);
+    assert.match(markup, /Spend cap: Stay below 100k\./);
+    assert.match(markup, /Resolved conflicts/);
+  }
+  assert.match(reloadedMarkup, /Critic: rollback owner is not confirmed\./);
+  assert.match(
+    reloadedMarkup,
+    /class="chat-activity-collapse" data-open="true" aria-hidden="false">[\s\S]*aria-label="Coordination summary"/
+  );
+  assert.doesNotMatch(reloadedMarkup, /role="user"[^>]*>Spend cap/);
 });
 
 test("agent archetypes use quiet badges and conflict reconciliation stays an attributed rail marker", async () => {
