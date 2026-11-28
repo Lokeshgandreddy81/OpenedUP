@@ -24,6 +24,11 @@ export function compactSwarmTelemetry(telemetry: SwarmRunTelemetry): Record<stri
       : {}),
     ...(telemetry.fastTierCalls ? { fastTierCalls: telemetry.fastTierCalls } : {}),
     ...(telemetry.tierFallbacks ? { tierFallbacks: telemetry.tierFallbacks } : {}),
+    ...(telemetry.followupCalls ? { followups: telemetry.followupCalls } : {}),
+    ...(telemetry.handoffSpawns ? { handoffs: telemetry.handoffSpawns } : {}),
+    ...(telemetry.closedAgents ? { closed: telemetry.closedAgents } : {}),
+    ...(telemetry.blackboardNotes ? { notes: telemetry.blackboardNotes } : {}),
+    ...(telemetry.waitAnyResolutions ? { waitAny: telemetry.waitAnyResolutions } : {}),
     plannedSpecialistCount: telemetry.plannedSpecialistCount,
     totalModelCalls: telemetry.totalModelCalls,
     usage: {

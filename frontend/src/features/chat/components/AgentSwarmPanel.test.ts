@@ -457,6 +457,16 @@ test("stateful agent statuses and follow-up/handoff messages are visible", async
   assert.match(markup, /Agent handoffs/);
   assert.match(markup, /Recheck impact using the confirmed cap/);
   assert.match(markup, /The 50k cap changes the exposure estimate/);
+
+  const coordination = markup.slice(markup.indexOf('aria-label="Agent coordination"'));
+  const sara = coordination.indexOf(">Sara</span>");
+  const pricingTarget = coordination.indexOf(">Pricing review</span>", sara);
+  const pricingSource = coordination.indexOf(">Pricing review</span>", pricingTarget + 1);
+  const riskTarget = coordination.indexOf(">Risk review</span>", pricingSource);
+  assert.ok(sara >= 0 && pricingTarget > sara, "Sara’s follow-up is attributed to its target");
+  assert.ok(pricingSource > pricingTarget && riskTarget > pricingSource, "handoff shows source → target");
+  assert.match(coordination.slice(sara, pricingTarget), /<svg[^>]*aria-hidden="true"/);
+  assert.match(coordination.slice(pricingSource, riskTarget), /<svg[^>]*aria-hidden="true"/);
 });
 
 test("agent archetypes use quiet badges and conflict reconciliation stays an attributed rail marker", async () => {

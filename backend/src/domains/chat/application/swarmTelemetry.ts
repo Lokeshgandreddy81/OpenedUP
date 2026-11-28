@@ -76,6 +76,11 @@ export interface SwarmRunTelemetry {
   conflictHintsSurfaced?: number;
   fastTierCalls?: number;
   tierFallbacks?: number;
+  followupCalls?: number;
+  handoffSpawns?: number;
+  closedAgents?: number;
+  blackboardNotes?: number;
+  waitAnyResolutions?: number;
   plannedSpecialistCount: number;
   totalModelCalls: number;
   usage: {

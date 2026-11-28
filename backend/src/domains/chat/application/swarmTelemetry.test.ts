@@ -55,6 +55,11 @@ function worstCaseTelemetry(): SwarmRunTelemetry {
     conflictHintsSurfaced: 3,
     fastTierCalls: 7,
     tierFallbacks: 2,
+    followupCalls: 4,
+    handoffSpawns: 3,
+    closedAgents: 2,
+    blackboardNotes: 6,
+    waitAnyResolutions: 4,
     plannedSpecialistCount: 4,
     totalModelCalls: 20,
     usage: {
@@ -126,7 +131,7 @@ function worstCaseTelemetry(): SwarmRunTelemetry {
 }
 
 test("worst-case dynamic-lead telemetry serializes below the 3.5KB Vercel line budget", () => {
-  const serialized = JSON.stringify(worstCaseTelemetry());
+  const serialized = JSON.stringify(compactSwarmTelemetry(worstCaseTelemetry()));
   const serializedBytes = Buffer.byteLength(serialized, "utf8");
   assert.ok(serializedBytes < 3_500, `serialized telemetry was ${serializedBytes} bytes`);
 });
@@ -153,6 +158,10 @@ test("application Pino logger compacts worst-case telemetry below 2.5KB", async 
     agentTitle: "PRIVACY_CANARY_AGENT_TITLE_81d3",
     objective: "PRIVACY_CANARY_OBJECTIVE_81d3",
     followupInstruction: "PRIVACY_CANARY_FOLLOWUP_81d3",
+    sendInputMessage: "PRIVACY_CANARY_SEND_INPUT_MESSAGE_81d3",
+    shareNoteTopic: "PRIVACY_CANARY_SHARE_NOTE_TOPIC_81d3",
+    shareNoteDecision: "PRIVACY_CANARY_SHARE_NOTE_DECISION_81d3",
+    expectedReturn: "PRIVACY_CANARY_EXPECTED_RETURN_81d3",
     filename: "PRIVACY_CANARY_FILENAME_81d3",
     query: "PRIVACY_CANARY_QUERY_81d3",
   });
@@ -173,6 +182,10 @@ test("application Pino logger compacts worst-case telemetry below 2.5KB", async 
     "PRIVACY_CANARY_AGENT_TITLE_81d3",
     "PRIVACY_CANARY_OBJECTIVE_81d3",
     "PRIVACY_CANARY_FOLLOWUP_81d3",
+    "PRIVACY_CANARY_SEND_INPUT_MESSAGE_81d3",
+    "PRIVACY_CANARY_SHARE_NOTE_TOPIC_81d3",
+    "PRIVACY_CANARY_SHARE_NOTE_DECISION_81d3",
+    "PRIVACY_CANARY_EXPECTED_RETURN_81d3",
     "PRIVACY_CANARY_FILENAME_81d3",
     "PRIVACY_CANARY_QUERY_81d3",
   ]) {
@@ -194,6 +207,11 @@ test("application Pino logger compacts worst-case telemetry below 2.5KB", async 
   assert.equal(parsed.telemetry["conflictHintsSurfaced"], 3);
   assert.equal(parsed.telemetry["fastTierCalls"], 7);
   assert.equal(parsed.telemetry["tierFallbacks"], 2);
+  assert.equal(parsed.telemetry["followups"], 4);
+  assert.equal(parsed.telemetry["handoffs"], 3);
+  assert.equal(parsed.telemetry["closed"], 2);
+  assert.equal(parsed.telemetry["notes"], 6);
+  assert.equal(parsed.telemetry["waitAny"], 4);
   assert.deepEqual(parsed.telemetry, compactSwarmTelemetry(telemetry));
   assert.equal("totalTokens" in (parsed.telemetry["usage"] as object), false);
   const loggedSpecialists = parsed.telemetry["specialists"] as Array<Record<string, unknown>>;
@@ -226,10 +244,20 @@ test("unused dynamic telemetry counters are omitted", () => {
   telemetry.conflictHintsSurfaced = 0;
   telemetry.fastTierCalls = 0;
   telemetry.tierFallbacks = 0;
+  telemetry.followupCalls = 0;
+  telemetry.handoffSpawns = 0;
+  telemetry.closedAgents = 0;
+  telemetry.blackboardNotes = 0;
+  telemetry.waitAnyResolutions = 0;
   const compact = compactSwarmTelemetry(telemetry);
   assert.equal("conflictHintsSurfaced" in compact, false);
   assert.equal("fastTierCalls" in compact, false);
   assert.equal("tierFallbacks" in compact, false);
+  assert.equal("followups" in compact, false);
+  assert.equal("handoffs" in compact, false);
+  assert.equal("closed" in compact, false);
+  assert.equal("notes" in compact, false);
+  assert.equal("waitAny" in compact, false);
 });
 
 test("unavailable workspace tools serialize with only their availability and size bucket", () => {

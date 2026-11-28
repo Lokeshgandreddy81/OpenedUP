@@ -326,6 +326,11 @@ export interface DynamicLeadTelemetry {
   conflictHintsSurfaced?: number;
   fastTierCalls?: number;
   tierFallbacks?: number;
+  followupCalls?: number;
+  handoffSpawns?: number;
+  closedAgents?: number;
+  blackboardNotes?: number;
+  waitAnyResolutions?: number;
   totalModelCalls: number;
   usage: {
     inputTokens: number;
@@ -698,6 +703,8 @@ export async function runDynamicLeadOrchestrator(
     else params.signal.addEventListener("abort", abortFromParent, { once: true });
     const expectedReturn = safeCoordinationText(input.expectedReturn, 240);
     const handoffIds = [...new Set(requestedHandoffs)];
+    if (handoffIds.length > 0)
+      params.telemetry.handoffSpawns = (params.telemetry.handoffSpawns ?? 0) + 1;
     const agent: ChatSubagentNode = {
       id: agentId,
       name: title,
@@ -814,6 +821,8 @@ export async function runDynamicLeadOrchestrator(
     try {
       const settled = mode === "any" ? Promise.race(targetPromises) : Promise.all(targetPromises);
       await Promise.race([settled, timeout, aborted]);
+      if (mode === "any" && targets.some((agent) => agent.status !== "running"))
+        params.telemetry.waitAnyResolutions = (params.telemetry.waitAnyResolutions ?? 0) + 1;
     } finally {
       if (abortListener) params.signal.removeEventListener("abort", abortListener);
       if (timer !== undefined) clearTimeout(timer);
@@ -867,6 +876,7 @@ export async function runDynamicLeadOrchestrator(
 
     followupCount += 1;
     thread.followupCount += 1;
+    params.telemetry.followupCalls = (params.telemetry.followupCalls ?? 0) + 1;
     const followupNumber = thread.followupCount;
     const followupText = `${followup}${handoff ? `\n\n[Handoff Context]\n${handoff}` : ""}${blackboardText()}`;
     appendThreadMessage(thread, { role: "user", content: followupText });
@@ -891,6 +901,7 @@ export async function runDynamicLeadOrchestrator(
       thread.controller.abort("closed_by_lead");
       settleCoordinationMessages(thread, "failed");
     }
+    params.telemetry.closedAgents = (params.telemetry.closedAgents ?? 0) + 1;
     setAgentStatus(thread, "closed", "Thread closed by Sara; findings retained.");
     return { agentId, status: "closed" };
   };
@@ -903,6 +914,7 @@ export async function runDynamicLeadOrchestrator(
     if (!topic || !decision) return { status: "rejected", reason: "invalid_note" };
     const note = { topic, decision };
     blackboard.push(note);
+    params.telemetry.blackboardNotes = (params.telemetry.blackboardNotes ?? 0) + 1;
     return { status: "shared", noteCount: blackboard.length };
   };
 

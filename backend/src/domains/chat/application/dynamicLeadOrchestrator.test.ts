@@ -11,8 +11,14 @@ import {
   runDynamicLeadOrchestrator,
   type DynamicLeadTelemetry,
 } from "./dynamicLeadOrchestrator.js";
-import type { SwarmToolTurnAdapter, SwarmToolTurnResult } from "./swarmToolTurnAdapter.js";
+import type {
+  SwarmToolTurnAdapter,
+  SwarmToolTurnDefinition,
+  SwarmToolTurnResult,
+} from "./swarmToolTurnAdapter.js";
 import { SwarmToolCoalescer, type SwarmToolDefinition } from "./swarmWorkspaceTools.js";
+import { createGeminiSwarmToolTurnAdapter } from "../providers/geminiSwarmToolAdapter.js";
+import { createOpenAiCompatibleSwarmToolTurnAdapter } from "../providers/openAiCompatibleSwarmToolAdapter.js";
 
 function telemetry(): DynamicLeadTelemetry {
   return {
@@ -206,6 +212,72 @@ test("dynamic lead narrates, launches specialists in parallel, waits, then answe
     events.some(
       (event) => event.type === "activity" && event.kind === "wait" && event.summary === "Waited"
     )
+  );
+});
+
+test("all five dynamic coordination schemas map through Gemini and OpenAI-compatible adapters", async (context) => {
+  let dynamicTools: SwarmToolTurnDefinition[] = [];
+  await setup({
+    adapter: {
+      providerId: "google",
+      modelUsed: "gemini-3.8-flash",
+      async runToolTurn({ tools }) {
+        dynamicTools = tools;
+        return turn({ text: "No coordination needed.", stopReason: "end_turn" });
+      },
+    },
+  });
+  const expectedNames = ["spawn_agent", "send_input", "wait_agent", "close_agent", "share_note"];
+  assert.deepEqual(dynamicTools.map((tool) => tool.name), expectedNames);
+
+  const requests: Record<string, unknown>[] = [];
+  context.mock.method(globalThis, "fetch", async (_input: RequestInfo | URL, init?: RequestInit) => {
+    requests.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+    const url = String(_input);
+    const body = url.includes("generateContent")
+      ? { candidates: [{ content: { parts: [{ text: "Done" }] } }] }
+      : { choices: [{ message: { content: "Done" }, finish_reason: "stop" }] };
+    return new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
+  });
+  const signal = new AbortController().signal;
+  const gemini = createGeminiSwarmToolTurnAdapter({
+    modelId: "gemini-3.8-flash",
+    injectedApiKey: "fixture-google-key",
+    injectedBaseUrl: "https://1.1.1.1/v1beta",
+  });
+  const openai = createOpenAiCompatibleSwarmToolTurnAdapter({
+    modelId: "gpt-6-luna",
+    injectedApiKey: "fixture-openai-key",
+    injectedBaseUrl: "https://1.1.1.1/v1",
+  });
+  assert.ok(gemini);
+  assert.ok(openai);
+  for (const adapter of [gemini, openai])
+    await adapter.runToolTurn({
+      messages: [{ role: "user", content: "Coordinate the review." }],
+      systemPrompt: "Use coordination tools when useful.",
+      tools: dynamicTools,
+      signal,
+    });
+
+  const geminiDeclarations = (requests[0]?.tools as Array<{
+    functionDeclarations: Array<{ name: string; parameters: Record<string, unknown> }>;
+  }>)[0]?.functionDeclarations ?? [];
+  assert.deepEqual(geminiDeclarations.map((tool) => tool.name), expectedNames);
+  for (const tool of geminiDeclarations) {
+    assert.equal(tool.parameters.type, "object");
+    assert.ok(!JSON.stringify(tool.parameters).includes("additionalProperties"));
+    assert.ok(!JSON.stringify(tool.parameters).includes("$schema"));
+  }
+  const openAiTools = requests[1]?.tools as Array<{
+    type: string;
+    function: { name: string; parameters: Record<string, unknown> };
+  }>;
+  assert.deepEqual(openAiTools.map((tool) => tool.function.name), expectedNames);
+  assert.ok(openAiTools.every((tool) => tool.type === "function"));
+  assert.deepEqual(
+    openAiTools.map((tool) => tool.function.parameters),
+    dynamicTools.map((tool) => tool.inputSchema)
   );
 });
 
@@ -919,11 +991,13 @@ test("coordination tools work without workspace access and follow-ups retain the
   };
   let generation = 0;
   const events: ChatProgressEvent[] = [];
+  const telemetryState = telemetry();
   const result = await setup({
     adapter,
     events,
     workspaceToolsEnabled: false,
     workspaceTools: [],
+    telemetry: telemetryState,
     generateChat: async (params) => {
       generation += 1;
       if (generation === 2) followupMessages = params.messages;
@@ -959,6 +1033,7 @@ test("coordination tools work without workspace access and follow-ups retain the
     result.swarmState.agents[0]?.specialistResult?.conclusion,
     "Updated estimate is 84."
   );
+  assert.equal(telemetryState.followupCalls, 1);
   assert.ok(
     events.some((event) => event.type === "swarm_message" && event.message.kind === "followup")
   );
@@ -1009,8 +1084,10 @@ test("handoffs and blackboard decisions reach later specialist prompts", async (
       return turn({ text: "Cost risks reviewed.", stopReason: "end_turn" });
     },
   };
+  const telemetryState = telemetry();
   const result = await setup({
     adapter,
+    telemetry: telemetryState,
     generateChat: async (params) => {
       specialistPrompts.push(params.systemInstruction ?? "");
       return {
@@ -1033,6 +1110,8 @@ test("handoffs and blackboard decisions reach later specialist prompts", async (
   assert.ok(specialistPrompts[1]?.includes("Keep launch spend below 100k."));
   assert.ok(specialistPrompts[1]?.includes("List the top two risks."));
   assert.deepEqual(result.swarmState.agents[1]?.handoffFrom, ["swarm-test-dynamic-1"]);
+  assert.equal(telemetryState.blackboardNotes, 1);
+  assert.equal(telemetryState.handoffSpawns, 1);
 });
 
 test("wait_agent mode any reports a settled result while a peer remains active", async () => {
@@ -1066,8 +1145,10 @@ test("wait_agent mode any reports a settled result while a peer remains active",
     },
   };
   let child = 0;
+  const telemetryState = telemetry();
   const result = await setup({
     adapter,
+    telemetry: telemetryState,
     generateChat: async () => {
       child += 1;
       const childIndex = child;
@@ -1094,6 +1175,7 @@ test("wait_agent mode any reports a settled result while a peer remains active",
     result.swarmState.agents.every((agent) => agent.status === "idle"),
     true
   );
+  assert.equal(telemetryState.waitAnyResolutions, 1);
 });
 
 test("close_agent releases idle slots while total-spawn limits remain enforced", async () => {
@@ -1179,6 +1261,247 @@ test("spawn rejects unknown handoff sources without starting a specialist", asyn
   const result = await setup({ adapter });
   assert.equal(result.swarmState.agents.length, 0);
   assert.equal(rejectionSeen, true);
+});
+
+test("send_input rejects running and closed threads without corrupting their state", async () => {
+  let turnIndex = 0;
+  const coordinationResults: string[] = [];
+  const adapter: SwarmToolTurnAdapter = {
+    providerId: "google",
+    modelUsed: "gemini-3.8-flash",
+    async runToolTurn({ messages }) {
+      turnIndex += 1;
+      if (turnIndex === 1)
+        return turn({
+          toolCalls: [
+            { id: "spawn", name: "spawn_agent", input: { title: "Reviewer", objective: "Review." } },
+          ],
+        });
+      if (turnIndex === 2)
+        return turn({
+          toolCalls: [
+            { id: "busy", name: "send_input", input: { agentId: "swarm-test-dynamic-1", message: "Too soon." } },
+          ],
+        });
+      if (turnIndex === 3)
+        return turn({
+          toolCalls: [
+            { id: "wait", name: "wait_agent", input: { agentIds: ["swarm-test-dynamic-1"] } },
+          ],
+        });
+      if (turnIndex === 4)
+        return turn({
+          toolCalls: [
+            { id: "close", name: "close_agent", input: { agentId: "swarm-test-dynamic-1" } },
+          ],
+        });
+      if (turnIndex === 5)
+        return turn({
+          toolCalls: [
+            { id: "closed", name: "send_input", input: { agentId: "swarm-test-dynamic-1", message: "Too late." } },
+          ],
+        });
+      coordinationResults.push(JSON.stringify(messages));
+      return turn({ text: "Finished.", stopReason: "end_turn" });
+    },
+  };
+  const telemetryState = telemetry();
+  const result = await setup({
+    adapter,
+    telemetry: telemetryState,
+    generateChat: async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      return {
+        text: '{"confidence":"medium","hasBlockingGap":false,"headline":"Reviewed","conclusion":"Reviewed","keyPoints":[],"assumptions":[],"gaps":[]}',
+        modelUsed: "gemini-3.8-flash",
+        providerUsed: "google",
+      };
+    },
+  });
+  const transcript = JSON.parse(coordinationResults[0] ?? "[]") as Array<{
+    content?: Array<{ type: string; content?: string }>;
+  }>;
+  const toolResults = transcript.flatMap((message) => message.content ?? [])
+    .filter((block) => block.type === "tool_result")
+    .map((block) => JSON.parse(block.content ?? "{}") as Record<string, unknown>);
+  assert.ok(toolResults.some((result) => result["status"] === "busy"));
+  assert.ok(
+    toolResults.some((result) =>
+      String(result["hint"]).startsWith("Call wait_agent first")
+    )
+  );
+  assert.ok(
+    toolResults.some((result) => result["status"] === "rejected" && result["reason"] === "closed")
+  );
+  assert.equal(result.swarmState.agents[0]?.status, "closed");
+  assert.equal(telemetryState.closedAgents, 1);
+});
+
+test("close_agent reuses a concurrency slot for an agent with handoff context", async () => {
+  let turnIndex = 0;
+  const specialistPrompts: string[] = [];
+  const adapter: SwarmToolTurnAdapter = {
+    providerId: "google",
+    modelUsed: "gemini-3.8-flash",
+    async runToolTurn() {
+      turnIndex += 1;
+      if (turnIndex === 1)
+        return turn({
+          toolCalls: [1, 2, 3].map((index) => ({
+            id: `spawn-${index}`,
+            name: "spawn_agent",
+            input: { title: `Reviewer ${index}`, objective: `Review area ${index}.` },
+          })),
+        });
+      if (turnIndex === 2)
+        return turn({
+          toolCalls: [{ id: "wait", name: "wait_agent", input: { mode: "all" } }],
+        });
+      if (turnIndex === 3)
+        return turn({
+          toolCalls: [
+            { id: "close", name: "close_agent", input: { agentId: "swarm-test-dynamic-1" } },
+            {
+              id: "spawn-four",
+              name: "spawn_agent",
+              input: {
+                title: "Reviewer 4",
+                objective: "Build on the first review.",
+                handoffFrom: ["swarm-test-dynamic-1"],
+              },
+            },
+          ],
+        });
+      return turn({ text: "Reviews complete.", stopReason: "end_turn" });
+    },
+  };
+  const telemetryState = telemetry();
+  const result = await setup({
+    adapter,
+    telemetry: telemetryState,
+    generateChat: async (params) => {
+      specialistPrompts.push(params.systemInstruction ?? "");
+      return {
+        text: '{"confidence":"medium","hasBlockingGap":false,"headline":"Reviewed","conclusion":"Reviewed","keyPoints":[],"assumptions":[],"gaps":[]}',
+        modelUsed: "gemini-3.8-flash",
+        providerUsed: "google",
+      };
+    },
+  });
+  assert.equal(result.swarmState.agents.length, 4);
+  assert.deepEqual(result.swarmState.agents[3]?.handoffFrom, ["swarm-test-dynamic-1"]);
+  assert.match(specialistPrompts[3] ?? "", /\[Handoff Context\]/);
+  assert.equal(telemetryState.closedAgents, 1);
+  assert.equal(telemetryState.handoffSpawns, 1);
+});
+
+test("follow-up caps allow three total and at most two on one agent", async () => {
+  let turnIndex = 0;
+  let finalToolResults = "";
+  const adapter: SwarmToolTurnAdapter = {
+    providerId: "google",
+    modelUsed: "gemini-3.8-flash",
+    async runToolTurn({ messages }) {
+      turnIndex += 1;
+      if (turnIndex === 1)
+        return turn({
+          toolCalls: [1, 2].map((index) => ({
+            id: `spawn-${index}`,
+            name: "spawn_agent",
+            input: { title: `Reviewer ${index}`, objective: `Review area ${index}.` },
+          })),
+        });
+      if (turnIndex === 2)
+        return turn({ toolCalls: [{ id: "wait-initial", name: "wait_agent", input: { mode: "all" } }] });
+      if (turnIndex === 3)
+        return turn({
+          toolCalls: [
+            { id: "a1", name: "send_input", input: { agentId: "swarm-test-dynamic-1", message: "First follow-up." } },
+            { id: "wa1", name: "wait_agent", input: { agentIds: ["swarm-test-dynamic-1"] } },
+          ],
+        });
+      if (turnIndex === 4)
+        return turn({
+          toolCalls: [
+            { id: "a2", name: "send_input", input: { agentId: "swarm-test-dynamic-1", message: "Second follow-up." } },
+            { id: "wa2", name: "wait_agent", input: { agentIds: ["swarm-test-dynamic-1"] } },
+          ],
+        });
+      if (turnIndex === 5)
+        return turn({
+          toolCalls: [
+            { id: "a3", name: "send_input", input: { agentId: "swarm-test-dynamic-1", message: "Third on agent one." } },
+            { id: "b1", name: "send_input", input: { agentId: "swarm-test-dynamic-2", message: "First on agent two." } },
+            { id: "wb1", name: "wait_agent", input: { agentIds: ["swarm-test-dynamic-2"] } },
+            { id: "b2", name: "send_input", input: { agentId: "swarm-test-dynamic-2", message: "Fourth total." } },
+          ],
+        });
+      finalToolResults = JSON.stringify(messages);
+      return turn({ text: "Done.", stopReason: "end_turn" });
+    },
+  };
+  await setup({
+    adapter,
+    generateChat: async () => ({
+      text: '{"confidence":"medium","hasBlockingGap":false,"headline":"Reviewed","conclusion":"Reviewed","keyPoints":[],"assumptions":[],"gaps":[]}',
+      modelUsed: "gemini-3.8-flash",
+      providerUsed: "google",
+    }),
+  });
+  assert.ok(finalToolResults.includes("agent_followup_limit"));
+  assert.ok(finalToolResults.includes("followup_limit"));
+  assert.equal((finalToolResults.match(/followupNumber/g) ?? []).length, 3);
+});
+
+test("send_input is rejected below the 15-second pre-synthesis launch threshold", async () => {
+  let now = 0;
+  const clock = new SwarmBudgetClock(() => now, 90_000, 25_000, now);
+  let turnIndex = 0;
+  let budgetRejected = false;
+  let childCapabilities: string[] = [];
+  let childRequestKeys: string[] = [];
+  const adapter: SwarmToolTurnAdapter = {
+    providerId: "google",
+    modelUsed: "gemini-3.8-flash",
+    async runToolTurn({ messages }) {
+      turnIndex += 1;
+      if (turnIndex === 1)
+        return turn({
+          toolCalls: [
+            { id: "spawn", name: "spawn_agent", input: { title: "Reviewer", objective: "Review.", useWorkspaceTools: true } },
+          ],
+        });
+      if (turnIndex === 2)
+        return turn({ toolCalls: [{ id: "wait", name: "wait_agent", input: { mode: "all" } }] });
+      if (turnIndex === 3) {
+        now = 51_001; // 13,999ms remain before the 25s synthesis reserve.
+        return turn({
+          toolCalls: [
+            { id: "late-followup", name: "send_input", input: { agentId: "swarm-test-dynamic-1", message: "Check one detail." } },
+          ],
+        });
+      }
+      budgetRejected = JSON.stringify(messages).includes("budget_reserve");
+      return turn({ text: "The remaining time is reserved for a complete answer.", stopReason: "end_turn" });
+    },
+  };
+  const result = await setup({
+    adapter,
+    budgetClock: clock,
+    runAgentSession: async (request) => {
+      childCapabilities = request.allowedCapabilities;
+      childRequestKeys = Object.keys(request);
+      return {
+        text: '{"confidence":"medium","hasBlockingGap":false,"headline":"Reviewed","conclusion":"Reviewed","keyPoints":[],"assumptions":[],"gaps":[]}',
+        modelUsed: "gemini-3.8-flash",
+        providerUsed: "google",
+      };
+    },
+  });
+  assert.equal(budgetRejected, true);
+  assert.equal(result.swarmState.agents[0]?.status, "idle");
+  assert.deepEqual(childCapabilities, ["workspace_files"]);
+  assert.ok(!childRequestKeys.some((key) => ["spawn_agent", "send_input", "wait_agent", "close_agent", "share_note", "tools"].includes(key)));
 });
 
 test("closing a running agent aborts its controller and preserves the closed state", async () => {
