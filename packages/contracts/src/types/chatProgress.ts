@@ -7,7 +7,16 @@ export interface ChatProgressTask {
 }
 
 export type ChatSubagentStatus =
-  "queued" | "running" | "completed" | "released" | "failed" | "timed_out" | "cancelled";
+  | "queued"
+  | "running"
+  | "idle"
+  | "closed"
+  | "aborted"
+  | "completed"
+  | "released"
+  | "failed"
+  | "timed_out"
+  | "cancelled";
 export type ChatSubagentReviewStatus = "pending" | "completed" | "failed" | "not_required";
 
 export type ClaimBasis = "tool_evidence" | "user_context" | "reasoning" | "assumption";
@@ -66,6 +75,7 @@ export interface ChatSubagentNode {
   role: string;
   objective: string;
   doNotCover?: string[];
+  handoffFrom?: string[];
   allowedCapabilities?: CapabilityId[];
   decisionAxis?: PlannedDecisionAxis | null;
   delegatedInstruction?: string;
@@ -89,7 +99,7 @@ export interface ChatAgentMessage {
   to: string;
   round: number;
   content: string;
-  kind?: "update" | "verification";
+  kind?: "update" | "verification" | "followup" | "handoff";
   status?: "sent" | "completed" | "failed";
 }
 

@@ -215,6 +215,57 @@ test("invalid agent updates are rejected while dynamic spawn updates add a swarm
   }
 });
 
+test("dynamic lifecycle states and attributed follow-up events normalize safely", () => {
+  const progress = applyChatProgressEvent(null, {
+    type: "swarm_started",
+    swarmId: "stateful-run",
+    goal: "Review the plan",
+    agents: [
+      {
+        id: "pricing",
+        name: "Pricing review",
+        role: "Pricing",
+        objective: "Check the stated cap.",
+        status: "idle",
+      },
+      {
+        id: "risk",
+        name: "Risk review",
+        role: "Risk",
+        objective: "Assess exposure.",
+        status: "aborted",
+        handoffFrom: ["pricing", 42, " prior-review "],
+      },
+    ],
+  });
+  const followedUp = applyChatProgressEvent(progress, {
+    type: "swarm_message",
+    swarmId: "stateful-run",
+    message: {
+      id: "followup-1",
+      from: "Sara",
+      to: "pricing",
+      round: 1,
+      kind: "followup",
+      status: "sent",
+      content: "Recheck the customer impact using the 50k cap.",
+    },
+  });
+
+  assert.equal(followedUp?.mode, "swarm");
+  if (followedUp?.mode === "swarm") {
+    assert.equal(followedUp.swarm.agents[0]?.status, "idle");
+    assert.equal(followedUp.swarm.agents[1]?.status, "aborted");
+    assert.deepEqual(followedUp.swarm.agents[1]?.handoffFrom, ["pricing", "prior-review"]);
+    assert.equal(followedUp.swarm.messages[0]?.kind, "followup");
+    assert.equal(followedUp.swarm.messages[0]?.to, "pricing");
+    assert.equal(
+      followedUp.swarm.messages[0]?.content,
+      "Recheck the customer impact using the 50k cap."
+    );
+  }
+});
+
 test("activity events append, update checkpoints in place, and preserve real swarm phase", () => {
   let progress = applyChatProgressEvent(null, { type: "status", summary: "Assessing the request" });
   progress = applyChatProgressEvent(progress, {

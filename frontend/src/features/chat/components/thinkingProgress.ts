@@ -70,6 +70,9 @@ const SWARM_PHASES = new Set<ChatSwarmPhase>([
 const SUBAGENT_STATUSES = new Set([
   "queued",
   "running",
+  "idle",
+  "closed",
+  "aborted",
   "completed",
   "released",
   "failed",
@@ -245,6 +248,15 @@ export function normalizeChatSwarmState(value: unknown): ChatSwarmState | null {
               .map((item) => item.slice(0, 160)),
           }
         : {}),
+      ...(Array.isArray(agent.handoffFrom)
+        ? {
+            handoffFrom: agent.handoffFrom
+              .filter((item): item is string => typeof item === "string")
+              .slice(0, 4)
+              .map((item) => item.trim().slice(0, 96))
+              .filter(Boolean),
+          }
+        : {}),
       ...(decisionAxis !== null
         ? { decisionAxis }
         : agent.decisionAxis === null
@@ -315,7 +327,10 @@ export function normalizeChatSwarmState(value: unknown): ChatSwarmState | null {
       to: message.to,
       round: message.round,
       content: message.content.slice(0, 1_000),
-      ...(message.kind === "update" || message.kind === "verification"
+      ...(message.kind === "update" ||
+      message.kind === "verification" ||
+      message.kind === "followup" ||
+      message.kind === "handoff"
         ? { kind: message.kind }
         : {}),
       ...(message.status === "sent" || message.status === "completed" || message.status === "failed"

@@ -376,6 +376,63 @@ test("active coordination shows Sara's updates and explains early agent release"
   assert.match(markup, /Sara released this agent: The pricing review already covered/);
 });
 
+test("stateful agent statuses and follow-up/handoff messages are visible", async () => {
+  const { AgentSwarmPanel } = await import("./AgentSwarmPanel.js");
+  const markup = renderToStaticMarkup(
+    createElement(AgentSwarmPanel, {
+      swarm: {
+        swarmId: "stateful-run",
+        goal: "Reconcile launch assumptions",
+        phase: "handoffs",
+        agents: [
+          {
+            id: "pricing",
+            name: "Pricing review",
+            role: "Pricing",
+            objective: "Check the stated cap.",
+            status: "idle",
+          },
+          {
+            id: "risk",
+            name: "Risk review",
+            role: "Risk",
+            objective: "Assess exposure.",
+            status: "aborted",
+          },
+        ],
+        messages: [
+          {
+            id: "followup-1",
+            from: "Sara",
+            to: "pricing",
+            round: 1,
+            kind: "followup",
+            status: "sent",
+            content: "Recheck impact using the confirmed cap.",
+          },
+          {
+            id: "handoff-1",
+            from: "pricing",
+            to: "risk",
+            round: 2,
+            kind: "handoff",
+            status: "completed",
+            content: "The 50k cap changes the exposure estimate.",
+          },
+        ],
+        toolEvents: [],
+      },
+    })
+  );
+
+  assert.match(markup, /Pricing review; Ready for follow-up/);
+  assert.match(markup, /Risk review; Aborted/);
+  assert.match(markup, /Sara’s follow-ups/);
+  assert.match(markup, /Agent handoffs/);
+  assert.match(markup, /Recheck impact using the confirmed cap/);
+  assert.match(markup, /The 50k cap changes the exposure estimate/);
+});
+
 test("active agent marks follow running and peer-review states only", async () => {
   const { AgentSwarmPanel } = await import("./AgentSwarmPanel.js");
   const agent = {

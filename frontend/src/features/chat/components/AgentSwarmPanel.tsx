@@ -28,6 +28,9 @@ function statusLabel(status: ChatSubagentStatus, reviewStatus?: ChatSubagentRevi
   if (reviewStatus === "pending") return "Reviewing";
   if (reviewStatus === "failed") return "Review failed";
   if (status === "running") return "Working";
+  if (status === "idle") return "Ready for follow-up";
+  if (status === "closed") return "Closed";
+  if (status === "aborted") return "Aborted";
   if (status === "completed") return "Complete";
   if (status === "released") return "Released";
   if (status === "failed") return "Failed";
@@ -50,7 +53,7 @@ function AgentState({
       ? "bg-red-500"
       : active
         ? "bg-blue-600"
-        : status === "completed"
+        : status === "completed" || status === "idle"
           ? "bg-emerald-500"
           : "bg-neutral-400";
   const label = statusLabel(status, reviewStatus);
@@ -76,6 +79,16 @@ function AgentTrace({ agent, swarm }: { agent: ChatSubagentNode; swarm: ChatSwar
           <ul className="mt-1 list-disc space-y-1 pl-5">
             {agent.doNotCover.map((boundary) => (
               <li key={boundary}>{boundary}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {agent.handoffFrom && agent.handoffFrom.length > 0 && (
+        <section>
+          <h4 className="font-medium text-neutral-900">Handoff lineage</h4>
+          <ul className="mt-1 list-disc space-y-1 pl-5 font-mono text-xs">
+            {agent.handoffFrom.slice(0, 4).map((agentId) => (
+              <li key={agentId}>{agentId}</li>
             ))}
           </ul>
         </section>
@@ -172,7 +185,7 @@ function AgentTrace({ agent, swarm }: { agent: ChatSubagentNode; swarm: ChatSwar
         agent.summary && (
           <section aria-live={agent.status === "running" ? "polite" : undefined}>
             <h4 className="font-medium text-neutral-900">
-              {agent.status === "completed"
+              {agent.status === "completed" || agent.status === "idle"
                 ? "Output"
                 : agent.status === "timed_out"
                   ? "Timed out"
@@ -204,7 +217,8 @@ function coordinationStatusLabel(
 
 function coordinationAgentName(agentId: string, agents: ChatSubagentNode[]) {
   if (agentId === "coordinator") return "Coordinator";
-  return agents.find((agent) => agent.id === agentId)?.name ?? agentId;
+  if (agentId === "Sara") return "Sara";
+  return agents.find((agent) => agent.id === agentId || agent.name === agentId)?.name ?? agentId;
 }
 
 function coordinationRoundLabel(round: number) {
@@ -233,12 +247,15 @@ export function AgentSwarmPanel({
   const countLabel = `${totalCount} ${totalCount === 1 ? "subagent" : "subagents"}`;
   const elapsed = Math.floor(elapsedSeconds);
   const completedCount = swarm.agents.filter((agent) => agent.status === "completed").length;
+  const idleCount = swarm.agents.filter((agent) => agent.status === "idle").length;
   const failedCount = swarm.agents.filter(
     (agent) => agent.status === "failed" || agent.reviewStatus === "failed"
   ).length;
   const timedOutCount = swarm.agents.filter((agent) => agent.status === "timed_out").length;
   const cancelledCount = swarm.agents.filter((agent) => agent.status === "cancelled").length;
   const releasedCount = swarm.agents.filter((agent) => agent.status === "released").length;
+  const abortedCount = swarm.agents.filter((agent) => agent.status === "aborted").length;
+  const closedCount = swarm.agents.filter((agent) => agent.status === "closed").length;
   const isActiveRun = [
     "planning",
     "spawning",
@@ -248,12 +265,19 @@ export function AgentSwarmPanel({
     "synthesizing",
   ].includes(swarm.phase);
   const coordinationMessages = swarm.messages.filter(
-    (message) => message.round > 1 || message.kind === "update"
+    (message) =>
+      message.round > 1 ||
+      message.kind === "update" ||
+      message.kind === "followup" ||
+      message.kind === "handoff"
   );
   const handoffCount = coordinationMessages.filter(
-    (message) => message.round > 1 && message.kind !== "verification"
+    (message) =>
+      message.kind === "handoff" ||
+      (message.round > 1 && message.kind !== "verification" && message.kind !== "followup")
   ).length;
   const updateCount = coordinationMessages.filter((message) => message.kind === "update").length;
+  const followupCount = coordinationMessages.filter((message) => message.kind === "followup").length;
   const isTerminalRun = ["completed", "failed", "cancelled"].includes(swarm.phase);
   const animationState: ThinkingAnimationState =
     swarm.phase === "planning"
@@ -287,7 +311,10 @@ export function AgentSwarmPanel({
       ? [
           showCompletionDuration ? `Thought for ${elapsed}s` : "",
           failedCount > 0 ? `${failedCount} failed` : "",
+          idleCount > 0 ? `${idleCount} ready for follow-up` : "",
           timedOutCount > 0 ? `${timedOutCount} timed out` : "",
+          abortedCount > 0 ? `${abortedCount} aborted` : "",
+          closedCount > 0 ? `${closedCount} closed` : "",
           releasedCount > 0 ? `${releasedCount} released` : "",
           cancelledCount > 0 ? `${cancelledCount} stopped` : "",
         ]
@@ -465,6 +492,9 @@ export function AgentSwarmPanel({
                     updateCount > 0
                       ? `${updateCount} ${updateCount === 1 ? "update" : "updates"}`
                       : "",
+                    followupCount > 0
+                      ? `${followupCount} ${followupCount === 1 ? "follow-up" : "follow-ups"}`
+                      : "",
                     handoffCount > 0
                       ? `${handoffCount} ${handoffCount === 1 ? "handoff" : "handoffs"}`
                       : "",
@@ -477,7 +507,11 @@ export function AgentSwarmPanel({
                 {coordinationRounds.map(([round, messages]) => (
                   <section key={round} aria-label={`Round ${round}`} className="space-y-2">
                     <h4 className="text-xs font-medium tracking-wide text-neutral-500">
-                      {coordinationRoundLabel(round)}
+                      {messages.every((message) => message.kind === "followup")
+                        ? "Sara’s follow-ups"
+                        : messages.every((message) => message.kind === "handoff")
+                          ? "Agent handoffs"
+                          : coordinationRoundLabel(round)}
                     </h4>
                     <ol className="space-y-3">
                       {messages.map((message) => {
@@ -488,6 +522,10 @@ export function AgentSwarmPanel({
                               {message.kind === "update" ? (
                                 <span className="max-w-full truncate text-sm text-neutral-700">
                                   Coordinator update
+                                </span>
+                              ) : message.from === "Sara" ? (
+                                <span className="max-w-full truncate text-sm text-neutral-700">
+                                  Sara
                                 </span>
                               ) : (
                                 <>
