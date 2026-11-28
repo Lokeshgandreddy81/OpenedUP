@@ -636,12 +636,13 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                               progress={thinkingProgress}
                               elapsedSeconds={thinkingElapsedSeconds}
                               label={responsePhaseLabel}
+                              collapseAfterResponse={isResponding}
                             />
                           ) : (
                             <div className="chat-thinking-status inline-flex items-center gap-2 py-1 text-[13px] font-medium leading-5 text-neutral-600">
                               <TosaraThinkingAnimation
                                 size={18}
-                                color="#171717"
+                                state="thinking"
                                 label={responsePhaseLabel}
                               />
                               <span>{responsePhaseLabel}</span>
@@ -675,6 +676,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                         <AgentSwarmPanel
                           swarm={thinkingProgress.swarm}
                           elapsedSeconds={thinkingElapsedSeconds}
+                          collapseAfterResponse={isResponding}
                         />
                       </div>
                     )}
@@ -682,7 +684,9 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                       <div className="mb-4">
                         <AgentSwarmPanel
                           swarm={message.swarmState}
-                          defaultExpanded={message.id === lastAssistantMessageId}
+                          defaultExpanded={
+                            message.id === lastAssistantMessageId && Boolean(message.isStreaming)
+                          }
                           showCompletionDuration={false}
                         />
                       </div>
@@ -693,6 +697,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                           progress={thinkingProgress}
                           elapsedSeconds={thinkingElapsedSeconds}
                           label="Working on tasks"
+                          collapseAfterResponse={isResponding}
                         />
                       </div>
                     )}

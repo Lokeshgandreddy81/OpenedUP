@@ -54,6 +54,7 @@ export type ChatSwarmPhase =
   | "spawning"
   | "deliberating"
   | "handoffs"
+  | "verifying"
   | "synthesizing"
   | "completed"
   | "failed"
@@ -134,6 +135,14 @@ export type ChatProgressEvent =
   | { type: "plan"; tasks: ChatProgressTask[] }
   | { type: "task"; taskId: string; status: Exclude<ChatTaskStatus, "pending"> }
   | { type: "status"; summary: string; kind: "approach" | "step" }
+  | {
+      type: "activity";
+      id?: string;
+      kind: "wait" | "agent" | "tool" | "thought";
+      summary: string;
+      phase?: string;
+      status?: "active" | "completed" | "failed";
+    }
   | ({ type: "clarification" } & ChatClarificationRequest)
   | {
       type: "swarm_started";

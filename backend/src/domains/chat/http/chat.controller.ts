@@ -211,10 +211,10 @@ export async function handleChat(req: Request, res: Response, _next: NextFunctio
     const errorText = credentialUnavailable
       ? PROVIDER_CREDENTIAL_UNAVAILABLE
       : timeoutSignal.aborted
-      ? "This model took too long to respond. Try again or choose another model."
-      : status === 500
-        ? publicProviderError(message)
-        : redactSecretsString(message);
+        ? "This model took too long to respond. Try again or choose another model."
+        : status === 500
+          ? publicProviderError(message)
+          : redactSecretsString(message);
     res.status(status).json({
       error: errorText,
       ...(credentialUnavailable ? { code: "PROVIDER_CREDENTIAL_UNAVAILABLE" } : {}),
@@ -320,7 +320,8 @@ export async function handleChatStream(
             progress.type === "swarm_agent_update" ||
             progress.type === "swarm_tool_update" ||
             progress.type === "swarm_message" ||
-            progress.type === "swarm_phase"
+            progress.type === "swarm_phase" ||
+            progress.type === "activity"
           ) {
             sendEvent("progress", progress);
             return;
@@ -411,7 +412,10 @@ export async function handleChapterChat(
   _next: NextFunction
 ): Promise<void> {
   let request = req.body as ChapterChatRequest;
-  if ((request.imagePages?.length || request.images?.length) && !modelSupportsInput(request.model, "image")) {
+  if (
+    (request.imagePages?.length || request.images?.length) &&
+    !modelSupportsInput(request.model, "image")
+  ) {
     res.status(400).json({
       error: getUnsupportedInputMessage(request.model, "image"),
       requestId: req.id,
@@ -430,9 +434,7 @@ export async function handleChapterChat(
         : error instanceof Error
           ? error.message
           : "The selected model is unavailable.",
-      ...(isCredentialDecryptionFailure(error)
-        ? { code: "PROVIDER_CREDENTIAL_UNAVAILABLE" }
-        : {}),
+      ...(isCredentialDecryptionFailure(error) ? { code: "PROVIDER_CREDENTIAL_UNAVAILABLE" } : {}),
       requestId: req.id,
     });
     return;
@@ -477,7 +479,10 @@ export async function handleChapterChatStream(
   _next: NextFunction
 ): Promise<void> {
   let request = req.body as ChapterChatRequest;
-  if ((request.imagePages?.length || request.images?.length) && !modelSupportsInput(request.model, "image")) {
+  if (
+    (request.imagePages?.length || request.images?.length) &&
+    !modelSupportsInput(request.model, "image")
+  ) {
     res.status(400).json({
       error: getUnsupportedInputMessage(request.model, "image"),
       requestId: req.id,
@@ -496,9 +501,7 @@ export async function handleChapterChatStream(
         : error instanceof Error
           ? error.message
           : "The selected model is unavailable.",
-      ...(isCredentialDecryptionFailure(error)
-        ? { code: "PROVIDER_CREDENTIAL_UNAVAILABLE" }
-        : {}),
+      ...(isCredentialDecryptionFailure(error) ? { code: "PROVIDER_CREDENTIAL_UNAVAILABLE" } : {}),
       requestId: req.id,
     });
     return;

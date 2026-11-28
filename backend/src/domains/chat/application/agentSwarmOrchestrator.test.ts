@@ -212,6 +212,7 @@ test("specialist deadline preserves completed envelopes and marks stragglers tim
 test("verification skips when its minimum window is unavailable", async () => {
   let now = 0;
   let coordinationCalls = 0;
+  const events: ChatProgressEvent[] = [];
   const telemetry: import("./swarmTelemetry.js").SwarmRunTelemetry[] = [];
   const result = await runAgentSwarmOrchestration({
     payload: makeRequest({ swarmMode: "swarm" }),
@@ -233,6 +234,7 @@ test("verification skips when its minimum window is unavailable", async () => {
         telemetry.push(record);
       },
     },
+    onProgress: (event) => events.push(event),
     deps: {
       generateChat: async (params) => {
         if (params.systemInstruction.includes("<multi_agent_swarm_dossier>")) {
@@ -277,6 +279,16 @@ test("verification skips when its minimum window is unavailable", async () => {
   assert.equal(telemetry[0]?.verification.triggered, true);
   assert.equal(telemetry[0]?.verification.skippedReason, "insufficient_budget");
   assert.equal(telemetry[0]?.verification.ran, false);
+  assert.equal(
+    events.some(
+      (event) => event.type === "status" && event.summary === "Cross-checking findings for gaps"
+    ),
+    false
+  );
+  assert.equal(
+    events.some((event) => event.type === "swarm_phase" && event.phase === "verifying"),
+    false
+  );
 });
 
 test("explicit swarm mode forces a fallback plan; off and voice skip the coordinator", async () => {
@@ -935,7 +947,10 @@ test("an injected tool-capable session adapter publishes observed tool lifecycle
   assert.ok(result.swarmState.agents.every((agent) => agent.toolSummary?.calls === 1));
   const liveToolUpdates = events.filter((event) => event.type === "swarm_tool_update");
   assert.equal(liveToolUpdates.length, 2);
-  if (liveToolUpdates[0]?.type !== "swarm_tool_update" || liveToolUpdates[1]?.type !== "swarm_tool_update") {
+  if (
+    liveToolUpdates[0]?.type !== "swarm_tool_update" ||
+    liveToolUpdates[1]?.type !== "swarm_tool_update"
+  ) {
     assert.fail("Expected one ephemeral running activity per specialist.");
   }
   assert.notEqual(liveToolUpdates[0].toolEvent.id, liveToolUpdates[1].toolEvent.id);
@@ -1320,6 +1335,28 @@ test("one bounded verifier audits a real structured conflict and Sara receives i
   assert.equal(JSON.stringify(records[0]).includes(sentinel), false);
   assert.ok(
     events.some((event) => event.type === "swarm_message" && event.message.kind === "verification")
+  );
+  assert.ok(
+    events.some(
+      (event) => event.type === "status" && event.summary === "Cross-checking findings for gaps"
+    )
+  );
+  assert.ok(events.some((event) => event.type === "swarm_phase" && event.phase === "verifying"));
+  assert.ok(
+    events.some((event) => event.type === "status" && event.summary === "Launching 2 specialists")
+  );
+  assert.ok(
+    events.some(
+      (event) =>
+        event.type === "activity" &&
+        event.kind === "agent" &&
+        event.summary === "Release Analyst: Assess release readiness."
+    )
+  );
+  assert.ok(
+    events.some(
+      (event) => event.type === "status" && event.summary === "Bringing findings together"
+    )
   );
 });
 
@@ -2004,7 +2041,14 @@ test("tool telemetry is aggregated, privacy-safe, and counts supervision aborts 
       generateChatStream: async () => {
         throw new Error("Streaming is not expected in this test.");
       },
-      runAgentSession: async ({ agentId, slotIndex, signal, evidenceLedger, onToolEvent, onWrapUp }) => {
+      runAgentSession: async ({
+        agentId,
+        slotIndex,
+        signal,
+        evidenceLedger,
+        onToolEvent,
+        onWrapUp,
+      }) => {
         if (agentId === "loop") {
           onToolEvent?.({
             toolCallId: "active-loop-call",
@@ -2066,8 +2110,7 @@ test("tool telemetry is aggregated, privacy-safe, and counts supervision aborts 
             toolCallId,
             toolName: index === 1 ? "search_files" : "read_file",
             status: call.status === "failed" ? "failed" : "completed",
-            summary:
-              call.status === "ok" ? "Workspace lookup completed" : "Workspace lookup ended",
+            summary: call.status === "ok" ? "Workspace lookup completed" : "Workspace lookup ended",
             resultStatus: call.status,
             coalescedHit: call.coalescedHit,
             durationMs: call.durationMs,
@@ -2119,7 +2162,8 @@ test("tool telemetry is aggregated, privacy-safe, and counts supervision aborts 
   });
   assert.equal(record.specialists[0]?.ungroundedEvidenceClaimsDowngraded, 1);
   const serializedTelemetry = JSON.stringify(telemetry);
-  for (const sentinel of sentinelValues) assert.doesNotMatch(serializedTelemetry, new RegExp(sentinel));
+  for (const sentinel of sentinelValues)
+    assert.doesNotMatch(serializedTelemetry, new RegExp(sentinel));
   assert.equal(runResult.swarmState.toolEvents.length, 0);
   assert.equal(runResult.swarmState.agents[0]?.toolSummary?.calls, 4);
 });

@@ -55,7 +55,7 @@ test("completed agent activity keeps a compact handoff history control", async (
   assert.match(markup, /Release reviewer/);
   assert.match(markup, /Thought for 12s/);
   assert.match(markup, /1 subagent/);
-  assert.match(markup, /<summary[^>]*data-testid="chat-agent-row"/);
+  assert.match(markup, /<button[^>]*data-testid="chat-agent-row"/);
   assert.match(markup, /Find release-blocking risks\./);
   assert.match(markup, /Prompt sent/);
   assert.match(markup, /Review rollback and release risks\./);
@@ -76,7 +76,7 @@ test("completed agent activity keeps a compact handoff history control", async (
     markup,
     /aria-label="Agent coordination"|Release reviewer → Sara|Verify rollback readiness before release\./
   );
-  assert.match(markup, /class="space-y-1\.5" aria-label="Subagents"/);
+  assert.match(markup, /class="space-y-1\.5 pt-2" aria-label="Subagents"/);
   assert.match(markup, /px-2\.5 py-1\.5 text-sm text-neutral-900/);
   assert.doesNotMatch(markup, /Tool activity|Tools are not connected/);
   assert.doesNotMatch(markup, /chat-agent-tool-summary/);
@@ -358,13 +358,13 @@ test("active agent marks follow running and peer-review states only", async () =
   const runningMarkup = render("running");
   assert.match(runningMarkup, /data-agent-status="running"/);
   assert.match(runningMarkup, /aria-label="Architecture specialist analysis; Working"/);
-  assert.match(runningMarkup, /agent-swarm-cell-active/);
-  assert.match(runningMarkup, /Calling 1 agent/);
+  assert.match(runningMarkup, /data-state="working"/);
+  assert.match(runningMarkup, /Launching 1 specialist/);
 
   const reviewingMarkup = render("completed", "pending");
   assert.match(reviewingMarkup, /data-review-status="pending"/);
   assert.match(reviewingMarkup, /aria-label="Architecture specialist analysis; Reviewing"/);
-  assert.match(reviewingMarkup, /agent-swarm-cell-active/);
+  assert.match(reviewingMarkup, /data-state="working"/);
 
   const completeMarkup = render("completed", "completed");
   assert.doesNotMatch(completeMarkup, /agent-swarm-cell-active/);
@@ -384,7 +384,7 @@ test("empty planning state stays quiet and partial failures remain visible at co
       swarm: { ...base, phase: "planning" },
     })
   );
-  assert.match(planningMarkup, /Planning agents/);
+  assert.match(planningMarkup, /Mapping out the specialist plan/);
   assert.doesNotMatch(planningMarkup, /animate-ping|agent-swarm-cell-active/);
 
   const partialMarkup = renderToStaticMarkup(

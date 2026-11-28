@@ -22,6 +22,7 @@ const SWARM_PHASES = new Set<ChatSwarmPhase>([
   "spawning",
   "deliberating",
   "handoffs",
+  "verifying",
   "synthesizing",
   "completed",
   "failed",
@@ -329,94 +330,6 @@ export function normalizeChatSwarmState(value: unknown): ChatSwarmState | null {
     messages,
     toolEvents,
   };
-}
-
-const SIMPLE_THINKING_LABELS = [
-  "Reading your question",
-  "Framing a clear response",
-  "Working through the details",
-  "Organizing the key points",
-  "Putting the answer together",
-  "Finding the clearest way to explain it",
-  "Shaping a focused reply",
-  "Preparing the useful details",
-  "Building a clear explanation",
-  "Connecting the main ideas",
-  "Working on your answer",
-  "Laying out the response",
-  "Bringing the important points forward",
-  "Making the explanation easy to follow",
-  "Gathering the answer’s main ideas",
-  "Composing a helpful response",
-  "Sorting through the details",
-  "Choosing a clear structure",
-  "Developing the explanation",
-  "Pulling the key information together",
-  "Preparing a thoughtful answer",
-  "Working toward a concise explanation",
-  "Arranging the response clearly",
-  "Turning the question into an answer",
-  "Putting the essentials first",
-  "Forming a direct response",
-  "Connecting details to the question",
-  "Writing the answer clearly",
-  "Focusing on what matters most",
-  "Developing the key points",
-  "Creating a useful explanation",
-  "Bringing the response into focus",
-  "Working out a helpful way to present this",
-  "Preparing the main takeaways",
-  "Structuring the answer for clarity",
-  "Building the response step by step",
-  "Finding the right level of detail",
-  "Putting the reasoning into plain language",
-  "Drafting a clear reply",
-  "Making the key idea easy to see",
-  "Gathering the pieces of the answer",
-  "Giving the response a clear shape",
-  "Working through your request",
-  "Preparing a well-focused answer",
-  "Bringing the details into order",
-  "Writing a response that gets to the point",
-  "Clarifying the central idea",
-  "Setting up the explanation",
-  "Making room for the useful context",
-  "Putting the answer in context",
-  "Developing a clear line of explanation",
-  "Tuning the response to your question",
-  "Keeping the answer focused",
-  "Preparing the supporting details",
-  "Making the response easy to scan",
-  "Exploring a clear way to explain this",
-  "Working through the question’s context",
-  "Organizing a helpful response",
-  "Bringing the key ideas into focus",
-  "Developing a direct explanation",
-  "Shaping the response around your question",
-  "Working on the most useful details",
-  "Building a clear path through the answer",
-  "Preparing a response that is easy to follow",
-] as const;
-
-export const SIMPLE_THINKING_LABEL_COUNT = SIMPLE_THINKING_LABELS.length;
-export const SIMPLE_THINKING_LABEL_INTERVAL_SECONDS = 1.5;
-
-/** Returns a stable per-reply permutation so simple status copy varies without implying task completion. */
-export function getSimpleThinkingLabel(elapsedSeconds: number, seed: number): string {
-  const labels = [...SIMPLE_THINKING_LABELS];
-  let state = seed >>> 0;
-  const random = () => {
-    state = (state * 1664525 + 1013904223) >>> 0;
-    return state / 0x1_0000_0000;
-  };
-  for (let index = labels.length - 1; index > 0; index -= 1) {
-    const swapIndex = Math.floor(random() * (index + 1));
-    [labels[index], labels[swapIndex]] = [labels[swapIndex]!, labels[index]!];
-  }
-  const labelIndex = Math.floor(
-    Math.max(0, elapsedSeconds) / SIMPLE_THINKING_LABEL_INTERVAL_SECONDS
-  );
-  return labels[labelIndex % labels.length]!;
 }
 
 function validTasks(value: unknown): ChatProgressTask[] | null {

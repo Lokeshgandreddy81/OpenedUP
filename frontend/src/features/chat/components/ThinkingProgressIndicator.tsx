@@ -1,12 +1,8 @@
-import React, { useMemo, useState } from "react";
-import { Check, ChevronDown, ListTodo, Loader2 } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { Check, ChevronDown } from "lucide-react";
 import { TosaraThinkingAnimation } from "./TosaraThinkingAnimation";
 import { AgentSwarmPanel } from "./AgentSwarmPanel";
-import {
-  getSimpleThinkingLabel,
-  SIMPLE_THINKING_LABEL_INTERVAL_SECONDS,
-  type LiveChatProgress,
-} from "./thinkingProgress";
+import type { LiveChatProgress } from "./thinkingProgress";
 
 interface ThinkingProgressIndicatorProps {
   progress: LiveChatProgress;
@@ -14,6 +10,7 @@ interface ThinkingProgressIndicatorProps {
   label?: string;
   isArchived?: boolean;
   defaultExpanded?: boolean;
+  collapseAfterResponse?: boolean;
 }
 
 export function ThinkingProgressIndicator({
@@ -22,23 +19,16 @@ export function ThinkingProgressIndicator({
   label = "Working on tasks",
   isArchived = false,
   defaultExpanded = true,
+  collapseAfterResponse = false,
 }: ThinkingProgressIndicatorProps) {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
-  const [labelSeed] = useState(() => Math.floor(Math.random() * 0x1_0000_0000));
-  const labelCycleIndex = Math.floor(
-    Math.max(0, elapsedSeconds) / SIMPLE_THINKING_LABEL_INTERVAL_SECONDS
-  );
-  const rotatingLabel = useMemo(
-    () =>
-      getSimpleThinkingLabel(labelCycleIndex * SIMPLE_THINKING_LABEL_INTERVAL_SECONDS, labelSeed),
-    [labelCycleIndex, labelSeed]
-  );
+  useEffect(() => {
+    if (collapseAfterResponse) setIsExpanded(false);
+  }, [collapseAfterResponse]);
   const statusLabel =
-    progress.mode === "status" && progress.summary === "Preparing your response"
-      ? rotatingLabel
-      : progress.mode === "status"
-        ? progress.summary
-        : label || "Working through the planned steps";
+    progress.mode === "status" && progress.summary !== "Preparing your response"
+      ? progress.summary
+      : "Thinking";
   const displaySeconds = Math.floor(elapsedSeconds);
   const elapsed = `${String(Math.floor(displaySeconds / 60)).padStart(2, "0")}:${String(
     displaySeconds % 60
@@ -46,23 +36,42 @@ export function ThinkingProgressIndicator({
 
   if (progress.mode === "status") {
     return (
-      <div className="chat-thinking-status chat-thinking-active inline-flex min-w-0 items-center gap-2.5 py-1 text-neutral-600">
-        <TosaraThinkingAnimation size={18} color="#171717" label={label} />
-        <span
-          className="min-w-0 text-[13px] font-medium leading-5 tracking-tight text-neutral-950"
-          aria-live="off"
+      <section className="chat-thinking-status min-w-0" aria-label="Assistant activity">
+        <button
+          type="button"
+          onClick={() => setIsExpanded((open) => !open)}
+          aria-expanded={isExpanded}
+          className="inline-flex min-w-0 items-center gap-2.5 rounded-full py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
         >
-          {statusLabel}
-        </span>
-        <span
-          role="timer"
-          aria-label={`Elapsed time ${Math.floor(displaySeconds / 60)} minutes ${displaySeconds % 60} seconds`}
-          aria-live="off"
-          className="shrink-0 font-mono text-xs tabular-nums text-neutral-400"
-        >
-          {elapsed}
-        </span>
-      </div>
+          <TosaraThinkingAnimation
+            size={20}
+            state={collapseAfterResponse ? "complete" : "thinking"}
+            label={label}
+          />
+          <span className="min-w-0 truncate text-[13px] font-medium leading-5 text-neutral-950">
+            {collapseAfterResponse
+              ? `Thought for ${elapsedSeconds.toFixed(1)}s`
+              : statusLabel || "Thinking"}
+          </span>
+          <span
+            role="timer"
+            aria-label={`Elapsed time ${Math.floor(displaySeconds / 60)} minutes ${displaySeconds % 60} seconds`}
+            className="shrink-0 font-mono text-xs tabular-nums text-neutral-400"
+          >
+            {elapsed}
+          </span>
+          <ChevronDown
+            size={13}
+            aria-hidden="true"
+            className={`transition-transform duration-200 motion-reduce:transition-none ${isExpanded ? "rotate-180" : ""}`}
+          />
+        </button>
+        <div className="chat-activity-collapse" data-open={isExpanded} aria-hidden={!isExpanded}>
+          <div>
+            <p className="ml-7 py-1 text-xs text-neutral-500">{statusLabel || "Thinking"}</p>
+          </div>
+        </div>
+      </section>
     );
   }
 
@@ -93,9 +102,17 @@ export function ThinkingProgressIndicator({
       {/* Header */}
       <header className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-900">
-            <ListTodo size={13} strokeWidth={2} aria-hidden="true" />
-          </div>
+          <TosaraThinkingAnimation
+            size="compact"
+            state={
+              completedCount === totalCount && totalCount > 0
+                ? "complete"
+                : activeTask
+                  ? "working"
+                  : "planning"
+            }
+            label="Task activity"
+          />
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="shrink-0 text-sm font-semibold text-neutral-950">
               {isArchived ? "Task plan" : "Tasks"}
@@ -159,60 +176,62 @@ export function ThinkingProgressIndicator({
       </div>
 
       {/* Task List */}
-      {isExpanded && (
-        <ol
-          className="mt-3 max-h-[min(44dvh,24rem)] space-y-1.5 overflow-y-auto pr-1"
-          aria-live={isArchived ? "off" : "polite"}
-        >
-          {progress.tasks.map((task, index) => {
-            const isCurrent = task.status === "in_progress";
-            const isDone = task.status === "completed";
+      <div className="chat-activity-collapse" data-open={isExpanded} aria-hidden={!isExpanded}>
+        <div>
+          <ol
+            className="mt-3 max-h-[min(44dvh,24rem)] space-y-1.5 overflow-y-auto pr-1"
+            aria-live={isArchived ? "off" : "polite"}
+          >
+            {progress.tasks.map((task, index) => {
+              const isCurrent = task.status === "in_progress";
+              const isDone = task.status === "completed";
 
-            return (
-              <li
-                key={task.id}
-                aria-current={isCurrent ? "step" : undefined}
-                className={`flex min-h-10 items-center gap-3 border-b border-neutral-100 px-2 py-2 transition-colors ${
-                  isCurrent
-                    ? "border-l-2 border-l-neutral-950 text-neutral-950 font-medium"
-                    : isDone
-                      ? "text-neutral-500 font-normal"
-                      : "text-neutral-700 font-normal"
-                }`}
-              >
-                {/* Status Indicator Icon */}
-                <div className="flex h-4 w-4 shrink-0 items-center justify-center">
-                  {isDone ? (
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full border border-neutral-900 bg-white text-neutral-950">
-                      <Check size={11} strokeWidth={2.5} />
-                    </span>
-                  ) : isCurrent ? (
-                    <Loader2 size={13} className="animate-spin text-neutral-900" />
-                  ) : (
-                    <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full border border-neutral-300 text-[9px] font-mono text-neutral-400 tabular-nums">
-                      {index + 1}
-                    </span>
-                  )}
-                </div>
-
-                <span
-                  className={`min-w-0 flex-1 text-sm leading-5 tracking-tight ${
-                    isDone ? "line-through text-neutral-500 decoration-neutral-400" : ""
+              return (
+                <li
+                  key={task.id}
+                  aria-current={isCurrent ? "step" : undefined}
+                  className={`flex min-h-10 items-center gap-3 border-b border-neutral-100 px-2 py-2 transition-colors ${
+                    isCurrent
+                      ? "border-l-2 border-l-neutral-950 text-neutral-950 font-medium"
+                      : isDone
+                        ? "text-neutral-500 font-normal"
+                        : "text-neutral-700 font-normal"
                   }`}
                 >
-                  {task.title}
-                </span>
+                  {/* Status Indicator Icon */}
+                  <div className="flex h-4 w-4 shrink-0 items-center justify-center">
+                    {isDone ? (
+                      <span className="flex h-5 w-5 items-center justify-center rounded-full border border-neutral-900 bg-white text-neutral-950">
+                        <Check size={11} strokeWidth={2.5} />
+                      </span>
+                    ) : isCurrent ? (
+                      <span className="h-2 w-2 rounded-full bg-blue-600" aria-label="In progress" />
+                    ) : (
+                      <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full border border-neutral-300 text-[9px] font-mono text-neutral-400 tabular-nums">
+                        {index + 1}
+                      </span>
+                    )}
+                  </div>
 
-                {isCurrent && (
-                  <span className="shrink-0 rounded-full border border-neutral-200 bg-white px-2 py-1 text-[11px] font-medium text-neutral-700">
-                    In progress
+                  <span
+                    className={`min-w-0 flex-1 text-sm leading-5 tracking-tight ${
+                      isDone ? "line-through text-neutral-500 decoration-neutral-400" : ""
+                    }`}
+                  >
+                    {task.title}
                   </span>
-                )}
-              </li>
-            );
-          })}
-        </ol>
-      )}
+
+                  {isCurrent && (
+                    <span className="shrink-0 rounded-full border border-neutral-200 bg-white px-2 py-1 text-[11px] font-medium text-neutral-700">
+                      In progress
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      </div>
     </section>
   );
 }

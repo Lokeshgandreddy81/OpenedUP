@@ -538,9 +538,7 @@ export async function resolveAgentSwarmRoute(params: {
     payload.swarmMode === "swarm" || explicitlyRequestsDelegation(latestUserMessage);
   params.onProgress?.({
     type: "status",
-    summary: forceSwarm
-      ? "Coordinator planning the requested specialist work"
-      : "Coordinator choosing a direct answer or specialist review",
+    summary: forceSwarm ? "Mapping out the specialist plan" : "Assessing the request",
     kind: "approach",
   });
   const deps = params.deps ?? DEFAULT_SWARM_DEPS;
@@ -703,7 +701,7 @@ async function runAgentSwarmOrchestrationInternal(
   // Phase 1: consume the coordinator plan already used for routing.
   params.onProgress?.({
     type: "status",
-    summary: "Coordinator decomposing task into specialist subagents",
+    summary: "Splitting work across specialists",
     kind: "step",
   });
   const route = params.plan
@@ -789,6 +787,21 @@ async function runAgentSwarmOrchestrationInternal(
   );
 
   // Phase 2: Parallel Specialist Subagent Execution (Round 1)
+  params.onProgress?.({
+    type: "status",
+    summary: `Launching ${agents.length} specialists`,
+    kind: "step",
+  });
+  for (const agent of agents) {
+    params.onProgress?.({
+      type: "activity",
+      id: agent.id,
+      kind: "agent",
+      summary: `${agent.name}: ${agent.objective}`,
+      phase: "spawning",
+      status: "active",
+    });
+  }
   params.onProgress?.({ type: "swarm_phase", swarmId, phase: "spawning" });
 
   const specialistBudgetMs = Math.min(
@@ -1337,6 +1350,16 @@ async function runAgentSwarmOrchestrationInternal(
   let verificationAudit: ReturnType<typeof parseVerificationAudit> = null;
 
   if (verification.shouldRun) {
+    params.onProgress?.({
+      type: "status",
+      summary: "Cross-checking findings for gaps",
+      kind: "step",
+    });
+    params.onProgress?.({
+      type: "swarm_phase",
+      swarmId,
+      phase: "verifying",
+    });
     const verificationStartedAt = performance.now();
     const verificationLease = budgetClock.leasePhase(
       params.baseParams.signal,
@@ -1407,6 +1430,11 @@ async function runAgentSwarmOrchestrationInternal(
   }
 
   // Phase 4: Coordinator Synthesis
+  params.onProgress?.({
+    type: "status",
+    summary: "Bringing findings together",
+    kind: "step",
+  });
   params.onProgress?.({ type: "swarm_phase", swarmId, phase: "synthesizing" });
 
   const dossier = [

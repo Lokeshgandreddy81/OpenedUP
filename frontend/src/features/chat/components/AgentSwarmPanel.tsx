@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ArrowRight, ChevronDown } from "lucide-react";
 import type {
   ChatSubagentNode,
@@ -7,12 +7,14 @@ import type {
   ChatSwarmState,
 } from "@charan-interiors/contracts";
 import { AssistantResponse } from "./AssistantResponse";
+import { TosaraThinkingAnimation, type ThinkingAnimationState } from "./TosaraThinkingAnimation";
 
 interface AgentSwarmPanelProps {
   swarm: ChatSwarmState;
   elapsedSeconds?: number;
   defaultExpanded?: boolean;
   showCompletionDuration?: boolean;
+  collapseAfterResponse?: boolean;
 }
 
 function agentIsActive(agent: ChatSubagentNode) {
@@ -43,34 +45,20 @@ function AgentState({
   const color =
     status === "failed" || reviewStatus === "failed"
       ? "bg-red-500"
-      : status === "timed_out"
-        ? "bg-neutral-400"
-        : status === "queued"
-          ? "bg-neutral-400"
-          : status === "cancelled"
-            ? "bg-neutral-300"
-            : status === "released"
-              ? "bg-neutral-400"
-              : active
-                ? "bg-neutral-700"
-                : "bg-neutral-500";
+      : active
+        ? "bg-blue-600"
+        : status === "completed"
+          ? "bg-emerald-500"
+          : "bg-neutral-400";
   const label = statusLabel(status, reviewStatus);
 
   return (
     <span
-      className="grid h-4 w-4 shrink-0 grid-cols-4 gap-px"
+      className={`h-2 w-2 shrink-0 rounded-full ${color}`}
       aria-label={label}
       title={label}
       role="img"
-    >
-      {Array.from({ length: 16 }, (_, index) => (
-        <span
-          key={index}
-          className={`h-[2px] w-[2px] rounded-[0.5px] ${color} ${active ? "agent-swarm-cell-active motion-reduce:animate-none" : ""}`}
-          style={active ? { animationDelay: `${index * 45}ms` } : undefined}
-        />
-      ))}
-    </span>
+    />
   );
 }
 
@@ -229,9 +217,14 @@ export function AgentSwarmPanel({
   elapsedSeconds = 0,
   defaultExpanded = true,
   showCompletionDuration = true,
+  collapseAfterResponse = false,
 }: AgentSwarmPanelProps) {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
   const [isCoordinationExpanded, setIsCoordinationExpanded] = useState(false);
+  const [expandedAgents, setExpandedAgents] = useState<Set<string>>(() => new Set());
+  useEffect(() => {
+    if (collapseAfterResponse) setIsExpanded(false);
+  }, [collapseAfterResponse]);
   const totalCount = swarm.agents.length;
   const countLabel = `${totalCount} ${totalCount === 1 ? "subagent" : "subagents"}`;
   const elapsed = Math.floor(elapsedSeconds);
@@ -242,9 +235,14 @@ export function AgentSwarmPanel({
   const timedOutCount = swarm.agents.filter((agent) => agent.status === "timed_out").length;
   const cancelledCount = swarm.agents.filter((agent) => agent.status === "cancelled").length;
   const releasedCount = swarm.agents.filter((agent) => agent.status === "released").length;
-  const isActiveRun = ["planning", "spawning", "deliberating", "handoffs", "synthesizing"].includes(
-    swarm.phase
-  );
+  const isActiveRun = [
+    "planning",
+    "spawning",
+    "deliberating",
+    "handoffs",
+    "verifying",
+    "synthesizing",
+  ].includes(swarm.phase);
   const coordinationMessages = swarm.messages.filter(
     (message) => message.round > 1 || message.kind === "update"
   );
@@ -253,6 +251,22 @@ export function AgentSwarmPanel({
   ).length;
   const updateCount = coordinationMessages.filter((message) => message.kind === "update").length;
   const isTerminalRun = ["completed", "failed", "cancelled"].includes(swarm.phase);
+  const animationState: ThinkingAnimationState =
+    swarm.phase === "planning"
+      ? "planning"
+      : swarm.phase === "spawning" || swarm.phase === "deliberating" || swarm.phase === "handoffs"
+        ? "working"
+        : swarm.phase === "verifying"
+          ? "verifying"
+          : swarm.phase === "synthesizing"
+            ? "synthesizing"
+            : swarm.phase === "completed"
+              ? "complete"
+              : swarm.phase === "cancelled"
+                ? "stopped"
+                : swarm.phase === "failed"
+                  ? "error"
+                  : "thinking";
   const hasCoordination = coordinationMessages.length > 0;
   const showCoordinationFeed =
     isExpanded && hasCoordination && (isActiveRun || (isTerminalRun && isCoordinationExpanded));
@@ -274,22 +288,24 @@ export function AgentSwarmPanel({
           cancelledCount > 0 ? `${cancelledCount} stopped` : "",
         ]
           .filter(Boolean)
-          .join(" · ")
+          .join(" · ") || "Specialist work complete"
       : swarm.phase === "failed"
         ? `Failed${completedCount > 0 ? ` · ${completedCount} complete` : ""}`
         : swarm.phase === "cancelled"
           ? `Cancelled${completedCount > 0 ? ` · ${completedCount} complete` : ""}`
           : swarm.phase === "planning"
-            ? "Planning agents"
+            ? "Mapping out the specialist plan"
             : swarm.phase === "spawning"
-              ? `Calling ${totalCount} ${totalCount === 1 ? "agent" : "agents"}`
+              ? `Launching ${totalCount} ${totalCount === 1 ? "specialist" : "specialists"}`
               : swarm.phase === "deliberating"
                 ? "Reviewing findings"
                 : swarm.phase === "handoffs"
-                  ? "Coordinating agents"
-                  : swarm.phase === "synthesizing"
-                    ? "Combining findings"
-                    : `Thinking ${elapsed}s`;
+                  ? "Waiting on specialist updates"
+                  : swarm.phase === "verifying"
+                    ? "Cross-checking findings for gaps"
+                    : swarm.phase === "synthesizing"
+                      ? "Bringing findings together"
+                      : `Thinking ${elapsed}s`;
   return (
     <section
       aria-label="Agent activity"
@@ -312,96 +328,123 @@ export function AgentSwarmPanel({
             aria-expanded={isExpanded}
             aria-label={`${isExpanded ? "Hide" : "Show"} ${countLabel}`}
             onClick={() => setIsExpanded((previous) => !previous)}
-            className="mb-2 inline-flex items-center gap-2 text-sm text-neutral-500 transition-colors hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700"
+            className="mb-2 inline-flex min-w-0 items-center gap-2 rounded-full border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-700 transition-colors hover:border-blue-300 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
           >
-            <AgentState status="completed" active={false} />
-            <span>{countLabel}</span>
+            <TosaraThinkingAnimation
+              size="compact"
+              state={animationState}
+              label={completionLabel}
+            />
+            <span className="truncate">{completionLabel}</span>
+            <span className="shrink-0 rounded-full bg-neutral-100 px-2 py-0.5 text-xs tabular-nums">
+              {countLabel}
+            </span>
             <ChevronDown
               size={14}
               aria-hidden="true"
               className={`transition-transform ${isExpanded ? "rotate-180" : ""}`}
             />
           </button>
-          {isExpanded && (
-            <div className="space-y-1.5" aria-label="Subagents">
-              {swarm.agents.map((agent) => {
-                const toolActivity =
-                  agent.status === "running"
-                    ? swarm.toolEvents.find(
-                        (event) => event.agentId === agent.id && event.status === "running"
-                      )?.summary
-                    : undefined;
-                const toolSummary = agent.toolSummary;
-                return (
-                  <details key={agent.id} className="space-y-1.5">
-                    <summary
-                      data-testid="chat-agent-row"
-                      data-agent-status={agent.status}
-                      data-review-status={agent.reviewStatus ?? "none"}
-                      aria-label={`${agent.name}; ${statusLabel(agent.status, agent.reviewStatus)}`}
-                      className="group flex w-fit max-w-full cursor-pointer list-none items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700"
-                    >
-                      <AgentState status={agent.status} reviewStatus={agent.reviewStatus} />
-                      <span className="truncate">{agent.name}</span>
-                      {toolActivity && (
-                        <span
-                          className="inline-flex min-w-0 flex-1 items-center gap-1.5 truncate rounded-full bg-emerald-50 px-2 py-0.5 text-left text-xs font-medium text-emerald-800"
-                          role="status"
-                          aria-live="polite"
-                        >
+          <div className="chat-activity-collapse" data-open={isExpanded} aria-hidden={!isExpanded}>
+            <div>
+              <div className="space-y-1.5 pt-2" aria-label="Subagents">
+                {swarm.agents.map((agent) => {
+                  const toolActivity =
+                    agent.status === "running"
+                      ? swarm.toolEvents.find(
+                          (event) => event.agentId === agent.id && event.status === "running"
+                        )?.summary
+                      : undefined;
+                  const toolSummary = agent.toolSummary;
+                  return (
+                    <div key={agent.id} className="space-y-1.5">
+                      <button
+                        type="button"
+                        aria-expanded={expandedAgents.has(agent.id)}
+                        onClick={() =>
+                          setExpandedAgents((current) => {
+                            const next = new Set(current);
+                            if (next.has(agent.id)) next.delete(agent.id);
+                            else next.add(agent.id);
+                            return next;
+                          })
+                        }
+                        data-testid="chat-agent-row"
+                        data-agent-status={agent.status}
+                        data-review-status={agent.reviewStatus ?? "none"}
+                        aria-label={`${agent.name}; ${statusLabel(agent.status, agent.reviewStatus)}`}
+                        className="group flex w-fit max-w-full cursor-pointer list-none items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700"
+                      >
+                        <AgentState status={agent.status} reviewStatus={agent.reviewStatus} />
+                        <span className="truncate">{agent.name}</span>
+                        {toolActivity && (
                           <span
-                            aria-hidden="true"
-                            className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"
-                          />
-                          {toolActivity}
-                        </span>
-                      )}
-                      {toolSummary && agent.status !== "running" && (
-                        <span
-                          aria-label={`${toolSummary.calls} workspace checks; ${toolSummary.partialEvidence ? "partial evidence" : `${toolSummary.grounded} grounded`}`}
-                          className="shrink-0 rounded-full border border-neutral-300 bg-neutral-50 px-2 py-0.5 text-xs tabular-nums text-neutral-700"
-                          data-testid="chat-agent-tool-summary"
-                        >
-                          {toolSummary.partialEvidence
-                            ? `${toolSummary.calls} ${toolSummary.calls === 1 ? "check" : "checks"} · partial evidence`
-                            : `${toolSummary.calls} ${toolSummary.calls === 1 ? "check" : "checks"} · ${toolSummary.grounded} grounded`}
-                        </span>
-                      )}
-                      {agent.specialistResult && (
-                        <>
-                          <span className="min-w-0 flex-1 truncate text-xs text-neutral-600">
-                            {agent.specialistResult.headline}
+                            className="inline-flex min-w-0 flex-1 items-center gap-1.5 truncate rounded-full bg-emerald-50 px-2 py-0.5 text-left text-xs font-medium text-emerald-800"
+                            role="status"
+                            aria-live="polite"
+                          >
+                            <span
+                              aria-hidden="true"
+                              className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"
+                            />
+                            {toolActivity}
                           </span>
-                          <span className="shrink-0 text-[11px] text-neutral-500">
-                            {agent.specialistResult.confidence} ·{" "}
-                            {agent.specialistResult.unverifiedAssumptionsCount} assumption
-                            {agent.specialistResult.unverifiedAssumptionsCount === 1 ? "" : "s"}
-                            {agent.specialistResult.hasBlockingGap ? " · gap" : ""}
+                        )}
+                        {toolSummary && agent.status !== "running" && (
+                          <span
+                            aria-label={`${toolSummary.calls} workspace checks; ${toolSummary.partialEvidence ? "partial evidence" : `${toolSummary.grounded} grounded`}`}
+                            className="shrink-0 rounded-full border border-neutral-300 bg-neutral-50 px-2 py-0.5 text-xs tabular-nums text-neutral-700"
+                            data-testid="chat-agent-tool-summary"
+                          >
+                            {toolSummary.partialEvidence
+                              ? `${toolSummary.calls} ${toolSummary.calls === 1 ? "check" : "checks"} · partial evidence`
+                              : `${toolSummary.calls} ${toolSummary.calls === 1 ? "check" : "checks"} · ${toolSummary.grounded} grounded`}
                           </span>
-                        </>
-                      )}
-                      {(agent.status === "failed" || agent.reviewStatus === "failed") && (
-                        <span className="shrink-0 text-xs text-red-600" role="status">
-                          Failed
-                        </span>
-                      )}
-                      {agent.status === "cancelled" && (
-                        <span className="shrink-0 text-xs text-neutral-500" role="status">
-                          Stopped
-                        </span>
-                      )}
-                      <ChevronDown
-                        size={13}
-                        aria-hidden="true"
-                        className="shrink-0 text-neutral-400 transition-transform group-open:rotate-180"
-                      />
-                    </summary>
-                    <AgentTrace agent={agent} swarm={swarm} />
-                  </details>
-                );
-              })}
+                        )}
+                        {agent.specialistResult && (
+                          <>
+                            <span className="min-w-0 flex-1 truncate text-xs text-neutral-600">
+                              {agent.specialistResult.headline}
+                            </span>
+                            <span className="shrink-0 text-[11px] text-neutral-500">
+                              {agent.specialistResult.confidence} ·{" "}
+                              {agent.specialistResult.unverifiedAssumptionsCount} assumption
+                              {agent.specialistResult.unverifiedAssumptionsCount === 1 ? "" : "s"}
+                              {agent.specialistResult.hasBlockingGap ? " · gap" : ""}
+                            </span>
+                          </>
+                        )}
+                        {(agent.status === "failed" || agent.reviewStatus === "failed") && (
+                          <span className="shrink-0 text-xs text-red-600" role="status">
+                            Failed
+                          </span>
+                        )}
+                        {agent.status === "cancelled" && (
+                          <span className="shrink-0 text-xs text-neutral-500" role="status">
+                            Stopped
+                          </span>
+                        )}
+                        <ChevronDown
+                          size={13}
+                          aria-hidden="true"
+                          className={`shrink-0 text-neutral-400 transition-transform ${expandedAgents.has(agent.id) ? "rotate-180" : ""}`}
+                        />
+                      </button>
+                      <div
+                        className="chat-activity-collapse"
+                        data-open={expandedAgents.has(agent.id)}
+                        aria-hidden={!expandedAgents.has(agent.id)}
+                      >
+                        <div>
+                          <AgentTrace agent={agent} swarm={swarm} />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-          )}
+          </div>
 
           {showCoordinationFeed && (
             <section aria-label="Agent coordination" className="mt-4 max-w-2xl space-y-3">
