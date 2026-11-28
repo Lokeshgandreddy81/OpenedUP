@@ -677,6 +677,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                           swarm={thinkingProgress.swarm}
                           elapsedSeconds={thinkingElapsedSeconds}
                           collapseAfterResponse={isResponding}
+                          activities={thinkingProgress.activities}
                         />
                       </div>
                     )}

@@ -48,6 +48,35 @@ test("status activity uses one truthful static label without a timer-driven phra
   assert.doesNotMatch(progressSource, /SIMPLE_THINKING_LABEL|setInterval|Math\.random/);
 });
 
+test("live narration and wait checkpoints render in the expandable activity rail", () => {
+  const markup = renderToStaticMarkup(
+    createElement(ThinkingProgressIndicator, {
+      progress: {
+        mode: "status",
+        summary: "Bringing findings together",
+        activities: [
+          {
+            id: "narration-1",
+            kind: "thought",
+            summary: "I’ll compare both specialist findings before answering.",
+            status: "completed",
+          },
+          {
+            id: "wait-1",
+            kind: "wait",
+            summary: "Waited · pricing and gateway checks finished",
+            status: "completed",
+          },
+        ],
+      },
+      elapsedSeconds: 3,
+    })
+  );
+  assert.match(markup, /data-testid="chat-activity-timeline"/);
+  assert.match(markup, /I’ll compare both specialist findings before answering\./);
+  assert.match(markup, /Waited · pricing and gateway checks finished/);
+});
+
 test("signature animation exposes semantic states and a reduced-motion CSS fallback", async () => {
   const { TosaraThinkingAnimation } = await import("./TosaraThinkingAnimation.js");
   const states = [

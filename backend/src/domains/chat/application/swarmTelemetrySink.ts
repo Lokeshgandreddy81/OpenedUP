@@ -10,6 +10,15 @@ export function compactSwarmTelemetry(telemetry: SwarmRunTelemetry): Record<stri
     totalElapsedMs: telemetry.totalElapsedMs,
     hitRequestTimeout: telemetry.hitRequestTimeout,
     fallbackPlanUsed: telemetry.fallbackPlanUsed,
+    ...(telemetry.orchestrationMode !== undefined
+      ? { orchestrationMode: telemetry.orchestrationMode }
+      : {}),
+    ...(telemetry.leadTurns !== undefined ? { leadTurns: telemetry.leadTurns } : {}),
+    ...(telemetry.dynamicSpawns !== undefined ? { dynamicSpawns: telemetry.dynamicSpawns } : {}),
+    ...(telemetry.waitCalls !== undefined ? { waitCalls: telemetry.waitCalls } : {}),
+    ...(telemetry.interleavedLeadToolCalls !== undefined
+      ? { interleavedLeadToolCalls: telemetry.interleavedLeadToolCalls }
+      : {}),
     plannedSpecialistCount: telemetry.plannedSpecialistCount,
     totalModelCalls: telemetry.totalModelCalls,
     usage: {

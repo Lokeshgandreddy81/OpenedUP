@@ -84,6 +84,51 @@ test("completed agent activity keeps a compact handoff history control", async (
   assert.doesNotMatch(markup, /agent-swarm-cell-active/);
 });
 
+test("dynamic narration and wait checkpoints share the swarm activity rail", async () => {
+  registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith("katex/dist/katex.min.css")) {
+        return { format: "module", source: "export default {};", shortCircuit: true };
+      }
+      return nextLoad(url, context);
+    },
+  });
+  const { AgentSwarmPanel } = await import("./AgentSwarmPanel.js");
+  const markup = renderToStaticMarkup(
+    createElement(AgentSwarmPanel, {
+      swarm: {
+        swarmId: "dynamic-run",
+        goal: "Compare provider limits",
+        phase: "deliberating",
+        agents: [
+          {
+            id: "dynamic-pricing",
+            name: "Pricing vs gateway check",
+            role: "Pricing review",
+            objective: "Compare current gateway limits.",
+            status: "running",
+          },
+        ],
+        messages: [],
+        toolEvents: [],
+      },
+      activities: [
+        {
+          id: "narration-1",
+          kind: "thought",
+          summary: "I’ll check pricing and gateway limits in parallel.",
+          status: "completed",
+        },
+        { id: "wait-1", kind: "wait", summary: "Waited", status: "completed" },
+      ],
+    })
+  );
+
+  assert.match(markup, /Pricing vs gateway check/);
+  assert.match(markup, /I’ll check pricing and gateway limits in parallel\./);
+  assert.match(markup, /Waited/);
+});
+
 test("running specialists show one ephemeral workspace activity line", async () => {
   const { AgentSwarmPanel } = await import("./AgentSwarmPanel.js");
   const markup = renderToStaticMarkup(

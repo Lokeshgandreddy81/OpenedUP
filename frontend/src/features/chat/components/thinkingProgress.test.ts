@@ -173,7 +173,7 @@ test("verification issues and legacy peer messages both survive progress normali
   }
 });
 
-test("invalid or unknown agent updates do not create invented swarm rows", () => {
+test("invalid agent updates are rejected while dynamic spawn updates add a swarm row", () => {
   const progress = applyChatProgressEvent(null, {
     type: "swarm_started",
     swarmId: "swarm-validated",
@@ -206,7 +206,73 @@ test("invalid or unknown agent updates do not create invented swarm rows", () =>
       status: "running",
     },
   });
-  assert.equal(unknown, progress);
+  assert.notEqual(unknown, progress);
+  assert.equal(unknown?.mode, "swarm");
+  if (unknown?.mode === "swarm") {
+    assert.equal(unknown.swarm.agents.length, 2);
+    assert.equal(unknown.swarm.agents[1]?.name, "Made up");
+    assert.equal(unknown.swarm.agents[1]?.status, "running");
+  }
+});
+
+test("activity events append, update checkpoints in place, and preserve real swarm phase", () => {
+  let progress = applyChatProgressEvent(null, { type: "status", summary: "Assessing the request" });
+  progress = applyChatProgressEvent(progress, {
+    type: "activity",
+    id: "narration-1",
+    kind: "thought",
+    summary: "I’ll check pricing and gateway limits in parallel.",
+    status: "completed",
+  });
+  progress = applyChatProgressEvent(progress, {
+    type: "swarm_started",
+    swarmId: "dynamic-run",
+    goal: "Check gateway pricing",
+    agents: [],
+  });
+  progress = applyChatProgressEvent(progress, {
+    type: "activity",
+    id: "wait-1",
+    kind: "wait",
+    summary: "Waiting on pricing and gateway checks",
+    status: "active",
+  });
+  progress = applyChatProgressEvent(progress, {
+    type: "activity",
+    id: "wait-1",
+    kind: "wait",
+    summary: "Waited · both checks finished",
+    status: "completed",
+  });
+
+  assert.equal(progress?.mode, "swarm");
+  if (progress?.mode === "swarm") {
+    assert.equal(progress.swarm.phase, "planning");
+    assert.deepEqual(
+      progress.activities?.map(({ id, status, summary }) => ({ id, status, summary })),
+      [
+        {
+          id: "narration-1",
+          status: "completed",
+          summary: "I’ll check pricing and gateway limits in parallel.",
+        },
+        { id: "wait-1", status: "completed", summary: "Waited · both checks finished" },
+      ]
+    );
+  }
+
+  const invalid = applyChatProgressEvent(progress, {
+    type: "activity",
+    id: "bad-event",
+    kind: "tool",
+    summary: "Read /Users/private/workspace/secrets.txt",
+    status: "active",
+  });
+  assert.equal(invalid?.mode, "swarm");
+  if (invalid?.mode === "swarm") {
+    assert.match(invalid.activities?.[2]?.summary ?? "", /workspace file/);
+    assert.doesNotMatch(invalid.activities?.[2]?.summary ?? "", /\/Users\/private/);
+  }
 });
 
 test("tool updates are ignored when the swarm has no tool runtime", () => {

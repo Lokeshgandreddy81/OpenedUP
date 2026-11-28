@@ -47,6 +47,11 @@ function worstCaseTelemetry(): SwarmRunTelemetry {
     totalElapsedMs: 90_000,
     hitRequestTimeout: false,
     fallbackPlanUsed: false,
+    orchestrationMode: "dynamic_lead",
+    leadTurns: 6,
+    dynamicSpawns: 4,
+    waitCalls: 6,
+    interleavedLeadToolCalls: 5,
     plannedSpecialistCount: 4,
     totalModelCalls: 20,
     usage: {
@@ -117,7 +122,7 @@ function worstCaseTelemetry(): SwarmRunTelemetry {
   };
 }
 
-test("worst-case four-specialist telemetry serializes below the 3.5KB Vercel line budget", () => {
+test("worst-case dynamic-lead telemetry serializes below the 3.5KB Vercel line budget", () => {
   const serialized = JSON.stringify(worstCaseTelemetry());
   const serializedBytes = Buffer.byteLength(serialized, "utf8");
   assert.ok(serializedBytes < 3_500, `serialized telemetry was ${serializedBytes} bytes`);
@@ -138,6 +143,13 @@ test("application Pino logger compacts worst-case telemetry below 2.5KB", async 
   });
   const sink = createSwarmTelemetrySink((fields) => applicationLogger.info(fields));
   const telemetry = worstCaseTelemetry();
+  Object.assign(telemetry, {
+    narration: "PRIVACY_CANARY_NARRATION_81d3",
+    agentTitle: "PRIVACY_CANARY_AGENT_TITLE_81d3",
+    objective: "PRIVACY_CANARY_OBJECTIVE_81d3",
+    filename: "PRIVACY_CANARY_FILENAME_81d3",
+    query: "PRIVACY_CANARY_QUERY_81d3",
+  });
 
   sink.record(telemetry);
   await new Promise<void>((resolve) => applicationLogger.flush(() => resolve()));
@@ -148,6 +160,15 @@ test("application Pino logger compacts worst-case telemetry below 2.5KB", async 
   const serializedBytes = Buffer.byteLength(line, "utf8");
   t.diagnostic(`Complete production-like Pino telemetry line: ${serializedBytes} bytes`);
   assert.ok(serializedBytes < 2_500, `serialized Pino line was ${serializedBytes} bytes`);
+  for (const privateValue of [
+    "PRIVACY_CANARY_NARRATION_81d3",
+    "PRIVACY_CANARY_AGENT_TITLE_81d3",
+    "PRIVACY_CANARY_OBJECTIVE_81d3",
+    "PRIVACY_CANARY_FILENAME_81d3",
+    "PRIVACY_CANARY_QUERY_81d3",
+  ]) {
+    assert.equal(line.includes(privateValue), false, `Pino line leaked ${privateValue}`);
+  }
   const parsed = JSON.parse(line) as {
     level: number;
     event: string;
@@ -156,6 +177,11 @@ test("application Pino logger compacts worst-case telemetry below 2.5KB", async 
   assert.equal(parsed.level, 30, "the production info-level record must not be filtered");
   assert.equal(parsed.event, "swarm_run_telemetry");
   assert.equal(parsed.telemetry["logFormat"], "compact-v1");
+  assert.equal(parsed.telemetry["orchestrationMode"], "dynamic_lead");
+  assert.equal(parsed.telemetry["leadTurns"], 6);
+  assert.equal(parsed.telemetry["dynamicSpawns"], 4);
+  assert.equal(parsed.telemetry["waitCalls"], 6);
+  assert.equal(parsed.telemetry["interleavedLeadToolCalls"], 5);
   assert.deepEqual(parsed.telemetry, compactSwarmTelemetry(telemetry));
   assert.equal("totalTokens" in (parsed.telemetry["usage"] as object), false);
   const loggedSpecialists = parsed.telemetry["specialists"] as Array<Record<string, unknown>>;
@@ -203,6 +229,26 @@ test("unavailable workspace tools serialize with only their availability and siz
     available: false,
     workspaceFileCountBucket: "0",
   });
+});
+
+test("fixed orchestration omits dynamic lead counters when they do not apply", () => {
+  const telemetry = worstCaseTelemetry();
+  delete telemetry.orchestrationMode;
+  delete telemetry.leadTurns;
+  delete telemetry.dynamicSpawns;
+  delete telemetry.waitCalls;
+  delete telemetry.interleavedLeadToolCalls;
+
+  const compact = compactSwarmTelemetry(telemetry);
+  for (const key of [
+    "orchestrationMode",
+    "leadTurns",
+    "dynamicSpawns",
+    "waitCalls",
+    "interleavedLeadToolCalls",
+  ]) {
+    assert.equal(key in compact, false, `${key} should be omitted for fixed orchestration`);
+  }
 });
 
 test("supervision mode is stable per run and explicit settings override sampling", () => {

@@ -12,10 +12,49 @@ import type {
   SpecialistEnvelope,
 } from "@charan-interiors/contracts";
 
+export interface LiveChatActivity {
+  id: string;
+  kind: "wait" | "agent" | "tool" | "thought";
+  summary: string;
+  phase?: string;
+  status?: "active" | "completed" | "failed";
+}
+
 export type LiveChatProgress =
-  | { mode: "status"; summary: string }
-  | { mode: "tasks"; tasks: ChatProgressTask[] }
-  | { mode: "swarm"; swarm: ChatSwarmState };
+  | { mode: "status"; summary: string; activities?: LiveChatActivity[] }
+  | { mode: "tasks"; tasks: ChatProgressTask[]; activities?: LiveChatActivity[] }
+  | { mode: "swarm"; swarm: ChatSwarmState; activities?: LiveChatActivity[] };
+
+function safeActivitySummary(value: unknown): string {
+  if (typeof value !== "string") return "";
+  return value
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/(?:[A-Za-z]:\\|\/)(?:[^\s/\\]+[\\/])+[^\s]*/g, "workspace file")
+    .slice(0, 180);
+}
+
+function addActivity(
+  current: LiveChatProgress | null,
+  item: LiveChatActivity
+): LiveChatProgress | null {
+  if (!current) return current;
+  const activities = current.activities ?? [];
+  const existingIndex = activities.findIndex((activity) => activity.id === item.id);
+  const nextActivities =
+    existingIndex >= 0
+      ? activities.map((activity, index) => (index === existingIndex ? item : activity))
+      : [...activities, item].slice(-32);
+  return { ...current, activities: nextActivities };
+}
+
+function preserveActivities<T extends LiveChatProgress>(
+  current: LiveChatProgress | null,
+  next: T
+): T {
+  return current?.activities?.length ? { ...next, activities: current.activities } : next;
+}
 
 const SWARM_PHASES = new Set<ChatSwarmPhase>([
   "planning",
@@ -363,6 +402,35 @@ export function applyChatProgressEvent(
   raw: Record<string, unknown>
 ): LiveChatProgress | null {
   if (raw.type === "clarification") return current;
+  if (raw.type === "activity") {
+    const kind = raw.kind;
+    const status = raw.status;
+    if (kind !== "wait" && kind !== "agent" && kind !== "tool" && kind !== "thought") {
+      return current;
+    }
+    if (
+      status !== undefined &&
+      status !== "active" &&
+      status !== "completed" &&
+      status !== "failed"
+    ) {
+      return current;
+    }
+    const summary = safeActivitySummary(raw.summary);
+    if (!summary) return current;
+    const activities = current?.activities ?? [];
+    const id =
+      typeof raw.id === "string" && raw.id.trim()
+        ? raw.id.slice(0, 96)
+        : `activity-${activities.length}`;
+    return addActivity(current, {
+      id,
+      kind,
+      summary,
+      ...(typeof raw.phase === "string" ? { phase: raw.phase.slice(0, 48) } : {}),
+      ...(status ? { status } : {}),
+    });
+  }
   if (raw.type === "swarm_started") {
     const swarmId = typeof raw.swarmId === "string" ? raw.swarmId : "";
     const goal = typeof raw.goal === "string" ? raw.goal : "";
@@ -381,14 +449,14 @@ export function applyChatProgressEvent(
       toolEvents: [],
     });
     if (!swarm) return current;
-    return {
+    return preserveActivities(current, {
       mode: "swarm",
       swarm,
-    };
+    });
   }
   if (raw.type === "done") {
     const swarm = normalizeChatSwarmState(raw.swarmState);
-    return swarm ? { mode: "swarm", swarm } : current;
+    return swarm ? preserveActivities(current, { mode: "swarm", swarm }) : current;
   }
   if (raw.type === "swarm_phase") {
     if (!current || current.mode !== "swarm" || current.swarm.swarmId !== raw.swarmId) {
@@ -396,10 +464,10 @@ export function applyChatProgressEvent(
     }
     const phase = raw.phase as ChatSwarmPhase;
     if (!SWARM_PHASES.has(phase)) return current;
-    return {
+    return preserveActivities(current, {
       mode: "swarm",
       swarm: { ...current.swarm, phase },
-    };
+    });
   }
   if (raw.type === "swarm_agent_update") {
     if (!current || current.mode !== "swarm" || current.swarm.swarmId !== raw.swarmId) {
@@ -412,14 +480,14 @@ export function applyChatProgressEvent(
     const updated = normalized?.agents[0];
     if (!updated?.id) return current;
     const exists = current.swarm.agents.some((a) => a.id === updated.id);
-    if (!exists) return current;
-    const agents = current.swarm.agents.map((a) =>
-      a.id === updated.id ? { ...a, ...updated } : a
-    );
-    return {
+    if (!exists && current.swarm.agents.length >= 8) return current;
+    const agents = exists
+      ? current.swarm.agents.map((a) => (a.id === updated.id ? { ...a, ...updated } : a))
+      : [...current.swarm.agents, updated];
+    return preserveActivities(current, {
       mode: "swarm",
       swarm: { ...current.swarm, agents },
-    };
+    });
   }
   if (raw.type === "swarm_message") {
     if (!current || current.mode !== "swarm" || current.swarm.swarmId !== raw.swarmId) {
@@ -428,7 +496,7 @@ export function applyChatProgressEvent(
     const msg = raw.message as ChatAgentMessage | undefined;
     if (!msg?.id) return current;
     const exists = current.swarm.messages.some((m) => m.id === msg.id);
-    return {
+    return preserveActivities(current, {
       mode: "swarm",
       swarm: {
         ...current.swarm,
@@ -438,7 +506,7 @@ export function applyChatProgressEvent(
             )
           : [...current.swarm.messages, msg],
       },
-    };
+    });
   }
   if (raw.type === "swarm_tool_update") {
     if (!current || current.mode !== "swarm" || current.swarm.swarmId !== raw.swarmId)
@@ -473,7 +541,7 @@ export function applyChatProgressEvent(
         : {}),
     };
     const exists = current.swarm.toolEvents.some((toolEvent) => toolEvent.id === event.id);
-    return {
+    return preserveActivities(current, {
       mode: "swarm",
       swarm: {
         ...current.swarm,
@@ -483,11 +551,11 @@ export function applyChatProgressEvent(
             )
           : [...current.swarm.toolEvents, event],
       },
-    };
+    });
   }
   if (raw.type === "plan") {
     const tasks = validTasks(raw.tasks);
-    return tasks ? { mode: "tasks", tasks } : current;
+    return tasks ? preserveActivities(current, { mode: "tasks", tasks }) : current;
   }
 
   if (raw.type === "task") {
@@ -513,7 +581,7 @@ export function applyChatProgressEvent(
     const tasks = current.tasks.map((item, index) =>
       index === taskIndex ? { ...item, status: status as "in_progress" | "completed" } : item
     );
-    return { mode: "tasks", tasks };
+    return preserveActivities(current, { mode: "tasks", tasks });
   }
 
   const summary = typeof raw.summary === "string" ? raw.summary.replace(/\s+/g, " ").trim() : "";
@@ -523,7 +591,7 @@ export function applyChatProgressEvent(
   ) {
     return current;
   }
-  return { mode: "status", summary: summary.slice(0, 180) };
+  return preserveActivities(current, { mode: "status", summary: summary.slice(0, 180) });
 }
 
 export function parseChatClarificationRequest(

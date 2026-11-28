@@ -35,6 +35,9 @@ import { runWithPhaseLease, SwarmBudgetClock } from "./swarmBudgetClock.js";
 import { createSwarmTelemetrySink } from "./swarmTelemetrySink.js";
 import { parseVerificationAudit } from "./verificationAudit.js";
 import { evaluateVerificationTrigger } from "./verificationGate.js";
+import { runDynamicLeadOrchestrator } from "./dynamicLeadOrchestrator.js";
+import type { SwarmToolTurnAdapter } from "./swarmToolTurnAdapter.js";
+import type { SwarmToolCoalescer, SwarmToolDefinition } from "./swarmWorkspaceTools.js";
 
 const MAX_SPECIALIST_AGENTS = 4;
 const MIN_SPECIALIST_AGENTS = 2;
@@ -285,6 +288,14 @@ export interface RunAgentSwarmParams {
   resolveSupervisionMode?: ((runId: string) => SupervisionMode) | undefined;
   telemetrySink?: SwarmTelemetrySink | undefined;
   budgetClock?: SwarmBudgetClock | undefined;
+  dynamicLead?:
+    | {
+        adapter: SwarmToolTurnAdapter;
+        workspaceTools: SwarmToolDefinition[];
+        coalescer: SwarmToolCoalescer;
+        workspaceToolsEnabled: boolean;
+      }
+    | undefined;
 }
 
 export interface RunAgentSwarmResult {
@@ -690,6 +701,37 @@ async function runAgentSwarmOrchestrationInternal(
   runStartedAt: number
 ): Promise<RunAgentSwarmResult> {
   const deps = params.deps ?? DEFAULT_SWARM_DEPS;
+  if (params.dynamicLead) {
+    telemetry.orchestrationMode = "dynamic_lead";
+    telemetry.leadTurns = 0;
+    telemetry.dynamicSpawns = 0;
+    telemetry.waitCalls = 0;
+    telemetry.interleavedLeadToolCalls = 0;
+    telemetry.tools.available = params.dynamicLead.workspaceToolsEnabled;
+    if (!params.dynamicLead.workspaceToolsEnabled) telemetry.tools.workspaceFileCountBucket = "0";
+    const result = await runDynamicLeadOrchestrator({
+      adapter: params.dynamicLead.adapter,
+      payload: params.payload,
+      baseParams: params.baseParams,
+      systemInstruction: params.systemInstruction,
+      goal: params.plan?.goal ?? "Coordinate focused work on the user's request.",
+      swarmId,
+      signal: params.baseParams.signal ?? new AbortController().signal,
+      budgetClock: params.budgetClock ?? new SwarmBudgetClock(),
+      workspaceTools: params.dynamicLead.workspaceTools,
+      workspaceToolsEnabled: params.dynamicLead.workspaceToolsEnabled,
+      coalescer: params.dynamicLead.coalescer,
+      ...(deps.runAgentSession ? { runAgentSession: deps.runAgentSession } : {}),
+      generateChat: deps.generateChat,
+      generateChatStream: deps.generateChatStream,
+      ...(params.onProgress ? { onProgress: params.onProgress } : {}),
+      ...(params.onDelta ? { onDelta: params.onDelta } : {}),
+      telemetry,
+    });
+    telemetry.plannedSpecialistCount = result.swarmState.agents.length;
+    return result;
+  }
+  telemetry.orchestrationMode = "fixed";
   const latestUserMessage =
     [...params.payload.messages].reverse().find((m) => m.role === "user")?.content ?? "";
   const recentHistory: ChatMessage[] = params.payload.messages.slice(-6);

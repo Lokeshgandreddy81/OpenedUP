@@ -8,6 +8,8 @@ import type {
 } from "@charan-interiors/contracts";
 import { AssistantResponse } from "./AssistantResponse";
 import { TosaraThinkingAnimation, type ThinkingAnimationState } from "./TosaraThinkingAnimation";
+import { ActivityTimeline } from "./ActivityTimeline";
+import type { LiveChatActivity } from "./thinkingProgress";
 
 interface AgentSwarmPanelProps {
   swarm: ChatSwarmState;
@@ -15,6 +17,7 @@ interface AgentSwarmPanelProps {
   defaultExpanded?: boolean;
   showCompletionDuration?: boolean;
   collapseAfterResponse?: boolean;
+  activities?: LiveChatActivity[];
 }
 
 function agentIsActive(agent: ChatSubagentNode) {
@@ -218,6 +221,7 @@ export function AgentSwarmPanel({
   defaultExpanded = true,
   showCompletionDuration = true,
   collapseAfterResponse = false,
+  activities,
 }: AgentSwarmPanelProps) {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
   const [isCoordinationExpanded, setIsCoordinationExpanded] = useState(false);
@@ -313,9 +317,12 @@ export function AgentSwarmPanel({
       className="w-full bg-transparent select-text"
     >
       {totalCount === 0 ? (
-        <p className="px-1 py-2 text-sm text-neutral-500" aria-live="polite">
-          {completionLabel}
-        </p>
+        <>
+          <p className="px-1 py-2 text-sm text-neutral-500" aria-live="polite">
+            {completionLabel}
+          </p>
+          <ActivityTimeline activities={activities} />
+        </>
       ) : (
         <>
           {swarm.planningFallback && (
@@ -443,6 +450,7 @@ export function AgentSwarmPanel({
                   );
                 })}
               </div>
+              <ActivityTimeline activities={activities} />
             </div>
           </div>
 

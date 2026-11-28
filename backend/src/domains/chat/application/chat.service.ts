@@ -46,6 +46,8 @@ import {
   SwarmToolCoalescer,
 } from "./swarmWorkspaceTools.js";
 import { createSwarmToolSession } from "./swarmToolSession.js";
+import type { SwarmToolTurnAdapter } from "./swarmToolTurnAdapter.js";
+import type { SwarmToolDefinition } from "./swarmWorkspaceTools.js";
 
 const SUBAGENT_TOOL_DEFINITION = {
   name: "Subagent",
@@ -68,6 +70,10 @@ const SUBAGENT_TOOL_DEFINITION = {
 } as const;
 
 export const CHAT_GENERATION_TIMEOUT_MS = 90_000;
+
+function isDynamicLeadEnabled(): boolean {
+  return process.env["SWARM_DYNAMIC_LEAD_ENABLED"]?.trim().toLowerCase() === "true";
+}
 
 function adaptiveUiEnabled(payload: ChatRequest, options?: ProcessChatOptions): boolean {
   if ((options?.promptTier ?? payload.promptTier) === "voice") return false;
@@ -115,6 +121,10 @@ async function createSwarmRuntime(params: {
 }): Promise<{
   deps: SwarmLlmDeps;
   availableCapabilities: import("@charan-interiors/contracts").CapabilityId[];
+  leadAdapter: SwarmToolTurnAdapter | null;
+  workspaceTools: SwarmToolDefinition[];
+  coalescer: SwarmToolCoalescer;
+  workspaceToolsEnabled: boolean;
   workspaceManifest?: string;
   workspaceFileCountBucket?: "0" | "1-5" | "6-30" | "31+";
 }> {
@@ -123,28 +133,36 @@ async function createSwarmRuntime(params: {
     generateChatStream: generateMultiProviderChatStream,
     toolsAvailable: false,
   };
-  if (
-    !isWorkspaceToolsFeatureEnabled() ||
-    !supportsSwarmTools(params.provider) ||
-    params.hasImages ||
-    !params.payload.conversationId ||
-    !params.requestParams.injectedApiKey
-  ) {
-    return { deps, availableCapabilities: [] };
+  const coalescer = new SwarmToolCoalescer();
+  const leadAdapter =
+    !params.hasImages && params.requestParams.injectedApiKey && supportsSwarmTools(params.provider)
+      ? createSwarmToolTurnAdapter(params.requestParams)
+      : null;
+  const emptyRuntime = {
+    deps,
+    availableCapabilities: [] as import("@charan-interiors/contracts").CapabilityId[],
+    leadAdapter,
+    workspaceTools: [] as SwarmToolDefinition[],
+    coalescer,
+    workspaceToolsEnabled: false,
+  };
+  if (!isWorkspaceToolsFeatureEnabled() || !leadAdapter || !params.payload.conversationId) {
+    return emptyRuntime;
   }
-
-  const adapter = createSwarmToolTurnAdapter(params.requestParams);
-  if (!adapter) return { deps, availableCapabilities: [] };
   const workspace = createWorkspaceFileTools(params.payload.conversationId);
   try {
     const preflight = await workspace.preflight(params.signal);
     if (preflight.availableCapabilities.length === 0) {
-      return { deps, availableCapabilities: [] };
+      return {
+        ...emptyRuntime,
+        workspaceTools: workspace.tools,
+        workspaceFileCountBucket: preflight.fileCountBucket,
+      };
     }
     const session = createSwarmToolSession({
-      adapter,
+      adapter: leadAdapter,
       tools: workspace.tools,
-      coalescer: new SwarmToolCoalescer(),
+      coalescer,
     });
     deps.toolsAvailable = true;
     deps.runAgentSession = async (request) =>
@@ -165,6 +183,10 @@ async function createSwarmRuntime(params: {
     return {
       deps,
       availableCapabilities: preflight.availableCapabilities,
+      leadAdapter,
+      workspaceTools: workspace.tools,
+      coalescer,
+      workspaceToolsEnabled: true,
       workspaceFileCountBucket: preflight.fileCountBucket,
       ...(preflight.manifest.length
         ? {
@@ -176,7 +198,7 @@ async function createSwarmRuntime(params: {
     };
   } catch {
     // Workspace inspection is optional. If the sandbox cannot be inspected, keep the Phase 1 path.
-    return { deps, availableCapabilities: [] };
+    return emptyRuntime;
   }
 }
 
@@ -394,6 +416,16 @@ export async function processChat(
         : {}),
       ...(swarmRuntime.workspaceFileCountBucket
         ? { workspaceFileCountBucket: swarmRuntime.workspaceFileCountBucket }
+        : {}),
+      ...(isDynamicLeadEnabled() && swarmRuntime.leadAdapter
+        ? {
+            dynamicLead: {
+              adapter: swarmRuntime.leadAdapter,
+              workspaceTools: swarmRuntime.workspaceTools,
+              coalescer: swarmRuntime.coalescer,
+              workspaceToolsEnabled: swarmRuntime.workspaceToolsEnabled,
+            },
+          }
         : {}),
     });
     const content = await finalizeChatPresentation(
@@ -657,6 +689,16 @@ export async function processChatStream(
         : {}),
       ...(swarmRuntime.workspaceFileCountBucket
         ? { workspaceFileCountBucket: swarmRuntime.workspaceFileCountBucket }
+        : {}),
+      ...(isDynamicLeadEnabled() && swarmRuntime.leadAdapter
+        ? {
+            dynamicLead: {
+              adapter: swarmRuntime.leadAdapter,
+              workspaceTools: swarmRuntime.workspaceTools,
+              coalescer: swarmRuntime.coalescer,
+              workspaceToolsEnabled: swarmRuntime.workspaceToolsEnabled,
+            },
+          }
         : {}),
     });
     progressHandler.finish();

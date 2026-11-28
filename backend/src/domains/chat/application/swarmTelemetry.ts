@@ -68,6 +68,11 @@ export interface SwarmRunTelemetry {
   totalElapsedMs: number;
   hitRequestTimeout: boolean;
   fallbackPlanUsed: boolean;
+  orchestrationMode?: "fixed" | "dynamic_lead";
+  leadTurns?: number;
+  dynamicSpawns?: number;
+  waitCalls?: number;
+  interleavedLeadToolCalls?: number;
   plannedSpecialistCount: number;
   totalModelCalls: number;
   usage: {

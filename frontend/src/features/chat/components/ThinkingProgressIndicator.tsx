@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { TosaraThinkingAnimation } from "./TosaraThinkingAnimation";
 import { AgentSwarmPanel } from "./AgentSwarmPanel";
+import { ActivityTimeline } from "./ActivityTimeline";
 import type { LiveChatProgress } from "./thinkingProgress";
 
 interface ThinkingProgressIndicatorProps {
@@ -68,7 +69,10 @@ export function ThinkingProgressIndicator({
         </button>
         <div className="chat-activity-collapse" data-open={isExpanded} aria-hidden={!isExpanded}>
           <div>
-            <p className="ml-7 py-1 text-xs text-neutral-500">{statusLabel || "Thinking"}</p>
+            <ActivityTimeline activities={progress.activities} />
+            {!progress.activities?.length && (
+              <p className="ml-7 py-1 text-xs text-neutral-500">{statusLabel || "Thinking"}</p>
+            )}
           </div>
         </div>
       </section>
@@ -81,6 +85,8 @@ export function ThinkingProgressIndicator({
         swarm={progress.swarm}
         elapsedSeconds={elapsedSeconds}
         defaultExpanded={defaultExpanded}
+        collapseAfterResponse={collapseAfterResponse}
+        activities={progress.activities}
       />
     );
   }
@@ -230,6 +236,7 @@ export function ThinkingProgressIndicator({
               );
             })}
           </ol>
+          <ActivityTimeline activities={progress.activities} />
         </div>
       </div>
     </section>
