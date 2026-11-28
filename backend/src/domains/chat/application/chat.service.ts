@@ -49,6 +49,8 @@ import {
 import { createSwarmToolSession } from "./swarmToolSession.js";
 import type { SwarmToolTurnAdapter } from "./swarmToolTurnAdapter.js";
 import type { SwarmToolDefinition } from "./swarmWorkspaceTools.js";
+import { shouldBypassDynamicLead } from "./dynamicLeadOrchestrator.js";
+import { logger } from "../../../platform/observability/logger.js";
 
 const SUBAGENT_TOOL_DEFINITION = {
   name: "Subagent",
@@ -74,6 +76,10 @@ export const CHAT_GENERATION_TIMEOUT_MS = 90_000;
 
 function isDynamicLeadEnabled(): boolean {
   return process.env["SWARM_DYNAMIC_LEAD_ENABLED"]?.trim().toLowerCase() === "true";
+}
+
+function recordDynamicLeadBypassTelemetry(): void {
+  logger.info({ event: "swarm_run_telemetry", telemetry: { directBypass: true } });
 }
 
 function adaptiveUiEnabled(payload: ChatRequest, options?: ProcessChatOptions): boolean {
@@ -392,18 +398,30 @@ export async function processChat(
     hasImages,
     ...(options?.signal ? { signal: options.signal } : {}),
   });
-  const swarmRoute = await resolveAgentSwarmRoute({
-    payload,
-    baseParams: requestParams,
-    deps: swarmRuntime.deps,
-    availableCapabilities: swarmRuntime.availableCapabilities,
-    ...(swarmRuntime.workspaceManifest
-      ? { workspaceManifest: swarmRuntime.workspaceManifest }
-      : {}),
-    promptTier,
-    onProgress: options?.onProgress,
-    budgetClock,
-  });
+  const bypassedDynamicLead =
+    isDynamicLeadEnabled() &&
+    shouldBypassDynamicLead({
+      userMessage:
+        [...messages].reverse().find((message) => message.role === "user")?.content ?? "",
+      workspaceToolsEnabled: swarmRuntime.workspaceToolsEnabled,
+      workspaceManifest: swarmRuntime.workspaceManifest,
+      priorDigest: options?.priorSwarmDigest,
+      swarmMode: payload.swarmMode,
+    });
+  const swarmRoute = bypassedDynamicLead
+    ? { mode: "direct" as const }
+    : await resolveAgentSwarmRoute({
+        payload,
+        baseParams: requestParams,
+        deps: swarmRuntime.deps,
+        availableCapabilities: swarmRuntime.availableCapabilities,
+        ...(swarmRuntime.workspaceManifest
+          ? { workspaceManifest: swarmRuntime.workspaceManifest }
+          : {}),
+        promptTier,
+        onProgress: options?.onProgress,
+        budgetClock,
+      });
   if (swarmRoute.mode === "swarm") {
     const swarmResult = await runAgentSwarmOrchestration({
       payload,
@@ -436,6 +454,7 @@ export async function processChat(
       { ...requestParams, messages, systemInstruction },
       { finishReason: swarmResult.finishReason, onProgress: options?.onProgress }
     );
+    if (bypassedDynamicLead) recordDynamicLeadBypassTelemetry();
     const elapsedMs = Date.now() - startTime;
     const thinkingSeconds = Math.max(1, Math.round(elapsedMs / 1000));
     return {
@@ -576,6 +595,8 @@ export async function processChat(
     { finishReason, onProgress: options?.onProgress, signal: options?.signal }
   );
 
+  if (bypassedDynamicLead) recordDynamicLeadBypassTelemetry();
+
   const elapsedMs = Date.now() - startTime;
   const thinkingSeconds = Math.max(1, Math.round(elapsedMs / 1000));
 
@@ -664,18 +685,30 @@ export async function processChatStream(
     hasImages,
     ...(options?.signal ? { signal: options.signal } : {}),
   });
-  const swarmRoute = await resolveAgentSwarmRoute({
-    payload,
-    baseParams: requestParams,
-    deps: swarmRuntime.deps,
-    availableCapabilities: swarmRuntime.availableCapabilities,
-    ...(swarmRuntime.workspaceManifest
-      ? { workspaceManifest: swarmRuntime.workspaceManifest }
-      : {}),
-    promptTier,
-    onProgress: options?.onProgress,
-    budgetClock,
-  });
+  const bypassedDynamicLead =
+    isDynamicLeadEnabled() &&
+    shouldBypassDynamicLead({
+      userMessage:
+        [...messages].reverse().find((message) => message.role === "user")?.content ?? "",
+      workspaceToolsEnabled: swarmRuntime.workspaceToolsEnabled,
+      workspaceManifest: swarmRuntime.workspaceManifest,
+      priorDigest: options?.priorSwarmDigest,
+      swarmMode: payload.swarmMode,
+    });
+  const swarmRoute = bypassedDynamicLead
+    ? { mode: "direct" as const }
+    : await resolveAgentSwarmRoute({
+        payload,
+        baseParams: requestParams,
+        deps: swarmRuntime.deps,
+        availableCapabilities: swarmRuntime.availableCapabilities,
+        ...(swarmRuntime.workspaceManifest
+          ? { workspaceManifest: swarmRuntime.workspaceManifest }
+          : {}),
+        promptTier,
+        onProgress: options?.onProgress,
+        budgetClock,
+      });
   const progressHandler = createChatProgressDeltaHandler(onDelta, options?.onProgress);
   if (swarmRoute.mode === "swarm") {
     const swarmResult = await runAgentSwarmOrchestration({
@@ -809,6 +842,7 @@ export async function processChatStream(
         signal: options?.signal,
       }
     );
+    if (bypassedDynamicLead) recordDynamicLeadBypassTelemetry();
     const thinkingSeconds = Math.max(1, Math.round((Date.now() - startTime) / 1000));
     const modelUsed = customModel?.trim() || meta.upstreamModelId;
     return {
@@ -869,6 +903,7 @@ export async function processChatStream(
       signal: options?.signal,
     }
   );
+  if (bypassedDynamicLead) recordDynamicLeadBypassTelemetry();
   const thinkingSeconds = Math.max(1, Math.round((Date.now() - startTime) / 1000));
   return {
     content,

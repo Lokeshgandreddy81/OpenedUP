@@ -84,6 +84,40 @@ test("completed agent activity keeps a compact handoff history control", async (
   assert.doesNotMatch(markup, /agent-swarm-cell-active/);
 });
 
+test("recovered specialists show a quiet recovery note on their settled row", async () => {
+  registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith("katex/dist/katex.min.css"))
+        return { format: "module", source: "export default {};", shortCircuit: true };
+      return nextLoad(url, context);
+    },
+  });
+  const { AgentSwarmPanel } = await import("./AgentSwarmPanel.js");
+  const markup = renderToStaticMarkup(
+    createElement(AgentSwarmPanel, {
+      swarm: {
+        swarmId: "recovered-run",
+        goal: "Check a provider response",
+        phase: "completed",
+        agents: [
+          {
+            id: "recovered",
+            name: "Recovered reviewer",
+            role: "Review",
+            objective: "Check the response.",
+            status: "completed",
+            recoveryStatus: "primary_model",
+          },
+        ],
+        messages: [],
+        toolEvents: [],
+      },
+    })
+  );
+  assert.match(markup, /Recovered on primary model/);
+  assert.match(markup, /data-testid="chat-agent-recovery-status"/);
+});
+
 test("dynamic narration and wait checkpoints share the swarm activity rail", async () => {
   registerHooks({
     load(url, context, nextLoad) {
@@ -120,6 +154,13 @@ test("dynamic narration and wait checkpoints share the swarm activity rail", asy
           status: "completed",
         },
         { id: "wait-1", kind: "wait", summary: "Waited", status: "completed" },
+        {
+          id: "provider-circuit",
+          kind: "agent",
+          summary: "Switched to direct synthesis after provider errors",
+          phase: "synthesizing",
+          status: "completed",
+        },
       ],
     })
   );
@@ -127,6 +168,7 @@ test("dynamic narration and wait checkpoints share the swarm activity rail", asy
   assert.match(markup, /Pricing vs gateway check/);
   assert.match(markup, /I’ll check pricing and gateway limits in parallel\./);
   assert.match(markup, /Waited/);
+  assert.match(markup, /Switched to direct synthesis after provider errors/);
 });
 
 test("activity rail starts collapsed once synthesis begins", async () => {

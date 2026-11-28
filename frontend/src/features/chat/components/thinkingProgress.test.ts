@@ -77,6 +77,7 @@ test("swarm progress events track subagent lifecycle and inter-agent messages", 
       objective: "Explain Raft",
       status: "completed",
       reviewStatus: "failed",
+      recoveryStatus: "transient_retry",
       summary: "Raft uses leader election.",
       specialistResult: {
         confidence: "medium",
@@ -139,6 +140,7 @@ test("swarm progress events track subagent lifecycle and inter-agent messages", 
     assert.equal(progress.swarm.phase, "completed");
     assert.equal(progress.swarm.agents[0]?.status, "completed");
     assert.equal(progress.swarm.agents[0]?.reviewStatus, "failed");
+    assert.equal(progress.swarm.agents[0]?.recoveryStatus, "transient_retry");
     assert.equal(progress.swarm.agents[0]?.specialistResult?.headline, "Raft elects a leader.");
     assert.equal(progress.swarm.messages.length, 1);
     assert.equal(progress.swarm.toolEvents[0]?.status, "completed");

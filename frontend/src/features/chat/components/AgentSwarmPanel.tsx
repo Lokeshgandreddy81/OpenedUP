@@ -522,6 +522,16 @@ export function AgentSwarmPanel({
                             {archetypeLabel(agent.archetype)}
                           </span>
                         )}
+                        {agent.recoveryStatus && (
+                          <span
+                            className="shrink-0 text-[11px] text-neutral-500"
+                            data-testid="chat-agent-recovery-status"
+                          >
+                            {agent.recoveryStatus === "primary_model"
+                              ? "Recovered on primary model"
+                              : "Recovered after retry"}
+                          </span>
+                        )}
                         {toolActivity && (
                           <span
                             className="inline-flex min-w-0 flex-1 items-center gap-1.5 truncate rounded-full bg-emerald-50 px-2 py-0.5 text-left text-xs font-medium text-emerald-800"

@@ -28,6 +28,9 @@ export function compactSwarmTelemetry(telemetry: SwarmRunTelemetry): Record<stri
     ...(telemetry.duplicateSpawnsBlocked ? { dupBlocked: telemetry.duplicateSpawnsBlocked } : {}),
     ...(telemetry.stalledFollowupsDetected ? { stalled: telemetry.stalledFollowupsDetected } : {}),
     ...(telemetry.priorDigestReused ? { prior: true } : {}),
+    ...(telemetry.subagentRetries ? { retries: telemetry.subagentRetries } : {}),
+    ...(telemetry.circuitBreakerTripped ? { circuit: true } : {}),
+    ...(telemetry.directBypass ? { directBypass: true } : {}),
     planned: telemetry.plannedSpecialistCount,
     modelCalls: telemetry.totalModelCalls,
     usage: {

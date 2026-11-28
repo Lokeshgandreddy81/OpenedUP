@@ -276,6 +276,9 @@ export function normalizeChatSwarmState(value: unknown): ChatSwarmState | null {
       ...(typeof agent.reviewStatus === "string"
         ? { reviewStatus: agent.reviewStatus as NonNullable<ChatSubagentNode["reviewStatus"]> }
         : {}),
+      ...(agent.recoveryStatus === "primary_model" || agent.recoveryStatus === "transient_retry"
+        ? { recoveryStatus: agent.recoveryStatus }
+        : {}),
       ...(typeof agent.summary === "string" ? { summary: agent.summary.slice(0, 4_000) } : {}),
       ...(specialistResult ? { specialistResult } : {}),
       ...(toolSummary ? { toolSummary } : {}),

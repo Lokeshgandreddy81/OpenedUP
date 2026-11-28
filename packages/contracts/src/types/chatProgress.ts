@@ -85,6 +85,7 @@ export interface ChatSubagentNode {
   status: ChatSubagentStatus;
   specialistResult?: SpecialistEnvelope;
   reviewStatus?: ChatSubagentReviewStatus;
+  recoveryStatus?: "primary_model" | "transient_retry";
   toolSummary?: ChatAgentToolSummary;
   summary?: string;
   releaseReason?: string;

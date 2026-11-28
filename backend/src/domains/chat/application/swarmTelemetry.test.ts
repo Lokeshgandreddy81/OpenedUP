@@ -63,6 +63,9 @@ function worstCaseTelemetry(): SwarmRunTelemetry {
     duplicateSpawnsBlocked: 2,
     stalledFollowupsDetected: 1,
     priorDigestReused: true,
+    subagentRetries: 3,
+    circuitBreakerTripped: true,
+    directBypass: true,
     plannedSpecialistCount: 4,
     totalModelCalls: 20,
     usage: {
@@ -139,7 +142,7 @@ test("worst-case dynamic-lead telemetry serializes below the 3.5KB Vercel line b
   assert.ok(serializedBytes < 3_500, `serialized telemetry was ${serializedBytes} bytes`);
 });
 
-test("application Pino logger compacts worst-case telemetry below 2.35KB", async (t) => {
+test("application Pino logger compacts worst-case telemetry below 2,500 bytes", async (t) => {
   const output: string[] = [];
   const destination = new Writable({
     write(chunk: Buffer | string, _encoding, callback) {
@@ -180,7 +183,7 @@ test("application Pino logger compacts worst-case telemetry below 2.35KB", async
   assert.ok(line);
   const serializedBytes = Buffer.byteLength(line, "utf8");
   t.diagnostic(`Complete production-like Pino telemetry line: ${serializedBytes} bytes`);
-  assert.ok(serializedBytes < 2_350, `serialized Pino line was ${serializedBytes} bytes`);
+  assert.ok(serializedBytes < 2_500, `serialized Pino line was ${serializedBytes} bytes`);
   for (const privateValue of [
     "PRIVACY_CANARY_NARRATION_81d3",
     "PRIVACY_CANARY_CONFLICT_81d3",
@@ -224,6 +227,9 @@ test("application Pino logger compacts worst-case telemetry below 2.35KB", async
   assert.equal(parsed.telemetry["dupBlocked"], 2);
   assert.equal(parsed.telemetry["stalled"], 1);
   assert.equal(parsed.telemetry["prior"], true);
+  assert.equal(parsed.telemetry["retries"], 3);
+  assert.equal(parsed.telemetry["circuit"], true);
+  assert.equal(parsed.telemetry["directBypass"], true);
   assert.deepEqual(parsed.telemetry, compactSwarmTelemetry(telemetry));
   assert.equal("totalTokens" in (parsed.telemetry["usage"] as object), false);
   const loggedSpecialists = parsed.telemetry["specialists"] as Array<Record<string, unknown>>;
@@ -264,6 +270,8 @@ test("unused dynamic telemetry counters are omitted", () => {
   telemetry.duplicateSpawnsBlocked = 0;
   telemetry.stalledFollowupsDetected = 0;
   telemetry.priorDigestReused = false;
+  telemetry.circuitBreakerTripped = false;
+  telemetry.directBypass = false;
   const compact = compactSwarmTelemetry(telemetry);
   assert.equal("conflictHintsSurfaced" in compact, false);
   assert.equal("fastTierCalls" in compact, false);
@@ -276,6 +284,9 @@ test("unused dynamic telemetry counters are omitted", () => {
   assert.equal("duplicateSpawnsBlocked" in compact, false);
   assert.equal("stalledFollowupsDetected" in compact, false);
   assert.equal("priorDigestReused" in compact, false);
+  assert.equal("subagentRetries" in compact, false);
+  assert.equal("circuitBreakerTripped" in compact, false);
+  assert.equal("directBypass" in compact, false);
 });
 
 test("unavailable workspace tools serialize with only their availability and size bucket", () => {

@@ -16,11 +16,13 @@ import type {
   SwarmToolTurnAdapter,
   SwarmToolTurnDefinition,
   SwarmToolTurnMessage,
+  SwarmToolTurnResult,
 } from "./swarmToolTurnAdapter.js";
 import { formatEnvelopeForPrompt, parseSpecialistEnvelope } from "./specialistEnvelope.js";
 import { EvidenceLedger } from "./evidenceLedger.js";
 import { SwarmBudgetClock } from "./swarmBudgetClock.js";
-import { isUnsupportedSwarmTierModelError, resolveSwarmModelTier } from "./swarmModelTier.js";
+import { resolveSwarmModelTier } from "./swarmModelTier.js";
+import { classifyProviderFailure } from "../providers/providerErrors.js";
 import {
   workspaceToolActivityLabel,
   type SwarmToolCoalescer,
@@ -174,6 +176,63 @@ function abortError(signal: AbortSignal): Error {
   const error = new Error(typeof signal.reason === "string" ? signal.reason : "Request aborted");
   error.name = "AbortError";
   return error;
+}
+
+function providerStatus(error: unknown): number | undefined {
+  if (!error || typeof error !== "object") return undefined;
+  const details = error as { status?: unknown; statusCode?: unknown; message?: unknown };
+  const structured =
+    typeof details.status === "number"
+      ? details.status
+      : typeof details.statusCode === "number"
+        ? details.statusCode
+        : undefined;
+  if (structured) return structured;
+  return typeof details.message === "string"
+    ? Number(details.message.match(/(?:error\s*\(|http\s+|status\s*[:=]?\s*)(\d{3})\)?/i)?.[1]) ||
+        undefined
+    : undefined;
+}
+
+function isRetryableSubagentFailure(error: unknown): boolean {
+  if (!(error instanceof Error) || error.name === "AbortError") return false;
+  const status = providerStatus(error);
+  if (status === 400 || status === 401 || status === 403) return false;
+  return (
+    status === 429 ||
+    status === 502 ||
+    status === 503 ||
+    status === 529 ||
+    classifyProviderFailure(error) === "network"
+  );
+}
+
+function isHardProviderFailure(error: unknown): boolean {
+  if (!(error instanceof Error) || error.name === "AbortError") return false;
+  return ["authentication", "rate_limit", "provider_unavailable", "network"].includes(
+    classifyProviderFailure(error)
+  );
+}
+
+function abortableRetryDelay(signal: AbortSignal, delayMs: number): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(abortError(signal));
+      return;
+    }
+    const finish = () => {
+      signal.removeEventListener("abort", cancel);
+      resolve();
+    };
+    const cancel = () => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", cancel);
+      reject(abortError(signal));
+    };
+    const timer = setTimeout(finish, delayMs);
+    signal.addEventListener("abort", cancel, { once: true });
+    if (signal.aborted) cancel();
+  });
 }
 
 function emitActivity(
@@ -371,6 +430,51 @@ function objectiveTokenOverlap(left: string, right: string): number {
   return intersection / (a.size + b.size - intersection);
 }
 
+export function shouldBypassDynamicLead(params: {
+  userMessage: string;
+  workspaceToolsEnabled: boolean;
+  workspaceManifest?: string | undefined;
+  priorDigest?: ChatSwarmDigest | undefined;
+  swarmMode?: ChatRequest["swarmMode"] | undefined;
+}): boolean {
+  const prompt = params.userMessage.trim();
+  if (!prompt || params.swarmMode === "swarm") return false;
+  if (
+    params.workspaceToolsEnabled &&
+    params.workspaceManifest?.split("\n").some((line) => line.startsWith("file\t"))
+  )
+    return false;
+  if (
+    /\b(multi[- ]angle|multiple perspectives|compare|comparison|versus|\bvs\.?\b|pros and cons|pros\s*[\/&]\s*cons|trade[- ]offs?|audit|architecture|strategy|strategic plan|plan|specialist review|review by experts|delegate)\b/i.test(
+      prompt
+    ) ||
+    /\bdecision axes?\b/i.test(prompt)
+  )
+    return false;
+  const numberedItems = prompt.match(/^\s*(?:\d+[.)]|[-*])\s+\S/gm) ?? [];
+  if ((prompt.match(/\?/g) ?? []).length > 1 || numberedItems.length > 1) return false;
+  if (
+    params.priorDigest &&
+    /\b(prior|previous|earlier|those agents|the agents|their decision|the decision|agreed constraints|caveats|what they found|follow[- ]?up)\b/i.test(
+      prompt
+    )
+  )
+    return false;
+  if (prompt.length > 140 || /\n\s*\S/.test(prompt)) return false;
+  return (
+    /^(?:hi|hello|hey|good morning|good afternoon|good evening|thanks|thank you)[!.\s]*$/i.test(
+      prompt
+    ) ||
+    /^(?:define|meaning of|what does)\s+[^?]{1,90}\??$/i.test(prompt) ||
+    /^what is\s+(?:a |an |the )?[^?]{1,80}\??$/i.test(prompt) ||
+    /^translate\s+.{1,100}\s+to\s+[a-z][a-z -]{1,30}$/i.test(prompt) ||
+    /^(?:convert\s+)?\d+(?:\.\d+)?\s*(?:mm|cm|m|km|inches?|feet|ft|miles?|mi|grams?|kg|pounds?|lb|ounces?|oz|°[cf]|celsius|fahrenheit)\s+(?:to|in)\s+(?:\d+\s*)?(?:mm|cm|m|km|inches?|feet|ft|miles?|mi|grams?|kg|pounds?|lb|ounces?|oz|°[cf]|celsius|fahrenheit)[?.!]*$/i.test(
+      prompt
+    ) ||
+    /^(?:who is|when did|how many|what year|what is the capital of)\s+[^?]{1,100}\??$/i.test(prompt)
+  );
+}
+
 export interface ConvergenceConflictEvent {
   summary: string;
   agentIds?: string[];
@@ -401,9 +505,60 @@ export function buildConvergenceBrief(
         ", " +
         (result?.confidence ?? "unknown") +
         "]: " +
-        (result?.conclusion ?? result?.headline ?? agent.summary ?? "No finding available.")
+        (result?.keyPoints[0]?.claim ??
+          result?.conclusion ??
+          result?.headline ??
+          agent.summary ??
+          "No finding available.")
       );
     });
+  const settled = agents.filter(
+    (agent) =>
+      ["idle", "closed", "completed"].includes(agent.status) && Boolean(agent.specialistResult)
+  );
+  const decisionAxes = new Map<string, ChatSubagentNode[]>();
+  for (const agent of settled) {
+    const axisId = agent.specialistResult?.axisPosition?.axisId;
+    if (!axisId) continue;
+    decisionAxes.set(axisId, [...(decisionAxes.get(axisId) ?? []), agent]);
+  }
+  const matrixRows = [...decisionAxes.entries()].flatMap(([axisId, axisAgents]) => {
+    const positions = new Map<string, ChatSubagentNode[]>();
+    for (const agent of axisAgents) {
+      const position = agent.specialistResult?.axisPosition?.position;
+      if (!position) continue;
+      positions.set(position, [...(positions.get(position) ?? []), agent]);
+    }
+    if (positions.size < 2) return [];
+    const criticCaveat =
+      settled.find((agent) => agent.archetype === "critic" && agent.specialistResult?.gaps[0])
+        ?.specialistResult?.gaps[0] ??
+      settled.find((agent) => agent.archetype === "critic")?.specialistResult?.conclusion ??
+      "none recorded";
+    const cell = (value: string, max = 110) => value.replace(/[|\n\r]+/g, " ").slice(0, max);
+    return [...positions.entries()].map(([position, supportingAgents]) => {
+      const archetypes = [
+        ...new Set(supportingAgents.map((agent) => agent.archetype ?? "specialist")),
+      ].join(", ");
+      const confidence = [
+        ...new Set(
+          supportingAgents.map((agent) => agent.specialistResult?.confidence ?? "unknown")
+        ),
+      ].join("/");
+      const strongestClaim =
+        supportingAgents[0]?.specialistResult?.keyPoints[0]?.claim ??
+        supportingAgents[0]?.specialistResult?.conclusion ??
+        "No supporting claim recorded.";
+      return `| ${cell(axisId + " · " + position, 64)} | ${cell(archetypes, 55)} (${confidence}) | ${cell(strongestClaim)} | ${cell(criticCaveat, 80)} |`;
+    });
+  });
+  const matrix = matrixRows.length
+    ? [
+        "| Option / Position | Support | Strongest claim | Critic caveat |",
+        "|---|---|---|---|",
+        ...matrixRows.slice(0, 4),
+      ]
+    : [];
   const resolved = conflictEvents
     .filter((event) => event.resolvedBy)
     .slice(0, 6)
@@ -423,15 +578,17 @@ export function buildConvergenceBrief(
     return "### " + title + "\n" + body;
   };
   return [
-    boundedSection("Agreed Constraints", agreed, 100, 610),
-    boundedSection("Settled Agent Findings", findings, 160, 660),
-    boundedSection("Resolved Conflicts", resolved, 100, 420),
+    boundedSection("Agreed Constraints", agreed, 100, 320),
+    boundedSection("Settled Agent Findings", findings, 150, 380),
+    ...(matrix.length ? [boundedSection("Option / Position Matrix", matrix, 180, 610)] : []),
+    boundedSection("Resolved Conflicts", resolved, 90, 270),
     boundedSection(
       "Unresolved Dissent & Blocking Gaps",
       unresolved.map((item) => "- " + item),
       120,
-      520
+      420
     ),
+    "Synthesis rule: Cite only agents settled in this run; preserve unresolved Critic dissent; never invent findings for failed or aborted agents.",
   ]
     .join("\n")
     .slice(0, 2_400);
@@ -530,6 +687,9 @@ export interface DynamicLeadTelemetry {
   duplicateSpawnsBlocked?: number;
   stalledFollowupsDetected?: number;
   priorDigestReused?: boolean;
+  subagentRetries?: number;
+  circuitBreakerTripped?: boolean;
+  directBypass?: boolean;
   totalModelCalls: number;
   usage: {
     inputTokens: number;
@@ -555,7 +715,7 @@ export interface DynamicLeadOrchestratorParams {
   baseParams: Omit<LlmGenerateParams, "messages" | "systemInstruction">;
   systemInstruction: string;
   goal: string;
-  priorDigest?: ChatSwarmDigest;
+  priorDigest?: ChatSwarmDigest | undefined;
   swarmId: string;
   signal: AbortSignal;
   budgetClock: SwarmBudgetClock;
@@ -635,6 +795,29 @@ export async function runDynamicLeadOrchestrator(
   const withBudgetJson = (serialized: string) => {
     const parsed = JSON.parse(serialized) as Record<string, unknown>;
     return boundedJson(withBudget(parsed));
+  };
+  let circuitBreakerTripped = false;
+  let consecutiveHardProviderFailures = 0;
+  let activeLeadTurnController: AbortController | undefined;
+  const recordHardProviderFailure = (thread: StatefulAgentThread, error: unknown) => {
+    if (thread.controller.signal.aborted || !isHardProviderFailure(error)) return;
+    consecutiveHardProviderFailures += 1;
+    if (consecutiveHardProviderFailures < 2 || circuitBreakerTripped) return;
+    circuitBreakerTripped = true;
+    params.telemetry.circuitBreakerTripped = true;
+    emitActivity(params.onProgress, {
+      type: "activity",
+      id: `${params.swarmId}-provider-circuit-open`,
+      kind: "agent",
+      summary: "Switched to direct synthesis after provider errors",
+      phase: "synthesizing",
+      status: "completed",
+    });
+    activeLeadTurnController?.abort("provider_circuit_open");
+    for (const candidate of threads.values()) {
+      if (candidate.node.id !== thread.node.id && candidate.node.status === "running")
+        candidate.controller.abort("provider_circuit_open");
+    }
   };
   const tools = [
     SPAWN_AGENT_TOOL,
@@ -863,37 +1046,92 @@ export async function runDynamicLeadOrchestrator(
                 onToolEvent: (event) => emitToolEvent(thread.node, event),
               })
             : params.generateChat(callParams);
+        const usesAgentSession = Boolean(
+          params.runAgentSession && thread.node.allowedCapabilities?.includes("workspace_files")
+        );
+        let transientRetryUsed = false;
+        const executeWithTransientRetry = async (callParams: LlmGenerateParams) => {
+          try {
+            const result = await executeSpecialist(callParams);
+            if (!usesAgentSession) recordUsage(params.telemetry, result.usage ?? null);
+            return result;
+          } catch (error) {
+            if (
+              transientRetryUsed ||
+              thread.controller.signal.aborted ||
+              params.budgetClock.remainingPreSynthesisMs() < 20_000 ||
+              !isRetryableSubagentFailure(error)
+            )
+              throw error;
+            transientRetryUsed = true;
+            params.telemetry.subagentRetries = (params.telemetry.subagentRetries ?? 0) + 1;
+            await abortableRetryDelay(thread.controller.signal, 400);
+            if (thread.controller.signal.aborted) throw abortError(thread.controller.signal);
+            const recovered = await executeSpecialist(callParams);
+            if (!usesAgentSession) recordUsage(params.telemetry, recovered.usage ?? null);
+            return recovered;
+          }
+        };
         let result: LlmGenerateResult;
+        let recoveredOnPrimaryModel = false;
         if (tier.tier === "fast") {
           params.telemetry.fastTierCalls = (params.telemetry.fastTierCalls ?? 0) + 1;
           try {
-            result = await executeSpecialist({ ...specialistParams, modelId: tier.modelId });
+            result = await executeWithTransientRetry({
+              ...specialistParams,
+              modelId: tier.modelId,
+            });
           } catch (error) {
-            if (!isUnsupportedSwarmTierModelError(error)) throw error;
+            if (
+              thread.controller.signal.aborted ||
+              params.budgetClock.remainingPreSynthesisMs() < 18_000
+            )
+              throw error;
             params.telemetry.tierFallbacks = (params.telemetry.tierFallbacks ?? 0) + 1;
-            result = await executeSpecialist(specialistParams);
+            params.telemetry.subagentRetries = (params.telemetry.subagentRetries ?? 0) + 1;
+            result = await executeWithTransientRetry(specialistParams);
+            recoveredOnPrimaryModel = true;
           }
         } else {
-          result = await executeSpecialist(specialistParams);
+          result = await executeWithTransientRetry(specialistParams);
         }
+        let envelope = parseSpecialistEnvelope(result.text, {
+          axis: thread.node.decisionAxis ?? null,
+          slotIndex: thread.slotIndex,
+        });
         if (
-          !params.runAgentSession ||
-          !thread.node.allowedCapabilities?.includes("workspace_files")
-        )
-          recordUsage(params.telemetry, result.usage ?? null);
-        const envelope = parseSpecialistEnvelope(result.text, {
+          tier.tier === "fast" &&
+          !recoveredOnPrimaryModel &&
+          envelope.parseStatus === "prose_fallback" &&
+          params.budgetClock.remainingPreSynthesisMs() >= 18_000 &&
+          !thread.controller.signal.aborted
+        ) {
+          params.telemetry.tierFallbacks = (params.telemetry.tierFallbacks ?? 0) + 1;
+          params.telemetry.subagentRetries = (params.telemetry.subagentRetries ?? 0) + 1;
+          result = await executeWithTransientRetry(specialistParams);
+          recoveredOnPrimaryModel = true;
+          envelope = parseSpecialistEnvelope(result.text, {
+            axis: thread.node.decisionAxis ?? null,
+            slotIndex: thread.slotIndex,
+          });
+        }
+        if (recoveredOnPrimaryModel) thread.node.recoveryStatus = "primary_model";
+        else if (transientRetryUsed) thread.node.recoveryStatus = "transient_retry";
+        envelope = parseSpecialistEnvelope(result.text, {
           axis: thread.node.decisionAxis ?? null,
           slotIndex: thread.slotIndex,
           evidenceLedger,
         });
         delete envelope.rawFallbackText;
         thread.latestEnvelope = envelope;
+        consecutiveHardProviderFailures = 0;
         thread.node.specialistResult = envelope;
         thread.node.summary = envelope.headline;
         appendThreadMessage(thread, { role: "assistant", content: result.text.slice(0, 4_000) });
         settleCoordinationMessages(thread, "completed");
         if (thread.node.status !== "closed") setAgentStatus(thread, "idle");
-      } catch {
+      } catch (error) {
+        recordHardProviderFailure(thread, error);
         settleCoordinationMessages(thread, "failed");
         if (thread.node.status !== "closed") {
           const status: AgentLifecycle = thread.controller.signal.aborted
@@ -927,6 +1165,12 @@ export async function runDynamicLeadOrchestrator(
   };
 
   const spawnAgent = (input: Record<string, unknown>): Record<string, unknown> => {
+    if (circuitBreakerTripped)
+      return {
+        status: "circuit_open",
+        reason: "provider_degraded",
+        hint: "Synthesize directly using available settled findings",
+      };
     const requestedHandoffs = Array.isArray(input.handoffFrom)
       ? input.handoffFrom.filter((id): id is string => typeof id === "string").slice(0, 4)
       : [];
@@ -1142,6 +1386,12 @@ export async function runDynamicLeadOrchestrator(
   };
 
   const sendInput = (input: Record<string, unknown>): Record<string, unknown> => {
+    if (circuitBreakerTripped)
+      return {
+        status: "circuit_open",
+        reason: "provider_degraded",
+        hint: "Synthesize directly using available settled findings",
+      };
     const agentId = typeof input.agentId === "string" ? input.agentId : "";
     const thread = threads.get(agentId);
     if (!thread) return { status: "rejected", reason: "unknown_agent" };
@@ -1323,16 +1573,40 @@ export async function runDynamicLeadOrchestrator(
     );
     while (turnCount < MAX_LEAD_TURNS && params.budgetClock.remainingPreSynthesisMs() > 0) {
       if (params.signal.aborted) throw abortError(params.signal);
+      if (circuitBreakerTripped) {
+        forceSynthesis = true;
+        break;
+      }
       turnCount += 1;
       params.telemetry.leadTurns = (params.telemetry.leadTurns ?? 0) + 1;
       params.telemetry.totalModelCalls += 1;
-      const turn = await params.adapter.runToolTurn({
-        messages,
-        systemPrompt: leadSystemPrompt,
-        tools,
-        signal: params.signal,
-        maxOutputTokens: 2_048,
-      });
+      const leadController = new AbortController();
+      const relayParentAbort = () => leadController.abort(params.signal.reason);
+      if (params.signal.aborted) relayParentAbort();
+      else params.signal.addEventListener("abort", relayParentAbort, { once: true });
+      activeLeadTurnController = leadController;
+      let turn: SwarmToolTurnResult;
+      try {
+        turn = await params.adapter.runToolTurn({
+          messages,
+          systemPrompt: leadSystemPrompt,
+          tools,
+          signal: leadController.signal,
+          maxOutputTokens: 2_048,
+        });
+      } catch (error) {
+        if (params.signal.aborted) throw abortError(params.signal);
+        if (!circuitBreakerTripped) throw error;
+        forceSynthesis = true;
+        break;
+      } finally {
+        params.signal.removeEventListener("abort", relayParentAbort);
+        if (activeLeadTurnController === leadController) activeLeadTurnController = undefined;
+      }
+      if (circuitBreakerTripped && turn.toolCalls.length === 0) {
+        forceSynthesis = true;
+        break;
+      }
       recordUsage(params.telemetry, turn.usage);
       if (turn.text && turn.toolCalls.length) {
         const narration = safeNarration(turn.text);

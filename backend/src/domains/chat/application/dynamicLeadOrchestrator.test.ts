@@ -11,6 +11,7 @@ import { SwarmBudgetClock } from "./swarmBudgetClock.js";
 import {
   buildConvergenceBrief,
   runDynamicLeadOrchestrator,
+  shouldBypassDynamicLead,
   type DynamicLeadTelemetry,
 } from "./dynamicLeadOrchestrator.js";
 import type {
@@ -122,6 +123,88 @@ function setup(options: {
     telemetry: options.telemetry ?? telemetry(),
   });
 }
+
+test("smart direct bypass is conservative around orchestration and continuity signals", () => {
+  const bypass = (
+    userMessage: string,
+    extra: Partial<Parameters<typeof shouldBypassDynamicLead>[0]> = {}
+  ) => shouldBypassDynamicLead({ userMessage, workspaceToolsEnabled: false, ...extra });
+  assert.equal(bypass("What is a haiku?"), true);
+  assert.equal(bypass("Convert 12 cm to inches"), true);
+  assert.equal(bypass("Compare leasing versus buying for my business."), false);
+  assert.equal(bypass("1. Audit the data\n2. Recommend a migration plan"), false);
+  assert.equal(
+    bypass("What did the agents decide?", {
+      priorDigest: { agreedDecisions: [], agentTakeaways: [], unresolvedCaveats: [] },
+    }),
+    false
+  );
+  assert.equal(
+    bypass("Hi", { workspaceToolsEnabled: true, workspaceManifest: `file\t120\tREADME.md` }),
+    false
+  );
+  assert.equal(bypass("Hi", { swarmMode: "swarm" }), false);
+});
+
+test("fast-tier prose fallback retries once on the selected model and marks recovery", async () => {
+  const previousTiering = process.env["SWARM_MODEL_TIERING_ENABLED"];
+  const previousFastModel = process.env["SWARM_FAST_MODEL_GEMINI"];
+  process.env["SWARM_MODEL_TIERING_ENABLED"] = "true";
+  process.env["SWARM_FAST_MODEL_GEMINI"] = "gemini-3.5-flash-lite";
+  const modelCalls: string[] = [];
+  const runTelemetry = telemetry();
+  let leadTurn = 0;
+  const adapter: SwarmToolTurnAdapter = {
+    providerId: "google",
+    modelUsed: "gemini-3.8-flash",
+    async runToolTurn() {
+      leadTurn += 1;
+      if (leadTurn === 1)
+        return turn({
+          toolCalls: [
+            {
+              id: "spawn",
+              name: "spawn_agent",
+              input: {
+                title: "Quick analyst",
+                archetype: "explorer",
+                objective: "Check this bounded point.",
+              },
+            },
+          ],
+        });
+      if (leadTurn === 2)
+        return turn({ toolCalls: [{ id: "wait", name: "wait_agent", input: { mode: "all" } }] });
+      return turn({ text: "The selected model completed the review.", stopReason: "end_turn" });
+    },
+  };
+  try {
+    const result = await setup({
+      adapter,
+      telemetry: runTelemetry,
+      generateChat: async (params) => {
+        modelCalls.push(params.modelId);
+        return {
+          text:
+            params.modelId === "gemini-3.5-flash-lite"
+              ? "Unstructured answer."
+              : '{"confidence":"high","hasBlockingGap":false,"headline":"Recovered","conclusion":"The selected model completed the review.","keyPoints":[],"assumptions":[],"gaps":[]}',
+          modelUsed: params.modelId,
+          providerUsed: "google",
+        };
+      },
+    });
+    assert.deepEqual(modelCalls, ["gemini-3.5-flash-lite", "gemini-3.8-flash"]);
+    assert.equal(runTelemetry.subagentRetries, 1);
+    assert.equal(runTelemetry.tierFallbacks, 1);
+    assert.equal(result.swarmState.agents[0]?.recoveryStatus, "primary_model");
+  } finally {
+    if (previousTiering === undefined) delete process.env["SWARM_MODEL_TIERING_ENABLED"];
+    else process.env["SWARM_MODEL_TIERING_ENABLED"] = previousTiering;
+    if (previousFastModel === undefined) delete process.env["SWARM_FAST_MODEL_GEMINI"];
+    else process.env["SWARM_FAST_MODEL_GEMINI"] = previousFastModel;
+  }
+});
 
 test("dynamic lead narrates, launches specialists in parallel, waits, then answers", async () => {
   let calls = 0;
@@ -1581,8 +1664,12 @@ test("convergence brief keeps agreements, resolved conflicts, and critic dissent
   assert.match(brief, /Agreed Constraints/);
   assert.match(brief, /Spend cap: Keep spend below 100k\./);
   assert.match(brief, /Resolved Conflicts[\s\S]*Timing axis was split/);
+  assert.match(brief, /Option \/ Position Matrix/);
+  assert.match(brief, /staged/);
+  assert.match(brief, /big_bang/);
   assert.match(brief, /Unresolved Dissent & Blocking Gaps/);
   assert.match(brief, /Critic: No named rollback owner\./);
+  assert.match(brief, /never invent findings for failed or aborted agents/i);
   assert.ok(brief.length <= 2_400);
 });
 
