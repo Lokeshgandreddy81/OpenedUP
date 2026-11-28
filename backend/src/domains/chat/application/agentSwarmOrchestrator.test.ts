@@ -551,6 +551,7 @@ test("Sara shares a live coordinator update and releases a now-redundant special
         },
       ],
     },
+    workspaceManifest: "file\t42\tprivate-file-sentinel.md",
     onProgress: (event) => events.push(event),
     resolveSupervisionMode: () => "active",
     telemetrySink: {
@@ -559,6 +560,7 @@ test("Sara shares a live coordinator update and releases a now-redundant special
       },
     },
     deps: {
+      toolsAvailable: true,
       generateChat: async (params) => {
         if (params.systemInstruction.includes("live swarm supervisor")) {
           return {
@@ -580,7 +582,7 @@ test("Sara shares a live coordinator update and releases a now-redundant special
       generateChatStream: async () => {
         throw new Error("Streaming is not expected in this test.");
       },
-      runAgentSession: async ({ agentId, signal }) => {
+      runAgentSession: async ({ agentId, signal, onToolEvent }) => {
         if (agentId === "pricing") {
           return {
             text: "Option A costs $40; option B costs $35 and both fit the $50 budget.",
@@ -589,6 +591,12 @@ test("Sara shares a live coordinator update and releases a now-redundant special
           };
         }
         releasedSignal = signal;
+        onToolEvent?.({
+          toolCallId: "active-tool-call",
+          toolName: "read_file",
+          status: "running",
+          summary: "Reading docs/release.md",
+        });
         return new Promise((_resolve, reject) => {
           signal?.addEventListener("abort", () => reject(signal.reason ?? new Error("Released")), {
             once: true,
@@ -626,11 +634,13 @@ test("Sara shares a live coordinator update and releases a now-redundant special
     specialists: Array<{ outcome: string }>;
     usage: { callsMissingUsage: number };
     supervision: { releasesEffective: number; activeSavedCriticalPath: boolean | null };
+    tools: { supervisionAbortedMidToolLoop: number };
   };
   assert.equal(recorded.specialists[1]?.outcome, "released_aborted");
   assert.ok(recorded.usage.callsMissingUsage >= 1);
   assert.equal(recorded.supervision.releasesEffective, 1);
   assert.equal(recorded.supervision.activeSavedCriticalPath, true);
+  assert.equal(recorded.tools.supervisionAbortedMidToolLoop, 1);
 });
 
 test("a settled specialist phase starts synthesis without waiting for supervision", async () => {
@@ -885,8 +895,16 @@ test("an injected tool-capable session adapter publishes observed tool lifecycle
       generateChatStream: async () => {
         throw new Error("Streaming is not expected in this test.");
       },
-      runAgentSession: async ({ agentId, sessionId, onToolEvent }) => {
+      runAgentSession: async ({ agentId, sessionId, onToolEvent, evidenceLedger, slotIndex }) => {
         sessionIds.add(sessionId);
+        evidenceLedger.register({
+          slotIndex,
+          toolName: "read_file",
+          capabilityId: "workspace_files",
+          sourceLabel: "docs/plan.md",
+          excerpt: "Plan evidence",
+          status: "ok",
+        });
         onToolEvent?.({
           toolCallId: "call-1",
           toolName: "Search",
@@ -898,6 +916,8 @@ test("an injected tool-capable session adapter publishes observed tool lifecycle
           toolName: "Search",
           status: "completed",
           summary: "Search completed.",
+          resultStatus: "ok",
+          coalescedHit: false,
           durationMs: 25,
         });
         return {
@@ -911,10 +931,14 @@ test("an injected tool-capable session adapter publishes observed tool lifecycle
 
   assert.equal(sessionIds.size, 2);
   assert.equal(result.swarmState.toolsAvailable, true);
-  assert.equal(result.swarmState.toolEvents.length, 2);
-  assert.ok(result.swarmState.toolEvents.every((event) => event.status === "completed"));
-  assert.notEqual(result.swarmState.toolEvents[0]?.id, result.swarmState.toolEvents[1]?.id);
-  assert.equal(events.filter((event) => event.type === "swarm_tool_update").length, 4);
+  assert.equal(result.swarmState.toolEvents.length, 0);
+  assert.ok(result.swarmState.agents.every((agent) => agent.toolSummary?.calls === 1));
+  const liveToolUpdates = events.filter((event) => event.type === "swarm_tool_update");
+  assert.equal(liveToolUpdates.length, 2);
+  if (liveToolUpdates[0]?.type !== "swarm_tool_update" || liveToolUpdates[1]?.type !== "swarm_tool_update") {
+    assert.fail("Expected one ephemeral running activity per specialist.");
+  }
+  assert.notEqual(liveToolUpdates[0].toolEvent.id, liveToolUpdates[1].toolEvent.id);
 });
 
 test("tool-session accounting aggregates turns and keeps partial evidence for Sara", async () => {
@@ -1920,4 +1944,182 @@ test("structured specialist results reach Sara as formatted findings and retain 
     record.specialists.map((specialist) => specialist.parseStatus),
     ["strict_json", "strict_json"]
   );
+});
+
+test("tool telemetry is aggregated, privacy-safe, and counts supervision aborts inside tool work", async () => {
+  let telemetry: unknown;
+  const sentinelValues = [
+    "directory-private-sentinel",
+    "filename-private-sentinel",
+    "content-private-sentinel",
+    "query-private-sentinel",
+  ];
+  const runResult = await runAgentSwarmOrchestration({
+    payload: makeRequest({ swarmMode: "swarm" }),
+    baseParams: { modelId: "gemini-3.8-flash" },
+    systemInstruction: "You are Sara.",
+    workspaceManifest: "file\t120\tfilename-private-sentinel.md",
+    plan: {
+      mode: "swarm",
+      goal: "Check a workspace fixture",
+      planningFallback: false,
+      specialists: [
+        { id: "mixed", name: "Workspace reviewer", role: "Reader", objective: "Inspect files." },
+        { id: "loop", name: "Tool runner", role: "Reader", objective: "Check one file." },
+      ],
+    },
+    resolveSupervisionMode: () => "active",
+    telemetrySink: {
+      record: (record) => {
+        telemetry = record;
+      },
+    },
+    deps: {
+      toolsAvailable: true,
+      generateChat: async (params) => {
+        if (params.systemInstruction.includes("live swarm supervisor")) {
+          return {
+            text: JSON.stringify({
+              update: "The completed workspace review covers the remaining check.",
+              releaseAgentId: "loop",
+              reason: "The review already covered this assignment.",
+            }),
+            modelUsed: "gemini-3.8-flash",
+            providerUsed: "google",
+          };
+        }
+        if (params.systemInstruction.includes("adversarial auditor")) {
+          return {
+            text: JSON.stringify({ verdict: "clean", issues: [] }),
+            modelUsed: "gemini-3.8-flash",
+            providerUsed: "google",
+          };
+        }
+        return {
+          text: "Final answer.",
+          modelUsed: "gemini-3.8-flash",
+          providerUsed: "google",
+        };
+      },
+      generateChatStream: async () => {
+        throw new Error("Streaming is not expected in this test.");
+      },
+      runAgentSession: async ({ agentId, slotIndex, signal, evidenceLedger, onToolEvent, onWrapUp }) => {
+        if (agentId === "loop") {
+          onToolEvent?.({
+            toolCallId: "active-loop-call",
+            toolName: "read_file",
+            status: "running",
+            summary: "Reading docs/plan.md",
+          });
+          return new Promise((_resolve, reject) => {
+            signal?.addEventListener(
+              "abort",
+              () => {
+                evidenceLedger.register({
+                  slotIndex,
+                  toolName: "read_file",
+                  capabilityId: "workspace_files",
+                  sourceLabel: sentinelValues[1]!,
+                  excerpt: sentinelValues[2]!,
+                  status: "aborted",
+                });
+                onToolEvent?.({
+                  toolCallId: "active-loop-call",
+                  toolName: "read_file",
+                  status: "failed",
+                  summary: "Workspace lookup stopped",
+                  resultStatus: "aborted",
+                  coalescedHit: false,
+                  durationMs: 9,
+                });
+                reject(signal.reason ?? new Error("Released"));
+              },
+              { once: true }
+            );
+          });
+        }
+
+        const calls = [
+          { status: "ok" as const, coalescedHit: false, durationMs: 10 },
+          { status: "empty" as const, coalescedHit: false, durationMs: 20 },
+          { status: "ok" as const, coalescedHit: true, durationMs: 3 },
+          { status: "failed" as const, coalescedHit: false, durationMs: 30 },
+        ];
+        calls.forEach((call, index) => {
+          const toolCallId = `mixed-call-${index}`;
+          onToolEvent?.({
+            toolCallId,
+            toolName: index === 1 ? "search_files" : "read_file",
+            status: "running",
+            summary: index === 1 ? "Searching workspace" : "Reading docs/plan.md",
+          });
+          evidenceLedger.register({
+            slotIndex,
+            toolName: index === 1 ? "search_files" : "read_file",
+            capabilityId: "workspace_files",
+            sourceLabel: `${sentinelValues[0]}/${sentinelValues[1]}`,
+            excerpt: sentinelValues[2]!,
+            status: call.status,
+          });
+          onToolEvent?.({
+            toolCallId,
+            toolName: index === 1 ? "search_files" : "read_file",
+            status: call.status === "failed" ? "failed" : "completed",
+            summary:
+              call.status === "ok" ? "Workspace lookup completed" : "Workspace lookup ended",
+            resultStatus: call.status,
+            coalescedHit: call.coalescedHit,
+            durationMs: call.durationMs,
+          });
+        });
+        onWrapUp?.("call_limit");
+        return {
+          text: JSON.stringify({
+            confidence: "high",
+            hasBlockingGap: false,
+            axisPosition: null,
+            headline: "Reviewed workspace evidence.",
+            conclusion: "One unsupported claim was safely downgraded.",
+            keyPoints: [
+              {
+                claim: "This fixture claim is ungrounded.",
+                basis: "tool_evidence",
+                evidenceRefs: ["ev_s8_1"],
+                confidence: "high",
+              },
+            ],
+            assumptions: [],
+            gaps: [],
+          }),
+          modelUsed: "gemini-3.8-flash",
+          providerUsed: "google",
+        };
+      },
+    },
+  });
+
+  const record = telemetry as {
+    tools: Record<string, unknown>;
+    specialists: Array<{ ungroundedEvidenceClaimsDowngraded: number }>;
+  };
+  assert.deepEqual(record.tools, {
+    available: true,
+    workspaceFileCountBucket: "1-5",
+    callsAttempted: 5,
+    callsSucceeded: 2,
+    callsEmpty: 1,
+    callsFailed: 1,
+    callsAborted: 1,
+    coalescedHits: 1,
+    forcedWrapUpSlots: 1,
+    ungroundedClaimsDowngraded: 1,
+    supervisionAbortedMidToolLoop: 1,
+    toolElapsedTotalMs: 69,
+  });
+  assert.equal(record.specialists[0]?.ungroundedEvidenceClaimsDowngraded, 1);
+  const serializedTelemetry = JSON.stringify(telemetry);
+  for (const sentinel of sentinelValues) assert.doesNotMatch(serializedTelemetry, new RegExp(sentinel));
+  assert.equal(runResult.swarmState.toolEvents.length, 0);
+  assert.equal(runResult.swarmState.agents[0]?.toolSummary?.calls, 4);
 });

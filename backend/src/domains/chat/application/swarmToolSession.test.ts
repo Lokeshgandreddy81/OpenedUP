@@ -10,10 +10,8 @@ import {
   type SwarmToolSessionRequest,
 } from "./swarmToolSession.js";
 import type { SwarmToolTurnAdapter, SwarmToolTurnResult } from "./swarmToolTurnAdapter.js";
-import {
-  createAnthropicSwarmToolTurnAdapter,
-  supportsSwarmTools,
-} from "../providers/anthropicSwarmToolAdapter.js";
+import { createAnthropicSwarmToolTurnAdapter } from "../providers/anthropicSwarmToolAdapter.js";
+import { supportsSwarmTools } from "../providers/swarmToolAdapters.js";
 
 const envelope = JSON.stringify({
   confidence: "high",
@@ -187,6 +185,52 @@ test("coalesced workspace results receive distinct slot-owned evidence records",
     { slotIndex: 1, evidenceLedger: ledger }
   );
   assert.equal(slotOneClaim.keyPoints[0]?.basis, "tool_evidence");
+});
+
+test("malformed provider arguments become a safe tool error without executing the tool", async () => {
+  let toolExecutions = 0;
+  let turnIndex = 0;
+  let returnedToolResult: unknown;
+  const session = createSwarmToolSession({
+    adapter: adapter(async (params) => {
+      if (params.tools.length === 0) return turn({ text: envelope });
+      turnIndex += 1;
+      if (turnIndex === 1) {
+        return turn({
+          stopReason: "tool_use",
+          toolCalls: [
+            {
+              id: "bad-args",
+              name: "read_file",
+              input: {},
+              inputError: "invalid_arguments",
+            },
+          ],
+        });
+      }
+      const lastMessage = params.messages.at(-1);
+      returnedToolResult = Array.isArray(lastMessage?.content) ? lastMessage.content[0] : null;
+      return turn();
+    }),
+    tools: [
+      readTool(async () => {
+        toolExecutions += 1;
+        return { status: "ok", sourceLabel: "plan.md", excerpt: "must not execute" };
+      }),
+    ],
+  });
+
+  const result = await session.run(request());
+  assert.equal(result.text, envelope);
+  assert.equal(toolExecutions, 0);
+  assert.deepEqual(JSON.parse(String((returnedToolResult as { content?: unknown })?.content)), {
+    evidenceId: "ev_s0_1",
+    status: "failed",
+    sourceLabel: "read_file",
+    excerpt: "",
+    errorCode: "invalid_arguments",
+  });
+  assert.equal((returnedToolResult as { is_error?: unknown })?.is_error, true);
 });
 
 test("three tool steps force one stateless wrap-up turn", async () => {
@@ -395,10 +439,10 @@ test("missing usage on an aborted model turn does not erase prior turn usage", a
   assert.equal(turnIndex, 2);
 });
 
-test("non-Anthropic providers do not expose the swarm tool adapter", () => {
+test("providers expose swarm tool support only through implemented adapters", () => {
   assert.equal(supportsSwarmTools("anthropic"), true);
-  assert.equal(supportsSwarmTools("openai"), false);
-  assert.equal(supportsSwarmTools("google"), false);
+  assert.equal(supportsSwarmTools("openai"), true);
+  assert.equal(supportsSwarmTools("google"), true);
   assert.equal(
     createAnthropicSwarmToolTurnAdapter({
       modelId: "gemini-3.8-flash",

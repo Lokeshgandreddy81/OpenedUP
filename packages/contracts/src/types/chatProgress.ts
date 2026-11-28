@@ -43,6 +43,12 @@ export interface SpecialistEnvelope {
   rawFallbackText?: string;
 }
 
+export interface ChatAgentToolSummary {
+  calls: number;
+  grounded: number;
+  partialEvidence: boolean;
+}
+
 export type ChatSwarmPhase =
   | "planning"
   | "spawning"
@@ -65,6 +71,7 @@ export interface ChatSubagentNode {
   status: ChatSubagentStatus;
   specialistResult?: SpecialistEnvelope;
   reviewStatus?: ChatSubagentReviewStatus;
+  toolSummary?: ChatAgentToolSummary;
   summary?: string;
   releaseReason?: string;
   durationMs?: number;

@@ -324,49 +324,82 @@ export function AgentSwarmPanel({
           </button>
           {isExpanded && (
             <div className="space-y-1.5" aria-label="Subagents">
-              {swarm.agents.map((agent) => (
-                <details key={agent.id} className="space-y-1.5">
-                  <summary
-                    data-testid="chat-agent-row"
-                    data-agent-status={agent.status}
-                    data-review-status={agent.reviewStatus ?? "none"}
-                    aria-label={`${agent.name}; ${statusLabel(agent.status, agent.reviewStatus)}`}
-                    className="group flex w-fit max-w-full cursor-pointer list-none items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700"
-                  >
-                    <AgentState status={agent.status} reviewStatus={agent.reviewStatus} />
-                    <span className="truncate">{agent.name}</span>
-                    {agent.specialistResult && (
-                      <>
-                        <span className="min-w-0 flex-1 truncate text-xs text-neutral-600">
-                          {agent.specialistResult.headline}
+              {swarm.agents.map((agent) => {
+                const toolActivity =
+                  agent.status === "running"
+                    ? swarm.toolEvents.find(
+                        (event) => event.agentId === agent.id && event.status === "running"
+                      )?.summary
+                    : undefined;
+                const toolSummary = agent.toolSummary;
+                return (
+                  <details key={agent.id} className="space-y-1.5">
+                    <summary
+                      data-testid="chat-agent-row"
+                      data-agent-status={agent.status}
+                      data-review-status={agent.reviewStatus ?? "none"}
+                      aria-label={`${agent.name}; ${statusLabel(agent.status, agent.reviewStatus)}`}
+                      className="group flex w-fit max-w-full cursor-pointer list-none items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700"
+                    >
+                      <AgentState status={agent.status} reviewStatus={agent.reviewStatus} />
+                      <span className="truncate">{agent.name}</span>
+                      {toolActivity && (
+                        <span
+                          className="inline-flex min-w-0 flex-1 items-center gap-1.5 truncate rounded-full bg-emerald-50 px-2 py-0.5 text-left text-xs font-medium text-emerald-800"
+                          role="status"
+                          aria-live="polite"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"
+                          />
+                          {toolActivity}
                         </span>
-                        <span className="shrink-0 text-[11px] text-neutral-500">
-                          {agent.specialistResult.confidence} ·{" "}
-                          {agent.specialistResult.unverifiedAssumptionsCount} assumption
-                          {agent.specialistResult.unverifiedAssumptionsCount === 1 ? "" : "s"}
-                          {agent.specialistResult.hasBlockingGap ? " · gap" : ""}
+                      )}
+                      {toolSummary && agent.status !== "running" && (
+                        <span
+                          aria-label={`${toolSummary.calls} workspace checks; ${toolSummary.partialEvidence ? "partial evidence" : `${toolSummary.grounded} grounded`}`}
+                          className="shrink-0 rounded-full border border-neutral-300 bg-neutral-50 px-2 py-0.5 text-xs tabular-nums text-neutral-700"
+                          data-testid="chat-agent-tool-summary"
+                        >
+                          {toolSummary.partialEvidence
+                            ? `${toolSummary.calls} ${toolSummary.calls === 1 ? "check" : "checks"} · partial evidence`
+                            : `${toolSummary.calls} ${toolSummary.calls === 1 ? "check" : "checks"} · ${toolSummary.grounded} grounded`}
                         </span>
-                      </>
-                    )}
-                    {(agent.status === "failed" || agent.reviewStatus === "failed") && (
-                      <span className="shrink-0 text-xs text-red-600" role="status">
-                        Failed
-                      </span>
-                    )}
-                    {agent.status === "cancelled" && (
-                      <span className="shrink-0 text-xs text-neutral-500" role="status">
-                        Stopped
-                      </span>
-                    )}
-                    <ChevronDown
-                      size={13}
-                      aria-hidden="true"
-                      className="shrink-0 text-neutral-400 transition-transform group-open:rotate-180"
-                    />
-                  </summary>
-                  <AgentTrace agent={agent} swarm={swarm} />
-                </details>
-              ))}
+                      )}
+                      {agent.specialistResult && (
+                        <>
+                          <span className="min-w-0 flex-1 truncate text-xs text-neutral-600">
+                            {agent.specialistResult.headline}
+                          </span>
+                          <span className="shrink-0 text-[11px] text-neutral-500">
+                            {agent.specialistResult.confidence} ·{" "}
+                            {agent.specialistResult.unverifiedAssumptionsCount} assumption
+                            {agent.specialistResult.unverifiedAssumptionsCount === 1 ? "" : "s"}
+                            {agent.specialistResult.hasBlockingGap ? " · gap" : ""}
+                          </span>
+                        </>
+                      )}
+                      {(agent.status === "failed" || agent.reviewStatus === "failed") && (
+                        <span className="shrink-0 text-xs text-red-600" role="status">
+                          Failed
+                        </span>
+                      )}
+                      {agent.status === "cancelled" && (
+                        <span className="shrink-0 text-xs text-neutral-500" role="status">
+                          Stopped
+                        </span>
+                      )}
+                      <ChevronDown
+                        size={13}
+                        aria-hidden="true"
+                        className="shrink-0 text-neutral-400 transition-transform group-open:rotate-180"
+                      />
+                    </summary>
+                    <AgentTrace agent={agent} swarm={swarm} />
+                  </details>
+                );
+              })}
             </div>
           )}
 

@@ -9,7 +9,7 @@ import {
   type SpecialistTelemetry,
   type SwarmRunTelemetry,
 } from "./swarmTelemetry.js";
-import { createSwarmTelemetrySink } from "./swarmTelemetrySink.js";
+import { compactSwarmTelemetry, createSwarmTelemetrySink } from "./swarmTelemetrySink.js";
 
 function worstCaseTelemetry(): SwarmRunTelemetry {
   const shadowCounterfactual = {
@@ -30,7 +30,8 @@ function worstCaseTelemetry(): SwarmRunTelemetry {
     usageReported: true,
     inputTokens: 10_000,
     outputTokens: 1_200,
-    shadowCounterfactual,
+    // A slot cannot be its own shadow-release target, so at most three of four slots carry this.
+    shadowCounterfactual: slotIndex === 0 ? null : shadowCounterfactual,
     parseStatus: "repaired_json",
     ungroundedEvidenceClaimsDowngraded: 0,
   }));
@@ -40,7 +41,7 @@ function worstCaseTelemetry(): SwarmRunTelemetry {
     runId: "swarm-b20be83f",
     recordedAtIso: "2026-11-28T00:00:00.000Z",
     provider: "google",
-    model: "gemini-3.5-flash-lite",
+    model: "claude-sonnet-4-5-20250929-production-alias",
     toolsEnabled: false,
     supervisionMode: "shadow",
     totalElapsedMs: 90_000,
@@ -65,6 +66,20 @@ function worstCaseTelemetry(): SwarmRunTelemetry {
       synthesisMs: 25_000,
     },
     specialists,
+    tools: {
+      available: true,
+      workspaceFileCountBucket: "31+",
+      callsAttempted: 20,
+      callsSucceeded: 8,
+      callsEmpty: 3,
+      callsFailed: 4,
+      callsAborted: 5,
+      coalescedHits: 12,
+      forcedWrapUpSlots: 4,
+      ungroundedClaimsDowngraded: 20,
+      supervisionAbortedMidToolLoop: 3,
+      toolElapsedTotalMs: 120_000,
+    },
     supervision: {
       checksQueued: 4,
       checksStarted: 4,
@@ -108,7 +123,7 @@ test("worst-case four-specialist telemetry serializes below the 3.5KB Vercel lin
   assert.ok(serializedBytes < 3_500, `serialized telemetry was ${serializedBytes} bytes`);
 });
 
-test("application Pino logger preserves worst-case telemetry under the 3.5KB line budget", async (t) => {
+test("application Pino logger compacts worst-case telemetry below 2.5KB", async (t) => {
   const output: string[] = [];
   const destination = new Writable({
     write(chunk: Buffer | string, _encoding, callback) {
@@ -116,7 +131,11 @@ test("application Pino logger preserves worst-case telemetry under the 3.5KB lin
       callback();
     },
   });
-  const applicationLogger = createApplicationLogger(destination);
+  const applicationLogger = createApplicationLogger(destination).child({
+    reqId: "request-7f4ccf5d-4682-44e9-a293-5d2d8bf66c79",
+    deploymentId: "dpl_1234567890abcdefghijklmnopqrstuv",
+    route: "/api/chat/conversations/:conversationId/messages/stream",
+  });
   const sink = createSwarmTelemetrySink((fields) => applicationLogger.info(fields));
   const telemetry = worstCaseTelemetry();
 
@@ -127,26 +146,63 @@ test("application Pino logger preserves worst-case telemetry under the 3.5KB lin
   const [line] = output;
   assert.ok(line);
   const serializedBytes = Buffer.byteLength(line, "utf8");
-  t.diagnostic(`Complete Pino telemetry line: ${serializedBytes} bytes`);
-  assert.ok(serializedBytes < 3_500);
+  t.diagnostic(`Complete production-like Pino telemetry line: ${serializedBytes} bytes`);
+  assert.ok(serializedBytes < 2_500, `serialized Pino line was ${serializedBytes} bytes`);
   const parsed = JSON.parse(line) as {
     level: number;
     event: string;
-    telemetry: SwarmRunTelemetry;
+    telemetry: Record<string, unknown>;
   };
   assert.equal(parsed.level, 30, "the production info-level record must not be filtered");
   assert.equal(parsed.event, "swarm_run_telemetry");
-  assert.deepEqual(parsed.telemetry.specialists, telemetry.specialists);
+  assert.equal(parsed.telemetry["logFormat"], "compact-v1");
+  assert.deepEqual(parsed.telemetry, compactSwarmTelemetry(telemetry));
+  assert.equal("totalTokens" in (parsed.telemetry["usage"] as object), false);
+  const loggedSpecialists = parsed.telemetry["specialists"] as Array<Record<string, unknown>>;
+  const loggedVerification = parsed.telemetry["verification"] as Record<string, unknown>;
+  assert.equal(loggedSpecialists.length, 4);
   assert.deepEqual(
-    parsed.telemetry.verification.triggerReasons,
-    telemetry.verification.triggerReasons
+    loggedSpecialists.map((specialist) => specialist["i"]),
+    [0, 1, 2, 3]
   );
-  assert.deepEqual(
-    parsed.telemetry.specialists[3]?.shadowCounterfactual,
-    telemetry.specialists[3]?.shadowCounterfactual
-  );
-  assert.equal(parsed.telemetry.phases.supervisionBlockingTailMs, 0);
-  assert.equal(parsed.telemetry.verification.skippedReason, null);
+  assert.equal("sh" in (loggedSpecialists[0] ?? {}), false);
+  assert.deepEqual(loggedSpecialists[3]?.["sh"], {
+    d: 12_345,
+    t: 3,
+    e: 54_321,
+    c: 6_000,
+    o: 1_200,
+    b: "stream_chars_ratio",
+  });
+  assert.deepEqual(loggedVerification["triggers"], telemetry.verification.triggerReasons);
+  const loggedTools = parsed.telemetry["tools"] as Record<string, unknown>;
+  assert.equal(loggedTools["attempted"], telemetry.tools.callsAttempted);
+  assert.equal(loggedTools["succeeded"], telemetry.tools.callsSucceeded);
+  assert.equal(loggedTools["ungroundedClaims"], telemetry.tools.ungroundedClaimsDowngraded);
+  assert.equal((parsed.telemetry["phases"] as Record<string, unknown>)["blockingTail"], 0);
+  assert.equal("skippedReason" in loggedVerification, false);
+});
+
+test("unavailable workspace tools serialize with only their availability and size bucket", () => {
+  const telemetry = worstCaseTelemetry();
+  telemetry.tools = {
+    available: false,
+    workspaceFileCountBucket: "0",
+    callsAttempted: 0,
+    callsSucceeded: 0,
+    callsEmpty: 0,
+    callsFailed: 0,
+    callsAborted: 0,
+    coalescedHits: 0,
+    forcedWrapUpSlots: 0,
+    ungroundedClaimsDowngraded: 0,
+    supervisionAbortedMidToolLoop: 0,
+    toolElapsedTotalMs: 0,
+  };
+  assert.deepEqual(compactSwarmTelemetry(telemetry)["tools"], {
+    available: false,
+    workspaceFileCountBucket: "0",
+  });
 });
 
 test("supervision mode is stable per run and explicit settings override sampling", () => {

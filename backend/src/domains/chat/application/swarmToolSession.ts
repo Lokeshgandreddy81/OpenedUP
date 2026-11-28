@@ -1,6 +1,10 @@
 import type { CapabilityId, ChatMessage } from "@charan-interiors/contracts";
 import type { LlmGenerateParams, LlmGenerateResult } from "../providers/llm.service.js";
-import type { SwarmToolDefinition, SwarmToolExecutionResult } from "./swarmWorkspaceTools.js";
+import {
+  workspaceToolActivityLabel,
+  type SwarmToolDefinition,
+  type SwarmToolExecutionResult,
+} from "./swarmWorkspaceTools.js";
 import { SwarmToolCoalescer } from "./swarmWorkspaceTools.js";
 import type { EvidenceLedger, EvidenceRecord } from "./evidenceLedger.js";
 import type { SwarmToolTurnAdapter, SwarmToolTurnMessage } from "./swarmToolTurnAdapter.js";
@@ -29,8 +33,11 @@ export interface SwarmToolSessionRequest {
     toolName: string;
     status: "running" | "completed" | "failed";
     summary: string;
+    resultStatus?: SwarmToolExecutionResult["status"];
+    coalescedHit?: boolean;
     durationMs?: number;
   }) => void;
+  onWrapUp?: (reason: "step_limit" | "call_limit" | "wrap_up_reserve") => void;
 }
 
 type SwarmToolTurnResult = Awaited<ReturnType<SwarmToolTurnAdapter["runToolTurn"]>>;
@@ -103,6 +110,7 @@ export function createSwarmToolSession(params: {
       let callsMade = 0;
       let toolSteps = 0;
       let requestedTools = false;
+      let forcedWrapUpReason: "step_limit" | "call_limit" | "wrap_up_reserve" | null = null;
       let finalText = "";
       let finalStopReason: SwarmToolTurnResult["stopReason"] = "end_turn";
 
@@ -130,7 +138,10 @@ export function createSwarmToolSession(params: {
 
       while (true) {
         if (request.signal.aborted) throw abortError(request.signal);
-        if (request.remainingBudgetMs() <= SWARM_TOOL_SESSION_LIMITS.wrapUpReserveMs) break;
+        if (request.remainingBudgetMs() <= SWARM_TOOL_SESSION_LIMITS.wrapUpReserveMs) {
+          if (requestedTools) forcedWrapUpReason = "wrap_up_reserve";
+          break;
+        }
         const turn = await invoke({
           messages: conversation,
           systemPrompt: request.systemPrompt,
@@ -151,7 +162,10 @@ export function createSwarmToolSession(params: {
         }
         requestedTools = true;
 
-        if (request.remainingBudgetMs() <= SWARM_TOOL_SESSION_LIMITS.wrapUpReserveMs) break;
+        if (request.remainingBudgetMs() <= SWARM_TOOL_SESSION_LIMITS.wrapUpReserveMs) {
+          forcedWrapUpReason = "wrap_up_reserve";
+          break;
+        }
 
         toolSteps += 1;
         const callsRemaining = SWARM_TOOL_SESSION_LIMITS.maxToolCallsTotal - callsMade;
@@ -161,7 +175,14 @@ export function createSwarmToolSession(params: {
           dispatched.map(async (toolCall) => {
             if (request.signal.aborted) throw abortError(request.signal);
             const tool = toolByName.get(toolCall.name);
-            if (!tool || !allowed.has(tool.capabilityId)) {
+            if (toolCall.inputError || !tool || !allowed.has(tool.capabilityId)) {
+              const failureCode = toolCall.inputError ?? "not_found";
+              request.onToolEvent?.({
+                toolCallId: toolCall.id,
+                toolName: "workspace_files",
+                status: "running",
+                summary: "Checking workspace files",
+              });
               const record = request.evidenceLedger.register({
                 toolName: toolCall.name,
                 slotIndex: request.slotIndex,
@@ -174,8 +195,17 @@ export function createSwarmToolSession(params: {
                 status: "failed",
                 sourceLabel: toolCall.name,
                 excerpt: "",
-                errorCode: "not_found",
+                errorCode: failureCode,
               };
+              request.onToolEvent?.({
+                toolCallId: toolCall.id,
+                toolName: "workspace_files",
+                status: "failed",
+                summary: "Workspace check failed",
+                resultStatus: "failed",
+                coalescedHit: false,
+                durationMs: 0,
+              });
               return {
                 type: "tool_result",
                 tool_use_id: toolCall.id,
@@ -189,12 +219,7 @@ export function createSwarmToolSession(params: {
               toolCallId: toolCall.id,
               toolName: tool.name,
               status: "running",
-              summary:
-                tool.name === "read_file"
-                  ? "Reading workspace files"
-                  : tool.name === "search_files"
-                    ? "Searching workspace files"
-                    : "Listing workspace files",
+              summary: workspaceToolActivityLabel(tool.name, toolCall.input),
             });
             const outcome = await coalescer.execute({
               tool,
@@ -228,6 +253,8 @@ export function createSwarmToolSession(params: {
                     : outcome.result.status === "aborted"
                       ? "Workspace lookup stopped"
                       : "Workspace lookup failed",
+              resultStatus: outcome.result.status,
+              coalescedHit: outcome.coalescedHit,
               durationMs: outcome.elapsedMs || Math.max(0, (params.now?.() ?? Date.now()) - start),
             });
             return {
@@ -268,6 +295,13 @@ export function createSwarmToolSession(params: {
           request.remainingBudgetMs() <= SWARM_TOOL_SESSION_LIMITS.wrapUpReserveMs
         ) {
           if (request.signal.aborted) throw abortError(request.signal);
+          if (callsMade >= SWARM_TOOL_SESSION_LIMITS.maxToolCallsTotal) {
+            forcedWrapUpReason = "call_limit";
+          } else if (toolSteps >= SWARM_TOOL_SESSION_LIMITS.maxToolSteps) {
+            forcedWrapUpReason = "step_limit";
+          } else if (request.remainingBudgetMs() <= SWARM_TOOL_SESSION_LIMITS.wrapUpReserveMs) {
+            forcedWrapUpReason = "wrap_up_reserve";
+          }
           break;
         }
       }
@@ -283,6 +317,7 @@ export function createSwarmToolSession(params: {
         };
       }
 
+      if (forcedWrapUpReason) request.onWrapUp?.(forcedWrapUpReason);
       const wrapUp = await invoke({
         messages: [
           {

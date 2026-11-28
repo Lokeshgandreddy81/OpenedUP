@@ -8,7 +8,12 @@ export interface SwarmToolTurnMessage {
 
 export interface SwarmToolTurnResult {
   text: string;
-  toolCalls: Array<{ id: string; name: string; input: Record<string, unknown> }>;
+  toolCalls: Array<{
+    id: string;
+    name: string;
+    input: Record<string, unknown>;
+    inputError?: "invalid_arguments";
+  }>;
   stopReason: "end_turn" | "tool_use" | "max_tokens" | "aborted";
   usage: { inputTokens: number; outputTokens: number; totalTokens: number } | null;
 }

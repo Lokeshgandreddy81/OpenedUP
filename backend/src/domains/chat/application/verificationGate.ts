@@ -61,7 +61,20 @@ export function evaluateVerificationTrigger(params: {
   ) {
     reasons.push("low_confidence");
   }
-  if (specialists.some(({ outcome }) => outcome === "failed" || outcome === "timed_out")) {
+  const isToolFailureGap = (specialist: (typeof specialists)[number]) => {
+    const results = specialist.toolResults ?? [];
+    return (
+      results.length > 0 &&
+      results.every((result) => result.status === "failed" || result.status === "aborted")
+    );
+  };
+  if (
+    specialists.some(
+      (specialist) =>
+        (specialist.outcome === "failed" || specialist.outcome === "timed_out") &&
+        !isToolFailureGap(specialist)
+    )
+  ) {
     reasons.push("partial_coverage");
   }
   const highAssumptionSlots = completed.filter(({ envelope }) => {
@@ -83,15 +96,7 @@ export function evaluateVerificationTrigger(params: {
   ) {
     reasons.push("ungrounded_evidence_claim");
   }
-  if (
-    specialists.some(({ toolResults = [] }) => {
-      const attempted = toolResults.length;
-      return (
-        attempted > 0 &&
-        toolResults.every((result) => result.status === "failed" || result.status === "aborted")
-      );
-    })
-  ) {
+  if (specialists.some(isToolFailureGap)) {
     reasons.push("tool_failure_gap");
   }
 

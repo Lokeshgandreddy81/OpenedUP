@@ -16,10 +16,6 @@ import type {
   SwarmToolTurnResult,
 } from "../application/swarmToolTurnAdapter.js";
 
-export function supportsSwarmTools(provider: ProviderId): boolean {
-  return PROVIDER_CATALOG[provider]?.supportsSwarmTools === true;
-}
-
 export function createAnthropicSwarmToolTurnAdapter(
   llmParams: Pick<
     LlmGenerateParams,
@@ -36,7 +32,12 @@ export function createAnthropicSwarmToolTurnAdapter(
     llmParams.modelId === "custom-model"
       ? (llmParams.customProvider ?? "custom")
       : modelMeta.provider;
-  if (!supportsSwarmTools(provider) || !isValidApiKey(llmParams.injectedApiKey)) return null;
+  if (
+    provider !== "anthropic" ||
+    PROVIDER_CATALOG[provider]?.supportsSwarmTools !== true ||
+    !isValidApiKey(llmParams.injectedApiKey)
+  )
+    return null;
 
   const credentials = resolveProviderCredentials(
     llmParams.modelId,

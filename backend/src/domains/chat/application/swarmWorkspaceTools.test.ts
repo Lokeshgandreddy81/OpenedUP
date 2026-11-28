@@ -6,6 +6,8 @@ import path from "node:path";
 import {
   createWorkspaceFileTools,
   SwarmToolCoalescer,
+  isWorkspaceToolsFeatureEnabled,
+  workspaceToolActivityLabel,
   type SwarmToolDefinition,
 } from "./swarmWorkspaceTools.js";
 
@@ -47,6 +49,41 @@ function tool(
   return found;
 }
 
+test("workspace activity labels are deterministic and keep arguments private", () => {
+  const query = "private-query-sentinel";
+  assert.equal(workspaceToolActivityLabel("list_files", {}), "Listing workspace files");
+  assert.equal(
+    workspaceToolActivityLabel("read_file", { path: "docs/plan.md" }),
+    "Reading docs/plan.md"
+  );
+  assert.equal(
+    workspaceToolActivityLabel("read_file", { path: "/private/user/secret.txt" }),
+    "Reading workspace files"
+  );
+  assert.equal(workspaceToolActivityLabel("search_files", { query }), "Searching workspace");
+  assert.doesNotMatch(workspaceToolActivityLabel("search_files", { query }), new RegExp(query));
+  assert.ok(
+    workspaceToolActivityLabel("read_file", { path: `${"nested/".repeat(20)}plan.md` }).length <= 80
+  );
+});
+
+test("workspace tools require an explicit feature flag", () => {
+  const previous = process.env["SWARM_WORKSPACE_TOOLS_ENABLED"];
+  try {
+    delete process.env["SWARM_WORKSPACE_TOOLS_ENABLED"];
+    assert.equal(isWorkspaceToolsFeatureEnabled(), false);
+    assert.equal(isWorkspaceToolsFeatureEnabled("false"), false);
+    assert.equal(isWorkspaceToolsFeatureEnabled("TRUE"), true);
+    process.env["SWARM_WORKSPACE_TOOLS_ENABLED"] = "false";
+    assert.equal(isWorkspaceToolsFeatureEnabled(), false);
+    process.env["SWARM_WORKSPACE_TOOLS_ENABLED"] = "true";
+    assert.equal(isWorkspaceToolsFeatureEnabled(), true);
+  } finally {
+    if (previous === undefined) delete process.env["SWARM_WORKSPACE_TOOLS_ENABLED"];
+    else process.env["SWARM_WORKSPACE_TOOLS_ENABLED"] = previous;
+  }
+});
+
 test("workspace registry exposes only read-only tools and preflight caps its manifest", async () => {
   const workspace = await fixture();
   try {
@@ -57,6 +94,7 @@ test("workspace registry exposes only read-only tools and preflight caps its man
     assert.deepEqual(preflight.availableCapabilities, ["workspace_files"]);
     assert.equal(preflight.manifest.length, 30);
     assert.equal(preflight.truncated, true);
+    assert.equal(preflight.fileCountBucket, "31+");
     assert.ok(workspace.tools.every((entry) => entry.readOnly === true));
     assert.deepEqual(
       workspace.tools.map((entry) => entry.name),
@@ -74,6 +112,7 @@ test("empty workspace preflight withholds workspace_files capability", async () 
     const preflight = await workspace.preflight();
     assert.deepEqual(preflight.availableCapabilities, []);
     assert.deepEqual(preflight.manifest, []);
+    assert.equal(preflight.fileCountBucket, "0");
   } finally {
     await workspace.cleanup();
   }

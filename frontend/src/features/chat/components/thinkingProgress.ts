@@ -166,6 +166,32 @@ export function normalizeChatSwarmState(value: unknown): ChatSwarmState | null {
     const decisionAxis =
       agent.decisionAxis === null ? null : normalizeDecisionAxis(agent.decisionAxis);
     const specialistResult = normalizeSpecialistEnvelope(agent.specialistResult);
+    const toolSummaryCandidate = agent.toolSummary;
+    let toolSummary: ChatSubagentNode["toolSummary"];
+    if (
+      toolSummaryCandidate &&
+      typeof toolSummaryCandidate === "object" &&
+      !Array.isArray(toolSummaryCandidate)
+    ) {
+      const summary = toolSummaryCandidate as Record<string, unknown>;
+      if (
+        typeof summary.calls === "number" &&
+        Number.isInteger(summary.calls) &&
+        summary.calls > 0 &&
+        summary.calls <= 100 &&
+        typeof summary.grounded === "number" &&
+        Number.isInteger(summary.grounded) &&
+        summary.grounded >= 0 &&
+        summary.grounded <= summary.calls &&
+        typeof summary.partialEvidence === "boolean"
+      ) {
+        toolSummary = {
+          calls: summary.calls,
+          grounded: summary.grounded,
+          partialEvidence: summary.partialEvidence,
+        };
+      }
+    }
     agents.push({
       id: agent.id,
       name: agent.name,
@@ -193,6 +219,7 @@ export function normalizeChatSwarmState(value: unknown): ChatSwarmState | null {
         : {}),
       ...(typeof agent.summary === "string" ? { summary: agent.summary.slice(0, 4_000) } : {}),
       ...(specialistResult ? { specialistResult } : {}),
+      ...(toolSummary ? { toolSummary } : {}),
       ...(typeof agent.releaseReason === "string"
         ? { releaseReason: agent.releaseReason.slice(0, 280) }
         : {}),

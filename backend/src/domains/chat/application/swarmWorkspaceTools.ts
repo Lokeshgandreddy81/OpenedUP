@@ -10,6 +10,7 @@ export type SafeToolErrorCode =
   | "path_outside_sandbox"
   | "binary_file"
   | "file_too_large"
+  | "invalid_arguments"
   | "not_found"
   | "tool_timeout"
   | "tool_aborted"
@@ -51,7 +52,14 @@ export interface WorkspaceManifestEntry {
 export interface WorkspacePreflight {
   availableCapabilities: CapabilityId[];
   manifest: WorkspaceManifestEntry[];
+  fileCountBucket: "0" | "1-5" | "6-30" | "31+";
   truncated: boolean;
+}
+
+export function isWorkspaceToolsFeatureEnabled(
+  setting = process.env["SWARM_WORKSPACE_TOOLS_ENABLED"]
+): boolean {
+  return setting?.trim().toLowerCase() === "true";
 }
 
 interface FsEntry {
@@ -121,6 +129,25 @@ function cleanRelative(raw: unknown): string {
   if (normalized.split("/").some((part) => part && isIgnoredName(part)))
     throw new Error("not_found");
   return normalized;
+}
+
+export function workspaceToolActivityLabel(
+  toolName: string,
+  input: Record<string, unknown>
+): string {
+  if (toolName === "list_files") return "Listing workspace files";
+  if (toolName === "search_files") return "Searching workspace";
+  if (toolName === "read_file") {
+    try {
+      const relativePath = cleanRelative(input.path);
+      if (relativePath === ".") return "Reading workspace files";
+      const safePath = relativePath.length > 72 ? `${relativePath.slice(0, 69)}…` : relativePath;
+      return `Reading ${safePath}`;
+    } catch {
+      return "Reading workspace files";
+    }
+  }
+  return "Checking workspace files";
 }
 
 function isIgnoredName(name: string): boolean {
@@ -463,25 +490,32 @@ export function createWorkspaceFileTools(conversationId: string): {
     tools,
     preflight: async (signal = new AbortController().signal) => {
       const manifest: WorkspaceManifestEntry[] = [];
+      let fileCount = 0;
       let truncated = false;
       await withWorkspaceFs(conversationId, paths, signal, async (fsApi) => {
         const visit = async (dir: string, prefix: string, depth: number): Promise<void> => {
           if (signal.aborted) throw signal.reason ?? new DOMException("Aborted", "AbortError");
           for (const entry of await fsApi.readdir(dir, signal)) {
             if (signal.aborted) throw signal.reason ?? new DOMException("Aborted", "AbortError");
+            if (fileCount >= 31) {
+              truncated = true;
+              return;
+            }
             if (isIgnoredName(entry.name) || entry.isSymbolicLink()) continue;
             const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
             const full = path.join(dir, entry.name);
             await assertInside(fsApi, rel, signal);
             const stat = await fsApi.stat(full, signal);
-            if (manifest.length >= 30) {
-              truncated = true;
-              return;
-            }
             if (entry.isDirectory()) {
-              manifest.push({ path: rel, type: "dir", bytes: 0 });
+              if (manifest.length < 30) manifest.push({ path: rel, type: "dir", bytes: 0 });
+              else truncated = true;
               if (depth < 1) await visit(full, rel, depth + 1);
-            } else if (entry.isFile()) manifest.push({ path: rel, type: "file", bytes: stat.size });
+            } else if (entry.isFile()) {
+              fileCount += 1;
+              if (manifest.length < 30)
+                manifest.push({ path: rel, type: "file", bytes: stat.size });
+              else truncated = true;
+            }
           }
         };
         await visit(fsApi.root, "", 0);
@@ -491,6 +525,8 @@ export function createWorkspaceFileTools(conversationId: string): {
           ? ["workspace_files"]
           : [],
         manifest,
+        fileCountBucket:
+          fileCount === 0 ? "0" : fileCount <= 5 ? "1-5" : fileCount <= 30 ? "6-30" : "31+",
         truncated,
       };
     },

@@ -26,6 +26,7 @@ import {
   type SpecialistTelemetry,
   type SupervisionMode,
   type SwarmRunTelemetry,
+  type SwarmToolTelemetry,
   type SwarmTelemetrySink,
 } from "./swarmTelemetry.js";
 import { formatEnvelopeForPrompt, parseSpecialistEnvelope } from "./specialistEnvelope.js";
@@ -102,6 +103,18 @@ function createSwarmTelemetry(
     params.baseParams.customProvider ?? getModelMeta(params.baseParams.modelId).provider;
   const model =
     params.baseParams.modelId === "custom-model" ? "custom-model" : params.baseParams.modelId;
+  const workspaceFileCount =
+    params.workspaceManifest?.split("\n").filter((line) => line.startsWith("file\t")).length ?? 0;
+  const inferredWorkspaceFileCountBucket: SwarmToolTelemetry["workspaceFileCountBucket"] =
+    workspaceFileCount === 0
+      ? "0"
+      : workspaceFileCount <= 5
+        ? "1-5"
+        : workspaceFileCount <= 30
+          ? "6-30"
+          : "31+";
+  const workspaceFileCountBucket =
+    params.workspaceFileCountBucket ?? inferredWorkspaceFileCountBucket;
   const record: SwarmRunTelemetry = {
     schemaVersion: 1,
     runId,
@@ -132,6 +145,20 @@ function createSwarmTelemetry(
       synthesisMs: 0,
     },
     specialists: [],
+    tools: {
+      available: (params.deps?.toolsAvailable ?? false) && workspaceFileCountBucket !== "0",
+      workspaceFileCountBucket,
+      callsAttempted: 0,
+      callsSucceeded: 0,
+      callsEmpty: 0,
+      callsFailed: 0,
+      callsAborted: 0,
+      coalescedHits: 0,
+      forcedWrapUpSlots: 0,
+      ungroundedClaimsDowngraded: 0,
+      supervisionAbortedMidToolLoop: 0,
+      toolElapsedTotalMs: 0,
+    },
     supervision: {
       checksQueued: 0,
       checksStarted: 0,
@@ -186,6 +213,8 @@ export interface AgentSessionToolActivity {
   toolName: string;
   status: ChatAgentToolEvent["status"];
   summary: string;
+  resultStatus?: "ok" | "empty" | "failed" | "aborted";
+  coalescedHit?: boolean;
   durationMs?: number;
 }
 
@@ -202,6 +231,7 @@ export interface AgentSessionRequest {
   onModelCall?: ((usage: NonNullable<LlmGenerateResult["usage"]> | null) => void) | undefined;
   onDelta?: ((delta: string) => void) | undefined;
   onToolEvent?: ((event: AgentSessionToolActivity) => void) | undefined;
+  onWrapUp?: ((reason: "step_limit" | "call_limit" | "wrap_up_reserve") => void) | undefined;
 }
 
 interface AgentReleaseDecision {
@@ -247,6 +277,8 @@ export interface RunAgentSwarmParams {
   baseParams: Omit<LlmGenerateParams, "messages" | "systemInstruction">;
   systemInstruction: string;
   plan?: AgentSwarmPlan | undefined;
+  workspaceManifest?: string | undefined;
+  workspaceFileCountBucket?: SwarmToolTelemetry["workspaceFileCountBucket"] | undefined;
   onProgress?: ((event: ChatProgressEvent) => void) | undefined;
   onDelta?: ((delta: string) => void) | undefined;
   deps?: SwarmLlmDeps | undefined;
@@ -774,6 +806,7 @@ async function runAgentSwarmOrchestrationInternal(
 
   const round1Reports = new Map<string, string>();
   const evidenceLedger = new EvidenceLedger(runStartedAt);
+  const activeToolCallsByAgent = new Map<string, number>();
   const agentStartedAt = new Map<string, number>();
   const agentEndedAtOffset = new Map<string, number>();
   const pendingShadowDecisions = new Map<
@@ -783,6 +816,19 @@ async function runAgentSwarmOrchestrationInternal(
   const agentControllers = new Map(
     agents.map((agent) => [agent.id, linkedAbortController(specialistParentSignal)])
   );
+  const updateToolSummary = (agent: ChatSubagentNode, slotIndex: number) => {
+    const records = evidenceLedger.forSlot(slotIndex);
+    if (records.length === 0) {
+      delete agent.toolSummary;
+      return;
+    }
+    const grounded = records.filter((record) => record.status === "ok").length;
+    agent.toolSummary = {
+      calls: records.length,
+      grounded,
+      partialEvidence: agent.status === "released" || agent.status === "timed_out",
+    };
+  };
   const supervisionController = linkedAbortController(specialistParentSignal);
   const pendingSpecialistWorkers = new Set(agents.map((agent) => agent.id));
   const releaseReasons = new Map<string, string>();
@@ -928,6 +974,10 @@ async function runAgentSwarmOrchestrationInternal(
       releaseCriticalPathCandidates.set(releasedAgent.id, activeCount === 1);
       releaseReasons.set(releasedAgent.id, decision.reason);
       releasedAgent.status = "released";
+      updateToolSummary(releasedAgent, agents.indexOf(releasedAgent));
+      if ((activeToolCallsByAgent.get(releasedAgent.id) ?? 0) > 0) {
+        telemetry.tools.supervisionAbortedMidToolLoop += 1;
+      }
       releasedAgent.releaseReason = decision.reason;
       releasedAgent.durationMs = Date.now() - (agentStartedAt.get(releasedAgent.id) ?? Date.now());
       releasedAgent.summary = releasedAgent.summary || "Sara released this assignment early.";
@@ -974,7 +1024,6 @@ async function runAgentSwarmOrchestrationInternal(
           });
 
           try {
-            let toolIndex = 0;
             const sessionId = `${swarmId}-${agent.id}`;
             const specialistParams: LlmGenerateParams = {
               ...params.baseParams,
@@ -993,15 +1042,35 @@ async function runAgentSwarmOrchestrationInternal(
             };
             const onToolEvent = (activity: AgentSessionToolActivity) => {
               if (!toolsAvailable) return;
+              const slotIndex = agents.indexOf(agent);
+              if (activity.status === "running") {
+                telemetry.tools.callsAttempted += 1;
+                activeToolCallsByAgent.set(
+                  agent.id,
+                  (activeToolCallsByAgent.get(agent.id) ?? 0) + 1
+                );
+              } else {
+                activeToolCallsByAgent.set(
+                  agent.id,
+                  Math.max(0, (activeToolCallsByAgent.get(agent.id) ?? 0) - 1)
+                );
+                if (activity.resultStatus === "ok") telemetry.tools.callsSucceeded += 1;
+                else if (activity.resultStatus === "empty") telemetry.tools.callsEmpty += 1;
+                else if (activity.resultStatus === "failed") telemetry.tools.callsFailed += 1;
+                else if (activity.resultStatus === "aborted") telemetry.tools.callsAborted += 1;
+                if (activity.coalescedHit) telemetry.tools.coalescedHits += 1;
+                if (!activity.coalescedHit && activity.durationMs !== undefined) {
+                  telemetry.tools.toolElapsedTotalMs += Math.max(0, activity.durationMs);
+                }
+                updateToolSummary(agent, slotIndex);
+              }
+              if (activity.status !== "running") return;
               const toolEvent: ChatAgentToolEvent = {
-                id: `${swarmId}-tool-${agent.id}-${activity.toolCallId || ++toolIndex}`,
+                id: `${swarmId}-tool-${agent.id}`,
                 agentId: agent.id,
                 toolName: activity.toolName.slice(0, 80),
                 status: activity.status,
                 summary: activity.summary.slice(0, 240),
-                ...(typeof activity.durationMs === "number"
-                  ? { durationMs: activity.durationMs }
-                  : {}),
               };
               const existing = toolEvents.findIndex((event) => event.id === toolEvent.id);
               if (existing >= 0) toolEvents[existing] = toolEvent;
@@ -1035,6 +1104,9 @@ async function runAgentSwarmOrchestrationInternal(
                   onModelCall,
                   ...(params.onDelta ? { onDelta: onAgentDelta } : {}),
                   onToolEvent,
+                  onWrapUp: () => {
+                    telemetry.tools.forcedWrapUpSlots += 1;
+                  },
                 })
               : params.onDelta
                 ? deps.generateChatStream(specialistParams, onAgentDelta)
@@ -1079,7 +1151,10 @@ async function runAgentSwarmOrchestrationInternal(
             specialistTelemetry.parseStatus = specialistResult.parseStatus;
             specialistTelemetry.ungroundedEvidenceClaimsDowngraded =
               specialistResult.ungroundedEvidenceClaimsDowngraded ?? 0;
+            telemetry.tools.ungroundedClaimsDowngraded +=
+              specialistTelemetry.ungroundedEvidenceClaimsDowngraded;
             agent.status = "completed";
+            updateToolSummary(agent, agents.indexOf(agent));
             agent.specialistResult = specialistResult;
             specialistTelemetry.outcome = "completed";
             agent.durationMs = durationMs;
@@ -1120,6 +1195,7 @@ async function runAgentSwarmOrchestrationInternal(
                 : cancelled
                   ? "cancelled"
                   : "failed";
+            updateToolSummary(agent, agents.indexOf(agent));
             specialistTelemetry.outcome =
               specialistTelemetry.outcome === "released_abort_ignored"
                 ? "released_abort_ignored"
@@ -1423,7 +1499,7 @@ ${dossier}
     toolsAvailable,
     agents,
     messages,
-    toolEvents,
+    toolEvents: [],
   };
 
   return {

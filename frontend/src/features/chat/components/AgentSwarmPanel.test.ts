@@ -79,8 +79,92 @@ test("completed agent activity keeps a compact handoff history control", async (
   assert.match(markup, /class="space-y-1\.5" aria-label="Subagents"/);
   assert.match(markup, /px-2\.5 py-1\.5 text-sm text-neutral-900/);
   assert.doesNotMatch(markup, /Tool activity|Tools are not connected/);
+  assert.doesNotMatch(markup, /chat-agent-tool-summary/);
   assert.doesNotMatch(markup, />General</);
   assert.doesNotMatch(markup, /agent-swarm-cell-active/);
+});
+
+test("running specialists show one ephemeral workspace activity line", async () => {
+  const { AgentSwarmPanel } = await import("./AgentSwarmPanel.js");
+  const markup = renderToStaticMarkup(
+    createElement(AgentSwarmPanel, {
+      swarm: {
+        swarmId: "live-tools",
+        goal: "Inspect workspace files",
+        phase: "deliberating",
+        toolsAvailable: true,
+        agents: [
+          {
+            id: "reader",
+            name: "Workspace reader",
+            role: "Reader",
+            objective: "Inspect the plan.",
+            status: "running",
+          },
+        ],
+        messages: [],
+        toolEvents: [
+          {
+            id: "live-tools-tool-reader",
+            agentId: "reader",
+            toolName: "search_files",
+            status: "running",
+            summary: "Searching workspace",
+          },
+        ],
+      },
+    })
+  );
+  assert.match(markup, /Searching workspace/);
+  assert.match(markup, /aria-live="polite"/);
+  assert.doesNotMatch(markup, /query-private-sentinel/);
+  assert.doesNotMatch(markup, /chat-agent-tool-summary/);
+});
+
+test("settled tool summary is compact and legacy cards without it stay quiet", async () => {
+  const { AgentSwarmPanel } = await import("./AgentSwarmPanel.js");
+  const markup = renderToStaticMarkup(
+    createElement(AgentSwarmPanel, {
+      swarm: {
+        swarmId: "settled-tools",
+        goal: "Inspect workspace files",
+        phase: "completed",
+        toolsAvailable: true,
+        agents: [
+          {
+            id: "reader",
+            name: "Workspace reader",
+            role: "Reader",
+            objective: "Inspect the plan.",
+            status: "completed",
+            toolSummary: { calls: 3, grounded: 2, partialEvidence: false },
+          },
+          {
+            id: "legacy",
+            name: "Legacy text agent",
+            role: "Analyst",
+            objective: "Analyze the question.",
+            status: "completed",
+          },
+          {
+            id: "released-reader",
+            name: "Released reader",
+            role: "Reader",
+            objective: "Inspect the project plan.",
+            status: "released",
+            toolSummary: { calls: 1, grounded: 0, partialEvidence: true },
+          },
+        ],
+        messages: [],
+        toolEvents: [],
+      },
+    })
+  );
+  assert.match(markup, /3 checks · 2 grounded/);
+  assert.match(markup, /data-testid="chat-agent-tool-summary"/);
+  assert.equal((markup.match(/data-testid="chat-agent-tool-summary"/g) ?? []).length, 2);
+  assert.match(markup, /1 check · partial evidence/);
+  assert.doesNotMatch(markup, /Searching workspace/);
 });
 
 test("active agent activity shows live coordination messages", async () => {

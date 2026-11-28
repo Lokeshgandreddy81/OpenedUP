@@ -42,6 +42,21 @@ export interface SpecialistTelemetry {
   ungroundedEvidenceClaimsDowngraded: number;
 }
 
+export interface SwarmToolTelemetry {
+  available: boolean;
+  workspaceFileCountBucket: "0" | "1-5" | "6-30" | "31+";
+  callsAttempted: number;
+  callsSucceeded: number;
+  callsEmpty: number;
+  callsFailed: number;
+  callsAborted: number;
+  coalescedHits: number;
+  forcedWrapUpSlots: number;
+  ungroundedClaimsDowngraded: number;
+  supervisionAbortedMidToolLoop: number;
+  toolElapsedTotalMs: number;
+}
+
 export interface SwarmRunTelemetry {
   schemaVersion: 1;
   runId: string;
@@ -72,6 +87,7 @@ export interface SwarmRunTelemetry {
     synthesisMs: number;
   };
   specialists: SpecialistTelemetry[];
+  tools: SwarmToolTelemetry;
   supervision: {
     checksQueued: number;
     checksStarted: number;

@@ -6,6 +6,7 @@ export default defineConfig({
     "frontend/e2e/comparison-workspace.spec.ts",
     "frontend/e2e/comparison-controls-a11y.spec.ts",
     "frontend/e2e/chart-readability.spec.ts",
+    "frontend/e2e/agent-swarm-tools.spec.ts",
   ],
   fullyParallel: false,
   workers: 1,

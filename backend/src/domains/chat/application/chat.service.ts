@@ -38,11 +38,12 @@ import {
   type SwarmLlmDeps,
 } from "./agentSwarmOrchestrator.js";
 import { SwarmBudgetClock } from "./swarmBudgetClock.js";
+import { createSwarmToolTurnAdapter, supportsSwarmTools } from "../providers/swarmToolAdapters.js";
 import {
-  createAnthropicSwarmToolTurnAdapter,
-  supportsSwarmTools,
-} from "../providers/anthropicSwarmToolAdapter.js";
-import { createWorkspaceFileTools, SwarmToolCoalescer } from "./swarmWorkspaceTools.js";
+  createWorkspaceFileTools,
+  isWorkspaceToolsFeatureEnabled,
+  SwarmToolCoalescer,
+} from "./swarmWorkspaceTools.js";
 import { createSwarmToolSession } from "./swarmToolSession.js";
 
 const SUBAGENT_TOOL_DEFINITION = {
@@ -114,6 +115,7 @@ async function createSwarmRuntime(params: {
   deps: SwarmLlmDeps;
   availableCapabilities: import("@charan-interiors/contracts").CapabilityId[];
   workspaceManifest?: string;
+  workspaceFileCountBucket?: "0" | "1-5" | "6-30" | "31+";
 }> {
   const deps: SwarmLlmDeps = {
     generateChat: generateMultiProviderChat,
@@ -121,6 +123,7 @@ async function createSwarmRuntime(params: {
     toolsAvailable: false,
   };
   if (
+    !isWorkspaceToolsFeatureEnabled() ||
     !supportsSwarmTools(params.provider) ||
     params.hasImages ||
     !params.payload.conversationId ||
@@ -129,7 +132,7 @@ async function createSwarmRuntime(params: {
     return { deps, availableCapabilities: [] };
   }
 
-  const adapter = createAnthropicSwarmToolTurnAdapter(params.requestParams);
+  const adapter = createSwarmToolTurnAdapter(params.requestParams);
   if (!adapter) return { deps, availableCapabilities: [] };
   const workspace = createWorkspaceFileTools(params.payload.conversationId);
   try {
@@ -156,10 +159,12 @@ async function createSwarmRuntime(params: {
         remainingBudgetMs: request.remainingBudgetMs,
         ...(request.onModelCall ? { onModelCall: request.onModelCall } : {}),
         ...(request.onToolEvent ? { onToolEvent: request.onToolEvent } : {}),
+        ...(request.onWrapUp ? { onWrapUp: request.onWrapUp } : {}),
       });
     return {
       deps,
       availableCapabilities: preflight.availableCapabilities,
+      workspaceFileCountBucket: preflight.fileCountBucket,
       ...(preflight.manifest.length
         ? {
             workspaceManifest: preflight.manifest
@@ -347,6 +352,12 @@ export async function processChat(
       deps: swarmRuntime.deps,
       budgetClock,
       onProgress: options?.onProgress,
+      ...(swarmRuntime.workspaceManifest
+        ? { workspaceManifest: swarmRuntime.workspaceManifest }
+        : {}),
+      ...(swarmRuntime.workspaceFileCountBucket
+        ? { workspaceFileCountBucket: swarmRuntime.workspaceFileCountBucket }
+        : {}),
     });
     const content = await finalizeChatPresentation(
       stripChatProgressMetadata(swarmResult.text),
@@ -604,6 +615,12 @@ export async function processChatStream(
       budgetClock,
       onProgress: options?.onProgress,
       onDelta: progressHandler.push,
+      ...(swarmRuntime.workspaceManifest
+        ? { workspaceManifest: swarmRuntime.workspaceManifest }
+        : {}),
+      ...(swarmRuntime.workspaceFileCountBucket
+        ? { workspaceFileCountBucket: swarmRuntime.workspaceFileCountBucket }
+        : {}),
     });
     progressHandler.finish();
     const content = await finalizeChatPresentation(
