@@ -87,16 +87,6 @@ export interface SwarmRunTelemetry {
     counterfactualCriticalPathSavedMs: number | null;
     counterfactualOutputTokensSaved: number | null;
   };
-  coordination: {
-    skippedReason: "skipped_budget" | null;
-    peerReviewsRun: number;
-    handoffsSent: number;
-    handoffRepliesRun: number;
-    peerReviewInputTokens: number;
-    peerReviewOutputTokens: number;
-    handoffReplyInputTokens: number;
-    handoffReplyOutputTokens: number;
-  };
   verification: {
     triggered: boolean;
     triggerReasons: VerificationTriggerReason[];

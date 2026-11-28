@@ -5,7 +5,104 @@ import {
   estimateShadowCounterfactual,
   resolveSupervisionMode,
   type SpecialistTelemetry,
+  type SwarmRunTelemetry,
 } from "./swarmTelemetry.js";
+
+function worstCaseTelemetry(): SwarmRunTelemetry {
+  const shadowCounterfactual = {
+    decisionOffsetMs: 12_345,
+    triggerSlotIndex: 3,
+    postDecisionElapsedMs: 54_321,
+    charsObservedAtDecision: 6_000,
+    estimatedOutputTokensSaved: 1_200,
+    estimateBasis: "stream_chars_ratio" as const,
+  };
+  const specialists: SpecialistTelemetry[] = Array.from({ length: 4 }, (_, slotIndex) => ({
+    slotIndex,
+    outcome: "completed",
+    startedAtOffsetMs: slotIndex * 100,
+    firstTokenOffsetMs: 1_200,
+    endedAtOffsetMs: 42_000,
+    charsObservedTotal: 6_000,
+    usageReported: true,
+    inputTokens: 10_000,
+    outputTokens: 1_200,
+    shadowCounterfactual,
+    parseStatus: "repaired_json",
+  }));
+
+  return {
+    schemaVersion: 1,
+    runId: "swarm-b20be83f",
+    recordedAtIso: "2026-11-28T00:00:00.000Z",
+    provider: "google",
+    model: "gemini-3.5-flash-lite",
+    toolsEnabled: false,
+    supervisionMode: "shadow",
+    totalElapsedMs: 90_000,
+    hitRequestTimeout: false,
+    fallbackPlanUsed: false,
+    plannedSpecialistCount: 4,
+    totalModelCalls: 20,
+    usage: {
+      inputTokens: 100_000,
+      outputTokens: 12_000,
+      totalTokens: 112_000,
+      callsWithUsage: 20,
+      callsMissingUsage: 0,
+    },
+    phases: {
+      planningMs: 10_000,
+      specialistsWallClockMs: 42_000,
+      supervisionCumulativeMs: 8_000,
+      supervisionBlockingTailMs: 0,
+      peerReviewMs: 0,
+      handoffRepliesMs: 0,
+      synthesisMs: 25_000,
+    },
+    specialists,
+    supervision: {
+      checksQueued: 4,
+      checksStarted: 4,
+      checksCompleted: 4,
+      checksAbortedOnPhaseClose: 1,
+      checksSkippedStale: 1,
+      inputTokens: 2_000,
+      outputTokens: 500,
+      callsMissingUsage: 0,
+      releasesAttempted: 4,
+      releasesEffective: 3,
+      releaseTriggerLagMs: [100, 250, 500, 750],
+      activeSavedCriticalPath: true,
+      counterfactualCriticalPathSavedMs: 12_000,
+      counterfactualOutputTokensSaved: 3_600,
+    },
+    verification: {
+      triggered: true,
+      triggerReasons: [
+        "axis_conflict",
+        "blocking_gap",
+        "low_confidence",
+        "partial_coverage",
+        "high_assumption_load",
+      ],
+      skippedReason: null,
+      ran: true,
+      outcome: "issues_found",
+      issuesCount: 4,
+      parseStatus: "repaired_json",
+      elapsedMs: 8_000,
+      inputTokens: 2_000,
+      outputTokens: 500,
+    },
+  };
+}
+
+test("worst-case four-specialist telemetry serializes below the 3KB Vercel line budget", () => {
+  const serialized = JSON.stringify(worstCaseTelemetry());
+  const serializedBytes = Buffer.byteLength(serialized, "utf8");
+  assert.ok(serializedBytes < 3 * 1024, `serialized telemetry was ${serializedBytes} bytes`);
+});
 
 test("supervision mode is stable per run and explicit settings override sampling", () => {
   const firstResolution = resolveSupervisionMode("stable-run-id", {

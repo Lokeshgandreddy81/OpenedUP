@@ -13,6 +13,7 @@ export type ChatSubagentReviewStatus = "pending" | "completed" | "failed" | "not
 export type ClaimBasis = "user_context" | "reasoning" | "assumption";
 export type ConfidenceLevel = "high" | "medium" | "low";
 export type EnvelopeParseStatus = "strict_json" | "repaired_json" | "prose_fallback";
+export type CapabilityId = "workspace_files";
 
 export interface PlannedDecisionAxis {
   axisId: string;
@@ -56,6 +57,7 @@ export interface ChatSubagentNode {
   role: string;
   objective: string;
   doNotCover?: string[];
+  allowedCapabilities?: CapabilityId[];
   decisionAxis?: PlannedDecisionAxis | null;
   delegatedInstruction?: string;
   status: ChatSubagentStatus;

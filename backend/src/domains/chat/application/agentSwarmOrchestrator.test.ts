@@ -14,20 +14,28 @@ function makeRequest(overrides?: Partial<ChatRequest>): ChatRequest {
 
 test("coordinator routes direct and complex prompts without keyword matching", async () => {
   const params = { payload: makeRequest(), baseParams: { modelId: "gemini-3.8-flash" } };
+  let directPlannerPrompt = "";
   const routeDirect = await resolveAgentSwarmRoute({
     ...params,
+    availableCapabilities: ["workspace_files"],
+    workspaceManifest: "private.md — 100 bytes",
     deps: {
-      generateChat: async () => ({
-        text: '{"mode":"direct"}',
-        modelUsed: "gemini-3.8-flash",
-        providerUsed: "google",
-      }),
+      generateChat: async (request) => {
+        directPlannerPrompt = request.systemInstruction;
+        return {
+          text: '{"mode":"direct"}',
+          modelUsed: "gemini-3.8-flash",
+          providerUsed: "google",
+        };
+      },
       generateChatStream: async () => {
         throw new Error("Streaming is not expected in this test.");
       },
     },
   });
   assert.deepEqual(routeDirect, { mode: "direct" });
+  assert.match(directPlannerPrompt, /Available capabilities: none\./);
+  assert.doesNotMatch(directPlannerPrompt, /private\.md/);
 
   const explicitDelegation = await resolveAgentSwarmRoute({
     ...params,
@@ -48,6 +56,7 @@ test("coordinator routes direct and complex prompts without keyword matching", a
   assert.equal(explicitDelegation.mode, "swarm");
   if (explicitDelegation.mode === "swarm") assert.equal(explicitDelegation.planningFallback, true);
 
+  let plannerPrompt = "";
   const routeSwarm = await resolveAgentSwarmRoute({
     ...params,
     payload: makeRequest({
@@ -55,46 +64,59 @@ test("coordinator routes direct and complex prompts without keyword matching", a
         { role: "user", content: "Compare PostgreSQL and MongoDB for course enrollment." },
       ],
     }),
+    availableCapabilities: ["workspace_files"],
+    workspaceManifest: "docs/plan.md — 24 bytes",
     deps: {
-      generateChat: async () => ({
-        text: JSON.stringify({
-          mode: "swarm",
-          goal: "Recommend a datastore for course enrollment",
-          decisionAxis: {
-            axisId: "datastore_choice",
-            question: "Which datastore should the team choose?",
-            allowedPositions: ["postgresql", "mongodb"],
-          },
-          specialists: [
-            {
-              id: "data",
-              name: "Data modeler",
-              role: "Data",
-              objective: "Compare data models.",
-              doNotCover: ["operational cost comparison"],
+      toolsAvailable: true,
+      generateChat: async (request) => {
+        plannerPrompt = request.systemInstruction;
+        return {
+          text: JSON.stringify({
+            mode: "swarm",
+            goal: "Recommend a datastore for course enrollment",
+            decisionAxis: {
+              axisId: "datastore_choice",
+              question: "Which datastore should the team choose?",
+              allowedPositions: ["postgresql", "mongodb"],
             },
-            {
-              id: "operations",
-              name: "Operations reviewer",
-              role: "Ops",
-              objective: "Compare operational costs.",
-              doNotCover: ["data model comparison"],
-            },
-          ],
-        }),
-        modelUsed: "gemini-3.8-flash",
-        providerUsed: "google",
-      }),
+            specialists: [
+              {
+                id: "data",
+                name: "Data modeler",
+                role: "Data",
+                objective: "Compare data models.",
+                doNotCover: ["operational cost comparison"],
+                allowedCapabilities: ["workspace_files", "web_research"],
+              },
+              {
+                id: "operations",
+                name: "Operations reviewer",
+                role: "Ops",
+                objective: "Compare operational costs.",
+                doNotCover: ["data model comparison"],
+              },
+            ],
+          }),
+          modelUsed: "gemini-3.8-flash",
+          providerUsed: "google",
+        };
+      },
       generateChatStream: async () => {
         throw new Error("Streaming is not expected in this test.");
+      },
+      runAgentSession: async () => {
+        throw new Error("The session adapter is not called while planning.");
       },
     },
   });
   assert.equal(routeSwarm.mode, "swarm");
+  assert.match(plannerPrompt, /docs\/plan\.md — 24 bytes/);
   if (routeSwarm.mode === "swarm") {
     assert.equal(routeSwarm.specialists.length, 2);
     assert.equal(routeSwarm.specialists[0]?.doNotCover?.[0], "operational cost comparison");
     assert.equal(routeSwarm.specialists[1]?.decisionAxis?.axisId, "datastore_choice");
+    assert.deepEqual(routeSwarm.specialists[0]?.allowedCapabilities, ["workspace_files"]);
+    assert.deepEqual(routeSwarm.specialists[1]?.allowedCapabilities, []);
     assert.deepEqual(routeSwarm.decisionAxis?.allowedPositions, ["postgresql", "mongodb"]);
   }
 });
@@ -999,8 +1021,6 @@ test("one bounded verifier audits a real structured conflict and Sara receives i
     result.swarmState.messages.filter((message) => message.kind === "verification").length,
     1
   );
-  assert.equal(records[0]?.coordination.peerReviewsRun, 0);
-  assert.equal(records[0]?.coordination.handoffRepliesRun, 0);
   assert.equal(records[0]?.verification.outcome, "issues_found");
   assert.equal(records[0]?.verification.issuesCount, 1);
   assert.equal(JSON.stringify(records[0]).includes(sentinel), false);
