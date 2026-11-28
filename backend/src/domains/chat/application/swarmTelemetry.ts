@@ -39,6 +39,7 @@ export interface SpecialistTelemetry {
   outputTokens: number | null;
   shadowCounterfactual: ShadowCounterfactual | null;
   parseStatus: EnvelopeParseStatus | null;
+  ungroundedEvidenceClaimsDowngraded: number;
 }
 
 export interface SwarmRunTelemetry {

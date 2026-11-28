@@ -1,10 +1,12 @@
 import { z } from "zod";
 import type { PlannedDecisionAxis, SpecialistEnvelope } from "@charan-interiors/contracts";
+import type { EvidenceLedger } from "./evidenceLedger.js";
 
 const claimSchema = z.object({
   claim: z.string(),
-  basis: z.enum(["user_context", "reasoning", "assumption"]),
+  basis: z.enum(["tool_evidence", "user_context", "reasoning", "assumption"]),
   confidence: z.enum(["high", "medium", "low"]),
+  evidenceRefs: z.array(z.string()).optional(),
 });
 
 const envelopeSchema = z.object({
@@ -86,18 +88,39 @@ function stripTrailingCommas(value: string): string {
   return output;
 }
 
-function parseCandidate(rawText: string, repaired: boolean): SpecialistEnvelope | null {
+function parseCandidate(
+  rawText: string,
+  repaired: boolean,
+  options: { slotIndex?: number; evidenceLedger?: EvidenceLedger }
+): SpecialistEnvelope | null {
   try {
     const candidate = JSON.parse(rawText) as unknown;
     const parsed = envelopeSchema.safeParse(candidate);
     if (!parsed.success) return null;
 
+    let ungroundedEvidenceClaimsDowngraded = 0;
     const keyPoints = parsed.data.keyPoints
-      .map((point) => ({
-        claim: compact(point.claim, 220),
-        basis: point.basis,
-        confidence: point.confidence,
-      }))
+      .map((point) => {
+        const evidenceRefs =
+          point.basis === "tool_evidence"
+            ? [...new Set(point.evidenceRefs ?? [])].filter((id) => {
+                const record = options.evidenceLedger?.get(id);
+                return (
+                  record !== undefined &&
+                  record.slotIndex === options.slotIndex &&
+                  record.status === "ok"
+                );
+              })
+            : [];
+        const grounded = point.basis !== "tool_evidence" || evidenceRefs.length > 0;
+        if (!grounded) ungroundedEvidenceClaimsDowngraded += 1;
+        return {
+          claim: compact(point.claim, 220),
+          basis: grounded ? point.basis : "assumption",
+          confidence: point.confidence,
+          ...(evidenceRefs.length > 0 ? { evidenceRefs } : {}),
+        };
+      })
       .filter((point) => point.claim.length > 0)
       .slice(0, 5);
     const assumptions = parsed.data.assumptions
@@ -120,6 +143,7 @@ function parseCandidate(rawText: string, repaired: boolean): SpecialistEnvelope 
 
     return {
       confidence: parsed.data.confidence,
+      ungroundedEvidenceClaimsDowngraded,
       unverifiedAssumptionsCount:
         assumptions.length + keyPoints.filter((point) => point.basis === "assumption").length,
       hasBlockingGap: parsed.data.hasBlockingGap,
@@ -156,15 +180,19 @@ function fallbackEnvelope(rawText: string): SpecialistEnvelope {
 
 export function parseSpecialistEnvelope(
   rawText: string,
-  options: { axis?: PlannedDecisionAxis | null } = {}
+  options: {
+    axis?: PlannedDecisionAxis | null;
+    slotIndex?: number;
+    evidenceLedger?: EvidenceLedger;
+  } = {}
 ): SpecialistEnvelope {
-  const direct = parseCandidate(rawText, false);
+  const direct = parseCandidate(rawText, false, options);
   if (direct) return validateAxis(direct, options.axis);
 
   const objectText = extractObject(cleanRawText(rawText));
   if (objectText) {
     const repairedText = stripTrailingCommas(objectText);
-    const repaired = parseCandidate(repairedText, true);
+    const repaired = parseCandidate(repairedText, true, options);
     if (repaired) return validateAxis(repaired, options.axis);
   }
 
@@ -191,10 +219,28 @@ function listSection(title: string, items: string[]): string {
   return items.length > 0 ? `### ${title}\n${items.map((item) => `- ${item}`).join("\n")}` : "";
 }
 
-export function formatEnvelopeForPrompt(envelope: SpecialistEnvelope): string {
-  const claims = envelope.keyPoints.map(
-    (point) => `- ${point.claim} [${point.basis} | ${point.confidence}]`
-  );
+export function formatEnvelopeForPrompt(
+  envelope: SpecialistEnvelope,
+  options: { evidenceLedger?: EvidenceLedger; slotIndex?: number } = {}
+): string {
+  const claims = envelope.keyPoints.map((point) => {
+    const citations = (point.evidenceRefs ?? [])
+      .map((id) => {
+        const record = options.evidenceLedger?.get(id);
+        if (
+          !record ||
+          record.status !== "ok" ||
+          record.slotIndex !== options.slotIndex ||
+          point.basis !== "tool_evidence"
+        ) {
+          return null;
+        }
+        return `[tool_evidence: ${id} (${record.sourceLabel})]`;
+      })
+      .filter((citation): citation is string => citation !== null);
+    if (citations.length === 0) return `- ${point.claim} [${point.basis} | ${point.confidence}]`;
+    return `- ${point.claim} ${citations.join(" ")} [${point.confidence}]`;
+  });
   const sections = [
     `### Headline\n${envelope.headline}`,
     `### Stance\n${envelope.conclusion || "No structured conclusion was returned."}`,

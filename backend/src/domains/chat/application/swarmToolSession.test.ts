@@ -1,10 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { SwarmToolDefinition, SwarmToolExecutionResult } from "./swarmWorkspaceTools.js";
+import { EvidenceLedger } from "./evidenceLedger.js";
+import { SwarmToolCoalescer } from "./swarmWorkspaceTools.js";
+import { parseSpecialistEnvelope } from "./specialistEnvelope.js";
 import {
   createSwarmToolSession,
   SWARM_TOOL_SESSION_LIMITS,
-  type SwarmToolResultEvent,
   type SwarmToolSessionRequest,
 } from "./swarmToolSession.js";
 import type { SwarmToolTurnAdapter, SwarmToolTurnResult } from "./swarmToolTurnAdapter.js";
@@ -56,6 +58,7 @@ function request(overrides: Partial<SwarmToolSessionRequest> = {}): SwarmToolSes
     systemPrompt: "Assignment: inspect the workspace plan and return an envelope.",
     allowedCapabilities: ["workspace_files"],
     signal: new AbortController().signal,
+    evidenceLedger: new EvidenceLedger(0, () => 1),
     remainingBudgetMs: () => 42_000,
     ...overrides,
   };
@@ -119,11 +122,71 @@ test("multi-step findings wrap in a stateless envelope turn and aggregate usage"
   assert.equal(executeCount, 2);
   assert.equal(maxConcurrent, 2, "parallel tool calls should execute concurrently");
   assert.equal(calls.length, 3);
+  assert.match(JSON.stringify(calls[1]?.messages), /evidenceId.*ev_s0_1/);
   assert.deepEqual(calls[2]?.tools, [], "final envelope turn must have no tool schemas");
   assert.equal(calls[2]?.messages.length, 1);
   assert.equal(calls[2]?.messages[0]?.role, "user");
   assert.equal(JSON.stringify(calls[2]?.messages).includes("tool_use"), false);
+  assert.match(String(calls[2]?.messages[0]?.content), /Evidence ID: ev_s0_1/);
   assert.match(String(calls[2]?.messages[0]?.content), /Evidence from plan\.md/);
+});
+
+test("coalesced workspace results receive distinct slot-owned evidence records", async () => {
+  let executions = 0;
+  const ledger = new EvidenceLedger(0, () => 1);
+  const coalescer = new SwarmToolCoalescer();
+  const tool = readTool(async () => {
+    executions += 1;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    return { status: "ok", sourceLabel: "docs/plan.md", excerpt: "Shared read-only result." };
+  });
+  const sessionForSlot = (slotIndex: number) =>
+    createSwarmToolSession({
+      adapter: adapter(async (params) =>
+        params.tools.length === 0
+          ? turn({ text: envelope })
+          : turn({
+              stopReason: "tool_use",
+              toolCalls: [
+                { id: `read-${slotIndex}`, name: "read_file", input: { path: "docs/plan.md" } },
+              ],
+            })
+      ),
+      tools: [tool],
+      coalescer,
+    });
+
+  await Promise.all(
+    [0, 1].map((slotIndex) =>
+      sessionForSlot(slotIndex).run(request({ slotIndex, evidenceLedger: ledger }))
+    )
+  );
+
+  assert.equal(executions, 1);
+  assert.equal(ledger.forSlot(0)[0]?.id, "ev_s0_1");
+  assert.equal(ledger.forSlot(1)[0]?.id, "ev_s1_1");
+  assert.equal(ledger.get("ev_s1_1")?.status, "ok");
+  const slotOneClaim = parseSpecialistEnvelope(
+    JSON.stringify({
+      confidence: "high",
+      hasBlockingGap: false,
+      axisPosition: null,
+      headline: "Slot one found workspace evidence.",
+      conclusion: "The shared read is valid evidence for this slot.",
+      keyPoints: [
+        {
+          claim: "The plan is available.",
+          basis: "tool_evidence",
+          confidence: "high",
+          evidenceRefs: ["ev_s1_1"],
+        },
+      ],
+      assumptions: [],
+      gaps: [],
+    }),
+    { slotIndex: 1, evidenceLedger: ledger }
+  );
+  assert.equal(slotOneClaim.keyPoints[0]?.basis, "tool_evidence");
 });
 
 test("three tool steps force one stateless wrap-up turn", async () => {
@@ -239,7 +302,7 @@ test("wrap-up reserve stops additional tool turns and retains the 10-second wind
 
 test("early release aborts active tool I/O and preserves earlier evidence", async () => {
   const controller = new AbortController();
-  const results: SwarmToolResultEvent[] = [];
+  const evidenceLedger = new EvidenceLedger(0, () => 1);
   let turnIndex = 0;
   const tool = readTool(async (input, ctx) => {
     if (input.path === "slow.md") {
@@ -270,7 +333,7 @@ test("early release aborts active tool I/O and preserves earlier evidence", asyn
   const running = session.run(
     request({
       signal: controller.signal,
-      onToolResult: (event) => results.push(event),
+      evidenceLedger,
       onToolEvent: (event) => {
         if (event.status === "running" && event.toolCallId === "call-2") {
           controller.abort(Object.assign(new Error("released"), { name: "AgentReleasedError" }));
@@ -280,9 +343,9 @@ test("early release aborts active tool I/O and preserves earlier evidence", asyn
   );
 
   await assert.rejects(running, { name: "AgentReleasedError" });
-  assert.equal(results.length, 2);
-  assert.equal(results[0]?.result.excerpt, "paid evidence");
-  assert.equal(results[1]?.result.status, "aborted");
+  assert.equal(evidenceLedger.forSlot(0).length, 2);
+  assert.equal(evidenceLedger.forSlot(0)[0]?.excerpt, "paid evidence");
+  assert.equal(evidenceLedger.forSlot(0)[1]?.status, "aborted");
   assert.equal(turnIndex, 2, "no additional provider turn starts after release");
 });
 

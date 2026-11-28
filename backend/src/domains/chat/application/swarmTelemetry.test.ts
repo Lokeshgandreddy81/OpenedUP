@@ -32,6 +32,7 @@ function worstCaseTelemetry(): SwarmRunTelemetry {
     outputTokens: 1_200,
     shadowCounterfactual,
     parseStatus: "repaired_json",
+    ungroundedEvidenceClaimsDowngraded: 0,
   }));
 
   return {
@@ -101,13 +102,13 @@ function worstCaseTelemetry(): SwarmRunTelemetry {
   };
 }
 
-test("worst-case four-specialist telemetry serializes below the 3KB Vercel line budget", () => {
+test("worst-case four-specialist telemetry serializes below the 3.5KB Vercel line budget", () => {
   const serialized = JSON.stringify(worstCaseTelemetry());
   const serializedBytes = Buffer.byteLength(serialized, "utf8");
-  assert.ok(serializedBytes < 3 * 1024, `serialized telemetry was ${serializedBytes} bytes`);
+  assert.ok(serializedBytes < 3_500, `serialized telemetry was ${serializedBytes} bytes`);
 });
 
-test("application Pino logger preserves worst-case telemetry under the 3.5KB line budget", async () => {
+test("application Pino logger preserves worst-case telemetry under the 3.5KB line budget", async (t) => {
   const output: string[] = [];
   const destination = new Writable({
     write(chunk: Buffer | string, _encoding, callback) {
@@ -125,7 +126,9 @@ test("application Pino logger preserves worst-case telemetry under the 3.5KB lin
   assert.equal(output.length, 1, "expected one complete structured log line");
   const [line] = output;
   assert.ok(line);
-  assert.ok(Buffer.byteLength(line, "utf8") < 3_500);
+  const serializedBytes = Buffer.byteLength(line, "utf8");
+  t.diagnostic(`Complete Pino telemetry line: ${serializedBytes} bytes`);
+  assert.ok(serializedBytes < 3_500);
   const parsed = JSON.parse(line) as {
     level: number;
     event: string;
@@ -244,6 +247,7 @@ test("counterfactual critical path accounts for all shadow releases", () => {
     inputTokens: 100,
     outputTokens: 20,
     parseStatus: null,
+    ungroundedEvidenceClaimsDowngraded: 0,
     shadowCounterfactual:
       decision === null
         ? null

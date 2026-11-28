@@ -148,6 +148,7 @@ async function createSwarmRuntime(params: {
         params: { modelId: request.params.modelId },
         runId: request.runId,
         slotIndex: request.slotIndex,
+        evidenceLedger: request.evidenceLedger,
         messages: request.params.messages,
         systemPrompt: request.params.systemInstruction,
         allowedCapabilities: request.allowedCapabilities,
@@ -155,7 +156,6 @@ async function createSwarmRuntime(params: {
         remainingBudgetMs: request.remainingBudgetMs,
         ...(request.onModelCall ? { onModelCall: request.onModelCall } : {}),
         ...(request.onToolEvent ? { onToolEvent: request.onToolEvent } : {}),
-        ...(request.onToolResult ? { onToolResult: request.onToolResult } : {}),
       });
     return {
       deps,

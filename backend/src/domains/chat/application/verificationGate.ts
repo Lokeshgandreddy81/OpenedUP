@@ -2,7 +2,13 @@ import type { SpecialistEnvelope } from "@charan-interiors/contracts";
 import type { SpecialistOutcome } from "./swarmTelemetry.js";
 
 export type VerificationTriggerReason =
-  "axis_conflict" | "blocking_gap" | "low_confidence" | "partial_coverage" | "high_assumption_load";
+  | "axis_conflict"
+  | "blocking_gap"
+  | "low_confidence"
+  | "partial_coverage"
+  | "high_assumption_load"
+  | "ungrounded_evidence_claim"
+  | "tool_failure_gap";
 
 export type VerificationSkippedReason =
   "no_trigger" | "insufficient_specialists" | "insufficient_budget";
@@ -14,13 +20,22 @@ export interface VerificationDecision {
 }
 
 export function evaluateVerificationTrigger(params: {
-  specialists: Array<{ outcome: SpecialistOutcome; envelope?: SpecialistEnvelope }>;
+  specialists: Array<{
+    outcome: SpecialistOutcome;
+    envelope?: SpecialistEnvelope;
+    ungroundedEvidenceClaimsDowngraded?: number;
+    toolResults?: Array<{ status: "ok" | "empty" | "failed" | "aborted" }>;
+  }>;
   remainingPreSynthesisMs: number;
 }): VerificationDecision {
   const { specialists, remainingPreSynthesisMs } = params;
   const completed = specialists.filter(
-    (specialist): specialist is { outcome: "completed"; envelope: SpecialistEnvelope } =>
-      specialist.outcome === "completed" && specialist.envelope !== undefined
+    (
+      specialist
+    ): specialist is typeof specialist & {
+      outcome: "completed";
+      envelope: SpecialistEnvelope;
+    } => specialist.outcome === "completed" && specialist.envelope !== undefined
   );
   if (completed.length === 0) {
     return { shouldRun: false, triggerReasons: [], skippedReason: "insufficient_specialists" };
@@ -57,6 +72,28 @@ export function evaluateVerificationTrigger(params: {
     return envelope.assumptions.length + assumptionClaims >= 3;
   });
   if (highAssumptionSlots.length >= 2) reasons.push("high_assumption_load");
+  if (
+    completed.some(
+      (specialist) =>
+        specialist.envelope.parseStatus !== "prose_fallback" &&
+        (specialist.ungroundedEvidenceClaimsDowngraded ??
+          specialist.envelope.ungroundedEvidenceClaimsDowngraded ??
+          0) >= 1
+    )
+  ) {
+    reasons.push("ungrounded_evidence_claim");
+  }
+  if (
+    specialists.some(({ toolResults = [] }) => {
+      const attempted = toolResults.length;
+      return (
+        attempted > 0 &&
+        toolResults.every((result) => result.status === "failed" || result.status === "aborted")
+      );
+    })
+  ) {
+    reasons.push("tool_failure_gap");
+  }
 
   if (reasons.length === 0) {
     return { shouldRun: false, triggerReasons: [], skippedReason: "no_trigger" };

@@ -2,9 +2,9 @@
 
 ## Next Agent Prompt
 
-Status: orchestration is live; slices 06–10 and Phase 2 slices 2A–2B are implemented. Supervision is detached from specialist completion and fenced at phase close. Per-run text-free telemetry is emitted through the injected sink (defaulting to the structured application logger), with deterministic shadow sampling and explicit missing-usage accounting. Specialist responses normalize to bounded envelopes, prose fallback, and Markdown prompt input; raw specialist token deltas are no longer shown in coordination. Routine peer reviews and directed replies are removed; one bounded verifier runs only for explicit structured triggers and preserves the synthesis reserve. Anthropic specialists can use scoped, read-only workspace files when the workspace is nonempty; other providers and empty workspaces stay on the Phase 1 text path. The Anthropic tool loop is owned by the swarm session, and its final envelope turn is stateless so it cannot replay tool history without tool declarations.
+Status: orchestration is live; slices 06–10 and Phase 2 slices 2A–2C are implemented. Supervision is detached from specialist completion and fenced at phase close. Per-run text-free telemetry is emitted through the injected sink (defaulting to the structured application logger), with deterministic shadow sampling and explicit missing-usage accounting. Specialist responses normalize to bounded envelopes, prose fallback, and Markdown prompt input; raw specialist token deltas are no longer shown in coordination. Routine peer reviews and directed replies are removed; one bounded verifier runs only for explicit structured triggers and preserves the synthesis reserve. Anthropic specialists can use scoped, read-only workspace files when the workspace is nonempty; other providers and empty workspaces stay on the Phase 1 text path. The Anthropic tool loop is owned by the swarm session, and its final envelope turn is stateless so it cannot replay tool history without tool declarations. Runtime-issued evidence IDs are slot-scoped, validated against successful records observed by that slot, and partial evidence from released or timed-out slots is capped at 4,000 characters in synthesis.
 
-Next pickup: add runtime-issued evidence references and zero-trust claim normalization, then tool-loop telemetry and deterministic UI breadcrumbs. Keep 20% shadow supervision enabled until its compute and critical-path ROI is measurable.
+Next pickup: add privacy-safe tool-loop telemetry and deterministic UI breadcrumbs. Keep 20% shadow supervision enabled until its compute and critical-path ROI is measurable.
 
 Global checklist:
 
@@ -19,6 +19,7 @@ Global checklist:
 - [x] Derive phase deadlines from the request deadline while protecting at least 25 seconds for synthesis. ([slice 10](slices/10-phase-budgets.md))
 - [x] Remove routine peer-review chatter; run at most one bounded verifier only for explicit machine-gatable triggers. ([slice 09](slices/09-conditional-verification.md))
 - [x] Give eligible Anthropic specialists bounded, read-only workspace tools behind the session boundary; force a fresh no-tools wrap-up and preserve per-turn usage and partial evidence. (Implementation lives in `backend/src/domains/chat/application/swarmToolSession.ts` and `backend/src/domains/chat/providers/anthropicSwarmToolAdapter.ts`.)
+- [x] Issue per-slot runtime evidence IDs, validate claim references against successful same-slot observations (including coalesced reads), and preserve bounded partial evidence. (Implementation lives in `backend/src/domains/chat/application/evidenceLedger.ts`, `specialistEnvelope.ts`, and `verificationGate.ts`.)
 
 The orchestrator creates a stable sessionId per specialist and calls `runAgentSession` with isolated prompt/messages, cancellation, streamed report updates, and tool lifecycle callbacks. Tool-capable providers own one single-turn adapter call at a time; the swarm session owns the bounded loop, read-only dispatch, phase checks, and fresh tool-free envelope turn. Partial successful tool results remain available to synthesis if a specialist stops early. This is session isolation at the orchestration boundary, not a separate OS process. New telemetry must contain no prompts, user text, reports, or model output. No database migration is planned; new contract fields remain optional so archived runs without them continue to render.
 
@@ -70,7 +71,7 @@ Three independent plan drafts agreed that the visible event path and most orches
 8. [08 — Structured results](slices/08-structured-results.md): compact specialist envelopes with validated mechanical fields and typed archived/UI projections; retain plain-text fallback for legacy runs.
 9. [10 — Request-deadline budgets](slices/10-phase-budgets.md): use the actual request deadline, 25-second synthesis reserve, planner cap, and coordination minimum window to bound upstream phases. **Done**.
 10. [09 — Conditional verification](slices/09-conditional-verification.md): remove routine peer reviews and replies; trigger no verifier by default, and cap flagged runs at one adversarial pass. **Done**.
-11. Phase 2 tool access: keep workspace discovery, read-only tools, the Anthropic turn adapter, and its bounded session in their application/provider modules. Runtime evidence validation and UI breadcrumbs remain later slices.
+11. Phase 2 tool access: keep workspace discovery, read-only tools, the Anthropic turn adapter, and its bounded session in their application/provider modules. Runtime evidence validation is complete; privacy-safe tool telemetry and deterministic UI breadcrumbs remain for Slice 2D.
 
 Each slice preserves existing SSE and archived-state behavior; new result fields are optional. Re-run the smallest owning gate after each fix, then run the repository's required typecheck, test, and build gates before an atomic commit/push.
 
@@ -90,4 +91,4 @@ Any slice that changes the UI must use `screenshot-critique` as its last visual 
 
 ## Next Agent Prompt
 
-Next, add runtime-issued evidence references and zero-trust claim normalization, then privacy-safe tool telemetry and deterministic coordination breadcrumbs. Keep shadow supervision enabled until traces establish ROI. Preserve legacy archived rounds and text-free telemetry.
+Next, add privacy-safe tool telemetry and deterministic coordination breadcrumbs for Slice 2D. Keep shadow supervision enabled until traces establish ROI. Preserve legacy archived rounds and text-free telemetry.

@@ -10,6 +10,40 @@
 - **Verdict:** Sound. The adapter preserves an existing external transport boundary while leaving orchestration policy with the swarm session.
 - **Confidence:** High.
 
+## Slice 2C
+
+### Evidence IDs are scoped to the observing specialist slot
+
+- **Scenario:** Parallel specialists can share one underlying read through the run-scoped coalescer. A model may also guess another slot's predictable ID. The ledger therefore issues IDs within each slot and creates an observation record for every slot that receives the result, including coalesced hits. Claim validation requires a successful record owned by the same slot.
+- **Gap:** The slice spec required runtime-issued IDs and validation, but did not explicitly define whether IDs were global or slot-scoped.
+- **Reach:** A tool result may be reused without allowing cross-slot citation. Evidence provenance stays aligned with the specialist that actually saw it.
+- **Verdict:** Sound. Predictable IDs are safe only when paired with a runtime ownership check.
+- **Confidence:** High.
+
+### Empty tool results count as findings, not tool failures
+
+- **Scenario:** `search_files` returns zero matches. Its `empty` result is valid negative evidence and must not trigger a failure-gap verifier signal. The failure trigger fires only when a specialist attempted calls and all ended in `failed` or `aborted`.
+- **Gap:** The trigger spec said "tool failure gap" but did not specify the status aggregation rule.
+- **Reach:** Follow-up slices should preserve this distinction for future read-only capabilities.
+- **Verdict:** Sound. A successful empty search differs materially from an unavailable tool.
+- **Confidence:** High.
+
+### Partial evidence uses a whole-record 4,000-character budget
+
+- **Scenario:** Released or timed-out specialists may have useful records, but their excerpts must not crowd out completed findings in Sara's synthesis prompt. The formatter includes whole records up to a shared 4,000-character cap and omits records that do not fit.
+- **Gap:** The spec asked to cap partial evidence but did not prescribe truncating individual records versus omitting them.
+- **Reach:** Keeps synthesis context bounded while retaining citation-complete evidence records.
+- **Verdict:** Sound. Whole-record inclusion avoids presenting a clipped excerpt as a complete artifact.
+- **Confidence:** High.
+
+### Telemetry stores only the downgrade count
+
+- **Scenario:** Tool source labels, excerpts, and evidence IDs are needed in runtime synthesis and validation, but not in telemetry. Telemetry reports only the numeric count of tool-evidence claims downgraded for missing valid references.
+- **Gap:** The slice introduced grounding while inheriting the existing text-free telemetry rule.
+- **Reach:** Later tool telemetry can measure grounding quality without capturing user workspace contents.
+- **Verdict:** Sound. Runtime evidence remains separate from aggregate telemetry.
+- **Confidence:** High.
+
 ### The final envelope request starts with fresh context
 
 - **Scenario:** After Anthropic returns tool-use blocks, the specialist needs to format its result as JSON with no tools attached. Replaying the old transcript can make Anthropic reject a tool-use history without matching tool declarations. The implementation starts a fresh request containing the assignment and successful bounded findings; the alternative was replaying the transcript with an empty tool list.

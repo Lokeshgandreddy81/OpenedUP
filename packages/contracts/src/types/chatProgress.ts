@@ -10,7 +10,7 @@ export type ChatSubagentStatus =
   "queued" | "running" | "completed" | "released" | "failed" | "timed_out" | "cancelled";
 export type ChatSubagentReviewStatus = "pending" | "completed" | "failed" | "not_required";
 
-export type ClaimBasis = "user_context" | "reasoning" | "assumption";
+export type ClaimBasis = "tool_evidence" | "user_context" | "reasoning" | "assumption";
 export type ConfidenceLevel = "high" | "medium" | "low";
 export type EnvelopeParseStatus = "strict_json" | "repaired_json" | "prose_fallback";
 export type CapabilityId = "workspace_files";
@@ -25,11 +25,13 @@ export interface SpecialistClaim {
   claim: string;
   basis: ClaimBasis;
   confidence: ConfidenceLevel;
+  evidenceRefs?: string[];
 }
 
 export interface SpecialistEnvelope {
   confidence: ConfidenceLevel;
   unverifiedAssumptionsCount: number;
+  ungroundedEvidenceClaimsDowngraded?: number;
   hasBlockingGap: boolean;
   axisPosition: { axisId: string; position: string } | null;
   headline: string;

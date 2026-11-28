@@ -960,22 +960,21 @@ test("tool-session accounting aggregates turns and keeps partial evidence for Sa
       generateChatStream: async () => {
         throw new Error("Streaming is not expected in this test.");
       },
-      runAgentSession: async ({ agentId, onModelCall, onToolResult }) => {
+      runAgentSession: async ({ agentId, onModelCall, evidenceLedger, slotIndex }) => {
         if (agentId === "partial") {
           onModelCall?.({ inputTokens: 10, outputTokens: 4, totalTokens: 14 });
           onModelCall?.({ inputTokens: 20, outputTokens: 6, totalTokens: 26 });
-          onToolResult?.({
+          evidenceLedger.register({
+            slotIndex,
             toolName: "read_file",
             capabilityId: "workspace_files",
-            result: {
-              status: "ok",
-              sourceLabel: "plans/release.md",
-              excerpt: "Keep rollback safe.",
-            },
-            coalescedHit: false,
-            elapsedMs: 8,
+            status: "ok",
+            sourceLabel: "plans/release.md",
+            excerpt: "Keep rollback safe.",
           });
-          throw new Error("tool loop stopped after collecting evidence");
+          const error = new Error("tool loop stopped after collecting evidence");
+          error.name = "AbortError";
+          throw error;
         }
         onModelCall?.({ inputTokens: 30, outputTokens: 8, totalTokens: 38 });
         return {
@@ -989,7 +988,8 @@ test("tool-session accounting aggregates turns and keeps partial evidence for Sa
   });
 
   assert.equal(result.text, "Sara's partial-evidence answer.");
-  assert.match(synthesisPrompt, /Partial workspace evidence from Partial/);
+  assert.match(synthesisPrompt, /\[Partial Evidence From Released\/Timed-Out Specialists\]/);
+  assert.match(synthesisPrompt, /Evidence ID: ev_s0_1/);
   assert.match(synthesisPrompt, /Keep rollback safe\./);
   const record = telemetry as {
     totalModelCalls: number;
@@ -1003,6 +1003,188 @@ test("tool-session accounting aggregates turns and keeps partial evidence for Sa
   assert.equal(record.specialists[0]?.outputTokens, 10);
   assert.equal(record.specialists[1]?.inputTokens, 30);
   assert.equal(record.specialists[1]?.outputTokens, 8);
+});
+
+test("an ungrounded tool claim invokes exactly one conditional verifier", async () => {
+  const verificationPrompts: string[] = [];
+  let telemetry: unknown;
+  const privateSentinel = "PRIVATE_LEDGER_SENTINEL";
+  const result = await runAgentSwarmOrchestration({
+    payload: makeRequest({ swarmMode: "swarm" }),
+    baseParams: { modelId: "gemini-3.8-flash" },
+    systemInstruction: "You are Sara.",
+    plan: {
+      mode: "swarm",
+      goal: "Review workspace evidence",
+      planningFallback: false,
+      specialists: [
+        { id: "one", name: "One", role: "Reader", objective: "Read workspace evidence." },
+        { id: "two", name: "Two", role: "Reviewer", objective: "Review the conclusion." },
+      ],
+    },
+    resolveSupervisionMode: () => "disabled",
+    telemetrySink: {
+      record: (record) => {
+        telemetry = record;
+      },
+    },
+    deps: {
+      generateChat: async (params) => {
+        const userMessage = String(params.messages.at(-1)?.content ?? "");
+        if (userMessage.includes("ungrounded_evidence_claim")) {
+          verificationPrompts.push(userMessage);
+          return {
+            text: JSON.stringify({ verdict: "clean", issues: [] }),
+            modelUsed: "gemini-3.8-flash",
+            providerUsed: "google",
+          };
+        }
+        return {
+          text: "Sara synthesized the review.",
+          modelUsed: "gemini-3.8-flash",
+          providerUsed: "google",
+        };
+      },
+      generateChatStream: async () => {
+        throw new Error("Streaming is not expected in this test.");
+      },
+      runAgentSession: async ({ agentId, evidenceLedger, slotIndex }) => {
+        if (agentId === "one") {
+          evidenceLedger.register({
+            slotIndex,
+            capabilityId: "workspace_files",
+            toolName: "read_file",
+            sourceLabel: `plans/${privateSentinel}.md`,
+            excerpt: privateSentinel,
+            status: "ok",
+          });
+        }
+        return {
+          text: JSON.stringify({
+            confidence: "high",
+            hasBlockingGap: false,
+            axisPosition: null,
+            headline: `${agentId} report`,
+            conclusion: "The reviewer checked the conclusion.",
+            keyPoints: [
+              {
+                claim: "The claim cites a fabricated runtime ID.",
+                basis: agentId === "one" ? "tool_evidence" : "reasoning",
+                confidence: "high",
+                ...(agentId === "one" ? { evidenceRefs: ["ev_s0_99"] } : {}),
+              },
+            ],
+            assumptions: [],
+            gaps: [],
+          }),
+          modelUsed: "gemini-3.8-flash",
+          providerUsed: "google",
+        };
+      },
+    },
+  });
+
+  assert.equal(result.text, "Sara synthesized the review.");
+  assert.equal(verificationPrompts.length, 1);
+  assert.match(verificationPrompts[0] ?? "", /ungrounded_evidence_claim/);
+  const record = telemetry as {
+    verification: { triggerReasons: string[] };
+    specialists: Array<{ ungroundedEvidenceClaimsDowngraded: number }>;
+  };
+  assert.deepEqual(record.verification.triggerReasons, ["ungrounded_evidence_claim"]);
+  assert.equal(record.specialists[0]?.ungroundedEvidenceClaimsDowngraded, 1);
+  assert.equal(JSON.stringify(telemetry).includes(privateSentinel), false);
+});
+
+test("released or timed-out partial evidence stays whole and below the synthesis cap", async () => {
+  let synthesisPrompt = "";
+  const completedReport = JSON.stringify({
+    confidence: "high",
+    hasBlockingGap: false,
+    axisPosition: null,
+    headline: "Completed specialist finding",
+    conclusion: "The completed review remains available to Sara.",
+    keyPoints: [
+      { claim: "A completed result is present.", basis: "reasoning", confidence: "high" },
+    ],
+    assumptions: [],
+    gaps: [],
+  });
+  await runAgentSwarmOrchestration({
+    payload: makeRequest({ swarmMode: "swarm" }),
+    baseParams: { modelId: "gemini-3.8-flash" },
+    systemInstruction: "You are Sara.",
+    plan: {
+      mode: "swarm",
+      goal: "Keep partial workspace findings bounded",
+      planningFallback: false,
+      specialists: [
+        { id: "complete", name: "Complete", role: "Reader", objective: "Read the plan." },
+        { id: "stopped", name: "Stopped", role: "Auditor", objective: "Inspect adjacent files." },
+      ],
+    },
+    resolveSupervisionMode: () => "disabled",
+    deps: {
+      generateChat: async (params) => {
+        if (params.systemInstruction.includes("Return only JSON matching")) {
+          return {
+            text: JSON.stringify({ verdict: "clean", issues: [] }),
+            modelUsed: "gemini-3.8-flash",
+            providerUsed: "google",
+          };
+        }
+        synthesisPrompt = params.systemInstruction;
+        return {
+          text: "Bounded synthesis.",
+          modelUsed: "gemini-3.8-flash",
+          providerUsed: "google",
+        };
+      },
+      generateChatStream: async () => {
+        throw new Error("Streaming is not expected in this test.");
+      },
+      runAgentSession: async ({ agentId, evidenceLedger, slotIndex }) => {
+        if (agentId === "complete") {
+          return {
+            text: completedReport,
+            modelUsed: "gemini-3.8-flash",
+            providerUsed: "google",
+          };
+        }
+        evidenceLedger.register({
+          slotIndex,
+          capabilityId: "workspace_files",
+          toolName: "read_file",
+          sourceLabel: "plans/large.md",
+          excerpt: "A".repeat(2_300),
+          status: "ok",
+        });
+        evidenceLedger.register({
+          slotIndex,
+          capabilityId: "workspace_files",
+          toolName: "read_file",
+          sourceLabel: "plans/next.md",
+          excerpt: "B".repeat(2_300),
+          status: "ok",
+        });
+        const error = new Error("specialist stopped after partial reads");
+        error.name = "AbortError";
+        throw error;
+      },
+    },
+  });
+
+  const partialSection =
+    synthesisPrompt
+      .split("[Partial Evidence From Released/Timed-Out Specialists]")[1]
+      ?.split("</multi_agent_swarm_dossier>")[0] ?? "";
+  assert.ok(partialSection.length > 0);
+  assert.ok(
+    partialSection.length + "[Partial Evidence From Released/Timed-Out Specialists]".length <= 4_000
+  );
+  assert.match(synthesisPrompt, /Completed specialist finding/);
+  assert.match(partialSection, /ev_s1_1/);
+  assert.doesNotMatch(partialSection, /ev_s1_2/);
 });
 
 test("one bounded verifier audits a real structured conflict and Sara receives its issue", async () => {
