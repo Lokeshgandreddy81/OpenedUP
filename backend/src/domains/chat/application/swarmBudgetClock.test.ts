@@ -16,6 +16,21 @@ test("budget clock reserves synthesis time and derives remaining windows from th
   assert.equal(clock.remainingTotalMs(), 0);
 });
 
+test("phase lease exposes its remaining phase window from the injected clock", () => {
+  let now = 500;
+  const lease = new SwarmBudgetClock(() => now, 90_000, 25_000, now).leasePhase(
+    undefined,
+    42_000,
+    "specialists"
+  );
+  assert.equal(lease.remainingMs(), 42_000);
+  now += 32_000;
+  assert.equal(lease.remainingMs(), 10_000);
+  now += 12_000;
+  assert.equal(lease.remainingMs(), 0);
+  lease.dispose();
+});
+
 test("phase lease links parent abort and clears its timer on disposal", (context) => {
   context.mock.timers.enable({ apis: ["setTimeout"] });
   let now = 0;

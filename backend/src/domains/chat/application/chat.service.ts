@@ -8,6 +8,7 @@ import {
   getUnsupportedInputMessage,
   modelSupportsInput,
   PROVIDER_CATALOG,
+  type ProviderId,
 } from "@charan-interiors/contracts";
 import {
   generateMultiProviderChat,
@@ -31,8 +32,18 @@ import {
   PRESENTATION_REPAIR_SYSTEM,
 } from "./presentationDelivery.js";
 import { isIntelligentUiAdaptiveEnabled } from "./intelligentUiAdaptiveGate.js";
-import { resolveAgentSwarmRoute, runAgentSwarmOrchestration } from "./agentSwarmOrchestrator.js";
+import {
+  resolveAgentSwarmRoute,
+  runAgentSwarmOrchestration,
+  type SwarmLlmDeps,
+} from "./agentSwarmOrchestrator.js";
 import { SwarmBudgetClock } from "./swarmBudgetClock.js";
+import {
+  createAnthropicSwarmToolTurnAdapter,
+  supportsSwarmTools,
+} from "../providers/anthropicSwarmToolAdapter.js";
+import { createWorkspaceFileTools, SwarmToolCoalescer } from "./swarmWorkspaceTools.js";
+import { createSwarmToolSession } from "./swarmToolSession.js";
 
 const SUBAGENT_TOOL_DEFINITION = {
   name: "Subagent",
@@ -91,6 +102,76 @@ export interface ProcessChatOptions {
   orgId?: string | null;
   onProgress?: (event: ChatProgressEvent) => void;
   promptTier?: "full" | "voice";
+}
+
+async function createSwarmRuntime(params: {
+  payload: ChatRequest;
+  requestParams: Omit<LlmGenerateParams, "messages" | "systemInstruction">;
+  provider: ProviderId;
+  hasImages: boolean;
+  signal?: AbortSignal;
+}): Promise<{
+  deps: SwarmLlmDeps;
+  availableCapabilities: import("@charan-interiors/contracts").CapabilityId[];
+  workspaceManifest?: string;
+}> {
+  const deps: SwarmLlmDeps = {
+    generateChat: generateMultiProviderChat,
+    generateChatStream: generateMultiProviderChatStream,
+    toolsAvailable: false,
+  };
+  if (
+    !supportsSwarmTools(params.provider) ||
+    params.hasImages ||
+    !params.payload.conversationId ||
+    !params.requestParams.injectedApiKey
+  ) {
+    return { deps, availableCapabilities: [] };
+  }
+
+  const adapter = createAnthropicSwarmToolTurnAdapter(params.requestParams);
+  if (!adapter) return { deps, availableCapabilities: [] };
+  const workspace = createWorkspaceFileTools(params.payload.conversationId);
+  try {
+    const preflight = await workspace.preflight(params.signal);
+    if (preflight.availableCapabilities.length === 0) {
+      return { deps, availableCapabilities: [] };
+    }
+    const session = createSwarmToolSession({
+      adapter,
+      tools: workspace.tools,
+      coalescer: new SwarmToolCoalescer(),
+    });
+    deps.toolsAvailable = true;
+    deps.runAgentSession = async (request) =>
+      session.run({
+        params: { modelId: request.params.modelId },
+        runId: request.runId,
+        slotIndex: request.slotIndex,
+        messages: request.params.messages,
+        systemPrompt: request.params.systemInstruction,
+        allowedCapabilities: request.allowedCapabilities,
+        signal: request.signal ?? new AbortController().signal,
+        remainingBudgetMs: request.remainingBudgetMs,
+        ...(request.onModelCall ? { onModelCall: request.onModelCall } : {}),
+        ...(request.onToolEvent ? { onToolEvent: request.onToolEvent } : {}),
+        ...(request.onToolResult ? { onToolResult: request.onToolResult } : {}),
+      });
+    return {
+      deps,
+      availableCapabilities: preflight.availableCapabilities,
+      ...(preflight.manifest.length
+        ? {
+            workspaceManifest: preflight.manifest
+              .map((entry) => `${entry.type}\t${entry.bytes}\t${entry.path}`)
+              .join("\n"),
+          }
+        : {}),
+    };
+  } catch {
+    // Workspace inspection is optional. If the sandbox cannot be inspected, keep the Phase 1 path.
+    return { deps, availableCapabilities: [] };
+  }
 }
 
 export const RESPONSE_TASK_PLAN_INSTRUCTION = `<sara_response_task_plan>
@@ -236,11 +317,23 @@ export async function processChat(
     injectedApiKey: options?.injectedApiKey,
     injectedBaseUrl: options?.injectedBaseUrl,
     allowLocalHttpForTests: options?.allowLocalHttpForTests,
-    signal: options?.signal,
+    ...(options?.signal ? { signal: options.signal } : {}),
   };
+  const swarmRuntime = await createSwarmRuntime({
+    payload,
+    requestParams,
+    provider: effectiveProvider,
+    hasImages,
+    ...(options?.signal ? { signal: options.signal } : {}),
+  });
   const swarmRoute = await resolveAgentSwarmRoute({
     payload,
     baseParams: requestParams,
+    deps: swarmRuntime.deps,
+    availableCapabilities: swarmRuntime.availableCapabilities,
+    ...(swarmRuntime.workspaceManifest
+      ? { workspaceManifest: swarmRuntime.workspaceManifest }
+      : {}),
     promptTier,
     onProgress: options?.onProgress,
     budgetClock,
@@ -251,6 +344,7 @@ export async function processChat(
       baseParams: requestParams,
       systemInstruction,
       plan: swarmRoute,
+      deps: swarmRuntime.deps,
       budgetClock,
       onProgress: options?.onProgress,
     });
@@ -478,11 +572,23 @@ export async function processChatStream(
     injectedApiKey: options?.injectedApiKey,
     injectedBaseUrl: options?.injectedBaseUrl,
     allowLocalHttpForTests: options?.allowLocalHttpForTests,
-    signal: options?.signal,
+    ...(options?.signal ? { signal: options.signal } : {}),
   };
+  const swarmRuntime = await createSwarmRuntime({
+    payload,
+    requestParams,
+    provider: effectiveProvider,
+    hasImages,
+    ...(options?.signal ? { signal: options.signal } : {}),
+  });
   const swarmRoute = await resolveAgentSwarmRoute({
     payload,
     baseParams: requestParams,
+    deps: swarmRuntime.deps,
+    availableCapabilities: swarmRuntime.availableCapabilities,
+    ...(swarmRuntime.workspaceManifest
+      ? { workspaceManifest: swarmRuntime.workspaceManifest }
+      : {}),
     promptTier,
     onProgress: options?.onProgress,
     budgetClock,
@@ -494,6 +600,7 @@ export async function processChatStream(
       baseParams: requestParams,
       systemInstruction,
       plan: swarmRoute,
+      deps: swarmRuntime.deps,
       budgetClock,
       onProgress: options?.onProgress,
       onDelta: progressHandler.push,

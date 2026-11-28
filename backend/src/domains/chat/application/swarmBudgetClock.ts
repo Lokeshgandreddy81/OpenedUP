@@ -1,6 +1,7 @@
 export interface PhaseLease {
   signal: AbortSignal;
   budgetMs: number;
+  remainingMs: () => number;
   didPhaseTimeout: () => boolean;
   dispose: () => void;
 }
@@ -42,6 +43,7 @@ export class SwarmBudgetClock {
       return {
         signal: controller.signal,
         budgetMs: 0,
+        remainingMs: () => 0,
         didPhaseTimeout: () => false,
         dispose: () => undefined,
       };
@@ -49,6 +51,7 @@ export class SwarmBudgetClock {
 
     parentSignal?.addEventListener("abort", onParentAbort, { once: true });
     const effectiveMs = Math.max(0, budgetMs);
+    const startedAt = this.now();
     timer = setTimeout(() => {
       timedOut = true;
       controller.abort(`phase_timeout:${phaseName}`);
@@ -57,6 +60,7 @@ export class SwarmBudgetClock {
     return {
       signal: controller.signal,
       budgetMs: effectiveMs,
+      remainingMs: () => Math.max(0, effectiveMs - (this.now() - startedAt)),
       didPhaseTimeout: () => timedOut,
       dispose: () => {
         if (timer !== undefined) clearTimeout(timer);

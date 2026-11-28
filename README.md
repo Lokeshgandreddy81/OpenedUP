@@ -93,6 +93,7 @@ The root [`package.json`](package.json) owns the current workspace commands; CI 
 - [Pre-deployment Runbook (PREDEPLOY.md)](PREDEPLOY.md)
 - [OpenAPI contract](packages/docs/api/openapi.yaml)
 - [BYOK provider catalog](specs/byok-catalog-adapters/README.md)
+- [Sara agent orchestration](specs/sara-agent-orchestration/README.md)
 - [Feature implementation notes](specs/)
 - [Intelligent UI evolution plan](specs/intelligent-ui-evolution/README.md)
 

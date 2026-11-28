@@ -1,0 +1,361 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import type { SwarmToolDefinition, SwarmToolExecutionResult } from "./swarmWorkspaceTools.js";
+import {
+  createSwarmToolSession,
+  SWARM_TOOL_SESSION_LIMITS,
+  type SwarmToolResultEvent,
+  type SwarmToolSessionRequest,
+} from "./swarmToolSession.js";
+import type { SwarmToolTurnAdapter, SwarmToolTurnResult } from "./swarmToolTurnAdapter.js";
+import {
+  createAnthropicSwarmToolTurnAdapter,
+  supportsSwarmTools,
+} from "../providers/anthropicSwarmToolAdapter.js";
+
+const envelope = JSON.stringify({
+  confidence: "high",
+  hasBlockingGap: false,
+  axisPosition: null,
+  headline: "Workspace evidence supports the recommendation.",
+  conclusion: "The inspected files support the bounded conclusion.",
+  keyPoints: [
+    { claim: "The plan file sets a clear limit.", basis: "tool_evidence", confidence: "high" },
+  ],
+  assumptions: [],
+  gaps: [],
+});
+
+function turn(overrides: Partial<SwarmToolTurnResult> = {}): SwarmToolTurnResult {
+  return {
+    text: "",
+    toolCalls: [],
+    stopReason: "end_turn",
+    usage: { inputTokens: 10, outputTokens: 2, totalTokens: 12 },
+    ...overrides,
+  };
+}
+
+function readTool(execute: SwarmToolDefinition["execute"]): SwarmToolDefinition {
+  return {
+    name: "read_file",
+    capabilityId: "workspace_files",
+    readOnly: true,
+    description: "Read one bounded workspace file.",
+    inputSchema: { type: "object", properties: { path: { type: "string" } } },
+    execute,
+  };
+}
+
+function request(overrides: Partial<SwarmToolSessionRequest> = {}): SwarmToolSessionRequest {
+  return {
+    params: { modelId: "claude-sonnet-5" },
+    runId: "run-1",
+    slotIndex: 0,
+    messages: [{ role: "user", content: "Inspect the workspace plan." }],
+    systemPrompt: "Assignment: inspect the workspace plan and return an envelope.",
+    allowedCapabilities: ["workspace_files"],
+    signal: new AbortController().signal,
+    remainingBudgetMs: () => 42_000,
+    ...overrides,
+  };
+}
+
+function adapter(runToolTurn: SwarmToolTurnAdapter["runToolTurn"]): SwarmToolTurnAdapter {
+  return { providerId: "anthropic", modelUsed: "claude-sonnet-5", runToolTurn };
+}
+
+test("multi-step findings wrap in a stateless envelope turn and aggregate usage", async () => {
+  let executeCount = 0;
+  let maxConcurrent = 0;
+  let active = 0;
+  const calls: Array<Parameters<SwarmToolTurnAdapter["runToolTurn"]>[0]> = [];
+  const tool = readTool(async (input) => {
+    executeCount += 1;
+    active += 1;
+    maxConcurrent = Math.max(maxConcurrent, active);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    active -= 1;
+    return {
+      status: "ok",
+      sourceLabel: String(input.path),
+      excerpt: `Evidence from ${String(input.path)}`,
+    } satisfies SwarmToolExecutionResult;
+  });
+  let adapterCall = 0;
+  const session = createSwarmToolSession({
+    adapter: adapter(async (params) => {
+      calls.push(params);
+      adapterCall += 1;
+      if (adapterCall === 1) {
+        return turn({
+          stopReason: "tool_use",
+          toolCalls: [
+            { id: "a", name: "read_file", input: { path: "plan.md" } },
+            { id: "b", name: "read_file", input: { path: "limits.md" } },
+          ],
+          usage: { inputTokens: 10, outputTokens: 2, totalTokens: 12 },
+        });
+      }
+      if (adapterCall === 2) {
+        return turn({
+          text: "Continue to the final result.",
+          usage: { inputTokens: 20, outputTokens: 3, totalTokens: 23 },
+        });
+      }
+      return turn({ text: envelope, usage: { inputTokens: 4, outputTokens: 1, totalTokens: 5 } });
+    }),
+    tools: [tool],
+  });
+  const modelUsage: Array<SwarmToolTurnResult["usage"]> = [];
+  const result = await session.run(request({ onModelCall: (usage) => modelUsage.push(usage) }));
+
+  assert.equal(result.text, envelope);
+  assert.deepEqual(result.usage, { inputTokens: 34, outputTokens: 6, totalTokens: 40 });
+  assert.deepEqual(
+    modelUsage.map((usage) => usage?.inputTokens),
+    [10, 20, 4]
+  );
+  assert.equal(executeCount, 2);
+  assert.equal(maxConcurrent, 2, "parallel tool calls should execute concurrently");
+  assert.equal(calls.length, 3);
+  assert.deepEqual(calls[2]?.tools, [], "final envelope turn must have no tool schemas");
+  assert.equal(calls[2]?.messages.length, 1);
+  assert.equal(calls[2]?.messages[0]?.role, "user");
+  assert.equal(JSON.stringify(calls[2]?.messages).includes("tool_use"), false);
+  assert.match(String(calls[2]?.messages[0]?.content), /Evidence from plan\.md/);
+});
+
+test("three tool steps force one stateless wrap-up turn", async () => {
+  let toolStep = 0;
+  let wrapUpSawEmptyTools = false;
+  const session = createSwarmToolSession({
+    adapter: adapter(async (params) => {
+      if (params.tools.length === 0) {
+        wrapUpSawEmptyTools = true;
+        return turn({ text: envelope });
+      }
+      toolStep += 1;
+      return turn({
+        stopReason: "tool_use",
+        toolCalls: [
+          { id: `call-${toolStep}`, name: "read_file", input: { path: `f-${toolStep}` } },
+        ],
+      });
+    }),
+    tools: [
+      readTool(async (input) => ({
+        status: "ok",
+        sourceLabel: String(input.path),
+        excerpt: "read",
+      })),
+    ],
+  });
+  const result = await session.run(request());
+  assert.equal(toolStep, SWARM_TOOL_SESSION_LIMITS.maxToolSteps);
+  assert.equal(wrapUpSawEmptyTools, true);
+  assert.equal(result.text, envelope);
+});
+
+test("five-call cap slices parallel tool_use blocks and pairs skipped ids", async () => {
+  let executionCount = 0;
+  let modelStep = 0;
+  let secondTurnMessages: unknown;
+  let wrapUpMessages: unknown;
+  const tool = readTool(async (input) => {
+    executionCount += 1;
+    return { status: "ok", sourceLabel: String(input.path), excerpt: "read" };
+  });
+  const calls = (prefix: string) =>
+    Array.from({ length: 4 }, (_, index) => ({
+      id: `${prefix}-${index}`,
+      name: "read_file",
+      input: { path: `${prefix}-${index}.md` },
+    }));
+  const session = createSwarmToolSession({
+    adapter: adapter(async (params) => {
+      if (params.tools.length === 0) {
+        wrapUpMessages = params.messages;
+        return turn({ text: envelope });
+      }
+      modelStep += 1;
+      if (modelStep === 2) secondTurnMessages = structuredClone(params.messages);
+      return turn({ stopReason: "tool_use", toolCalls: calls(`turn-${modelStep}`) });
+    }),
+    tools: [tool],
+  });
+  await session.run(request());
+
+  assert.equal(executionCount, SWARM_TOOL_SESSION_LIMITS.maxToolCallsTotal);
+  const history = secondTurnMessages as Array<{ role: string; content: unknown[] }>;
+  assert.equal(history.length, 3);
+  assert.equal(history[1]?.role, "assistant");
+  assert.equal(
+    history[1]?.content.filter((block) => (block as { type?: string }).type === "tool_use").length,
+    4
+  );
+  assert.equal(history[2]?.role, "user");
+  assert.equal(
+    history[2]?.content.filter((block) => (block as { type?: string }).type === "tool_result")
+      .length,
+    4
+  );
+  const finalMessages = wrapUpMessages as Array<{ content: unknown }>;
+  assert.equal(finalMessages.length, 1);
+  assert.equal(JSON.stringify(finalMessages).includes("tool_use"), false);
+});
+
+test("wrap-up reserve stops additional tool turns and retains the 10-second window", async () => {
+  let remaining = 12_000;
+  let providerTurns = 0;
+  let toolCalls = 0;
+  const session = createSwarmToolSession({
+    adapter: adapter(async (params) => {
+      providerTurns += 1;
+      if (params.tools.length === 0) {
+        assert.ok(remaining > 0, "wrap-up starts before the specialist deadline");
+        remaining -= 250;
+        return turn({ text: envelope });
+      }
+      return turn({
+        stopReason: "tool_use",
+        toolCalls: [{ id: "first", name: "read_file", input: { path: "plan.md" } }],
+      });
+    }),
+    tools: [
+      readTool(async () => {
+        toolCalls += 1;
+        remaining = SWARM_TOOL_SESSION_LIMITS.wrapUpReserveMs - 1;
+        return { status: "ok", sourceLabel: "plan.md", excerpt: "plan" };
+      }),
+    ],
+  });
+  const result = await session.run(request({ remainingBudgetMs: () => remaining }));
+  assert.equal(toolCalls, 1);
+  assert.equal(providerTurns, 2, "one tool turn plus one final format turn");
+  assert.equal(result.text, envelope);
+  assert.ok(remaining > 0);
+});
+
+test("early release aborts active tool I/O and preserves earlier evidence", async () => {
+  const controller = new AbortController();
+  const results: SwarmToolResultEvent[] = [];
+  let turnIndex = 0;
+  const tool = readTool(async (input, ctx) => {
+    if (input.path === "slow.md") {
+      await new Promise<void>((resolve) => {
+        ctx.signal.addEventListener("abort", () => resolve(), { once: true });
+      });
+      return { status: "aborted", sourceLabel: "slow.md", excerpt: "", errorCode: "tool_aborted" };
+    }
+    return { status: "ok", sourceLabel: "fast.md", excerpt: "paid evidence" };
+  });
+  const session = createSwarmToolSession({
+    adapter: adapter(async () => {
+      turnIndex += 1;
+      return turn({
+        stopReason: "tool_use",
+        toolCalls: [
+          {
+            id: `call-${turnIndex}`,
+            name: "read_file",
+            input: { path: turnIndex === 1 ? "fast.md" : "slow.md" },
+          },
+        ],
+        usage: { inputTokens: 10, outputTokens: 3, totalTokens: 13 },
+      });
+    }),
+    tools: [tool],
+  });
+  const running = session.run(
+    request({
+      signal: controller.signal,
+      onToolResult: (event) => results.push(event),
+      onToolEvent: (event) => {
+        if (event.status === "running" && event.toolCallId === "call-2") {
+          controller.abort(Object.assign(new Error("released"), { name: "AgentReleasedError" }));
+        }
+      },
+    })
+  );
+
+  await assert.rejects(running, { name: "AgentReleasedError" });
+  assert.equal(results.length, 2);
+  assert.equal(results[0]?.result.excerpt, "paid evidence");
+  assert.equal(results[1]?.result.status, "aborted");
+  assert.equal(turnIndex, 2, "no additional provider turn starts after release");
+});
+
+test("missing usage on an aborted model turn does not erase prior turn usage", async () => {
+  const controller = new AbortController();
+  const usages: Array<SwarmToolTurnResult["usage"]> = [];
+  let turnIndex = 0;
+  let markSecondTurnStarted!: () => void;
+  const secondTurnStarted = new Promise<void>((resolve) => {
+    markSecondTurnStarted = resolve;
+  });
+  const session = createSwarmToolSession({
+    adapter: adapter(async ({ signal }) => {
+      turnIndex += 1;
+      if (turnIndex === 1) {
+        return turn({
+          stopReason: "tool_use",
+          toolCalls: [{ id: "first", name: "read_file", input: { path: "plan.md" } }],
+          usage: { inputTokens: 10, outputTokens: 3, totalTokens: 13 },
+        });
+      }
+      markSecondTurnStarted();
+      await new Promise<void>((_resolve, reject) => {
+        signal.addEventListener(
+          "abort",
+          () => reject(Object.assign(new Error("released"), { name: "AbortError" })),
+          { once: true }
+        );
+      });
+      throw new Error("unreachable");
+    }),
+    tools: [readTool(async () => ({ status: "ok", sourceLabel: "plan.md", excerpt: "kept" }))],
+  });
+  const running = session.run(
+    request({
+      signal: controller.signal,
+      onModelCall: (usage) => usages.push(usage),
+    })
+  );
+  await secondTurnStarted;
+  controller.abort(new DOMException("Aborted", "AbortError"));
+  await assert.rejects(running, { name: "AbortError" });
+  assert.deepEqual(
+    usages.map((usage) => usage?.inputTokens ?? null),
+    [10, null]
+  );
+  assert.equal(turnIndex, 2);
+});
+
+test("non-Anthropic providers do not expose the swarm tool adapter", () => {
+  assert.equal(supportsSwarmTools("anthropic"), true);
+  assert.equal(supportsSwarmTools("openai"), false);
+  assert.equal(supportsSwarmTools("google"), false);
+  assert.equal(
+    createAnthropicSwarmToolTurnAdapter({
+      modelId: "gemini-3.8-flash",
+      injectedApiKey: "test-key-that-is-not-a-valid-provider-key",
+    }),
+    null
+  );
+});
+
+test("zero-tool-call specialist answer uses one turn without a redundant wrap-up", async () => {
+  let calls = 0;
+  const session = createSwarmToolSession({
+    adapter: adapter(async () => {
+      calls += 1;
+      return turn({ text: envelope });
+    }),
+    tools: [readTool(async () => ({ status: "empty", sourceLabel: "workspace", excerpt: "" }))],
+  });
+  const result = await session.run(request());
+  assert.equal(calls, 1);
+  assert.equal(result.text, envelope);
+  assert.deepEqual(result.usage, { inputTokens: 10, outputTokens: 2, totalTokens: 12 });
+});

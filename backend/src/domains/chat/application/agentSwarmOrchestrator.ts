@@ -30,8 +30,10 @@ import {
 } from "./swarmTelemetry.js";
 import { formatEnvelopeForPrompt, parseSpecialistEnvelope } from "./specialistEnvelope.js";
 import { runWithPhaseLease, SwarmBudgetClock } from "./swarmBudgetClock.js";
+import { createSwarmTelemetrySink } from "./swarmTelemetrySink.js";
 import { parseVerificationAudit } from "./verificationAudit.js";
 import { evaluateVerificationTrigger } from "./verificationGate.js";
+import type { SwarmToolResultEvent } from "./swarmToolSession.js";
 
 const MAX_SPECIALIST_AGENTS = 4;
 const MIN_SPECIALIST_AGENTS = 2;
@@ -167,9 +169,9 @@ function createSwarmTelemetry(
   return record;
 }
 
-const DEFAULT_SWARM_TELEMETRY_SINK: SwarmTelemetrySink = {
-  record: (record) => logger.info({ event: "swarm_run_telemetry", telemetry: record }),
-};
+const DEFAULT_SWARM_TELEMETRY_SINK: SwarmTelemetrySink = createSwarmTelemetrySink((fields) =>
+  logger.info(fields)
+);
 
 function recordSwarmTelemetry(sink: SwarmTelemetrySink, record: SwarmRunTelemetry): void {
   try {
@@ -190,10 +192,16 @@ export interface AgentSessionToolActivity {
 export interface AgentSessionRequest {
   agentId: string;
   sessionId: string;
+  runId: string;
+  slotIndex: number;
+  allowedCapabilities: CapabilityId[];
   params: LlmGenerateParams;
   signal?: AbortSignal | undefined;
+  remainingBudgetMs: () => number;
+  onModelCall?: ((usage: NonNullable<LlmGenerateResult["usage"]> | null) => void) | undefined;
   onDelta?: ((delta: string) => void) | undefined;
   onToolEvent?: ((event: AgentSessionToolActivity) => void) | undefined;
+  onToolResult?: ((event: SwarmToolResultEvent) => void) | undefined;
 }
 
 interface AgentReleaseDecision {
@@ -732,6 +740,7 @@ async function runAgentSwarmOrchestrationInternal(
     : specialistLease.signal;
 
   const round1Reports = new Map<string, string>();
+  const partialToolResultsByAgent = new Map<string, SwarmToolResultEvent[]>();
   const agentStartedAt = new Map<string, number>();
   const agentEndedAtOffset = new Map<string, number>();
   const pendingShadowDecisions = new Map<
@@ -923,6 +932,7 @@ async function runAgentSwarmOrchestrationInternal(
           agentStartedAt.set(agent.id, startedAt);
           agent.status = "running";
           const specialistTelemetry = specialistTelemetryById.get(agent.id)!;
+          let modelCallsRecorded = 0;
           specialistTelemetry.startedAtOffsetMs = performance.now() - runStartedAt;
           params.onProgress?.({
             type: "swarm_agent_update",
@@ -965,26 +975,59 @@ async function runAgentSwarmOrchestrationInternal(
               else toolEvents.push(toolEvent);
               params.onProgress?.({ type: "swarm_tool_update", swarmId, toolEvent });
             };
-            telemetry.totalModelCalls += 1;
+            const onModelCall = (usage: NonNullable<LlmGenerateResult["usage"]> | null) => {
+              modelCallsRecorded += 1;
+              telemetry.totalModelCalls += 1;
+              recordCallUsage(telemetry, "general", usage ?? undefined);
+              if (hasReportedUsage(usage ?? undefined)) {
+                specialistTelemetry.usageReported = true;
+                specialistTelemetry.inputTokens =
+                  (specialistTelemetry.inputTokens ?? 0) + (usage?.inputTokens ?? 0);
+                specialistTelemetry.outputTokens =
+                  (specialistTelemetry.outputTokens ?? 0) + (usage?.outputTokens ?? 0);
+              }
+            };
+            if (!deps.runAgentSession) telemetry.totalModelCalls += 1;
             const call = deps.runAgentSession
               ? deps.runAgentSession({
                   agentId: agent.id,
                   sessionId,
+                  runId: swarmId,
+                  slotIndex: agents.indexOf(agent),
+                  allowedCapabilities: agent.allowedCapabilities ?? [],
                   params: specialistParams,
                   signal: agentControllers.get(agent.id)?.controller.signal,
+                  remainingBudgetMs: specialistLease.remainingMs,
+                  onModelCall,
                   ...(params.onDelta ? { onDelta: onAgentDelta } : {}),
                   onToolEvent,
+                  onToolResult: (event) => {
+                    const records = partialToolResultsByAgent.get(agent.id) ?? [];
+                    records.push(event);
+                    partialToolResultsByAgent.set(agent.id, records);
+                  },
                 })
               : params.onDelta
                 ? deps.generateChatStream(specialistParams, onAgentDelta)
                 : deps.generateChat(specialistParams);
             const res = await runWithPhaseLease(Promise.resolve(call), specialistLease);
-            if (hasReportedUsage(res.usage)) {
+            if (deps.runAgentSession && modelCallsRecorded === 0) {
+              modelCallsRecorded = 1;
+              telemetry.totalModelCalls += 1;
+              recordCallUsage(telemetry, "general", res.usage);
+              if (hasReportedUsage(res.usage)) {
+                specialistTelemetry.usageReported = true;
+                specialistTelemetry.inputTokens = res.usage?.inputTokens ?? 0;
+                specialistTelemetry.outputTokens = res.usage?.outputTokens ?? 0;
+              }
+            } else if (!deps.runAgentSession) {
+              recordCallUsage(telemetry, "general", res.usage);
+            }
+            if (hasReportedUsage(res.usage) && modelCallsRecorded === 0) {
               specialistTelemetry.usageReported = true;
               specialistTelemetry.inputTokens = res.usage?.inputTokens ?? 0;
               specialistTelemetry.outputTokens = res.usage?.outputTokens ?? 0;
             }
-            recordCallUsage(telemetry, "general", res.usage);
             if (releaseReasons.has(agent.id)) {
               specialistTelemetry.outcome = "released_abort_ignored";
               const releasedError = new Error(releaseReasons.get(agent.id));
@@ -1051,8 +1094,16 @@ async function runAgentSwarmOrchestrationInternal(
                     : cancelled
                       ? "timed_out"
                       : "failed";
-            if (!specialistTelemetry.usageReported)
-              recordCallUsage(telemetry, "general", undefined);
+            if (
+              !specialistTelemetry.usageReported &&
+              (!deps.runAgentSession || modelCallsRecorded === 0)
+            ) {
+              if (deps.runAgentSession) {
+                // A session may have been cancelled before its first provider call.
+              } else {
+                recordCallUsage(telemetry, "general", undefined);
+              }
+            }
             if (releaseReason) agent.releaseReason = releaseReason;
             agent.durationMs = durationMs;
             agent.summary = releaseReason
@@ -1256,6 +1307,19 @@ async function runAgentSwarmOrchestrationInternal(
           ...timedOutAgents.map((agent) => `- ${agent.name}: ${agent.objective} (timed out)`),
         ]
       : []),
+    ...agents.flatMap((agent) => {
+      if (agent.status === "completed") return [];
+      const partial = (partialToolResultsByAgent.get(agent.id) ?? []).filter(
+        (event) => event.result.status === "ok" && event.result.excerpt
+      );
+      if (partial.length === 0) return [];
+      return [
+        `### Partial workspace evidence from ${agent.name}`,
+        ...partial.map(
+          (event) => `- ${event.toolName} (${event.result.sourceLabel}):\n${event.result.excerpt}`
+        ),
+      ];
+    }),
     ...(agents.some((agent) => agent.status === "failed")
       ? [
           "### Failed Specialist Assignments",

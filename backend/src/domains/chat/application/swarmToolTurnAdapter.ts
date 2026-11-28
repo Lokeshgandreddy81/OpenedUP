@@ -1,0 +1,26 @@
+import type { ProviderId } from "@charan-interiors/contracts";
+import type { SwarmToolDefinition } from "./swarmWorkspaceTools.js";
+
+export interface SwarmToolTurnMessage {
+  role: "user" | "assistant";
+  content: string | Array<Record<string, unknown>>;
+}
+
+export interface SwarmToolTurnResult {
+  text: string;
+  toolCalls: Array<{ id: string; name: string; input: Record<string, unknown> }>;
+  stopReason: "end_turn" | "tool_use" | "max_tokens" | "aborted";
+  usage: { inputTokens: number; outputTokens: number; totalTokens: number } | null;
+}
+
+export interface SwarmToolTurnAdapter {
+  readonly providerId: ProviderId;
+  readonly modelUsed: string;
+  runToolTurn(params: {
+    messages: SwarmToolTurnMessage[];
+    systemPrompt: string;
+    tools: SwarmToolDefinition[];
+    signal: AbortSignal;
+    maxOutputTokens?: number;
+  }): Promise<SwarmToolTurnResult>;
+}

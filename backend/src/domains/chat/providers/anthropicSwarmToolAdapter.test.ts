@@ -1,0 +1,61 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createAnthropicSwarmToolTurnAdapter } from "./anthropicSwarmToolAdapter.js";
+import type { SwarmToolDefinition } from "../application/swarmWorkspaceTools.js";
+
+test("Anthropic swarm adapter makes one abortable request and preserves every tool block and usage", async (context) => {
+  let requestBody: Record<string, unknown> | undefined;
+  let requestSignal: AbortSignal | null | undefined;
+  context.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    assert.equal(String(input), "https://1.1.1.1/v1/messages");
+    requestSignal = init?.signal;
+    requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    return new Response(
+      JSON.stringify({
+        content: [
+          { type: "text", text: "Checking two files." },
+          { type: "tool_use", id: "call-a", name: "read_file", input: { path: "a.md" } },
+          { type: "tool_use", id: "call-b", name: "read_file", input: { path: "b.md" } },
+        ],
+        stop_reason: "tool_use",
+        usage: { input_tokens: 91, output_tokens: 17 },
+      }),
+      { headers: { "Content-Type": "application/json" } }
+    );
+  });
+
+  const tool: SwarmToolDefinition = {
+    name: "read_file",
+    capabilityId: "workspace_files",
+    readOnly: true,
+    description: "Read file contents.",
+    inputSchema: { type: "object", properties: { path: { type: "string" } } },
+    execute: async () => ({ status: "empty", sourceLabel: ".", excerpt: "" }),
+  };
+  const adapter = createAnthropicSwarmToolTurnAdapter({
+    modelId: "claude-sonnet-5.5",
+    injectedApiKey: "fixture-anthropic-key",
+    injectedBaseUrl: "https://1.1.1.1/v1",
+  });
+  assert.ok(adapter);
+  const signal = new AbortController().signal;
+  const result = await adapter.runToolTurn({
+    messages: [{ role: "user", content: "Inspect two files." }],
+    systemPrompt: "Use the supplied read-only tool.",
+    tools: [tool],
+    signal,
+    maxOutputTokens: 2_048,
+  });
+
+  assert.equal(result.stopReason, "tool_use");
+  assert.equal(result.text, "Checking two files.");
+  assert.deepEqual(result.toolCalls, [
+    { id: "call-a", name: "read_file", input: { path: "a.md" } },
+    { id: "call-b", name: "read_file", input: { path: "b.md" } },
+  ]);
+  assert.deepEqual(result.usage, { inputTokens: 91, outputTokens: 17, totalTokens: 108 });
+  assert.equal(requestSignal, signal);
+  assert.deepEqual(requestBody?.tools, [
+    { name: "read_file", description: "Read file contents.", input_schema: tool.inputSchema },
+  ]);
+});

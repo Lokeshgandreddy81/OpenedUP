@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import pino, { type LoggerOptions } from "pino";
+import pino, { type DestinationStream, type Logger, type LoggerOptions } from "pino";
 
 const LOG_FILE = process.env["LOG_FILE"] || "/tmp/shoebox.log";
 
@@ -160,7 +160,15 @@ if (process.env["NODE_ENV"] === "development") {
   };
 }
 
-export const logger = pino(loggerOptions);
+/** Build the application logger with an optional destination for serialization checks. */
+export function createApplicationLogger(destination?: DestinationStream): Logger {
+  if (!destination) return pino(loggerOptions);
+  const options = { ...loggerOptions };
+  delete options.transport;
+  return pino(options, destination);
+}
+
+export const logger = createApplicationLogger();
 
 /**
  * Appends a log line to the legacy /tmp/shoebox.log file for compatibility with /api/logs

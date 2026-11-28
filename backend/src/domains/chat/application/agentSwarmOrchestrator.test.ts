@@ -917,6 +917,94 @@ test("an injected tool-capable session adapter publishes observed tool lifecycle
   assert.equal(events.filter((event) => event.type === "swarm_tool_update").length, 4);
 });
 
+test("tool-session accounting aggregates turns and keeps partial evidence for Sara", async () => {
+  let telemetry: unknown;
+  let synthesisPrompt = "";
+  const result = await runAgentSwarmOrchestration({
+    payload: makeRequest({ swarmMode: "swarm" }),
+    baseParams: { modelId: "gemini-3.8-flash" },
+    systemInstruction: "You are Sara.",
+    plan: {
+      mode: "swarm",
+      goal: "Inspect a deployment plan",
+      planningFallback: false,
+      specialists: [
+        { id: "partial", name: "Partial", role: "Reader", objective: "Inspect the plan file." },
+        { id: "complete", name: "Complete", role: "Reviewer", objective: "Review the release." },
+      ],
+    },
+    resolveSupervisionMode: () => "disabled",
+    telemetrySink: {
+      record: (record) => {
+        telemetry = record;
+      },
+    },
+    deps: {
+      generateChat: async (params) => {
+        if (params.systemInstruction.includes("adversarial auditor")) {
+          return {
+            text: JSON.stringify({ verdict: "clean", issues: [] }),
+            modelUsed: "gemini-3.8-flash",
+            providerUsed: "google",
+            usage: { inputTokens: 7, outputTokens: 2, totalTokens: 9 },
+          };
+        }
+        synthesisPrompt = params.systemInstruction;
+        return {
+          text: "Sara's partial-evidence answer.",
+          modelUsed: "gemini-3.8-flash",
+          providerUsed: "google",
+          usage: { inputTokens: 11, outputTokens: 3, totalTokens: 14 },
+        };
+      },
+      generateChatStream: async () => {
+        throw new Error("Streaming is not expected in this test.");
+      },
+      runAgentSession: async ({ agentId, onModelCall, onToolResult }) => {
+        if (agentId === "partial") {
+          onModelCall?.({ inputTokens: 10, outputTokens: 4, totalTokens: 14 });
+          onModelCall?.({ inputTokens: 20, outputTokens: 6, totalTokens: 26 });
+          onToolResult?.({
+            toolName: "read_file",
+            capabilityId: "workspace_files",
+            result: {
+              status: "ok",
+              sourceLabel: "plans/release.md",
+              excerpt: "Keep rollback safe.",
+            },
+            coalescedHit: false,
+            elapsedMs: 8,
+          });
+          throw new Error("tool loop stopped after collecting evidence");
+        }
+        onModelCall?.({ inputTokens: 30, outputTokens: 8, totalTokens: 38 });
+        return {
+          text: "The release has a rollback plan.",
+          modelUsed: "gemini-3.8-flash",
+          providerUsed: "google",
+          usage: { inputTokens: 30, outputTokens: 8, totalTokens: 38 },
+        };
+      },
+    },
+  });
+
+  assert.equal(result.text, "Sara's partial-evidence answer.");
+  assert.match(synthesisPrompt, /Partial workspace evidence from Partial/);
+  assert.match(synthesisPrompt, /Keep rollback safe\./);
+  const record = telemetry as {
+    totalModelCalls: number;
+    usage: { inputTokens: number; outputTokens: number };
+    specialists: Array<{ inputTokens: number | null; outputTokens: number | null }>;
+  };
+  assert.equal(record.totalModelCalls, 5);
+  assert.equal(record.usage.inputTokens, 82);
+  assert.equal(record.usage.outputTokens, 24);
+  assert.equal(record.specialists[0]?.inputTokens, 30);
+  assert.equal(record.specialists[0]?.outputTokens, 10);
+  assert.equal(record.specialists[1]?.inputTokens, 30);
+  assert.equal(record.specialists[1]?.outputTokens, 8);
+});
+
 test("one bounded verifier audits a real structured conflict and Sara receives its issue", async () => {
   const events: ChatProgressEvent[] = [];
   const records: import("./swarmTelemetry.js").SwarmRunTelemetry[] = [];

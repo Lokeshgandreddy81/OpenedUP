@@ -2,9 +2,9 @@
 
 ## Next Agent Prompt
 
-Status: orchestration is live; slices 06–10 are implemented. Supervision is detached from specialist completion and fenced at phase close. Per-run text-free telemetry is emitted through the injected sink (defaulting to the structured application logger), with deterministic shadow sampling and explicit missing-usage accounting. Specialist responses normalize to bounded envelopes, prose fallback, and Markdown prompt input; raw specialist token deltas are no longer shown in coordination. Routine peer reviews and directed replies are removed; one bounded verifier runs only for explicit structured triggers and preserves the synthesis reserve. The default adapter remains text-only; tool execution is intentionally left for a later tool-runtime integration. Production telemetry ingestion and fresh local card review remain unverified: the local app requires Google sign-in before a new swarm can be run.
+Status: orchestration is live; slices 06–10 and Phase 2 slices 2A–2B are implemented. Supervision is detached from specialist completion and fenced at phase close. Per-run text-free telemetry is emitted through the injected sink (defaulting to the structured application logger), with deterministic shadow sampling and explicit missing-usage accounting. Specialist responses normalize to bounded envelopes, prose fallback, and Markdown prompt input; raw specialist token deltas are no longer shown in coordination. Routine peer reviews and directed replies are removed; one bounded verifier runs only for explicit structured triggers and preserves the synthesis reserve. Anthropic specialists can use scoped, read-only workspace files when the workspace is nonempty; other providers and empty workspaces stay on the Phase 1 text path. The Anthropic tool loop is owned by the swarm session, and its final envelope turn is stateless so it cannot replay tool history without tool declarations.
 
-Next pickup: review the supervision baseline when staging or production traces are available, then prioritize scoped tool access that gives specialists distinct evidence sources. Keep 20% shadow supervision enabled until its compute and critical-path ROI is measurable.
+Next pickup: add runtime-issued evidence references and zero-trust claim normalization, then tool-loop telemetry and deterministic UI breadcrumbs. Keep 20% shadow supervision enabled until its compute and critical-path ROI is measurable.
 
 Global checklist:
 
@@ -18,10 +18,13 @@ Global checklist:
 - [x] Return compact specialist results with explicit mechanical signals and synthesis-readable claims. ([slice 08](slices/08-structured-results.md))
 - [x] Derive phase deadlines from the request deadline while protecting at least 25 seconds for synthesis. ([slice 10](slices/10-phase-budgets.md))
 - [x] Remove routine peer-review chatter; run at most one bounded verifier only for explicit machine-gatable triggers. ([slice 09](slices/09-conditional-verification.md))
+- [x] Give eligible Anthropic specialists bounded, read-only workspace tools behind the session boundary; force a fresh no-tools wrap-up and preserve per-turn usage and partial evidence. (Implementation lives in `backend/src/domains/chat/application/swarmToolSession.ts` and `backend/src/domains/chat/providers/anthropicSwarmToolAdapter.ts`.)
 
-The orchestrator now creates a stable sessionId per specialist and calls the `runAgentSession` adapter with isolated prompt/messages, cancellation, streamed report updates, and an `onToolEvent` callback. The default adapter uses a separate provider call and does not execute tools. A future tool runtime can be connected behind this seam without changing scheduling, SSE projection, handoffs, synthesis, or panel state. This is session isolation at the orchestration boundary, not a separate OS process. New telemetry must contain no prompts, user text, reports, or model output. No database migration is planned; new contract fields remain optional so archived runs without them continue to render.
+The orchestrator creates a stable sessionId per specialist and calls `runAgentSession` with isolated prompt/messages, cancellation, streamed report updates, and tool lifecycle callbacks. Tool-capable providers own one single-turn adapter call at a time; the swarm session owns the bounded loop, read-only dispatch, phase checks, and fresh tool-free envelope turn. Partial successful tool results remain available to synthesis if a specialist stops early. This is session isolation at the orchestration boundary, not a separate OS process. New telemetry must contain no prompts, user text, reports, or model output. No database migration is planned; new contract fields remain optional so archived runs without them continue to render.
 
 ## Goal and boundaries
+
+Implementation decisions that constrain future orchestration slices are recorded in [choices.md](choices.md).
 
 For a normal full chat turn, Sara's coordinator chooses whether the request should be answered directly or decomposed. When decomposed, Sara plans distinct roles, starts their work in parallel, records results and failures, conditionally audits concrete structured risk signals, then streams one synthesized answer. The UI shows the live run and preserves its final report. Simple questions remain direct; voice and explicit `swarmMode: off` stay direct; explicit `swarmMode: swarm` forces decomposition.
 
@@ -51,6 +54,9 @@ Three independent plan drafts agreed that the visible event path and most orches
 9. Telemetry is text-free; missing provider usage stays explicitly missing and is never counted as zero measured usage.
 10. TypeScript gates compare only explicit constrained fields; free-text claims are evaluated by Sara or one bounded verifier, never by pretending string matching detects semantic contradiction.
 11. Every phase deadline is bounded by the request deadline, with at least 25 seconds reserved for synthesis.
+12. Tool execution is opt-in by provider and requires readable workspace data; specialists receive only planned read-only capabilities.
+13. A tool-bearing Anthropic transcript is never reused in the final no-tools turn; compact findings are sent in a fresh request to avoid invalid tool-history pairing.
+14. Each provider turn reports usage independently, and already-collected successful evidence survives specialist cancellation for Sara's synthesis.
 
 ## Slice graph and gates
 
@@ -64,6 +70,7 @@ Three independent plan drafts agreed that the visible event path and most orches
 8. [08 — Structured results](slices/08-structured-results.md): compact specialist envelopes with validated mechanical fields and typed archived/UI projections; retain plain-text fallback for legacy runs.
 9. [10 — Request-deadline budgets](slices/10-phase-budgets.md): use the actual request deadline, 25-second synthesis reserve, planner cap, and coordination minimum window to bound upstream phases. **Done**.
 10. [09 — Conditional verification](slices/09-conditional-verification.md): remove routine peer reviews and replies; trigger no verifier by default, and cap flagged runs at one adversarial pass. **Done**.
+11. Phase 2 tool access: keep workspace discovery, read-only tools, the Anthropic turn adapter, and its bounded session in their application/provider modules. Runtime evidence validation and UI breadcrumbs remain later slices.
 
 Each slice preserves existing SSE and archived-state behavior; new result fields are optional. Re-run the smallest owning gate after each fix, then run the repository's required typecheck, test, and build gates before an atomic commit/push.
 
@@ -73,7 +80,7 @@ Any slice that changes the UI must use `screenshot-critique` as its last visual 
 
 ## Known issues and limits
 
-- The default session adapter shares the selected provider/model and has no tool executor; a tool-capable adapter is the next integration.
+- Workspace tools are currently enabled only for eligible Anthropic sessions with a nonempty readable workspace; other providers remain on the Phase 1 text path.
 - Single-shot specialists still share the same text context; real information asymmetry depends on future scoped tool integrations.
 - Provider results expose normalized input/output/total token counts, but not cached-token counts; aborted streams may omit final usage entirely.
 - Free-text claims cannot be reliably compared by deterministic code. Structured machine-gatable signals only trigger verification; they do not establish factual truth.
@@ -83,4 +90,4 @@ Any slice that changes the UI must use `screenshot-critique` as its last visual 
 
 ## Next Agent Prompt
 
-When a signed-in local or staging session is available, verify full telemetry serialization and inspect structured, fallback, completed, and released cards. This pre-flight is observational and does not block the shipped verifier. Keep shadow supervision enabled until traces establish ROI; next, add scoped tools that give specialists distinct evidence sources. Preserve legacy archived rounds and text-free telemetry.
+Next, add runtime-issued evidence references and zero-trust claim normalization, then privacy-safe tool telemetry and deterministic coordination breadcrumbs. Keep shadow supervision enabled until traces establish ROI. Preserve legacy archived rounds and text-free telemetry.

@@ -21,6 +21,8 @@ export interface ProviderMetadata {
   keyPlaceholder: string;
   docsUrl: string;
   defaultBaseUrl: string;
+  /** App-side single-turn swarm tool support, separate from upstream tool availability. */
+  supportsSwarmTools?: boolean;
 }
 
 export type InputModality = "text" | "image" | "video" | "audio";
@@ -56,7 +58,8 @@ export interface ModelMetadata {
   legacySuccessorId?: string;
   /** Upstream provider tool-call capability; app integration is a separate capability. */
   supportsTools?: boolean;
-  catalogStatus?: "verified" | "restricted" | "unavailable" | "user-configured" | "legacy" | "unconfirmed";
+  catalogStatus?:
+    "verified" | "restricted" | "unavailable" | "user-configured" | "legacy" | "unconfirmed";
   sourceUrl?: string;
   reviewedAt?: string;
 }
@@ -71,6 +74,7 @@ export const PROVIDER_CATALOG: Record<ProviderId, ProviderMetadata> = {
     keyPlaceholder: "sk-ant-api03-...",
     docsUrl: "https://console.anthropic.com/settings/keys",
     defaultBaseUrl: "https://api.anthropic.com/v1",
+    supportsSwarmTools: true,
   },
   openai: {
     id: "openai",

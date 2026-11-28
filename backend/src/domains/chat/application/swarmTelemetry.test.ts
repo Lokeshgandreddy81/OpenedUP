@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { Writable } from "node:stream";
+import { createApplicationLogger } from "../../../platform/observability/logger.js";
 import {
   counterfactualCriticalPathSavedMs,
   estimateShadowCounterfactual,
@@ -7,6 +9,7 @@ import {
   type SpecialistTelemetry,
   type SwarmRunTelemetry,
 } from "./swarmTelemetry.js";
+import { createSwarmTelemetrySink } from "./swarmTelemetrySink.js";
 
 function worstCaseTelemetry(): SwarmRunTelemetry {
   const shadowCounterfactual = {
@@ -102,6 +105,45 @@ test("worst-case four-specialist telemetry serializes below the 3KB Vercel line 
   const serialized = JSON.stringify(worstCaseTelemetry());
   const serializedBytes = Buffer.byteLength(serialized, "utf8");
   assert.ok(serializedBytes < 3 * 1024, `serialized telemetry was ${serializedBytes} bytes`);
+});
+
+test("application Pino logger preserves worst-case telemetry under the 3.5KB line budget", async () => {
+  const output: string[] = [];
+  const destination = new Writable({
+    write(chunk: Buffer | string, _encoding, callback) {
+      output.push(chunk.toString());
+      callback();
+    },
+  });
+  const applicationLogger = createApplicationLogger(destination);
+  const sink = createSwarmTelemetrySink((fields) => applicationLogger.info(fields));
+  const telemetry = worstCaseTelemetry();
+
+  sink.record(telemetry);
+  await new Promise<void>((resolve) => applicationLogger.flush(() => resolve()));
+
+  assert.equal(output.length, 1, "expected one complete structured log line");
+  const [line] = output;
+  assert.ok(line);
+  assert.ok(Buffer.byteLength(line, "utf8") < 3_500);
+  const parsed = JSON.parse(line) as {
+    level: number;
+    event: string;
+    telemetry: SwarmRunTelemetry;
+  };
+  assert.equal(parsed.level, 30, "the production info-level record must not be filtered");
+  assert.equal(parsed.event, "swarm_run_telemetry");
+  assert.deepEqual(parsed.telemetry.specialists, telemetry.specialists);
+  assert.deepEqual(
+    parsed.telemetry.verification.triggerReasons,
+    telemetry.verification.triggerReasons
+  );
+  assert.deepEqual(
+    parsed.telemetry.specialists[3]?.shadowCounterfactual,
+    telemetry.specialists[3]?.shadowCounterfactual
+  );
+  assert.equal(parsed.telemetry.phases.supervisionBlockingTailMs, 0);
+  assert.equal(parsed.telemetry.verification.skippedReason, null);
 });
 
 test("supervision mode is stable per run and explicit settings override sampling", () => {
