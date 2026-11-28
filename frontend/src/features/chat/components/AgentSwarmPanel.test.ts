@@ -129,6 +129,32 @@ test("dynamic narration and wait checkpoints share the swarm activity rail", asy
   assert.match(markup, /Waited/);
 });
 
+test("activity rail starts collapsed once synthesis begins", async () => {
+  const { AgentSwarmPanel } = await import("./AgentSwarmPanel.js");
+  const markup = renderToStaticMarkup(
+    createElement(AgentSwarmPanel, {
+      swarm: {
+        swarmId: "synthesis-run",
+        goal: "Review the rollout",
+        phase: "synthesizing",
+        agents: [
+          {
+            id: "critic",
+            name: "Risk critic",
+            role: "Critic",
+            objective: "Find risks.",
+            archetype: "critic",
+            status: "idle",
+          },
+        ],
+        messages: [],
+        toolEvents: [],
+      },
+    })
+  );
+  assert.match(markup, /data-open="false" aria-hidden="true"/);
+});
+
 test("running specialists show one ephemeral workspace activity line", async () => {
   const { AgentSwarmPanel } = await import("./AgentSwarmPanel.js");
   const markup = renderToStaticMarkup(
@@ -298,7 +324,7 @@ test("a real verification issue is visible without inflating handoff counts", as
       swarm: {
         swarmId: "run-verification",
         goal: "Compare two options",
-        phase: "synthesizing",
+        phase: "verifying",
         agents: [
           {
             id: "analyst",
@@ -431,6 +457,55 @@ test("stateful agent statuses and follow-up/handoff messages are visible", async
   assert.match(markup, /Agent handoffs/);
   assert.match(markup, /Recheck impact using the confirmed cap/);
   assert.match(markup, /The 50k cap changes the exposure estimate/);
+});
+
+test("agent archetypes use quiet badges and conflict reconciliation stays an attributed rail marker", async () => {
+  const { AgentSwarmPanel } = await import("./AgentSwarmPanel.js");
+  const markerContent = "private conflict steering sentinel";
+  const render = (phase: "deliberating" | "completed") =>
+    renderToStaticMarkup(
+      createElement(AgentSwarmPanel, {
+        swarm: {
+          swarmId: "conflict-marker",
+          goal: "Resolve conflicting recommendations",
+          phase,
+          agents: [
+            {
+              id: "critic-1",
+              name: "Recommendation critic",
+              role: "Critic",
+              objective: "Stress test both recommendations.",
+              archetype: "critic",
+              status: "running",
+            },
+          ],
+          messages: [
+            {
+              id: "reconcile-1",
+              from: "Sara",
+              to: "critic-1",
+              round: 1,
+              kind: "reconciliation",
+              status: "sent",
+              content: markerContent,
+            },
+          ],
+          toolEvents: [],
+        },
+      })
+    );
+
+  const activeMarkup = render("deliberating");
+  assert.match(activeMarkup, /data-testid="chat-agent-archetype"[^>]*>Critic<\/span>/);
+  assert.match(activeMarkup, /Reconciling disagreement/);
+  assert.match(activeMarkup, /<span[^>]*>Sara<\/span>/);
+  assert.match(activeMarkup, /aria-hidden="true"/);
+  assert.match(activeMarkup, />Recommendation critic<\/span>/);
+  assert.doesNotMatch(activeMarkup, new RegExp(markerContent));
+
+  const terminalMarkup = render("completed");
+  assert.doesNotMatch(terminalMarkup, /Reconciling disagreement/);
+  assert.match(terminalMarkup, />Review coordination</);
 });
 
 test("active agent marks follow running and peer-review states only", async () => {

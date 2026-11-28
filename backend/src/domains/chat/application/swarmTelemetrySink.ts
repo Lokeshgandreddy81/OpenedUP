@@ -19,6 +19,11 @@ export function compactSwarmTelemetry(telemetry: SwarmRunTelemetry): Record<stri
     ...(telemetry.interleavedLeadToolCalls !== undefined
       ? { interleavedLeadToolCalls: telemetry.interleavedLeadToolCalls }
       : {}),
+    ...(telemetry.conflictHintsSurfaced
+      ? { conflictHintsSurfaced: telemetry.conflictHintsSurfaced }
+      : {}),
+    ...(telemetry.fastTierCalls ? { fastTierCalls: telemetry.fastTierCalls } : {}),
+    ...(telemetry.tierFallbacks ? { tierFallbacks: telemetry.tierFallbacks } : {}),
     plannedSpecialistCount: telemetry.plannedSpecialistCount,
     totalModelCalls: telemetry.totalModelCalls,
     usage: {

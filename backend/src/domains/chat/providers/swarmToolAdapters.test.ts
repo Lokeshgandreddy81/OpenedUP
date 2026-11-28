@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { CHAT_AGENT_ARCHETYPES } from "@charan-interiors/contracts";
 import { createGeminiSwarmToolTurnAdapter } from "./geminiSwarmToolAdapter.js";
 import { createOpenAiCompatibleSwarmToolTurnAdapter } from "./openAiCompatibleSwarmToolAdapter.js";
 import { createSwarmToolTurnAdapter, supportsSwarmTools } from "./swarmToolAdapters.js";
@@ -10,7 +11,14 @@ const tool: SwarmToolDefinition = {
   description: "Read a file.",
   capabilityId: "workspace_files",
   readOnly: true,
-  inputSchema: { type: "object", properties: { path: { type: "string" } }, required: ["path"] },
+  inputSchema: {
+    type: "object",
+    properties: {
+      path: { type: "string" },
+      archetype: { type: "string", enum: [...CHAT_AGENT_ARCHETYPES] },
+    },
+    required: ["path"],
+  },
   execute: async () => ({ status: "empty", sourceLabel: "", excerpt: "" }),
 };
 
@@ -211,6 +219,7 @@ test("Gemini declarations strip unsupported JSON Schema keywords recursively", a
           additionalProperties: false,
           properties: {
             path: { type: "string", default: ".", $schema: "ignored", additionalProperties: true },
+            archetype: { type: "string", enum: [...CHAT_AGENT_ARCHETYPES], default: "analyst" },
             options: { type: "object", properties: { limit: { type: "integer", default: 5 } } },
           },
         },
@@ -225,6 +234,7 @@ test("Gemini declarations strip unsupported JSON Schema keywords recursively", a
     type: "object",
     properties: {
       path: { type: "string" },
+      archetype: { type: "string", enum: [...CHAT_AGENT_ARCHETYPES] },
       options: { type: "object", properties: { limit: { type: "integer" } } },
     },
   });

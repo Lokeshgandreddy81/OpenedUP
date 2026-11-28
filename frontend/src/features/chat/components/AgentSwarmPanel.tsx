@@ -229,6 +229,10 @@ function coordinationRoundLabel(round: number) {
   return `Round ${round}`;
 }
 
+function archetypeLabel(archetype: NonNullable<ChatSubagentNode["archetype"]>) {
+  return archetype.charAt(0).toUpperCase() + archetype.slice(1);
+}
+
 export function AgentSwarmPanel({
   swarm,
   elapsedSeconds = 0,
@@ -237,12 +241,12 @@ export function AgentSwarmPanel({
   collapseAfterResponse = false,
   activities,
 }: AgentSwarmPanelProps) {
-  const [isExpanded, setIsExpanded] = useState(defaultExpanded);
+  const [isExpanded, setIsExpanded] = useState(defaultExpanded && swarm.phase !== "synthesizing");
   const [isCoordinationExpanded, setIsCoordinationExpanded] = useState(false);
   const [expandedAgents, setExpandedAgents] = useState<Set<string>>(() => new Set());
   useEffect(() => {
-    if (collapseAfterResponse) setIsExpanded(false);
-  }, [collapseAfterResponse]);
+    if (collapseAfterResponse || swarm.phase === "synthesizing") setIsExpanded(false);
+  }, [collapseAfterResponse, swarm.phase]);
   const totalCount = swarm.agents.length;
   const countLabel = `${totalCount} ${totalCount === 1 ? "subagent" : "subagents"}`;
   const elapsed = Math.floor(elapsedSeconds);
@@ -269,7 +273,8 @@ export function AgentSwarmPanel({
       message.round > 1 ||
       message.kind === "update" ||
       message.kind === "followup" ||
-      message.kind === "handoff"
+      message.kind === "handoff" ||
+      message.kind === "reconciliation"
   );
   const handoffCount = coordinationMessages.filter(
     (message) =>
@@ -277,7 +282,12 @@ export function AgentSwarmPanel({
       (message.round > 1 && message.kind !== "verification" && message.kind !== "followup")
   ).length;
   const updateCount = coordinationMessages.filter((message) => message.kind === "update").length;
-  const followupCount = coordinationMessages.filter((message) => message.kind === "followup").length;
+  const followupCount = coordinationMessages.filter(
+    (message) => message.kind === "followup"
+  ).length;
+  const reconciliationCount = coordinationMessages.filter(
+    (message) => message.kind === "reconciliation"
+  ).length;
   const isTerminalRun = ["completed", "failed", "cancelled"].includes(swarm.phase);
   const animationState: ThinkingAnimationState =
     swarm.phase === "planning"
@@ -411,6 +421,14 @@ export function AgentSwarmPanel({
                       >
                         <AgentState status={agent.status} reviewStatus={agent.reviewStatus} />
                         <span className="truncate">{agent.name}</span>
+                        {agent.archetype && (
+                          <span
+                            data-testid="chat-agent-archetype"
+                            className="shrink-0 rounded-full border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-[10px] font-medium text-neutral-600"
+                          >
+                            {archetypeLabel(agent.archetype)}
+                          </span>
+                        )}
                         {toolActivity && (
                           <span
                             className="inline-flex min-w-0 flex-1 items-center gap-1.5 truncate rounded-full bg-emerald-50 px-2 py-0.5 text-left text-xs font-medium text-emerald-800"
@@ -495,6 +513,9 @@ export function AgentSwarmPanel({
                     followupCount > 0
                       ? `${followupCount} ${followupCount === 1 ? "follow-up" : "follow-ups"}`
                       : "",
+                    reconciliationCount > 0
+                      ? `${reconciliationCount} ${reconciliationCount === 1 ? "reconciliation" : "reconciliations"}`
+                      : "",
                     handoffCount > 0
                       ? `${handoffCount} ${handoffCount === 1 ? "handoff" : "handoffs"}`
                       : "",
@@ -509,9 +530,11 @@ export function AgentSwarmPanel({
                     <h4 className="text-xs font-medium tracking-wide text-neutral-500">
                       {messages.every((message) => message.kind === "followup")
                         ? "Sara’s follow-ups"
-                        : messages.every((message) => message.kind === "handoff")
-                          ? "Agent handoffs"
-                          : coordinationRoundLabel(round)}
+                        : messages.every((message) => message.kind === "reconciliation")
+                          ? "Conflict resolution"
+                          : messages.every((message) => message.kind === "handoff")
+                            ? "Agent handoffs"
+                            : coordinationRoundLabel(round)}
                     </h4>
                     <ol className="space-y-3">
                       {messages.map((message) => {
@@ -523,10 +546,40 @@ export function AgentSwarmPanel({
                                 <span className="max-w-full truncate text-sm text-neutral-700">
                                   Coordinator update
                                 </span>
+                              ) : message.kind === "reconciliation" ? (
+                                <>
+                                  <span className="max-w-full truncate text-xs font-medium text-neutral-600">
+                                    Reconciling disagreement
+                                  </span>
+                                  <span className="text-neutral-400" aria-hidden="true">
+                                    ·
+                                  </span>
+                                  <span className="max-w-full truncate text-sm text-neutral-700">
+                                    Sara
+                                  </span>
+                                  <ArrowRight
+                                    size={14}
+                                    className="shrink-0 text-neutral-500"
+                                    aria-hidden="true"
+                                  />
+                                  <span className="max-w-full truncate text-sm text-neutral-700">
+                                    {coordinationAgentName(message.to, swarm.agents)}
+                                  </span>
+                                </>
                               ) : message.from === "Sara" ? (
-                                <span className="max-w-full truncate text-sm text-neutral-700">
-                                  Sara
-                                </span>
+                                <>
+                                  <span className="max-w-full truncate text-sm text-neutral-700">
+                                    Sara
+                                  </span>
+                                  <ArrowRight
+                                    size={14}
+                                    className="shrink-0 text-neutral-500"
+                                    aria-hidden="true"
+                                  />
+                                  <span className="max-w-full truncate text-sm text-neutral-700">
+                                    {coordinationAgentName(message.to, swarm.agents)}
+                                  </span>
+                                </>
                               ) : (
                                 <>
                                   <span className="max-w-full truncate text-sm text-neutral-700">
@@ -557,13 +610,15 @@ export function AgentSwarmPanel({
                                 </span>
                               )}
                             </div>
-                            <div className="mt-1.5 min-w-0 text-sm leading-6 text-neutral-700">
-                              <AssistantResponse
-                                content={message.content}
-                                isStreaming={false}
-                                showSpeechPlayback={false}
-                              />
-                            </div>
+                            {message.kind !== "reconciliation" && (
+                              <div className="mt-1.5 min-w-0 text-sm leading-6 text-neutral-700">
+                                <AssistantResponse
+                                  content={message.content}
+                                  isStreaming={false}
+                                  showSpeechPlayback={false}
+                                />
+                              </div>
+                            )}
                           </li>
                         );
                       })}

@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { applyChatProgressEvent, isComparisonWorkspaceStage } from "./thinkingProgress.js";
+import {
+  applyChatProgressEvent,
+  isComparisonWorkspaceStage,
+  normalizeChatSwarmState,
+} from "./thinkingProgress.js";
 
 test("comparison workspace progress stages keep the loading skeleton visible until fallback or ready", () => {
   let progress = applyChatProgressEvent(null, {
@@ -235,6 +239,7 @@ test("dynamic lifecycle states and attributed follow-up events normalize safely"
         objective: "Assess exposure.",
         status: "aborted",
         handoffFrom: ["pricing", 42, " prior-review "],
+        archetype: "critic",
       },
     ],
   });
@@ -257,6 +262,7 @@ test("dynamic lifecycle states and attributed follow-up events normalize safely"
     assert.equal(followedUp.swarm.agents[0]?.status, "idle");
     assert.equal(followedUp.swarm.agents[1]?.status, "aborted");
     assert.deepEqual(followedUp.swarm.agents[1]?.handoffFrom, ["pricing", "prior-review"]);
+    assert.equal(followedUp.swarm.agents[1]?.archetype, "critic");
     assert.equal(followedUp.swarm.messages[0]?.kind, "followup");
     assert.equal(followedUp.swarm.messages[0]?.to, "pricing");
     assert.equal(
@@ -264,6 +270,48 @@ test("dynamic lifecycle states and attributed follow-up events normalize safely"
       "Recheck the customer impact using the 50k cap."
     );
   }
+  const legacy = normalizeChatSwarmState({
+    swarmId: "legacy-run",
+    goal: "Legacy payload",
+    phase: "completed",
+    agents: [
+      {
+        id: "legacy",
+        name: "Legacy specialist",
+        role: "Reviewer",
+        objective: "Review the plan.",
+        status: "completed",
+        archetype: "made_up",
+      },
+    ],
+    messages: [],
+    toolEvents: [],
+  });
+  assert.equal(legacy?.agents[0]?.archetype, undefined);
+});
+
+test("reconciliation coordination events normalize as a distinct safe kind", () => {
+  let progress = applyChatProgressEvent(null, {
+    type: "swarm_started",
+    swarmId: "conflict-run",
+    goal: "Resolve conflicting recommendations",
+    agents: [],
+  });
+  progress = applyChatProgressEvent(progress, {
+    type: "swarm_message",
+    swarmId: "conflict-run",
+    message: {
+      id: "reconcile-1",
+      from: "Sara",
+      to: "critic-1",
+      round: 1,
+      kind: "reconciliation",
+      status: "sent",
+      content: "Private steering detail is intentionally not displayed.",
+    },
+  });
+  assert.equal(progress?.mode, "swarm");
+  if (progress?.mode === "swarm") assert.equal(progress.swarm.messages[0]?.kind, "reconciliation");
 });
 
 test("activity events append, update checkpoints in place, and preserve real swarm phase", () => {

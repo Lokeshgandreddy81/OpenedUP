@@ -52,6 +52,9 @@ function worstCaseTelemetry(): SwarmRunTelemetry {
     dynamicSpawns: 4,
     waitCalls: 6,
     interleavedLeadToolCalls: 5,
+    conflictHintsSurfaced: 3,
+    fastTierCalls: 7,
+    tierFallbacks: 2,
     plannedSpecialistCount: 4,
     totalModelCalls: 20,
     usage: {
@@ -145,8 +148,11 @@ test("application Pino logger compacts worst-case telemetry below 2.5KB", async 
   const telemetry = worstCaseTelemetry();
   Object.assign(telemetry, {
     narration: "PRIVACY_CANARY_NARRATION_81d3",
+    conflictDetail: "PRIVACY_CANARY_CONFLICT_81d3",
+    axisText: "PRIVACY_CANARY_AXIS_81d3",
     agentTitle: "PRIVACY_CANARY_AGENT_TITLE_81d3",
     objective: "PRIVACY_CANARY_OBJECTIVE_81d3",
+    followupInstruction: "PRIVACY_CANARY_FOLLOWUP_81d3",
     filename: "PRIVACY_CANARY_FILENAME_81d3",
     query: "PRIVACY_CANARY_QUERY_81d3",
   });
@@ -162,8 +168,11 @@ test("application Pino logger compacts worst-case telemetry below 2.5KB", async 
   assert.ok(serializedBytes < 2_500, `serialized Pino line was ${serializedBytes} bytes`);
   for (const privateValue of [
     "PRIVACY_CANARY_NARRATION_81d3",
+    "PRIVACY_CANARY_CONFLICT_81d3",
+    "PRIVACY_CANARY_AXIS_81d3",
     "PRIVACY_CANARY_AGENT_TITLE_81d3",
     "PRIVACY_CANARY_OBJECTIVE_81d3",
+    "PRIVACY_CANARY_FOLLOWUP_81d3",
     "PRIVACY_CANARY_FILENAME_81d3",
     "PRIVACY_CANARY_QUERY_81d3",
   ]) {
@@ -182,6 +191,9 @@ test("application Pino logger compacts worst-case telemetry below 2.5KB", async 
   assert.equal(parsed.telemetry["dynamicSpawns"], 4);
   assert.equal(parsed.telemetry["waitCalls"], 6);
   assert.equal(parsed.telemetry["interleavedLeadToolCalls"], 5);
+  assert.equal(parsed.telemetry["conflictHintsSurfaced"], 3);
+  assert.equal(parsed.telemetry["fastTierCalls"], 7);
+  assert.equal(parsed.telemetry["tierFallbacks"], 2);
   assert.deepEqual(parsed.telemetry, compactSwarmTelemetry(telemetry));
   assert.equal("totalTokens" in (parsed.telemetry["usage"] as object), false);
   const loggedSpecialists = parsed.telemetry["specialists"] as Array<Record<string, unknown>>;
@@ -207,6 +219,17 @@ test("application Pino logger compacts worst-case telemetry below 2.5KB", async 
   assert.equal(loggedTools["ungroundedClaims"], telemetry.tools.ungroundedClaimsDowngraded);
   assert.equal((parsed.telemetry["phases"] as Record<string, unknown>)["blockingTail"], 0);
   assert.equal("skippedReason" in loggedVerification, false);
+});
+
+test("unused dynamic telemetry counters are omitted", () => {
+  const telemetry = worstCaseTelemetry();
+  telemetry.conflictHintsSurfaced = 0;
+  telemetry.fastTierCalls = 0;
+  telemetry.tierFallbacks = 0;
+  const compact = compactSwarmTelemetry(telemetry);
+  assert.equal("conflictHintsSurfaced" in compact, false);
+  assert.equal("fastTierCalls" in compact, false);
+  assert.equal("tierFallbacks" in compact, false);
 });
 
 test("unavailable workspace tools serialize with only their availability and size bucket", () => {

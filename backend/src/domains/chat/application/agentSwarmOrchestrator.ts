@@ -36,6 +36,11 @@ import { createSwarmTelemetrySink } from "./swarmTelemetrySink.js";
 import { parseVerificationAudit } from "./verificationAudit.js";
 import { evaluateVerificationTrigger } from "./verificationGate.js";
 import { runDynamicLeadOrchestrator } from "./dynamicLeadOrchestrator.js";
+import {
+  isUnsupportedSwarmTierModelError,
+  resolveSwarmModelTier,
+  type SwarmModelTierPhase,
+} from "./swarmModelTier.js";
 import type { SwarmToolTurnAdapter } from "./swarmToolTurnAdapter.js";
 import type { SwarmToolCoalescer, SwarmToolDefinition } from "./swarmWorkspaceTools.js";
 
@@ -59,6 +64,54 @@ const DEFAULT_SWARM_DEPS: SwarmLlmDeps = {
 };
 
 type SwarmCallPhase = "general" | "supervision" | "verification";
+
+interface TierCallCounters {
+  fastTierCalls?: number;
+  tierFallbacks?: number;
+  totalModelCalls?: number;
+}
+
+function increment(counter: TierCallCounters | undefined, key: keyof TierCallCounters): void {
+  if (!counter) return;
+  counter[key] = (counter[key] ?? 0) + 1;
+}
+
+async function generateTieredChat(
+  generateChat: SwarmLlmDeps["generateChat"],
+  params: LlmGenerateParams,
+  phase: SwarmModelTierPhase,
+  counters?: TierCallCounters
+): Promise<LlmGenerateResult> {
+  const selectedProvider =
+    params.modelId === "custom-model"
+      ? (params.customProvider ?? "custom")
+      : getModelMeta(params.modelId).provider;
+  const tier = resolveSwarmModelTier({
+    phase,
+    selectedProvider,
+    selectedModel: params.modelId,
+    env: process.env,
+  });
+  const tieringEnabled =
+    process.env["SWARM_MODEL_TIERING_ENABLED"]?.trim().toLowerCase() === "true";
+  if (
+    tieringEnabled &&
+    (tier.fallbackReason === "missing_fast_model" || tier.fallbackReason === "invalid_fast_model")
+  ) {
+    increment(counters, "tierFallbacks");
+  }
+  if (tier.tier !== "fast") return generateChat(params);
+
+  increment(counters, "fastTierCalls");
+  try {
+    return await generateChat({ ...params, modelId: tier.modelId });
+  } catch (error) {
+    if (!isUnsupportedSwarmTierModelError(error)) throw error;
+    increment(counters, "tierFallbacks");
+    increment(counters, "totalModelCalls");
+    return generateChat(params);
+  }
+}
 
 function hasReportedUsage(usage: LlmGenerateResult["usage"]): boolean {
   return Boolean(
@@ -193,7 +246,9 @@ function createSwarmTelemetry(
   };
 
   if (planning) {
-    record.totalModelCalls += 1;
+    record.totalModelCalls += planning.totalModelCalls ?? 1;
+    record.fastTierCalls = planning.fastTierCalls ?? 0;
+    record.tierFallbacks = planning.tierFallbacks ?? 0;
     recordCallUsage(record, "general", planning.usage);
   }
   return record;
@@ -329,6 +384,9 @@ export interface AgentSwarmPlan {
     provider: string;
     model: string;
     usage?: LlmGenerateResult["usage"];
+    fastTierCalls?: number;
+    tierFallbacks?: number;
+    totalModelCalls?: number;
   };
 }
 
@@ -576,14 +634,20 @@ Return ONLY JSON using this schema: {"mode":"direct"} OR {"mode":"swarm","goal":
     return { mode: "direct" };
   }
   try {
+    const planningTierCounters: TierCallCounters = { totalModelCalls: 1 };
     const planned = await runWithPhaseLease(
-      deps.generateChat({
-        ...params.baseParams,
-        signal: plannerLease.signal,
-        messages: payload.messages.slice(-6),
-        systemInstruction: plannerPrompt,
-        responseFormat: "json",
-      }),
+      generateTieredChat(
+        deps.generateChat,
+        {
+          ...params.baseParams,
+          signal: plannerLease.signal,
+          messages: payload.messages.slice(-6),
+          systemInstruction: plannerPrompt,
+          responseFormat: "json",
+        },
+        "planning",
+        planningTierCounters
+      ),
       plannerLease
     );
     const route = parsePlannerResponse(
@@ -601,6 +665,15 @@ Return ONLY JSON using this schema: {"mode":"direct"} OR {"mode":"swarm","goal":
             provider: planned.providerUsed,
             model: planned.modelUsed,
             ...(planned.usage ? { usage: planned.usage } : {}),
+            ...(planningTierCounters.fastTierCalls
+              ? { fastTierCalls: planningTierCounters.fastTierCalls }
+              : {}),
+            ...(planningTierCounters.tierFallbacks
+              ? { tierFallbacks: planningTierCounters.tierFallbacks }
+              : {}),
+            ...(planningTierCounters.totalModelCalls
+              ? { totalModelCalls: planningTierCounters.totalModelCalls }
+              : {}),
           },
         }
       : route;
@@ -760,7 +833,11 @@ async function runAgentSwarmOrchestrationInternal(
     telemetry.provider = planResult.planningTelemetry.provider;
     telemetry.model = planResult.planningTelemetry.model;
     telemetry.phases.planningMs = planResult.planningTelemetry.elapsedMs;
-    telemetry.totalModelCalls += 1;
+    telemetry.totalModelCalls += planResult.planningTelemetry.totalModelCalls ?? 1;
+    telemetry.fastTierCalls =
+      (telemetry.fastTierCalls ?? 0) + (planResult.planningTelemetry.fastTierCalls ?? 0);
+    telemetry.tierFallbacks =
+      (telemetry.tierFallbacks ?? 0) + (planResult.planningTelemetry.tierFallbacks ?? 0);
     recordCallUsage(telemetry, "general", planResult.planningTelemetry.usage);
   }
 
@@ -923,23 +1000,28 @@ async function runAgentSwarmOrchestrationInternal(
       telemetry.supervision.checksStarted += 1;
       telemetry.totalModelCalls += 1;
       try {
-        response = await deps.generateChat({
-          ...params.baseParams,
-          messages: [
-            {
-              role: "user",
-              content: JSON.stringify({
-                userRequest: latestUserMessage,
-                reportingAgent: reportingAgent.name,
-                completedReports,
-                pendingAssignments,
-              }),
-            },
-          ],
-          systemInstruction: reviewSystemInstruction,
-          responseFormat: "json",
-          signal: supervisionController.controller.signal,
-        });
+        response = await generateTieredChat(
+          deps.generateChat,
+          {
+            ...params.baseParams,
+            messages: [
+              {
+                role: "user",
+                content: JSON.stringify({
+                  userRequest: latestUserMessage,
+                  reportingAgent: reportingAgent.name,
+                  completedReports,
+                  pendingAssignments,
+                }),
+              },
+            ],
+            systemInstruction: reviewSystemInstruction,
+            responseFormat: "json",
+            signal: supervisionController.controller.signal,
+          },
+          "supervision",
+          telemetry
+        );
       } catch {
         if (!supervisorCall.metricsRecorded) {
           telemetry.phases.supervisionCumulativeMs += performance.now() - supervisorCall.startedAt;
@@ -1426,15 +1508,20 @@ async function runAgentSwarmOrchestrationInternal(
     const auditPrompt = `Audit only these explicit verification triggers: ${verification.triggerReasons.join(", ")}. You are an adversarial auditor, not a peer reviewer. Do not praise, summarize, or rewrite. Check the specialist findings only for direct contradictions, unsupported leaps, or material coverage gaps relevant to the triggers. Return verdict "clean" with an empty issues array when the tension is superficial. Limit issues to four. Each issue must contain kind (contradiction | unsupported_claim | coverage_gap), one-sentence summary, affectedSlots (zero-based specialist indices), and concrete guidanceForSara.\n\n${findings}`;
     try {
       const auditResponse = await runWithPhaseLease(
-        deps.generateChat({
-          ...params.baseParams,
-          signal: verificationLease.signal,
-          messages: [{ role: "user", content: auditPrompt }],
-          systemInstruction:
-            'Return only JSON matching {"verdict":"clean|issues_found","issues":[{"kind":"contradiction|unsupported_claim|coverage_gap","summary":"...","affectedSlots":[0],"guidanceForSara":"..."}]}.',
-          responseFormat: "json",
-          maxOutputTokens: 700,
-        }),
+        generateTieredChat(
+          deps.generateChat,
+          {
+            ...params.baseParams,
+            signal: verificationLease.signal,
+            messages: [{ role: "user", content: auditPrompt }],
+            systemInstruction:
+              'Return only JSON matching {"verdict":"clean|issues_found","issues":[{"kind":"contradiction|unsupported_claim|coverage_gap","summary":"...","affectedSlots":[0],"guidanceForSara":"..."}]}.',
+            responseFormat: "json",
+            maxOutputTokens: 700,
+          },
+          "verification",
+          telemetry
+        ),
         verificationLease
       );
       recordCallUsage(telemetry, "verification", auditResponse.usage);
@@ -1586,8 +1673,14 @@ export async function runAgentSwarmOrchestration(
   params: RunAgentSwarmParams
 ): Promise<RunAgentSwarmResult> {
   const runId = `swarm-${randomUUID().slice(0, 8)}`;
-  const supervisionMode =
+  const configuredSupervisionMode =
     params.resolveSupervisionMode?.(runId) ?? resolveConfiguredSupervisionMode(runId);
+  const supervisionMode =
+    !params.dynamicLead &&
+    process.env["SWARM_SUPERVISION_TOOLS_ONLY"]?.trim().toLowerCase() === "true" &&
+    !(params.deps?.toolsAvailable ?? false)
+      ? "disabled"
+      : configuredSupervisionMode;
   const runStartedAt = params.plan?.planningTelemetry?.startedAt ?? performance.now();
   const budgetClock = params.budgetClock ?? new SwarmBudgetClock();
   const telemetry = createSwarmTelemetry(params, runId, supervisionMode);

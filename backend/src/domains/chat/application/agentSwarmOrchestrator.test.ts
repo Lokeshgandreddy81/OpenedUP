@@ -147,6 +147,55 @@ test("planner deadline falls back to Sara's direct route", async (context) => {
   assert.equal(plannerSignal?.aborted, true);
 });
 
+test("planner retries the selected model when a configured same-provider fast model is unsupported", async () => {
+  const names = ["SWARM_MODEL_TIERING_ENABLED", "SWARM_FAST_MODEL_ANTHROPIC"] as const;
+  const previous = names.map((name) => process.env[name]);
+  process.env["SWARM_MODEL_TIERING_ENABLED"] = "true";
+  process.env["SWARM_FAST_MODEL_ANTHROPIC"] = "claude-haiku-5.5";
+  const seenModels: string[] = [];
+  try {
+    const route = await resolveAgentSwarmRoute({
+      payload: makeRequest({ swarmMode: "swarm" }),
+      baseParams: { modelId: "claude-sonnet-5.5" },
+      deps: {
+        generateChat: async ({ modelId }) => {
+          seenModels.push(modelId);
+          if (modelId === "claude-haiku-5.5")
+            throw new Error("The provider does not support this model");
+          return {
+            text: JSON.stringify({
+              mode: "swarm",
+              goal: "Review the task",
+              specialists: [
+                { id: "one", name: "One", role: "Reviewer", objective: "Review one." },
+                { id: "two", name: "Two", role: "Reviewer", objective: "Review two." },
+              ],
+            }),
+            modelUsed: modelId,
+            providerUsed: "anthropic",
+          };
+        },
+        generateChatStream: async () => {
+          throw new Error("Streaming is not expected in this test.");
+        },
+      },
+    });
+    assert.equal(route.mode, "swarm");
+    assert.deepEqual(seenModels, ["claude-haiku-5.5", "claude-sonnet-5.5"]);
+    if (route.mode === "swarm") {
+      assert.equal(route.planningTelemetry?.fastTierCalls, 1);
+      assert.equal(route.planningTelemetry?.tierFallbacks, 1);
+      assert.equal(route.planningTelemetry?.totalModelCalls, 2);
+    }
+  } finally {
+    names.forEach((name, index) => {
+      const value = previous[index];
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    });
+  }
+});
+
 test("specialist deadline preserves completed envelopes and marks stragglers timed out", async (context) => {
   context.mock.timers.enable({ apis: ["setTimeout"] });
   let now = 0;
@@ -536,7 +585,13 @@ test("specialist executions overlap instead of running as sequential role prompt
   assert.equal(result.swarmState.agents.filter((agent) => agent.status === "completed").length, 2);
 });
 
-test("Sara shares a live coordinator update and releases a now-redundant specialist", async () => {
+test("Sara shares a live coordinator update with the tools-only supervision gate enabled", async (context) => {
+  const previousToolsOnly = process.env["SWARM_SUPERVISION_TOOLS_ONLY"];
+  process.env["SWARM_SUPERVISION_TOOLS_ONLY"] = "true";
+  context.after(() => {
+    if (previousToolsOnly === undefined) delete process.env["SWARM_SUPERVISION_TOOLS_ONLY"];
+    else process.env["SWARM_SUPERVISION_TOOLS_ONLY"] = previousToolsOnly;
+  });
   const events: ChatProgressEvent[] = [];
   let releasedSignal: AbortSignal | undefined;
   let telemetry: unknown;
@@ -653,6 +708,76 @@ test("Sara shares a live coordinator update and releases a now-redundant special
   assert.equal(recorded.supervision.releasesEffective, 1);
   assert.equal(recorded.supervision.activeSavedCriticalPath, true);
   assert.equal(recorded.tools.supervisionAbortedMidToolLoop, 1);
+});
+
+test("tools-only supervision gate skips fixed-mode supervision when tools are absent", async (context) => {
+  const previousToolsOnly = process.env["SWARM_SUPERVISION_TOOLS_ONLY"];
+  process.env["SWARM_SUPERVISION_TOOLS_ONLY"] = "true";
+  context.after(() => {
+    if (previousToolsOnly === undefined) delete process.env["SWARM_SUPERVISION_TOOLS_ONLY"];
+    else process.env["SWARM_SUPERVISION_TOOLS_ONLY"] = previousToolsOnly;
+  });
+
+  let secondStarted!: () => void;
+  let finishSecond!: (result: { text: string; modelUsed: string; providerUsed: "google" }) => void;
+  const secondIsRunning = new Promise<void>((resolve) => (secondStarted = resolve));
+  const secondReport = new Promise<{
+    text: string;
+    modelUsed: string;
+    providerUsed: "google";
+  }>((resolve) => (finishSecond = resolve));
+  let supervisorCalls = 0;
+  let specialistCalls = 0;
+  let telemetry: unknown;
+  const running = runAgentSwarmOrchestration({
+    payload: makeRequest({ swarmMode: "swarm" }),
+    baseParams: { modelId: "gemini-3.8-flash" },
+    systemInstruction: "You are Sara.",
+    plan: {
+      mode: "swarm",
+      goal: "Compare two views",
+      planningFallback: false,
+      specialists: [
+        { id: "first", name: "First", role: "Reviewer", objective: "Review first." },
+        { id: "second", name: "Second", role: "Reviewer", objective: "Review second." },
+      ],
+    },
+    resolveSupervisionMode: () => "active",
+    telemetrySink: {
+      record: (record) => {
+        telemetry = record;
+      },
+    },
+    deps: {
+      toolsAvailable: false,
+      generateChat: async (params) => {
+        if (params.systemInstruction.includes("live swarm supervisor")) {
+          supervisorCalls += 1;
+          return { text: "{}", modelUsed: "gemini-3.8-flash", providerUsed: "google" };
+        }
+        if (specialistCalls < 2) {
+          specialistCalls += 1;
+          if (specialistCalls === 1)
+            return { text: "First report.", modelUsed: "gemini-3.8-flash", providerUsed: "google" };
+          secondStarted();
+          return secondReport;
+        }
+        return { text: "Final answer.", modelUsed: "gemini-3.8-flash", providerUsed: "google" };
+      },
+      generateChatStream: async () => {
+        throw new Error("Streaming is not expected in this test.");
+      },
+    },
+  });
+
+  await secondIsRunning;
+  finishSecond({ text: "Second report.", modelUsed: "gemini-3.8-flash", providerUsed: "google" });
+  await running;
+  assert.equal(supervisorCalls, 0);
+  assert.equal(
+    (telemetry as { supervision: { checksQueued: number } }).supervision.checksQueued,
+    0
+  );
 });
 
 test("a settled specialist phase starts synthesis without waiting for supervision", async () => {

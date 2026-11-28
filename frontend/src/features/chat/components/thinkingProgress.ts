@@ -1,4 +1,5 @@
 import type {
+  ChatAgentArchetype,
   ChatAgentMessage,
   ChatAgentToolEvent,
   ChatClarificationRequest,
@@ -11,6 +12,7 @@ import type {
   PlannedDecisionAxis,
   SpecialistEnvelope,
 } from "@charan-interiors/contracts";
+import { CHAT_AGENT_ARCHETYPES } from "@charan-interiors/contracts";
 
 export interface LiveChatActivity {
   id: string;
@@ -80,6 +82,7 @@ const SUBAGENT_STATUSES = new Set([
   "cancelled",
 ]);
 const REVIEW_STATUSES = new Set(["pending", "completed", "failed", "not_required"]);
+const AGENT_ARCHETYPES = new Set<ChatAgentArchetype>(CHAT_AGENT_ARCHETYPES);
 
 function normalizeDecisionAxis(value: unknown): PlannedDecisionAxis | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -257,6 +260,10 @@ export function normalizeChatSwarmState(value: unknown): ChatSwarmState | null {
               .filter(Boolean),
           }
         : {}),
+      ...(typeof agent.archetype === "string" &&
+      AGENT_ARCHETYPES.has(agent.archetype as ChatAgentArchetype)
+        ? { archetype: agent.archetype as ChatAgentArchetype }
+        : {}),
       ...(decisionAxis !== null
         ? { decisionAxis }
         : agent.decisionAxis === null
@@ -330,7 +337,8 @@ export function normalizeChatSwarmState(value: unknown): ChatSwarmState | null {
       ...(message.kind === "update" ||
       message.kind === "verification" ||
       message.kind === "followup" ||
-      message.kind === "handoff"
+      message.kind === "handoff" ||
+      message.kind === "reconciliation"
         ? { kind: message.kind }
         : {}),
       ...(message.status === "sent" || message.status === "completed" || message.status === "failed"

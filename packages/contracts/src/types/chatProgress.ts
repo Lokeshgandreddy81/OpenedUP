@@ -17,6 +17,8 @@ export type ChatSubagentStatus =
   | "failed"
   | "timed_out"
   | "cancelled";
+export const CHAT_AGENT_ARCHETYPES = ["explorer", "analyst", "critic", "planner"] as const;
+export type ChatAgentArchetype = (typeof CHAT_AGENT_ARCHETYPES)[number];
 export type ChatSubagentReviewStatus = "pending" | "completed" | "failed" | "not_required";
 
 export type ClaimBasis = "tool_evidence" | "user_context" | "reasoning" | "assumption";
@@ -76,6 +78,7 @@ export interface ChatSubagentNode {
   objective: string;
   doNotCover?: string[];
   handoffFrom?: string[];
+  archetype?: ChatAgentArchetype;
   allowedCapabilities?: CapabilityId[];
   decisionAxis?: PlannedDecisionAxis | null;
   delegatedInstruction?: string;
@@ -99,7 +102,7 @@ export interface ChatAgentMessage {
   to: string;
   round: number;
   content: string;
-  kind?: "update" | "verification" | "followup" | "handoff";
+  kind?: "update" | "verification" | "followup" | "handoff" | "reconciliation";
   status?: "sent" | "completed" | "failed";
 }
 
