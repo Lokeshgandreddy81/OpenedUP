@@ -31,6 +31,7 @@ import {
   finalizePresentationResponse,
   PRESENTATION_REPAIR_SYSTEM,
 } from "./presentationDelivery.js";
+import { generateComparisonWorkspace, isComparisonIntent } from "./comparisonGeneration.js";
 import { isIntelligentUiAdaptiveEnabled } from "./intelligentUiAdaptiveGate.js";
 import {
   resolveAgentSwarmRoute,
@@ -204,6 +205,42 @@ async function finalizeChatPresentation(
     request,
     draft,
     async (context) => {
+      // The generic adaptive prompt can produce a broken comparison block with
+      // no option rows. When that happens, give the dedicated schema-aware
+      // comparison generator one bounded chance to rebuild it from the answer
+      // and conversation before falling back to plain text.
+      if (
+        context &&
+        context.attempt === 1 &&
+        isComparisonIntent(request) &&
+        params.systemInstruction.includes("<adaptive_intelligent_ui>")
+      ) {
+        const comparison = await generateComparisonWorkspace({
+          messages: [...params.messages, { role: "assistant", content: draft }],
+          systemInstruction: params.systemInstruction,
+          requestParams: {
+            modelId: params.modelId,
+            ...(params.customModel ? { customModel: params.customModel } : {}),
+            ...(params.customProvider ? { customProvider: params.customProvider } : {}),
+            ...(params.effort ? { effort: params.effort } : {}),
+            ...(params.images ? { images: params.images } : {}),
+            ...(params.imagePages ? { imagePages: params.imagePages } : {}),
+            ...(params.injectedApiKey ? { injectedApiKey: params.injectedApiKey } : {}),
+            ...(params.injectedBaseUrl ? { injectedBaseUrl: params.injectedBaseUrl } : {}),
+            ...(params.allowLocalHttpForTests
+              ? { allowLocalHttpForTests: params.allowLocalHttpForTests }
+              : {}),
+            signal: context.signal,
+          },
+          enabled: true,
+          generate: generateMultiProviderChat,
+          ...(options?.onProgress ? { onProgress: options.onProgress } : {}),
+        });
+        if (comparison?.valid) return comparison.content;
+        if (comparison && !comparison.valid && comparison.content.trim()) {
+          return comparison.content;
+        }
+      }
       const issueSummary = context?.issues.length
         ? `\n\nValidation diagnostics to fix (attempt ${context.attempt}):\n- ${context.issues.join("\n- ")}`
         : "";
@@ -758,6 +795,7 @@ export async function processChatStream(
       imagePages,
       injectedApiKey: options?.injectedApiKey,
       injectedBaseUrl: options?.injectedBaseUrl,
+      allowLocalHttpForTests: options?.allowLocalHttpForTests,
       signal: options?.signal,
     },
     progressHandler.push

@@ -67,8 +67,13 @@ async function withGoogleServer(
       const candidate = {
         candidates: [{ content: { role: "model", parts: [{ text: reply.text }] } }],
       };
-      response.setHeader("content-type", "application/json");
-      response.end(JSON.stringify(candidate));
+      if ((request.url ?? "").includes("streamGenerateContent")) {
+        response.setHeader("content-type", "text/event-stream");
+        response.end(`data: ${JSON.stringify(candidate)}\n\n`);
+      } else {
+        response.setHeader("content-type", "application/json");
+        response.end(JSON.stringify(candidate));
+      }
     };
     if (reply.delayMs) {
       const timer = setTimeout(send, reply.delayMs);
@@ -153,8 +158,9 @@ test("real chat dispatcher validates, repairs, sanitizes, and falls back dynamic
 
     const fallback = await invoke();
     assert.doesNotMatch(fallback.content, /```sara-ui:table\n/);
-    assert.match(fallback.content, /Visual could not be rendered/);
-    assert.equal(requests.length, 6);
+    assert.match(fallback.content, /Normal comparison answer\./);
+    assert.doesNotMatch(fallback.content, /Visual could not be rendered|rows: Too small/i);
+    assert.equal(requests.length, 8);
 
     const db = openChatDatabase(":memory:");
     try {
@@ -217,6 +223,103 @@ test("real chat dispatcher produces a workspace for the production Gemini Flash-
         new RegExp(`/models/${catalogModel.upstreamModelId}:generateContent$`)
       );
       assert.equal(requests.length, 1);
+    }
+  );
+});
+
+test("chat entrypoint repairs an empty-row comparison visual into a validated workspace", async (t) => {
+  const saved = Object.fromEntries(environmentKeys.map((key) => [key, process.env[key]]));
+  t.after(() => {
+    for (const key of environmentKeys) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
+  });
+  process.env.INTELLIGENT_UI_ADAPTIVE = "true";
+
+  const invalidVisual = [
+    "A 4-person startup should buy SaaS for now.",
+    "```sara-ui:table",
+    JSON.stringify({ ...comparisonPayload, rows: [], cells: [] }),
+    "```",
+  ].join("\n");
+  await withGoogleServer(
+    [
+      { text: invalidVisual },
+      { text: JSON.stringify(comparisonPayload) },
+    ],
+    async (baseUrl, requests) => {
+      const response = await processChat(
+        {
+          model: "gemini-3.5-flash-lite",
+          messages: [
+            {
+              role: "user",
+              content:
+                "Should our 4-person startup build its own billing service or buy SaaS? Compare reliability and maintenance.",
+            },
+          ],
+        },
+        {
+          userId: "visual-regression-user",
+          injectedApiKey: "fixture-only-token",
+          injectedBaseUrl: baseUrl,
+          allowLocalHttpForTests: true,
+        }
+      );
+
+      assert.match(response.content, /```sara-ui:table/);
+      assert.doesNotMatch(response.content, /Visual could not be rendered|rows: Too small/i);
+      assert.equal(requests.length, 2, "one answer call and one structured comparison repair");
+      assert.match(JSON.stringify(requests[1]?.body), /application\/json/);
+    }
+  );
+});
+
+test("streaming chat finalizes an empty-row comparison as a validated workspace", async (t) => {
+  const saved = Object.fromEntries(environmentKeys.map((key) => [key, process.env[key]]));
+  t.after(() => {
+    for (const key of environmentKeys) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
+  });
+  process.env.INTELLIGENT_UI_ADAPTIVE = "true";
+
+  const invalidVisual = `\`\`\`sara-ui:table\n${JSON.stringify({
+    ...comparisonPayload,
+    rows: [],
+    cells: [],
+  })}\n\`\`\``;
+  await withGoogleServer(
+    [
+      { text: invalidVisual },
+      { text: JSON.stringify(comparisonPayload) },
+    ],
+    async (baseUrl, requests) => {
+      const response = await processChatStream(
+        {
+          model: "gemini-3.5-flash-lite",
+          messages: [
+            {
+              role: "user",
+              content:
+                "Should our 4-person startup build its own billing service or buy SaaS? Compare reliability and maintenance.",
+            },
+          ],
+        },
+        {
+          userId: "visual-stream-regression-user",
+          injectedApiKey: "fixture-only-token",
+          injectedBaseUrl: baseUrl,
+          allowLocalHttpForTests: true,
+        },
+        () => {},
+      );
+
+      assert.match(response.content, /```sara-ui:table/);
+      assert.doesNotMatch(response.content, /Visual could not be rendered|rows: Too small/i);
+      assert.equal(requests.length, 2, "one streamed answer and one structured comparison repair");
     }
   );
 });

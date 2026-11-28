@@ -408,7 +408,8 @@ export async function generateMultiProviderChatStream(
     params.injectedApiKey,
     params.injectedBaseUrl,
     params.customModel,
-    params.customProvider
+    params.customProvider,
+    params.allowLocalHttpForTests
   );
   const effort = resolveEffort(params.effort);
   const supportsNativeEffort =
@@ -446,7 +447,12 @@ export async function generateMultiProviderChatStream(
     const contents = buildGeminiContents(params.messages, allImages);
     const ai = new GoogleGenAI({
       apiKey: cleanApiKey,
-      httpOptions: { baseUrl, apiVersion: "", fetch: fetchProviderFromSdk },
+      httpOptions: {
+        baseUrl,
+        apiVersion: "",
+        fetch: (input, init) =>
+          fetchProviderFromSdk(input, init, params.allowLocalHttpForTests),
+      },
     });
     const stream = await ai.models.generateContentStream({
       model: upstreamModelId,

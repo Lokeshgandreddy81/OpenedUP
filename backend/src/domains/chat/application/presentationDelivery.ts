@@ -301,6 +301,16 @@ export async function finalizePresentationResponse(
       if (repairedCheck.status === "valid") {
         return sanitizeTableEvidenceInContent(repairedCheck.normalizedContent, options?.messages);
       }
+      // A comparison formatter may deliberately fall back to readable prose
+      // after the invalid structured block is removed. Preserve that answer
+      // without surfacing an internal schema diagnostic to the user.
+      if (
+        hasComparisonTableVisualFence(initialNormalized) &&
+        repairedCheck.status === "not_visual" &&
+        repairedNormalized
+      ) {
+        return repairedNormalized;
+      }
       lastCheck = repairedCheck;
     } catch {
       // Continue to remaining bounded attempt or honest fallback below.
