@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import type { ChatSubagentNode, ChatSwarmState } from "@charan-interiors/contracts";
 
@@ -8,10 +7,15 @@ interface AgentInspectorDrawerProps {
   agent: ChatSubagentNode;
   onClose: () => void;
   onCancelAgent?: (swarmId: string, agentId: string) => Promise<boolean>;
+  onResizeStart?: (event: React.PointerEvent<HTMLDivElement>) => void;
+  onResizeByKeyboard?: (delta: number) => void;
+  previewWidth?: number;
+  previewMinWidth?: number;
+  previewMaxWidth?: number;
 }
 
 function statusLabel(agent: ChatSubagentNode) {
-  if (agent.status === "running") return "Running";
+  if (agent.status === "running") return "Thinking";
   if (agent.status === "idle") return "Ready for follow-up";
   if (agent.status === "cancelled") return "Stopped";
   if (agent.status === "timed_out") return "Timed out";
@@ -20,55 +24,124 @@ function statusLabel(agent: ChatSubagentNode) {
   return agent.status.replaceAll("_", " ");
 }
 
-function participantName(agentId: string, agents: ChatSubagentNode[]) {
-  if (agentId === "coordinator") return "Coordinator";
-  if (agentId === "Sara") return "Sara";
-  return agents.find((agent) => agent.id === agentId || agent.name === agentId)?.name ?? "Specialist";
-}
-
 export function AgentInspectorDrawer({
   swarm,
   agent,
   onClose,
   onCancelAgent,
+  onResizeStart,
+  onResizeByKeyboard,
+  previewWidth,
+  previewMinWidth = 360,
+  previewMaxWidth = 900,
 }: AgentInspectorDrawerProps) {
+  const drawerRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const panelRef = useRef<HTMLElement>(null);
+  const triggerRef = useRef<HTMLElement | null>(null);
+  const [isMobileModal, setIsMobileModal] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
   const result = agent.specialistResult;
   const hasStructuredResult = result && result.parseStatus !== "prose_fallback";
-  const toolSummary = agent.toolSummary;
-  const relatedMessages = swarm.messages.filter(
-    (message) =>
-      message.kind === "handoff" &&
-      (message.from === agent.id || message.to === agent.id || message.from === agent.name || message.to === agent.name)
+  const activeToolEvent = swarm.toolEvents.find(
+    (event) => event.agentId === agent.id && event.status === "running"
   );
+  const takeaways = swarm.digest?.agentTakeaways
+    .filter((item) => item.title === agent.name || item.archetype === agent.archetype)
+    .slice(0, 3) ?? [];
+  const elapsedSeconds =
+    agent.status === "running"
+      ? typeof agent.startedAt === "number"
+        ? Math.max(0, Math.floor((now - agent.startedAt) / 1_000))
+        : null
+      : typeof agent.durationMs === "number"
+        ? Math.floor(agent.durationMs / 1_000)
+        : null;
+  const elapsedLabel =
+    elapsedSeconds === null
+      ? null
+      : `${String(Math.floor(elapsedSeconds / 60)).padStart(2, "0")}:${String(elapsedSeconds % 60).padStart(2, "0")}`;
 
   useEffect(() => {
+    const media = window.matchMedia("(max-width: 1279px)");
+    const update = () => setIsMobileModal(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    if (!isMobileModal) return;
+
+    const drawer = drawerRef.current;
+    if (!drawer) return;
+    triggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     closeRef.current?.focus();
+
+    // The pane is a fixed full-screen surface on narrow layouts. Inert every
+    // sibling along its DOM path so background controls leave both tab and AT navigation.
+    const previousInert = new Map<HTMLElement, boolean>();
+    let current: HTMLElement = drawer;
+    while (current.parentElement) {
+      const parent = current.parentElement;
+      for (const sibling of Array.from(parent.children)) {
+        if (sibling === current || !(sibling instanceof HTMLElement)) continue;
+        previousInert.set(sibling, sibling.inert);
+        sibling.inert = true;
+      }
+      current = parent;
+    }
+
+    return () => {
+      for (const [element, wasInert] of previousInert) element.inert = wasInert;
+      if (triggerRef.current?.isConnected) triggerRef.current.focus();
+    };
+  }, [isMobileModal]);
+
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.stopPropagation();
         onClose();
+        return;
       }
-      if (event.key !== "Tab" || !panelRef.current) return;
-      const focusable = panelRef.current.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
-      );
-      if (!focusable.length) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
+      if (!isMobileModal || event.key !== "Tab") return;
+      const drawer = drawerRef.current;
+      if (!drawer) return;
+      const focusable = Array.from(
+        drawer.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((element) => element.getClientRects().length > 0);
+      if (focusable.length === 0) {
+        event.preventDefault();
+        drawer.focus();
+        return;
+      }
+      const first = focusable[0]!;
+      const last = focusable[focusable.length - 1]!;
+      if (event.shiftKey && (document.activeElement === first || !drawer.contains(document.activeElement))) {
         event.preventDefault();
         last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
+      } else if (!event.shiftKey && (document.activeElement === last || !drawer.contains(document.activeElement))) {
         event.preventDefault();
         first.focus();
       }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
+  }, [isMobileModal, onClose]);
+
+  useEffect(() => {
+    if (agent.status !== "running" || typeof agent.startedAt !== "number") return;
+    const elapsedAtMount = Math.max(0, Date.now() - agent.startedAt);
+    const monotonicStart = performance.now();
+    setNow(agent.startedAt + elapsedAtMount);
+    const timer = window.setInterval(() => {
+      setNow(agent.startedAt! + elapsedAtMount + (performance.now() - monotonicStart));
+    }, 1_000);
+    return () => window.clearInterval(timer);
+  }, [agent.id, agent.startedAt, agent.status]);
 
   const cancelAgent = async () => {
     if (!onCancelAgent || agent.status !== "running" || isCancelling) return;
@@ -82,26 +155,53 @@ export function AgentInspectorDrawer({
     }
   };
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[70] flex items-end bg-black/30 sm:items-stretch sm:justify-end"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
+  return (
       <aside
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
+        ref={drawerRef}
+        role={isMobileModal ? "dialog" : "region"}
+        aria-modal={isMobileModal ? true : undefined}
+        tabIndex={-1}
         aria-labelledby="agent-inspector-title"
         data-testid="agent-inspector-drawer"
-        className="max-h-[86vh] w-full overflow-y-auto rounded-t-2xl border border-neutral-200 bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl dark:border-neutral-200 dark:bg-white sm:h-full sm:max-h-none sm:w-[min(30rem,calc(100vw-2rem))] sm:rounded-none sm:border-y-0 sm:border-r-0 sm:border-l"
+        className="agent-preview-pane fixed inset-0 z-[70] flex min-h-0 flex-col border-l border-neutral-200 bg-white text-neutral-800 dark:border-neutral-200 dark:bg-white dark:text-neutral-800"
       >
-        <header className="flex items-start justify-between gap-4">
+        {onResizeStart && (
+          <div
+            role="separator"
+            aria-label="Resize subagent preview"
+            aria-orientation="vertical"
+            aria-valuemin={previewMinWidth}
+            aria-valuemax={previewMaxWidth}
+            aria-valuenow={previewWidth ?? 560}
+            tabIndex={0}
+            onPointerDown={onResizeStart}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowLeft") {
+                event.preventDefault();
+                onResizeByKeyboard?.(24);
+              } else if (event.key === "ArrowRight") {
+                event.preventDefault();
+                onResizeByKeyboard?.(-24);
+              }
+            }}
+            className="agent-preview-resizer absolute inset-y-0 left-0 z-10 w-2 cursor-col-resize touch-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-400"
+          />
+        )}
+        <header className="flex min-h-16 shrink-0 items-start justify-between gap-4 border-b border-neutral-100 px-5 py-4 dark:border-neutral-100 sm:px-7">
           <div className="min-w-0">
-            <p className="text-xs font-medium uppercase tracking-wide text-neutral-500">
-              {agent.archetype ?? "General"} · {statusLabel(agent)}
-            </p>
+            <div className="flex min-w-0 items-center gap-2 text-xs font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-500">
+              <span className="truncate">{agent.archetype ?? "General"} · {statusLabel(agent)}</span>
+              {elapsedLabel && (
+                <span
+                  role="timer"
+                  aria-label={`${statusLabel(agent)} time ${elapsedLabel}`}
+                  data-testid="agent-thinking-timer"
+                  className="shrink-0 font-mono tabular-nums"
+                >
+                  {elapsedLabel}
+                </span>
+              )}
+            </div>
             <h2 id="agent-inspector-title" className="mt-1 truncate font-serif text-xl text-neutral-950 dark:text-neutral-950">
               {agent.name}
             </h2>
@@ -118,144 +218,104 @@ export function AgentInspectorDrawer({
           </button>
         </header>
 
-        <div className="mt-5 space-y-5 text-sm text-neutral-700 dark:text-neutral-800">
-          <section>
-            <h3 className="font-medium text-neutral-950 dark:text-neutral-950">Assignment</h3>
-            <p className="mt-1 whitespace-pre-wrap">{agent.objective}</p>
-          </section>
-
-          {(agent.startedAt || agent.durationMs !== undefined || agent.recoveryStatus) && (
-            <section aria-label="Run details" className="flex flex-wrap gap-2 text-xs">
-              {agent.startedAt !== undefined && (
-                <span className="rounded-full border border-neutral-200 px-2 py-1 font-mono tabular-nums dark:border-neutral-200">
-                  Started {new Date(agent.startedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" })}
-                </span>
-              )}
-              {agent.durationMs !== undefined && (
-                <span className="rounded-full border border-neutral-200 px-2 py-1 font-mono tabular-nums dark:border-neutral-200">
-                  {Math.floor(agent.durationMs / 1_000)}s elapsed
-                </span>
-              )}
-              {agent.recoveryStatus && (
-                <span className="rounded-full border border-neutral-200 px-2 py-1 dark:border-neutral-200">
-                  {agent.recoveryStatus === "primary_model" ? "Recovered on primary model" : "Recovered after retry"}
-                </span>
-              )}
-            </section>
-          )}
-
-          {agent.handoffFrom?.length ? (
-            <section>
-              <h3 className="font-medium text-neutral-950 dark:text-neutral-950">Handoff lineage</h3>
-              <ul className="mt-1 list-disc space-y-1 pl-5">
-                {agent.handoffFrom.slice(0, 4).map((agentId) => (
-                  <li key={agentId}>{participantName(agentId, swarm.agents)}</li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-
-          {relatedMessages.length > 0 && (
-            <section>
-              <h3 className="font-medium text-neutral-950 dark:text-neutral-950">Coordination</h3>
-              <ul className="mt-1 space-y-1 text-xs text-neutral-600 dark:text-neutral-700">
-                {relatedMessages.slice(0, 6).map((message) => (
-                  <li key={message.id}>
-                    {participantName(message.from, swarm.agents)} → {participantName(message.to, swarm.agents)} · {message.status ?? "sent"}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {toolSummary && (
-            <section>
-              <h3 className="font-medium text-neutral-950 dark:text-neutral-950">Workspace activity</h3>
-              <p className="mt-1 text-sm">
-                {toolSummary.calls} {toolSummary.calls === 1 ? "check" : "checks"} · {toolSummary.partialEvidence ? "partial evidence" : `${toolSummary.grounded} grounded`}
-              </p>
-            </section>
-          )}
-
-          {hasStructuredResult && result ? (
-            <section className="space-y-3">
-              <div>
-                <h3 className="font-medium text-neutral-950 dark:text-neutral-950">Conclusion</h3>
-                <p className="mt-1 whitespace-pre-wrap">{result.conclusion || result.headline}</p>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6 text-sm text-neutral-700 dark:text-neutral-800 sm:px-8">
+          <div className="mx-auto max-w-3xl space-y-7">
+            <div className="flex justify-end">
+              <div className="max-w-[88%] rounded-2xl bg-neutral-100 px-4 py-3 text-neutral-800 dark:bg-neutral-100 dark:text-neutral-800">
+                {agent.objective}
               </div>
-              {result.keyPoints.length > 0 && (
-                <div>
-                  <h3 className="font-medium text-neutral-950 dark:text-neutral-950">Key findings</h3>
-                  <ul className="mt-1 list-disc space-y-1 pl-5">
-                    {result.keyPoints.map((point, index) => (
-                      <li key={`${index}-${point.claim}`}>{point.claim} <span className="text-xs text-neutral-500">{point.basis} · {point.confidence}</span></li>
-                    ))}
-                  </ul>
+            </div>
+
+            {agent.handoffFrom?.length ? (
+              <section aria-label="Handoff lineage">
+                <h3 className="font-medium text-neutral-950 dark:text-neutral-950">Handoff lineage</h3>
+                <ul className="mt-1 list-disc pl-5">
+                  {agent.handoffFrom.slice(0, 4).map((agentId) => (
+                    <li key={agentId}>{agentId === "coordinator" ? "Coordinator" : swarm.agents.find((item) => item.id === agentId || item.name === agentId)?.name ?? agentId}</li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+
+            <section className="space-y-3" aria-label="Agent response" aria-live="polite">
+              {agent.status === "running" && (
+                <div className="mb-4 text-[13px] text-neutral-600 dark:text-neutral-600" role="status">
+                  {activeToolEvent?.summary ?? "Thinking through the assignment…"}
                 </div>
               )}
-              {result.assumptions.length > 0 && (
-                <div><h3 className="font-medium text-neutral-950 dark:text-neutral-950">Assumptions</h3><ul className="mt-1 list-disc pl-5">{result.assumptions.map((value) => <li key={value}>{value}</li>)}</ul></div>
-              )}
-              {result.gaps.length > 0 && (
-                <div><h3 className="font-medium text-neutral-950 dark:text-neutral-950">Gaps</h3><ul className="mt-1 list-disc pl-5">{result.gaps.map((value) => <li key={value}>{value}</li>)}</ul></div>
+              {hasStructuredResult && result ? (
+                <div className="space-y-4">
+                  <p className="whitespace-pre-wrap leading-7">{result.conclusion || result.headline}</p>
+                  {result.keyPoints.length > 0 && (
+                    <ul className="list-disc space-y-2 pl-5 leading-6">
+                      {result.keyPoints.map((point, index) => (
+                        <li key={`${index}-${point.claim}`}>
+                          {point.claim}{" "}
+                          <span className="text-xs text-neutral-500 dark:text-neutral-600">
+                            {point.basis} · {point.confidence}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {result.assumptions.length > 0 && (
+                    <div><h3 className="font-medium text-neutral-950 dark:text-neutral-950">Assumptions</h3><ul className="mt-1 list-disc pl-5">{result.assumptions.map((value) => <li key={value}>{value}</li>)}</ul></div>
+                  )}
+                  {result.gaps.length > 0 && (
+                    <div><h3 className="font-medium text-neutral-950 dark:text-neutral-950">Open questions</h3><ul className="mt-1 list-disc pl-5">{result.gaps.map((value) => <li key={value}>{value}</li>)}</ul></div>
+                  )}
+                </div>
+              ) : result?.parseStatus === "prose_fallback" ? (
+                <p className="text-sm text-neutral-500">The agent&apos;s answer could not be formatted.</p>
+              ) : agent.summary ? (
+                <p className="whitespace-pre-wrap leading-7">{agent.summary}</p>
+              ) : agent.status === "running" ? (
+                  null
+              ) : (
+                <p className="text-sm text-neutral-500">No answer was returned.</p>
               )}
             </section>
-          ) : result?.parseStatus === "prose_fallback" ? (
-            <p className="text-xs text-neutral-500">Structured findings unavailable.</p>
-          ) : agent.summary ? (
-            <section>
-              <h3 className="font-medium text-neutral-950 dark:text-neutral-950">Output</h3>
-              <p className="mt-1 whitespace-pre-wrap">{agent.summary}</p>
-            </section>
-          ) : null}
-
-          {swarm.digest?.agentTakeaways
-            .filter((item) => item.title === agent.name || item.archetype === agent.archetype)
-            .slice(0, 3)
-            .map((item, index) => (
+            {agent.recoveryStatus && (
+              <p className="text-xs text-neutral-500">
+                {agent.recoveryStatus === "primary_model" ? "Recovered on primary model" : "Recovered after retry"}
+              </p>
+            )}
+            {takeaways.map((item, index) => (
               <section key={`${item.title}-${index}`}>
                 <h3 className="font-medium text-neutral-950 dark:text-neutral-950">Takeaway</h3>
                 <p className="mt-1">{item.takeaway}</p>
               </section>
             ))}
-
-          {swarm.digest?.agreedDecisions.length ? (
-            <section>
-              <h3 className="font-medium text-neutral-950 dark:text-neutral-950">Agreed decisions</h3>
-              <ul className="mt-1 list-disc space-y-1 pl-5">
-                {swarm.digest.agreedDecisions.slice(0, 5).map((decision) => (
-                  <li key={`${decision.topic}-${decision.decision}`}>{decision.topic}: {decision.decision}</li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-
-          {swarm.digest?.unresolvedCaveats.length ? (
-            <section>
-              <h3 className="font-medium text-neutral-950 dark:text-neutral-950">Unresolved caveats</h3>
-              <ul className="mt-1 list-disc space-y-1 pl-5">
-                {swarm.digest.unresolvedCaveats.slice(0, 5).map((caveat) => (
-                  <li key={caveat}>{caveat}</li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
+          </div>
         </div>
 
-        {agent.status === "running" && onCancelAgent && (
-          <footer className="mt-6 border-t border-neutral-200 pt-4 dark:border-neutral-200">
-            <button
-              type="button"
-              disabled={isCancelling}
-              onClick={() => void cancelAgent()}
-              className="rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 disabled:opacity-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950"
-            >
-              {isCancelling ? "Stopping…" : "Terminate this subagent"}
-            </button>
+        {agent.status === "running" && (
+          <footer className="shrink-0 border-t border-neutral-200 bg-white px-5 py-4 dark:border-neutral-200 dark:bg-white sm:px-7">
+            {onCancelAgent && (
+              <button
+                type="button"
+                disabled={isCancelling}
+                onClick={() => void cancelAgent()}
+                className="rounded-lg border border-neutral-200 px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:opacity-50 dark:border-neutral-200 dark:text-neutral-700 dark:hover:bg-neutral-50"
+              >
+                {isCancelling ? "Stopping…" : "Stop agent"}
+              </button>
+            )}
+            <textarea
+              aria-label="Subagent composer is locked"
+              disabled
+              value="This agent is working independently…"
+              readOnly
+              rows={1}
+              className="mt-3 block w-full resize-none rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-neutral-600 disabled:cursor-not-allowed disabled:opacity-100 dark:border-neutral-200 dark:bg-neutral-50 dark:text-neutral-600"
+            />
+          </footer>
+        )}
+        {agent.status !== "running" && (
+          <footer className="shrink-0 border-t border-neutral-200 bg-white px-5 py-4 dark:border-neutral-200 dark:bg-white sm:px-7">
+            <p className="mx-auto max-w-3xl text-xs text-neutral-500">This agent&apos;s preview is read-only.</p>
           </footer>
         )}
       </aside>
-    </div>,
-    document.body
   );
 }

@@ -57,7 +57,14 @@ function Fixture() {
           data-testid="finish-sibling"
           className="rounded border px-3 py-2"
           onClick={() => {
-            setAgents((current) => current.map((agent) => ({ ...agent, status: "completed" })));
+            setAgents((current) =>
+              current.map((agent) => ({
+                ...agent,
+                status: "completed",
+                durationMs: Date.now() - (agent.startedAt ?? Date.now()),
+                summary: `${agent.name} findings are ready.`,
+              }))
+            );
             setPhase("completed");
           }}
         >

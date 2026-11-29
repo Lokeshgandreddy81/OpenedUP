@@ -9,6 +9,7 @@ import React, {
 } from "react";
 import { ChatSidebar, type ActiveRunSidebarItem } from "./ChatSidebar";
 import { ChatMessages } from "./ChatMessages";
+import { AgentInspectorDrawer } from "./AgentInspectorDrawer";
 import { ChatInput } from "./ChatInput";
 import { ChatClarificationPanel } from "./ChatClarificationPanel";
 import { DiagramPreviewContext, type DiagramPreview } from "./intelligent-ui/DiagramPreviewContext";
@@ -62,6 +63,13 @@ interface ScopedDiagramPreview {
 
 function getSelectableChatModel(model?: AiModelId): AiModelId {
   return model && getModelMeta(model).isChatModel ? model : DEFAULT_CHAT_MODEL;
+}
+
+function calculateAgentPreviewWidthBounds(containerWidth: number) {
+  return {
+    min: 360,
+    max: Math.max(360, Math.min(900, Math.floor(containerWidth - 420), Math.floor(containerWidth * 0.52))),
+  };
 }
 
 function isDraftConversationId(id: string): boolean {
@@ -195,6 +203,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     swarmId: string;
     agentId: string;
   } | null>(null);
+  const [agentPreviewWidth, setAgentPreviewWidth] = useState(560);
   const chatDialogRef = useRef<HTMLDivElement | null>(null);
   const focusReturnRef = useRef<HTMLElement | null>(null);
   const attachmentPreviewUrlsRef = useRef(new Set<string>());
@@ -1158,11 +1167,49 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   }, []);
   const handleInspectAgent = useCallback((swarmId: string, agentId: string) => {
     if (!currentRunKey) return;
+    setDiagramPreview(null);
     setInspectedSubagent({ runKey: currentRunKey, swarmId, agentId });
   }, [currentRunKey]);
   const handleCloseAgentInspector = useCallback(() => {
     setInspectedSubagent(null);
+    const agentId = inspectedSubagent?.agentId;
+    if (agentId) {
+      window.requestAnimationFrame(() => {
+        document.querySelector<HTMLButtonElement>(`[data-testid="chat-agent-row"][data-agent-id="${CSS.escape(agentId)}"]`)?.focus();
+      });
+    }
+  }, [inspectedSubagent]);
+  const getAgentPreviewWidthBounds = useCallback(() => {
+    const width = previewSplitRef.current?.getBoundingClientRect().width ?? window.innerWidth;
+    return calculateAgentPreviewWidthBounds(width);
   }, []);
+  const handleAgentPreviewResizeStart = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const handle = event.currentTarget;
+    const pointerId = event.pointerId;
+    handle.setPointerCapture(pointerId);
+    const bounds = previewSplitRef.current?.getBoundingClientRect();
+    if (!bounds) return;
+    const resize = (moveEvent: PointerEvent) => {
+      const { min, max } = calculateAgentPreviewWidthBounds(bounds.width);
+      setAgentPreviewWidth(Math.max(min, Math.min(max, Math.round(bounds.right - moveEvent.clientX))));
+    };
+    const finish = () => {
+      window.removeEventListener("pointermove", resize);
+      window.removeEventListener("pointerup", finish);
+      window.removeEventListener("pointercancel", finish);
+      if (handle.hasPointerCapture(pointerId)) {
+        handle.releasePointerCapture(pointerId);
+      }
+    };
+    window.addEventListener("pointermove", resize);
+    window.addEventListener("pointerup", finish, { once: true });
+    window.addEventListener("pointercancel", finish, { once: true });
+  }, []);
+  const handleAgentPreviewResizeByKeyboard = useCallback((delta: number) => {
+    const { min, max } = getAgentPreviewWidthBounds();
+    setAgentPreviewWidth((current) => Math.max(min, Math.min(max, current + delta)));
+  }, [getAgentPreviewWidthBounds]);
   const handleCancelAgent = useCallback(async (swarmId: string, agentId: string) => {
     const result = await cancelSubagent(swarmId, agentId, currentUserId ?? undefined);
     return result === "cancelled";
@@ -1176,6 +1223,17 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const currentMessages = useMemo(
     () => (isTemporaryChat ? temporaryMessages : (activeConversation?.messages ?? [])),
     [isTemporaryChat, temporaryMessages, activeConversation?.messages]
+  );
+  const inspectedSwarm = inspectedSubagent?.runKey === currentRunKey
+    ? thinkingProgress?.mode === "swarm" && thinkingProgress.swarm.swarmId === inspectedSubagent.swarmId
+      ? thinkingProgress.swarm
+      : currentMessages.find((message) => message.swarmState?.swarmId === inspectedSubagent.swarmId)?.swarmState ?? null
+    : null;
+  const inspectedAgent = inspectedSwarm?.agents.find((agent) => agent.id === inspectedSubagent?.agentId) ?? null;
+  const agentPreviewBounds = getAgentPreviewWidthBounds();
+  const effectiveAgentPreviewWidth = Math.max(
+    agentPreviewBounds.min,
+    Math.min(agentPreviewBounds.max, agentPreviewWidth)
   );
   const isEmptyChat = currentMessages.length === 0 && !isThinking;
   const handleModelChange = useCallback(
@@ -1533,10 +1591,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             <>
               <div
                 ref={previewSplitRef}
-                className={`chat-preview-split relative flex min-h-0 flex-1 overflow-hidden ${diagramPreview ? "has-diagram-preview" : ""}`}
+                className={`chat-preview-split relative flex min-h-0 flex-1 overflow-hidden ${diagramPreview ? "has-diagram-preview" : ""} ${inspectedAgent ? "has-agent-preview" : ""}`}
                 style={
                   {
                     "--diagram-preview-width": `${diagramPreviewWidth ?? getDefaultPreviewWidth()}px`,
+                    "--agent-preview-width": `${effectiveAgentPreviewWidth}px`,
                   } as React.CSSProperties
                 }
               >
@@ -1566,6 +1625,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       onInspectAgent={handleInspectAgent}
                       onCloseInspector={handleCloseAgentInspector}
                       onCancelAgent={handleCancelAgent}
+                      onResizeAgentPreview={handleAgentPreviewResizeStart}
+                      showInlineAgentPreview={false}
                       visualRepairStatus={visualRepairStatus}
                       imageUploadProgress={imageUploadProgress}
                       onLoadAttachmentPreview={loadAttachmentPreview}
@@ -1707,7 +1768,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       {saveMessageWarning}
                     </p>
                   )}
-                  <div className="relative z-10 w-full shrink-0 animate-in fade-in duration-150 pt-1 pb-2 sm:pb-2.5 bg-gradient-to-t from-white via-white/95 to-transparent">
+                  <div className="chat-preview-composer relative z-10 w-full min-w-0 shrink-0 animate-in fade-in duration-150 pt-1 pb-2 sm:pb-2.5 bg-gradient-to-t from-white via-white/95 to-transparent">
                     {showClientLimitNotice && (
                       <p className="mb-2 text-center text-xs text-neutral-500" role="status">
                         Up to 3 chats can run at once. Wait for one to finish or stop an active chat.
@@ -1756,6 +1817,19 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     />
                   </div>
                 </div>
+                {inspectedAgent && inspectedSwarm && (
+                  <AgentInspectorDrawer
+                    swarm={inspectedSwarm}
+                    agent={inspectedAgent}
+                    onClose={handleCloseAgentInspector}
+                    onCancelAgent={handleCancelAgent}
+                    onResizeStart={handleAgentPreviewResizeStart}
+                    onResizeByKeyboard={handleAgentPreviewResizeByKeyboard}
+                    previewWidth={effectiveAgentPreviewWidth}
+                    previewMinWidth={agentPreviewBounds.min}
+                    previewMaxWidth={agentPreviewBounds.max}
+                  />
+                )}
                 {diagramPreview && (
                   <>
                     <div

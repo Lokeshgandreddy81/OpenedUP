@@ -148,6 +148,8 @@ interface ChatMessagesProps {
   inspectorSwarmId?: string | null;
   onCloseInspector?: () => void;
   onCancelAgent?: (swarmId: string, agentId: string) => Promise<boolean>;
+  onResizeAgentPreview?: (event: React.PointerEvent<HTMLDivElement>) => void;
+  showInlineAgentPreview?: boolean;
   renderMessageSupplement?: (message: ChatMessage) => React.ReactNode;
   interactiveUiStateUserId?: string;
   interactiveUiStateConversationId?: string;
@@ -173,6 +175,8 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
   inspectorSwarmId,
   onCloseInspector,
   onCancelAgent,
+  onResizeAgentPreview,
+  showInlineAgentPreview = true,
   renderMessageSupplement,
   interactiveUiStateUserId,
   interactiveUiStateConversationId,
@@ -684,6 +688,8 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                           onInspectAgent={onInspectAgent}
                           onCloseInspector={onCloseInspector}
                           onCancelAgent={onCancelAgent}
+                          onResizeAgentPreview={onResizeAgentPreview}
+                          showInlineAgentPreview={showInlineAgentPreview}
                         />
                       </div>
                     )}
@@ -700,6 +706,8 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                           onInspectAgent={onInspectAgent}
                           onCloseInspector={onCloseInspector}
                           onCancelAgent={onCancelAgent}
+                          onResizeAgentPreview={onResizeAgentPreview}
+                          showInlineAgentPreview={showInlineAgentPreview}
                         />
                       </div>
                     )}

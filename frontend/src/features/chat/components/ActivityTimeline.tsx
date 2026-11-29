@@ -1,5 +1,5 @@
 import React from "react";
-import { Check, CircleDot, Clock3, Sparkles, Wrench, X } from "lucide-react";
+import { Check, Clock3, Sparkles, Wrench, X } from "lucide-react";
 import type { LiveChatActivity } from "./thinkingProgress";
 
 const KIND_LABELS: Record<LiveChatActivity["kind"], string> = {
@@ -13,7 +13,7 @@ function ActivityIcon({ activity }: { activity: LiveChatActivity }) {
   if (activity.status === "completed") return <Check size={13} aria-hidden="true" />;
   if (activity.status === "failed") return <X size={13} aria-hidden="true" />;
   if (activity.kind === "wait") return <Clock3 size={13} aria-hidden="true" />;
-  if (activity.kind === "agent") return <CircleDot size={13} aria-hidden="true" />;
+  if (activity.kind === "agent") return null;
   if (activity.kind === "tool") return <Wrench size={13} aria-hidden="true" />;
   return <Sparkles size={13} aria-hidden="true" />;
 }

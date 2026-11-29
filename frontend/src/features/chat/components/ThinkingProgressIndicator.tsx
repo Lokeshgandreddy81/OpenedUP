@@ -62,9 +62,6 @@ export function ThinkingProgressIndicator({
         <div className="chat-activity-collapse" data-open={isExpanded} aria-hidden={!isExpanded}>
           <div>
             <ActivityTimeline activities={progress.activities} />
-            {!progress.activities?.length && (
-              <p className="ml-7 py-1 text-xs text-neutral-500">{statusLabel || "Thinking"}</p>
-            )}
           </div>
         </div>
       </section>

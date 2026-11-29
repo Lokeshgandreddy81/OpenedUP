@@ -43,10 +43,25 @@ test("status activity uses one truthful static label without a timer-driven phra
     })
   );
   assert.match(markup, /Mapping out the approach/);
+  assert.equal((markup.match(/Mapping out the approach/g) ?? []).length, 1);
   assert.doesNotMatch(markup, /tosara-constellation/);
   assert.doesNotMatch(markup, /Putting the essentials first|Making the key idea easy to see/);
   const progressSource = readFileSync(new URL("./thinkingProgress.ts", import.meta.url), "utf8");
   assert.doesNotMatch(progressSource, /SIMPLE_THINKING_LABEL|setInterval|Math\.random/);
+});
+
+test("active agent activity does not render the decorative dot marker", async () => {
+  const { ActivityTimeline } = await import("./ActivityTimeline.js");
+  const markup = renderToStaticMarkup(
+    createElement(ActivityTimeline, {
+      activities: [
+        { id: "agent-1", kind: "agent", summary: "Researching the approach", status: "active" },
+      ],
+    })
+  );
+
+  assert.match(markup, /Researching the approach/);
+  assert.doesNotMatch(markup, /<svg|<circle/);
 });
 
 test("live narration and wait checkpoints render in the expandable activity rail", () => {
@@ -76,6 +91,21 @@ test("live narration and wait checkpoints render in the expandable activity rail
   assert.match(markup, /data-testid="chat-activity-timeline"/);
   assert.match(markup, /I’ll compare both specialist findings before answering\./);
   assert.match(markup, /Waited · pricing and gateway checks finished/);
+});
+
+test("swarm progress forwards live activities into the agent workspace", () => {
+  const markup = renderToStaticMarkup(
+    createElement(ThinkingProgressIndicator, {
+      progress: {
+        mode: "swarm",
+        swarm: { swarmId: "swarm-1", goal: "Review", phase: "deliberating", agents: [], messages: [], toolEvents: [] },
+        activities: [{ id: "tool-activity", kind: "tool", summary: "Checking the repository", status: "active" }],
+      },
+      elapsedSeconds: 1,
+    })
+  );
+  assert.match(markup, /Checking the repository/);
+  assert.match(markup, /chat-activity-timeline/);
 });
 
 test("signature animation exposes semantic states and a reduced-motion CSS fallback", async () => {
