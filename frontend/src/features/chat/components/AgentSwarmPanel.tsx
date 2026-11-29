@@ -44,37 +44,15 @@ function statusLabel(status: ChatSubagentStatus, reviewStatus?: ChatSubagentRevi
   return "Queued";
 }
 
-function AgentState({
-  status,
-  reviewStatus,
-}: {
-  status: ChatSubagentStatus;
-  reviewStatus?: ChatSubagentReviewStatus;
-}) {
-  const isFailure = status === "failed" || status === "timed_out" || reviewStatus === "failed";
-  if (!isFailure) return null;
-  const color = status === "timed_out" ? "bg-amber-500" : "bg-red-500";
-  const label = statusLabel(status, reviewStatus);
-
-  return (
-    <span
-      className={`h-2 w-2 shrink-0 rounded-full ${color}`}
-      aria-label={label}
-      title={label}
-      role="img"
-    />
-  );
-}
-
 function AgentTrace({ agent }: { agent: ChatSubagentNode }) {
   const result = agent.specialistResult;
   const hasStructuredResult = Boolean(result && result.parseStatus !== "prose_fallback");
   return (
-    <div className="ml-5 max-w-2xl space-y-3 py-1 pl-3 text-sm text-neutral-700 dark:text-neutral-300">
+    <div className="ml-5 max-w-2xl space-y-3 py-1 pl-3 text-sm text-neutral-700 dark:text-neutral-700">
       <p className="whitespace-pre-wrap">{agent.objective}</p>
       {agent.doNotCover && agent.doNotCover.length > 0 && (
         <section>
-          <h4 className="font-medium text-neutral-900 dark:text-neutral-100">Scope boundaries</h4>
+          <h4 className="font-medium text-neutral-900 dark:text-neutral-900">Scope boundaries</h4>
           <ul className="mt-1 list-disc space-y-1 pl-5">
             {agent.doNotCover.map((boundary) => (
               <li key={boundary}>{boundary}</li>
@@ -84,7 +62,7 @@ function AgentTrace({ agent }: { agent: ChatSubagentNode }) {
       )}
       {agent.handoffFrom && agent.handoffFrom.length > 0 && (
         <section>
-          <h4 className="font-medium text-neutral-900 dark:text-neutral-100">Handoff lineage</h4>
+          <h4 className="font-medium text-neutral-900 dark:text-neutral-900">Handoff lineage</h4>
           <ul className="mt-1 list-disc space-y-1 pl-5 font-mono text-xs">
             {agent.handoffFrom.slice(0, 4).map((agentId) => (
               <li key={agentId}>{agentId}</li>
@@ -93,7 +71,7 @@ function AgentTrace({ agent }: { agent: ChatSubagentNode }) {
         </section>
       )}
       {agent.decisionAxis && (
-        <p className="text-xs text-neutral-500 dark:text-neutral-400">
+        <p className="text-xs text-neutral-500 dark:text-neutral-600">
           Decision axis · {agent.decisionAxis.question} (
           {agent.decisionAxis.allowedPositions.join(" · ")})
         </p>
@@ -104,17 +82,17 @@ function AgentTrace({ agent }: { agent: ChatSubagentNode }) {
           className="space-y-3"
         >
           <div>
-          <h4 className="font-medium text-neutral-900 dark:text-neutral-100">Conclusion</h4>
+          <h4 className="font-medium text-neutral-900 dark:text-neutral-900">Conclusion</h4>
             <p className="mt-1 whitespace-pre-wrap">{result.conclusion || result.headline}</p>
           </div>
           {result.keyPoints.length > 0 && (
             <section>
-              <h4 className="font-medium text-neutral-900 dark:text-neutral-100">Key findings</h4>
+              <h4 className="font-medium text-neutral-900 dark:text-neutral-900">Key findings</h4>
               <ul className="mt-1 list-disc space-y-1 pl-5">
                 {result.keyPoints.map((point, index) => (
                   <li key={`${index}-${point.claim}`}>
                     {point.claim}{" "}
-                    <span className="text-xs text-neutral-500 dark:text-neutral-400">
+                    <span className="text-xs text-neutral-500 dark:text-neutral-600">
                       {point.basis} · {point.confidence}
                     </span>
                   </li>
@@ -124,7 +102,7 @@ function AgentTrace({ agent }: { agent: ChatSubagentNode }) {
           )}
           {result.assumptions.length > 0 && (
             <section>
-          <h4 className="font-medium text-neutral-900 dark:text-neutral-100">Assumptions</h4>
+          <h4 className="font-medium text-neutral-900 dark:text-neutral-900">Assumptions</h4>
               <ul className="mt-1 list-disc space-y-1 pl-5">
                 {result.assumptions.map((assumption) => (
                   <li key={assumption}>{assumption}</li>
@@ -134,7 +112,7 @@ function AgentTrace({ agent }: { agent: ChatSubagentNode }) {
           )}
           {result.gaps.length > 0 && (
             <section>
-          <h4 className="font-medium text-neutral-900 dark:text-neutral-100">Gaps</h4>
+          <h4 className="font-medium text-neutral-900 dark:text-neutral-900">Gaps</h4>
               <ul className="mt-1 list-disc space-y-1 pl-5">
                 {result.gaps.map((gap) => (
                   <li key={gap}>{gap}</li>
@@ -145,17 +123,17 @@ function AgentTrace({ agent }: { agent: ChatSubagentNode }) {
         </section>
       ) : (
         result?.parseStatus === "prose_fallback" ? (
-        <p className="text-xs text-neutral-500 dark:text-neutral-400">Structured findings unavailable.</p>
+        <p className="text-xs text-neutral-500 dark:text-neutral-600">Structured findings unavailable.</p>
         ) : agent.summary ? (
           <section aria-live={agent.status === "running" ? "polite" : undefined}>
-            <h4 className="font-medium text-neutral-900 dark:text-neutral-100">
+            <h4 className="font-medium text-neutral-900 dark:text-neutral-900">
               {agent.status === "completed" || agent.status === "idle"
                 ? "Output"
                 : agent.status === "timed_out"
                   ? "Timed out"
                   : "Current output"}
             </h4>
-            <div className="agent-trace-output mt-1 max-h-[min(70vh,42rem)] overflow-auto bg-white px-3 py-2.5 dark:bg-neutral-950">
+            <div className="agent-trace-output mt-1 max-h-[min(70vh,42rem)] overflow-auto bg-white px-3 py-2.5 dark:bg-white">
               <AssistantResponse
                 content={agent.summary}
                 isStreaming={agent.status === "running"}
@@ -245,11 +223,11 @@ function CoordinationSummary({ swarm }: { swarm: ChatSwarmState }) {
   return (
     <section
       aria-label="Coordination summary"
-      className="mt-3 max-w-2xl space-y-2 rounded-lg border border-neutral-200 bg-white/70 px-3 py-2.5 text-xs text-neutral-700 dark:border-neutral-700 dark:bg-neutral-900/70 dark:text-neutral-300"
+      className="mt-3 max-w-2xl space-y-2 rounded-lg border border-neutral-200 bg-white/70 px-3 py-2.5 text-xs text-neutral-700 dark:border-neutral-200 dark:bg-white/70 dark:text-neutral-700"
     >
       {decisions.length > 0 && (
         <div>
-          <h3 className="font-medium text-neutral-900 dark:text-neutral-100">Agreed constraints</h3>
+          <h3 className="font-medium text-neutral-900 dark:text-neutral-900">Agreed constraints</h3>
           <ul className="mt-1 list-disc space-y-1 pl-4">
             {decisions.map((decision, index) => (
               <li key={`${index}-${decision}`}>{decision}</li>
@@ -259,7 +237,7 @@ function CoordinationSummary({ swarm }: { swarm: ChatSwarmState }) {
       )}
       {resolved.length > 0 && (
         <div>
-          <h3 className="font-medium text-neutral-900 dark:text-neutral-100">Resolved conflicts</h3>
+          <h3 className="font-medium text-neutral-900 dark:text-neutral-900">Resolved conflicts</h3>
           <ul className="mt-1 list-disc space-y-1 pl-4">
             {resolved.map((item) => (
               <li key={item}>{item}</li>
@@ -269,7 +247,7 @@ function CoordinationSummary({ swarm }: { swarm: ChatSwarmState }) {
       )}
       {caveats.length > 0 && (
         <div>
-          <h3 className="font-medium text-neutral-900 dark:text-neutral-100">Caveats</h3>
+          <h3 className="font-medium text-neutral-900 dark:text-neutral-900">Caveats</h3>
           <ul className="mt-1 list-disc space-y-1 pl-4">
             {caveats.map((item) => (
               <li key={item}>{item}</li>
@@ -283,34 +261,6 @@ function CoordinationSummary({ swarm }: { swarm: ChatSwarmState }) {
 
 function archetypeLabel(archetype: NonNullable<ChatSubagentNode["archetype"]>) {
   return archetype.charAt(0).toUpperCase() + archetype.slice(1);
-}
-
-export function SubagentMatrixIndicator() {
-  return (
-    <span className="subagent-matrix" data-testid="subagent-matrix-indicator" aria-hidden="true">
-      {Array.from({ length: 9 }, (_, index) => (
-        <span key={index} style={{ animationDelay: `${(index % 3) * 90 + Math.floor(index / 3) * 55}ms` }} />
-      ))}
-    </span>
-  );
-}
-
-function MatrixSlot({
-  running,
-  gap = "10",
-}: {
-  running: boolean;
-  gap?: "8" | "10";
-}) {
-  return (
-    <span
-      className={`subagent-matrix-slot subagent-matrix-slot-gap-${gap}`}
-      data-running={running}
-      aria-hidden="true"
-    >
-      {running && <SubagentMatrixIndicator />}
-    </span>
-  );
 }
 
 export function AgentSwarmPanel({
@@ -441,16 +391,15 @@ export function AgentSwarmPanel({
         <>
           {["planning", "spawning"].includes(swarm.phase) ? (
             <p
-              className="mb-2 inline-flex items-center gap-2 rounded-full border border-neutral-200 bg-white px-3 py-2 text-xs font-medium text-neutral-700 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200"
+              className="mb-2 inline-flex items-center gap-2 rounded-full border border-neutral-200 bg-white px-3 py-2 text-xs font-medium text-neutral-700 dark:border-neutral-200 dark:bg-white dark:text-neutral-800"
               role="status"
               aria-live="polite"
               data-testid="chat-agent-delegating"
             >
-              <MatrixSlot running gap="8" />
               Delegating subagents…
             </p>
           ) : (
-            <p className="px-1 py-2 text-sm text-neutral-500 dark:text-neutral-400" aria-live="polite">
+            <p className="px-1 py-2 text-sm text-neutral-500 dark:text-neutral-600" aria-live="polite">
               {completionLabel}
             </p>
           )}
@@ -460,7 +409,7 @@ export function AgentSwarmPanel({
       ) : (
         <>
           {swarm.planningFallback && (
-            <p className="mb-2 text-xs text-neutral-500 dark:text-neutral-400" role="status">
+            <p className="mb-2 text-xs text-neutral-500 dark:text-neutral-600" role="status">
               Built-in assignments · planner unavailable
             </p>
           )}
@@ -469,12 +418,11 @@ export function AgentSwarmPanel({
             aria-expanded={isExpanded}
             aria-label={`${isExpanded ? "Hide" : "Show"} ${countLabel}`}
             onClick={() => setIsExpanded((previous) => !previous)}
-            className="mb-2 inline-flex min-w-0 items-center gap-2 rounded-full border border-neutral-200/80 bg-white px-3 py-2 text-sm text-neutral-700 shadow-2xs transition-colors hover:border-neutral-300 hover:bg-neutral-50 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:border-neutral-600 dark:hover:bg-neutral-800 dark:hover:text-neutral-50 dark:focus-visible:ring-neutral-300"
+            className="mb-2 inline-flex min-w-0 items-center gap-2 rounded-full border border-neutral-200/80 bg-white px-3 py-2 text-sm text-neutral-700 shadow-2xs transition-colors hover:border-neutral-300 hover:bg-neutral-50 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 dark:border-neutral-200 dark:bg-white dark:text-neutral-800 dark:hover:border-neutral-600 dark:hover:bg-neutral-100 dark:hover:text-neutral-900 dark:focus-visible:ring-neutral-300"
           >
-            <MatrixSlot running={hasRunningAgents} gap="8" />
             <span className="truncate">{completionLabel}</span>
             {!hasRunningAgents && (
-              <span className="shrink-0 rounded-full bg-neutral-100 px-2 py-0.5 text-xs tabular-nums text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
+              <span className="shrink-0 rounded-full bg-neutral-100 px-2 py-0.5 text-xs tabular-nums text-neutral-700 dark:bg-neutral-50 dark:text-neutral-700">
                 {countLabel}
               </span>
             )}
@@ -514,17 +462,15 @@ export function AgentSwarmPanel({
                         data-agent-status={agent.status}
                         data-review-status={agent.reviewStatus ?? "none"}
                         aria-label={`${agent.name}; ${statusLabel(agent.status, agent.reviewStatus)}`}
-                        className="group flex w-full min-w-0 max-w-full flex-wrap cursor-pointer list-none items-center gap-x-2.5 gap-y-1 rounded-md px-2.5 py-1.5 text-left text-sm text-neutral-900 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 dark:text-neutral-100 dark:hover:bg-neutral-900 dark:focus-visible:ring-neutral-300"
+                        className="group flex w-full min-w-0 max-w-full flex-wrap cursor-pointer list-none items-center gap-x-2.5 gap-y-1 rounded-md px-2.5 py-1.5 text-left text-sm text-neutral-900 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 dark:text-neutral-900 dark:hover:bg-neutral-100 dark:focus-visible:ring-neutral-300"
                       >
-                        <MatrixSlot running={agent.status === "running"} />
-                        <AgentState status={agent.status} reviewStatus={agent.reviewStatus} />
-                        <span data-testid="chat-agent-archetype" className="shrink-0 text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                        <span data-testid="chat-agent-archetype" className="shrink-0 text-xs font-semibold text-neutral-700 dark:text-neutral-700">
                           {agent.archetype ? archetypeLabel(agent.archetype) : "General"}
                         </span>
                         <span className="min-w-[3rem] flex-1 truncate">{agent.name}</span>
                         {agent.recoveryStatus && (
                           <span
-                            className="hidden shrink-0 text-[11px] text-neutral-500 dark:text-neutral-400 sm:inline"
+                            className="hidden shrink-0 text-[11px] text-neutral-500 dark:text-neutral-600 sm:inline"
                             data-testid="chat-agent-recovery-status"
                           >
                             {agent.recoveryStatus === "primary_model"
@@ -534,21 +480,17 @@ export function AgentSwarmPanel({
                         )}
                         {toolActivity && (
                           <span
-                            className="hidden min-w-0 max-w-full items-center gap-1.5 truncate rounded-full bg-emerald-50 px-2 py-0.5 text-left text-xs font-medium text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-200 md:inline-flex md:flex-1"
+                            className="hidden min-w-0 max-w-full items-center gap-1.5 truncate rounded-full bg-emerald-50 px-2 py-0.5 text-left text-xs font-medium text-emerald-800 dark:bg-emerald-50 dark:text-emerald-800 md:inline-flex md:flex-1"
                             role="status"
                             aria-live="polite"
                           >
-                            <span
-                              aria-hidden="true"
-                              className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"
-                            />
                             {toolActivity}
                           </span>
                         )}
                         {toolSummary && agent.status !== "running" && (
                           <span
                             aria-label={`${toolSummary.calls} workspace checks; ${toolSummary.partialEvidence ? "partial evidence" : `${toolSummary.grounded} grounded`}`}
-                            className="hidden shrink-0 rounded-full border border-neutral-300 bg-neutral-50 px-2 py-0.5 text-xs tabular-nums text-neutral-700 dark:border-neutral-600 dark:bg-neutral-800 dark:text-neutral-300 md:inline-flex"
+                            className="hidden shrink-0 rounded-full border border-neutral-300 bg-neutral-50 px-2 py-0.5 text-xs tabular-nums text-neutral-700 dark:border-neutral-300 dark:bg-neutral-50 dark:text-neutral-700 md:inline-flex"
                             data-testid="chat-agent-tool-summary"
                           >
                             {toolSummary.partialEvidence
@@ -558,10 +500,10 @@ export function AgentSwarmPanel({
                         )}
                         {agent.specialistResult?.parseStatus !== "prose_fallback" && agent.specialistResult && (
                           <>
-                            <span className="hidden min-w-0 flex-1 truncate text-xs text-neutral-600 dark:text-neutral-400 lg:inline">
+                            <span className="hidden min-w-0 flex-1 truncate text-xs text-neutral-600 dark:text-neutral-600 lg:inline">
                               {agent.specialistResult.headline}
                             </span>
-                            <span className="hidden shrink-0 text-[11px] text-neutral-500 dark:text-neutral-400 lg:inline">
+                            <span className="hidden shrink-0 text-[11px] text-neutral-500 dark:text-neutral-600 lg:inline">
                               {agent.specialistResult.confidence} ·{" "}
                               {agent.specialistResult.unverifiedAssumptionsCount} assumption
                               {agent.specialistResult.unverifiedAssumptionsCount === 1 ? "" : "s"}
@@ -575,7 +517,7 @@ export function AgentSwarmPanel({
                           </span>
                         )}
                         {agent.status === "cancelled" && (
-                          <span className="shrink-0 text-xs text-neutral-500 dark:text-neutral-400" role="status">
+                          <span className="shrink-0 text-xs text-neutral-500 dark:text-neutral-600" role="status">
                             Stopped
                           </span>
                         )}
@@ -595,7 +537,7 @@ export function AgentSwarmPanel({
                           setLocalInspectorAgentId(agent.id);
                           onInspectAgent?.(swarm.swarmId, agent.id);
                         }}
-                        className="shrink-0 rounded-full px-2.5 py-1 text-xs text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100 dark:focus-visible:ring-neutral-300"
+                        className="shrink-0 rounded-full px-2.5 py-1 text-xs text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 dark:text-neutral-600 dark:hover:bg-neutral-100 dark:hover:text-neutral-900 dark:focus-visible:ring-neutral-300"
                       >
                         Inspect
                       </button>
@@ -621,10 +563,10 @@ export function AgentSwarmPanel({
           {showCoordinationFeed && (
             <section aria-label="Agent coordination" className="mt-4 max-w-2xl space-y-3">
               <header className="flex items-baseline justify-between gap-3">
-                <h3 className="font-serif text-base font-normal tracking-tight text-neutral-900 dark:text-neutral-100">
+                <h3 className="font-serif text-base font-normal tracking-tight text-neutral-900 dark:text-neutral-900">
                   Agent coordination
                 </h3>
-                <span className="text-[13px] font-medium tabular-nums text-neutral-600 dark:text-neutral-400">
+                <span className="text-[13px] font-medium tabular-nums text-neutral-600 dark:text-neutral-600">
                   {[
                     updateCount > 0
                       ? `${updateCount} ${updateCount === 1 ? "update" : "updates"}`
@@ -646,7 +588,7 @@ export function AgentSwarmPanel({
               <div className="space-y-4">
                 {coordinationRounds.map(([round, messages]) => (
                   <section key={round} aria-label={`Round ${round}`} className="space-y-2">
-                    <h4 className="text-xs font-medium tracking-wide text-neutral-500 dark:text-neutral-400">
+                    <h4 className="text-xs font-medium tracking-wide text-neutral-500 dark:text-neutral-600">
                       {messages.every((message) => message.kind === "followup")
                         ? "Sara’s follow-ups"
                         : messages.every((message) => message.kind === "reconciliation")
@@ -662,46 +604,46 @@ export function AgentSwarmPanel({
                           <li key={message.id} className="min-w-0 py-1">
                             <div className="flex min-w-0 flex-wrap items-center gap-2">
                               {message.kind === "update" ? (
-                                <span className="max-w-full truncate text-sm text-neutral-700 dark:text-neutral-300">
+                                <span className="max-w-full truncate text-sm text-neutral-700 dark:text-neutral-700">
                                   Coordinator update
                                 </span>
                               ) : message.kind === "reconciliation" ? (
                                 <>
-                                  <span className="max-w-full truncate text-xs font-medium text-neutral-600 dark:text-neutral-400">
+                                  <span className="max-w-full truncate text-xs font-medium text-neutral-600 dark:text-neutral-600">
                                     Reconciling disagreement
                                   </span>
-                                  <span className="text-neutral-400 dark:text-neutral-500" aria-hidden="true">
+                                  <span className="text-neutral-400 dark:text-neutral-600" aria-hidden="true">
                                     ·
                                   </span>
-                                  <span className="max-w-full truncate text-sm text-neutral-700 dark:text-neutral-300">
+                                  <span className="max-w-full truncate text-sm text-neutral-700 dark:text-neutral-700">
                                     Sara
                                   </span>
                                   <ArrowRight
                                     size={14}
-                                    className="shrink-0 text-neutral-500 dark:text-neutral-400"
+                                    className="shrink-0 text-neutral-500 dark:text-neutral-600"
                                     aria-hidden="true"
                                   />
-                                  <span className="max-w-full truncate text-sm text-neutral-700 dark:text-neutral-300">
+                                  <span className="max-w-full truncate text-sm text-neutral-700 dark:text-neutral-700">
                                     {coordinationAgentName(message.to, swarm.agents)}
                                   </span>
                                 </>
                               ) : message.from === "Sara" ? (
                                 <>
-                                  <span className="max-w-full truncate text-sm text-neutral-700 dark:text-neutral-300">
+                                  <span className="max-w-full truncate text-sm text-neutral-700 dark:text-neutral-700">
                                     Sara
                                   </span>
                                   <ArrowRight
                                     size={14}
-                                    className="shrink-0 text-neutral-500 dark:text-neutral-400"
+                                    className="shrink-0 text-neutral-500 dark:text-neutral-600"
                                     aria-hidden="true"
                                   />
-                                  <span className="max-w-full truncate text-sm text-neutral-700 dark:text-neutral-300">
+                                  <span className="max-w-full truncate text-sm text-neutral-700 dark:text-neutral-700">
                                     {coordinationAgentName(message.to, swarm.agents)}
                                   </span>
                                 </>
                               ) : (
                                 <>
-                                  <span className="max-w-full truncate text-sm text-neutral-700 dark:text-neutral-300">
+                                  <span className="max-w-full truncate text-sm text-neutral-700 dark:text-neutral-700">
                                     {message.kind === "verification"
                                       ? "Sara’s verifier"
                                       : coordinationAgentName(message.from, swarm.agents)}
@@ -710,10 +652,10 @@ export function AgentSwarmPanel({
                                     <>
                                       <ArrowRight
                                         size={14}
-                                        className="shrink-0 text-neutral-500 dark:text-neutral-400"
+                                        className="shrink-0 text-neutral-500 dark:text-neutral-600"
                                         aria-hidden="true"
                                       />
-                                      <span className="max-w-full truncate text-sm text-neutral-700 dark:text-neutral-300">
+                                      <span className="max-w-full truncate text-sm text-neutral-700 dark:text-neutral-700">
                                         {coordinationAgentName(message.to, swarm.agents)}
                                       </span>
                                     </>
@@ -722,7 +664,7 @@ export function AgentSwarmPanel({
                               )}
                               {statusLabel && (
                                 <span
-                                  className="text-xs text-neutral-500 dark:text-neutral-400"
+                                  className="text-xs text-neutral-500 dark:text-neutral-600"
                                   role={message.status === "failed" ? "status" : undefined}
                                 >
                                   {statusLabel}
@@ -744,7 +686,7 @@ export function AgentSwarmPanel({
               type="button"
               aria-expanded={isCoordinationExpanded}
               onClick={() => setIsCoordinationExpanded((expanded) => !expanded)}
-              className="mt-3 inline-flex items-center gap-1.5 px-1 py-1 text-sm text-neutral-500 transition-colors hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-100 dark:focus-visible:ring-neutral-300"
+              className="mt-3 inline-flex items-center gap-1.5 px-1 py-1 text-sm text-neutral-500 transition-colors hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700 dark:text-neutral-600 dark:hover:text-neutral-900 dark:focus-visible:ring-neutral-300"
             >
               <span>{isCoordinationExpanded ? "Hide" : "Review"} coordination</span>
               <ChevronDown
@@ -756,7 +698,7 @@ export function AgentSwarmPanel({
           )}
 
           {completionLabel && (!showCoordinationFeed || isTerminalRun) && (
-            <p className="mt-2 px-1 text-sm text-neutral-500 dark:text-neutral-400" aria-live="polite">
+            <p className="mt-2 px-1 text-sm text-neutral-500 dark:text-neutral-600" aria-live="polite">
               {completionLabel}
             </p>
           )}

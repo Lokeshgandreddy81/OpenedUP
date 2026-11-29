@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
-import { TosaraThinkingAnimation } from "./TosaraThinkingAnimation";
 import { AgentSwarmPanel } from "./AgentSwarmPanel";
 import { ActivityTimeline } from "./ActivityTimeline";
 import type { LiveChatProgress } from "./thinkingProgress";
@@ -8,7 +7,6 @@ import type { LiveChatProgress } from "./thinkingProgress";
 interface ThinkingProgressIndicatorProps {
   progress: LiveChatProgress;
   elapsedSeconds: number;
-  label?: string;
   isArchived?: boolean;
   defaultExpanded?: boolean;
   collapseAfterResponse?: boolean;
@@ -17,7 +15,6 @@ interface ThinkingProgressIndicatorProps {
 export function ThinkingProgressIndicator({
   progress,
   elapsedSeconds,
-  label = "Working on tasks",
   isArchived = false,
   defaultExpanded = true,
   collapseAfterResponse = false,
@@ -44,11 +41,6 @@ export function ThinkingProgressIndicator({
           aria-expanded={isExpanded}
           className="inline-flex min-w-0 items-center gap-2.5 rounded-full py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
         >
-          <TosaraThinkingAnimation
-            size={20}
-            state={collapseAfterResponse ? "complete" : "thinking"}
-            label={label}
-          />
           <span className="min-w-0 truncate text-[13px] font-medium leading-5 text-neutral-950">
             {collapseAfterResponse
               ? `Thought for ${elapsedSeconds.toFixed(1)}s`
@@ -108,17 +100,6 @@ export function ThinkingProgressIndicator({
       {/* Header */}
       <header className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
-          <TosaraThinkingAnimation
-            size="compact"
-            state={
-              completedCount === totalCount && totalCount > 0
-                ? "complete"
-                : activeTask
-                  ? "working"
-                  : "planning"
-            }
-            label="Task activity"
-          />
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="shrink-0 text-sm font-semibold text-neutral-950">
               {isArchived ? "Task plan" : "Tasks"}

@@ -122,8 +122,8 @@ export const ActiveRunsTray: React.FC<{
               key={run.runKey}
               className={`group relative flex min-w-0 items-center justify-between rounded-lg px-2 py-1.5 text-[14px] leading-5 transition-colors duration-150 ${
                 run.runKey === activeRunKey
-                  ? "bg-neutral-100 dark:bg-neutral-800"
-                  : "hover:bg-neutral-50/90 dark:hover:bg-neutral-900"
+                  ? "bg-neutral-100 dark:bg-neutral-100"
+                  : "hover:bg-neutral-50/90 dark:hover:bg-neutral-50"
               }`}
             >
               <button
@@ -133,10 +133,10 @@ export const ActiveRunsTray: React.FC<{
                 title={run.title}
                 className="flex min-w-0 flex-1 items-center gap-2 rounded-sm border-0 bg-transparent p-0 text-left outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-neutral-950"
               >
-                <span className="min-w-0 flex-1 truncate text-[13px] font-medium leading-5 text-neutral-800 dark:text-neutral-100">
+                <span className="min-w-0 flex-1 truncate text-[13px] font-medium leading-5 text-neutral-800 dark:text-neutral-800">
                     {run.title}
                 </span>
-                <span className="max-w-[40%] shrink-0 truncate text-[11px] leading-4 text-neutral-500 dark:text-neutral-400">
+                <span className="max-w-[40%] shrink-0 truncate text-[11px] leading-4 text-neutral-500 dark:text-neutral-500">
                     {statusLabel}
                 </span>
                 {run.isUnread && (

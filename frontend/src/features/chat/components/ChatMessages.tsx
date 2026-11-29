@@ -20,7 +20,6 @@ import { AgentSwarmPanel } from "./AgentSwarmPanel";
 import { AssistantResponse } from "./AssistantResponse";
 import { isNearLatest, preserveScrollAnchor, type ScrollAnchor } from "./chatScrollBehavior";
 import { ImageLightboxModal } from "./ImageLightboxModal";
-import { TosaraThinkingAnimation } from "./TosaraThinkingAnimation";
 import { ThinkingProgressIndicator } from "./ThinkingProgressIndicator";
 import { ComparisonWorkspaceSkeleton } from "../comparison-workspace/ComparisonWorkspace";
 
@@ -458,7 +457,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                                 }
                               }}
                               disabled={!editingText.trim()}
-                              className="px-4 py-1.5 text-[12px] font-medium text-white bg-neutral-900 hover:bg-black disabled:opacity-40 disabled:cursor-not-allowed rounded-full transition-colors cursor-pointer border-0 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                              className="px-4 py-1.5 text-[12px] font-medium text-neutral-800 bg-neutral-100 hover:bg-neutral-200 disabled:opacity-40 disabled:cursor-not-allowed rounded-full transition-colors cursor-pointer border-0 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                             >
                               Send
                             </button>
@@ -593,7 +592,6 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                           role="status"
                           aria-label={`Uploading images: ${imageUploadProgress.completed} of ${imageUploadProgress.total} ready`}
                         >
-                          <TosaraThinkingAnimation size="inline" color="#737373" />
                           <span className="truncate">
                             Uploading images · {imageUploadProgress.completed}/
                             {imageUploadProgress.total}
@@ -645,16 +643,10 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                             <ThinkingProgressIndicator
                               progress={thinkingProgress}
                               elapsedSeconds={thinkingElapsedSeconds}
-                              label={responsePhaseLabel}
                               collapseAfterResponse={isResponding}
                             />
                           ) : (
                             <div className="chat-thinking-status inline-flex items-center gap-2 py-1 text-[13px] font-medium leading-5 text-neutral-600">
-                              <TosaraThinkingAnimation
-                                size={18}
-                                state="thinking"
-                                label={responsePhaseLabel}
-                              />
                               <span>{responsePhaseLabel}</span>
                             </div>
                           )
@@ -675,7 +667,6 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                           <div
                             className={`${message.id === lastAssistantMessageId ? "chat-thinking-status" : ""} chat-thinking-complete inline-flex items-center gap-1.5 py-0.5 text-[12px] font-medium text-neutral-600 select-none leading-none`}
                           >
-                            <TosaraThinkingAnimation size="inline" fixedStage={8} color="#171717" />
                             <span className="leading-none">Thought for {thinkingDuration}</span>
                           </div>
                         )}
@@ -717,7 +708,6 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                         <ThinkingProgressIndicator
                           progress={thinkingProgress}
                           elapsedSeconds={thinkingElapsedSeconds}
-                          label="Working on tasks"
                           collapseAfterResponse={isResponding}
                         />
                       </div>
@@ -875,7 +865,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                             onClick={() => onSelectActionChip?.(chip, message.id)}
                             className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-[12px] font-semibold transition-[background-color,color,box-shadow,transform] duration-150 cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 active:scale-[0.98] ${
                               chip === "Connect API Key"
-                                ? "bg-neutral-950 text-white shadow-xs hover:-translate-y-0.5 hover:bg-neutral-800"
+                                ? "bg-neutral-100 text-neutral-800 shadow-xs hover:-translate-y-0.5 hover:bg-neutral-200"
                                 : "bg-neutral-100 text-neutral-800 shadow-2xs hover:bg-neutral-200 hover:text-neutral-950 hover:-translate-y-0.5"
                             }`}
                           >

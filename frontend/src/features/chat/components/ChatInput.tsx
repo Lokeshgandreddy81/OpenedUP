@@ -784,13 +784,13 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             {queuedMessages.map((queuedMessage, index) => (
               <div
                 key={queuedMessage.id}
-                className="relative grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 gap-y-1.5 rounded-[18px] border border-neutral-200/80 bg-white px-3 py-2.5 shadow-[0_2px_8px_rgba(15,23,42,0.04)] transition-colors dark:border-neutral-700 dark:bg-neutral-900 sm:flex sm:gap-3"
+                className="relative grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 gap-y-1.5 rounded-[18px] border border-neutral-200/80 bg-white px-3 py-2.5 shadow-[0_2px_8px_rgba(15,23,42,0.04)] transition-colors dark:border-neutral-200 dark:bg-white sm:flex sm:gap-3"
               >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center text-neutral-500 dark:text-neutral-400">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center text-neutral-500 dark:text-neutral-500">
                   <CornerDownRight size={17} aria-hidden="true" />
                 </span>
                 <span
-                  className="min-w-0 flex-1 truncate text-sm text-neutral-800 dark:text-neutral-100"
+                  className="min-w-0 flex-1 truncate text-sm text-neutral-800 dark:text-neutral-800"
                   title={queuedMessage.text}
                 >
                   {queuedMessage.text}
@@ -802,7 +802,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                     onClick={() => onSendQueuedNow(queuedMessage.id)}
                     disabled={isDispatchPending}
                     aria-label={`Steer with queued message ${index + 1}`}
-                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-wait disabled:opacity-50 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-wait disabled:opacity-50 dark:text-neutral-500 dark:hover:bg-neutral-100 dark:hover:text-neutral-800"
                   >
                     <CornerDownRight size={16} aria-hidden="true" />
                     {isDispatchPending ? "Starting…" : "Steer"}
@@ -814,7 +814,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                     onClick={() => onRemoveQueued(queuedMessage.id)}
                     aria-label={`Remove queued message ${index + 1}`}
                     title="Remove queued message"
-                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 dark:text-neutral-500 dark:hover:bg-neutral-100 dark:hover:text-neutral-900"
                   >
                     <Trash2 size={16} aria-hidden="true" />
                   </button>
@@ -831,12 +831,12 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                         queuedMenuTriggerRef.current = event.currentTarget;
                         setOpenQueuedMenuId((current) => current === queuedMessage.id ? null : queuedMessage.id);
                       }}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 dark:text-neutral-500 dark:hover:bg-neutral-100 dark:hover:text-neutral-900"
                     >
                       <MoreHorizontal size={17} aria-hidden="true" />
                     </button>
                     {openQueuedMenuId === queuedMessage.id && (
-                      <div id={`queued-message-menu-${queuedMessage.id}`} role="menu" className="absolute bottom-full right-0 z-50 mb-1 min-w-28 rounded-xl border border-neutral-200 bg-white p-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-800">
+                      <div id={`queued-message-menu-${queuedMessage.id}`} role="menu" className="absolute bottom-full right-0 z-50 mb-1 min-w-28 rounded-xl border border-neutral-200 bg-white p-1 shadow-lg dark:border-neutral-200 dark:bg-white">
                         <button
                           type="button"
                           role="menuitem"
@@ -844,7 +844,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                             setOpenQueuedMenuId(null);
                             onEditQueued(queuedMessage.id);
                           }}
-                          className="w-full rounded-lg px-3 py-2 text-left text-sm text-neutral-700 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 dark:text-neutral-200 dark:hover:bg-neutral-700"
+                          className="w-full rounded-lg px-3 py-2 text-left text-sm text-neutral-700 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 dark:text-neutral-700 dark:hover:bg-neutral-100"
                         >
                           Edit
                         </button>
@@ -952,7 +952,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                           e.stopPropagation();
                           handleRemoveAttachment(file.id);
                         }}
-                        className="absolute top-1 right-1 h-5 w-5 rounded-full bg-neutral-900/80 hover:bg-black text-white shadow-xs flex items-center justify-center transition-all hover:scale-110 active:scale-90 cursor-pointer z-10 border-0"
+                        className="absolute top-1 right-1 h-5 w-5 rounded-full bg-neutral-100 hover:bg-neutral-200 text-neutral-700 shadow-xs flex items-center justify-center transition-all hover:scale-110 active:scale-90 cursor-pointer z-10 border-0"
                         aria-label={`Remove ${file.name}`}
                         title={`Remove ${file.name}`}
                       >
@@ -1720,7 +1720,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                         !visibleIsReadingFiles &&
                         !isImageCapabilityBlocked &&
                         (Boolean(visibleText.trim()) || visibleAttachments.length > 0)
-                          ? "bg-neutral-900 text-white shadow-2xs hover:bg-black active:scale-95 cursor-pointer"
+                          ? "border border-neutral-200 bg-neutral-100 text-neutral-800 shadow-2xs hover:bg-neutral-200 active:scale-95 cursor-pointer"
                           : "bg-neutral-100 text-neutral-400 border border-neutral-200/60 cursor-not-allowed shadow-none"
                       }`}
                     >
@@ -1736,7 +1736,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   onClick={() => onStopThinking?.()}
                   title="Stop generation"
                   aria-label="Stop generation"
-                  className="inline-flex h-11 w-11 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-neutral-900 text-white shadow-xs transition-all hover:bg-black active:scale-95 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer"
+                  className="inline-flex h-11 w-11 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-neutral-200 bg-neutral-100 text-neutral-800 shadow-xs transition-all hover:bg-neutral-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer"
                 >
                   <Square size={12} fill="currentColor" strokeWidth={0} />
                 </button>
@@ -1766,8 +1766,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                     (Boolean(visibleText.trim()) || visibleAttachments.length > 0) &&
                     !isImageCapabilityBlocked
                       ? chapterContextLabel
-                        ? "bg-neutral-900 text-white shadow-2xs active:scale-95 cursor-pointer"
-                        : "bg-neutral-900 text-white shadow-2xs hover:bg-black hover:scale-105 active:scale-95 cursor-pointer"
+                        ? "border border-neutral-200 bg-neutral-100 text-neutral-800 shadow-2xs active:scale-95 cursor-pointer"
+                        : "border border-neutral-200 bg-neutral-100 text-neutral-800 shadow-2xs hover:bg-neutral-200 hover:scale-105 active:scale-95 cursor-pointer"
                       : "bg-neutral-100 text-neutral-400 border border-neutral-200/60 cursor-not-allowed scale-100 shadow-none"
                   }`}
                 >

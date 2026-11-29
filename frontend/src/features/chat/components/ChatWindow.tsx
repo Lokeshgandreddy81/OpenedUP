@@ -1431,16 +1431,13 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 aria-label="Temporary chat"
                 className={`h-11 w-11 lg:w-auto lg:h-7 px-2.5 rounded-full flex items-center gap-1.5 text-[12px] font-medium transition-all duration-150 cursor-pointer border ${
                   isTemporaryChat
-                    ? "bg-neutral-900 text-white border-neutral-900 shadow-2xs"
+                    ? "bg-neutral-100 text-neutral-700 border-neutral-200 shadow-2xs"
                     : "text-neutral-600 hover:text-neutral-950 hover:bg-neutral-100 border-neutral-200/80 bg-white"
                 }`}
               >
-                {isTemporaryChat && (
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                )}
                 <GhostIcon
                   size={14}
-                  className={isTemporaryChat ? "text-white" : "text-neutral-500"}
+                  className={isTemporaryChat ? "text-neutral-600" : "text-neutral-500"}
                 />
                 <span className="hidden lg:inline">
                   {isTemporaryChat ? "Temporary on" : "Temporary"}
@@ -1462,8 +1459,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 {/* Hero Heading */}
                 {isTemporaryChat ? (
                   <div className="mb-6 text-center animate-landing-hero">
-                    <div className="w-12 h-12 rounded-full bg-neutral-900 text-white flex items-center justify-center mx-auto mb-4 shadow-xs">
-                      <GhostIcon size={22} className="text-white" />
+                    <div className="w-12 h-12 rounded-full bg-neutral-100 text-neutral-700 flex items-center justify-center mx-auto mb-4 shadow-xs">
+                      <GhostIcon size={22} className="text-neutral-600" />
                     </div>
                     <h2 className="font-serif text-[32px] md:text-[38px] font-normal tracking-tight text-neutral-950 leading-tight">
                       Temporary Chat

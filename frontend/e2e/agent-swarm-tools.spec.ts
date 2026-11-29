@@ -48,15 +48,7 @@ test("subagent lifecycle transitions from delegation through individual terminat
   const dock = page.getByTestId("subagent-lifecycle-dock");
   await expect(dock).toHaveText("2 subagents");
   await page.getByTestId("chat-agent-row").first().waitFor();
-  await expect
-    .poll(() =>
-      page
-        .locator(".subagent-matrix > span")
-        .first()
-        .evaluate((node) => getComputedStyle(node).animationName)
-    )
-    .toBe("none");
-  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(page.locator("[data-testid='subagent-matrix-indicator']")).toHaveCount(0);
 
   await dock.click();
   const popover = page.getByTestId("subagent-lifecycle-popover");
@@ -92,7 +84,7 @@ test("subagent lifecycle transitions from delegation through individual terminat
   await popover.getByRole("button", { name: "Terminate Cache review" }).click();
   await expect(dock).toHaveText("1 subagent");
   await expect(popover.getByText("Cache review")).toHaveCount(0);
-  await expect(page.locator('[data-agent-id="explorer-one"] .subagent-matrix')).toHaveCount(0);
+  await expect(page.locator('[data-agent-id="explorer-one"] [data-testid="subagent-matrix-indicator"]')).toHaveCount(0);
   await page.getByTestId("finish-sibling").click();
   await expect(dock).toHaveCount(0);
   await expect(popover).toHaveCount(0);
@@ -127,7 +119,7 @@ test("subagent inspector opens from an agent row and closes accessibly on deskto
   await expect(drawer).toHaveCSS("width", /390px|38[0-9]px/);
   await page.screenshot({ path: "/tmp/agent-inspector-mobile-light-candidate.png", fullPage: true });
   await page.emulateMedia({ colorScheme: "dark" });
-  await expect(agentRow).toHaveCSS("color", "oklch(0.97 0 none)");
+  await expect(agentRow).toHaveCSS("color", "oklch(0.205 0 none)");
   await page.screenshot({ path: "/tmp/agent-inspector-mobile-dark.png", fullPage: true });
 
   await page.keyboard.press("Escape");

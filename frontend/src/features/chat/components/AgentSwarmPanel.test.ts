@@ -82,7 +82,7 @@ test("completed agent activity keeps a compact handoff history control", async (
   assert.doesNotMatch(markup, /agent-swarm-cell-active/);
 });
 
-test("only running subagents mount the micro matrix and missing archetypes use General", async () => {
+test("subagent rows have no decorative dots and missing archetypes use General", async () => {
   const { AgentSwarmPanel } = await import("./AgentSwarmPanel.js");
   const markup = renderToStaticMarkup(
     createElement(AgentSwarmPanel, {
@@ -99,8 +99,7 @@ test("only running subagents mount the micro matrix and missing archetypes use G
       },
     })
   );
-  assert.equal((markup.match(/data-testid="subagent-matrix-indicator"/g) ?? []).length, 2);
-  assert.match(markup, /class="subagent-matrix-slot subagent-matrix-slot-gap-10" data-running="false"/);
+  assert.doesNotMatch(markup, /subagent-matrix|data-testid="subagent-matrix-indicator"/);
   assert.equal((markup.match(/role="img"/g) ?? []).length, 0);
   assert.match(markup, />Explorer</);
   assert.match(markup, />General</);
@@ -202,7 +201,7 @@ test("delegating swarm state shows the running matrix placeholder before subagen
 
   assert.match(markup, /data-testid="chat-agent-delegating"/);
   assert.match(markup, /Delegating subagents…/);
-  assert.match(markup, /data-testid="subagent-matrix-indicator"/);
+  assert.doesNotMatch(markup, /subagent-matrix|data-testid="subagent-matrix-indicator"/);
 });
 
 test("recovered specialists show a quiet recovery note on their settled row", async () => {
@@ -783,7 +782,7 @@ test("active agent marks follow running and peer-review states only", async () =
   const runningMarkup = render("running");
   assert.match(runningMarkup, /data-agent-status="running"/);
   assert.match(runningMarkup, /aria-label="Architecture specialist analysis; Working"/);
-  assert.match(runningMarkup, /data-testid="subagent-matrix-indicator"/);
+  assert.doesNotMatch(runningMarkup, /subagent-matrix|data-testid="subagent-matrix-indicator"/);
   assert.match(runningMarkup, /Launching 1 specialist/);
 
   const reviewingMarkup = render("completed", "pending");
@@ -839,7 +838,7 @@ test("empty planning state stays quiet and partial failures remain visible at co
     })
   );
   assert.match(partialMarkup, /Thought for 9s · 1 failed/);
-  assert.match(partialMarkup, /aria-label="Failed"/);
+  assert.match(partialMarkup, /Security specialist analysis; Failed/);
 
   const stoppedMarkup = renderToStaticMarkup(
     createElement(AgentSwarmPanel, {
@@ -916,9 +915,9 @@ test("timed out specialist remains distinct from failure and release", async () 
     })
   );
 
-  assert.match(markup, /aria-label="Timed out"/);
+  assert.match(markup, /Slow reviewer; Timed out/);
   assert.match(markup, /This specialist timed out before completing its assignment/);
-  assert.doesNotMatch(markup, /aria-label="Failed"|aria-label="Released"/);
+  assert.doesNotMatch(markup, /Security specialist analysis; Failed|Security specialist analysis; Released/);
 });
 
 test("structured specialist result is scannable and expands detailed findings", async () => {

@@ -43,6 +43,7 @@ test("status activity uses one truthful static label without a timer-driven phra
     })
   );
   assert.match(markup, /Mapping out the approach/);
+  assert.doesNotMatch(markup, /tosara-constellation/);
   assert.doesNotMatch(markup, /Putting the essentials first|Making the key idea easy to see/);
   const progressSource = readFileSync(new URL("./thinkingProgress.ts", import.meta.url), "utf8");
   assert.doesNotMatch(progressSource, /SIMPLE_THINKING_LABEL|setInterval|Math\.random/);
