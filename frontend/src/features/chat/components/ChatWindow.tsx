@@ -2,6 +2,7 @@ import React, { useState, useEffect, useLayoutEffect, useCallback, useMemo, useR
 import { ChatSidebar } from "./ChatSidebar";
 import { ChatMessages } from "./ChatMessages";
 import { ChatInput } from "./ChatInput";
+import { SubagentMatrixIndicator } from "./AgentSwarmPanel";
 import { ChatClarificationPanel } from "./ChatClarificationPanel";
 import { DiagramPreviewContext, type DiagramPreview } from "./intelligent-ui/DiagramPreviewContext";
 import { DiagramPreviewTools } from "./intelligent-ui/DiagramPreviewTools";
@@ -2447,6 +2448,25 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     </p>
                   )}
                   <div className="relative z-10 w-full shrink-0 animate-in fade-in duration-150 pt-1 pb-2 sm:pb-2.5 bg-gradient-to-t from-white via-white/95 to-transparent">
+                    {thinkingProgress?.mode === "swarm" &&
+                      ["planning", "spawning", "deliberating", "handoffs", "verifying"].includes(thinkingProgress.swarm.phase) &&
+                      thinkingProgress.swarm.agents.some((agent) => agent.status === "running") && (
+                        <div className="mx-auto mb-1.5 w-[min(800px,calc(100%-2.5rem))]">
+                          <button
+                            type="button"
+                            className="inline-flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-700 shadow-2xs dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200"
+                            onClick={() => {
+                              const panel = document.querySelector<HTMLElement>("[data-testid='chat-agent-swarm']");
+                              const toggle = panel?.querySelector<HTMLButtonElement>('button[aria-expanded="false"]');
+                              toggle?.click();
+                              panel?.scrollIntoView({ behavior: "smooth", block: "center" });
+                            }}
+                          >
+                            <SubagentMatrixIndicator />
+                            {thinkingProgress.swarm.agents.filter((agent) => agent.status === "running").length} subagent{thinkingProgress.swarm.agents.filter((agent) => agent.status === "running").length === 1 ? "" : "s"}
+                          </button>
+                        </div>
+                      )}
                     <ChatInput
                       draftScopeId={composerDraftScopeId}
                       initialText={composerDraftPrompt}

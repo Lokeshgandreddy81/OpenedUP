@@ -325,6 +325,16 @@ function archetypeLabel(archetype: NonNullable<ChatSubagentNode["archetype"]>) {
   return archetype.charAt(0).toUpperCase() + archetype.slice(1);
 }
 
+export function SubagentMatrixIndicator() {
+  return (
+    <span className="subagent-matrix" data-testid="subagent-matrix-indicator" aria-hidden="true">
+      {Array.from({ length: 9 }, (_, index) => (
+        <span key={index} style={{ animationDelay: `${(index % 3) * 90 + Math.floor(index / 3) * 55}ms` }} />
+      ))}
+    </span>
+  );
+}
+
 export function AgentSwarmPanel({
   swarm,
   elapsedSeconds = 0,
@@ -512,16 +522,12 @@ export function AgentSwarmPanel({
                         aria-label={`${agent.name}; ${statusLabel(agent.status, agent.reviewStatus)}`}
                         className="group flex w-fit max-w-full cursor-pointer list-none items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700"
                       >
+                        {agent.status === "running" && <SubagentMatrixIndicator />}
                         <AgentState status={agent.status} reviewStatus={agent.reviewStatus} />
-                        <span className="truncate">{agent.name}</span>
-                        {agent.archetype && (
-                          <span
-                            data-testid="chat-agent-archetype"
-                            className="shrink-0 rounded-full border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-[10px] font-medium text-neutral-600"
-                          >
-                            {archetypeLabel(agent.archetype)}
-                          </span>
-                        )}
+                        <span data-testid="chat-agent-archetype" className="shrink-0 text-xs font-semibold text-neutral-700">
+                          {agent.archetype ? archetypeLabel(agent.archetype) : "General"}
+                        </span>
+                        <span className="min-w-0 truncate">{agent.name}</span>
                         {agent.recoveryStatus && (
                           <span
                             className="shrink-0 text-[11px] text-neutral-500"

@@ -80,8 +80,30 @@ test("completed agent activity keeps a compact handoff history control", async (
   assert.match(markup, /px-2\.5 py-1\.5 text-sm text-neutral-900/);
   assert.doesNotMatch(markup, /Tool activity|Tools are not connected/);
   assert.doesNotMatch(markup, /chat-agent-tool-summary/);
-  assert.doesNotMatch(markup, />General</);
+  assert.match(markup, />General</);
   assert.doesNotMatch(markup, /agent-swarm-cell-active/);
+});
+
+test("only running subagents mount the micro matrix and missing archetypes use General", async () => {
+  const { AgentSwarmPanel } = await import("./AgentSwarmPanel.js");
+  const markup = renderToStaticMarkup(
+    createElement(AgentSwarmPanel, {
+      swarm: {
+        swarmId: "parallel-run",
+        goal: "Review the plan",
+        phase: "deliberating",
+        agents: [
+          { id: "one", name: "Explorer task", role: "Explore", objective: "Inspect.", archetype: "explorer", status: "running" },
+          { id: "two", name: "Finished task", role: "Review", objective: "Review.", status: "completed" },
+        ],
+        messages: [],
+        toolEvents: [],
+      },
+    })
+  );
+  assert.equal((markup.match(/data-testid="subagent-matrix-indicator"/g) ?? []).length, 1);
+  assert.match(markup, />Explorer</);
+  assert.match(markup, />General</);
 });
 
 test("recovered specialists show a quiet recovery note on their settled row", async () => {

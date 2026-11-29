@@ -23,6 +23,10 @@
 .chat-activity-collapse { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows 180ms ease, opacity 180ms ease; }
 .chat-activity-collapse[data-open="false"] { grid-template-rows: 0fr; opacity: 0; }
 .chat-activity-collapse > div { min-height: 0; overflow: hidden; }
+.subagent-matrix { display: inline-grid; width: 12px; height: 12px; flex: none; grid-template-columns: repeat(3, 2px); grid-template-rows: repeat(3, 2px); gap: 3px; color: currentColor; }
+.subagent-matrix > span { width: 2px; height: 2px; border-radius: 1px; background: currentColor; opacity: .35; animation: subagent-matrix-pulse 1.35s ease-in-out infinite; }
+@keyframes subagent-matrix-pulse { 0%, 100% { opacity: .3; transform: scale(.85); } 50% { opacity: .9; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .subagent-matrix > span { animation: none; opacity: .55; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   .tosara-constellation .constellation-core, .tosara-constellation .constellation-halo, .tosara-constellation .constellation-satellites { animation: none !important; transform: none !important; transition: opacity 120ms ease; }
   .chat-activity-collapse { transition: opacity 120ms ease; }
