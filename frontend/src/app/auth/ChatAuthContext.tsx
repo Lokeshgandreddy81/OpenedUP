@@ -7,6 +7,9 @@ import {
   getSupabaseAccessToken,
 } from "../integrations/supabaseAuth";
 import { ChatAuthContext, type ChatIdentity } from "./chatAuthState";
+import { chatRunStore } from "../../features/chat/state/chatRunStore";
+import { chatConversationStore } from "../../features/chat/state/chatConversationStore";
+import { chatRunUiStore } from "../../features/chat/state/chatRunUiStore";
 
 // A development-only identity for UI audits. Vite replaces DEV with false in
 // production builds, so this path cannot be enabled by production env values.
@@ -44,6 +47,13 @@ export const ChatAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   );
   const [loading, setLoading] = useState(!isMockAuthEnabled);
   const [signInError, setSignInError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const userId = user?.uid ?? null;
+    chatRunStore.setIdentity(userId);
+    chatConversationStore.setIdentity(userId);
+    chatRunUiStore.setIdentity(userId);
+  }, [user?.uid]);
 
   useEffect(
     () => {

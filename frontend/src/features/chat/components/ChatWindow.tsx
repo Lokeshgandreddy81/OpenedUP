@@ -7,7 +7,7 @@ import React, {
   useRef,
   useSyncExternalStore,
 } from "react";
-import { ChatSidebar } from "./ChatSidebar";
+import { ChatSidebar, type ActiveRunSidebarItem } from "./ChatSidebar";
 import { ChatMessages } from "./ChatMessages";
 import { ChatInput } from "./ChatInput";
 import { ChatClarificationPanel } from "./ChatClarificationPanel";
@@ -28,20 +28,16 @@ import {
   ChatWorkspaceScreens,
   type ChatWorkspaceView,
 } from "../pages/ChatPage/ChatWorkspaceScreens";
-import { getKeyForModel, getProviderChatRequestConfig } from "../../customize/publicApi";
+import { getKeyForModel } from "../../customize/publicApi";
 import { useChatAuth } from "../../../app/auth/useChatAuth";
 import {
   authenticatedChatFetch,
   cancelSubagent,
-  consumeChatStream,
-  formatChatRequestError,
 } from "../../../app/api/chatApi";
 import {
-  chatAttachmentsForContext,
-  chatImageAttachments,
   type ChatAttachmentFile,
+  revokeChatAttachmentPreviewUrls,
 } from "../../../app/files/chatAttachments";
-import { base64ToBlob, uploadBlobForProcessing } from "../../../app/files/storageUploads";
 import type { ChatConversation, ChatMessage, AiModelId, EffortLevel } from "./chatTypes";
 import {
   getModelMeta,
@@ -51,15 +47,11 @@ import {
 import { getConversationSkills, SkillsMenuModal, type SkillItem } from "../../skills";
 import { WelcomeCinematicModal } from "./WelcomeCinematicModal";
 import { SubagentLifecycleDock } from "./SubagentLifecycleDock";
-import { chatRunStore } from "../state/chatRunStore";
+import { chatRunStore, MAX_QUEUED_FOLLOW_UPS } from "../state/chatRunStore";
+import { chatConversationStore } from "../state/chatConversationStore";
+import { chatRunUiStore } from "../state/chatRunUiStore";
+import { createQueuedRunRequest, pendingUserMessageSaves } from "../state/chatRunExecutor";
 import { useFeatureIntroModal } from "../../../app/hooks/useFeatureIntroModal";
-import {
-  applyChatProgressEvent,
-  extractVisualRepairStatus,
-  getInitialChatProgress,
-  parseChatClarificationRequest,
-  type LiveChatProgress,
-} from "./thinkingProgress";
 
 const DEFAULT_CHAT_MODEL: AiModelId = "openrouter-nemotron-3.5-lightning-free";
 
@@ -74,6 +66,23 @@ function getSelectableChatModel(model?: AiModelId): AiModelId {
 
 function isDraftConversationId(id: string): boolean {
   return id.startsWith("draft:") || id.startsWith("chat-");
+}
+
+function mergeHydratedMessages(
+  serverMessages: ChatMessage[],
+  cachedMessages: readonly ChatMessage[]
+): ChatMessage[] {
+  const unmatched = [...cachedMessages];
+  const merged = serverMessages.map((serverMessage) => {
+    const matchIndex = unmatched.findIndex(
+      (cachedMessage) =>
+        cachedMessage.role === serverMessage.role && cachedMessage.content === serverMessage.content
+    );
+    if (matchIndex < 0) return serverMessage;
+    const [cachedMessage] = unmatched.splice(matchIndex, 1);
+    return { ...cachedMessage, ...serverMessage, id: serverMessage.id };
+  });
+  return [...merged, ...unmatched];
 }
 
 const GhostIcon: React.FC<{ size?: number; className?: string }> = ({
@@ -96,53 +105,6 @@ const GhostIcon: React.FC<{ size?: number; className?: string }> = ({
     <circle cx="15" cy="11.5" r="1.2" fill="currentColor" stroke="none" />
   </svg>
 );
-
-function printDevTimingReport() {
-  if (!import.meta.env.DEV) return;
-  try {
-    const sendMark = performance.getEntriesByName("chat:send-click").pop();
-    const userMsgMark = performance.getEntriesByName("chat:user-message-rendered").pop();
-    const convCreatedMark = performance.getEntriesByName("chat:conversation-created").pop();
-    const headersMark = performance.getEntriesByName("chat:stream-headers-received").pop();
-    const firstTokenMark = performance.getEntriesByName("chat:first-token-rendered").pop();
-
-    const base = sendMark ? sendMark.startTime : 0;
-    const formatDelta = (mark?: PerformanceEntry) =>
-      mark ? `${(mark.startTime - base).toFixed(1)} ms` : "N/A";
-    const formatAbs = (mark?: PerformanceEntry) =>
-      mark ? `${mark.startTime.toFixed(1)} ms` : "N/A";
-
-    console.table([
-      {
-        Milestone: "1. Send Click",
-        "Elapsed from Send": "0.0 ms",
-        "Mark Timestamp": formatAbs(sendMark),
-      },
-      {
-        Milestone: "2. User Message Rendered",
-        "Elapsed from Send": formatDelta(userMsgMark),
-        "Mark Timestamp": formatAbs(userMsgMark),
-      },
-      {
-        Milestone: "3. Conversation Created",
-        "Elapsed from Send": formatDelta(convCreatedMark),
-        "Mark Timestamp": formatAbs(convCreatedMark),
-      },
-      {
-        Milestone: "4. Stream Headers Received",
-        "Elapsed from Send": formatDelta(headersMark),
-        "Mark Timestamp": formatAbs(headersMark),
-      },
-      {
-        Milestone: "5. First Token Rendered",
-        "Elapsed from Send": formatDelta(firstTokenMark),
-        "Mark Timestamp": formatAbs(firstTokenMark),
-      },
-    ]);
-  } catch (err) {
-    console.warn("Failed to generate chat latency table:", err);
-  }
-}
 
 export interface ChatWindowProps {
   isOpen: boolean;
@@ -228,6 +190,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   );
   const [composerDraftPrompt, setComposerDraftPrompt] = useState("");
   const [composerDraftNonce, setComposerDraftNonce] = useState(0);
+  const [inspectedSubagent, setInspectedSubagent] = useState<{
+    runKey: string;
+    swarmId: string;
+    agentId: string;
+  } | null>(null);
   const chatDialogRef = useRef<HTMLDivElement | null>(null);
   const focusReturnRef = useRef<HTMLElement | null>(null);
   const attachmentPreviewUrlsRef = useRef(new Set<string>());
@@ -322,9 +289,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   }, []);
   const [artifactActionError, setArtifactActionError] = useState("");
   const [retryActionError, setRetryActionError] = useState("");
-  const pendingUserMessageSavesRef = useRef(
-    new Map<string, { conversationId: string; persistedId: Promise<string | null> }>()
-  );
 
   useEffect(() => {
     if (processedInitialViewRef.current === initialView) return;
@@ -422,16 +386,27 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     chatRunStore.getSnapshot,
     chatRunStore.getSnapshot
   );
-  const [activeConversationId, setActiveConversationId] = useState<string>("");
+  const conversationSnapshot = useSyncExternalStore(
+    chatConversationStore.subscribe,
+    chatConversationStore.getSnapshot,
+    chatConversationStore.getSnapshot
+  );
+  const runUiAction = useSyncExternalStore(
+    chatRunUiStore.subscribe,
+    chatRunUiStore.getSnapshot,
+    chatRunUiStore.getSnapshot
+  );
+  const activeConversationId = conversationSnapshot.activeConversationId;
+  const setActiveConversationId = chatConversationStore.setActiveConversationId;
   const activeConversationIdRef = useRef(activeConversationId);
   activeConversationIdRef.current = activeConversationId;
-  const [isTemporaryChat, setIsTemporaryChat] = useState(false);
-  const [temporaryRunKey, setTemporaryRunKey] = useState(() => `temporary:${crypto.randomUUID()}`);
+  const isTemporaryChat = conversationSnapshot.isTemporaryChat;
+  const setIsTemporaryChat = chatConversationStore.setTemporaryChatEnabled;
+  const temporaryRunKey = conversationSnapshot.temporaryRunKey;
+  const setTemporaryRunKey = chatConversationStore.setTemporaryRunKey;
   const temporaryRunKeyRef = useRef(temporaryRunKey);
   temporaryRunKeyRef.current = temporaryRunKey;
   const currentRunKey = isTemporaryChat ? temporaryRunKey : activeConversationId;
-  const currentRunKeyRef = useRef(currentRunKey);
-  currentRunKeyRef.current = currentRunKey;
   const currentRun = currentRunKey ? chatRunStore.getRun(currentRunKey) ?? null : null;
   const isThinking = currentRun?.status === "streaming";
   const isResponding = currentRun?.isResponding ?? false;
@@ -449,6 +424,17 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     (!hasClientRunCapacity || currentRunStillSettling) && !isThinking;
   const composerDraftScopeId = `${isTemporaryChat ? "temporary" : "saved"}:${currentRunKey || "new"}`;
   const [diagramPreview, setDiagramPreview] = useState<DiagramPreview | null>(null);
+  useEffect(() => {
+    if (!runUiAction || runUiAction.ownerUserId !== currentUserId) return;
+    if (runUiAction.type === "restore_composer") {
+      setComposerDraftPrompt(runUiAction.prompt);
+      setComposerDraftNonce((nonce) => nonce + 1);
+    } else if (runUiAction.type === "dismiss_diagram") {
+      setDiagramPreview(null);
+    } else if (runUiAction.type === "clear_retry_error") {
+      setRetryActionError("");
+    }
+  }, [runUiAction]);
   const [availableDiagramPreviews, setAvailableDiagramPreviews] = useState<ScopedDiagramPreview[]>(
     []
   );
@@ -605,7 +591,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       registerDiagramPreview,
     ]
   );
-  const [temporaryMessages, setTemporaryMessages] = useState<ChatMessage[]>([]);
+  const temporaryMessages = conversationSnapshot.temporaryMessages as ChatMessage[];
+  const setTemporaryMessages = chatConversationStore.setTemporaryMessages;
 
   useEffect(() => {
     if (!isThinking || !currentRunKey) return;
@@ -619,7 +606,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   }, [currentRunKey, isThinking]);
 
   // Cleared all dummy chats: Start fresh with an empty list
-  const [conversations, setConversations] = useState<ChatConversation[]>([]);
+  const conversations = conversationSnapshot.conversations as ChatConversation[];
+  const setConversations = chatConversationStore.setConversations;
   const [loadedConversationsUserId, setLoadedConversationsUserId] = useState<string | null>(null);
   const conversationsReady = loadedConversationsUserId === currentUserId;
   const visibleConversations = useMemo(
@@ -641,6 +629,35 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       }),
     [chatRunSnapshots, visibleConversations]
   );
+  const activeRunItems = useMemo<ActiveRunSidebarItem[]>(() => {
+    return chatRunSnapshots.flatMap((run) => {
+      const active = run.status === "streaming";
+      const unread = run.status === "completed" && run.hasUnreadCompletion;
+      if (!active && !unread) return [];
+      const conversation = conversations.find(
+        (item) => item.id === run.conversationId || item.id === run.runKey
+      );
+      const swarm = run.thinkingProgress?.mode === "swarm" ? run.thinkingProgress.swarm : null;
+      const subagentCount = swarm?.agents.filter((agent) => agent.status === "running").length ?? 0;
+      const phase = swarm
+        ? subagentCount === 0 && ["planning", "spawning"].includes(swarm.phase)
+          ? "Delegating"
+          : swarm.phase === "synthesizing"
+            ? "Synthesizing"
+            : undefined
+        : undefined;
+      return [{
+        runKey: run.runKey,
+        title: run.isTemporaryChat
+          ? "Temporary chat"
+          : conversation?.title || run.runKey,
+        status: active ? "streaming" as const : "completed" as const,
+        ...(phase ? { phase } : {}),
+        ...(subagentCount ? { subagentCount } : {}),
+        isUnread: unread,
+      }];
+    });
+  }, [chatRunSnapshots, conversations]);
   const [enabledSkills, setEnabledSkills] = useState<SkillItem[]>([]);
   const [isSkillsModalOpen, setIsSkillsModalOpen] = useState(false);
 
@@ -718,12 +735,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   }, [activeConversationId, user?.uid]);
 
   useEffect(() => {
-    chatRunStore.setIdentity(currentUserId);
-    setConversations([]);
-    setActiveConversationId("");
     setLoadedConversationsUserId(null);
-    setTemporaryMessages([]);
-    setIsTemporaryChat(false);
     setEnabledSkills([]);
     if (!currentUserId) {
       setLoadedConversationsUserId(null);
@@ -790,9 +802,47 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           })
         );
         if (!cancelled) {
-          setConversations(loaded);
-          setActiveConversationId(loaded[0]?.id || "");
-          if (loaded[0]?.model) setSelectedModel(getSelectableChatModel(loaded[0].model));
+          const cached = chatConversationStore.getSnapshot();
+          const loadedIds = new Set(loaded.map((conversation) => conversation.id));
+          const merged = loaded.map((conversation) => {
+            const cachedConversation = cached.conversations.find(
+              (item) => item.id === conversation.id
+            );
+            if (!cachedConversation) return conversation;
+            const run = chatRunStore.getRun(conversation.id);
+            return {
+              ...cachedConversation,
+              ...conversation,
+              messages:
+                run && !run.streamSettled
+                  ? [...cachedConversation.messages]
+                  : mergeHydratedMessages(conversation.messages, cachedConversation.messages),
+            };
+          });
+          const retainedLocal = cached.conversations.filter((conversation) => {
+            if (loadedIds.has(conversation.id)) return false;
+            const run = chatRunStore.getRun(conversation.id);
+            return (
+              isDraftConversationId(conversation.id) ||
+              Boolean(run && (!run.streamSettled || run.queuedMessages.length > 0))
+            );
+          });
+          const nextConversations = [...merged, ...retainedLocal];
+          setConversations(nextConversations);
+          const preservedActiveId = nextConversations.some(
+            (conversation) => conversation.id === cached.activeConversationId
+          )
+            ? cached.activeConversationId
+            : nextConversations[0]?.id || "";
+          if (preservedActiveId !== cached.activeConversationId) {
+            setActiveConversationId(preservedActiveId);
+          }
+          const selectedConversation = nextConversations.find(
+            (conversation) => conversation.id === preservedActiveId
+          );
+          if (selectedConversation?.model) {
+            setSelectedModel(getSelectableChatModel(selectedConversation.model));
+          }
         }
       } catch {
         /* offline state remains usable as temporary local chat */
@@ -1007,1022 +1057,121 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     chatRunStore.stopRun(currentRunKey);
   }, [currentRunKey]);
 
-  // Handle BYOK routing and stream each chat turn into the active conversation.
   const handleSendMessage = useCallback(
-    async (
+    (text: string, model: AiModelId, effort: EffortLevel = "Medium", priorMessagesOverride?: ChatMessage[], attachments: ChatAttachmentFile[] = []) =>
+      chatRunStore.executeRun({
+        text,
+        model,
+        effort,
+        priorMessagesOverride,
+        attachments,
+        activeConversation, activeConversationId, conversations, docTitle, enabledSkills,
+        isTemporaryChat, temporaryMessages, temporaryRunKey,
+        user: user?.uid ? { uid: user.uid } : null, chapters,
+      }),
+    [activeConversation, activeConversationId, chapters, conversations, docTitle, enabledSkills, isTemporaryChat, temporaryMessages, temporaryRunKey, user?.uid]
+  );
+
+  const executionContext = useCallback(() => ({
+    activeConversation,
+    activeConversationId,
+    conversations,
+    docTitle,
+    enabledSkills,
+    isTemporaryChat,
+    temporaryMessages,
+    temporaryRunKey,
+    user: user?.uid ? { uid: user.uid } : null,
+    chapters,
+  }), [
+    activeConversation,
+    activeConversationId,
+    chapters,
+    conversations,
+    docTitle,
+    enabledSkills,
+    isTemporaryChat,
+    temporaryMessages,
+    temporaryRunKey,
+    user?.uid,
+  ]);
+  const queuedMessages = currentRun?.queuedMessages ?? [];
+  const isQueueFull =
+    queuedMessages.length >= MAX_QUEUED_FOLLOW_UPS || Boolean(currentRun?.pendingDispatch);
+  const handleQueueMessage = useCallback(
+    (
       text: string,
       model: AiModelId,
-      effort: EffortLevel = "Medium",
-      priorMessagesOverride?: ChatMessage[],
+      effort?: EffortLevel,
       attachments: ChatAttachmentFile[] = []
     ) => {
-      let targetId = activeConversationId;
-      const existingTarget = conversations.find((conversation) => conversation.id === targetId);
-      const isEmptyLocalDraft = Boolean(
-        targetId && isDraftConversationId(targetId) && existingTarget?.messages.length === 0
-      );
-      const startsNewConversation = Boolean(
-        !isTemporaryChat && (!targetId || !existingTarget || isEmptyLocalDraft)
-      );
-      if (startsNewConversation && !(targetId && isDraftConversationId(targetId))) {
-        targetId = `draft:${crypto.randomUUID()}`;
-      }
-      let runKey = isTemporaryChat ? temporaryRunKey : targetId;
-      if (!runKey) {
-        runKey = `draft:${crypto.randomUUID()}`;
-        targetId = runKey;
-      }
-      setDiagramPreview(null);
-      const ownerUserId = user?.uid ?? null;
-      const controller = new AbortController();
-      const startedAt = Date.now();
-      const runStart = chatRunStore.startRun({
-        runKey,
-        conversationId:
-          isTemporaryChat || isDraftConversationId(runKey) ? null : runKey,
-        ownerUserId,
-        abortController: controller,
-        startedAt,
-      });
-      if (!runStart.ok) {
-        setComposerDraftPrompt(text);
-        setComposerDraftNonce((nonce) => nonce + 1);
-        return;
-      }
-      chatRunStore.updateRun(runKey, (run) => ({
-        ...run,
-        thinkingProgress: getInitialChatProgress(),
-        clarificationRequest: null,
-        visualRepairStatus: null,
-        imageUploadProgress: null,
-        saveMessageWarning: null,
-        isResponding: false,
-      }));
-      let requestProgress: LiveChatProgress = getInitialChatProgress();
-      const generationStartMs = startedAt;
-      chatRunStore.updateElapsed(runKey, startedAt + 1000);
-      const requestTimeoutId: ReturnType<typeof setTimeout> = setTimeout(
-        () => controller.abort(),
-        90000
-      );
-      const stoppedForIdentityChange = () => {
-        if (currentUserIdRef.current === ownerUserId) return false;
-        clearTimeout(requestTimeoutId);
-        return true;
-      };
-      let pendingStreamMessageId: string | null = null;
-      let streamedAssistantMessage: ChatMessage | null = null;
-      let userMessageSavePromise: Promise<void> | null = null;
-      let userMessageWasSaved = false;
-      let flushPendingStreamText = () => {};
-      let cancelPendingStreamText = () => {};
-
-      try {
-        if (import.meta.env.DEV) {
-          performance.clearMarks("chat:send-click");
-          performance.clearMarks("chat:user-message-rendered");
-          performance.clearMarks("chat:conversation-created");
-          performance.clearMarks("chat:stream-headers-received");
-          performance.clearMarks("chat:first-token-rendered");
-          performance.mark("chat:send-click");
-        }
-        setRetryActionError("");
-        const userMessage: ChatMessage = {
-          id: `msg-u-${crypto.randomUUID()}`,
-          role: "user",
-          content: text,
-          timestamp: new Date().toISOString(),
-          ...(attachments.length > 0
-            ? {
-                attachments: attachments.map(
-                  ({ id, name, size, type, previewUrl, base64Data, mimeType }) => ({
-                    id: id || `file-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-                    name,
-                    size,
-                    type,
-                    previewUrl:
-                      previewUrl ||
-                      (base64Data
-                        ? `data:${mimeType || type || "image/jpeg"};base64,${base64Data}`
-                        : undefined),
-                    base64Data,
-                    mimeType,
-                  })
-                ),
-              }
-            : {}),
-        };
-        const optimisticAssistantMessage: ChatMessage = {
-          id: `msg-a-${Date.now()}`,
-          role: "assistant",
-          content: "",
-          timestamp: new Date().toISOString(),
-          isStreaming: true,
-        };
-        pendingStreamMessageId = optimisticAssistantMessage.id;
-        streamedAssistantMessage = optimisticAssistantMessage;
-        const imageCount = chatImageAttachments(attachments).length;
-        if (imageCount > 0) {
-          chatRunStore.updateRun(runKey, (run) => ({
-            ...run,
-            imageUploadProgress: { messageId: userMessage.id, total: imageCount, completed: 0 },
-          }));
-        }
-
-        let isNewConversation = startsNewConversation;
-        if (isTemporaryChat) {
-          setTemporaryMessages((prev) => [
-            ...(priorMessagesOverride ?? prev),
-            userMessage,
-            optimisticAssistantMessage,
-          ]);
-          if (import.meta.env.DEV) {
-            requestAnimationFrame(() => performance.mark("chat:user-message-rendered"));
-          }
-        } else if (startsNewConversation) {
-          const tempId = targetId;
-          const newConv: ChatConversation = {
-            id: tempId,
-            title: text.slice(0, 24) + (text.length > 24 ? "..." : ""),
-            model,
-            messages: [...(priorMessagesOverride ?? []), userMessage, optimisticAssistantMessage],
-          };
-          // Optimistic update: make user message and thinking state immediately visible on screen (<16ms)
-          setConversations((prev) => [newConv, ...prev.filter((c) => c.id !== tempId)]);
-          setActiveConversationId(tempId);
-          if (import.meta.env.DEV) {
-            requestAnimationFrame(() => performance.mark("chat:user-message-rendered"));
-          }
-
-          if (user) {
-            let createdRealId: string | null = null;
-            try {
-              const created = await authenticatedChatFetch(
-                "/api/conversations",
-                {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ title: text.slice(0, 200) || "New chat", model }),
-                  signal: controller.signal,
-                },
-                user.uid
-              );
-              if (created.ok) {
-                const data = (await created.json()) as { conversation: { id: string } };
-                createdRealId = data.conversation.id;
-                if (import.meta.env.DEV) {
-                  performance.mark("chat:conversation-created");
-                }
-              } else {
-                throw new Error("Failed to create conversation.");
-              }
-            } catch {
-              if (stoppedForIdentityChange()) return;
-              // Roll back the draft if the server could not create its persisted conversation.
-              setConversations((prev) => prev.filter((c) => c.id !== tempId));
-              setActiveConversationId((prev) => (prev === tempId ? "" : prev));
-              setComposerDraftPrompt(text);
-              setComposerDraftNonce((n) => n + 1);
-              return;
-            }
-
-            if (stoppedForIdentityChange()) return;
-
-            if (createdRealId) {
-              const realId = createdRealId;
-              targetId = realId;
-              chatRunStore.promoteDraft(runKey, realId);
-              runKey = realId;
-              // Swap temporary client ID to real server ID without losing messages or stream state
-              setConversations((prev) =>
-                prev.map((c) => (c.id === tempId ? { ...c, id: realId } : c))
-              );
-              setActiveConversationId((prev) => (prev === tempId ? realId : prev));
-            }
-          }
-        } else {
-          setConversations((prev) =>
-            prev.map((conv) => {
-              if (conv.id === targetId) {
-                const baseMessages = priorMessagesOverride ?? conv.messages;
-                const isFirst = baseMessages.length === 0;
-                return {
-                  ...conv,
-                  model,
-                  title: isFirst ? text.slice(0, 24) + (text.length > 24 ? "..." : "") : conv.title,
-                  messages: [...baseMessages, userMessage, optimisticAssistantMessage],
-                };
-              }
-              return conv;
-            })
-          );
-          if (import.meta.env.DEV) {
-            requestAnimationFrame(() => performance.mark("chat:user-message-rendered"));
-          }
-        }
-        if (import.meta.env.DEV && !isNewConversation) {
-          performance.mark("chat:conversation-created");
-        }
-        if (user && !isTemporaryChat && !isDraftConversationId(targetId)) {
-          const currentTargetId = targetId;
-          const currentClientId = userMessage.id;
-          const savePayload = {
-            id: currentClientId,
-            role: "user" as const,
-            content: text,
-            ...(userMessage.attachments?.length
-              ? {
-                  metadata: {
-                    attachments: userMessage.attachments.map(
-                      ({ id, name, size, type, mimeType }) => ({
-                        id,
-                        name,
-                        size,
-                        type,
-                        mimeType,
-                      })
-                    ),
-                  },
-                }
-              : {}),
-          };
-
-          userMessageSavePromise = (async () => {
-            if (stoppedForIdentityChange()) return;
-
-            // Pre-existing empty conversation title update if needed
-            if (
-              !isNewConversation &&
-              (!activeConversation || activeConversation.messages.length === 0)
-            ) {
-              try {
-                const titleResponse = await authenticatedChatFetch(
-                  `/api/conversations/${encodeURIComponent(currentTargetId)}`,
-                  {
-                    method: "PATCH",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ title: text.slice(0, 200) || "New chat" }),
-                    signal: controller.signal,
-                  },
-                  user.uid
-                );
-                if (!titleResponse.ok) {
-                  chatRunStore.updateRun(runKey, (run) => ({
-                    ...run,
-                    saveMessageWarning:
-                      "This chat's title could not be updated, but your message is still being sent.",
-                  }));
-                }
-              } catch (e) {
-                if (!controller.signal.aborted) {
-                  chatRunStore.updateRun(runKey, (run) => ({
-                    ...run,
-                    saveMessageWarning:
-                      "This chat's title could not be updated, but your message is still being sent.",
-                  }));
-                }
-                console.warn("Failed to update conversation title:", e);
-              }
-            }
-
-            const attemptSave = async () => {
-              const res = await authenticatedChatFetch(
-                `/api/conversations/${encodeURIComponent(currentTargetId)}/messages`,
-                {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify(savePayload),
-                  signal: chatRunStore.getIdentitySignal(ownerUserId),
-                },
-                user.uid
-              );
-              if (!res.ok) {
-                throw new Error(`Failed to save user message: HTTP ${res.status}`);
-              }
-              return res;
-            };
-
-            let res: Response | null = null;
-            try {
-              res = await attemptSave();
-            } catch (err) {
-              console.warn("User message save failed, retrying in 1s...", err);
-              await new Promise((resolve) => setTimeout(resolve, 1000));
-              if (stoppedForIdentityChange()) return;
-              try {
-                res = await attemptSave();
-              } catch (retryErr) {
-                console.warn("User message save failed after retry:", retryErr);
-                if (!stoppedForIdentityChange()) {
-                  chatRunStore.updateRun(runKey, (run) => ({
-                    ...run,
-                    saveMessageWarning: "User message could not be saved to conversation history.",
-                  }));
-                }
-                return;
-              }
-            }
-
-            if (res && res.ok && !stoppedForIdentityChange()) {
-              userMessageWasSaved = true;
-              try {
-                const savedData = (await res.json()) as {
-                  message?: { id?: string };
-                };
-                if (stoppedForIdentityChange()) return;
-                const savedId = savedData.message?.id;
-                if (savedId) {
-                  chatRunStore.updateRun(runKey, (run) => ({
-                    ...run,
-                    imageUploadProgress:
-                      run.imageUploadProgress?.messageId === currentClientId
-                        ? { ...run.imageUploadProgress, messageId: savedId }
-                        : run.imageUploadProgress,
-                  }));
-                  userMessage.id = savedId;
-                  setConversations((prev) =>
-                    prev.map((conv) =>
-                      conv.id === currentTargetId
-                        ? {
-                            ...conv,
-                            messages: conv.messages.map((m) =>
-                              m.id === currentClientId ? { ...m, id: savedId } : m
-                            ),
-                          }
-                        : conv
-                    )
-                  );
-                }
-              } catch (e) {
-                console.warn("Error parsing saved message response:", e);
-              }
-            }
-          })();
-          const pendingUserMessageSave = {
-            conversationId: currentTargetId,
-            persistedId: userMessageSavePromise.then(() =>
-              userMessageWasSaved ? userMessage.id : null
-            ),
-          };
-          pendingUserMessageSavesRef.current.set(currentClientId, pendingUserMessageSave);
-          if (pendingUserMessageSavesRef.current.size > 100) {
-            const oldestPendingSaveId = pendingUserMessageSavesRef.current.keys().next().value;
-            if (oldestPendingSaveId) {
-              pendingUserMessageSavesRef.current.delete(oldestPendingSaveId);
-            }
-          }
-        }
-
-        const priorMessages = priorMessagesOverride ??
-          (isTemporaryChat ? temporaryMessages : existingTarget?.messages || []);
-
-        // Resolve BYOK credentials for the selected model
-        const providerConfig = getProviderChatRequestConfig(model, user?.uid ?? null);
-        const { providerName, modelName } = providerConfig;
-
-        let uploadedImageCount = 0;
-        const imageAttachments = await Promise.all(
-          chatImageAttachments(attachments).map(async (image) => {
-            const blob = base64ToBlob(image.base64Data, image.mimeType);
-            const storagePath = await uploadBlobForProcessing(
-              blob,
-              image.name || "chat-image",
-              "image",
-              user?.uid,
-              controller.signal
-            );
-            uploadedImageCount += 1;
-            chatRunStore.updateRun(runKey, (run) => ({
-              ...run,
-              imageUploadProgress: run.imageUploadProgress
-                ? { ...run.imageUploadProgress, completed: uploadedImageCount }
-                : null,
-            }));
-            return {
-              id: image.id,
-              name: image.name,
-              size: image.size,
-              mimeType: image.mimeType,
-              storagePath,
-            };
-          })
-        );
-        if (controller.signal.aborted) throw new DOMException("Upload cancelled", "AbortError");
-        if (currentUserIdRef.current !== ownerUserId) return;
-        if (
-          imageAttachments.length > 0 &&
-          user &&
-          !isTemporaryChat &&
-          targetId &&
-          !isDraftConversationId(targetId) &&
-          userMessageSavePromise
-        ) {
-          await userMessageSavePromise;
-          if (userMessageWasSaved) {
-            const durableAttachments = attachments.map((attachment) => {
-              const uploadedImage = imageAttachments.find((image) => image.id === attachment.id);
-              return {
-                id: attachment.id,
-                name: attachment.name,
-                size: attachment.size,
-                ...(attachment.type ? { type: attachment.type } : {}),
-                ...(uploadedImage
-                  ? {
-                      mimeType: uploadedImage.mimeType,
-                      storagePath: uploadedImage.storagePath,
-                    }
-                  : attachment.mimeType
-                    ? { mimeType: attachment.mimeType }
-                    : {}),
-              };
-            });
-            const attachmentResponse = await authenticatedChatFetch(
-              `/api/conversations/${encodeURIComponent(targetId)}/messages/${encodeURIComponent(userMessage.id)}/attachments`,
-              {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ attachments: durableAttachments }),
-                signal: chatRunStore.getIdentitySignal(ownerUserId),
-              },
-              user.uid
-            );
-            if (!attachmentResponse.ok) {
-              chatRunStore.updateRun(runKey, (run) => ({
-                ...run,
-                saveMessageWarning:
-                  "Your images were sent, but couldn’t be saved to this message’s history.",
-              }));
-            } else {
-              setConversations((previous) =>
-                previous.map((conversation) =>
-                  conversation.id === targetId
-                    ? {
-                        ...conversation,
-                        messages: conversation.messages.map((message) =>
-                          message.id === userMessage.id
-                            ? {
-                                ...message,
-                                attachments: durableAttachments.map((attachment) => ({
-                                  ...attachment,
-                                  previewUrl: userMessage.attachments?.find(
-                                    (existing) => existing.id === attachment.id
-                                  )?.previewUrl,
-                                })),
-                              }
-                            : message
-                        ),
-                      }
-                    : conversation
-                )
-              );
-            }
-          }
-        }
-        const body = JSON.stringify({
-          ...(targetId ? { conversationId: targetId } : {}),
-          messages: [...priorMessages, userMessage].map((message) => ({
-            role: message.role,
-            content: message.content,
-          })),
-          context: {
-            docTitle,
-            projectFiles: chatAttachmentsForContext(attachments),
-            chapters: chapters.slice(0, 20).map((chapter) => ({
-              title: chapter.merchant || `Chapter ${chapter.row}`,
-              summary: chapter.category || "",
-              pageRange: `Page ${chapter.printed_total || 1}`,
-            })),
-          },
-          ...(imageAttachments.length > 0 ? { images: imageAttachments } : {}),
-          model,
-          ...providerConfig.customModelFields,
-          effort,
-          packageSkillIds: enabledSkills.map((skill) => skill.id),
-        });
-        const requestInit = {
-          method: "POST",
-          headers: providerConfig.headers,
-          signal: controller.signal,
-          body,
-        };
-        const response = user
-          ? await authenticatedChatFetch("/api/chat/stream", requestInit, user.uid)
-          : await fetch("/api/chat/stream", requestInit);
-        if (import.meta.env.DEV) {
-          performance.mark("chat:stream-headers-received");
-        }
-        if (currentUserIdRef.current !== ownerUserId) return;
-        if (response.ok) {
-          const msgId = optimisticAssistantMessage.id;
-          pendingStreamMessageId = msgId;
-          let assistantMessage = optimisticAssistantMessage;
-          streamedAssistantMessage = assistantMessage;
-          const updateAssistant = (patch: Partial<ChatMessage>) => {
-            if (currentUserIdRef.current !== ownerUserId) return;
-            assistantMessage = { ...assistantMessage, ...patch };
-            streamedAssistantMessage = assistantMessage;
-            chatRunStore.updateRun(runKey, (run) => ({
-              ...run,
-              streamingContent: assistantMessage.content,
-            }));
-            if (isTemporaryChat)
-              setTemporaryMessages((prev) =>
-                prev.map((m) => (m.id === msgId ? assistantMessage : m))
-              );
-            else
-              setConversations((prev) =>
-                prev.map((conv) =>
-                  conv.id === targetId
-                    ? {
-                        ...conv,
-                        messages: conv.messages.map((m) => (m.id === msgId ? assistantMessage : m)),
-                      }
-                    : conv
-                )
-              );
-          };
-          let queuedText = "";
-          let rafId: number | null = null;
-          let lastTickAt = 0;
-          const CADENCE_MS = 25;
-
-          const stepPacer = (now: number) => {
-            rafId = null;
-            if (!queuedText) return;
-
-            const elapsed = now - lastTickAt;
-            if (elapsed < CADENCE_MS) {
-              rafId = window.requestAnimationFrame(stepPacer);
-              return;
-            }
-
-            lastTickAt = now;
-            const len = queuedText.length;
-            const sliceSize =
-              len <= 4
-                ? len
-                : len <= 16
-                  ? Math.min(len, 4)
-                  : len <= 60
-                    ? Math.ceil(len / 3)
-                    : Math.ceil(len / 2);
-
-            const chunk = queuedText.slice(0, sliceSize);
-            queuedText = queuedText.slice(sliceSize);
-            updateAssistant({ content: assistantMessage.content + chunk });
-
-            if (queuedText.length > 0) {
-              rafId = window.requestAnimationFrame(stepPacer);
-            }
-          };
-
-          flushPendingStreamText = () => {
-            if (rafId !== null) {
-              window.cancelAnimationFrame(rafId);
-              rafId = null;
-            }
-            if (!queuedText) return;
-            const remaining = queuedText;
-            queuedText = "";
-            updateAssistant({ content: assistantMessage.content + remaining });
-          };
-
-          cancelPendingStreamText = () => {
-            if (rafId !== null) {
-              window.cancelAnimationFrame(rafId);
-              rafId = null;
-            }
-            queuedText = "";
-          };
-
-          const queueStreamText = (delta: string, flushNow = false) => {
-            queuedText += delta;
-            if (flushNow) {
-              flushPendingStreamText();
-            } else if (rafId === null) {
-              rafId = window.requestAnimationFrame(stepPacer);
-            }
-          };
-          let firstTokenAt: number | null = null;
-          let clarificationReceived = false;
-          const finalResponseContent = await consumeChatStream(
-            response,
-            (delta) => {
-              if (!delta || currentUserIdRef.current !== ownerUserId) return;
-              if (firstTokenAt === null) {
-                firstTokenAt = Date.now();
-                if (import.meta.env.DEV) {
-                  requestAnimationFrame(() => {
-                    performance.mark("chat:first-token-rendered");
-                    printDevTimingReport();
-                  });
-                }
-                const elapsedThinking = Math.max(
-                  1,
-                  Math.ceil((firstTokenAt - generationStartMs) / 1000)
-                );
-                chatRunStore.updateRun(runKey, (run) => ({
-                  ...run,
-                  elapsedSeconds: elapsedThinking,
-                  isResponding: true,
-                }));
-                updateAssistant({ thinkingTime: `${elapsedThinking}s` });
-                queueStreamText(delta);
-                return;
-              }
-              queueStreamText(delta);
-            },
-            (event) => {
-              if (currentUserIdRef.current !== ownerUserId) return;
-              if (event.type === "ai-sdk-ui" && event.data.type === "reset-step") {
-                cancelPendingStreamText();
-                updateAssistant({
-                  content: typeof event.data.content === "string" ? event.data.content : "",
-                });
-                return;
-              }
-              if (event.type === "done") {
-                requestProgress =
-                  applyChatProgressEvent(requestProgress, {
-                    type: "done",
-                    swarmState: event.data.swarmState,
-                  }) ?? requestProgress;
-                if (requestProgress.mode === "swarm") {
-                  chatRunStore.updateRun(runKey, (run) => ({
-                    ...run,
-                    thinkingProgress: requestProgress,
-                  }));
-                }
-                return;
-              }
-              if (event.type !== "progress") return;
-              const repairStatus = extractVisualRepairStatus(event);
-              if (repairStatus) {
-                chatRunStore.updateRun(runKey, (run) => ({
-                  ...run,
-                  visualRepairStatus: repairStatus,
-                }));
-              }
-              const clarification = parseChatClarificationRequest(event.data);
-              if (clarification) {
-                clarificationReceived = true;
-                requestProgress = getInitialChatProgress();
-                chatRunStore.updateRun(runKey, (run) => ({
-                  ...run,
-                  clarificationRequest: clarification,
-                  thinkingProgress: null,
-                  visualRepairStatus: null,
-                  isResponding: true,
-                }));
-                return;
-              }
-              requestProgress =
-                applyChatProgressEvent(requestProgress, event.data) ?? requestProgress;
-              chatRunStore.updateRun(runKey, (run) => ({
-                ...run,
-                thinkingProgress: requestProgress,
-              }));
-            }
-          );
-          flushPendingStreamText();
-          if (finalResponseContent !== assistantMessage.content) {
-            updateAssistant({ content: finalResponseContent });
-          }
-          if (currentUserIdRef.current !== ownerUserId) return;
-          if (clarificationReceived) {
-            pendingStreamMessageId = null;
-            if (isTemporaryChat) {
-              setTemporaryMessages((prev) => prev.filter((message) => message.id !== msgId));
-            } else {
-              setConversations((prev) =>
-                prev.map((conversation) =>
-                  conversation.id === targetId
-                    ? {
-                        ...conversation,
-                        messages: conversation.messages.filter((message) => message.id !== msgId),
-                      }
-                    : conversation
-                )
-              );
-            }
-            if (userMessageSavePromise) await userMessageSavePromise;
-            chatRunStore.updateRun(runKey, (run) => ({ ...run, isResponding: false }));
-            chatRunStore.completeRun(runKey, currentRunKeyRef.current);
-            return;
-          }
-          const elapsedThinking = firstTokenAt
-            ? Math.max(1, Math.ceil((firstTokenAt - generationStartMs) / 1000))
-            : Math.max(1, Math.ceil((Date.now() - generationStartMs) / 1000));
-          updateAssistant({
-            isStreaming: false,
-            timestamp: new Date().toISOString(),
-            thinkingTime: `${elapsedThinking}s`,
-            ...(requestProgress.mode === "tasks" ? { taskPlan: requestProgress.tasks } : {}),
-            ...(requestProgress.mode === "swarm" ? { swarmState: requestProgress.swarm } : {}),
-          });
-          pendingStreamMessageId = null;
-          chatRunStore.updateRun(runKey, (run) => ({ ...run, isResponding: false }));
-          if (userMessageSavePromise) {
-            await userMessageSavePromise;
-          }
-          if (
-            user &&
-            !isTemporaryChat &&
-            !isDraftConversationId(targetId) &&
-            assistantMessage.content
-          ) {
-            try {
-              const saveResponse = await authenticatedChatFetch(
-                `/api/conversations/${encodeURIComponent(targetId)}/messages`,
-                {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({
-                    role: "assistant",
-                    content: assistantMessage.content,
-                    metadata: {
-                      thinkingTime: assistantMessage.thinkingTime,
-                      actionChips: assistantMessage.actionChips,
-                      ...(requestProgress.mode === "swarm"
-                        ? { swarmState: requestProgress.swarm }
-                        : {}),
-                      ...(assistantMessage.taskPlan ? { taskPlan: assistantMessage.taskPlan } : {}),
-                    },
-                  }),
-                  signal: chatRunStore.getIdentitySignal(ownerUserId),
-                },
-                user.uid
-              );
-              if (!saveResponse.ok) {
-                chatRunStore.updateRun(runKey, (run) => ({
-                  ...run,
-                  saveMessageWarning:
-                    "Your reply is visible here, but could not be saved to chat history.",
-                }));
-              }
-            } catch (error: unknown) {
-              chatRunStore.updateRun(runKey, (run) => ({
-                ...run,
-                saveMessageWarning:
-                  "Your reply is visible here, but could not be saved to chat history.",
-              }));
-              console.warn("Assistant response could not be saved to conversation history:", error);
-            }
-          }
-          chatRunStore.completeRun(runKey, currentRunKeyRef.current);
-        } else {
-          const errData = await response.json().catch(() => ({}));
-          if (currentUserIdRef.current !== ownerUserId) return;
-          if (
-            response.status === 401 &&
-            typeof errData.error === "string" &&
-            errData.error.startsWith("MISSING_API_KEY:")
-          ) {
-            const assistantMessage: ChatMessage = {
-              ...optimisticAssistantMessage,
-              role: "assistant",
-              content: `**${providerName} key unavailable**\n\nThe saved key could not be loaded for this request. Retry once; if it continues, check the provider connection in Customize → Providers.`,
-              timestamp: new Date().toISOString(),
-              isStreaming: false,
-              actionChips: ["Check provider connection"],
-              retryPayload: { prompt: text, model, effort, attachments },
-            };
-
-            if (isTemporaryChat) {
-              setTemporaryMessages((prev) =>
-                prev.map((message) =>
-                  message.id === optimisticAssistantMessage.id ? assistantMessage : message
-                )
-              );
-            } else {
-              setConversations((prev) =>
-                prev.map((conv) =>
-                  conv.id === targetId
-                    ? {
-                        ...conv,
-                        messages: conv.messages.map((message) =>
-                          message.id === optimisticAssistantMessage.id ? assistantMessage : message
-                        ),
-                      }
-                    : conv
-                )
-              );
-            }
-            pendingStreamMessageId = null;
-            return;
-          }
-          const validationDetails = Array.isArray(errData.details)
-            ? errData.details
-                .map((detail: { path?: unknown; message?: unknown }) =>
-                  [detail.path, detail.message].filter(Boolean).join(": ")
-                )
-                .filter(Boolean)
-                .join("; ")
-            : "";
-          throw new Error(
-            [formatChatRequestError(errData, response.status), validationDetails]
-              .filter(Boolean)
-              .join("\n")
-          );
-        }
-      } catch (error: unknown) {
-        if (currentUserIdRef.current !== ownerUserId) return;
-        flushPendingStreamText();
-        chatRunStore.updateRun(runKey, (run) => ({ ...run, clarificationRequest: null }));
-        const elapsedSeconds = Math.max(1, Math.ceil((Date.now() - generationStartMs) / 1000));
-        if (chatRunStore.getRun(runKey)?.status === "stopped") {
-          if (streamedAssistantMessage) {
-            if (!streamedAssistantMessage.content.trim() && requestProgress.mode !== "swarm") {
-              if (isTemporaryChat) {
-                setTemporaryMessages((previous) =>
-                  previous.filter((message) => message.id !== streamedAssistantMessage?.id)
-                );
-              } else {
-                setConversations((previous) =>
-                  previous.map((conversation) =>
-                    conversation.id === targetId
-                      ? {
-                          ...conversation,
-                          messages: conversation.messages.filter(
-                            (message) => message.id !== streamedAssistantMessage?.id
-                          ),
-                        }
-                      : conversation
-                  )
-                );
-              }
-              return;
-            }
-            const stoppedMessage: ChatMessage = {
-              ...streamedAssistantMessage,
-              isStreaming: false,
-              timestamp: new Date().toISOString(),
-              generationStatus: "stopped",
-              thinkingTime: streamedAssistantMessage.thinkingTime ?? `${elapsedSeconds}s`,
-              ...(requestProgress.mode === "tasks" ? { taskPlan: requestProgress.tasks } : {}),
-              ...(requestProgress.mode === "swarm"
-                ? { swarmState: { ...requestProgress.swarm, phase: "cancelled" as const } }
-                : {}),
-              retryPayload: { prompt: text, model, effort, attachments },
-            };
-            if (isTemporaryChat) {
-              setTemporaryMessages((prev) =>
-                prev.map((message) => (message.id === stoppedMessage.id ? stoppedMessage : message))
-              );
-            } else {
-              setConversations((prev) =>
-                prev.map((conversation) =>
-                  conversation.id === targetId
-                    ? {
-                        ...conversation,
-                        messages: conversation.messages.map((message) =>
-                          message.id === stoppedMessage.id ? stoppedMessage : message
-                        ),
-                      }
-                    : conversation
-                )
-              );
-              if (user && !isDraftConversationId(targetId) && stoppedMessage.content) {
-                if (userMessageSavePromise) {
-                  await userMessageSavePromise;
-                }
-                await authenticatedChatFetch(
-                  `/api/conversations/${encodeURIComponent(targetId)}/messages`,
-                  {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                      role: "assistant",
-                      content: stoppedMessage.content,
-                      metadata: {
-                        thinkingTime: stoppedMessage.thinkingTime,
-                        ...(stoppedMessage.taskPlan ? { taskPlan: stoppedMessage.taskPlan } : {}),
-                        ...(stoppedMessage.swarmState
-                          ? { swarmState: stoppedMessage.swarmState }
-                          : {}),
-                      },
-                    }),
-                    signal: chatRunStore.getIdentitySignal(ownerUserId),
-                  },
-                  user.uid
-                ).catch(() => undefined);
-              }
-            }
-          }
-          return;
-        }
-        const errorMessage =
-          error instanceof Error
-            ? error.name === "AbortError"
-              ? "The chat request was cancelled or timed out. Please try again."
-              : error.message
-            : "Chat service unavailable. Please try again.";
-
-        const errorAssistantMessage: ChatMessage = {
-          ...(streamedAssistantMessage ?? {}),
-          id: pendingStreamMessageId ?? streamedAssistantMessage?.id ?? `msg-a-${Date.now()}`,
-          role: "assistant",
-          content: streamedAssistantMessage?.content
-            ? `${streamedAssistantMessage.content}\n\n_Response stopped early: ${errorMessage}_`
-            : `I couldn’t get a response from the model. ${errorMessage}`,
-          timestamp: new Date().toISOString(),
-          isStreaming: false,
-          generationStatus: "error",
-          ...(requestProgress.mode === "tasks" ? { taskPlan: requestProgress.tasks } : {}),
-          ...(requestProgress.mode === "swarm"
-            ? {
-                swarmState: {
-                  ...requestProgress.swarm,
-                  phase:
-                    requestProgress.swarm.phase === "completed" ||
-                    requestProgress.swarm.phase === "failed" ||
-                    requestProgress.swarm.phase === "cancelled"
-                      ? requestProgress.swarm.phase
-                      : error instanceof Error && error.name === "AbortError"
-                        ? "cancelled"
-                        : "failed",
-                },
-              }
-            : {}),
-          retryPayload: { prompt: text, model, effort, attachments },
-        };
-
-        if (pendingStreamMessageId) {
-          if (isTemporaryChat) {
-            setTemporaryMessages((prev) =>
-              prev.map((message) =>
-                message.id === pendingStreamMessageId ? errorAssistantMessage : message
-              )
-            );
-          } else {
-            setConversations((prev) =>
-              prev.map((conv) =>
-                conv.id === targetId
-                  ? {
-                      ...conv,
-                      messages: conv.messages.map((message) =>
-                        message.id === pendingStreamMessageId ? errorAssistantMessage : message
-                      ),
-                    }
-                  : conv
-              )
-            );
-          }
-        }
-        if (
-          user &&
-          !isTemporaryChat &&
-          !isDraftConversationId(targetId) &&
-          requestProgress.mode === "swarm" &&
-          errorAssistantMessage.content
-        ) {
-          if (userMessageSavePromise) await userMessageSavePromise;
-          await authenticatedChatFetch(
-            `/api/conversations/${encodeURIComponent(targetId)}/messages`,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                role: "assistant",
-                content: errorAssistantMessage.content,
-                metadata: {
-                  generationStatus: "error",
-                  swarmState: errorAssistantMessage.swarmState,
-                  thinkingTime: `${elapsedSeconds}s`,
-                },
-              }),
-              signal: chatRunStore.getIdentitySignal(ownerUserId),
-            },
-            user.uid
-          ).catch(() => undefined);
-        }
-        chatRunStore.failRun(runKey, errorMessage);
-      } finally {
-        cancelPendingStreamText();
-        if (requestTimeoutId) clearTimeout(requestTimeoutId);
-        if (currentUserIdRef.current === ownerUserId) {
-          chatRunStore.clearUploadProgress(runKey);
-          const run = chatRunStore.getRun(runKey);
-          if (run?.status === "streaming") {
-            chatRunStore.failRun(runKey, run.error ?? "The chat stream ended before completion.");
-          }
-          chatRunStore.settleRun(runKey);
-        }
-      }
+      if (!currentRunKey || !currentRun || currentRun.status !== "streaming") return false;
+      return chatRunStore.enqueueMessage(currentRunKey, {
+        id: crypto.randomUUID(),
+        text,
+        model,
+        ...(effort ? { effort } : {}),
+        attachments,
+      }) === "queued";
     },
-    [
-      activeConversation,
-      activeConversationId,
-      chapters,
-      conversations,
-      docTitle,
-      isTemporaryChat,
-      temporaryRunKey,
-      temporaryMessages,
-      user,
-      enabledSkills,
-    ]
+    [currentRun, currentRunKey]
   );
+  const handleRemoveQueued = useCallback((messageId: string) => {
+    if (!currentRunKey) return;
+    const removed = chatRunStore.removeQueuedMessage(currentRunKey, messageId);
+    if (removed) revokeChatAttachmentPreviewUrls(removed.attachments);
+  }, [currentRunKey]);
+  const handleEditQueued = useCallback((messageId: string) => {
+    if (!currentRunKey) return;
+    const removed = chatRunStore.removeQueuedMessage(currentRunKey, messageId);
+    if (!removed) return;
+    revokeChatAttachmentPreviewUrls(removed.attachments);
+    chatRunUiStore.dispatch({ type: "restore_composer", prompt: removed.text });
+  }, [currentRunKey]);
+  const handleSendQueuedNow = useCallback((messageId: string) => {
+    if (!currentRunKey) return;
+    const result = chatRunStore.requestSendNow(currentRunKey, messageId);
+    if (!result.ok || !result.dispatch) return;
+    const request = createQueuedRunRequest(executionContext(), currentRunKey, result.dispatch);
+    if (request) void chatRunStore.executeRun(request);
+  }, [currentRunKey, executionContext]);
+  const handleSelectRun = useCallback((runKey: string) => {
+    const run = chatRunStore.getRun(runKey);
+    if (!run) return;
+    chatRunStore.clearUnread(runKey);
+    if (run.isTemporaryChat) {
+      setIsTemporaryChat(true);
+      setTemporaryRunKey(run.runKey);
+    } else {
+      setIsTemporaryChat(false);
+      const targetId = run.conversationId ?? run.runKey;
+      setActiveConversationId(targetId);
+      const conversation = chatConversationStore.getSnapshot().conversations.find(
+        (item) => item.id === targetId
+      );
+      if (conversation?.model) setSelectedModel(getSelectableChatModel(conversation.model));
+    }
+    handleSelectView("chat");
+  }, [handleSelectView, setActiveConversationId]);
+  const handleStopRun = useCallback((runKey: string) => {
+    chatRunStore.stopRun(runKey);
+  }, []);
+  const handleInspectAgent = useCallback((swarmId: string, agentId: string) => {
+    if (!currentRunKey) return;
+    setInspectedSubagent({ runKey: currentRunKey, swarmId, agentId });
+  }, [currentRunKey]);
+  const handleCloseAgentInspector = useCallback(() => {
+    setInspectedSubagent(null);
+  }, []);
+  const handleCancelAgent = useCallback(async (swarmId: string, agentId: string) => {
+    const result = await cancelSubagent(swarmId, agentId, currentUserId ?? undefined);
+    return result === "cancelled";
+  }, [currentUserId]);
+  useEffect(() => {
+    if (inspectedSubagent && inspectedSubagent.runKey !== currentRunKey) {
+      setInspectedSubagent(null);
+    }
+  }, [currentRunKey, inspectedSubagent]);
 
   const currentMessages = useMemo(
     () => (isTemporaryChat ? temporaryMessages : (activeConversation?.messages ?? [])),
@@ -2180,6 +1329,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         onRenameConversation={handleRenameConversation}
         onArchiveConversation={handleArchiveConversation}
         onOpenScheduledTasks={handleOpenScheduledTasks}
+        activeRuns={activeRunItems}
+        activeRunKey={currentRunKey}
+        onSelectRun={handleSelectRun}
+        onStopRun={handleStopRun}
         activeView={activeView}
         onSelectView={handleSelectView}
       />
@@ -2350,6 +1503,14 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       setComposerDraftPrompt("");
                       void handleSendMessage(msg, m, eff, undefined, files);
                     }}
+                    queuedMessages={queuedMessages}
+                    onQueueMessage={handleQueueMessage}
+                    onSendQueuedNow={handleSendQueuedNow}
+                    onEditQueued={handleEditQueued}
+                    onRemoveQueued={handleRemoveQueued}
+                    isQueueFull={isQueueFull}
+                    isDispatchPending={Boolean(currentRun?.pendingDispatch)}
+                    activePlaceholder="Add follow-up…"
                     isThinking={isThinking}
                     isSendDisabled={isSendDisabled}
                     onStopThinking={stopGeneration}
@@ -2395,6 +1556,19 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       }
                       thinkingElapsedSeconds={thinkingElapsedSeconds}
                       thinkingProgress={thinkingProgress}
+                      inspectorAgentId={
+                        inspectedSubagent?.runKey === currentRunKey
+                          ? inspectedSubagent.agentId
+                          : null
+                      }
+                      inspectorSwarmId={
+                        inspectedSubagent?.runKey === currentRunKey
+                          ? inspectedSubagent.swarmId
+                          : null
+                      }
+                      onInspectAgent={handleInspectAgent}
+                      onCloseInspector={handleCloseAgentInspector}
+                      onCancelAgent={handleCancelAgent}
                       visualRepairStatus={visualRepairStatus}
                       imageUploadProgress={imageUploadProgress}
                       onLoadAttachmentPreview={loadAttachmentPreview}
@@ -2451,7 +1625,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                         let persistedUserMessageId = previousUserMessage?.id;
                         if (persistedUserMessageId?.startsWith("msg-u-")) {
                           const pendingSave =
-                            pendingUserMessageSavesRef.current.get(persistedUserMessageId);
+                            pendingUserMessageSaves.get(persistedUserMessageId);
                           if (
                             pendingSave &&
                             pendingSave.conversationId === activeConversation?.id
@@ -2499,7 +1673,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                           );
                         }
                         if (previousUserMessage?.id.startsWith("msg-u-")) {
-                          pendingUserMessageSavesRef.current.delete(previousUserMessage.id);
+                          pendingUserMessageSaves.delete(previousUserMessage.id);
                         }
                         setSelectedModel(retryPayload.model);
                         void handleSendMessage(
@@ -2548,24 +1722,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                         <SubagentLifecycleDock
                           swarmId={thinkingProgress.swarm.swarmId}
                           agents={thinkingProgress.swarm.agents}
-                          onSelectAgent={(agentId) => {
-                            const panel = Array.from(
-                              document.querySelectorAll<HTMLElement>("[data-testid='chat-agent-swarm']")
-                            ).find((candidate) => candidate.querySelector(`[data-agent-id="${CSS.escape(agentId)}"]`));
-                            const toggle = panel?.querySelector<HTMLButtonElement>(
-                              ":scope > button[aria-expanded='false']"
-                            );
-                            toggle?.click();
-                            requestAnimationFrame(() => {
-                              panel
-                                ?.querySelector<HTMLElement>(`[data-agent-id="${CSS.escape(agentId)}"]`)
-                                ?.scrollIntoView({ behavior: "smooth", block: "center" });
-                            });
-                          }}
-                          onCancelAgent={async (swarmId, agentId) => {
-                            const result = await cancelSubagent(swarmId, agentId, currentUserId ?? undefined);
-                            return result === "cancelled";
-                          }}
+                          onSelectAgent={() => undefined}
+                          onInspectAgent={handleInspectAgent}
+                          onCancelAgent={handleCancelAgent}
                         />
                       )}
                     <ChatInput
@@ -2577,6 +1736,14 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                         setComposerDraftPrompt("");
                         handleSendMessage(msg, m, eff, undefined, files);
                       }}
+                      queuedMessages={queuedMessages}
+                      onQueueMessage={handleQueueMessage}
+                      onSendQueuedNow={handleSendQueuedNow}
+                      onEditQueued={handleEditQueued}
+                      onRemoveQueued={handleRemoveQueued}
+                      isQueueFull={isQueueFull}
+                      isDispatchPending={Boolean(currentRun?.pendingDispatch)}
+                      activePlaceholder="Add follow-up…"
                       isThinking={isThinking}
                       isSendDisabled={isSendDisabled}
                       onStopThinking={stopGeneration}

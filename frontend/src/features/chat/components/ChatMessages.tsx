@@ -144,6 +144,11 @@ interface ChatMessagesProps {
     mimeType: string
   ) => Promise<string | undefined>;
   onSaveArtifact?: (message: ChatMessage) => Promise<void>;
+  onInspectAgent?: (swarmId: string, agentId: string) => void;
+  inspectorAgentId?: string | null;
+  inspectorSwarmId?: string | null;
+  onCloseInspector?: () => void;
+  onCancelAgent?: (swarmId: string, agentId: string) => Promise<boolean>;
   renderMessageSupplement?: (message: ChatMessage) => React.ReactNode;
   interactiveUiStateUserId?: string;
   interactiveUiStateConversationId?: string;
@@ -164,6 +169,11 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
   onRetryMessage,
   onLoadAttachmentPreview,
   onSaveArtifact,
+  onInspectAgent,
+  inspectorAgentId,
+  inspectorSwarmId,
+  onCloseInspector,
+  onCancelAgent,
   renderMessageSupplement,
   interactiveUiStateUserId,
   interactiveUiStateConversationId,
@@ -678,6 +688,11 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                           elapsedSeconds={thinkingElapsedSeconds}
                           collapseAfterResponse={isResponding}
                           activities={thinkingProgress.activities}
+                          inspectorAgentId={inspectorAgentId}
+                          inspectorSwarmId={inspectorSwarmId}
+                          onInspectAgent={onInspectAgent}
+                          onCloseInspector={onCloseInspector}
+                          onCancelAgent={onCancelAgent}
                         />
                       </div>
                     )}
@@ -689,6 +704,11 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                             message.id === lastAssistantMessageId && Boolean(message.isStreaming)
                           }
                           showCompletionDuration={false}
+                          inspectorAgentId={inspectorAgentId}
+                          inspectorSwarmId={inspectorSwarmId}
+                          onInspectAgent={onInspectAgent}
+                          onCloseInspector={onCloseInspector}
+                          onCancelAgent={onCancelAgent}
                         />
                       </div>
                     )}

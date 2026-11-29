@@ -1,11 +1,15 @@
 import type { LiveChatProgress } from "../components/thinkingProgress";
 import type { ChatClarificationRequest } from "@charan-interiors/contracts";
+import type { ChatRunExecutionRequest } from "./chatRunExecutor";
+import type { ChatAttachmentFile } from "../../../app/files/chatAttachments";
+import type { AiModelId, EffortLevel } from "../components/chatTypes";
 
 export type ChatRunStatus = "streaming" | "completed" | "stopped" | "error";
 
 export interface ActiveConversationRun {
   runKey: string;
   conversationId: string | null;
+  isTemporaryChat: boolean;
   ownerUserId: string | null;
   abortController: AbortController;
   status: ChatRunStatus;
@@ -21,7 +25,26 @@ export interface ActiveConversationRun {
   error: string | null;
   startedAt: number;
   hasUnreadCompletion: boolean;
+  queuedMessages: QueuedChatMessage[];
+  pendingDispatch: QueuedChatMessage | null;
 }
+
+export interface QueuedChatMessage {
+  id: string;
+  text: string;
+  model: AiModelId;
+  effort?: EffortLevel;
+  attachments: ChatAttachmentFile[];
+  queuedAt: number;
+}
+
+export const MAX_QUEUED_FOLLOW_UPS = 3;
+
+export type QueueMessageResult = "queued" | "full" | "no_active_run";
+
+export type SendQueuedNowResult =
+  | { ok: true; dispatch: QueuedChatMessage | null; waitingForSettlement: boolean }
+  | { ok: false; reason: "missing_run" | "missing_message" | "dispatch_pending" };
 
 export type StartChatRunResult =
   | { ok: true; run: ActiveConversationRun }
@@ -53,6 +76,14 @@ export class ChatRunStore {
     return this.identityController.signal;
   }
 
+  executeRun(request: ChatRunExecutionRequest): Promise<void> {
+    return import("./chatRunExecutor").then(({ executeChatRun }) => executeChatRun(request));
+  }
+
+  isCurrentIdentity(ownerUserId: string | null): boolean {
+    return this.identity === undefined || this.identity === ownerUserId;
+  }
+
   setIdentity(userId: string | null): void {
     if (this.identity === userId) return;
     this.identityController.abort();
@@ -67,6 +98,7 @@ export class ChatRunStore {
   startRun(input: {
     runKey: string;
     conversationId?: string | null;
+    isTemporaryChat?: boolean;
     ownerUserId: string | null;
     abortController?: AbortController;
     startedAt?: number;
@@ -85,6 +117,7 @@ export class ChatRunStore {
     const run: ActiveConversationRun = {
       runKey: resolvedRunKey,
       conversationId: input.conversationId ?? null,
+      isTemporaryChat: input.isTemporaryChat ?? false,
       ownerUserId: input.ownerUserId,
       abortController: input.abortController ?? new AbortController(),
       status: "streaming",
@@ -100,6 +133,8 @@ export class ChatRunStore {
       error: null,
       startedAt: input.startedAt ?? Date.now(),
       hasUnreadCompletion: false,
+      queuedMessages: existingRun?.queuedMessages ?? [],
+      pendingDispatch: existingRun?.pendingDispatch ?? null,
     };
     this.runs.set(resolvedRunKey, run);
     this.publish();
@@ -159,7 +194,6 @@ export class ChatRunStore {
     this.runs.set(resolvedRunKey, {
       ...run,
       status: "error",
-      streamSettled: true,
       error,
       hasUnreadCompletion: false,
     });
@@ -184,6 +218,89 @@ export class ChatRunStore {
     this.runs.set(resolvedRunKey, { ...run, streamSettled: true });
     this.publish();
     return true;
+  }
+
+  enqueueMessage(runKey: string, message: Omit<QueuedChatMessage, "queuedAt">): QueueMessageResult {
+    const resolvedRunKey = this.resolveKey(runKey);
+    const run = this.runs.get(resolvedRunKey);
+    if (!run || run.status !== "streaming" || run.streamSettled) return "no_active_run";
+    if (run.queuedMessages.length >= MAX_QUEUED_FOLLOW_UPS) return "full";
+    this.runs.set(resolvedRunKey, {
+      ...run,
+      queuedMessages: [...run.queuedMessages, { ...message, queuedAt: Date.now() }],
+    });
+    this.publish();
+    return "queued";
+  }
+
+  removeQueuedMessage(runKey: string, messageId: string): QueuedChatMessage | null {
+    const resolvedRunKey = this.resolveKey(runKey);
+    const run = this.runs.get(resolvedRunKey);
+    if (!run) return null;
+    const message = run.queuedMessages.find((item) => item.id === messageId);
+    if (!message) return null;
+    this.runs.set(resolvedRunKey, {
+      ...run,
+      queuedMessages: run.queuedMessages.filter((item) => item.id !== messageId),
+    });
+    this.publish();
+    return message;
+  }
+
+  clearQueuedMessages(runKey: string): QueuedChatMessage[] {
+    const resolvedRunKey = this.resolveKey(runKey);
+    const run = this.runs.get(resolvedRunKey);
+    if (!run || run.queuedMessages.length === 0) return [];
+    this.runs.set(resolvedRunKey, { ...run, queuedMessages: [] });
+    this.publish();
+    return [...run.queuedMessages];
+  }
+
+  requestSendNow(runKey: string, messageId: string): SendQueuedNowResult {
+    const resolvedRunKey = this.resolveKey(runKey);
+    const run = this.runs.get(resolvedRunKey);
+    if (!run) return { ok: false, reason: "missing_run" };
+    if (run.pendingDispatch) return { ok: false, reason: "dispatch_pending" };
+    const dispatch = run.queuedMessages.find((item) => item.id === messageId);
+    if (!dispatch) return { ok: false, reason: "missing_message" };
+    const queuedMessages = run.queuedMessages.filter((item) => item.id !== messageId);
+    if (run.streamSettled) {
+      this.runs.set(resolvedRunKey, { ...run, queuedMessages });
+      this.publish();
+      return { ok: true, dispatch, waitingForSettlement: false };
+    }
+    run.abortController.abort();
+    this.runs.set(resolvedRunKey, {
+      ...run,
+      ...(run.status === "streaming" ? { status: "stopped" as const } : {}),
+      queuedMessages,
+      pendingDispatch: dispatch,
+    });
+    this.publish();
+    return { ok: true, dispatch: null, waitingForSettlement: true };
+  }
+
+  takePendingDispatch(runKey: string): QueuedChatMessage | null {
+    const resolvedRunKey = this.resolveKey(runKey);
+    const run = this.runs.get(resolvedRunKey);
+    if (!run?.streamSettled || !run.pendingDispatch) return null;
+    const dispatch = run.pendingDispatch;
+    this.runs.set(resolvedRunKey, { ...run, pendingDispatch: null });
+    this.publish();
+    return dispatch;
+  }
+
+  takeNextCompletedMessage(runKey: string): QueuedChatMessage | null {
+    const resolvedRunKey = this.resolveKey(runKey);
+    const run = this.runs.get(resolvedRunKey);
+    if (!run || !run.streamSettled || run.status !== "completed" || run.pendingDispatch) {
+      return null;
+    }
+    const [dispatch, ...queuedMessages] = run.queuedMessages;
+    if (!dispatch) return null;
+    this.runs.set(resolvedRunKey, { ...run, queuedMessages });
+    this.publish();
+    return dispatch;
   }
 
   clearUploadProgress(runKey: string): boolean {
@@ -215,7 +332,7 @@ export class ChatRunStore {
     this.runs.set(resolvedRunKey, {
       ...run,
       status,
-      streamSettled: true,
+      streamSettled: false,
       hasUnreadCompletion:
         status === "completed" &&
         this.resolveKey(runKey) !== (viewedRunKey === null ? null : this.resolveKey(viewedRunKey)),

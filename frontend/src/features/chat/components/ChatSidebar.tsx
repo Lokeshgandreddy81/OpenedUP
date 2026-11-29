@@ -17,6 +17,8 @@ import {
   MessageSquareQuote,
   LogOut,
   Search,
+  CircleStop,
+  Activity,
 } from "lucide-react";
 import type { ChatConversation } from "./chatTypes";
 import { useChatAuth } from "../../../app/auth/useChatAuth";
@@ -54,6 +56,10 @@ interface ChatSidebarProps {
   onPinConversation?: (id: string) => void;
   onRenameConversation?: (id: string, newTitle: string) => void;
   onArchiveConversation?: (id: string) => void;
+  activeRuns?: ActiveRunSidebarItem[];
+  activeRunKey?: string | null;
+  onSelectRun?: (runKey: string) => void;
+  onStopRun?: (runKey: string) => void;
   onOpenScheduledTasks?: () => void;
   activeView?:
     | "chat"
@@ -83,6 +89,88 @@ interface ChatSidebarProps {
   ) => void;
 }
 
+export interface ActiveRunSidebarItem {
+  runKey: string;
+  title: string;
+  status: "streaming" | "completed";
+  phase?: string;
+  subagentCount?: number;
+  isUnread?: boolean;
+}
+
+export const ActiveRunsTray: React.FC<{
+  runs: ActiveRunSidebarItem[];
+  activeRunKey?: string | null;
+  onSelectRun?: (runKey: string) => void;
+  onStopRun?: (runKey: string) => void;
+}> = ({ runs, activeRunKey, onSelectRun, onStopRun }) => {
+  if (runs.length === 0) return null;
+
+  return (
+    <section aria-label="Active runs" className="mb-2">
+      <h2 className="px-2 pt-1 pb-1 text-[11px] font-medium text-neutral-400 uppercase tracking-wider">
+        Active runs
+      </h2>
+      <div className="flex flex-col gap-0.5" aria-live="polite">
+        {runs.map((run) => {
+          const isStreaming = run.status === "streaming";
+          const statusLabel = isStreaming
+            ? run.phase || (run.subagentCount ? `${run.subagentCount} subagents` : "Running")
+            : "Done";
+
+          return (
+            <div
+              key={run.runKey}
+              className={`group flex min-w-0 items-center gap-1 rounded-lg px-2 py-1.5 ${
+                run.runKey === activeRunKey ? "bg-neutral-100" : "hover:bg-neutral-50/90"
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => onSelectRun?.(run.runKey)}
+                aria-current={run.runKey === activeRunKey ? "true" : undefined}
+                className="flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-sm border-0 bg-transparent p-0 text-left outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-1"
+              >
+                {isStreaming ? (
+                  <Activity
+                    size={14}
+                    aria-hidden="true"
+                    className="shrink-0 text-neutral-500 motion-safe:animate-pulse motion-reduce:animate-none"
+                  />
+                ) : (
+                  <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-neutral-400" />
+                )}
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-[13px] font-medium leading-5 text-neutral-800">
+                    {run.title}
+                  </span>
+                  <span className="truncate text-[11px] leading-4 text-neutral-500">
+                    {statusLabel}
+                  </span>
+                </span>
+                {run.isUnread && (
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-neutral-900" aria-label="Unread completion" />
+                )}
+              </button>
+              {isStreaming && onStopRun && (
+                <button
+                  type="button"
+                  onClick={() => onStopRun(run.runKey)}
+                  aria-label={`Stop ${run.title}`}
+                  title="Stop run"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border-0 bg-transparent text-neutral-400 transition-colors hover:bg-neutral-200/70 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500"
+                >
+                  <CircleStop size={15} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+};
+
 export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
   function ChatSidebar({
     conversations,
@@ -96,6 +184,10 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
     onPinConversation,
     onRenameConversation,
     onArchiveConversation,
+    activeRuns = [],
+    activeRunKey,
+    onSelectRun,
+    onStopRun,
     onOpenScheduledTasks,
     activeView = "chat",
     onSelectView,
@@ -394,6 +486,12 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
 
             {/* Recents section */}
             <div className="mt-1 flex-1 min-h-0 flex flex-col overflow-y-auto px-1.5 pt-1 pb-3 no-native-scrollbar no-scrollbar">
+              <ActiveRunsTray
+                runs={activeRuns}
+                activeRunKey={activeRunKey}
+                onSelectRun={onSelectRun}
+                onStopRun={onStopRun}
+              />
               <div className="px-2 pt-1 pb-1 text-[11px] font-medium text-neutral-400 uppercase tracking-wider select-none">
                 Recents
               </div>

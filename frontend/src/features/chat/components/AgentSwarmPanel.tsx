@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, ChevronDown } from "lucide-react";
 import type {
   ChatSubagentNode,
@@ -8,6 +8,7 @@ import type {
 } from "@charan-interiors/contracts";
 import { AssistantResponse } from "./AssistantResponse";
 import { ActivityTimeline } from "./ActivityTimeline";
+import { AgentInspectorDrawer } from "./AgentInspectorDrawer";
 import type { LiveChatActivity } from "./thinkingProgress";
 
 interface AgentSwarmPanelProps {
@@ -17,6 +18,11 @@ interface AgentSwarmPanelProps {
   showCompletionDuration?: boolean;
   collapseAfterResponse?: boolean;
   activities?: LiveChatActivity[];
+  inspectorAgentId?: string | null;
+  inspectorSwarmId?: string | null;
+  onInspectAgent?: (swarmId: string, agentId: string) => void;
+  onCloseInspector?: () => void;
+  onCancelAgent?: (swarmId: string, agentId: string) => Promise<boolean>;
 }
 
 function agentIsActive(agent: ChatSubagentNode) {
@@ -60,8 +66,9 @@ function AgentState({
   );
 }
 
-function AgentTrace({ agent, swarm }: { agent: ChatSubagentNode; swarm: ChatSwarmState }) {
+function AgentTrace({ agent }: { agent: ChatSubagentNode }) {
   const result = agent.specialistResult;
+  const hasStructuredResult = Boolean(result && result.parseStatus !== "prose_fallback");
   return (
     <div className="ml-5 max-w-2xl space-y-3 py-1 pl-3 text-sm text-neutral-700">
       <p className="whitespace-pre-wrap">{agent.objective}</p>
@@ -91,30 +98,7 @@ function AgentTrace({ agent, swarm }: { agent: ChatSubagentNode; swarm: ChatSwar
           {agent.decisionAxis.allowedPositions.join(" · ")})
         </p>
       )}
-      {agent.releaseReason && (
-        <p className="text-xs text-neutral-500">Sara released this agent: {agent.releaseReason}</p>
-      )}
-
-      {agent.delegatedInstruction && (
-        <section>
-          <h4 className="font-medium text-neutral-900">Prompt sent</h4>
-          <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap font-sans text-xs leading-5">
-            {agent.delegatedInstruction}
-          </pre>
-          {swarm.delegatedContext?.map((message, index) => (
-            <div key={`${message.role}-${index}`} className="mt-2">
-              <div className="text-[11px] text-neutral-500">
-                {message.role === "user" ? "User context" : "Sara context"}
-              </div>
-              <pre className="max-h-48 overflow-auto whitespace-pre-wrap font-sans text-xs leading-5">
-                {message.content}
-              </pre>
-            </div>
-          ))}
-        </section>
-      )}
-
-      {result ? (
+      {hasStructuredResult && result ? (
         <section
           aria-live={agent.status === "running" ? "polite" : undefined}
           className="space-y-3"
@@ -158,23 +142,11 @@ function AgentTrace({ agent, swarm }: { agent: ChatSubagentNode; swarm: ChatSwar
               </ul>
             </section>
           )}
-          {result.rawFallbackText && (
-            <details className="pt-1">
-              <summary className="cursor-pointer text-xs text-neutral-500">
-                Original specialist note
-              </summary>
-              <div className="mt-2">
-                <AssistantResponse
-                  content={result.rawFallbackText}
-                  isStreaming={false}
-                  showSpeechPlayback={false}
-                />
-              </div>
-            </details>
-          )}
         </section>
       ) : (
-        agent.summary && (
+        result?.parseStatus === "prose_fallback" ? (
+          <p className="text-xs text-neutral-500">Structured findings unavailable.</p>
+        ) : agent.summary ? (
           <section aria-live={agent.status === "running" ? "polite" : undefined}>
             <h4 className="font-medium text-neutral-900">
               {agent.status === "completed" || agent.status === "idle"
@@ -191,7 +163,7 @@ function AgentTrace({ agent, swarm }: { agent: ChatSubagentNode; swarm: ChatSwar
               />
             </div>
           </section>
-        )
+        ) : null
       )}
     </div>
   );
@@ -222,13 +194,9 @@ function coordinationRoundLabel(round: number) {
 }
 
 function CoordinationSummary({ swarm }: { swarm: ChatSwarmState }) {
-  const liveDecisions = swarm.messages
-    .filter((message) => message.kind === "decision")
-    .map((message) => message.content)
-    .slice(0, 6);
   const decisions = swarm.digest?.agreedDecisions.length
     ? swarm.digest.agreedDecisions.map((item) => `${item.topic}: ${item.decision}`)
-    : liveDecisions;
+    : [];
   const resolved = swarm.messages
     .filter(
       (message) =>
@@ -327,6 +295,24 @@ export function SubagentMatrixIndicator() {
   );
 }
 
+function MatrixSlot({
+  running,
+  gap = "10",
+}: {
+  running: boolean;
+  gap?: "8" | "10";
+}) {
+  return (
+    <span
+      className={`subagent-matrix-slot subagent-matrix-slot-gap-${gap}`}
+      data-running={running}
+      aria-hidden="true"
+    >
+      {running && <SubagentMatrixIndicator />}
+    </span>
+  );
+}
+
 export function AgentSwarmPanel({
   swarm,
   elapsedSeconds = 0,
@@ -334,10 +320,17 @@ export function AgentSwarmPanel({
   showCompletionDuration = true,
   collapseAfterResponse = false,
   activities,
+  inspectorAgentId: controlledInspectorAgentId,
+  inspectorSwarmId: controlledInspectorSwarmId,
+  onInspectAgent,
+  onCloseInspector,
+  onCancelAgent,
 }: AgentSwarmPanelProps) {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded && swarm.phase !== "synthesizing");
   const [isCoordinationExpanded, setIsCoordinationExpanded] = useState(false);
   const [expandedAgents, setExpandedAgents] = useState<Set<string>>(() => new Set());
+  const [localInspectorAgentId, setLocalInspectorAgentId] = useState<string | null>(null);
+  const inspectorTriggerRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (collapseAfterResponse || swarm.phase === "synthesizing") setIsExpanded(false);
   }, [collapseAfterResponse, swarm.phase]);
@@ -373,7 +366,7 @@ export function AgentSwarmPanel({
   const handoffCount = coordinationMessages.filter(
     (message) =>
       message.kind === "handoff" ||
-      (message.round > 1 && message.kind !== "verification" && message.kind !== "followup")
+      (message.kind === undefined && message.round > 1)
   ).length;
   const updateCount = coordinationMessages.filter((message) => message.kind === "update").length;
   const followupCount = coordinationMessages.filter(
@@ -395,10 +388,22 @@ export function AgentSwarmPanel({
       return rounds;
     }, new Map<number, typeof swarm.messages>())
   ).sort(([roundA], [roundB]) => roundA - roundB);
+  const activeInspectorAgentId = controlledInspectorAgentId !== undefined
+    ? controlledInspectorSwarmId === undefined || controlledInspectorSwarmId === swarm.swarmId
+      ? controlledInspectorAgentId
+      : null
+    : localInspectorAgentId;
+  const inspectedAgent = swarm.agents.find((agent) => agent.id === activeInspectorAgentId);
+  const closeInspector = useCallback(() => {
+    setLocalInspectorAgentId(null);
+    onCloseInspector?.();
+    window.requestAnimationFrame(() => inspectorTriggerRef.current?.focus());
+  }, [onCloseInspector]);
   const completionLabel =
     swarm.phase === "completed"
       ? [
           showCompletionDuration ? `Thought for ${elapsed}s` : "",
+          handoffCount > 0 ? `${handoffCount} ${handoffCount === 1 ? "handoff" : "handoffs"}` : "",
           failedCount > 0 ? `${failedCount} failed` : "",
           idleCount > 0 ? `${idleCount} ready for follow-up` : "",
           timedOutCount > 0 ? `${timedOutCount} timed out` : "",
@@ -441,7 +446,7 @@ export function AgentSwarmPanel({
               aria-live="polite"
               data-testid="chat-agent-delegating"
             >
-              <SubagentMatrixIndicator />
+              <MatrixSlot running gap="8" />
               Delegating subagents…
             </p>
           ) : (
@@ -466,7 +471,7 @@ export function AgentSwarmPanel({
             onClick={() => setIsExpanded((previous) => !previous)}
             className="mb-2 inline-flex min-w-0 items-center gap-2 rounded-full border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-700 transition-colors hover:border-blue-300 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
           >
-            {hasRunningAgents && <SubagentMatrixIndicator />}
+            <MatrixSlot running={hasRunningAgents} gap="8" />
             <span className="truncate">{completionLabel}</span>
             {!hasRunningAgents && (
               <span className="shrink-0 rounded-full bg-neutral-100 px-2 py-0.5 text-xs tabular-nums">
@@ -492,6 +497,7 @@ export function AgentSwarmPanel({
                   const toolSummary = agent.toolSummary;
                   return (
                     <div key={agent.id} className="space-y-1.5">
+                      <div className="flex min-w-0 items-center gap-1">
                       <button
                         type="button"
                         aria-expanded={expandedAgents.has(agent.id)}
@@ -510,7 +516,7 @@ export function AgentSwarmPanel({
                         aria-label={`${agent.name}; ${statusLabel(agent.status, agent.reviewStatus)}`}
                         className="group flex w-fit max-w-full cursor-pointer list-none items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700"
                       >
-                        {agent.status === "running" && <SubagentMatrixIndicator />}
+                        <MatrixSlot running={agent.status === "running"} />
                         <AgentState status={agent.status} reviewStatus={agent.reviewStatus} />
                         <span data-testid="chat-agent-archetype" className="shrink-0 text-xs font-semibold text-neutral-700">
                           {agent.archetype ? archetypeLabel(agent.archetype) : "General"}
@@ -550,7 +556,7 @@ export function AgentSwarmPanel({
                               : `${toolSummary.calls} ${toolSummary.calls === 1 ? "check" : "checks"} · ${toolSummary.grounded} grounded`}
                           </span>
                         )}
-                        {agent.specialistResult && (
+                        {agent.specialistResult?.parseStatus !== "prose_fallback" && agent.specialistResult && (
                           <>
                             <span className="min-w-0 flex-1 truncate text-xs text-neutral-600">
                               {agent.specialistResult.headline}
@@ -579,13 +585,28 @@ export function AgentSwarmPanel({
                           className={`shrink-0 text-neutral-400 transition-transform ${expandedAgents.has(agent.id) ? "rotate-180" : ""}`}
                         />
                       </button>
+                      <button
+                        type="button"
+                        aria-label={`Inspect ${agent.name}`}
+                        title={`Inspect ${agent.name}`}
+                        data-testid="chat-agent-inspect"
+                        onClick={(event) => {
+                          inspectorTriggerRef.current = event.currentTarget;
+                          setLocalInspectorAgentId(agent.id);
+                          onInspectAgent?.(swarm.swarmId, agent.id);
+                        }}
+                        className="shrink-0 rounded-md px-2 py-1 text-xs text-neutral-500 opacity-70 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+                      >
+                        Inspect
+                      </button>
+                      </div>
                       <div
                         className="chat-activity-collapse"
                         data-open={expandedAgents.has(agent.id)}
                         aria-hidden={!expandedAgents.has(agent.id)}
                       >
                         <div>
-                          <AgentTrace agent={agent} swarm={swarm} />
+                        <AgentTrace agent={agent} />
                         </div>
                       </div>
                     </div>
@@ -708,15 +729,6 @@ export function AgentSwarmPanel({
                                 </span>
                               )}
                             </div>
-                            {message.kind !== "reconciliation" && (
-                              <div className="mt-1.5 min-w-0 text-sm leading-6 text-neutral-700">
-                                <AssistantResponse
-                                  content={message.content}
-                                  isStreaming={false}
-                                  showSpeechPlayback={false}
-                                />
-                              </div>
-                            )}
                           </li>
                         );
                       })}
@@ -749,6 +761,14 @@ export function AgentSwarmPanel({
             </p>
           )}
         </>
+      )}
+      {inspectedAgent && (
+        <AgentInspectorDrawer
+          swarm={swarm}
+          agent={inspectedAgent}
+          onClose={closeInspector}
+          onCancelAgent={onCancelAgent}
+        />
       )}
     </section>
   );

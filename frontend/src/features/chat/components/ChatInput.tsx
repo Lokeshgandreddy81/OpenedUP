@@ -67,6 +67,19 @@ interface ChatInputProps {
   isThinking: boolean;
   isSendDisabled?: boolean;
   onStopThinking?: () => void;
+  queuedMessages?: readonly { id: string; text: string }[];
+  onQueueMessage?: (
+    message: string,
+    model: AiModelId,
+    effort?: EffortLevel,
+    attachments?: ChatAttachmentFile[]
+  ) => void | boolean;
+  onSendQueuedNow?: (id: string) => void;
+  onEditQueued?: (id: string) => void;
+  onRemoveQueued?: (id: string) => void;
+  isQueueFull?: boolean;
+  isDispatchPending?: boolean;
+  activePlaceholder?: string;
   placeholder?: string;
   selectedModel: AiModelId;
   onChangeModel: (model: AiModelId) => void;
@@ -144,6 +157,14 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   isThinking,
   isSendDisabled = false,
   onStopThinking,
+  queuedMessages = [],
+  onQueueMessage,
+  onSendQueuedNow,
+  onEditQueued,
+  onRemoveQueued,
+  isQueueFull = false,
+  isDispatchPending = false,
+  activePlaceholder = "Add follow-up…",
   placeholder = "Ask anything…",
   selectedModel,
   onChangeModel,
@@ -570,16 +591,18 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
-      if (!isThinking) handleSubmit();
+      if (!isThinking || onQueueMessage) handleSubmit();
     }
   };
 
   const handleSubmit = () => {
+    const queueing = isThinking && Boolean(onQueueMessage);
     if (
       !draftBelongsToCurrentIdentity ||
       !isCurrentDraftIdentity(userId, userGeneration) ||
       currentUserIdRef.current !== userId ||
-      isThinking ||
+      (isThinking && !queueing) ||
+      (queueing && isQueueFull) ||
       isReadingFiles ||
       isSendDisabled
     ) {
@@ -605,7 +628,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         transferredPreviewUrlsRef.current.add(attachment.previewUrl);
       }
     }
-    const didSend = onSendMessage(
+    const submit = queueing ? onQueueMessage! : onSendMessage;
+    const didSend = submit(
       trimmed || fallbackText,
       selectedModel,
       supportsEffort ? selectedEffort : undefined,
@@ -725,6 +749,62 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         className="chat-composer-column select-none"
         data-testid={chapterContextLabel ? "chapter-composer" : undefined}
       >
+        {queuedMessages.length > 0 && (
+          <section
+            aria-label="Queued follow-up messages"
+            data-testid="chat-follow-up-queue"
+            className="mb-2 space-y-1.5"
+          >
+            {queuedMessages.map((queuedMessage, index) => (
+              <div
+                key={queuedMessage.id}
+                className="flex min-w-0 items-center gap-2 rounded-xl border border-neutral-200/80 bg-white px-2.5 py-2 shadow-[0_2px_8px_rgba(15,23,42,0.04)] dark:border-neutral-700 dark:bg-neutral-900"
+              >
+                <span className="shrink-0 rounded-full bg-neutral-100 px-2 py-1 text-[10px] font-semibold text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">
+                  Queued
+                </span>
+                <span
+                  className="min-w-0 flex-1 truncate text-xs text-neutral-700 dark:text-neutral-200"
+                  title={queuedMessage.text}
+                >
+                  {queuedMessage.text}
+                </span>
+                {onSendQueuedNow && (
+                  <button
+                    type="button"
+                    onClick={() => onSendQueuedNow(queuedMessage.id)}
+                    disabled={isDispatchPending}
+                    aria-label={`Send queued message ${index + 1} now`}
+                    className="shrink-0 rounded-md px-2 py-1 text-[11px] font-medium text-neutral-700 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-wait disabled:opacity-50 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                  >
+                    {isDispatchPending ? "Starting…" : "Send now"}
+                  </button>
+                )}
+                {onEditQueued && (
+                  <button
+                    type="button"
+                    onClick={() => onEditQueued(queuedMessage.id)}
+                    aria-label={`Edit queued message ${index + 1}`}
+                    className="shrink-0 rounded-md px-2 py-1 text-[11px] font-medium text-neutral-600 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 dark:text-neutral-300 dark:hover:bg-neutral-800"
+                  >
+                    Edit
+                  </button>
+                )}
+                {onRemoveQueued && (
+                  <button
+                    type="button"
+                    onClick={() => onRemoveQueued(queuedMessage.id)}
+                    aria-label={`Remove queued message ${index + 1}`}
+                    title="Remove queued message"
+                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+                  >
+                    <X size={14} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </section>
+        )}
         <div
           onDragEnter={(event) => {
             if (chapterContextLabel) return;
@@ -906,7 +986,13 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             value={visibleText}
             onChange={(e) => setTextForCurrentDraft(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder={isDictating ? "Listening… speak now…" : placeholder}
+            placeholder={
+              isDictating
+                ? "Listening… speak now…"
+                : isThinking
+                  ? activePlaceholder
+                  : placeholder
+            }
             rows={1}
             className="chat-composer-input w-full resize-none select-text bg-transparent px-1 py-0.5 text-base md:text-[14.5px] font-normal leading-[1.5] tracking-normal text-neutral-900 text-left outline-none placeholder:font-normal placeholder:text-neutral-400 placeholder:text-base md:placeholder:text-[14px] focus:placeholder:text-neutral-300 min-h-11 sm:min-h-[28px] max-h-[min(200px,35dvh)] overflow-y-auto"
           />
@@ -1553,8 +1639,46 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 />
               </button>
 
-              {/* Send / Stop Action Button */}
+              {/* Send action stays available for follow-ups while generation can be stopped separately. */}
               {isThinking ? (
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {onQueueMessage && (
+                    <button
+                      type="button"
+                      onClick={handleSubmit}
+                      disabled={
+                        isQueueFull ||
+                        isSendDisabled ||
+                        visibleIsReadingFiles ||
+                        isImageCapabilityBlocked ||
+                        (!visibleText.trim() && visibleAttachments.length === 0)
+                      }
+                      aria-busy={visibleIsReadingFiles}
+                      title={
+                        isQueueFull
+                          ? "Follow-up queue is full"
+                          : visibleIsReadingFiles
+                            ? "Reading files…"
+                            : "Queue follow-up"
+                      }
+                      aria-label={visibleIsReadingFiles ? "Reading files…" : "Queue follow-up"}
+                      className={`group h-11 w-11 sm:h-10 sm:w-10 rounded-full flex items-center justify-center transition-all duration-150 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                        !isQueueFull &&
+                        !isSendDisabled &&
+                        !visibleIsReadingFiles &&
+                        !isImageCapabilityBlocked &&
+                        (Boolean(visibleText.trim()) || visibleAttachments.length > 0)
+                          ? "bg-neutral-900 text-white shadow-2xs hover:bg-black active:scale-95 cursor-pointer"
+                          : "bg-neutral-100 text-neutral-400 border border-neutral-200/60 cursor-not-allowed shadow-none"
+                      }`}
+                    >
+                      {visibleIsReadingFiles ? (
+                        <LoaderCircle size={15} className="animate-spin text-neutral-500" />
+                      ) : (
+                        <ArrowUp size={14} strokeWidth={2.5} />
+                      )}
+                    </button>
+                  )}
                 <button
                   type="button"
                   onClick={() => onStopThinking?.()}
@@ -1564,12 +1688,12 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 >
                   <Square size={12} fill="currentColor" strokeWidth={0} />
                 </button>
+                </div>
               ) : (
                 <button
                   type="button"
                   onClick={handleSubmit}
                   disabled={
-                    isThinking ||
                     isSendDisabled ||
                     visibleIsReadingFiles ||
                     isImageCapabilityBlocked ||

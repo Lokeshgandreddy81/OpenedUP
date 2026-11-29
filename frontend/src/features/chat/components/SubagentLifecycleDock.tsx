@@ -6,6 +6,7 @@ interface SubagentLifecycleDockProps {
   swarmId: string;
   agents: ChatSubagentNode[];
   onSelectAgent: (agentId: string) => void;
+  onInspectAgent?: (swarmId: string, agentId: string) => void;
   onCancelAgent: (swarmId: string, agentId: string) => Promise<boolean>;
 }
 
@@ -17,6 +18,7 @@ export function SubagentLifecycleDock({
   swarmId,
   agents,
   onSelectAgent,
+  onInspectAgent,
   onCancelAgent,
 }: SubagentLifecycleDockProps) {
   const runningAgents = useMemo(
@@ -27,6 +29,7 @@ export function SubagentLifecycleDock({
   const [now, setNow] = useState(() => Date.now());
   const [stoppingAgentIds, setStoppingAgentIds] = useState<Set<string>>(() => new Set());
   const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!isOpen || runningAgents.length === 0) return;
@@ -42,7 +45,10 @@ export function SubagentLifecycleDock({
       }
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setIsOpen(false);
+      if (event.key === "Escape") {
+        setIsOpen(false);
+        triggerRef.current?.focus();
+      }
     };
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
@@ -68,7 +74,12 @@ export function SubagentLifecycleDock({
   const stopAgent = async (agentId: string) => {
     if (stoppingAgentIds.has(agentId)) return;
     setStoppingAgentIds((current) => new Set(current).add(agentId));
-    const accepted = await onCancelAgent(swarmId, agentId);
+    let accepted = false;
+    try {
+      accepted = await onCancelAgent(swarmId, agentId);
+    } catch {
+      // A settled or unavailable run should not interrupt the lead or sibling agents.
+    }
     if (!accepted) {
       setStoppingAgentIds((current) => {
         const next = new Set(current);
@@ -84,6 +95,7 @@ export function SubagentLifecycleDock({
         <div
           role="dialog"
           aria-label="Running subagents"
+          id="subagent-lifecycle-popover"
           data-testid="subagent-lifecycle-popover"
           className="absolute bottom-full left-0 z-30 mb-3 w-[min(420px,calc(100vw-2.5rem))] overflow-hidden rounded-xl border border-neutral-200 bg-white p-1.5 shadow-xl animate-in fade-in slide-in-from-bottom-1 duration-150 dark:border-neutral-700 dark:bg-neutral-900 motion-reduce:animate-none"
         >
@@ -108,6 +120,7 @@ export function SubagentLifecycleDock({
                     onClick={() => {
                       setIsOpen(false);
                       onSelectAgent(agent.id);
+                      onInspectAgent?.(swarmId, agent.id);
                     }}
                   >
                     <SubagentMatrixIndicator />
@@ -122,7 +135,7 @@ export function SubagentLifecycleDock({
                     title="Terminate subagent"
                     disabled={isStopping}
                     onClick={() => void stopAgent(agent.id)}
-                    className="inline-flex h-8 w-9 shrink-0 items-center justify-center rounded-md font-mono text-xs tabular-nums text-neutral-600 hover:bg-red-50 hover:text-red-700 focus-visible:bg-red-50 focus-visible:text-red-700 focus-visible:outline-none disabled:cursor-wait disabled:opacity-60 group-hover:text-red-700 group-focus-within:text-red-700 dark:text-neutral-300 dark:hover:bg-red-950 dark:hover:text-red-300 dark:focus-visible:bg-red-950 dark:focus-visible:text-red-300 dark:group-hover:text-red-300 dark:group-focus-within:text-red-300"
+                    className="inline-flex h-8 w-10 shrink-0 items-center justify-center rounded-md font-mono text-xs tabular-nums text-neutral-600 hover:bg-red-50 hover:text-red-700 focus-visible:bg-red-50 focus-visible:text-red-700 focus-visible:outline-none disabled:cursor-wait disabled:opacity-60 group-hover:text-red-700 group-focus-within:text-red-700 dark:text-neutral-300 dark:hover:bg-red-950 dark:hover:text-red-300 dark:focus-visible:bg-red-950 dark:focus-visible:text-red-300 dark:group-hover:text-red-300 dark:group-focus-within:text-red-300"
                   >
                     <span className="group-hover:hidden group-focus-within:hidden">
                       {isStopping ? "…" : age}
@@ -138,9 +151,11 @@ export function SubagentLifecycleDock({
         </div>
       )}
       <button
+        ref={triggerRef}
         type="button"
         aria-expanded={isOpen}
         aria-haspopup="dialog"
+        aria-controls={isOpen ? "subagent-lifecycle-popover" : undefined}
         aria-label={`${isOpen ? "Hide" : "Show"} ${countLabel}`}
         data-testid="subagent-lifecycle-dock"
         onClick={() => setIsOpen((open) => !open)}

@@ -87,6 +87,7 @@ test("two chats stream concurrently and keep their messages and thinking state i
     "Up to 3 chats can run at once. Wait for one to finish or stop an active chat."
   );
   await expect(page.getByRole("button", { name: "Send message" })).toBeDisabled();
+  await page.screenshot({ path: "/tmp/active-runs-tray.png", fullPage: true });
 
   // Both server requests are still held open; selecting either chat must keep it running.
   const alphaChat = page.getByRole("group", { name: /Conversation: run alpha/ });
@@ -120,4 +121,247 @@ test("two chats stream concurrently and keep their messages and thinking state i
   await expect(page.getByText("Answer for run alpha in the background")).toBeVisible();
   await expect(page.getByText("Answer for run beta in the background")).toHaveCount(0);
   await expect(page.getByText("Answer for run gamma in the background")).toHaveCount(0);
+});
+
+test("an unmounted ChatWindow keeps its stream and auto-dispatches its queued follow-up", async ({
+  page,
+}) => {
+  const conversationId = "unmount-safe-conversation";
+  const firstStream = deferred<void>();
+  const startedPrompts: string[] = [];
+  const savedMessages: Array<{
+    id: string;
+    role: "user" | "assistant";
+    content: string;
+    createdAt: number;
+    metadata: Record<string, unknown>;
+  }> = [];
+
+  await page.route("**/api/conversations**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (request.method() === "GET" && url.pathname === "/api/conversations") {
+      await fulfillJson(route, {
+        conversations: savedMessages.length
+          ? [{
+              id: conversationId,
+              title: "Unmount-safe conversation",
+              model: "gemini-3.5-flash-lite",
+              isPinned: false,
+              isArchived: false,
+              updatedAt: Date.now(),
+            }]
+          : [],
+      });
+      return;
+    }
+    if (request.method() === "POST" && url.pathname === "/api/conversations") {
+      await fulfillJson(route, { conversation: { id: conversationId } });
+      return;
+    }
+    if (request.method() === "GET" && url.pathname === `/api/conversations/${conversationId}`) {
+      await fulfillJson(route, { conversation: { messages: savedMessages } });
+      return;
+    }
+    if (request.method() === "POST" && url.pathname.endsWith("/messages")) {
+      const body = request.postDataJSON() as {
+        id?: string;
+        role: "user" | "assistant";
+        content: string;
+        metadata?: Record<string, unknown>;
+      };
+      const message = {
+        id: body.id ?? `saved-${savedMessages.length + 1}`,
+        role: body.role,
+        content: body.content,
+        createdAt: Date.now(),
+        metadata: body.metadata ?? {},
+      };
+      savedMessages.push(message);
+      await fulfillJson(route, { message: { id: message.id } });
+      return;
+    }
+    await fulfillJson(route, {});
+  });
+
+  await page.route("**/api/chat/stream", async (route) => {
+    const payload = route.request().postDataJSON() as {
+      messages?: Array<{ content?: string }>;
+    };
+    const prompt = payload.messages?.at(-1)?.content ?? "unknown";
+    startedPrompts.push(prompt);
+    if (prompt === "first turn before unmount") await firstStream.promise;
+    const answer = `Answer for ${prompt}`;
+    await route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      body: `event: token\ndata: ${JSON.stringify({ delta: answer })}\n\nevent: done\ndata: ${JSON.stringify({ content: answer })}\n\n`,
+    });
+  });
+
+  await page.addInitScript(() => {
+    localStorage.setItem("sara_welcome_screen_intro_v7_e2e-sara-mobile-user", "true");
+  });
+  await page.goto("/chat");
+  const composer = page.getByTestId("chat-composer");
+  await expect(composer).toBeVisible();
+  await composer.fill("first turn before unmount");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect.poll(() => startedPrompts).toContain("first turn before unmount");
+
+  await composer.fill("follow-up after unmount");
+  await page.getByRole("button", { name: "Queue follow-up" }).click();
+  await expect(page.getByTestId("chat-follow-up-queue")).toContainText("follow-up after unmount");
+  await page.screenshot({ path: "/tmp/follow-up-queue-chat.png", fullPage: true });
+
+  // Use client-side route changes so the executor module stays alive while ChatWindow unmounts.
+  await page.evaluate(() => {
+    window.history.pushState({}, "", "/projects");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await expect(page.getByTestId("chat-composer")).toHaveCount(0);
+  await page.evaluate(() => {
+    window.history.pushState({}, "", "/chat");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await expect(page.getByTestId("chat-composer")).toBeVisible();
+  await expect(page.getByRole("log", { name: "Chat messages" })).toContainText(
+    "first turn before unmount"
+  );
+
+  firstStream.resolve();
+  await expect.poll(() => startedPrompts).toContain("follow-up after unmount");
+  await expect(page.getByText("Answer for follow-up after unmount")).toBeVisible();
+  await expect(page.getByTestId("chat-follow-up-queue")).toHaveCount(0);
+  expect(savedMessages.filter((message) => message.role === "user")).toHaveLength(2);
+});
+
+test("Send now steers only its conversation while another chat keeps streaming", async ({ page }) => {
+  let conversationNumber = 0;
+  const conversations = new Map<
+    string,
+    {
+      id: string;
+      title: string;
+      messages: Array<{
+        id: string;
+        role: "user" | "assistant";
+        content: string;
+        createdAt: number;
+        metadata: Record<string, unknown>;
+      }>;
+    }
+  >();
+  const startedPrompts: string[] = [];
+  const gates = new Map<string, ReturnType<typeof deferred<void>>>();
+
+  await page.route("**/api/conversations**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (request.method() === "GET" && url.pathname === "/api/conversations") {
+      await fulfillJson(route, {
+        conversations: [...conversations.values()].map((conversation) => ({
+          id: conversation.id,
+          title: conversation.title,
+          model: "gemini-3.5-flash-lite",
+          isPinned: false,
+          isArchived: false,
+          updatedAt: Date.now(),
+        })),
+      });
+      return;
+    }
+    if (request.method() === "POST" && url.pathname === "/api/conversations") {
+      conversationNumber += 1;
+      const body = request.postDataJSON() as { title?: string };
+      const id = `steer-conversation-${conversationNumber}`;
+      conversations.set(id, { id, title: body.title ?? "New chat", messages: [] });
+      await fulfillJson(route, { conversation: { id } });
+      return;
+    }
+    const detailId = url.pathname.match(/^\/api\/conversations\/([^/]+)$/)?.[1];
+    if (request.method() === "GET" && detailId) {
+      const conversation = conversations.get(detailId);
+      await fulfillJson(route, { conversation: { messages: conversation?.messages ?? [] } });
+      return;
+    }
+    const messageId = url.pathname.match(/^\/api\/conversations\/([^/]+)\/messages$/)?.[1];
+    if (request.method() === "POST" && messageId) {
+      const conversation = conversations.get(messageId);
+      const body = request.postDataJSON() as {
+        id?: string;
+        role: "user" | "assistant";
+        content: string;
+        metadata?: Record<string, unknown>;
+      };
+      const saved = {
+        id: body.id ?? `saved-${messageId}-${conversation?.messages.length ?? 0}`,
+        role: body.role,
+        content: body.content,
+        createdAt: Date.now(),
+        metadata: body.metadata ?? {},
+      };
+      conversation?.messages.push(saved);
+      await fulfillJson(route, { message: { id: saved.id } });
+      return;
+    }
+    await fulfillJson(route, {});
+  });
+
+  await page.route("**/api/chat/stream", async (route) => {
+    const payload = route.request().postDataJSON() as {
+      messages?: Array<{ content?: string }>;
+    };
+    const prompt = payload.messages?.at(-1)?.content ?? "unknown";
+    startedPrompts.push(prompt);
+    if (prompt === "original chat A" || prompt === "independent chat B") {
+      const gate = deferred<void>();
+      gates.set(prompt, gate);
+      try {
+        await gate.promise;
+      } catch {
+        return;
+      }
+    }
+    const answer = `Answer for ${prompt}`;
+    try {
+      await route.fulfill({
+        status: 200,
+        contentType: "text/event-stream",
+        body: `event: token\ndata: ${JSON.stringify({ delta: answer })}\n\nevent: done\ndata: ${JSON.stringify({ content: answer })}\n\n`,
+      });
+    } catch {
+      // Aborted runs can leave their intercepted request without a response.
+    }
+  });
+
+  await page.addInitScript(() => {
+    localStorage.setItem("sara_welcome_screen_intro_v7_e2e-sara-mobile-user", "true");
+  });
+  await page.goto("/chat");
+  const composer = page.getByTestId("chat-composer");
+  await composer.fill("original chat A");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect.poll(() => startedPrompts).toContain("original chat A");
+  await composer.fill("steer now");
+  await page.getByRole("button", { name: "Queue follow-up" }).click();
+
+  await page.getByRole("button", { name: "New chat" }).click();
+  await composer.fill("independent chat B");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect.poll(() => startedPrompts).toContain("independent chat B");
+
+  const chatA = page.getByRole("group", { name: /Conversation: original chat A/ });
+  const chatB = page.getByRole("group", { name: /Conversation: independent chat B/ });
+  await chatA.getByRole("button").first().click();
+  await page.getByRole("button", { name: "Send queued message 1 now" }).click();
+  await expect.poll(() => startedPrompts).toContain("steer now");
+
+  await chatB.getByRole("button").first().click();
+  await expect(page.getByRole("button", { name: "Stop generation" })).toBeVisible();
+  gates.get("original chat A")?.resolve();
+  gates.get("independent chat B")?.resolve();
+  await expect(page.getByText("Answer for independent chat B")).toBeVisible();
+  await chatA.getByRole("button").first().click();
+  await expect(page.getByText("Answer for steer now")).toBeVisible();
 });

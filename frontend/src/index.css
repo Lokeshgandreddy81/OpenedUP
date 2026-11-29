@@ -24,12 +24,16 @@
 .chat-activity-collapse[data-open="false"] { grid-template-rows: 0fr; opacity: 0; }
 .chat-activity-collapse > div { min-height: 0; overflow: hidden; }
 .subagent-matrix { display: inline-grid; width: 12px; height: 12px; flex: none; grid-template-columns: repeat(3, 2px); grid-template-rows: repeat(3, 2px); gap: 3px; color: currentColor; }
+.subagent-matrix-slot { display: inline-flex; width: 12px; height: 12px; flex: 0 0 12px; overflow: hidden; margin-right: 0; transition: width 150ms cubic-bezier(.2,.8,.2,1), flex-basis 150ms cubic-bezier(.2,.8,.2,1), margin-right 150ms cubic-bezier(.2,.8,.2,1); }
+.subagent-matrix-slot[data-running="false"] { width: 0; flex-basis: 0; }
+.subagent-matrix-slot-gap-8[data-running="false"] { margin-right: -8px; }
+.subagent-matrix-slot-gap-10[data-running="false"] { margin-right: -10px; }
 .subagent-matrix > span { width: 2px; height: 2px; border-radius: 1px; background: currentColor; opacity: .35; animation: subagent-matrix-pulse 1.35s ease-in-out infinite; }
 @keyframes subagent-matrix-pulse { 0%, 100% { opacity: .3; transform: scale(.85); } 50% { opacity: .9; transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .subagent-matrix > span { animation: none; opacity: .55; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   .tosara-constellation .constellation-core, .tosara-constellation .constellation-halo, .tosara-constellation .constellation-satellites { animation: none !important; transform: none !important; transition: opacity 120ms ease; }
-  .chat-activity-collapse { transition: opacity 120ms ease; }
+  .chat-activity-collapse, .subagent-matrix-slot { transition: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .agent-swarm-cell-active {

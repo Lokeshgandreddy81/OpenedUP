@@ -97,3 +97,42 @@ test("subagent lifecycle transitions from delegation through individual terminat
   await expect(dock).toHaveCount(0);
   await expect(popover).toHaveCount(0);
 });
+
+test("subagent inspector opens from an agent row and closes accessibly on desktop and mobile", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.evaluate(async () => {
+    const container = document.createElement("div");
+    container.id = "swarm-inspector-fixture";
+    document.getElementById("root")?.setAttribute("hidden", "");
+    document.body.append(container);
+    const fixture = await import("/e2e/agentSwarmLifecycleFixture.tsx");
+    fixture.mountAgentSwarmLifecycleFixture(container);
+  });
+
+  await page.getByTestId("start-agents").click();
+  const inspect = page.getByRole("button", { name: "Inspect Cache review" });
+  await inspect.click();
+  const drawer = page.getByRole("dialog", { name: "Cache review" });
+  await expect(drawer).toBeVisible();
+  await expect(drawer).toContainText("Assignment");
+  await expect(drawer).toContainText("Review cache options");
+  await expect(drawer).toHaveAttribute("aria-modal", "true");
+  await expect(drawer).toHaveCSS("width", /390px|38[0-9]px/);
+  await page.screenshot({ path: "/tmp/agent-inspector-mobile.png", fullPage: true });
+
+  await page.keyboard.press("Escape");
+  await expect(drawer).toHaveCount(0);
+  await expect(inspect).toBeFocused();
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await inspect.click();
+  const desktopDrawer = page.getByRole("dialog", { name: "Cache review" });
+  await expect(desktopDrawer).toBeVisible();
+  await expect(desktopDrawer).toHaveCSS("width", "480px");
+  await page.screenshot({ path: "/tmp/agent-inspector-desktop.png", fullPage: true });
+  await page.getByRole("button", { name: "Close agent inspector" }).click();
+  await expect(desktopDrawer).toHaveCount(0);
+});

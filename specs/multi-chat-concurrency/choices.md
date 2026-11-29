@@ -2,25 +2,25 @@
 
 This ledger records implementation decisions that were not fully specified by the task. It is grouped by verdict, with the least certain items first.
 
-## Needs user review
+## Confirmed by follow-up requirements
 
-### Temporary chat transcript stays in memory while switching modes
-
-- **When:** Run-manager integration.
-- **The choice:** Keep the temporary chat transcript when the user turns Temporary Chat off and back on during the same open chat window. For example, if a temporary response is still streaming and the user opens a saved chat, returning to Temporary Chat can show that response; the messages stay only in memory and are cleared on account reset. The alternative is to clear the transcript as soon as Temporary Chat is toggled off, which preserves the old “disappear when you leave” wording but means the user cannot reattach to the background result.
-- **The gap:** The task requires non-blocking switching but does not say whether temporary chats participate or how their “disappear when you leave” behavior should interact with background runs.
-- **The reach:** This affects privacy expectations and whether temporary background output remains visible in the current window. Provisional choice: preserve it for the open window; reverse by clearing temporary messages when leaving the mode if that better matches product intent.
-- **Verdict:** needs-user; preserving reattachment is the reversible call that best matches the concurrency goal.
-- **Confidence:** low.
-
-### Stream orchestration remains in the mounted ChatWindow callback
+### Temporary chat transcript stays in memory for the app session
 
 - **When:** Run-manager integration.
-- **The choice:** The feature store owns run state and abort controllers, while the existing `ChatWindow` send callback still owns the async request flow and conversation-cache writes. A user can switch between conversations because those switches update state without unmounting `ChatWindow`; the E2E test keeps both streams open during this navigation. The unbuilt alternative is moving the whole request executor and its cache/persistence effects into a service whose lifetime is independent of the view component.
-- **The gap:** The task says to move active SSE execution above `ChatWindow`, but the existing stream routine depends on many chat-specific callbacks and state setters; the visible requirement is switching without abort or bleed.
-- **The reach:** If a future route change unmounts `ChatWindow`, run state/controllers survive but the component's message-cache updates may not. Provisional choice: accept for in-window conversation switching; extract the executor before making runs survive component unmounts.
-- **Verdict:** needs-user; this preserves the existing stream/persistence path and passes the requested switching behavior, but is narrower than a fully component-independent executor.
-- **Confidence:** low.
+- **The choice:** Keep the temporary transcript and stable run key when the user turns Temporary Chat off and back on, including a `ChatWindow` route unmount/remount in the same app session. The transcript stays only in memory and is cleared on account reset. Clearing it when leaving the mode would make a background result impossible to reattach to.
+- **The gap:** The concurrency task leaves temporary-mode behavior implicit, while the follow-up task explicitly requires stream and completion survival across `ChatWindow` unmount/remount.
+- **The reach:** Temporary background output remains available in the same app session and cannot cross logout/account changes. Reload-resume remains outside the in-memory contract.
+- **Verdict:** confirmed; preserving reattachment is now part of the explicit unmount-survival contract.
+- **Confidence:** high.
+
+### Stream execution and transcript cache outlive ChatWindow
+
+- **When:** Unmount-safe executor graduation.
+- **The choice:** `ChatWindow` submits an immutable request snapshot to the module-owned `chatRunExecutor`. The executor owns SSE consumption, completion/error handling, transcript persistence, draft promotion, and run settlement. Conversations, temporary transcripts, and selected conversation ID live in `chatConversationStore`; the run store owns controllers/progress; best-effort UI effects travel through `chatRunUiStore`.
+- **The gap:** The original implementation let the mounted component own the request lifecycle and cache writes, which could lose background completions on route unmount.
+- **The reach:** Run callbacks must write through module-owned stores and use the captured user ID/conversation target. `ChatAuthProvider` synchronizes identity at the app lifetime so logout/account switches abort runs and clear transcripts even while `ChatWindow` is absent.
+- **Verdict:** sound; the executor contains no React setters or refs, and its async lifetime is independent of the view.
+- **Confidence:** high.
 
 ## Unsound
 

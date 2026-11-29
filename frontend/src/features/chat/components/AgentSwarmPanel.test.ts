@@ -54,13 +54,11 @@ test("completed agent activity keeps a compact handoff history control", async (
 
   assert.match(markup, /Release reviewer/);
   assert.match(markup, /Thought for 12s/);
+  assert.match(markup, /1 handoff/);
   assert.match(markup, /1 subagent/);
   assert.match(markup, /<button[^>]*data-testid="chat-agent-row"/);
   assert.match(markup, /Find release-blocking risks\./);
-  assert.match(markup, /Prompt sent/);
-  assert.match(markup, /Review rollback and release risks\./);
-  assert.match(markup, /User context/);
-  assert.match(markup, /Review the release plan\./);
+  assert.doesNotMatch(markup, /Prompt sent|Review rollback and release risks\.|User context/);
   assert.match(markup, /Output/);
   assert.match(markup, /<h3[^>]*>Findings<\/h3>/);
   assert.match(markup, /<strong>tested<\/strong>/);
@@ -102,9 +100,89 @@ test("only running subagents mount the micro matrix and missing archetypes use G
     })
   );
   assert.equal((markup.match(/data-testid="subagent-matrix-indicator"/g) ?? []).length, 2);
+  assert.match(markup, /class="subagent-matrix-slot subagent-matrix-slot-gap-10" data-running="false"/);
   assert.equal((markup.match(/role="img"/g) ?? []).length, 0);
   assert.match(markup, />Explorer</);
   assert.match(markup, />General</);
+});
+
+test("agent activity hides delegated context and all unstructured fallback prose", async () => {
+  const { AgentSwarmPanel } = await import("./AgentSwarmPanel.js");
+  const markup = renderToStaticMarkup(
+    createElement(AgentSwarmPanel, {
+      swarm: {
+        swarmId: "private-agent-context",
+        goal: "Review a plan",
+        phase: "completed",
+        agents: [
+          {
+            id: "critic",
+            name: "Critic",
+            role: "Review",
+            objective: "Review the proposed plan.",
+            delegatedInstruction: "PRIVATE_DELEGATED_INSTRUCTION",
+            status: "completed",
+            specialistResult: {
+              confidence: "low",
+              unverifiedAssumptionsCount: 1,
+              hasBlockingGap: false,
+              axisPosition: null,
+              headline: "Review complete",
+              conclusion: "Structured conclusion",
+              keyPoints: [],
+              assumptions: [],
+              gaps: [],
+              parseStatus: "prose_fallback",
+              rawFallbackText: "PRIVATE_RAW_FALLBACK",
+            },
+          },
+        ],
+        delegatedContext: [{ role: "user", content: "PRIVATE_DELEGATED_CONTEXT" }],
+        messages: [
+          {
+            id: "decision-1",
+            from: "critic",
+            to: "Sara",
+            round: 1,
+            kind: "decision",
+            content: "PRIVATE_COORDINATION_BODY",
+          },
+        ],
+        toolEvents: [],
+      },
+    })
+  );
+
+  assert.match(markup, /Structured findings unavailable/);
+  assert.doesNotMatch(
+    markup,
+    /PRIVATE_DELEGATED_INSTRUCTION|PRIVATE_DELEGATED_CONTEXT|PRIVATE_RAW_FALLBACK|PRIVATE_COORDINATION_BODY|Structured conclusion|Review complete/
+  );
+});
+
+test("completion summary counts explicit handoffs without treating updates as handoffs", async () => {
+  const { AgentSwarmPanel } = await import("./AgentSwarmPanel.js");
+  const markup = renderToStaticMarkup(
+    createElement(AgentSwarmPanel, {
+      swarm: {
+        swarmId: "summary-counts",
+        goal: "Review a plan",
+        phase: "completed",
+        agents: [
+          { id: "one", name: "Reviewer", role: "Review", objective: "Inspect.", status: "completed" },
+        ],
+        messages: [
+          { id: "update", from: "one", to: "Sara", round: 2, kind: "update", content: "Review complete", status: "completed" },
+          { id: "handoff", from: "Sara", to: "one", round: 3, kind: "handoff", content: "Check one risk", status: "completed" },
+        ],
+        toolEvents: [],
+      },
+      elapsedSeconds: 5,
+    })
+  );
+
+  assert.match(markup, /Thought for 5s · 1 handoff/);
+  assert.doesNotMatch(markup, /2 handoffs/);
 });
 
 test("delegating swarm state shows the running matrix placeholder before subagents arrive", async () => {
@@ -323,7 +401,7 @@ test("settled tool summary is compact and legacy cards without it stay quiet", a
   assert.doesNotMatch(markup, /Searching workspace/);
 });
 
-test("active agent activity shows live coordination messages", async () => {
+test("active agent activity shows attributed coordination without raw message bodies", async () => {
   const { AgentSwarmPanel } = await import("./AgentSwarmPanel.js");
   const markup = renderToStaticMarkup(
     createElement(AgentSwarmPanel, {
@@ -394,7 +472,7 @@ test("active agent activity shows live coordination messages", async () => {
   assert.match(markup, /Follow-up/);
   assert.match(markup, /3 handoffs/);
   assert.doesNotMatch(markup, /Initial report|Finding \| Status \|/);
-  assert.match(markup, /Please <strong>validate<\/strong> failover behavior\./);
+  assert.doesNotMatch(markup, /Initial report|validate.*failover|recovery path now|review the recovery notes/i);
   assert.match(markup, />Reply received</);
   assert.match(markup, />Awaiting reply</);
   assert.doesNotMatch(markup, />Delivered|>Sending|>Shared/);
@@ -402,7 +480,7 @@ test("active agent activity shows live coordination messages", async () => {
   assert.doesNotMatch(markup, /\*\*/);
 });
 
-test("a real verification issue is visible without inflating handoff counts", async () => {
+test("verification issues show their attributed status without raw message text", async () => {
   const { AgentSwarmPanel } = await import("./AgentSwarmPanel.js");
   const markup = renderToStaticMarkup(
     createElement(AgentSwarmPanel, {
@@ -436,11 +514,11 @@ test("a real verification issue is visible without inflating handoff counts", as
 
   assert.match(markup, /Verification issues/);
   assert.match(markup, /Sara’s verifier/);
-  assert.match(markup, /The recommendations conflict/);
+  assert.doesNotMatch(markup, /Contradiction|recommendations conflict/);
   assert.doesNotMatch(markup, /1 handoff/);
 });
 
-test("active coordination shows Sara's updates and explains early agent release", async () => {
+test("active coordination attributes Sara's updates and early agent release", async () => {
   const { AgentSwarmPanel } = await import("./AgentSwarmPanel.js");
   const markup = renderToStaticMarkup(
     createElement(AgentSwarmPanel, {
@@ -482,12 +560,12 @@ test("active coordination shows Sara's updates and explains early agent release"
 
   assert.match(markup, /Coordinator update/);
   assert.match(markup, /Updates to Sara/);
-  assert.match(markup, /The pricing review covers both options/);
+  assert.doesNotMatch(markup, /The pricing review covers both options/);
   assert.match(markup, /Budget specialist; Released/);
-  assert.match(markup, /Sara released this agent: The pricing review already covered/);
+  assert.doesNotMatch(markup, /The pricing review already covered/);
 });
 
-test("stateful agent statuses and follow-up/handoff messages are visible", async () => {
+test("stateful statuses and follow-up/handoff attribution are visible without message bodies", async () => {
   const { AgentSwarmPanel } = await import("./AgentSwarmPanel.js");
   const markup = renderToStaticMarkup(
     createElement(AgentSwarmPanel, {
@@ -540,8 +618,7 @@ test("stateful agent statuses and follow-up/handoff messages are visible", async
   assert.match(markup, /Risk review; Aborted/);
   assert.match(markup, /Sara’s follow-ups/);
   assert.match(markup, /Agent handoffs/);
-  assert.match(markup, /Recheck impact using the confirmed cap/);
-  assert.match(markup, /The 50k cap changes the exposure estimate/);
+  assert.doesNotMatch(markup, /Recheck impact using the confirmed cap|50k cap changes the exposure estimate/);
 
   const coordination = markup.slice(markup.indexOf('aria-label="Agent coordination"'));
   const sara = coordination.indexOf(">Sara</span>");
@@ -617,10 +694,11 @@ test("coordination summary renders live notes and persisted digest inside the ac
   );
   for (const markup of [liveMarkup, reloadedMarkup]) {
     assert.match(markup, /aria-label="Coordination summary"/);
-    assert.match(markup, /Agreed constraints/);
-    assert.match(markup, /Spend cap: Stay below 100k\./);
     assert.match(markup, /Resolved conflicts/);
   }
+  assert.match(reloadedMarkup, /Agreed constraints/);
+  assert.match(reloadedMarkup, /Spend cap: Stay below 100k\./);
+  assert.doesNotMatch(liveMarkup, /Spend cap: Stay below 100k\./);
   assert.match(reloadedMarkup, /Critic: rollback owner is not confirmed\./);
   assert.match(
     reloadedMarkup,

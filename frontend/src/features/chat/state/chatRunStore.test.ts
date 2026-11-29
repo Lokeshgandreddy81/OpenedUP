@@ -1,11 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ChatRunStore, MAX_CONCURRENT_CLIENT_STREAMS } from "./chatRunStore";
+import type { QueuedChatMessage } from "./chatRunStore";
 
 function start(store: ChatRunStore, runKey: string, ownerUserId: string | null = "user-a") {
   const result = store.startRun({ runKey, ownerUserId });
   if (!result.ok) throw new Error(`Could not start ${runKey}.`);
   return result.run;
+}
+
+function queued(id: string, text = id): Omit<QueuedChatMessage, "queuedAt"> {
+  return { id, text, model: "gemini-3.5-flash-lite", effort: "Medium", attachments: [] };
 }
 
 test("interleaved content and progress remain scoped to each run key", () => {
@@ -170,4 +175,71 @@ test("sign-out aborts every active run, clears aliases and state, and rejects th
     ok: false,
     reason: "identity_mismatch",
   });
+});
+
+test("follow-ups are FIFO, capped at three, and carried through draft promotion and next run", () => {
+  const store = new ChatRunStore();
+  start(store, "draft:queued");
+  assert.equal(store.enqueueMessage("draft:queued", queued("one")), "queued");
+  assert.equal(store.enqueueMessage("draft:queued", queued("two")), "queued");
+  assert.equal(store.enqueueMessage("draft:queued", queued("three")), "queued");
+  assert.equal(store.enqueueMessage("draft:queued", queued("four")), "full");
+
+  assert.equal(store.promoteDraft("draft:queued", "conversation-queued"), true);
+  assert.equal(store.completeRun("conversation-queued", "other-chat"), true);
+  assert.equal(store.getRun("conversation-queued")?.streamSettled, false);
+  assert.equal(store.takeNextCompletedMessage("conversation-queued"), null);
+  assert.equal(store.settleRun("conversation-queued"), true);
+  assert.equal(store.takeNextCompletedMessage("draft:queued")?.id, "one");
+
+  assert.equal(
+    store.startRun({ runKey: "conversation-queued", ownerUserId: "user-a" }).ok,
+    true
+  );
+  assert.deepEqual(
+    store.getRun("conversation-queued")?.queuedMessages.map((message) => message.id),
+    ["two", "three"]
+  );
+  store.setIdentity(null);
+  assert.deepEqual(store.getSnapshot(), []);
+});
+
+test("Send now aborts only its conversation, waits for settlement, and dispatches once", () => {
+  const store = new ChatRunStore();
+  const first = start(store, "conversation-a");
+  const second = start(store, "conversation-b");
+  store.enqueueMessage("conversation-a", queued("steer", "steer this chat"));
+
+  const requested = store.requestSendNow("conversation-a", "steer");
+  assert.deepEqual(requested, { ok: true, dispatch: null, waitingForSettlement: true });
+  assert.equal(first.abortController.signal.aborted, true);
+  assert.equal(second.abortController.signal.aborted, false);
+  assert.equal(store.getRun("conversation-a")?.status, "stopped");
+  assert.equal(store.takePendingDispatch("conversation-a"), null);
+  assert.equal(store.settleRun("conversation-a"), true);
+  assert.equal(store.takePendingDispatch("conversation-a")?.text, "steer this chat");
+  assert.equal(store.takePendingDispatch("conversation-a"), null);
+  assert.equal(store.getRun("conversation-b")?.status, "streaming");
+});
+
+test("settled errors and stops retain queued items without automatic dispatch", () => {
+  const store = new ChatRunStore();
+  start(store, "conversation-error");
+  store.enqueueMessage("conversation-error", queued("keep-error"));
+  assert.equal(store.failRun("conversation-error", "failed"), true);
+  assert.equal(store.takeNextCompletedMessage("conversation-error"), null);
+  assert.equal(store.getRun("conversation-error")?.streamSettled, false);
+  assert.equal(store.settleRun("conversation-error"), true);
+  assert.equal(store.takeNextCompletedMessage("conversation-error"), null);
+  assert.deepEqual(
+    store.getRun("conversation-error")?.queuedMessages.map((message) => message.id),
+    ["keep-error"]
+  );
+
+  start(store, "conversation-stop");
+  store.enqueueMessage("conversation-stop", queued("keep-stop"));
+  store.stopRun("conversation-stop");
+  store.settleRun("conversation-stop");
+  assert.equal(store.takeNextCompletedMessage("conversation-stop"), null);
+  assert.equal(store.removeQueuedMessage("conversation-stop", "keep-stop")?.id, "keep-stop");
 });
