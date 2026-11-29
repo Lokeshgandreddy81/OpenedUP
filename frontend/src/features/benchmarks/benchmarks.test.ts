@@ -289,7 +289,7 @@ test("BENCHMARK_MODELS & CREATOR_METADATA: calibration, pricing, and metadata co
   );
   assert.deepEqual(
     neonEfforts.map((model) => model?.quality.intelligenceIndex),
-    [61, 60, 55, 44]
+    [62, 60, 55, 44]
   );
   assert.deepEqual(
     neonEfforts.map((model) => model?.quality.briefcaseV11),

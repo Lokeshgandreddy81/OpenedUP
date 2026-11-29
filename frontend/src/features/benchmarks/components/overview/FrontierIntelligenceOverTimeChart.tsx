@@ -681,9 +681,9 @@ const TIMELINE_MODELS_DATA: TimelineModelPoint[] = [
     creatorId: "google",
     creatorName: "Google",
     color: "#34A853",
-    dateStr: "2026-11-18",
-    displayDate: "November 18, 2026",
-    score: 61,
+    dateStr: "2026-11-29",
+    displayDate: "November 29, 2026",
+    score: 62,
   },
 
   // ── SpaceXAI (#736cd3) ──

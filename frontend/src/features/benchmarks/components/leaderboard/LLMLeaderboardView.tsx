@@ -1390,7 +1390,7 @@ export const LLMLeaderboardView: React.FC<LLMLeaderboardViewProps> = ({
             },
             {
               q: "What are the top models on the LLM Leaderboard?",
-              a: "Leading scores include Claude Fable 5.2 (Max) (65), GPT-6.2 Astra (Max) (62), Claude Fable 5.2 (High and Xhigh) (62), Gemini 4 Neon (Xhigh) (61), Gemini 4 Carbon (High) (60), and Claude Opus 5.5 (Max) (59).",
+              a: "Leading scores include Claude Fable 5.2 (Max) (65), GPT-6.2 Astra (Max) (62), Claude Fable 5.2 (High and Xhigh) (62), Gemini 4 Neon (Xhigh) (62), Gemini 4 Carbon (High) (60), and Claude Opus 5.5 (Max) (59).",
             },
             {
               q: "Which AI model has the fastest output speed?",

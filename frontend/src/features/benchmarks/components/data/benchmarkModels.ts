@@ -513,7 +513,7 @@ function createGpt62Model(family: Gpt62Family, effort: Gpt62Effort): AIModelBenc
 
 type Gemini4NeonEffort = "xhigh" | "high" | "medium" | "low";
 
-// Artificial Analysis Gemini 4 Neon profile, checked November 20, 2026.
+// Artificial Analysis Gemini 4 Neon profile, checked November 29, 2026.
 const GEMINI_4_NEON_EFFORT_DATA: Record<
   Gemini4NeonEffort,
   {
@@ -534,7 +534,7 @@ const GEMINI_4_NEON_EFFORT_DATA: Record<
   }
 > = {
   xhigh: {
-    intelligence: 61,
+    intelligence: 62,
     briefcase: 1699,
     automationBench: 79.3,
     terminalBench: 63.6,
@@ -657,7 +657,7 @@ function createGemini4NeonModel(effort: Gemini4NeonEffort): AIModelBenchmark {
       cacheHitPricePer1M: 0.15,
       costPerTaskUsd: data.costPerTask,
     },
-    summary: `${name} scores ${data.intelligence} on the Artificial Analysis Intelligence Index v5.0.1.`,
+    summary: `${name} scores ${data.intelligence} on the Artificial Analysis Intelligence Index v5.0.2.`,
     tags: ["reasoning", "frontier", "coding", "agentic", "multimodal"],
     officialUrl: "https://artificialanalysis.ai/models/gemini-4-neon",
   };
