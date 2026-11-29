@@ -37,6 +37,7 @@ import { createSwarmTelemetrySink } from "./swarmTelemetrySink.js";
 import { parseVerificationAudit } from "./verificationAudit.js";
 import { evaluateVerificationTrigger } from "./verificationGate.js";
 import { runDynamicLeadOrchestrator } from "./dynamicLeadOrchestrator.js";
+import { registerActiveSwarm } from "./activeSwarmRegistry.js";
 import {
   isUnsupportedSwarmTierModelError,
   resolveSwarmModelTier,
@@ -340,6 +341,7 @@ export interface RunAgentSwarmParams {
   workspaceFileCountBucket?: SwarmToolTelemetry["workspaceFileCountBucket"] | undefined;
   onProgress?: ((event: ChatProgressEvent) => void) | undefined;
   onDelta?: ((delta: string) => void) | undefined;
+  userId?: string | undefined;
   deps?: SwarmLlmDeps | undefined;
   resolveSupervisionMode?: ((runId: string) => SupervisionMode) | undefined;
   telemetrySink?: SwarmTelemetrySink | undefined;
@@ -791,6 +793,7 @@ async function runAgentSwarmOrchestrationInternal(
       systemInstruction: params.systemInstruction,
       goal: params.plan?.goal ?? "Coordinate focused work on the user's request.",
       swarmId,
+      ...(params.userId ? { userId: params.userId } : {}),
       signal: params.baseParams.signal ?? new AbortController().signal,
       budgetClock: params.budgetClock ?? new SwarmBudgetClock(),
       workspaceTools: params.dynamicLead.workspaceTools,
@@ -951,6 +954,7 @@ async function runAgentSwarmOrchestrationInternal(
   const agentControllers = new Map(
     agents.map((agent) => [agent.id, linkedAbortController(specialistParentSignal)])
   );
+  const userCancelledAgents = new Set<string>();
   const updateToolSummary = (agent: ChatSubagentNode, slotIndex: number) => {
     const records = evidenceLedger.forSlot(slotIndex);
     if (records.length === 0) {
@@ -1148,10 +1152,32 @@ async function runAgentSwarmOrchestrationInternal(
     supervisionController.cleanup();
     specialistLease.dispose();
   } else {
+    const unregisterSwarm = params.userId
+      ? registerActiveSwarm({
+          swarmId,
+          userId: params.userId,
+          cancelAgent: (agentId) => {
+            const agent = agents.find((candidate) => candidate.id === agentId);
+            if (!agent) return "not_found";
+            if (agent.status !== "running") return "not_running";
+            userCancelledAgents.add(agentId);
+            agent.status = "cancelled";
+            agent.summary = "Stopped by user";
+            agent.durationMs = Math.max(
+              0,
+              Date.now() - (agentStartedAt.get(agentId) ?? Date.now())
+            );
+            agentControllers.get(agentId)?.controller.abort("user_cancelled");
+            params.onProgress?.({ type: "swarm_agent_update", swarmId, agent: { ...agent } });
+            return "cancelled";
+          },
+        })
+      : undefined;
     try {
       await Promise.all(
         agents.map(async (agent) => {
           const startedAt = Date.now();
+          agent.startedAt = startedAt;
           agentStartedAt.set(agent.id, startedAt);
           agent.status = "running";
           const specialistTelemetry = specialistTelemetryById.get(agent.id)!;
@@ -1252,6 +1278,11 @@ async function runAgentSwarmOrchestrationInternal(
                 ? deps.generateChatStream(specialistParams, onAgentDelta)
                 : deps.generateChat(specialistParams);
             const res = await runWithPhaseLease(Promise.resolve(call), specialistLease);
+            if (userCancelledAgents.has(agent.id)) {
+              const cancellation = new Error("Subagent stopped by user.");
+              cancellation.name = "AbortError";
+              throw cancellation;
+            }
             if (deps.runAgentSession && modelCallsRecorded === 0) {
               modelCallsRecorded = 1;
               telemetry.totalModelCalls += 1;
@@ -1326,6 +1357,7 @@ async function runAgentSwarmOrchestrationInternal(
             const phaseTimedOut =
               specialistLease.didPhaseTimeout() && !params.baseParams.signal?.aborted;
             const cancelled =
+              userCancelledAgents.has(agent.id) ||
               params.baseParams.signal?.aborted ||
               (err instanceof Error && err.name === "AbortError");
             agent.status = releaseReason
@@ -1336,8 +1368,9 @@ async function runAgentSwarmOrchestrationInternal(
                   ? "cancelled"
                   : "failed";
             updateToolSummary(agent, agents.indexOf(agent));
-            specialistTelemetry.outcome =
-              specialistTelemetry.outcome === "released_abort_ignored"
+            specialistTelemetry.outcome = userCancelledAgents.has(agent.id)
+              ? "cancelled"
+              : specialistTelemetry.outcome === "released_abort_ignored"
                 ? "released_abort_ignored"
                 : releaseReason
                   ? "released_aborted"
@@ -1358,15 +1391,17 @@ async function runAgentSwarmOrchestrationInternal(
             }
             if (releaseReason) agent.releaseReason = releaseReason;
             agent.durationMs = durationMs;
-            agent.summary = releaseReason
-              ? agent.summary || "Sara released this assignment early."
-              : phaseTimedOut
-                ? "This specialist timed out before completing its assignment."
-                : cancelled
-                  ? "This specialist session was cancelled."
-                  : err instanceof Error
-                    ? err.message.slice(0, 140)
-                    : "Subagent failed";
+            agent.summary = userCancelledAgents.has(agent.id)
+              ? "Stopped by user"
+              : releaseReason
+                ? agent.summary || "Sara released this assignment early."
+                : phaseTimedOut
+                  ? "This specialist timed out before completing its assignment."
+                  : cancelled
+                    ? "This specialist session was cancelled."
+                    : err instanceof Error
+                      ? err.message.slice(0, 140)
+                      : "Subagent failed";
             params.onProgress?.({
               type: "swarm_agent_update",
               swarmId,
@@ -1420,6 +1455,7 @@ async function runAgentSwarmOrchestrationInternal(
       );
     } finally {
       specialistLease.dispose();
+      unregisterSwarm?.();
     }
   }
   const specialistsPhaseProceedOffsetMs = performance.now() - runStartedAt;
@@ -1455,7 +1491,11 @@ async function runAgentSwarmOrchestrationInternal(
 
   const completedAgents = agents.filter((a) => a.status === "completed");
   const timedOutAgents = agents.filter((agent) => agent.status === "timed_out");
-  if (completedAgents.length === 0 && timedOutAgents.length === 0) {
+  if (
+    completedAgents.length === 0 &&
+    timedOutAgents.length === 0 &&
+    !agents.some((agent) => agent.status === "cancelled")
+  ) {
     throw new Error("All specialist subagents failed to complete their analysis.");
   }
 
@@ -1580,6 +1620,14 @@ async function runAgentSwarmOrchestrationInternal(
       ? [
           "### Timed-out Specialist Assignments",
           ...timedOutAgents.map((agent) => `- ${agent.name}: ${agent.objective} (timed out)`),
+        ]
+      : []),
+    ...(agents.some((agent) => agent.status === "cancelled")
+      ? [
+          "### Cancelled Specialist Assignments",
+          ...agents
+            .filter((agent) => agent.status === "cancelled")
+            .map((agent) => `- ${agent.name}: ${agent.objective} (stopped by the user)`),
         ]
       : []),
     formatPartialEvidenceSection(agents, evidenceLedger, telemetry.specialists),

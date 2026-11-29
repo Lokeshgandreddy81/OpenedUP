@@ -431,6 +431,7 @@ export async function processChat(
       deps: swarmRuntime.deps,
       budgetClock,
       onProgress: options?.onProgress,
+      ...(options?.userId ? { userId: options.userId } : {}),
       ...(swarmRuntime.workspaceManifest
         ? { workspaceManifest: swarmRuntime.workspaceManifest }
         : {}),
@@ -719,6 +720,7 @@ export async function processChatStream(
       deps: swarmRuntime.deps,
       budgetClock,
       onProgress: options?.onProgress,
+      ...(options?.userId ? { userId: options.userId } : {}),
       onDelta: progressHandler.push,
       ...(swarmRuntime.workspaceManifest
         ? { workspaceManifest: swarmRuntime.workspaceManifest }

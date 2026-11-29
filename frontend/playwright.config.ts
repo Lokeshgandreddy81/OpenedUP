@@ -2,7 +2,11 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "../",
-  testMatch: ["tests/mobile-*.spec.ts", "frontend/e2e/visual-pipeline.spec.ts"],
+  testMatch: [
+    "tests/mobile-*.spec.ts",
+    "frontend/e2e/visual-pipeline.spec.ts",
+    "frontend/e2e/agent-swarm-tools.spec.ts",
+  ],
   fullyParallel: false,
   workers: 1,
   reporter: "list",

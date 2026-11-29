@@ -41,20 +41,13 @@ function statusLabel(status: ChatSubagentStatus, reviewStatus?: ChatSubagentRevi
 function AgentState({
   status,
   reviewStatus,
-  active = status === "running" || reviewStatus === "pending",
 }: {
   status: ChatSubagentStatus;
   reviewStatus?: ChatSubagentReviewStatus;
-  active?: boolean;
 }) {
-  const color =
-    status === "failed" || reviewStatus === "failed"
-      ? "bg-red-500"
-      : active
-        ? "bg-blue-600"
-        : status === "completed" || status === "idle"
-          ? "bg-emerald-500"
-          : "bg-neutral-400";
+  const isFailure = status === "failed" || status === "timed_out" || reviewStatus === "failed";
+  if (!isFailure) return null;
+  const color = status === "timed_out" ? "bg-amber-500" : "bg-red-500";
   const label = statusLabel(status, reviewStatus);
 
   return (
@@ -441,9 +434,21 @@ export function AgentSwarmPanel({
     >
       {totalCount === 0 ? (
         <>
-          <p className="px-1 py-2 text-sm text-neutral-500" aria-live="polite">
-            {completionLabel}
-          </p>
+          {["planning", "spawning"].includes(swarm.phase) ? (
+            <p
+              className="mb-2 inline-flex items-center gap-2 rounded-full border border-neutral-200 bg-white px-3 py-2 text-xs font-medium text-neutral-700 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200"
+              role="status"
+              aria-live="polite"
+              data-testid="chat-agent-delegating"
+            >
+              <SubagentMatrixIndicator />
+              Delegating subagents…
+            </p>
+          ) : (
+            <p className="px-1 py-2 text-sm text-neutral-500" aria-live="polite">
+              {completionLabel}
+            </p>
+          )}
           <ActivityTimeline activities={activities} />
           <CoordinationSummary swarm={swarm} />
         </>
@@ -463,9 +468,11 @@ export function AgentSwarmPanel({
           >
             {hasRunningAgents && <SubagentMatrixIndicator />}
             <span className="truncate">{completionLabel}</span>
-            <span className="shrink-0 rounded-full bg-neutral-100 px-2 py-0.5 text-xs tabular-nums">
-              {countLabel}
-            </span>
+            {!hasRunningAgents && (
+              <span className="shrink-0 rounded-full bg-neutral-100 px-2 py-0.5 text-xs tabular-nums">
+                {countLabel}
+              </span>
+            )}
             <ChevronDown
               size={14}
               aria-hidden="true"
@@ -497,6 +504,7 @@ export function AgentSwarmPanel({
                           })
                         }
                         data-testid="chat-agent-row"
+                        data-agent-id={agent.id}
                         data-agent-status={agent.status}
                         data-review-status={agent.reviewStatus ?? "none"}
                         aria-label={`${agent.name}; ${statusLabel(agent.status, agent.reviewStatus)}`}

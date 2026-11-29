@@ -83,6 +83,8 @@ export interface ChatSubagentNode {
   decisionAxis?: PlannedDecisionAxis | null;
   delegatedInstruction?: string;
   status: ChatSubagentStatus;
+  /** Epoch milliseconds when this agent began its current run. */
+  startedAt?: number;
   specialistResult?: SpecialistEnvelope;
   reviewStatus?: ChatSubagentReviewStatus;
   recoveryStatus?: "primary_model" | "transient_retry";

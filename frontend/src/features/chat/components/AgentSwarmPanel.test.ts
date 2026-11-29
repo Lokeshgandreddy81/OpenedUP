@@ -102,8 +102,29 @@ test("only running subagents mount the micro matrix and missing archetypes use G
     })
   );
   assert.equal((markup.match(/data-testid="subagent-matrix-indicator"/g) ?? []).length, 2);
+  assert.equal((markup.match(/role="img"/g) ?? []).length, 0);
   assert.match(markup, />Explorer</);
   assert.match(markup, />General</);
+});
+
+test("delegating swarm state shows the running matrix placeholder before subagents arrive", async () => {
+  const { AgentSwarmPanel } = await import("./AgentSwarmPanel.js");
+  const markup = renderToStaticMarkup(
+    createElement(AgentSwarmPanel, {
+      swarm: {
+        swarmId: "delegating-run",
+        goal: "Compare approaches",
+        phase: "spawning",
+        agents: [],
+        messages: [],
+        toolEvents: [],
+      },
+    })
+  );
+
+  assert.match(markup, /data-testid="chat-agent-delegating"/);
+  assert.match(markup, /Delegating subagents…/);
+  assert.match(markup, /data-testid="subagent-matrix-indicator"/);
 });
 
 test("recovered specialists show a quiet recovery note on their settled row", async () => {
@@ -710,7 +731,8 @@ test("empty planning state stays quiet and partial failures remain visible at co
       swarm: { ...base, phase: "planning" },
     })
   );
-  assert.match(planningMarkup, /Mapping out the specialist plan/);
+  assert.match(planningMarkup, /Delegating subagents…/);
+  assert.match(planningMarkup, /data-testid="chat-agent-delegating"/);
   assert.doesNotMatch(planningMarkup, /animate-ping|agent-swarm-cell-active/);
 
   const partialMarkup = renderToStaticMarkup(

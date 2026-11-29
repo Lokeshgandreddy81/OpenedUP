@@ -9,7 +9,8 @@ export type SpecialistOutcome =
   | "released_already_settled"
   | "released_abort_ignored"
   | "failed"
-  | "timed_out";
+  | "timed_out"
+  | "cancelled";
 
 export type TokenSavingsBasis =
   | "pre_first_token"

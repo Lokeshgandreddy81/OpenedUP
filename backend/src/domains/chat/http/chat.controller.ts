@@ -36,6 +36,7 @@ import { getRequestIdentity } from "../../../platform/auth/identity.js";
 import { checkAdminAccess } from "../../../platform/auth/adminAuth.js";
 import { CredentialDecryptionError } from "../../credentials/application/credentialVault.js";
 import { loadPriorSwarmDigest } from "../application/priorSwarmDigest.js";
+import { cancelActiveSwarmAgent } from "../application/activeSwarmRegistry.js";
 
 const PROVIDER_CREDENTIAL_UNAVAILABLE =
   "The saved provider key could not be opened. Re-enter it in Customize → Providers.";
@@ -419,6 +420,24 @@ export async function handleChatStream(
   } finally {
     clearInterval(pingInterval);
   }
+}
+
+export async function handleCancelSwarmAgent(req: Request, res: Response): Promise<void> {
+  const userId = req.principal?.uid;
+  if (!userId) {
+    res.status(401).json({ error: "Sign in to stop a subagent." });
+    return;
+  }
+  const result = cancelActiveSwarmAgent(
+    userId,
+    req.params["swarmId"] ?? "",
+    req.params["agentId"] ?? ""
+  );
+  if (result === null || result === "not_found") {
+    res.status(404).json({ error: "Active subagent not found." });
+    return;
+  }
+  res.status(200).json({ status: result === "cancelled" ? "cancelled" : "already_settled" });
 }
 
 export async function handleChapterChat(

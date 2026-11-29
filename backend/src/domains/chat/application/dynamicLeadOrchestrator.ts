@@ -22,6 +22,7 @@ import { formatEnvelopeForPrompt, parseSpecialistEnvelope } from "./specialistEn
 import { EvidenceLedger } from "./evidenceLedger.js";
 import { SwarmBudgetClock } from "./swarmBudgetClock.js";
 import { resolveSwarmModelTier } from "./swarmModelTier.js";
+import { registerActiveSwarm } from "./activeSwarmRegistry.js";
 import { classifyProviderFailure } from "../providers/providerErrors.js";
 import {
   workspaceToolActivityLabel,
@@ -146,7 +147,8 @@ const SHARE_NOTE_TOOL: SwarmToolTurnDefinition = {
   },
 };
 
-type AgentLifecycle = "running" | "idle" | "closed" | "aborted" | "failed" | "timed_out";
+type AgentLifecycle =
+  "running" | "idle" | "closed" | "aborted" | "failed" | "timed_out" | "cancelled";
 
 interface StatefulAgentThread {
   node: ChatSubagentNode;
@@ -717,6 +719,7 @@ export interface DynamicLeadOrchestratorParams {
   goal: string;
   priorDigest?: ChatSwarmDigest | undefined;
   swarmId: string;
+  userId?: string | undefined;
   signal: AbortSignal;
   budgetClock: SwarmBudgetClock;
   workspaceTools: SwarmToolDefinition[];
@@ -897,14 +900,6 @@ export async function runDynamicLeadOrchestrator(
     toolEvents: [],
   };
   if (params.priorDigest) params.telemetry.priorDigestReused = true;
-  params.onProgress?.({
-    type: "swarm_started",
-    swarmId: state.swarmId,
-    goal: state.goal,
-    agents: [],
-    ...(state.toolsAvailable !== undefined ? { toolsAvailable: state.toolsAvailable } : {}),
-  });
-  params.onProgress?.({ type: "status", summary: "Mapping out the approach", kind: "approach" });
 
   const updateAgent = (agent: ChatSubagentNode) => {
     params.onProgress?.({
@@ -913,6 +908,19 @@ export async function runDynamicLeadOrchestrator(
       agent: { ...agent },
     });
   };
+
+  const cancelAgent = (agentId: string): "cancelled" | "not_running" | "not_found" => {
+    const thread = threads.get(agentId);
+    if (!thread) return "not_found";
+    if (thread.node.status !== "running") return "not_running";
+    thread.controller.abort("user_cancelled");
+    thread.node.status = "cancelled";
+    thread.node.summary = "Stopped by user";
+    updateAgent(thread.node);
+    return "cancelled";
+  };
+
+  let unregisterSwarm: (() => void) | undefined;
 
   const setAgentStatus = (
     thread: StatefulAgentThread,
@@ -1095,6 +1103,7 @@ export async function runDynamicLeadOrchestrator(
         } else {
           result = await executeWithTransientRetry(specialistParams);
         }
+        if (thread.node.status === "cancelled") throw abortError(thread.controller.signal);
         let envelope = parseSpecialistEnvelope(result.text, {
           axis: thread.node.decisionAxis ?? null,
           slotIndex: thread.slotIndex,
@@ -1133,7 +1142,7 @@ export async function runDynamicLeadOrchestrator(
       } catch (error) {
         recordHardProviderFailure(thread, error);
         settleCoordinationMessages(thread, "failed");
-        if (thread.node.status !== "closed") {
+        if (thread.node.status !== "closed" && thread.node.status !== "cancelled") {
           const status: AgentLifecycle = thread.controller.signal.aborted
             ? params.budgetClock.remainingPreSynthesisMs() <= 0
               ? "timed_out"
@@ -1247,6 +1256,7 @@ export async function runDynamicLeadOrchestrator(
         : [],
       allowedCapabilities: requestedTools ? ["workspace_files"] : [],
       status: "running",
+      startedAt: Date.now(),
     };
     agents.push(agent);
     params.onProgress?.({ type: "swarm_phase", swarmId: state.swarmId, phase: "spawning" });
@@ -1563,6 +1573,21 @@ export async function runDynamicLeadOrchestrator(
   };
 
   try {
+    if (params.userId) {
+      unregisterSwarm = registerActiveSwarm({
+        swarmId: state.swarmId,
+        userId: params.userId,
+        cancelAgent,
+      });
+    }
+    params.onProgress?.({
+      type: "swarm_started",
+      swarmId: state.swarmId,
+      goal: state.goal,
+      agents: [],
+      ...(state.toolsAvailable !== undefined ? { toolsAvailable: state.toolsAvailable } : {}),
+    });
+    params.onProgress?.({ type: "status", summary: "Mapping out the approach", kind: "approach" });
     let turnCount = 0;
     let forceSynthesis = false;
     let finishReason = "end_turn";
@@ -1751,6 +1776,7 @@ export async function runDynamicLeadOrchestrator(
         params.signal.removeEventListener("abort", thread.parentAbortHandler);
     }
     await Promise.allSettled([...childPromises.values()]);
+    unregisterSwarm?.();
   }
 }
 

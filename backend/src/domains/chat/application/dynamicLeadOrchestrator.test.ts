@@ -20,6 +20,7 @@ import type {
   SwarmToolTurnResult,
 } from "./swarmToolTurnAdapter.js";
 import { SwarmToolCoalescer, type SwarmToolDefinition } from "./swarmWorkspaceTools.js";
+import { cancelActiveSwarmAgent } from "./activeSwarmRegistry.js";
 import { createGeminiSwarmToolTurnAdapter } from "../providers/geminiSwarmToolAdapter.js";
 import { createOpenAiCompatibleSwarmToolTurnAdapter } from "../providers/openAiCompatibleSwarmToolAdapter.js";
 
@@ -73,6 +74,7 @@ function setup(options: {
   telemetry?: DynamicLeadTelemetry;
   priorDigest?: ChatSwarmDigest;
   signal?: AbortSignal;
+  userId?: string;
   generateChat?: Parameters<typeof runDynamicLeadOrchestrator>[0]["generateChat"];
   generateChatStream?: Parameters<typeof runDynamicLeadOrchestrator>[0]["generateChatStream"];
 }) {
@@ -99,6 +101,7 @@ function setup(options: {
     goal: "Assess the launch plan",
     ...(options.priorDigest ? { priorDigest: options.priorDigest } : {}),
     swarmId: "swarm-test",
+    ...(options.userId ? { userId: options.userId } : {}),
     signal: options.signal ?? new AbortController().signal,
     budgetClock: options.budgetClock ?? new SwarmBudgetClock(),
     workspaceTools:
@@ -144,6 +147,79 @@ test("smart direct bypass is conservative around orchestration and continuity si
     false
   );
   assert.equal(bypass("Hi", { swarmMode: "swarm" }), false);
+});
+
+test("single-agent cancellation leaves siblings running and cleans the active registry", async () => {
+  let leadTurn = 0;
+  let specialistCall = 0;
+  const events: ChatProgressEvent[] = [];
+  const adapter: SwarmToolTurnAdapter = {
+    providerId: "google",
+    modelUsed: "gemini-3.8-flash",
+    async runToolTurn() {
+      leadTurn += 1;
+      if (leadTurn === 1)
+        return turn({
+          toolCalls: [
+            {
+              id: "spawn-a",
+              name: "spawn_agent",
+              input: { title: "Cancelled specialist", objective: "Check a bounded concern." },
+            },
+            {
+              id: "spawn-b",
+              name: "spawn_agent",
+              input: { title: "Sibling specialist", objective: "Check another concern." },
+            },
+          ],
+        });
+      if (leadTurn === 2) {
+        assert.equal(
+          cancelActiveSwarmAgent("owner-a", "swarm-test", "swarm-test-dynamic-1"),
+          "cancelled"
+        );
+        return turn({ toolCalls: [{ id: "wait", name: "wait_agent", input: { mode: "all" } }] });
+      }
+      return turn({ text: "Synthesized from the remaining specialist.", stopReason: "end_turn" });
+    },
+  };
+  const result = await setup({
+    adapter,
+    events,
+    userId: "owner-a",
+    generateChat: async (params) => {
+      specialistCall += 1;
+      if (specialistCall === 1) {
+        return new Promise((_resolve, reject) => {
+          const signal = params.signal!;
+          if (signal.aborted) reject(new Error("aborted"));
+          else signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+        });
+      }
+      return {
+        text: '{"confidence":"high","hasBlockingGap":false,"headline":"Sibling completed","conclusion":"Sibling result remains available.","keyPoints":[],"assumptions":[],"gaps":[]}',
+        modelUsed: "gemini-3.8-flash",
+        providerUsed: "google",
+      };
+    },
+  });
+
+  assert.equal(
+    result.swarmState.agents.find((agent) => agent.id.endsWith("-1"))?.status,
+    "cancelled"
+  );
+  assert.equal(result.swarmState.agents.find((agent) => agent.id.endsWith("-2"))?.status, "idle");
+  assert.ok(
+    result.swarmState.agents.every(
+      (agent) => typeof agent.startedAt === "number" && Number.isFinite(agent.startedAt)
+    )
+  );
+  assert.ok(
+    events.some(
+      (event) => event.type === "swarm_agent_update" && event.agent.status === "cancelled"
+    )
+  );
+  assert.equal(cancelActiveSwarmAgent("owner-a", "swarm-test", "swarm-test-dynamic-2"), null);
 });
 
 test("fast-tier prose fallback retries once on the selected model and marks recovery", async () => {

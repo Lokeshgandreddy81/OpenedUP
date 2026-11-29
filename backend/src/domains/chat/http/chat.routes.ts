@@ -7,6 +7,7 @@ import {
 import {
   handleChat,
   handleChatStream,
+  handleCancelSwarmAgent,
   handleChapterChat,
   handleChapterChatStream,
   handleGetSkills,
@@ -37,6 +38,10 @@ chatRouter.post(
   chatStreamLimiter,
   validateBody(ChatRequestSchema),
   asyncHandler(handleChatStream)
+);
+chatRouter.post(
+  "/chat/swarm/:swarmId/agents/:agentId/cancel",
+  asyncHandler(handleCancelSwarmAgent)
 );
 chatRouter.post(
   "/chat/chapter",

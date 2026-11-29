@@ -22,7 +22,7 @@ function worstCaseTelemetry(): SwarmRunTelemetry {
   };
   const specialists: SpecialistTelemetry[] = Array.from({ length: 4 }, (_, slotIndex) => ({
     slotIndex,
-    outcome: "completed",
+    outcome: slotIndex === 0 ? "cancelled" : "completed",
     startedAtOffsetMs: slotIndex * 100,
     firstTokenOffsetMs: 1_200,
     endedAtOffsetMs: 42_000,

@@ -290,6 +290,11 @@ export function normalizeChatSwarmState(value: unknown): ChatSwarmState | null {
       agent.durationMs >= 0
         ? { durationMs: agent.durationMs }
         : {}),
+      ...(typeof agent.startedAt === "number" &&
+      Number.isFinite(agent.startedAt) &&
+      agent.startedAt >= 0
+        ? { startedAt: agent.startedAt }
+        : {}),
     });
   }
 

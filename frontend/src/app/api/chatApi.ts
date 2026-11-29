@@ -16,6 +16,28 @@ export async function authenticatedChatFetch(
   return fetcher(input, { ...init, headers });
 }
 
+export async function cancelSubagent(
+  swarmId: string,
+  agentId: string,
+  expectedUserId?: string
+): Promise<"cancelled" | "already_settled" | "unavailable"> {
+  try {
+    const response = await authenticatedChatFetch(
+      `/api/chat/swarm/${encodeURIComponent(swarmId)}/agents/${encodeURIComponent(agentId)}/cancel`,
+      { method: "POST" },
+      expectedUserId
+    );
+    if (response.status === 404) return "unavailable";
+    if (!response.ok) return "unavailable";
+    const payload = (await response.json().catch(() => null)) as { status?: unknown } | null;
+    return payload?.status === "cancelled" || payload?.status === "already_settled"
+      ? payload.status
+      : "unavailable";
+  } catch {
+    return "unavailable";
+  }
+}
+
 export function formatChatRequestError(payload: unknown, status: number): string {
   const data = payload && typeof payload === "object" ? (payload as Record<string, unknown>) : {};
   const message = typeof data.error === "string" ? data.error : `Chat request failed (${status}).`;
