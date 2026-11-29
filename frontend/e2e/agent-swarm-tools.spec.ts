@@ -113,6 +113,10 @@ test("subagent inspector opens from an agent row and closes accessibly on deskto
   });
 
   await page.getByTestId("start-agents").click();
+  const agentRow = page.getByTestId("chat-agent-row").first();
+  await expect
+    .poll(() => agentRow.evaluate((row) => row.scrollWidth <= row.clientWidth))
+    .toBe(true);
   const inspect = page.getByRole("button", { name: "Inspect Cache review" });
   await inspect.click();
   const drawer = page.getByRole("dialog", { name: "Cache review" });
@@ -121,7 +125,10 @@ test("subagent inspector opens from an agent row and closes accessibly on deskto
   await expect(drawer).toContainText("Review cache options");
   await expect(drawer).toHaveAttribute("aria-modal", "true");
   await expect(drawer).toHaveCSS("width", /390px|38[0-9]px/);
-  await page.screenshot({ path: "/tmp/agent-inspector-mobile.png", fullPage: true });
+  await page.screenshot({ path: "/tmp/agent-inspector-mobile-light-candidate.png", fullPage: true });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(agentRow).toHaveCSS("color", "oklch(0.97 0 none)");
+  await page.screenshot({ path: "/tmp/agent-inspector-mobile-dark.png", fullPage: true });
 
   await page.keyboard.press("Escape");
   await expect(drawer).toHaveCount(0);

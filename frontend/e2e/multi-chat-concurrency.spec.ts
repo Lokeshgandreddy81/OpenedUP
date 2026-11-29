@@ -212,7 +212,14 @@ test("an unmounted ChatWindow keeps its stream and auto-dispatches its queued fo
   await composer.fill("follow-up after unmount");
   await page.getByRole("button", { name: "Queue follow-up" }).click();
   await expect(page.getByTestId("chat-follow-up-queue")).toContainText("follow-up after unmount");
-  await page.screenshot({ path: "/tmp/follow-up-queue-chat.png", fullPage: true });
+  await page.screenshot({ path: "/tmp/follow-up-queue-desktop-light-candidate.png", fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: "dark" });
+  const queuedRow = page.getByTestId("chat-follow-up-queue").locator(":scope > div").first();
+  await expect
+    .poll(() => queuedRow.evaluate((row) => row.scrollWidth <= row.clientWidth))
+    .toBe(true);
+  await page.screenshot({ path: "/tmp/follow-up-queue-mobile-dark.png", fullPage: true });
 
   // Use client-side route changes so the executor module stays alive while ChatWindow unmounts.
   await page.evaluate(() => {
@@ -345,6 +352,15 @@ test("Send now steers only its conversation while another chat keeps streaming",
   await expect.poll(() => startedPrompts).toContain("original chat A");
   await composer.fill("steer now");
   await page.getByRole("button", { name: "Queue follow-up" }).click();
+  await page.getByRole("button", { name: "More actions for queued message 1" }).click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
+  await expect(composer).toHaveValue("steer now");
+  await composer.fill("remove me");
+  await page.getByRole("button", { name: "Queue follow-up" }).click();
+  await page.getByRole("button", { name: "Remove queued message 1" }).click();
+  await expect(page.getByTestId("chat-follow-up-queue")).toHaveCount(0);
+  await composer.fill("steer now");
+  await page.getByRole("button", { name: "Queue follow-up" }).click();
 
   await page.getByRole("button", { name: "New chat" }).click();
   await composer.fill("independent chat B");
@@ -354,7 +370,7 @@ test("Send now steers only its conversation while another chat keeps streaming",
   const chatA = page.getByRole("group", { name: /Conversation: original chat A/ });
   const chatB = page.getByRole("group", { name: /Conversation: independent chat B/ });
   await chatA.getByRole("button").first().click();
-  await page.getByRole("button", { name: "Send queued message 1 now" }).click();
+  await page.getByRole("button", { name: "Steer with queued message 1" }).click();
   await expect.poll(() => startedPrompts).toContain("steer now");
 
   await chatB.getByRole("button").first().click();

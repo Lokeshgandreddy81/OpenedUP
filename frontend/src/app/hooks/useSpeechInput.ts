@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { getFinalSpeechTranscript } from "./speechTranscript";
+
+type SpeechRecognitionResult = ArrayLike<{ transcript: string }> & { isFinal?: boolean };
 
 interface BrowserSpeechRecognition extends EventTarget {
   continuous: boolean;
@@ -6,7 +9,8 @@ interface BrowserSpeechRecognition extends EventTarget {
   lang: string;
   onresult:
     | ((event: {
-        results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal?: boolean }>;
+        results: ArrayLike<SpeechRecognitionResult>;
+        resultIndex: number;
       }) => void)
     | null;
   onerror: ((event: { error: string }) => void) | null;
@@ -53,11 +57,7 @@ export function useSpeechInput(onTranscript: (transcript: string) => void) {
     recognition.lang = navigator.language || "en-US";
     recognition.onresult = (event) => {
       if (recognitionRef.current !== recognition) return;
-      const transcript = Array.from(event.results)
-        .filter((result) => result.isFinal !== false)
-        .map((result) => result[0]?.transcript || "")
-        .join(" ")
-        .trim();
+      const transcript = getFinalSpeechTranscript(event);
       if (transcript) onTranscriptRef.current(transcript);
     };
     recognition.onerror = (event) => {

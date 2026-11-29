@@ -75,7 +75,7 @@ test("completed agent activity keeps a compact handoff history control", async (
     /aria-label="Agent coordination"|Release reviewer → Sara|Verify rollback readiness before release\./
   );
   assert.match(markup, /class="space-y-1\.5 pt-2" aria-label="Subagents"/);
-  assert.match(markup, /px-2\.5 py-1\.5 text-sm text-neutral-900/);
+  assert.match(markup, /px-2\.5 py-1\.5 text-left text-sm text-neutral-900/);
   assert.doesNotMatch(markup, /Tool activity|Tools are not connected/);
   assert.doesNotMatch(markup, /chat-agent-tool-summary/);
   assert.match(markup, />General</);

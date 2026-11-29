@@ -95,7 +95,7 @@ export function AgentInspectorDrawer({
         aria-modal="true"
         aria-labelledby="agent-inspector-title"
         data-testid="agent-inspector-drawer"
-        className="max-h-[86vh] w-full overflow-y-auto rounded-t-2xl border border-neutral-200 bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl dark:border-neutral-700 dark:bg-neutral-950 sm:h-full sm:max-h-none sm:w-[min(30rem,calc(100vw-2rem))] sm:rounded-none sm:border-y-0 sm:border-r-0 sm:border-l"
+        className="max-h-[86vh] w-full overflow-y-auto rounded-t-2xl border border-neutral-200 bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl dark:border-neutral-700 dark:bg-neutral-900 sm:h-full sm:max-h-none sm:w-[min(30rem,calc(100vw-2rem))] sm:rounded-none sm:border-y-0 sm:border-r-0 sm:border-l"
       >
         <header className="flex items-start justify-between gap-4">
           <div className="min-w-0">

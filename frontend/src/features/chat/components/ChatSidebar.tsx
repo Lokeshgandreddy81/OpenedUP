@@ -18,7 +18,6 @@ import {
   LogOut,
   Search,
   CircleStop,
-  Activity,
 } from "lucide-react";
 import type { ChatConversation } from "./chatTypes";
 import { useChatAuth } from "../../../app/auth/useChatAuth";
@@ -121,35 +120,27 @@ export const ActiveRunsTray: React.FC<{
           return (
             <div
               key={run.runKey}
-              className={`group flex min-w-0 items-center gap-1 rounded-lg px-2 py-1.5 ${
-                run.runKey === activeRunKey ? "bg-neutral-100" : "hover:bg-neutral-50/90"
+              className={`group relative flex min-w-0 items-center justify-between rounded-lg px-2 py-1.5 text-[14px] leading-5 transition-colors duration-150 ${
+                run.runKey === activeRunKey
+                  ? "bg-neutral-100 dark:bg-neutral-800"
+                  : "hover:bg-neutral-50/90 dark:hover:bg-neutral-900"
               }`}
             >
               <button
                 type="button"
                 onClick={() => onSelectRun?.(run.runKey)}
                 aria-current={run.runKey === activeRunKey ? "true" : undefined}
-                className="flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-sm border-0 bg-transparent p-0 text-left outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-1"
+                title={run.title}
+                className="flex min-w-0 flex-1 items-center gap-2 rounded-sm border-0 bg-transparent p-0 text-left outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-neutral-950"
               >
-                {isStreaming ? (
-                  <Activity
-                    size={14}
-                    aria-hidden="true"
-                    className="shrink-0 text-neutral-500 motion-safe:animate-pulse motion-reduce:animate-none"
-                  />
-                ) : (
-                  <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-neutral-400" />
-                )}
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-[13px] font-medium leading-5 text-neutral-800">
+                <span className="min-w-0 flex-1 truncate text-[13px] font-medium leading-5 text-neutral-800 dark:text-neutral-100">
                     {run.title}
-                  </span>
-                  <span className="truncate text-[11px] leading-4 text-neutral-500">
+                </span>
+                <span className="max-w-[40%] shrink-0 truncate text-[11px] leading-4 text-neutral-500 dark:text-neutral-400">
                     {statusLabel}
-                  </span>
                 </span>
                 {run.isUnread && (
-                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-neutral-900" aria-label="Unread completion" />
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-neutral-900 dark:bg-neutral-100" aria-label="Unread completion" />
                 )}
               </button>
               {isStreaming && onStopRun && (
@@ -158,7 +149,7 @@ export const ActiveRunsTray: React.FC<{
                   onClick={() => onStopRun(run.runKey)}
                   aria-label={`Stop ${run.title}`}
                   title="Stop run"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border-0 bg-transparent text-neutral-400 transition-colors hover:bg-neutral-200/70 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border-0 bg-transparent text-neutral-400 transition-colors hover:bg-neutral-200/70 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500 dark:hover:bg-neutral-700 dark:hover:text-neutral-100"
                 >
                   <CircleStop size={15} aria-hidden="true" />
                 </button>

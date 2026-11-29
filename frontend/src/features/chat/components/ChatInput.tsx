@@ -17,6 +17,9 @@ import {
   BookOpenText,
   ArrowUpRight,
   Puzzle,
+  CornerDownRight,
+  Trash2,
+  MoreHorizontal,
 } from "lucide-react";
 import {
   getChatModels,
@@ -194,6 +197,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   } | null>(null);
   const [fileError, setFileError] = useState("");
   const [isFileDragActive, setIsFileDragActive] = useState(false);
+  const [openQueuedMenuId, setOpenQueuedMenuId] = useState<string | null>(null);
+  const queuedMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [isModelDropdownOpen, setIsModelDropdownOpen] = useState(false);
   const [isModelCatalogOpen, setIsModelCatalogOpen] = useState(false);
   const modelCatalogRef = useRef<HTMLElement | null>(null);
@@ -358,6 +363,27 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const [isPlusMenuOpen, setIsPlusMenuOpen] = useState(false);
   const [plusMenuDirection, setPlusMenuDirection] = useState<"up" | "down">("down");
   const [plusMenuMaxHeight, setPlusMenuMaxHeight] = useState<number>(360);
+
+  useEffect(() => {
+    if (!openQueuedMenuId) return;
+    const handleOutsidePointer = (event: MouseEvent) => {
+      if (!(event.target instanceof Element) || !event.target.closest("[data-queued-menu]")) {
+        setOpenQueuedMenuId(null);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      setOpenQueuedMenuId(null);
+      queuedMenuTriggerRef.current?.focus();
+    };
+    document.addEventListener("mousedown", handleOutsidePointer);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsidePointer);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [openQueuedMenuId]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const modelMenuRef = useRef<HTMLDivElement>(null);
@@ -758,36 +784,28 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             {queuedMessages.map((queuedMessage, index) => (
               <div
                 key={queuedMessage.id}
-                className="flex min-w-0 items-center gap-2 rounded-xl border border-neutral-200/80 bg-white px-2.5 py-2 shadow-[0_2px_8px_rgba(15,23,42,0.04)] dark:border-neutral-700 dark:bg-neutral-900"
+                className="relative grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 gap-y-1.5 rounded-[18px] border border-neutral-200/80 bg-white px-3 py-2.5 shadow-[0_2px_8px_rgba(15,23,42,0.04)] transition-colors dark:border-neutral-700 dark:bg-neutral-900 sm:flex sm:gap-3"
               >
-                <span className="shrink-0 rounded-full bg-neutral-100 px-2 py-1 text-[10px] font-semibold text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">
-                  Queued
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center text-neutral-500 dark:text-neutral-400">
+                  <CornerDownRight size={17} aria-hidden="true" />
                 </span>
                 <span
-                  className="min-w-0 flex-1 truncate text-xs text-neutral-700 dark:text-neutral-200"
+                  className="min-w-0 flex-1 truncate text-sm text-neutral-800 dark:text-neutral-100"
                   title={queuedMessage.text}
                 >
                   {queuedMessage.text}
                 </span>
+                <div className="col-span-2 ml-auto flex items-center gap-1 sm:ml-auto sm:gap-1.5">
                 {onSendQueuedNow && (
                   <button
                     type="button"
                     onClick={() => onSendQueuedNow(queuedMessage.id)}
                     disabled={isDispatchPending}
-                    aria-label={`Send queued message ${index + 1} now`}
-                    className="shrink-0 rounded-md px-2 py-1 text-[11px] font-medium text-neutral-700 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-wait disabled:opacity-50 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                    aria-label={`Steer with queued message ${index + 1}`}
+                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-wait disabled:opacity-50 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
                   >
-                    {isDispatchPending ? "Starting…" : "Send now"}
-                  </button>
-                )}
-                {onEditQueued && (
-                  <button
-                    type="button"
-                    onClick={() => onEditQueued(queuedMessage.id)}
-                    aria-label={`Edit queued message ${index + 1}`}
-                    className="shrink-0 rounded-md px-2 py-1 text-[11px] font-medium text-neutral-600 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 dark:text-neutral-300 dark:hover:bg-neutral-800"
-                  >
-                    Edit
+                    <CornerDownRight size={16} aria-hidden="true" />
+                    {isDispatchPending ? "Starting…" : "Steer"}
                   </button>
                 )}
                 {onRemoveQueued && (
@@ -796,11 +814,45 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                     onClick={() => onRemoveQueued(queuedMessage.id)}
                     aria-label={`Remove queued message ${index + 1}`}
                     title="Remove queued message"
-                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
                   >
-                    <X size={14} aria-hidden="true" />
+                    <Trash2 size={16} aria-hidden="true" />
                   </button>
                 )}
+                {onEditQueued && (
+                  <div className="relative flex h-8 w-8 shrink-0 items-center justify-center" data-queued-menu>
+                    <button
+                      type="button"
+                      aria-label={`More actions for queued message ${index + 1}`}
+                      aria-haspopup="menu"
+                      aria-expanded={openQueuedMenuId === queuedMessage.id}
+                      aria-controls={`queued-message-menu-${queuedMessage.id}`}
+                      onClick={(event) => {
+                        queuedMenuTriggerRef.current = event.currentTarget;
+                        setOpenQueuedMenuId((current) => current === queuedMessage.id ? null : queuedMessage.id);
+                      }}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+                    >
+                      <MoreHorizontal size={17} aria-hidden="true" />
+                    </button>
+                    {openQueuedMenuId === queuedMessage.id && (
+                      <div id={`queued-message-menu-${queuedMessage.id}`} role="menu" className="absolute bottom-full right-0 z-50 mb-1 min-w-28 rounded-xl border border-neutral-200 bg-white p-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-800">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setOpenQueuedMenuId(null);
+                            onEditQueued(queuedMessage.id);
+                          }}
+                          className="w-full rounded-lg px-3 py-2 text-left text-sm text-neutral-700 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 dark:text-neutral-200 dark:hover:bg-neutral-700"
+                        >
+                          Edit
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+                </div>
               </div>
             ))}
           </section>
