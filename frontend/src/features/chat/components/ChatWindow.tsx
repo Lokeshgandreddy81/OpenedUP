@@ -283,19 +283,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     []
   );
 
-  const userGreetingName = useMemo(() => {
-    const raw = user?.displayName?.trim() || user?.email?.split("@")[0] || "";
-    if (!raw) return "";
-    return raw.charAt(0).toUpperCase() + raw.slice(1);
-  }, [user?.displayName, user?.email]);
-
-  const greetingTimeText = useMemo(() => {
-    const hour = new Date().getHours();
-    if (hour >= 5 && hour < 12) return "Good morning";
-    if (hour >= 12 && hour < 17) return "Good afternoon";
-    if (hour >= 17 && hour < 22) return "Good evening";
-    return "Good night";
-  }, []);
   const [artifactActionError, setArtifactActionError] = useState("");
   const [retryActionError, setRetryActionError] = useState("");
 
@@ -1505,15 +1492,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           </header>
 
           {isEmptyChat ? (
-            <div className="relative isolate flex w-full flex-1 flex-col items-center justify-center overflow-hidden px-4 pb-12 select-none animate-in fade-in duration-200 sm:pb-16">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
-              >
-                <div className="new-chat-ambient absolute left-[44%] sm:left-[42%] top-[46%] h-[32rem] w-[min(94vw,76rem)] -translate-x-1/2 -translate-y-1/2 rounded-full" />
-                <div className="new-chat-ambient-accent absolute left-[38%] sm:left-[36%] top-[50%] h-[22rem] w-[min(68vw,52rem)] -translate-x-1/2 -translate-y-1/2 rounded-full" />
-              </div>
-              <div className="relative z-10 flex w-full max-w-[960px] -translate-y-6 flex-col items-center px-4 sm:px-6">
+            <div className="relative flex w-full flex-1 flex-col items-center justify-center overflow-hidden bg-white px-4 pb-12 select-none animate-in fade-in duration-200 sm:pb-16">
+              <div className="relative z-10 flex w-full max-w-[900px] -translate-y-22 flex-col items-center px-4 sm:px-6">
                 {/* Hero Heading */}
                 {isTemporaryChat ? (
                   <div className="mb-6 text-center animate-landing-hero">
@@ -1529,15 +1509,18 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     </p>
                   </div>
                 ) : (
-                  <div className="mb-6 text-center animate-landing-hero">
-                    <h2 className="font-serif text-[32px] sm:text-[36px] lg:text-[40px] font-normal tracking-[-0.035em] text-neutral-950 leading-[1.12]">
-                      {userGreetingName
-                        ? `${greetingTimeText}, ${userGreetingName}.`
-                        : "What can I help with?"}
-                    </h2>
-                    <p className="mt-3 text-[14px] leading-6 text-neutral-500">
-                      Ask a question or drop in a file to get started.
-                    </p>
+                  <div className="mb-2 text-center animate-landing-hero">
+                    <h1
+                      aria-label="SARA"
+                      className="m-0 flex w-full justify-center leading-none"
+                      data-testid="chat-home-wordmark"
+                    >
+                      <img
+                        src="/logos/sara-wordmark.svg"
+                        alt=""
+                        className="h-auto w-[clamp(16rem,30vw,23rem)] opacity-[0.08]"
+                      />
+                    </h1>
                   </div>
                 )}
 
@@ -1578,11 +1561,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     onOpenBenchmarks={() => handleSelectView("benchmarks")}
                     onOpenProviders={handleOpenProvidersTab}
                     onOpenSkillsModal={() => setIsSkillsModalOpen(true)}
-                    starterPrompts={[
-                      { label: "Explain a concept", prompt: "Explain a concept to me simply: " },
-                      { label: "Help me write", prompt: "Help me write: " },
-                      { label: "Summarize a document", prompt: "Summarize this document: " },
-                    ]}
                   />
                 </div>
               </div>

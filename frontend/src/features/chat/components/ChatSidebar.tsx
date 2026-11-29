@@ -189,6 +189,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
     const [editingTitle, setEditingTitle] = useState<string>("");
     const cancelRenameOnBlurRef = useRef(false);
     const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+    const accountMenuCloseTimer = useRef<number | null>(null);
+    const accountTriggerRefs = useRef<(HTMLButtonElement | null)[]>([null, null]);
     const [isSearchOpen, setIsSearchOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
     const searchableConversationText = useMemo(
@@ -211,7 +213,6 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
       })
       .sort((a, b) => Number(Boolean(b.isPinned)) - Number(Boolean(a.isPinned)));
     const menuRef = useRef<HTMLDivElement>(null);
-    const accountMenuRef = useRef<HTMLDivElement>(null);
     const sidebarRef = useRef<HTMLElement>(null);
     const { user, signOut } = useChatAuth();
     const accountLabel = user?.displayName || user?.email?.split("@")[0] || "Guest";
@@ -253,13 +254,21 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
     useEffect(() => {
       if (!accountMenuOpen) return;
       const handleClickOutside = (event: MouseEvent) => {
-        if (accountMenuRef.current && !accountMenuRef.current.contains(event.target as Node)) {
+        if (
+          !(event.target instanceof Element) ||
+          !event.target.closest("[data-account-menu-root]")
+        ) {
           setAccountMenuOpen(false);
         }
       };
       const handleKeyDown = (event: KeyboardEvent) => {
         if (event.key === "Escape") {
+          event.stopPropagation();
           setAccountMenuOpen(false);
+          const visibleTrigger = accountTriggerRefs.current.find(
+            (trigger) => trigger && trigger.getClientRects().length > 0
+          );
+          visibleTrigger?.focus();
         }
       };
       document.addEventListener("mousedown", handleClickOutside);
@@ -270,12 +279,141 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
       };
     }, [accountMenuOpen]);
 
+    useEffect(
+      () => () => {
+        if (accountMenuCloseTimer.current !== null) {
+          window.clearTimeout(accountMenuCloseTimer.current);
+        }
+      },
+      []
+    );
+
     const menuConv = conversations.find((c) => c.id === menuOpenId);
+    const closeAccountMenuSoon = () => {
+      if (accountMenuCloseTimer.current !== null) {
+        window.clearTimeout(accountMenuCloseTimer.current);
+      }
+      accountMenuCloseTimer.current = window.setTimeout(() => {
+        const activeElement = document.activeElement;
+        if (
+          !(activeElement instanceof Element) ||
+          !activeElement.closest("[data-account-menu-root]")
+        ) {
+          setAccountMenuOpen(false);
+        }
+        accountMenuCloseTimer.current = null;
+      }, 160);
+    };
+    const keepAccountMenuOpen = () => {
+      if (accountMenuCloseTimer.current !== null) {
+        window.clearTimeout(accountMenuCloseTimer.current);
+        accountMenuCloseTimer.current = null;
+      }
+    };
+    const renderAccountMenu = (placement: "rail" | "mobile") => (
+      <div
+        data-account-menu-root
+        data-testid={placement === "rail" ? "primary-navigation-rail-account" : "mobile-account-menu"}
+        onMouseEnter={keepAccountMenuOpen}
+        onMouseLeave={closeAccountMenuSoon}
+        className={placement === "rail" ? "relative mt-auto" : "relative md:hidden"}
+      >
+        <button
+          ref={(element) => {
+            accountTriggerRefs.current[placement === "rail" ? 0 : 1] = element;
+          }}
+          type="button"
+          onClick={() => setAccountMenuOpen(true)}
+          onMouseEnter={() => setAccountMenuOpen(true)}
+          aria-haspopup="menu"
+          aria-expanded={accountMenuOpen}
+          aria-label={`Account menu for ${accountLabel}`}
+          className="flex h-9 w-9 items-center justify-center rounded-xl border-0 bg-transparent p-0 transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+        >
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#E03E3E] text-[12px] font-bold tracking-wide text-white">
+            {accountInitial}
+          </span>
+        </button>
+        {accountMenuOpen && (
+          <div
+            role="menu"
+            aria-label="Account menu"
+            onMouseEnter={keepAccountMenuOpen}
+            onMouseLeave={closeAccountMenuSoon}
+            className={`absolute z-[130] max-h-[calc(100dvh-1.5rem)] w-[240px] overflow-y-auto rounded-xl border border-neutral-200 bg-white p-1.5 text-[13px] text-neutral-700 shadow-xl ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-100 ${
+              placement === "rail"
+                ? "bottom-2 left-[calc(100%+0.625rem)]"
+                : "left-0 top-full mt-2"
+            }`}
+          >
+            <div className="flex items-center gap-2.5 px-2.5 py-2">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#E03E3E] text-[12px] font-bold text-white">
+                {accountInitial}
+              </span>
+              <div className="min-w-0 flex-1 leading-tight">
+                <p className="truncate text-[13px] font-semibold text-neutral-900">{accountLabel}</p>
+                <p className="mt-0.5 text-[11px] text-neutral-500">Free</p>
+              </div>
+            </div>
+            <div className="my-1 border-t border-neutral-100" />
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setAccountMenuOpen(false);
+                onSelectView?.("archived");
+              }}
+              className="flex w-full items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 py-2 text-left font-medium text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+            >
+              <Archive size={15} strokeWidth={1.8} className="shrink-0 text-neutral-500" />
+              <span className="flex-1">Archive</span>
+              {archivedCount > 0 && (
+                <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] tabular-nums text-neutral-500">
+                  {archivedCount}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setAccountMenuOpen(false);
+                onSelectView?.("feedback");
+              }}
+              className="flex w-full items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 py-2 text-left font-medium text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+            >
+              <MessageSquareQuote size={15} strokeWidth={1.8} className="shrink-0 text-neutral-500" />
+              <span className="flex-1">Feedback</span>
+            </button>
+            {user && (
+              <>
+                <div className="my-1 border-t border-neutral-100" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setAccountMenuOpen(false);
+                    void signOut();
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 py-2 text-left font-medium text-red-600 transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
+                >
+                  <LogOut size={15} strokeWidth={1.8} className="shrink-0 text-red-500" />
+                  <span className="flex-1">Log out</span>
+                </button>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+    );
 
     return (
       <>
         {/* ─── PERMANENT PRIMARY RAIL (56px) — Always visible on desktop across all views ─── */}
-        <div className="hidden md:flex h-full w-14 shrink-0 flex-col items-center gap-2 border-r border-neutral-200/80 bg-white py-3 select-none z-[100]">
+        <div
+          data-testid="primary-navigation-rail"
+          className="hidden md:flex h-full w-14 shrink-0 flex-col items-center gap-2 border-r border-neutral-200/80 bg-white py-3 select-none z-[100]"
+        >
           {/* Scheduled */}
           <button
             type="button"
@@ -338,6 +476,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
               Roadmaps
             </span>
           </button>
+          {renderAccountMenu("rail")}
         </div>
 
         {/* ─── DEDICATED SARA SIDEBAR (272px) — Opens across all views ─── */}
@@ -354,6 +493,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
               </span>
 
               <div className="flex items-center gap-1">
+                {renderAccountMenu("mobile")}
                 <button
                   type="button"
                   onClick={() => {
@@ -657,96 +797,6 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
               </div>
             </div>
 
-            {/* Account identity */}
-            {/* Account identity matching screenshot */}
-            <div
-              ref={accountMenuRef}
-              className="relative mt-auto min-w-0 border-t border-neutral-200/80 px-3.5 py-2 select-none"
-            >
-              <div className="flex min-w-0 items-center justify-between">
-                <button
-                  type="button"
-                  onClick={() => setAccountMenuOpen((open) => !open)}
-                  aria-haspopup="menu"
-                  aria-expanded={accountMenuOpen}
-                  aria-label={`Account menu for ${accountLabel}`}
-                  className="flex min-w-0 flex-1 items-center gap-2.5 text-left transition-colors border-0 cursor-pointer rounded-lg hover:bg-neutral-100/80 p-1 -m-1 max-[1023px]:m-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-                >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#E03E3E] text-[12px] font-bold text-white tracking-wide">
-                    {accountInitial}
-                  </span>
-                  <div className="flex min-w-0 flex-col leading-tight">
-                    <span className="truncate text-[13px] font-semibold text-neutral-950">
-                      {accountLabel}
-                    </span>
-                    <span className="text-[11px] text-neutral-500 font-normal">Free</span>
-                  </div>
-                </button>
-              </div>
-              {accountMenuOpen && (
-                <div
-                  role="menu"
-                  aria-label="Account menu"
-                  className="absolute bottom-full left-2 right-2 z-50 mb-2 overflow-hidden rounded-xl border-0 bg-white p-1.5 text-[12px] text-neutral-700 shadow-xl ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-100"
-                >
-                  <div className="px-2.5 py-2">
-                    <p className="truncate text-[13px] font-semibold text-neutral-900">
-                      {accountLabel}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-neutral-500">Your account</p>
-                  </div>
-                  <div className="my-1 border-t border-neutral-100" />
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setAccountMenuOpen(false);
-                      onSelectView?.("archived");
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left font-medium text-neutral-700 transition-colors border-0 hover:bg-neutral-50 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-                  >
-                    <Archive size={15} strokeWidth={1.8} className="shrink-0 text-neutral-500" />
-                    <span className="flex-1">Archive</span>
-                    {archivedCount > 0 && (
-                      <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] tabular-nums text-neutral-500">
-                        {archivedCount}
-                      </span>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setAccountMenuOpen(false);
-                      onSelectView?.("feedback");
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left font-medium text-neutral-700 transition-colors border-0 hover:bg-neutral-50 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer"
-                  >
-                    <MessageSquareQuote
-                      size={15}
-                      strokeWidth={1.8}
-                      className="shrink-0 text-neutral-500"
-                    />
-                    <span className="flex-1">Feedback</span>
-                  </button>
-                  {user && (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setAccountMenuOpen(false);
-                        void signOut();
-                      }}
-                      className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left font-medium text-red-600 transition-colors border-0 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 cursor-pointer mt-1 pt-1 border-t border-neutral-100"
-                    >
-                      <LogOut size={15} strokeWidth={1.8} className="shrink-0 text-red-500" />
-                      <span className="flex-1">Log out</span>
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-
             {/* Floating Options Menu on the Right Side of the Sidebar */}
             {menuOpenId && menuPosition && menuConv && (
               <div
@@ -825,9 +875,27 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
     );
   },
   (prev, next) => {
+    const previousRuns = prev.activeRuns ?? [];
+    const nextRuns = next.activeRuns ?? [];
     if (prev.isOpen !== next.isOpen) return false;
     if (prev.activeConversationId !== next.activeConversationId) return false;
+    if (prev.activeRunKey !== next.activeRunKey) return false;
     if (prev.activeView !== next.activeView) return false;
+    if (previousRuns.length !== nextRuns.length) return false;
+    for (let index = 0; index < previousRuns.length; index += 1) {
+      const previousRun = previousRuns[index]!;
+      const nextRun = nextRuns[index]!;
+      if (
+        previousRun.runKey !== nextRun.runKey ||
+        previousRun.title !== nextRun.title ||
+        previousRun.status !== nextRun.status ||
+        previousRun.phase !== nextRun.phase ||
+        previousRun.subagentCount !== nextRun.subagentCount ||
+        previousRun.isUnread !== nextRun.isUnread
+      ) {
+        return false;
+      }
+    }
     if (prev.conversations.length !== next.conversations.length) return false;
     for (let i = 0; i < prev.conversations.length; i++) {
       const p = prev.conversations[i]!;

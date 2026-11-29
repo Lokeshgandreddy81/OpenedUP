@@ -15,7 +15,6 @@ import {
   Mic,
   X,
   BookOpenText,
-  ArrowUpRight,
   Puzzle,
   CornerDownRight,
   Trash2,
@@ -94,7 +93,6 @@ interface ChatInputProps {
   initialText?: string;
   initialTextNonce?: number;
   chapterContextLabel?: string;
-  starterPrompts?: Array<{ label: string; prompt: string }>;
   stableFrame?: boolean;
   landingMode?: boolean;
   isTemporaryChat?: boolean;
@@ -178,7 +176,6 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   initialText = "",
   initialTextNonce = 0,
   chapterContextLabel,
-  starterPrompts = [],
   stableFrame = false,
   landingMode = false,
   draftScopeId = "default",
@@ -883,7 +880,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             setIsFileDragActive(false);
             void handleFilesSelected(event.dataTransfer.files);
           }}
-          className={`relative flex flex-col gap-0.5 rounded-[22px] px-4 pt-2.5 pb-2 transition-colors duration-150 ${
+          data-testid="chat-composer-shell"
+          className={`relative flex flex-col gap-0.5 rounded-2xl px-4 pt-2.5 pb-2 transition-colors duration-150 ${
             chapterContextLabel
               ? "border-0 bg-neutral-50/70 shadow-none"
               : "border border-neutral-200/80 bg-white shadow-[0_4px_16px_-2px_rgba(0,0,0,0.05),0_1px_2px_rgba(0,0,0,0.02)] hover:border-neutral-300"
@@ -1018,7 +1016,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
           {isFileDragActive && (
             <div
-              className="pointer-events-none absolute inset-2 z-20 flex flex-col items-center justify-center gap-1.5 rounded-[22px] border-2 border-dashed border-neutral-900 bg-neutral-100/95 text-neutral-900 shadow-sm backdrop-blur-xs animate-in fade-in zoom-in-95 duration-150"
+              className="pointer-events-none absolute inset-2 z-20 flex flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-neutral-900 bg-neutral-100/95 text-neutral-900 shadow-sm backdrop-blur-xs animate-in fade-in zoom-in-95 duration-150"
               role="status"
             >
               <Paperclip size={22} className="text-neutral-900 animate-bounce" />
@@ -1796,33 +1794,6 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           )}
         </div>
       </div>
-      {starterPrompts.length > 0 && (
-        <div className="chat-composer-column flex flex-wrap items-center justify-center gap-1.5 pt-4 sm:gap-2">
-          {starterPrompts.map(({ label, prompt }, index) => (
-            <button
-              key={label}
-              type="button"
-              style={landingMode ? { animationDelay: `${190 + index * 60}ms` } : undefined}
-              onClick={() => {
-                setTextForCurrentDraft(prompt);
-                textareaRef.current?.focus();
-              }}
-              className={`group inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-[12px] font-medium shadow-2xs transition-all duration-150 active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
-                landingMode
-                  ? "animate-landing-pill border-neutral-200/90 bg-white text-neutral-800 hover:bg-neutral-50 hover:border-neutral-300 hover:text-neutral-950"
-                  : "border-neutral-200/80 bg-neutral-100 text-neutral-700 hover:bg-neutral-200 hover:border-neutral-300 hover:text-neutral-950"
-              }`}
-            >
-              <span>{label}</span>
-              <ArrowUpRight
-                size={13}
-                className="text-neutral-400 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-neutral-700"
-                aria-hidden="true"
-              />
-            </button>
-          ))}
-        </div>
-      )}
       {modelHoverCard &&
         createPortal(
           <ModelDetailsCard

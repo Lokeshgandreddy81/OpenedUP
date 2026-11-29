@@ -703,7 +703,7 @@ export const ComparisonWorkspace: React.FC<ComparisonWorkspaceProps> = ({
           aria-label="Options by criteria"
           tabIndex={0}
         >
-          <table className="w-full min-w-[42rem] border-collapse text-left text-sm">
+          <table className="w-full min-w-[42rem] border-collapse bg-white text-left text-sm text-neutral-800">
             <thead className="bg-neutral-50 text-xs text-neutral-600">
               <tr>
                 <th scope="col" className="px-3 py-3 font-semibold">
@@ -726,7 +726,7 @@ export const ComparisonWorkspace: React.FC<ComparisonWorkspaceProps> = ({
               {visibleOptions.map((option) => (
                 <tr
                   key={option.id}
-                  className={option.id === bestOptionId ? "bg-amber-50/60" : "bg-transparent"}
+                  className={option.id === bestOptionId ? "bg-neutral-100" : "bg-white"}
                 >
                   <th
                     scope="row"
@@ -736,7 +736,7 @@ export const ComparisonWorkspace: React.FC<ComparisonWorkspaceProps> = ({
                       <div className="min-w-0">
                         <span className="block">{option.name}</span>
                         {option.id === bestOptionId && (
-                          <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                          <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-neutral-800 ring-1 ring-inset ring-neutral-200">
                             <Trophy size={12} aria-hidden="true" />
                             Best match
                           </span>
@@ -956,12 +956,12 @@ const CellScoreControl: React.FC<{
               )
             }
             aria-label={`Ask Sara to verify ${optionName} ${criterionName} estimate`}
-            className={`rounded-full border-0 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900 transition-colors hover:bg-amber-100 ${focusRingNeutral}`}
+            className={`rounded-full border-0 bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-neutral-800 transition-colors hover:bg-neutral-200 ${focusRingNeutral}`}
           >
             Unsourced, estimate
           </button>
         ) : (
-          <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900">
+          <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-neutral-800">
             Unsourced, estimate
           </span>
         ))
@@ -1064,7 +1064,7 @@ const EvidenceChip: React.FC<{ evidence: ComparisonWorkspaceEvidence }> = ({ evi
   return evidence.url ? (
     <span role="listitem" className="inline-flex max-w-full">
       <a
-        className="inline-flex max-w-full items-center gap-1 rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] text-neutral-700 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700 focus-visible:ring-offset-1"
+        className="inline-flex max-w-full items-center gap-1 rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] text-neutral-800 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700 focus-visible:ring-offset-1"
         href={evidence.url}
         target="_blank"
         rel="noreferrer"
@@ -1077,7 +1077,7 @@ const EvidenceChip: React.FC<{ evidence: ComparisonWorkspaceEvidence }> = ({ evi
   ) : (
     <span
       role="listitem"
-      className="inline-flex max-w-full rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] text-neutral-700"
+      className="inline-flex max-w-full rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] text-neutral-800"
       title={evidence.claim}
     >
       <span className="truncate">{label}</span>

@@ -799,9 +799,9 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
             )
           );
         }
-        if (userMessageSavePromise) await userMessageSavePromise;
         chatRunStore.updateRun(runKey, (run) => ({ ...run, isResponding: false }));
         chatRunStore.completeRun(runKey, chatConversationStore.getSnapshot().activeConversationId);
+        if (userMessageSavePromise) await userMessageSavePromise;
         return;
       }
       const elapsedThinking = firstTokenAt
@@ -816,6 +816,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
       });
       pendingStreamMessageId = null;
       chatRunStore.updateRun(runKey, (run) => ({ ...run, isResponding: false }));
+      chatRunStore.completeRun(runKey, chatConversationStore.getSnapshot().activeConversationId);
       if (userMessageSavePromise) {
         await userMessageSavePromise;
       }
@@ -848,22 +849,19 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
             user.uid
           );
           if (!saveResponse.ok) {
-            chatRunStore.updateRun(runKey, (run) => ({
-              ...run,
-              saveMessageWarning:
-                "Your reply is visible here, but could not be saved to chat history.",
-            }));
+            chatRunStore.setSaveMessageWarning(
+              runKey,
+              "Your reply is visible here, but could not be saved to chat history."
+            );
           }
         } catch (error: unknown) {
-          chatRunStore.updateRun(runKey, (run) => ({
-            ...run,
-            saveMessageWarning:
-              "Your reply is visible here, but could not be saved to chat history.",
-          }));
+          chatRunStore.setSaveMessageWarning(
+            runKey,
+            "Your reply is visible here, but could not be saved to chat history."
+          );
           console.warn("Assistant response could not be saved to conversation history:", error);
         }
       }
-      chatRunStore.completeRun(runKey, chatConversationStore.getSnapshot().activeConversationId);
     } else {
       const errData = await response.json().catch(() => ({}));
       if (!chatRunStore.isCurrentIdentity(ownerUserId)) return;

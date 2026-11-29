@@ -152,6 +152,14 @@ test("subagent inspector opens from an agent row and closes accessibly on deskto
 test("real ChatWindow keeps the split composer in Sara's column and resizes the agent pane", async ({
   page,
 }) => {
+  let releaseAssistantSave!: () => void;
+  let markAssistantSaveStarted!: () => void;
+  const assistantSaveGate = new Promise<void>((resolve) => {
+    releaseAssistantSave = resolve;
+  });
+  const assistantSaveStarted = new Promise<void>((resolve) => {
+    markAssistantSaveStarted = resolve;
+  });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.addInitScript(() => {
     localStorage.setItem("sara-e2e-signed-out", "false");
@@ -169,6 +177,10 @@ test("real ChatWindow keeps the split composer in Sara's column and resizes the 
       await route.fulfill({ json: { conversation: { id: "split-workspace-e2e" } } });
     } else if (url.pathname === "/api/conversations/split-workspace-e2e") {
       await route.fulfill({ json: { conversation: { messages: [] } } });
+    } else if (url.pathname.endsWith("/messages") && request.postDataJSON()?.role === "assistant") {
+      markAssistantSaveStarted();
+      await assistantSaveGate;
+      await route.fulfill({ status: 500, json: { error: "save failed" } });
     } else if (url.pathname.endsWith("/messages")) {
       await route.fulfill({ json: { message: { id: `message-${Date.now()}` } } });
     } else {
@@ -176,6 +188,43 @@ test("real ChatWindow keeps the split composer in Sara's column and resizes the 
     }
   });
   await page.goto("/chat", { waitUntil: "domcontentloaded" });
+
+  const saraWordmark = page.getByTestId("chat-home-wordmark");
+  await expect(saraWordmark).toBeVisible();
+  await expect(page.getByRole("heading", { name: "SARA", exact: true })).toBeVisible();
+  await expect(saraWordmark.locator("img")).toHaveAttribute("src", "/logos/sara-wordmark.svg");
+  for (const prompt of ["Explain a concept", "Help me write", "Summarize a document"]) {
+    await expect(page.getByRole("button", { name: prompt })).toHaveCount(0);
+  }
+  await expect(page.getByRole("button", { name: "Add context" })).toBeVisible();
+  await expect(page.getByTestId("chat-composer-shell")).toHaveCSS("border-radius", "16px");
+
+  const primaryRail = page.getByTestId("primary-navigation-rail");
+  const accountTrigger = primaryRail.getByRole("button", {
+    name: "Account menu for Alexandra Mobile Audit",
+  });
+  await expect(accountTrigger).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Chat history" })).not.toContainText(
+    "Alexandra Mobile Audit"
+  );
+  await accountTrigger.hover();
+  const accountMenu = page.getByRole("menu", { name: "Account menu" });
+  await expect(accountMenu).toBeVisible();
+  await expect(accountMenu).toContainText("Free");
+  await expect(accountMenu.getByRole("menuitem", { name: "Archive" })).toBeVisible();
+  await expect(accountMenu.getByRole("menuitem", { name: "Feedback" })).toBeVisible();
+  await expect(accountMenu.getByRole("menuitem", { name: "Log out" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(accountMenu).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileAccountTrigger = page
+    .getByTestId("mobile-account-menu")
+    .getByRole("button", { name: "Account menu for Alexandra Mobile Audit" });
+  await expect(mobileAccountTrigger).toBeVisible();
+  await mobileAccountTrigger.click();
+  await expect(page.getByRole("menu", { name: "Account menu" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1280, height: 900 });
 
   // A controllable browser stream lets the real ChatWindow receive live swarm progress
   // and remain open while its preview is inspected and resized.
@@ -292,4 +341,11 @@ test("real ChatWindow keeps the split composer in Sara's column and resizes the 
   const initialTimer = await timer.textContent();
   await expect(timer).not.toHaveText(initialTimer ?? "", { timeout: 2_500 });
   await page.evaluate(() => window.dispatchEvent(new Event("e2e-finish-chat-stream")));
+  await expect(page.getByText("Done.", { exact: true })).toBeVisible();
+  await assistantSaveStarted;
+  await expect(page.getByRole("region", { name: "Active runs" })).toHaveCount(0);
+  releaseAssistantSave();
+  await expect(
+    page.getByText("Your reply is visible here, but could not be saved to chat history.")
+  ).toBeVisible();
 });

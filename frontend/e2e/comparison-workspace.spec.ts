@@ -96,16 +96,36 @@ test.describe("comparison workspace integration", () => {
     expect(switchButtonStyle.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
     expect(switchButtonStyle.color).not.toBe("rgba(0, 0, 0, 0)");
 
-    for (const badge of [
-      page.locator("tbody").getByText("Best match").first(),
-      page.locator("tbody").getByText("Unsourced, estimate").first(),
+    const comparisonTable = page.getByRole("table");
+    const tableStyle = await comparisonTable.evaluate((element) => ({
+      backgroundColor: getComputedStyle(element).backgroundColor,
+      color: getComputedStyle(element).color,
+      winnerBackground: getComputedStyle(element.querySelector("tbody tr")!).backgroundColor,
+    }));
+    expect(tableStyle.backgroundColor).toBe("rgb(255, 255, 255)");
+    expect(["oklch(0.269 0 none)", "rgb(38, 38, 38)"]).toContain(tableStyle.color);
+    expect(["oklch(0.97 0 none)", "rgb(245, 245, 245)"]).toContain(
+      tableStyle.winnerBackground
+    );
+
+    for (const { badge, backgroundColors } of [
+      {
+        badge: page.locator("tbody").getByText("Best match").first(),
+        backgroundColors: ["rgb(255, 255, 255)"],
+      },
+      {
+        badge: page.locator("tbody").getByText("Unsourced, estimate").first(),
+        backgroundColors: ["oklch(0.97 0 none)", "rgb(245, 245, 245)"],
+      },
     ]) {
       const badgeStyle = await badge.evaluate((element) => ({
         borderWidth: getComputedStyle(element).borderTopWidth,
         backgroundColor: getComputedStyle(element).backgroundColor,
+        color: getComputedStyle(element).color,
       }));
       expect(badgeStyle.borderWidth).toBe("0px");
-      expect(badgeStyle.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+      expect(backgroundColors).toContain(badgeStyle.backgroundColor);
+      expect(["oklch(0.269 0 none)", "rgb(38, 38, 38)"]).toContain(badgeStyle.color);
     }
     const sortStyle = await page.getByLabel("Sort options").evaluate((element) => ({
       borderWidth: getComputedStyle(element).borderTopWidth,
