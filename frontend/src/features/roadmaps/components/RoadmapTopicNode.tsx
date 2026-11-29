@@ -97,7 +97,7 @@ export const RoadmapTopicNode = memo(({ data }: NodeProps & { data: RoadmapTopic
       <div
         onClick={() => onSelectChapter(row)}
         title={`p. ${startPage} · Click for topic details`}
-        className={`w-[230px] h-[40px] rounded-xl px-2.5 flex items-center border transition-all duration-150 cursor-pointer shadow-none hover:-translate-y-0.5 ${
+        className={`w-[230px] h-[40px] rounded-none px-2.5 flex items-center border transition-all duration-150 cursor-pointer shadow-none hover:-translate-y-0.5 ${
           isSelected
             ? "bg-white text-neutral-900 font-semibold border-neutral-900 ring-1 ring-neutral-900/10"
             : status === "completed"

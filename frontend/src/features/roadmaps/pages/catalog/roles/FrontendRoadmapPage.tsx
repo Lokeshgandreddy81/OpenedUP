@@ -193,7 +193,7 @@ const StageRow: React.FC<{
   const isFlexible = stage.node.status === "optional";
 
   return (
-    <div className="relative grid gap-4 md:grid-cols-[minmax(0,1fr)_272px_minmax(0,1fr)] md:items-start md:gap-5">
+    <div className="roadmap-stage-row relative grid gap-4 md:grid-cols-[minmax(0,1fr)_272px_minmax(0,1fr)] md:items-start md:gap-5">
       <div className="order-2 md:order-1">
         <BranchColumn groups={stage.left} side="left" onSelectRoadmap={onSelectRoadmap} />
       </div>

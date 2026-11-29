@@ -33,7 +33,7 @@ export const SpineMilestoneNode = memo(({ data }: NodeProps & { data: SpineMiles
       />
 
       {/* Milestone Box (Monochrome) */}
-      <div className="w-[240px] h-[44px] rounded-xl px-3.5 flex items-center justify-center border-0 transition-all duration-150 shadow-none hover:-translate-y-0.5 relative bg-neutral-900 text-white">
+      <div className="w-[240px] h-[44px] rounded-none px-3.5 flex items-center justify-center border-0 transition-all duration-150 shadow-none hover:-translate-y-0.5 relative bg-neutral-900 text-white">
         <span className="font-semibold text-[13.5px] tracking-tight text-center truncate">
           {title}
         </span>

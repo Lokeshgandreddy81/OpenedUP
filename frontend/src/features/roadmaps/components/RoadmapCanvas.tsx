@@ -467,7 +467,7 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
           )}
           {/* SVG Connectors behind nodes */}
           <svg
-            className="absolute inset-0 pointer-events-none"
+            className="absolute inset-0 z-0 pointer-events-none"
             width={layout.containerWidth}
             height={layout.totalHeight}
           >
@@ -611,7 +611,7 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
                 height: `${m.height}px`,
               }}
             >
-              <div className="w-full h-full rounded-xl px-3.5 flex items-center justify-center border border-transparent relative cursor-default bg-black text-white">
+              <div className="w-full h-full rounded-none px-3.5 flex items-center justify-center border border-transparent relative cursor-default bg-black text-white">
                 <span className="font-bold text-[14px] tracking-tight text-center truncate">
                   {m.title}
                 </span>
@@ -683,7 +683,7 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
                     setSelectedTopic(t);
                   }}
                   title={`p. ${t.startPage || 1} · Click for topic details`}
-                  className={`w-full h-full rounded-xl px-2.5 flex items-center border border-transparent cursor-pointer transition-colors duration-150 ${
+                  className={`w-full h-full rounded-none px-2.5 flex items-center border border-transparent cursor-pointer transition-colors duration-150 ${
                     isSelected
                       ? "bg-white text-black font-semibold ring-1 ring-black/10"
                       : t.status === "completed"
@@ -739,8 +739,8 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
                 height: `${cp.height}px`,
               }}
             >
-              <div className="w-full h-full px-3 py-2 bg-transparent border border-transparent rounded-xl shadow-none flex flex-col items-center text-center justify-center">
-                <div className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-neutral-100 text-[10px] font-mono font-semibold text-neutral-800 uppercase tracking-wider mb-1 border-0">
+              <div className="w-full h-full px-3 py-2 bg-transparent border border-transparent rounded-none shadow-none flex flex-col items-center text-center justify-center">
+                <div className="inline-flex items-center px-2.5 py-0.5 rounded-none bg-neutral-100 text-[10px] font-mono font-semibold text-neutral-800 uppercase tracking-wider mb-1 border-0">
                   <span>{cp.badge}</span>
                 </div>
                 <p className="text-[11.5px] font-medium text-neutral-600 leading-snug">

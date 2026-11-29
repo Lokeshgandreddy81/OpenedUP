@@ -28,8 +28,8 @@ export const RoadmapCheckpointNode = memo(
         />
 
         {/* Checkpoint Callout Card */}
-        <div className="w-[280px] p-3.5 bg-transparent border-0 rounded-xl shadow-none flex flex-col items-center text-center">
-          <div className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-neutral-100 border-0 text-[10.5px] font-mono font-semibold text-neutral-800 uppercase tracking-wider mb-2">
+        <div className="w-[280px] p-3.5 bg-transparent border-0 rounded-none shadow-none flex flex-col items-center text-center">
+          <div className="inline-flex items-center px-2.5 py-0.5 rounded-none bg-neutral-100 border-0 text-[10.5px] font-mono font-semibold text-neutral-800 uppercase tracking-wider mb-2">
             <span>{badge}</span>
           </div>
 
@@ -39,7 +39,7 @@ export const RoadmapCheckpointNode = memo(
             <button
               type="button"
               onClick={onAction}
-              className="mt-2.5 px-3.5 py-1.5 rounded-full bg-neutral-900 hover:bg-black border-0 text-[11px] font-medium text-white transition-colors cursor-pointer"
+              className="mt-2.5 px-3.5 py-1.5 rounded-none bg-neutral-900 hover:bg-black border-0 text-[11px] font-medium text-white transition-colors cursor-pointer"
             >
               {buttonText}
             </button>

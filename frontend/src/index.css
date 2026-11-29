@@ -67,6 +67,11 @@
   z-index: 80;
 }
 
+/* Keep node cards and their status markers square across roadmap templates. */
+.roadmap-stage-row [class*="rounded-"] {
+  border-radius: 0 !important;
+}
+
 @media (max-width: 639px) {
   [data-roadmap-detail-open="true"] button[aria-label^="Back"] {
     left: 1rem;
