@@ -7,7 +7,6 @@ import type {
   ChatSwarmState,
 } from "@charan-interiors/contracts";
 import { AssistantResponse } from "./AssistantResponse";
-import { TosaraThinkingAnimation, type ThinkingAnimationState } from "./TosaraThinkingAnimation";
 import { ActivityTimeline } from "./ActivityTimeline";
 import type { LiveChatActivity } from "./thinkingProgress";
 
@@ -391,22 +390,7 @@ export function AgentSwarmPanel({
     (message) => message.kind === "reconciliation"
   ).length;
   const isTerminalRun = ["completed", "failed", "cancelled"].includes(swarm.phase);
-  const animationState: ThinkingAnimationState =
-    swarm.phase === "planning"
-      ? "planning"
-      : swarm.phase === "spawning" || swarm.phase === "deliberating" || swarm.phase === "handoffs"
-        ? "working"
-        : swarm.phase === "verifying"
-          ? "verifying"
-          : swarm.phase === "synthesizing"
-            ? "synthesizing"
-            : swarm.phase === "completed"
-              ? "complete"
-              : swarm.phase === "cancelled"
-                ? "stopped"
-                : swarm.phase === "failed"
-                  ? "error"
-                  : "thinking";
+  const hasRunningAgents = swarm.agents.some((agent) => agent.status === "running");
   const hasCoordination = coordinationMessages.length > 0;
   const showCoordinationFeed =
     isExpanded && hasCoordination && (isActiveRun || (isTerminalRun && isCoordinationExpanded));
@@ -477,11 +461,7 @@ export function AgentSwarmPanel({
             onClick={() => setIsExpanded((previous) => !previous)}
             className="mb-2 inline-flex min-w-0 items-center gap-2 rounded-full border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-700 transition-colors hover:border-blue-300 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
           >
-            <TosaraThinkingAnimation
-              size="compact"
-              state={animationState}
-              label={completionLabel}
-            />
+            {hasRunningAgents && <SubagentMatrixIndicator />}
             <span className="truncate">{completionLabel}</span>
             <span className="shrink-0 rounded-full bg-neutral-100 px-2 py-0.5 text-xs tabular-nums">
               {countLabel}

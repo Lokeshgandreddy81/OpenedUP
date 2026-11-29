@@ -101,7 +101,7 @@ test("only running subagents mount the micro matrix and missing archetypes use G
       },
     })
   );
-  assert.equal((markup.match(/data-testid="subagent-matrix-indicator"/g) ?? []).length, 1);
+  assert.equal((markup.match(/data-testid="subagent-matrix-indicator"/g) ?? []).length, 2);
   assert.match(markup, />Explorer</);
   assert.match(markup, />General</);
 });
@@ -684,13 +684,13 @@ test("active agent marks follow running and peer-review states only", async () =
   const runningMarkup = render("running");
   assert.match(runningMarkup, /data-agent-status="running"/);
   assert.match(runningMarkup, /aria-label="Architecture specialist analysis; Working"/);
-  assert.match(runningMarkup, /data-state="working"/);
+  assert.match(runningMarkup, /data-testid="subagent-matrix-indicator"/);
   assert.match(runningMarkup, /Launching 1 specialist/);
 
   const reviewingMarkup = render("completed", "pending");
   assert.match(reviewingMarkup, /data-review-status="pending"/);
   assert.match(reviewingMarkup, /aria-label="Architecture specialist analysis; Reviewing"/);
-  assert.match(reviewingMarkup, /data-state="working"/);
+  assert.doesNotMatch(reviewingMarkup, /data-testid="subagent-matrix-indicator"/);
 
   const completeMarkup = render("completed", "completed");
   assert.doesNotMatch(completeMarkup, /agent-swarm-cell-active/);
