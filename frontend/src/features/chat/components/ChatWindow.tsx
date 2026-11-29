@@ -1,4 +1,12 @@
-import React, { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from "react";
+import React, {
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useCallback,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+} from "react";
 import { ChatSidebar } from "./ChatSidebar";
 import { ChatMessages } from "./ChatMessages";
 import { ChatInput } from "./ChatInput";
@@ -43,6 +51,7 @@ import {
 import { getConversationSkills, SkillsMenuModal, type SkillItem } from "../../skills";
 import { WelcomeCinematicModal } from "./WelcomeCinematicModal";
 import { SubagentLifecycleDock } from "./SubagentLifecycleDock";
+import { chatRunStore } from "../state/chatRunStore";
 import { useFeatureIntroModal } from "../../../app/hooks/useFeatureIntroModal";
 import {
   applyChatProgressEvent,
@@ -61,6 +70,10 @@ interface ScopedDiagramPreview {
 
 function getSelectableChatModel(model?: AiModelId): AiModelId {
   return model && getModelMeta(model).isChatModel ? model : DEFAULT_CHAT_MODEL;
+}
+
+function isDraftConversationId(id: string): boolean {
+  return id.startsWith("draft:") || id.startsWith("chat-");
 }
 
 const GhostIcon: React.FC<{ size?: number; className?: string }> = ({
@@ -307,14 +320,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     if (hour >= 17 && hour < 22) return "Good evening";
     return "Good night";
   }, []);
-  const [imageUploadProgress, setImageUploadProgress] = useState<{
-    messageId: string;
-    total: number;
-    completed: number;
-  } | null>(null);
   const [artifactActionError, setArtifactActionError] = useState("");
   const [retryActionError, setRetryActionError] = useState("");
-  const [saveMessageWarning, setSaveMessageWarning] = useState("");
   const pendingUserMessageSavesRef = useRef(
     new Map<string, { conversationId: string; persistedId: Promise<string | null> }>()
   );
@@ -410,12 +417,37 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     handleSelectView("scheduled");
   }, [handleSelectView, onOpenScheduledTasks]);
 
-  const [isThinking, setIsThinking] = useState(false);
+  const chatRunSnapshots = useSyncExternalStore(
+    chatRunStore.subscribe,
+    chatRunStore.getSnapshot,
+    chatRunStore.getSnapshot
+  );
   const [activeConversationId, setActiveConversationId] = useState<string>("");
   const activeConversationIdRef = useRef(activeConversationId);
   activeConversationIdRef.current = activeConversationId;
   const [isTemporaryChat, setIsTemporaryChat] = useState(false);
-  const composerDraftScopeId = `${isTemporaryChat ? "temporary" : "saved"}:${activeConversationId || "new"}`;
+  const [temporaryRunKey, setTemporaryRunKey] = useState(() => `temporary:${crypto.randomUUID()}`);
+  const temporaryRunKeyRef = useRef(temporaryRunKey);
+  temporaryRunKeyRef.current = temporaryRunKey;
+  const currentRunKey = isTemporaryChat ? temporaryRunKey : activeConversationId;
+  const currentRunKeyRef = useRef(currentRunKey);
+  currentRunKeyRef.current = currentRunKey;
+  const currentRun = currentRunKey ? chatRunStore.getRun(currentRunKey) ?? null : null;
+  const isThinking = currentRun?.status === "streaming";
+  const isResponding = currentRun?.isResponding ?? false;
+  const thinkingElapsedSeconds = currentRun?.elapsedSeconds ?? 0;
+  const thinkingProgress = currentRun?.thinkingProgress ?? null;
+  const visualRepairStatus = currentRun?.visualRepairStatus ?? null;
+  const clarificationRequest = currentRun?.clarificationRequest ?? null;
+  const imageUploadProgress = currentRun?.imageUploadProgress ?? null;
+  const saveMessageWarning = currentRun?.saveMessageWarning ?? "";
+  const activeClientRunCount = chatRunSnapshots.filter((run) => !run.streamSettled).length;
+  const hasClientRunCapacity = activeClientRunCount < 3;
+  const showClientLimitNotice = !hasClientRunCapacity && !isThinking;
+  const currentRunStillSettling = Boolean(currentRun && !currentRun.streamSettled);
+  const isSendDisabled =
+    (!hasClientRunCapacity || currentRunStillSettling) && !isThinking;
+  const composerDraftScopeId = `${isTemporaryChat ? "temporary" : "saved"}:${currentRunKey || "new"}`;
   const [diagramPreview, setDiagramPreview] = useState<DiagramPreview | null>(null);
   const [availableDiagramPreviews, setAvailableDiagramPreviews] = useState<ScopedDiagramPreview[]>(
     []
@@ -573,31 +605,18 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       registerDiagramPreview,
     ]
   );
-  const [isResponding, setIsResponding] = useState(false);
-  const [thinkingElapsedSeconds, setThinkingElapsedSeconds] = useState(0);
-  const [thinkingProgress, setThinkingProgress] = useState<LiveChatProgress | null>(null);
-  const [visualRepairStatus, setVisualRepairStatus] = useState<string | null>(null);
-  const [clarificationRequest, setClarificationRequest] = useState<ChatClarificationRequest | null>(
-    null
-  );
-  const activeRequestControllerRef = useRef<AbortController | null>(null);
-  const generationStartedAtRef = useRef<number | null>(null);
-  const userStoppedRequestRef = useRef(false);
   const [temporaryMessages, setTemporaryMessages] = useState<ChatMessage[]>([]);
 
   useEffect(() => {
-    if (!isThinking || generationStartedAtRef.current === null) return;
+    if (!isThinking || !currentRunKey) return;
 
     const updateElapsedTime = () => {
-      const startedAt = generationStartedAtRef.current;
-      if (startedAt !== null) {
-        setThinkingElapsedSeconds((Date.now() - startedAt) / 1000);
-      }
+      chatRunStore.updateElapsed(currentRunKey);
     };
     updateElapsedTime();
     const timer = window.setInterval(updateElapsedTime, 250);
     return () => window.clearInterval(timer);
-  }, [isThinking]);
+  }, [currentRunKey, isThinking]);
 
   // Cleared all dummy chats: Start fresh with an empty list
   const [conversations, setConversations] = useState<ChatConversation[]>([]);
@@ -606,6 +625,21 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const visibleConversations = useMemo(
     () => (conversationsReady ? conversations : []),
     [conversationsReady, conversations]
+  );
+  const conversationsWithRunStatus = useMemo(
+    () =>
+      visibleConversations.map((conversation) => {
+        const run = chatRunSnapshots.find(
+          (candidate) =>
+            candidate.conversationId === conversation.id || candidate.runKey === conversation.id
+        );
+        return {
+          ...conversation,
+          isLoading: conversation.isLoading || run?.status === "streaming",
+          hasDot: conversation.hasDot || run?.hasUnreadCompletion === true,
+        };
+      }),
+    [chatRunSnapshots, visibleConversations]
   );
   const [enabledSkills, setEnabledSkills] = useState<SkillItem[]>([]);
   const [isSkillsModalOpen, setIsSkillsModalOpen] = useState(false);
@@ -684,17 +718,13 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   }, [activeConversationId, user?.uid]);
 
   useEffect(() => {
+    chatRunStore.setIdentity(currentUserId);
     setConversations([]);
     setActiveConversationId("");
     setLoadedConversationsUserId(null);
     setTemporaryMessages([]);
     setIsTemporaryChat(false);
     setEnabledSkills([]);
-    activeRequestControllerRef.current?.abort();
-    activeRequestControllerRef.current = null;
-    userStoppedRequestRef.current = false;
-    setIsThinking(false);
-    setIsResponding(false);
     if (!currentUserId) {
       setLoadedConversationsUserId(null);
       return;
@@ -781,7 +811,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     (messageId: string, attachmentIndex: number, storagePath: string, mimeType: string) => {
       const conversationId = activeConversationId;
       const userId = user?.uid;
-      if (!userId || !conversationId || isTemporaryChat || conversationId.startsWith("chat-")) {
+      if (!userId || !conversationId || isTemporaryChat || isDraftConversationId(conversationId)) {
         return Promise.resolve(undefined);
       }
       const requestKey = `${conversationId}:${messageId}:${attachmentIndex}:${storagePath}`;
@@ -856,10 +886,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   // Handle + New chat
   const handleNewChat = useCallback(() => {
     setActiveView("chat");
-    if (isTemporaryChat) {
-      setTemporaryMessages([]);
-    }
-    const newId = `chat-${Date.now()}`;
+    const newId = `draft:${crypto.randomUUID()}`;
     const newChat: ChatConversation = {
       id: newId,
       title: "New chat",
@@ -870,11 +897,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     setConversations((prev) => [
       newChat,
       ...prev.filter(
-        (conversation) => conversation.messages.length > 0 || !conversation.id.startsWith("chat-")
+        (conversation) => conversation.messages.length > 0 || !isDraftConversationId(conversation.id)
       ),
     ]);
     setActiveConversationId(newId);
-  }, [isTemporaryChat, selectedModel]);
+  }, [selectedModel]);
 
   // Server-backed conversation actions only update local state after the server confirms them.
   const updateConversation = useCallback(
@@ -883,7 +910,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       changes: Partial<Pick<ChatConversation, "isPinned" | "title" | "isArchived">>
     ) => {
       try {
-        if (user && !id.startsWith("chat-")) {
+        if (user && !isDraftConversationId(id)) {
           const response = await authenticatedChatFetch(
             `/api/conversations/${encodeURIComponent(id)}`,
             {
@@ -936,7 +963,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const handleRestoreConversation = useCallback(
     async (id: string): Promise<boolean> => {
       try {
-        if (user && !id.startsWith("chat-")) {
+        if (user && !isDraftConversationId(id)) {
           const response = await authenticatedChatFetch(
             `/api/conversations/${encodeURIComponent(id)}`,
             {
@@ -965,7 +992,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     async (id: string): Promise<boolean> => {
       if (!(await handleRestoreConversation(id))) return false;
       setIsTemporaryChat(false);
-      setTemporaryMessages([]);
+      chatRunStore.clearUnread(id);
       setActiveConversationId(id);
       const conversation = conversations.find((item) => item.id === id);
       if (conversation?.model) setSelectedModel(getSelectableChatModel(conversation.model));
@@ -976,10 +1003,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   );
 
   const stopGeneration = useCallback(() => {
-    if (!activeRequestControllerRef.current) return;
-    userStoppedRequestRef.current = true;
-    activeRequestControllerRef.current.abort();
-  }, []);
+    if (!currentRunKey) return;
+    chatRunStore.stopRun(currentRunKey);
+  }, [currentRunKey]);
 
   // Handle BYOK routing and stream each chat turn into the active conversation.
   const handleSendMessage = useCallback(
@@ -990,21 +1016,51 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       priorMessagesOverride?: ChatMessage[],
       attachments: ChatAttachmentFile[] = []
     ) => {
-      if (activeRequestControllerRef.current) return;
+      let targetId = activeConversationId;
+      const existingTarget = conversations.find((conversation) => conversation.id === targetId);
+      const isEmptyLocalDraft = Boolean(
+        targetId && isDraftConversationId(targetId) && existingTarget?.messages.length === 0
+      );
+      const startsNewConversation = Boolean(
+        !isTemporaryChat && (!targetId || !existingTarget || isEmptyLocalDraft)
+      );
+      if (startsNewConversation && !(targetId && isDraftConversationId(targetId))) {
+        targetId = `draft:${crypto.randomUUID()}`;
+      }
+      let runKey = isTemporaryChat ? temporaryRunKey : targetId;
+      if (!runKey) {
+        runKey = `draft:${crypto.randomUUID()}`;
+        targetId = runKey;
+      }
       setDiagramPreview(null);
-      setClarificationRequest(null);
       const ownerUserId = user?.uid ?? null;
       const controller = new AbortController();
-      activeRequestControllerRef.current = controller;
-      userStoppedRequestRef.current = false;
-      setIsThinking(true);
-      setIsResponding(false);
-      setVisualRepairStatus(null);
-      setThinkingProgress(getInitialChatProgress());
+      const startedAt = Date.now();
+      const runStart = chatRunStore.startRun({
+        runKey,
+        conversationId:
+          isTemporaryChat || isDraftConversationId(runKey) ? null : runKey,
+        ownerUserId,
+        abortController: controller,
+        startedAt,
+      });
+      if (!runStart.ok) {
+        setComposerDraftPrompt(text);
+        setComposerDraftNonce((nonce) => nonce + 1);
+        return;
+      }
+      chatRunStore.updateRun(runKey, (run) => ({
+        ...run,
+        thinkingProgress: getInitialChatProgress(),
+        clarificationRequest: null,
+        visualRepairStatus: null,
+        imageUploadProgress: null,
+        saveMessageWarning: null,
+        isResponding: false,
+      }));
       let requestProgress: LiveChatProgress = getInitialChatProgress();
-      const generationStartMs = Date.now();
-      generationStartedAtRef.current = generationStartMs;
-      setThinkingElapsedSeconds(1);
+      const generationStartMs = startedAt;
+      chatRunStore.updateElapsed(runKey, startedAt + 1000);
       const requestTimeoutId: ReturnType<typeof setTimeout> = setTimeout(
         () => controller.abort(),
         90000
@@ -1012,14 +1068,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       const stoppedForIdentityChange = () => {
         if (currentUserIdRef.current === ownerUserId) return false;
         clearTimeout(requestTimeoutId);
-        if (activeRequestControllerRef.current === controller) {
-          activeRequestControllerRef.current = null;
-        }
         return true;
       };
       let pendingStreamMessageId: string | null = null;
       let streamedAssistantMessage: ChatMessage | null = null;
-      let targetId = activeConversationId;
       let userMessageSavePromise: Promise<void> | null = null;
       let userMessageWasSaved = false;
       let flushPendingStreamText = () => {};
@@ -1034,7 +1086,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           performance.clearMarks("chat:first-token-rendered");
           performance.mark("chat:send-click");
         }
-        setSaveMessageWarning("");
         setRetryActionError("");
         const userMessage: ChatMessage = {
           id: `msg-u-${crypto.randomUUID()}`,
@@ -1072,18 +1123,13 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         streamedAssistantMessage = optimisticAssistantMessage;
         const imageCount = chatImageAttachments(attachments).length;
         if (imageCount > 0) {
-          setImageUploadProgress({
-            messageId: userMessage.id,
-            total: imageCount,
-            completed: 0,
-          });
+          chatRunStore.updateRun(runKey, (run) => ({
+            ...run,
+            imageUploadProgress: { messageId: userMessage.id, total: imageCount, completed: 0 },
+          }));
         }
 
-        let isNewConversation = false;
-        const existingTarget = conversations.find((conversation) => conversation.id === targetId);
-        const isEmptyLocalDraft = Boolean(
-          targetId?.startsWith("chat-") && existingTarget && existingTarget.messages.length === 0
-        );
+        let isNewConversation = startsNewConversation;
         if (isTemporaryChat) {
           setTemporaryMessages((prev) => [
             ...(priorMessagesOverride ?? prev),
@@ -1093,10 +1139,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           if (import.meta.env.DEV) {
             requestAnimationFrame(() => performance.mark("chat:user-message-rendered"));
           }
-        } else if (!targetId || !existingTarget || isEmptyLocalDraft) {
-          isNewConversation = true;
-          const tempId = isEmptyLocalDraft && targetId ? targetId : `chat-${Date.now()}`;
-          targetId = tempId;
+        } else if (startsNewConversation) {
+          const tempId = targetId;
           const newConv: ChatConversation = {
             id: tempId,
             title: text.slice(0, 24) + (text.length > 24 ? "..." : ""),
@@ -1134,11 +1178,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               }
             } catch {
               if (stoppedForIdentityChange()) return;
-              // Roll back optimistic conversation to avoid ghost chats or stuck spinners.
-              // The finally block will always clear activeRequestControllerRef and timeouts.
+              // Roll back the draft if the server could not create its persisted conversation.
               setConversations((prev) => prev.filter((c) => c.id !== tempId));
               setActiveConversationId((prev) => (prev === tempId ? "" : prev));
-              setIsThinking(false);
               setComposerDraftPrompt(text);
               setComposerDraftNonce((n) => n + 1);
               return;
@@ -1149,6 +1191,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             if (createdRealId) {
               const realId = createdRealId;
               targetId = realId;
+              chatRunStore.promoteDraft(runKey, realId);
+              runKey = realId;
               // Swap temporary client ID to real server ID without losing messages or stream state
               setConversations((prev) =>
                 prev.map((c) => (c.id === tempId ? { ...c, id: realId } : c))
@@ -1179,7 +1223,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         if (import.meta.env.DEV && !isNewConversation) {
           performance.mark("chat:conversation-created");
         }
-        if (user && !isTemporaryChat && !targetId.startsWith("chat-")) {
+        if (user && !isTemporaryChat && !isDraftConversationId(targetId)) {
           const currentTargetId = targetId;
           const currentClientId = userMessage.id;
           const savePayload = {
@@ -1223,15 +1267,19 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                   user.uid
                 );
                 if (!titleResponse.ok) {
-                  setSaveMessageWarning(
-                    "This chat's title could not be updated, but your message is still being sent."
-                  );
+                  chatRunStore.updateRun(runKey, (run) => ({
+                    ...run,
+                    saveMessageWarning:
+                      "This chat's title could not be updated, but your message is still being sent.",
+                  }));
                 }
               } catch (e) {
                 if (!controller.signal.aborted) {
-                  setSaveMessageWarning(
-                    "This chat's title could not be updated, but your message is still being sent."
-                  );
+                  chatRunStore.updateRun(runKey, (run) => ({
+                    ...run,
+                    saveMessageWarning:
+                      "This chat's title could not be updated, but your message is still being sent.",
+                  }));
                 }
                 console.warn("Failed to update conversation title:", e);
               }
@@ -1244,6 +1292,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify(savePayload),
+                  signal: chatRunStore.getIdentitySignal(ownerUserId),
                 },
                 user.uid
               );
@@ -1265,7 +1314,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               } catch (retryErr) {
                 console.warn("User message save failed after retry:", retryErr);
                 if (!stoppedForIdentityChange()) {
-                  setSaveMessageWarning("User message could not be saved to conversation history.");
+                  chatRunStore.updateRun(runKey, (run) => ({
+                    ...run,
+                    saveMessageWarning: "User message could not be saved to conversation history.",
+                  }));
                 }
                 return;
               }
@@ -1280,11 +1332,13 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 if (stoppedForIdentityChange()) return;
                 const savedId = savedData.message?.id;
                 if (savedId) {
-                  setImageUploadProgress((progress) =>
-                    progress?.messageId === currentClientId
-                      ? { ...progress, messageId: savedId }
-                      : progress
-                  );
+                  chatRunStore.updateRun(runKey, (run) => ({
+                    ...run,
+                    imageUploadProgress:
+                      run.imageUploadProgress?.messageId === currentClientId
+                        ? { ...run.imageUploadProgress, messageId: savedId }
+                        : run.imageUploadProgress,
+                  }));
                   userMessage.id = savedId;
                   setConversations((prev) =>
                     prev.map((conv) =>
@@ -1319,9 +1373,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           }
         }
 
-        const priorMessages =
-          priorMessagesOverride ??
-          (isTemporaryChat ? temporaryMessages : activeConversation?.messages || []);
+        const priorMessages = priorMessagesOverride ??
+          (isTemporaryChat ? temporaryMessages : existingTarget?.messages || []);
 
         // Resolve BYOK credentials for the selected model
         const providerConfig = getProviderChatRequestConfig(model, user?.uid ?? null);
@@ -1339,9 +1392,12 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               controller.signal
             );
             uploadedImageCount += 1;
-            setImageUploadProgress((progress) =>
-              progress ? { ...progress, completed: uploadedImageCount } : progress
-            );
+            chatRunStore.updateRun(runKey, (run) => ({
+              ...run,
+              imageUploadProgress: run.imageUploadProgress
+                ? { ...run.imageUploadProgress, completed: uploadedImageCount }
+                : null,
+            }));
             return {
               id: image.id,
               name: image.name,
@@ -1358,7 +1414,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           user &&
           !isTemporaryChat &&
           targetId &&
-          !targetId.startsWith("chat-") &&
+          !isDraftConversationId(targetId) &&
           userMessageSavePromise
         ) {
           await userMessageSavePromise;
@@ -1386,14 +1442,16 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ attachments: durableAttachments }),
-                signal: controller.signal,
+                signal: chatRunStore.getIdentitySignal(ownerUserId),
               },
               user.uid
             );
             if (!attachmentResponse.ok) {
-              setSaveMessageWarning(
-                "Your images were sent, but couldn’t be saved to this message’s history."
-              );
+              chatRunStore.updateRun(runKey, (run) => ({
+                ...run,
+                saveMessageWarning:
+                  "Your images were sent, but couldn’t be saved to this message’s history.",
+              }));
             } else {
               setConversations((previous) =>
                 previous.map((conversation) =>
@@ -1463,6 +1521,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             if (currentUserIdRef.current !== ownerUserId) return;
             assistantMessage = { ...assistantMessage, ...patch };
             streamedAssistantMessage = assistantMessage;
+            chatRunStore.updateRun(runKey, (run) => ({
+              ...run,
+              streamingContent: assistantMessage.content,
+            }));
             if (isTemporaryChat)
               setTemporaryMessages((prev) =>
                 prev.map((m) => (m.id === msgId ? assistantMessage : m))
@@ -1559,8 +1621,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                   1,
                   Math.ceil((firstTokenAt - generationStartMs) / 1000)
                 );
-                setThinkingElapsedSeconds(elapsedThinking);
-                setIsResponding(true);
+                chatRunStore.updateRun(runKey, (run) => ({
+                  ...run,
+                  elapsedSeconds: elapsedThinking,
+                  isResponding: true,
+                }));
                 updateAssistant({ thinkingTime: `${elapsedThinking}s` });
                 queueStreamText(delta);
                 return;
@@ -1582,27 +1647,41 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     type: "done",
                     swarmState: event.data.swarmState,
                   }) ?? requestProgress;
-                if (requestProgress.mode === "swarm") setThinkingProgress(requestProgress);
+                if (requestProgress.mode === "swarm") {
+                  chatRunStore.updateRun(runKey, (run) => ({
+                    ...run,
+                    thinkingProgress: requestProgress,
+                  }));
+                }
                 return;
               }
               if (event.type !== "progress") return;
               const repairStatus = extractVisualRepairStatus(event);
               if (repairStatus) {
-                setVisualRepairStatus(repairStatus);
+                chatRunStore.updateRun(runKey, (run) => ({
+                  ...run,
+                  visualRepairStatus: repairStatus,
+                }));
               }
               const clarification = parseChatClarificationRequest(event.data);
               if (clarification) {
                 clarificationReceived = true;
                 requestProgress = getInitialChatProgress();
-                setClarificationRequest(clarification);
-                setThinkingProgress(null);
-                setVisualRepairStatus(null);
-                setIsResponding(true);
+                chatRunStore.updateRun(runKey, (run) => ({
+                  ...run,
+                  clarificationRequest: clarification,
+                  thinkingProgress: null,
+                  visualRepairStatus: null,
+                  isResponding: true,
+                }));
                 return;
               }
               requestProgress =
                 applyChatProgressEvent(requestProgress, event.data) ?? requestProgress;
-              setThinkingProgress(requestProgress);
+              chatRunStore.updateRun(runKey, (run) => ({
+                ...run,
+                thinkingProgress: requestProgress,
+              }));
             }
           );
           flushPendingStreamText();
@@ -1627,8 +1706,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               );
             }
             if (userMessageSavePromise) await userMessageSavePromise;
-            setIsThinking(false);
-            setIsResponding(false);
+            chatRunStore.updateRun(runKey, (run) => ({ ...run, isResponding: false }));
+            chatRunStore.completeRun(runKey, currentRunKeyRef.current);
             return;
           }
           const elapsedThinking = firstTokenAt
@@ -1642,15 +1721,14 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             ...(requestProgress.mode === "swarm" ? { swarmState: requestProgress.swarm } : {}),
           });
           pendingStreamMessageId = null;
-          setIsThinking(false);
-          setIsResponding(false);
+          chatRunStore.updateRun(runKey, (run) => ({ ...run, isResponding: false }));
           if (userMessageSavePromise) {
             await userMessageSavePromise;
           }
           if (
             user &&
             !isTemporaryChat &&
-            !targetId.startsWith("chat-") &&
+            !isDraftConversationId(targetId) &&
             assistantMessage.content
           ) {
             try {
@@ -1671,21 +1749,27 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       ...(assistantMessage.taskPlan ? { taskPlan: assistantMessage.taskPlan } : {}),
                     },
                   }),
+                  signal: chatRunStore.getIdentitySignal(ownerUserId),
                 },
                 user.uid
               );
               if (!saveResponse.ok) {
-                setSaveMessageWarning(
-                  "Your reply is visible here, but could not be saved to chat history."
-                );
+                chatRunStore.updateRun(runKey, (run) => ({
+                  ...run,
+                  saveMessageWarning:
+                    "Your reply is visible here, but could not be saved to chat history.",
+                }));
               }
             } catch (error: unknown) {
-              setSaveMessageWarning(
-                "Your reply is visible here, but could not be saved to chat history."
-              );
+              chatRunStore.updateRun(runKey, (run) => ({
+                ...run,
+                saveMessageWarning:
+                  "Your reply is visible here, but could not be saved to chat history.",
+              }));
               console.warn("Assistant response could not be saved to conversation history:", error);
             }
           }
+          chatRunStore.completeRun(runKey, currentRunKeyRef.current);
         } else {
           const errData = await response.json().catch(() => ({}));
           if (currentUserIdRef.current !== ownerUserId) return;
@@ -1744,9 +1828,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       } catch (error: unknown) {
         if (currentUserIdRef.current !== ownerUserId) return;
         flushPendingStreamText();
-        setClarificationRequest(null);
+        chatRunStore.updateRun(runKey, (run) => ({ ...run, clarificationRequest: null }));
         const elapsedSeconds = Math.max(1, Math.ceil((Date.now() - generationStartMs) / 1000));
-        if (userStoppedRequestRef.current) {
+        if (chatRunStore.getRun(runKey)?.status === "stopped") {
           if (streamedAssistantMessage) {
             if (!streamedAssistantMessage.content.trim() && requestProgress.mode !== "swarm") {
               if (isTemporaryChat) {
@@ -1798,7 +1882,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     : conversation
                 )
               );
-              if (user && !targetId.startsWith("chat-") && stoppedMessage.content) {
+              if (user && !isDraftConversationId(targetId) && stoppedMessage.content) {
                 if (userMessageSavePromise) {
                   await userMessageSavePromise;
                 }
@@ -1818,6 +1902,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                           : {}),
                       },
                     }),
+                    signal: chatRunStore.getIdentitySignal(ownerUserId),
                   },
                   user.uid
                 ).catch(() => undefined);
@@ -1887,7 +1972,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         if (
           user &&
           !isTemporaryChat &&
-          !targetId.startsWith("chat-") &&
+          !isDraftConversationId(targetId) &&
           requestProgress.mode === "swarm" &&
           errorAssistantMessage.content
         ) {
@@ -1906,22 +1991,22 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                   thinkingTime: `${elapsedSeconds}s`,
                 },
               }),
+              signal: chatRunStore.getIdentitySignal(ownerUserId),
             },
             user.uid
           ).catch(() => undefined);
         }
+        chatRunStore.failRun(runKey, errorMessage);
       } finally {
         cancelPendingStreamText();
         if (requestTimeoutId) clearTimeout(requestTimeoutId);
-        setImageUploadProgress(null);
         if (currentUserIdRef.current === ownerUserId) {
-          if (activeRequestControllerRef.current === controller)
-            activeRequestControllerRef.current = null;
-          userStoppedRequestRef.current = false;
-          generationStartedAtRef.current = null;
-          setVisualRepairStatus(null);
-          setIsThinking(false);
-          setIsResponding(false);
+          chatRunStore.clearUploadProgress(runKey);
+          const run = chatRunStore.getRun(runKey);
+          if (run?.status === "streaming") {
+            chatRunStore.failRun(runKey, run.error ?? "The chat stream ended before completion.");
+          }
+          chatRunStore.settleRun(runKey);
         }
       }
     },
@@ -1932,6 +2017,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       conversations,
       docTitle,
       isTemporaryChat,
+      temporaryRunKey,
       temporaryMessages,
       user,
       enabledSkills,
@@ -1952,7 +2038,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             conversation.id === activeConversationId ? { ...conversation, model } : conversation
           )
         );
-        if (user && !activeConversationId.startsWith("chat-")) {
+        if (user && !isDraftConversationId(activeConversationId)) {
           void authenticatedChatFetch(
             `/api/conversations/${encodeURIComponent(activeConversationId)}`,
             {
@@ -1984,7 +2070,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               : conversation
           )
         );
-        if (user && !activeConversation.id.startsWith("chat-")) {
+        if (user && !isDraftConversationId(activeConversation.id)) {
           await authenticatedChatFetch(
             `/api/conversations/${encodeURIComponent(activeConversation.id)}/messages/${encodeURIComponent(messageId)}`,
             { method: "DELETE" },
@@ -2058,18 +2144,17 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     >
       {/* Left history and navigation drawer */}
       <ChatSidebar
-        conversations={visibleConversations}
+        conversations={conversationsWithRunStatus}
         activeConversationId={isTemporaryChat ? "" : activeConversationId}
         onSelectConversation={(id) => {
           setIsTemporaryChat(false);
-          setTemporaryMessages([]);
+          chatRunStore.clearUnread(id);
           setActiveConversationId(id);
           const conversation = visibleConversations.find((item) => item.id === id);
           if (conversation?.model) setSelectedModel(getSelectableChatModel(conversation.model));
         }}
         onNewChat={() => {
           setIsTemporaryChat(false);
-          setTemporaryMessages([]);
           void handleNewChat();
         }}
         onBack={handleSidebarBack}
@@ -2077,7 +2162,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         onToggleOpen={() => setIsSidebarOpen((v) => !v)}
         onDeleteConversation={(id, e) => {
           e.stopPropagation();
-          if (user && !id.startsWith("chat-"))
+          if (user && !isDraftConversationId(id))
             void authenticatedChatFetch(
               `/api/conversations/${encodeURIComponent(id)}`,
               {
@@ -2105,7 +2190,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         projectsNavKey={projectsNavKey}
         benchmarksNavKey={benchmarksNavKey}
         isScheduledTasksOpen={isScheduledTasksInternalOpen}
-        conversations={visibleConversations}
+        conversations={conversationsWithRunStatus}
         onSelectView={handleSelectView}
         onRestoreConversation={handleRestoreConversation}
         onOpenArchivedConversation={handleOpenArchivedConversation}
@@ -2183,10 +2268,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  setIsTemporaryChat((prev) => {
-                    setTemporaryMessages([]);
-                    return !prev;
-                  });
+                  setIsTemporaryChat((prev) => !prev);
                 }}
                 title={
                   isTemporaryChat
@@ -2253,6 +2335,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
                 {/* Centered Input Box */}
                 <div className="w-full animate-landing-composer">
+                  {showClientLimitNotice && (
+                    <p className="mb-2 text-center text-xs text-neutral-500" role="status">
+                      Up to 3 chats can run at once. Wait for one to finish or stop an active chat.
+                    </p>
+                  )}
                   <ChatInput
                     landingMode
                     draftScopeId={composerDraftScopeId}
@@ -2264,6 +2351,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       void handleSendMessage(msg, m, eff, undefined, files);
                     }}
                     isThinking={isThinking}
+                    isSendDisabled={isSendDisabled}
                     onStopThinking={stopGeneration}
                     placeholder={isTemporaryChat ? "Message Temporary Chat…" : "Ask anything…"}
                     selectedModel={selectedModel}
@@ -2379,7 +2467,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                             user &&
                             !isTemporaryChat &&
                             activeConversation &&
-                            !activeConversation.id.startsWith("chat-") &&
+                            !isDraftConversationId(activeConversation.id) &&
                             persistedUserMessageId
                           ) {
                             const response = await authenticatedChatFetch(
@@ -2449,6 +2537,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     </p>
                   )}
                   <div className="relative z-10 w-full shrink-0 animate-in fade-in duration-150 pt-1 pb-2 sm:pb-2.5 bg-gradient-to-t from-white via-white/95 to-transparent">
+                    {showClientLimitNotice && (
+                      <p className="mb-2 text-center text-xs text-neutral-500" role="status">
+                        Up to 3 chats can run at once. Wait for one to finish or stop an active chat.
+                      </p>
+                    )}
                     {thinkingProgress?.mode === "swarm" &&
                       !["completed", "failed", "cancelled"].includes(thinkingProgress.swarm.phase) &&
                       thinkingProgress.swarm.agents.some((agent) => agent.status === "running") && (
@@ -2485,6 +2578,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                         handleSendMessage(msg, m, eff, undefined, files);
                       }}
                       isThinking={isThinking}
+                      isSendDisabled={isSendDisabled}
                       onStopThinking={stopGeneration}
                       placeholder={isTemporaryChat ? "Message Temporary Chat…" : "Ask anything…"}
                       selectedModel={selectedModel}
@@ -2653,9 +2747,20 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             >
               <ChatClarificationPanel
                 request={clarificationRequest}
-                onDismiss={() => setClarificationRequest(null)}
+                onDismiss={() =>
+                  currentRunKey &&
+                  chatRunStore.updateRun(currentRunKey, (run) => ({
+                    ...run,
+                    clarificationRequest: null,
+                  }))
+                }
                 onSubmit={(answers) => {
-                  setClarificationRequest(null);
+                  if (currentRunKey) {
+                    chatRunStore.updateRun(currentRunKey, (run) => ({
+                      ...run,
+                      clarificationRequest: null,
+                    }));
+                  }
                   void handleSendMessage(answers, selectedModel);
                 }}
               />

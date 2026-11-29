@@ -481,7 +481,10 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
 
                         <div className="shrink-0 flex items-center gap-1">
                           {conv.isLoading && (
-                            <Loader2 size={12} className="animate-spin text-neutral-400 shrink-0" />
+                            <Loader2
+                              size={12}
+                              className="animate-spin motion-reduce:animate-none text-neutral-400 shrink-0"
+                            />
                           )}
 
                           {conv.hasDot && (

@@ -6,6 +6,7 @@ import {
   createRateLimiter,
   createChatRateLimiter,
   createConcurrentStreamLimiter,
+  getChatMaxConcurrentStreamsPerUser,
 } from "./rateLimiter.js";
 
 class MockResponse extends EventEmitter {
@@ -86,15 +87,15 @@ test("FIX 4: Per-user chat rate limiter triggers at 31 requests and isolates use
   }
 });
 
-test("FIX 4: Concurrent stream cap triggers at 6th parallel stream", () => {
-  const streamLimiter = createConcurrentStreamLimiter({ maxStreams: 5 });
+test("concurrent stream cap rejects the fourth stream with the configured contract", () => {
+  const streamLimiter = createConcurrentStreamLimiter({ maxStreams: 3 });
   const userA = "user-alice";
   const userB = "user-bob";
 
   const activeResponses: MockResponse[] = [];
 
-  // Open 5 concurrent streams for User A
-  for (let i = 1; i <= 5; i++) {
+  // Open 3 concurrent streams for User A
+  for (let i = 1; i <= 3; i++) {
     let nextCalled = false;
     const req = createMockReq(userA, `stream-a-${i}`);
     const res = new MockResponse();
@@ -105,21 +106,25 @@ test("FIX 4: Concurrent stream cap triggers at 6th parallel stream", () => {
     activeResponses.push(res);
   }
 
-  assert.equal(streamLimiter.getActiveCount(userA), 5);
+  assert.equal(streamLimiter.getActiveCount(userA), 3);
 
-  // 6th stream for User A must trigger 429
+  // 4th stream for User A must trigger 429
   {
     let nextCalled = false;
-    const req = createMockReq(userA, "stream-a-6");
+    const req = createMockReq(userA, "stream-a-4");
     const res = new MockResponse();
     streamLimiter(req, res as unknown as Response, () => {
       nextCalled = true;
     });
-    assert.equal(nextCalled, false, "6th parallel stream must be rejected");
+    assert.equal(nextCalled, false, "4th parallel stream must be rejected");
     assert.equal(res.statusCode, 429);
     assert.equal(res.getHeader("retry-after"), "1");
     assert.match(String(res.body["error"]), /Too many concurrent streaming requests/i);
-    assert.equal(res.body["requestId"], "stream-a-6");
+    assert.deepEqual(res.body, {
+      error: "Too many concurrent streaming requests. Please wait for an existing stream to complete.",
+      code: "MAX_CONCURRENT_STREAMS",
+      maxConcurrent: 3,
+    });
   }
 
   // User B can still open a stream (separate counter)
@@ -135,64 +140,45 @@ test("FIX 4: Concurrent stream cap triggers at 6th parallel stream", () => {
   }
 });
 
-test("FIX 4: Disconnecting releases stream slot so the next stream succeeds", () => {
-  const streamLimiter = createConcurrentStreamLimiter({ maxStreams: 5 });
-  const user = "user-disconnect-test";
-
+test("finish, close, and error each release one slot exactly once", () => {
+  const streamLimiter = createConcurrentStreamLimiter({ maxStreams: 3 });
+  const user = "user-release-test";
   const responses: MockResponse[] = [];
-  for (let i = 1; i <= 5; i++) {
-    const req = createMockReq(user, `stream-${i}`);
+  for (let i = 1; i <= 3; i++) {
     const res = new MockResponse();
-    streamLimiter(req, res as unknown as Response, () => {});
+    streamLimiter(createMockReq(user, `stream-${i}`), res as unknown as Response, () => {});
     responses.push(res);
   }
-  assert.equal(streamLimiter.getActiveCount(user), 5);
+  assert.equal(streamLimiter.getActiveCount(user), 3);
 
-  // Client disconnects stream #2 (emits 'close')
+  responses[0]!.emit("finish");
+  responses[0]!.emit("close");
+  assert.equal(streamLimiter.getActiveCount(user), 2);
   responses[1]!.emit("close");
-  assert.equal(streamLimiter.getActiveCount(user), 4);
+  assert.equal(streamLimiter.getActiveCount(user), 1);
+  responses[2]!.emit("error", new Error("Simulated stream error"));
+  assert.equal(streamLimiter.getActiveCount(user), 0);
 
-  // Now a 6th stream can succeed because a slot freed up
   let nextCalled = false;
-  const newReq = createMockReq(user, "stream-new");
-  const newRes = new MockResponse();
-  streamLimiter(newReq, newRes as unknown as Response, () => {
+  const nextResponse = new MockResponse();
+  streamLimiter(createMockReq(user, "stream-after-release"), nextResponse as unknown as Response, () => {
     nextCalled = true;
   });
-  assert.equal(nextCalled, true, "New stream should succeed after slot was released by close");
-  assert.equal(streamLimiter.getActiveCount(user), 5);
+  assert.equal(nextCalled, true);
+  assert.equal(streamLimiter.getActiveCount(user), 1);
 });
 
-test("FIX 4: A failing stream releases the slot on error / finish", () => {
-  const streamLimiter = createConcurrentStreamLimiter({ maxStreams: 5 });
-  const user = "user-error-test";
-
-  const responses: MockResponse[] = [];
-  for (let i = 1; i <= 5; i++) {
-    const req = createMockReq(user, `stream-${i}`);
-    const res = new MockResponse();
-    streamLimiter(req, res as unknown as Response, () => {});
-    responses.push(res);
+test("the default per-user stream cap is three and supports the renamed environment variable", () => {
+  const priorValue = process.env["CHAT_MAX_CONCURRENT_STREAMS_PER_USER"];
+  try {
+    delete process.env["CHAT_MAX_CONCURRENT_STREAMS_PER_USER"];
+    assert.equal(getChatMaxConcurrentStreamsPerUser(), 3);
+    process.env["CHAT_MAX_CONCURRENT_STREAMS_PER_USER"] = "7";
+    assert.equal(getChatMaxConcurrentStreamsPerUser(), 7);
+  } finally {
+    if (priorValue === undefined) delete process.env["CHAT_MAX_CONCURRENT_STREAMS_PER_USER"];
+    else process.env["CHAT_MAX_CONCURRENT_STREAMS_PER_USER"] = priorValue;
   }
-  assert.equal(streamLimiter.getActiveCount(user), 5);
-
-  // Stream #0 encounters error / finish
-  responses[0]!.emit("error", new Error("Simulated stream error"));
-  assert.equal(streamLimiter.getActiveCount(user), 4);
-
-  // Subsequent stream acquires slot
-  let nextCalled = false;
-  const req = createMockReq(user, "stream-retry");
-  const res = new MockResponse();
-  streamLimiter(req, res as unknown as Response, () => {
-    nextCalled = true;
-  });
-  assert.equal(nextCalled, true, "Stream should acquire slot after error released previous slot");
-  assert.equal(streamLimiter.getActiveCount(user), 5);
-
-  // Responding to 'finish' on another stream releases too
-  responses[2]!.emit("finish");
-  assert.equal(streamLimiter.getActiveCount(user), 4);
 });
 
 test("Rate limiter ignores spoofed X-Forwarded-For headers when unauthenticated", () => {

@@ -11,7 +11,7 @@ This document details the operational configuration, environment variables, Supa
 - **Database**: Managed Supabase PostgreSQL accessed via `DATABASE_URL` through the **Supabase Transaction Pooler (PgBouncer on port 6543)**.
 - **File Storage**: User documents, images, skill packages, and project snapshots reside in private Supabase Storage buckets.
 - **Per-Instance In-Memory Limits**:
-  - Chat rate limiting (`CHAT_RATE_LIMIT_PER_MINUTE`) and stream concurrency caps (`CHAT_MAX_CONCURRENT_STREAMS`) operate in-memory on each running instance.
+  - Chat rate limiting (`CHAT_RATE_LIMIT_PER_MINUTE`) and stream concurrency caps (`CHAT_MAX_CONCURRENT_STREAMS_PER_USER`) operate in-memory on each running instance.
   - This design provides effective, low-latency DDoS and abuse protection on each instance without introducing external Redis bottlenecks or network hops during high-throughput chat streaming.
 - **Scheduled Tasks & Cleanup via Vercel Cron**:
   - Continuous background loops are disabled on Vercel (`process.env["VERCEL"] === "1"`).
@@ -46,7 +46,7 @@ Set these in **Vercel Project Settings > Environment Variables** for the `Produc
 | `TRUST_PROXY` | Reverse proxy hop count for IP detection | `unset` | `1` | **Set to `1` on Vercel.** Informs Express to read client IP from `X-Forwarded-For`, preventing shared IP rate-limiting. |
 | `ALLOW_DEV_HEADER_AUTH` | Enables insecure `x-user-id` mocking | `false` | `false` | **Must never be true in production.** If set to `true` with `NODE_ENV=production`, process halts immediately on startup. |
 | `CHAT_RATE_LIMIT_PER_MINUTE` | Per-user rate limit on chat endpoints | `30` | `60` | Applied per container instance. |
-| `CHAT_MAX_CONCURRENT_STREAMS` | Max concurrent streaming responses per user | `5` | `3` | Caps parallel LLM streams opened by a single account. |
+| `CHAT_MAX_CONCURRENT_STREAMS_PER_USER` | Max concurrent streaming responses per user | `3` | `3` | Caps parallel LLM streams opened by a single account on each instance. |
 | `USER_UPLOADS_PER_HOUR` | Max custom skill uploads per hour | `3` | `10` | Limits custom package uploads. |
 | `BYOK_FALLBACK_ENCRYPTION_KEYS` | Secondary decryption keys for zero-downtime rotation | `unset` | `key1,key2` | Required only during encryption key rotation cycles. |
 | `GEMINI_API_KEY` | Server-side Gemini key for document OCR fallback | `unset` | `AIzaSy...` | Server PDF text extraction fallback. User chats utilize user BYOK keys. |

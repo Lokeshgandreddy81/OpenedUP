@@ -21,13 +21,13 @@ export function getChatRateLimitPerMinute(): number {
   return 30;
 }
 
-export function getChatMaxConcurrentStreams(): number {
-  const envVal = process.env["CHAT_MAX_CONCURRENT_STREAMS"];
+export function getChatMaxConcurrentStreamsPerUser(): number {
+  const envVal = process.env["CHAT_MAX_CONCURRENT_STREAMS_PER_USER"];
   if (envVal) {
     const parsed = parseInt(envVal, 10);
     if (Number.isFinite(parsed) && parsed > 0) return parsed;
   }
-  return 5;
+  return 3;
 }
 
 export function getChatUserKey(req: Request): string {
@@ -141,7 +141,10 @@ export function createConcurrentStreamLimiter(options?: ConcurrentStreamLimiterO
   const getMaxStreams: () => number =
     typeof options?.maxStreams === "function"
       ? options.maxStreams
-      : () => (typeof options?.maxStreams === "number" ? options.maxStreams : getChatMaxConcurrentStreams());
+      : () =>
+          typeof options?.maxStreams === "number"
+            ? options.maxStreams
+            : getChatMaxConcurrentStreamsPerUser();
 
   const keyGenerator = options?.keyGenerator ?? getChatUserKey;
   const message =
@@ -163,8 +166,8 @@ export function createConcurrentStreamLimiter(options?: ConcurrentStreamLimiterO
       res.setHeader("Retry-After", "1");
       res.status(429).json({
         error: message,
-        requestId: req.id,
-        retryAfter: 1,
+        code: "MAX_CONCURRENT_STREAMS",
+        maxConcurrent: max,
       });
       return;
     }

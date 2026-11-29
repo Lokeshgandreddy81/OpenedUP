@@ -1,0 +1,173 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { ChatRunStore, MAX_CONCURRENT_CLIENT_STREAMS } from "./chatRunStore";
+
+function start(store: ChatRunStore, runKey: string, ownerUserId: string | null = "user-a") {
+  const result = store.startRun({ runKey, ownerUserId });
+  if (!result.ok) throw new Error(`Could not start ${runKey}.`);
+  return result.run;
+}
+
+test("interleaved content and progress remain scoped to each run key", () => {
+  const store = new ChatRunStore();
+  start(store, "conversation-a");
+  start(store, "conversation-b");
+
+  store.appendContent("conversation-a", "A1");
+  store.appendContent("conversation-b", "B1");
+  store.appendContent("conversation-a", "A2");
+  store.updateRun("conversation-b", (run) => ({
+    ...run,
+    thinkingProgress: { mode: "status", summary: "B thinking" },
+  }));
+
+  assert.equal(store.getRun("conversation-a")?.streamingContent, "A1A2");
+  assert.equal(store.getRun("conversation-a")?.thinkingProgress, null);
+  assert.equal(store.getRun("conversation-b")?.streamingContent, "B1");
+  assert.deepEqual(store.getRun("conversation-b")?.thinkingProgress, {
+    mode: "status",
+    summary: "B thinking",
+  });
+});
+
+test("stopping one run aborts only its controller and ignores late updates", () => {
+  const store = new ChatRunStore();
+  const first = start(store, "conversation-a");
+  const second = start(store, "conversation-b");
+
+  assert.equal(store.stopRun("conversation-a"), true);
+  assert.equal(first.abortController.signal.aborted, true);
+  assert.equal(second.abortController.signal.aborted, false);
+  assert.equal(store.getRun("conversation-a")?.status, "stopped");
+  assert.equal(store.appendContent("conversation-a", "late"), false);
+  assert.equal(store.getRun("conversation-b")?.status, "streaming");
+});
+
+test("draft promotion atomically preserves content, progress, controller, and start time", () => {
+  const store = new ChatRunStore();
+  const run = start(store, "draft:abc");
+  store.appendContent("draft:abc", "partial");
+  store.updateRun("draft:abc", (current) => ({
+    ...current,
+    thinkingProgress: { mode: "status", summary: "working" },
+  }));
+
+  assert.equal(store.promoteDraft("draft:abc", "conversation-real"), true);
+  const promoted = store.getRun("conversation-real");
+  assert.equal(store.getRun("draft:abc"), promoted);
+  assert.equal(promoted?.runKey, "conversation-real");
+  assert.equal(promoted?.conversationId, "conversation-real");
+  assert.equal(promoted?.streamingContent, "partial");
+  assert.equal(promoted?.startedAt, run.startedAt);
+  assert.equal(promoted?.abortController, run.abortController);
+  assert.deepEqual(promoted?.thinkingProgress, { mode: "status", summary: "working" });
+});
+
+test("callbacks holding a promoted draft key resolve to the persisted run entry", () => {
+  const store = new ChatRunStore();
+  start(store, "draft:late-callback");
+  assert.equal(store.promoteDraft("draft:late-callback", "conversation-real"), true);
+
+  assert.equal(store.appendContent("draft:late-callback", "from old callback"), true);
+  assert.equal(
+    store.updateRun("draft:late-callback", (run) => ({
+      ...run,
+      thinkingProgress: { mode: "status", summary: "still working" },
+    })),
+    true
+  );
+  assert.equal(store.completeRun("draft:late-callback", "conversation-other"), true);
+  assert.equal(store.getRun("draft:late-callback")?.runKey, "conversation-real");
+  assert.equal(store.getRun("conversation-real")?.streamingContent, "from old callback");
+  assert.equal(store.getRun("conversation-real")?.hasUnreadCompletion, true);
+  assert.equal(store.clearUnread("draft:late-callback"), true);
+  assert.equal(store.getRun("conversation-real")?.hasUnreadCompletion, false);
+});
+
+test("background completion marks unread until the run is opened", () => {
+  const store = new ChatRunStore();
+  start(store, "conversation-a");
+  start(store, "conversation-b");
+
+  assert.equal(store.completeRun("conversation-a", "conversation-b"), true);
+  assert.equal(store.getRun("conversation-a")?.hasUnreadCompletion, true);
+  assert.equal(store.getRun("conversation-a")?.status, "completed");
+  assert.equal(store.clearUnread("conversation-a"), true);
+  assert.equal(store.getRun("conversation-a")?.hasUnreadCompletion, false);
+  assert.equal(store.completeRun("conversation-b", "conversation-b"), true);
+  assert.equal(store.getRun("conversation-b")?.hasUnreadCompletion, false);
+});
+
+test("client stream cap rejects a fourth run without disturbing the first three", () => {
+  const store = new ChatRunStore();
+  const runs = Array.from({ length: MAX_CONCURRENT_CLIENT_STREAMS }, (_, index) =>
+    start(store, `conversation-${index}`)
+  );
+
+  const rejected = store.startRun({ runKey: "conversation-four", ownerUserId: "user-a" });
+  assert.deepEqual(rejected, { ok: false, reason: "capacity" });
+  assert.equal(store.getSnapshot().length, MAX_CONCURRENT_CLIENT_STREAMS);
+  assert.ok(runs.every((run) => !run.abortController.signal.aborted));
+});
+
+test("a stopped stream keeps its slot until transport settlement", () => {
+  const store = new ChatRunStore();
+  const first = start(store, "draft:stop-me");
+  start(store, "conversation-b");
+  start(store, "conversation-c");
+
+  assert.equal(store.promoteDraft("draft:stop-me", "conversation-a"), true);
+  assert.equal(store.stopRun("draft:stop-me"), true);
+  assert.equal(first.abortController.signal.aborted, true);
+  assert.equal(store.getRun("conversation-a")?.status, "stopped");
+  assert.equal(store.getRun("conversation-a")?.streamSettled, false);
+  assert.deepEqual(store.startRun({ runKey: "conversation-d", ownerUserId: "user-a" }), {
+    ok: false,
+    reason: "capacity",
+  });
+
+  assert.equal(store.settleRun("draft:stop-me"), true);
+  assert.equal(store.getRun("conversation-a")?.streamSettled, true);
+  assert.equal(store.startRun({ runKey: "conversation-d", ownerUserId: "user-a" }).ok, true);
+});
+
+test("identity changes abort every run, wipe snapshots, and reject stale-account starts", () => {
+  const store = new ChatRunStore();
+  store.setIdentity("user-a");
+  const first = start(store, "conversation-a", "user-a");
+  const second = start(store, "conversation-b", "user-a");
+  start(store, "draft:old-alias", "user-a");
+  assert.equal(store.promoteDraft("draft:old-alias", "conversation-old"), true);
+
+  store.setIdentity("user-b");
+
+  assert.equal(first.abortController.signal.aborted, true);
+  assert.equal(second.abortController.signal.aborted, true);
+  assert.deepEqual(store.getSnapshot(), []);
+  assert.equal(store.getRun("conversation-a"), undefined);
+  assert.equal(store.getRun("draft:old-alias"), undefined);
+  assert.deepEqual(store.startRun({ runKey: "stale", ownerUserId: "user-a" }), {
+    ok: false,
+    reason: "identity_mismatch",
+  });
+  assert.equal(store.startRun({ runKey: "new-user", ownerUserId: "user-b" }).ok, true);
+});
+
+test("sign-out aborts every active run, clears aliases and state, and rejects the old identity", () => {
+  const store = new ChatRunStore();
+  store.setIdentity("user-a");
+  const first = start(store, "conversation-a", "user-a");
+  const second = start(store, "draft:conversation-b", "user-a");
+  assert.equal(store.promoteDraft("draft:conversation-b", "conversation-b"), true);
+
+  store.setIdentity(null);
+
+  assert.equal(first.abortController.signal.aborted, true);
+  assert.equal(second.abortController.signal.aborted, true);
+  assert.deepEqual(store.getSnapshot(), []);
+  assert.equal(store.getRun("draft:conversation-b"), undefined);
+  assert.deepEqual(store.startRun({ runKey: "stale-account", ownerUserId: "user-a" }), {
+    ok: false,
+    reason: "identity_mismatch",
+  });
+});

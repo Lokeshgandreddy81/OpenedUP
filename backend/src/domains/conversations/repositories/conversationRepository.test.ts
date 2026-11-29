@@ -229,6 +229,43 @@ test("ConversationRepository: appending a retried client message returns the ori
   assert.equal(persisted?.messages[0]?.content, "Keep this message exactly once.");
 });
 
+test("ConversationRepository: same-user concurrent message appends stay conversation-scoped", async () => {
+  const repo = new ConversationRepository();
+  const userId = "test-user-concurrent-conversations";
+  const [conversationA, conversationB] = await Promise.all([
+    repo.create(userId, "Chat A", "gemini-3.8-flash"),
+    repo.create(userId, "Chat B", "gemini-3.8-flash"),
+  ]);
+  const messagesA = ["A: first", "A: second", "A: third"];
+  const messagesB = ["B: first", "B: second", "B: third"];
+
+  await Promise.all(
+    [
+      { conversationId: conversationA.id, contents: messagesA },
+      { conversationId: conversationB.id, contents: messagesB },
+    ].map(async ({ conversationId, contents }) => {
+      for (const content of contents) {
+        const saved = await repo.appendMessage(userId, conversationId, {
+          role: "user",
+          content,
+          status: "complete",
+          metadata: {},
+        });
+        assert.ok(saved);
+      }
+    })
+  );
+
+  const [savedA, savedB] = await Promise.all([
+    repo.get(userId, conversationA.id),
+    repo.get(userId, conversationB.id),
+  ]);
+  assert.deepEqual(savedA?.messages.map((message) => message.content), messagesA);
+  assert.deepEqual(savedB?.messages.map((message) => message.content), messagesB);
+  assert.ok(savedA?.messages.every((message) => message.role === "user"));
+  assert.ok(savedB?.messages.every((message) => message.role === "user"));
+});
+
 test("ConversationRepository: message attachment references survive reload and are retained by cleanup", async () => {
   const repo = new ConversationRepository();
   const userId = `attachment-user-${crypto.randomUUID()}`;

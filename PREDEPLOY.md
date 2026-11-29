@@ -28,7 +28,7 @@ Set these for the `Production` (and optionally `Preview`) environment, scoped to
 | `ALLOW_DEV_HEADER_AUTH` | Vercel Project Settings > Environment Variables | Must be unset or set to `false`. If set to `true` when `NODE_ENV=production`, the application refuses to boot. |
 | `PORT` | Vercel Project Settings > Environment Variables | Port for container HTTP listener (defaults to `3000` or port assigned by Vercel). |
 | `CHAT_RATE_LIMIT_PER_MINUTE` | Vercel Project Settings > Environment Variables (Optional) | Integer (e.g. `30` or `60`). Per-instance chat request ceiling. Defaults to 30 if unset. |
-| `CHAT_MAX_CONCURRENT_STREAMS` | Vercel Project Settings > Environment Variables (Optional) | Integer (e.g. `5`). Per-instance concurrent streaming ceiling per user. Defaults to 5 if unset. |
+| `CHAT_MAX_CONCURRENT_STREAMS_PER_USER` | Vercel Project Settings > Environment Variables (Optional) | Integer (e.g. `3`). Per-instance concurrent streaming ceiling per user. Defaults to 3 if unset. |
 
 ### 1.2 Frontend Build Variables (`VITE_*`)
 
