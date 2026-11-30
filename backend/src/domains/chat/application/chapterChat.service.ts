@@ -13,11 +13,24 @@ export interface ChapterChatResult {
   answer: string;
   citations: ChapterCitation[];
   findings?: ChapterConflictFinding[];
+  knowledgeMap?: ChapterKnowledgeMap;
+  answerReview?: ChapterAnswerReview;
   abstained: boolean;
   modelUsed: string;
   providerUsed: string;
   status?: "generation-error";
   error?: string;
+}
+
+export interface ChapterKnowledgeMap {
+  nodes: Array<{ id: string; label: string; kind: string }>;
+  edges: Array<{ from: string; to: string; relation: string; sourceIds: string[] }>;
+}
+
+export interface ChapterAnswerReview {
+  summary: string;
+  supportedPoints: Array<{ statement: string; sourceIds: string[] }>;
+  missingInformation: string[];
 }
 
 export interface ChapterConflictFinding {
@@ -159,6 +172,16 @@ function buildPrompt(request: ChapterChatRequest): ChatMessage[] {
               "The user explicitly requested a comparison of the selected document passages and attached reference sources. Return JSON with answer, citationIds, abstained, and findings. Each finding must have kind (agreement, disagreement, or open_question), a concise statement, and citationIds containing only supplied aliases. Agreements and disagreements must cite at least one selected-document alias (P or V) and one attached-source alias (A or I). Open questions must cite at least one relevant supplied source. Report only direct, material tensions or agreements; account for differences in scope, dates, and definitions. If evidence is insufficient, use open_question or return no finding. Never invent a citation or assert a conflict from unrelated passages.",
             ]
           : []),
+        ...(request.analysisMode === "knowledge-map"
+          ? [
+              "The user explicitly requested a knowledge map. Return JSON with answer, citationIds, abstained, and knowledgeMap. knowledgeMap has nodes [{id,label,kind}] and edges [{from,to,relation,citationIds}]. Use 2–12 distinct nodes and at most 16 relationships. Every relationship must cite one or more supplied source aliases. Include only meaningful people, ideas, events, or requirements and relationships supported by the supplied passages/files. Do not infer relationships from outside knowledge. If the sources do not support connections, return empty nodes and edges. Use stable simple node IDs and only supplied citation labels.",
+            ]
+          : []),
+        ...(request.analysisMode === "answer-review"
+          ? [
+              "The user explicitly requested a review of the preceding answer. Return JSON with answer, citationIds, abstained, and answerReview. answerReview has a concise summary, supportedPoints [{statement,citationIds}], and missingInformation [string]. Judge the preceding assistant answer only against the supplied source passages/files. Supported points must name concrete claims from the answer and cite one or more supplied aliases. Missing information must say what the supplied sources do not establish; do not treat absence as proof of falsity. Do not use outside knowledge or add claims. Keep the review compact; if no answer claim is supported, return no supportedPoints and explain the evidence gap in missingInformation.",
+            ]
+          : []),
       ].join("\n\n"),
     },
   ];
@@ -173,6 +196,8 @@ function parseChapterAnswer(
   let answer: string;
   let citationIds: unknown[];
   let rawFindings: unknown[] = [];
+  let rawKnowledgeMap: unknown;
+  let rawAnswerReview: unknown;
   let abstained: boolean;
   try {
     const cleaned = responseText.trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
@@ -192,6 +217,8 @@ function parseChapterAnswer(
       citationIds?: unknown;
       abstained?: unknown;
       findings?: unknown;
+      knowledgeMap?: unknown;
+      answerReview?: unknown;
     };
     if (
       typeof output.answer !== "string" ||
@@ -204,6 +231,8 @@ function parseChapterAnswer(
     citationIds = output.citationIds;
     abstained = output.abstained;
     rawFindings = Array.isArray(output.findings) ? output.findings : [];
+    rawKnowledgeMap = output.knowledgeMap;
+    rawAnswerReview = output.answerReview;
   } else {
     // Free model endpoints may not support constrained JSON output. Parse a
     // small, explicit text envelope instead and validate aliases below.
@@ -225,11 +254,20 @@ function parseChapterAnswer(
     request,
     rawFindings
   );
+  const { knowledgeMap, citations: mapCitations } = resolveChapterKnowledgeMap(
+    request,
+    rawKnowledgeMap
+  );
+  const { answerReview, citations: reviewCitations } = resolveChapterAnswerReview(
+    request,
+    rawAnswerReview
+  );
   const allCitations = [
-    ...findingCitations,
-    ...citations.filter((citation) =>
-      findingCitations.every((findingCitation) => findingCitation.id !== citation.id)
-    ),
+    ...new Map(
+      [...reviewCitations, ...mapCitations, ...findingCitations, ...citations].map(
+        (citation) => [citation.id, citation] as const
+      )
+    ).values(),
   ].slice(0, 8);
 
   if (abstained) {
@@ -251,9 +289,142 @@ function parseChapterAnswer(
     answer: answer.slice(0, 12_000),
     citations: allCitations,
     ...(findings.length ? { findings } : {}),
+    ...(knowledgeMap ? { knowledgeMap } : {}),
+    ...(answerReview ? { answerReview } : {}),
     abstained: false,
     modelUsed: generated.modelUsed,
     providerUsed: generated.providerUsed,
+  };
+}
+
+/** Validate answer coverage and resolve every support reference to host-supplied evidence. */
+export function resolveChapterAnswerReview(
+  request: ChapterChatRequest,
+  value: unknown
+): { answerReview?: ChapterAnswerReview; citations: ChapterCitation[] } {
+  if (request.analysisMode !== "answer-review" || !value || typeof value !== "object") {
+    return { citations: [] };
+  }
+  const candidate = value as {
+    summary?: unknown;
+    supportedPoints?: unknown;
+    missingInformation?: unknown;
+  };
+  if (
+    typeof candidate.summary !== "string" ||
+    !Array.isArray(candidate.supportedPoints) ||
+    !Array.isArray(candidate.missingInformation)
+  )
+    return { citations: [] };
+
+  const summary = candidate.summary.trim().slice(0, 500);
+  if (!summary) return { citations: [] };
+  const citationsById = new Map<string, ChapterCitation>();
+  const supportedPoints: ChapterAnswerReview["supportedPoints"] = [];
+  for (const rawPoint of candidate.supportedPoints.slice(0, 5)) {
+    if (!rawPoint || typeof rawPoint !== "object") continue;
+    const point = rawPoint as { statement?: unknown; citationIds?: unknown };
+    if (
+      typeof point.statement !== "string" ||
+      !Array.isArray(point.citationIds) ||
+      point.citationIds.length < 1 ||
+      point.citationIds.length > 4 ||
+      point.citationIds.some((id) => typeof id !== "string")
+    )
+      continue;
+    const resolved = resolveChapterCitations(request, point.citationIds);
+    const uniqueAliases = new Set(point.citationIds.map((id) => (id as string).toUpperCase()));
+    if (!resolved.length || resolved.length !== uniqueAliases.size) continue;
+    const statement = point.statement.trim().slice(0, 400);
+    if (!statement) continue;
+    const nextIds = [
+      ...new Set([...citationsById.keys(), ...resolved.map((citation) => citation.id)]),
+    ];
+    if (nextIds.length > 8) continue;
+    for (const citation of resolved) citationsById.set(citation.id, citation);
+    supportedPoints.push({ statement, sourceIds: resolved.map((citation) => citation.id) });
+  }
+
+  const missingInformation = candidate.missingInformation
+    .slice(0, 5)
+    .filter((item): item is string => typeof item === "string")
+    .map((item) => item.trim().slice(0, 300))
+    .filter(Boolean);
+  return {
+    answerReview: { summary, supportedPoints, missingInformation },
+    citations: [...citationsById.values()],
+  };
+}
+
+/** Validate graph structure and resolve relationship citations against this request's supplied sources. */
+export function resolveChapterKnowledgeMap(
+  request: ChapterChatRequest,
+  value: unknown
+): { knowledgeMap?: ChapterKnowledgeMap; citations: ChapterCitation[] } {
+  if (request.analysisMode !== "knowledge-map" || !value || typeof value !== "object") {
+    return { citations: [] };
+  }
+  const candidate = value as { nodes?: unknown; edges?: unknown };
+  if (!Array.isArray(candidate.nodes) || !Array.isArray(candidate.edges)) return { citations: [] };
+
+  const nodes: ChapterKnowledgeMap["nodes"] = [];
+  const nodeIds = new Set<string>();
+  for (const rawNode of candidate.nodes.slice(0, 12)) {
+    if (!rawNode || typeof rawNode !== "object") continue;
+    const node = rawNode as { id?: unknown; label?: unknown; kind?: unknown };
+    if (
+      typeof node.id !== "string" ||
+      typeof node.label !== "string" ||
+      typeof node.kind !== "string"
+    )
+      continue;
+    const id = node.id.trim().slice(0, 40);
+    const label = node.label.trim().slice(0, 100);
+    const kind = node.kind.trim().slice(0, 40);
+    if (!/^[a-zA-Z0-9_-]+$/.test(id) || !label || !kind || nodeIds.has(id)) continue;
+    nodeIds.add(id);
+    nodes.push({ id, label, kind });
+  }
+
+  const edges: ChapterKnowledgeMap["edges"] = [];
+  const citationsById = new Map<string, ChapterCitation>();
+  for (const rawEdge of candidate.edges.slice(0, 16)) {
+    if (!rawEdge || typeof rawEdge !== "object") continue;
+    const edge = rawEdge as {
+      from?: unknown;
+      to?: unknown;
+      relation?: unknown;
+      citationIds?: unknown;
+    };
+    if (
+      typeof edge.from !== "string" ||
+      typeof edge.to !== "string" ||
+      typeof edge.relation !== "string" ||
+      !Array.isArray(edge.citationIds) ||
+      edge.citationIds.length < 1 ||
+      edge.citationIds.length > 4 ||
+      edge.citationIds.some((id) => typeof id !== "string")
+    )
+      continue;
+    const from = edge.from.trim();
+    const to = edge.to.trim();
+    const relation = edge.relation.trim().slice(0, 100);
+    if (!nodeIds.has(from) || !nodeIds.has(to) || from === to || !relation) continue;
+    const resolved = resolveChapterCitations(request, edge.citationIds);
+    if (
+      resolved.length !== new Set(edge.citationIds.map((id) => (id as string).toUpperCase())).size
+    )
+      continue;
+    const nextIds = [...new Set([...citationsById.keys(), ...resolved.map((item) => item.id)])];
+    if (nextIds.length > 8) continue;
+    for (const citation of resolved) citationsById.set(citation.id, citation);
+    edges.push({ from, to, relation, sourceIds: resolved.map((citation) => citation.id) });
+  }
+  const usedNodeIds = new Set(edges.flatMap((edge) => [edge.from, edge.to]));
+  const connectedNodes = nodes.filter((node) => usedNodeIds.has(node.id));
+  return {
+    knowledgeMap: { nodes: connectedNodes, edges },
+    citations: [...citationsById.values()],
   };
 }
 
@@ -330,7 +501,10 @@ export async function answerChapterQuestion(
     onGenerationStarted?: () => void;
   }
 ): Promise<ChapterChatResult> {
-  if ((request.imagePages?.length || request.images?.length) && !modelSupportsInput(request.model, "image")) {
+  if (
+    (request.imagePages?.length || request.images?.length) &&
+    !modelSupportsInput(request.model, "image")
+  ) {
     throw new Error(getUnsupportedInputMessage(request.model, "image"));
   }
   let generationStarted = false;
@@ -348,7 +522,11 @@ export async function answerChapterQuestion(
     "When no supplied source supports the requested information, return the exact answer: This answer isn’t in the selected chapter or attached files.",
     request.analysisMode === "compare-sources"
       ? 'For comparison mode, return only JSON shaped like {"answer":"concise answer","citationIds":["P1","A1"],"abstained":false,"findings":[{"kind":"agreement|disagreement|open_question","statement":"one finding","citationIds":["P1","A1"]}]}. Include at most four findings. Agreements and disagreements must cite exactly two aliases: one selected-document alias (P or V) and one attached-source alias (A or I). Open questions may cite one or two relevant aliases. Return an empty findings array if comparison evidence is insufficient. Use only supplied citation labels; do not include additional keys or markdown.'
-      : "Return exactly this plain-text format (not JSON): ANSWER: followed by your answer; CITATIONS: followed by supporting labels such as P1, V1, A1, I1 or none; ABSTAINED: true or false. Chapter passages are labelled P1, P2; chapter page images use V1, V2; attached text files use A1, A2; attached images use I1, I2. Use only labels that directly support the answer. For greetings, use no citations and false. For abstention, use the exact sentence above, no citations, and true.",
+      : request.analysisMode === "knowledge-map"
+        ? 'For knowledge-map mode, return only JSON shaped like {"answer":"brief confirmation","citationIds":["P1"],"abstained":false,"knowledgeMap":{"nodes":[{"id":"n1","label":"Concept","kind":"idea"}],"edges":[{"from":"n1","to":"n2","relation":"supports","citationIds":["P1","A1"]}]}}. Every edge must cite supplied aliases. Use no more than 12 nodes or 16 edges. Return empty arrays when no connection is supported. Do not include additional keys or markdown.'
+        : request.analysisMode === "answer-review"
+          ? 'For answer-review mode, return only JSON shaped like {"answer":"brief review confirmation","citationIds":["P1"],"abstained":false,"answerReview":{"summary":"The answer covers the main point.","supportedPoints":[{"statement":"Claim from the answer","citationIds":["P1"]}],"missingInformation":["The sources do not give the date."]}}. Include no more than five supported points and five missing-information items. Each supported point needs at least one supplied citation alias. Do not include additional keys or markdown.'
+          : "Return exactly this plain-text format (not JSON): ANSWER: followed by your answer; CITATIONS: followed by supporting labels such as P1, V1, A1, I1 or none; ABSTAINED: true or false. Chapter passages are labelled P1, P2; chapter page images use V1, V2; attached text files use A1, A2; attached images use I1, I2. Use only labels that directly support the answer. For greetings, use no citations and false. For abstention, use the exact sentence above, no citations, and true.",
     "Do not invent page numbers, quotes, facts, or source IDs.",
   ].join("\n");
   const generationParams = {
@@ -384,7 +562,11 @@ export async function answerChapterQuestion(
         {
           role: "user",
           content:
-            "Repair your previous response using exactly this plain-text format, not JSON: ANSWER: [answer]\nCITATIONS: [P1, V1, A1, I1, or none]\nABSTAINED: [true or false]. Use only labels from supplied chapter passages or attached files/images and do not add information beyond them.",
+            request.analysisMode === "knowledge-map"
+              ? 'Repair your previous response using only this JSON shape: {"answer":"brief confirmation","citationIds":["P1"],"abstained":false,"knowledgeMap":{"nodes":[{"id":"n1","label":"Concept","kind":"idea"}],"edges":[{"from":"n1","to":"n2","relation":"supports","citationIds":["P1"]}]}}. Cite only supplied aliases; every edge needs at least one citation. Do not include markdown.'
+              : request.analysisMode === "answer-review"
+                ? 'Repair your previous response using only this JSON shape: {"answer":"brief review confirmation","citationIds":["P1"],"abstained":false,"answerReview":{"summary":"The answer covers the main point.","supportedPoints":[{"statement":"Claim from the answer","citationIds":["P1"]}],"missingInformation":["The sources do not give the date."]}}. Cite every supported point using supplied aliases only. Do not include markdown.'
+                : "Repair your previous response using exactly this plain-text format, not JSON: ANSWER: [answer]\nCITATIONS: [P1, V1, A1, I1, or none]\nABSTAINED: [true or false]. Use only labels from supplied chapter passages or attached files/images and do not add information beyond them.",
         },
       ],
     },

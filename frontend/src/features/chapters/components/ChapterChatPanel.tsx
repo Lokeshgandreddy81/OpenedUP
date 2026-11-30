@@ -124,6 +124,8 @@ interface ChapterChatStreamResult {
     excerpt?: string;
   }>;
   findings?: ChapterChatFinding[];
+  knowledgeMap?: ChapterChatMessage["knowledgeMap"];
+  answerReview?: ChapterChatMessage["answerReview"];
   status?: "generation-error";
   error?: string;
 }
@@ -556,7 +558,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
     effort: EffortLevel = "Medium",
     baseHistory: ChapterChatMessage[] = visibleHistory,
     attachedFiles: ChatAttachmentFile[] = [],
-    analysisMode?: "compare-sources"
+    analysisMode?: ChapterChatMessage["analysisMode"]
   ) {
     const content = question.trim();
     if (!content || isSending || !source) return;
@@ -823,6 +825,8 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
           abstained: result.abstained,
           citations: result.citations,
           ...(result.findings?.length ? { findings: result.findings } : {}),
+          ...(result.knowledgeMap ? { knowledgeMap: result.knowledgeMap } : {}),
+          ...(result.answerReview ? { answerReview: result.answerReview } : {}),
           timestamp: new Date().toISOString(),
           model,
           effort,
@@ -935,6 +939,14 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
       comparisonSources.length > 0 &&
       !chapterMessage.findings?.length &&
       !chapterMessage.isStreaming;
+    const canAnalyzeAnswer =
+      chapterMessage?.role === "assistant" &&
+      !chapterMessage.abstained &&
+      Boolean(chapterMessage.citations?.length) &&
+      !chapterMessage.isStreaming &&
+      precedingUser?.analysisMode !== "knowledge-map" &&
+      precedingUser?.analysisMode !== "answer-review" &&
+      !precedingUser?.attachmentsUnavailable;
     return (
       <>
         {chapterMessage && (
@@ -958,6 +970,47 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
             <Layers size={12} aria-hidden="true" />
             Find agreements and conflicts
           </button>
+        )}
+        {canAnalyzeAnswer && chapterMessage && precedingUser && (
+          <div className="mt-2 flex flex-wrap gap-2">
+            {!chapterMessage.knowledgeMap && (
+              <button
+                type="button"
+                onClick={() =>
+                  void sendQuestion(
+                    `Build a source-grounded knowledge map for the answer to: ${precedingUser.content}`,
+                    chapterMessage.model ?? selectedModel,
+                    chapterMessage.effort ?? "Medium",
+                    visibleHistory,
+                    precedingUser.attachments ?? [],
+                    "knowledge-map"
+                  )
+                }
+                className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-100 px-3 py-1.5 text-[11px] font-medium text-neutral-700 transition-colors hover:bg-neutral-200"
+              >
+                <Layers size={12} aria-hidden="true" />
+                Build knowledge map
+              </button>
+            )}
+            {!chapterMessage.answerReview && (
+              <button
+                type="button"
+                onClick={() =>
+                  void sendQuestion(
+                    `Review the answer to this question: ${precedingUser.content}`,
+                    chapterMessage.model ?? selectedModel,
+                    chapterMessage.effort ?? "Medium",
+                    visibleHistory,
+                    precedingUser.attachments ?? [],
+                    "answer-review"
+                  )
+                }
+                className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-100 px-3 py-1.5 text-[11px] font-medium text-neutral-700 transition-colors hover:bg-neutral-200"
+              >
+                Review answer
+              </button>
+            )}
+          </div>
         )}
         {chapterMessage?.attachmentsUnavailable && (
           <p className="mt-2 text-[11px] text-neutral-500">

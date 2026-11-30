@@ -167,7 +167,7 @@ export const ChapterChatRequestSchema = z
     startPage: z.number().int().positive(),
     endPage: z.number().int().positive(),
     question: z.string().trim().min(1).max(8_000),
-    analysisMode: z.enum(["compare-sources"]).optional(),
+    analysisMode: z.enum(["compare-sources", "knowledge-map", "answer-review"]).optional(),
     model: z.string().min(1).max(200),
     customModel: z.string().trim().min(1).max(200).optional(),
     customProvider: z.enum(PROVIDER_IDS).optional(),

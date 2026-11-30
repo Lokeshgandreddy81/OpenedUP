@@ -10,7 +10,7 @@ export interface ChapterChatMessage {
   effort?: EffortLevel;
   attachments?: ChatAttachmentFile[];
   attachmentsUnavailable?: boolean;
-  analysisMode?: "compare-sources";
+  analysisMode?: "compare-sources" | "knowledge-map" | "answer-review";
   citations?: Array<{
     id: string;
     pageNumber?: number;
@@ -19,6 +19,8 @@ export interface ChapterChatMessage {
     excerpt?: string;
   }>;
   findings?: ChapterChatFinding[];
+  knowledgeMap?: ChapterKnowledgeMap;
+  answerReview?: ChapterAnswerReview;
   action?: "connect-provider" | "check-provider-connection";
   abstained?: boolean;
   isStreaming?: boolean;
@@ -29,6 +31,17 @@ export interface ChapterChatFinding {
   kind: "agreement" | "disagreement" | "open_question";
   statement: string;
   sourceIds: string[];
+}
+
+export interface ChapterKnowledgeMap {
+  nodes: Array<{ id: string; label: string; kind: string }>;
+  edges: Array<{ from: string; to: string; relation: string; sourceIds: string[] }>;
+}
+
+export interface ChapterAnswerReview {
+  summary: string;
+  supportedPoints: Array<{ statement: string; sourceIds: string[] }>;
+  missingInformation: string[];
 }
 
 export interface ChapterChatThread {
@@ -222,9 +235,7 @@ export function deleteChapterChatThread(
   }
   return {
     activeThreadId:
-      collection.activeThreadId === threadId
-        ? remainingThreads[0]!.id
-        : collection.activeThreadId,
+      collection.activeThreadId === threadId ? remainingThreads[0]!.id : collection.activeThreadId,
     threads: remainingThreads,
   };
 }

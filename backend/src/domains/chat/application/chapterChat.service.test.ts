@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { ChapterChatRequest } from "@charan-interiors/contracts";
-import { resolveChapterCitations, resolveChapterConflictFindings } from "./chapterChat.service.js";
+import {
+  resolveChapterCitations,
+  resolveChapterConflictFindings,
+  resolveChapterAnswerReview,
+  resolveChapterKnowledgeMap,
+} from "./chapterChat.service.js";
 
 const request = {
   evidence: [{ id: "passage-1", pageNumber: 7, text: "A supporting passage from the PDF." }],
@@ -108,4 +113,106 @@ test("comparison findings are unavailable outside explicit comparison mode", () 
     { kind: "disagreement", statement: "A conflict.", citationIds: ["P1", "A1"] },
   ]);
   assert.deepEqual(result, { findings: [], citations: [] });
+});
+
+test("knowledge map relationships resolve only supplied citations", () => {
+  const mapRequest = { ...request, analysisMode: "knowledge-map" } as ChapterChatRequest;
+  const result = resolveChapterKnowledgeMap(mapRequest, {
+    nodes: [
+      { id: "idea-a", label: "Shared idea", kind: "idea" },
+      { id: "person-b", label: "Researcher", kind: "person" },
+      { id: "unused", label: "Unconnected", kind: "event" },
+    ],
+    edges: [
+      { from: "idea-a", to: "person-b", relation: "developed by", citationIds: ["P1", "A1"] },
+      { from: "idea-a", to: "person-b", relation: "invented", citationIds: ["P999"] },
+      { from: "idea-a", to: "missing", relation: "connects", citationIds: ["P1"] },
+    ],
+  });
+
+  assert.deepEqual(result.knowledgeMap, {
+    nodes: [
+      { id: "idea-a", label: "Shared idea", kind: "idea" },
+      { id: "person-b", label: "Researcher", kind: "person" },
+    ],
+    edges: [
+      {
+        from: "idea-a",
+        to: "person-b",
+        relation: "developed by",
+        sourceIds: ["passage-1", "attachment-1"],
+      },
+    ],
+  });
+  assert.deepEqual(
+    result.citations.map((citation) => citation.id),
+    ["passage-1", "attachment-1"]
+  );
+});
+
+test("knowledge map bounds nodes and edges and is unavailable outside its explicit mode", () => {
+  const mapRequest = { ...request, analysisMode: "knowledge-map" } as ChapterChatRequest;
+  const value = {
+    nodes: Array.from({ length: 14 }, (_, index) => ({
+      id: `n${index}`,
+      label: `Node ${index}`,
+      kind: "idea",
+    })),
+    edges: Array.from({ length: 18 }, () => ({
+      from: "n0",
+      to: "n1",
+      relation: "supports",
+      citationIds: ["P1"],
+    })),
+  };
+  const result = resolveChapterKnowledgeMap(mapRequest, value);
+  assert.equal(result.knowledgeMap?.nodes.length, 2);
+  assert.equal(result.knowledgeMap?.edges.length, 16);
+  assert.deepEqual(resolveChapterKnowledgeMap(request, value), { citations: [] });
+});
+
+test("knowledge map preserves a valid empty result so the UI can report missing connections", () => {
+  const mapRequest = { ...request, analysisMode: "knowledge-map" } as ChapterChatRequest;
+  assert.deepEqual(resolveChapterKnowledgeMap(mapRequest, { nodes: [], edges: [] }), {
+    knowledgeMap: { nodes: [], edges: [] },
+    citations: [],
+  });
+});
+
+test("answer review resolves supported claims to supplied citations and drops unknown aliases", () => {
+  const reviewRequest = { ...request, analysisMode: "answer-review" } as ChapterChatRequest;
+  const result = resolveChapterAnswerReview(reviewRequest, {
+    summary: "The answer covers the supported relationship.",
+    supportedPoints: [
+      { statement: "The PDF describes the idea.", citationIds: ["P1"] },
+      { statement: "Unknown source claim.", citationIds: ["P999"] },
+    ],
+    missingInformation: ["The sources do not provide a date.", "", 4],
+  });
+
+  assert.deepEqual(result.answerReview, {
+    summary: "The answer covers the supported relationship.",
+    supportedPoints: [{ statement: "The PDF describes the idea.", sourceIds: ["passage-1"] }],
+    missingInformation: ["The sources do not provide a date."],
+  });
+  assert.deepEqual(
+    result.citations.map((citation) => citation.id),
+    ["passage-1"]
+  );
+});
+
+test("answer review bounds output and is unavailable outside explicit review mode", () => {
+  const reviewRequest = { ...request, analysisMode: "answer-review" } as ChapterChatRequest;
+  const result = resolveChapterAnswerReview(reviewRequest, {
+    summary: "x".repeat(600),
+    supportedPoints: Array.from({ length: 8 }, (_, index) => ({
+      statement: `Point ${index}`,
+      citationIds: ["P1"],
+    })),
+    missingInformation: Array.from({ length: 8 }, (_, index) => `Gap ${index}`),
+  });
+  assert.equal(result.answerReview?.summary.length, 500);
+  assert.equal(result.answerReview?.supportedPoints.length, 5);
+  assert.equal(result.answerReview?.missingInformation.length, 5);
+  assert.deepEqual(resolveChapterAnswerReview(request, {}), { citations: [] });
 });
