@@ -274,7 +274,7 @@
 :root {
   --chat-content-max-width: 45rem;
   --chat-layout-gutter: 1.25rem;
-  --chat-composer-max-width: 64.5rem;
+  --chat-composer-max-width: 55rem;
   --brand-purple: #0047ff;
   --brand-purple-dark: #0038cc;
   --brand-yellow: #0284c7;

@@ -1447,7 +1447,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                   <PanelLeft size={16} strokeWidth={1.75} />
                 </button>
               )}
-              {(isTemporaryChat || activeConversation?.title) && (
+              {currentMessages.length > 0 && (isTemporaryChat || activeConversation?.title) && (
                 <div className="flex items-center gap-1.5 min-w-0 group cursor-default">
                   <p
                     className="truncate text-[14px] font-semibold text-neutral-800 max-w-[240px] sm:max-w-[400px] md:max-w-[560px]"
@@ -1474,11 +1474,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     : "Turn on temporary chat (history not saved)"
                 }
                 aria-label="Temporary chat"
-                className={`h-11 w-11 lg:w-auto lg:h-7 px-2.5 rounded-full flex items-center gap-1.5 text-[12px] font-medium transition-all duration-150 cursor-pointer border ${
-                  isTemporaryChat
-                    ? "bg-neutral-100 text-neutral-700 border-neutral-200 shadow-2xs"
-                    : "text-neutral-600 hover:text-neutral-950 hover:bg-neutral-100 border-neutral-200/80 bg-white"
-                }`}
+                className="inline-flex h-11 w-11 items-center justify-center border-0 bg-transparent p-0 text-neutral-500 transition-colors hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
               >
                 <GhostIcon
                   size={14}
@@ -1489,8 +1485,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           </header>
 
           {isEmptyChat ? (
-            <div className="relative flex w-full flex-1 flex-col items-center justify-center overflow-hidden bg-white px-4 pb-12 select-none animate-in fade-in duration-200 sm:pb-16">
-              <div className="relative z-10 flex w-full max-w-[72.5rem] -translate-y-40 flex-col items-center px-4 sm:px-6">
+            <div className="relative flex w-full flex-1 flex-col items-center justify-center overflow-hidden bg-white px-4 select-none animate-in fade-in duration-200">
+              <div className="relative z-10 flex w-full max-w-[72.5rem] -translate-y-10 flex-col items-center px-4 sm:px-6">
                 {/* Hero Heading */}
                 {isTemporaryChat ? (
                   <div className="mb-6 text-center animate-landing-hero">
@@ -1549,7 +1545,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     isThinking={isThinking}
                     isSendDisabled={isSendDisabled}
                     onStopThinking={stopGeneration}
-                    placeholder={isTemporaryChat ? "Message Temporary Chat…" : "Ask anything…"}
+                    placeholder={
+                      isTemporaryChat
+                        ? "Message Temporary Chat…"
+                        : "Ask anything, / for commands, @ for context..."
+                    }
                     selectedModel={selectedModel}
                     onChangeModel={handleModelChange}
                     onOpenProjects={() => handleSelectView("projects")}
@@ -1780,7 +1780,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       isThinking={isThinking}
                       isSendDisabled={isSendDisabled}
                       onStopThinking={stopGeneration}
-                      placeholder={isTemporaryChat ? "Message Temporary Chat…" : "Ask anything…"}
+                      placeholder={
+                        isTemporaryChat
+                          ? "Message Temporary Chat…"
+                          : "Ask anything, / for commands, @ for context..."
+                      }
                       selectedModel={selectedModel}
                       onChangeModel={handleModelChange}
                       onOpenProjects={() => handleSelectView("projects")}

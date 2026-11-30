@@ -734,21 +734,6 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
   const selectedModelMeta = useMemo(() => getModelMeta(selectedModel), [selectedModel]);
 
-  const draftTokenCount = useMemo(() => {
-    if (!visibleText && visibleAttachments.length === 0) return 0;
-    const textTokens = visibleText ? Math.ceil(visibleText.length / 4) : 0;
-    const attachmentTokens = visibleAttachments.reduce((total, att) => {
-      if (
-        att.base64Data &&
-        (att.mimeType?.startsWith("image/") || att.type?.startsWith("image/"))
-      ) {
-        return total + 258;
-      }
-      return total + Math.ceil((att.size || 0) / 4);
-    }, 0);
-    return textTokens + attachmentTokens;
-  }, [visibleText, visibleAttachments]);
-
   const selectedModelSupportsImages = modelSupportsInput(selectedModel, "image");
   const hasImageAttachments = visibleAttachments.some((a) => Boolean(a.base64Data));
   const isImageCapabilityBlocked = hasImageAttachments && !selectedModelSupportsImages;
@@ -884,7 +869,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           className={`relative flex flex-col gap-0 rounded-xl bg-white transition-colors duration-150 sm:min-h-[88px] ${
             chapterContextLabel
               ? "border-0 bg-neutral-50/70 shadow-none"
-              : "border border-[#dbdbdb] bg-white shadow-none"
+              : "border border-[#dbdbdb] bg-white shadow-[0_1px_2px_-1px_rgba(0,0,0,0.08),0_2px_4px_0_rgba(0,0,0,0.04)]"
           } ${stableFrame ? "shadow-[0_2px_12px_rgba(15,23,42,0.045)]" : ""}
           ${isFileDragActive ? "bg-blue-50 ring-2 ring-blue-500/40 border-blue-400" : ""}`}
         >
@@ -1139,6 +1124,23 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                       </span>
                     </button>
 
+                    <button
+                      type="button"
+                      aria-pressed={isDictating}
+                      onClick={() => {
+                        setIsPlusMenuOpen(false);
+                        toggleDictation();
+                      }}
+                      className="w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between hover:bg-neutral-50 transition-colors cursor-pointer border-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <Mic size={15} strokeWidth={1.75} className="text-neutral-600 group-hover:text-neutral-900 shrink-0" />
+                        <span className="text-[12px] text-neutral-800 font-normal">
+                          {isDictating ? "Stop dictation" : "Dictate"}
+                        </span>
+                      </div>
+                    </button>
+
                     <div className="my-1 border-t border-neutral-100" />
 
                     {/* Projects */}
@@ -1228,25 +1230,11 @@ export const ChatInput: React.FC<ChatInputProps> = ({
               </div>
             )}
 
-            {/* Right: Token counter pill + Model dropdown + Send/Stop button */}
-            <div className="flex items-center gap-1 sm:gap-2">
-              {/* Token counter pill (Codex chat experience parity) */}
-              {draftTokenCount > 0 ? (
-                <div
-                  data-testid="token-counter-pill"
-                  aria-label={`Estimated draft tokens: ${draftTokenCount.toLocaleString()}`}
-                  title={`~${draftTokenCount.toLocaleString()} estimated tokens in current message`}
-                  className="inline-flex items-center gap-1 rounded-full border border-neutral-200/60 bg-neutral-50/90 px-2 py-0.5 text-[11px] font-mono tabular-nums text-neutral-600 shadow-2xs select-none transition-all duration-150"
-                >
-                  <span className="font-semibold text-neutral-800">
-                    ~{formatCompactTokens(draftTokenCount)}
-                  </span>
-                  <span className="hidden xxs:inline text-[10px] text-neutral-400">tokens</span>
-                </div>
-              ) : null}
+            {/* Model selection stays beside Add; send remains anchored at the far edge. */}
+            <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2">
 
               {/* Model selector dropdown */}
-              <div className="relative" ref={dropdownRef}>
+              <div className="relative mr-auto" ref={dropdownRef}>
                 <button
                   type="button"
                   onClick={(e) => {
@@ -1285,14 +1273,9 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                       : "bg-transparent shadow-none"
                   }`}
                 >
-                  <span className="hidden truncate text-[12px] lg:inline">{currentModelName}</span>
+                  <span className="hidden truncate text-[13px] lg:inline">{currentModelName}</span>
                   <span className="chat-model-label hidden text-[12px] min-[361px]:inline lg:hidden">Model</span>
                   <span className="chat-model-label-short text-[12px] min-[361px]:hidden lg:hidden">AI</span>
-                  {supportsEffort && (
-                    <span className="text-[11px] text-neutral-400 font-normal">
-                      {selectedEffort}
-                    </span>
-                  )}
                   <ChevronDown
                     size={11}
                     strokeWidth={2}
@@ -1664,31 +1647,6 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 )}
               </div>
 
-              {/* Mic / Dictation button */}
-              <button
-                type="button"
-                title={isDictating ? "Stop dictation" : "Dictate (Speech to text)"}
-                aria-label={isDictating ? "Stop dictation" : "Dictate (Speech to text)"}
-                aria-pressed={isDictating}
-                onClick={toggleDictation}
-                className={`relative h-11 w-11 sm:h-[34px] sm:w-[34px] flex items-center justify-center rounded-full transition-all duration-150 cursor-pointer active:scale-95 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
-                  isDictating
-                    ? "text-red-600 bg-red-50 ring-2 ring-red-500/30"
-                    : landingMode
-                      ? "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
-                      : "text-neutral-500 hover:text-neutral-800 hover:bg-neutral-100"
-                }`}
-              >
-                {isDictating && (
-                  <span className="absolute inset-0 rounded-full bg-red-400 opacity-25 animate-ping pointer-events-none" />
-                )}
-                <Mic
-                  size={15}
-                  strokeWidth={isDictating ? 2.2 : 1.75}
-                  className={isDictating ? "animate-pulse" : ""}
-                />
-              </button>
-
               {/* Send action stays available for follow-ups while generation can be stopped separately. */}
               {isThinking ? (
                 <div className="flex shrink-0 items-center gap-1.5">
@@ -1712,14 +1670,14 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                             : "Queue follow-up"
                       }
                       aria-label={visibleIsReadingFiles ? "Reading files…" : "Queue follow-up"}
-                      className={`group h-11 w-11 sm:h-[28px] sm:w-[28px] flex items-center justify-center rounded-md border-0 bg-[#dbdbdb] text-white shadow-none transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                      className={`group h-11 w-11 sm:h-[28px] sm:w-[28px] flex items-center justify-center rounded-md border-0 bg-neutral-900 text-white shadow-2xs transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
                         !isQueueFull &&
                         !isSendDisabled &&
                         !visibleIsReadingFiles &&
                         !isImageCapabilityBlocked &&
                         (Boolean(visibleText.trim()) || visibleAttachments.length > 0)
-                          ? "bg-[#dbdbdb] text-white shadow-none hover:bg-[#c4c4c4] active:scale-95 cursor-pointer"
-                          : "bg-[#dbdbdb] text-white opacity-40 cursor-not-allowed shadow-none"
+                          ? "bg-neutral-900 text-white hover:bg-neutral-800 active:scale-95 cursor-pointer"
+                          : "bg-neutral-900 text-white opacity-40 cursor-not-allowed"
                       }`}
                     >
                       {visibleIsReadingFiles ? (
@@ -1734,7 +1692,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   onClick={() => onStopThinking?.()}
                   title="Stop generation"
                   aria-label="Stop generation"
-                  className="inline-flex h-11 w-11 sm:h-[28px] sm:w-[28px] items-center justify-center rounded-md border-0 bg-[#dbdbdb] text-white shadow-none transition-all hover:bg-[#c4c4c4] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer"
+                  className="inline-flex h-11 w-11 sm:h-[28px] sm:w-[28px] items-center justify-center rounded-md border-0 bg-neutral-900 text-white shadow-2xs transition-all hover:bg-neutral-800 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 cursor-pointer"
                 >
                   <Square size={12} fill="currentColor" strokeWidth={0} />
                 </button>
@@ -1760,13 +1718,13 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                           : "Send message"
                   }
                   aria-label={visibleIsReadingFiles ? "Reading files…" : "Send message"}
-                  className={`group h-11 w-11 rounded-md sm:h-[28px] sm:w-[28px] flex items-center justify-center transition-all duration-150 border-0 bg-[#dbdbdb] text-white shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                  className={`group h-11 w-11 rounded-md sm:h-[28px] sm:w-[28px] flex items-center justify-center transition-all duration-150 border-0 bg-neutral-900 text-white shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
                     (Boolean(visibleText.trim()) || visibleAttachments.length > 0) &&
                     !isImageCapabilityBlocked
                       ? chapterContextLabel
-                        ? "bg-[#dbdbdb] text-white shadow-none active:scale-95 cursor-pointer"
-                        : "bg-[#dbdbdb] text-white shadow-none hover:bg-[#c4c4c4] hover:scale-105 active:scale-95 cursor-pointer"
-                      : "bg-[#dbdbdb] text-white opacity-40 cursor-not-allowed scale-100 shadow-none"
+                        ? "bg-neutral-900 text-white active:scale-95 cursor-pointer"
+                        : "bg-neutral-900 text-white hover:bg-neutral-800 hover:scale-105 active:scale-95 cursor-pointer"
+                      : "bg-neutral-900 text-white opacity-40 cursor-not-allowed scale-100"
                   }`}
                 >
                   {visibleIsReadingFiles ? (
@@ -1986,16 +1944,6 @@ function formatTokenLimit(tokens: number): string {
     return `${(tokens / 1_000_000).toFixed(1).replace(/\.?0+$/, "")}M`;
   }
   if (tokens >= 1_000) return `${Math.round(tokens / 1_000)}K`;
-  return tokens.toLocaleString();
-}
-
-function formatCompactTokens(tokens: number): string {
-  if (tokens >= 1_000_000) {
-    return `${(tokens / 1_000_000).toFixed(1).replace(/\.?0+$/, "")}M`;
-  }
-  if (tokens >= 1_000) {
-    return `${(tokens / 1_000).toFixed(1).replace(/\.?0+$/, "")}k`;
-  }
   return tokens.toLocaleString();
 }
 
