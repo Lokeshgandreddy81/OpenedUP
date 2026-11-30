@@ -494,6 +494,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                 <React.Fragment key={message.id}>
                   <div
                     data-message-id={message.id}
+                    data-message-role={message.role}
                     data-navigation-highlight={navigationHighlightId === message.id ? "true" : undefined}
                     className={`relative flex justify-end w-full group/user-msg ${navigationHighlightId === message.id ? "rounded-2xl ring-2 ring-neutral-300 ring-offset-4 ring-offset-white" : ""}`}
                   >
@@ -722,7 +723,9 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
               <React.Fragment key={message.id}>
                 <div
                   data-message-id={message.id}
-                  className="group/assistant flex items-start w-full max-w-full"
+                  data-message-role={message.role}
+                  data-navigation-highlight={navigationHighlightId === message.id ? "true" : undefined}
+                  className={`group/assistant flex items-start w-full max-w-full ${navigationHighlightId === message.id ? "rounded-xl ring-2 ring-neutral-300 ring-offset-4 ring-offset-white" : ""}`}
                 >
                   <div className="min-w-0 flex-1">
                     {((isThinkingOnThisResponse &&

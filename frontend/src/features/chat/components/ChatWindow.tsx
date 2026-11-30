@@ -210,15 +210,18 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const attachmentPreviewRequestsRef = useRef(new Map<string, Promise<string | undefined>>());
   const attachmentPreviewCacheRef = useRef(new Map<string, string>());
   const chatPreviewMainRef = useRef<HTMLDivElement | null>(null);
-  const promptNavigationTimerRef = useRef<number | null>(null);
-  const [hoveredPromptRailMarkerId, setHoveredPromptRailMarkerId] = useState<string | null>(null);
-  const [activePromptRailMarkerId, setActivePromptRailMarkerId] = useState<string | null>(null);
+  const messageNavigationTimerRef = useRef<number | null>(null);
+  const [messageMarkers, setMessageMarkers] = useState<
+    Array<{ id: string; role: ChatMessage["role"]; content: string; top: number; visible: boolean }>
+  >([]);
+  const [hoveredMessageMarkerId, setHoveredMessageMarkerId] = useState<string | null>(null);
+  const [activeMessageMarkerId, setActiveMessageMarkerId] = useState<string | null>(null);
   const [navigationHighlightId, setNavigationHighlightId] = useState<string | null>(null);
 
   useEffect(
     () => () => {
-      if (promptNavigationTimerRef.current !== null) {
-        window.clearTimeout(promptNavigationTimerRef.current);
+      if (messageNavigationTimerRef.current !== null) {
+        window.clearTimeout(messageNavigationTimerRef.current);
       }
     },
     []
@@ -1225,7 +1228,74 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     () => (isTemporaryChat ? temporaryMessages : (activeConversation?.messages ?? [])),
     [isTemporaryChat, temporaryMessages, activeConversation?.messages]
   );
-  const jumpToPrompt = (messageId: string) => {
+
+  useLayoutEffect(() => {
+    if (activeView !== "chat") {
+      setMessageMarkers([]);
+      return;
+    }
+    const main = chatPreviewMainRef.current;
+    const scroll = main?.querySelector<HTMLElement>("[data-testid='chat-message-scroll-container']");
+    const content = main?.querySelector<HTMLElement>("[data-testid='chat-message-content']");
+    if (!main || !scroll || !content) return;
+
+    const updateMarkers = () => {
+      const mainTop = main.getBoundingClientRect().top;
+      const viewport = scroll.getBoundingClientRect();
+      const messageRows = new Map(
+        [...content.querySelectorAll<HTMLElement>("[data-message-id]")].map((row) => [
+          row.dataset.messageId,
+          row,
+        ])
+      );
+      const nextMarkers = currentMessages.flatMap((message) => {
+        const row = messageRows.get(message.id);
+        if (!row) return [];
+        const bounds = row.getBoundingClientRect();
+        return [{
+          id: message.id,
+          role: message.role,
+          content: message.content,
+          top: bounds.top - mainTop,
+          visible: bounds.top >= viewport.top - 1 && bounds.top <= viewport.bottom + 1,
+        }];
+      });
+      setMessageMarkers((current) => {
+        if (
+          current.length === nextMarkers.length &&
+          current.every((marker, index) => {
+            const next = nextMarkers[index];
+            return (
+              next &&
+              marker.id === next.id &&
+              marker.role === next.role &&
+              marker.content === next.content &&
+              marker.visible === next.visible &&
+              Math.abs(marker.top - next.top) < 0.5
+            );
+          })
+        ) {
+          return current;
+        }
+        return nextMarkers;
+      });
+    };
+
+    updateMarkers();
+    const resizeObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateMarkers);
+    resizeObserver?.observe(main);
+    resizeObserver?.observe(scroll);
+    resizeObserver?.observe(content);
+    scroll.addEventListener("scroll", updateMarkers, { passive: true });
+    window.addEventListener("resize", updateMarkers);
+    return () => {
+      resizeObserver?.disconnect();
+      scroll.removeEventListener("scroll", updateMarkers);
+      window.removeEventListener("resize", updateMarkers);
+    };
+  }, [activeView, currentMessages]);
+
+  const jumpToMessage = (messageId: string) => {
     const main = chatPreviewMainRef.current;
     const content = main?.querySelector<HTMLElement>("[data-testid='chat-message-content']");
     const target = [...(content?.querySelectorAll<HTMLElement>("[data-message-id]") ?? [])].find(
@@ -1236,14 +1306,14 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
       block: "center",
     });
-    setActivePromptRailMarkerId(messageId);
+    setActiveMessageMarkerId(messageId);
     setNavigationHighlightId(messageId);
-    if (promptNavigationTimerRef.current !== null) {
-      window.clearTimeout(promptNavigationTimerRef.current);
+    if (messageNavigationTimerRef.current !== null) {
+      window.clearTimeout(messageNavigationTimerRef.current);
     }
-    promptNavigationTimerRef.current = window.setTimeout(() => {
+    messageNavigationTimerRef.current = window.setTimeout(() => {
       setNavigationHighlightId(null);
-      promptNavigationTimerRef.current = null;
+      messageNavigationTimerRef.current = null;
     }, 1400);
   };
   const inspectedSwarm = inspectedSubagent?.runKey === currentRunKey
@@ -1757,65 +1827,80 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       }}
                     />
                   </DiagramPreviewContext.Provider>
-                  {currentMessages.some((message) => message.role === "user") && (
+                  {messageMarkers.length > 0 && (
                     <nav
-                      aria-label="Conversation prompts"
-                      data-testid="prompt-navigation-rail"
-                      className="pointer-events-none absolute inset-y-0 left-0 z-30 flex w-9 flex-col items-center justify-center gap-1"
+                      aria-label="Conversation messages"
+                      data-testid="message-navigation-rail"
+                      className="pointer-events-none absolute inset-y-0 left-0 z-30 w-9"
                     >
-                      {currentMessages
-                        .filter((message) => message.role === "user")
-                        .map((message) => {
-                          const prompt = message.content.trim() || "Attachment";
-                          const isActive =
-                            activePromptRailMarkerId === message.id ||
-                            hoveredPromptRailMarkerId === message.id;
-                          return (
+                      <span
+                        aria-hidden="true"
+                        data-testid="message-navigation-guide"
+                        className="absolute bottom-3 left-[17px] top-3 border-l border-dashed border-neutral-300"
+                      />
+                      {messageMarkers.map((marker) => {
+                        const isActive =
+                          activeMessageMarkerId === marker.id ||
+                          hoveredMessageMarkerId === marker.id;
+                        const speaker = marker.role === "assistant" ? "Sara" : "You";
+                        return (
                             <button
-                              key={message.id}
+                              key={marker.id}
                               type="button"
-                              data-testid="prompt-navigation-item"
-                              aria-label={`Jump to prompt: ${prompt.slice(0, 120)}`}
-                              aria-current={activePromptRailMarkerId === message.id ? "location" : undefined}
+                              data-testid="message-navigation-marker"
+                              data-message-id={marker.id}
+                              data-message-role={marker.role}
+                              aria-label={`Jump to message: ${marker.content.slice(0, 120)}`}
+                              aria-current={activeMessageMarkerId === marker.id ? "location" : undefined}
+                              aria-hidden={!marker.visible}
+                              disabled={!marker.visible}
+                              tabIndex={marker.visible ? 0 : -1}
                               aria-describedby={
-                                hoveredPromptRailMarkerId === message.id
-                                  ? `prompt-rail-preview-${message.id}`
+                                hoveredMessageMarkerId === marker.id
+                                  ? `message-preview-${marker.id}`
                                   : undefined
                               }
-                              onMouseEnter={() => setHoveredPromptRailMarkerId(message.id)}
+                              onMouseEnter={() => setHoveredMessageMarkerId(marker.id)}
                               onMouseLeave={() =>
-                                setHoveredPromptRailMarkerId((current) =>
-                                  current === message.id ? null : current
+                                setHoveredMessageMarkerId((current) =>
+                                  current === marker.id ? null : current
                                 )
                               }
-                              onFocus={() => setHoveredPromptRailMarkerId(message.id)}
+                              onFocus={() => setHoveredMessageMarkerId(marker.id)}
                               onBlur={() =>
-                                setHoveredPromptRailMarkerId((current) =>
-                                  current === message.id ? null : current
+                                setHoveredMessageMarkerId((current) =>
+                                  current === marker.id ? null : current
                                 )
                               }
-                              onClick={() => jumpToPrompt(message.id)}
-                              className="pointer-events-auto relative flex h-5 w-6 shrink-0 items-center justify-center rounded-full border-0 bg-transparent p-0 text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                              onClick={() => jumpToMessage(marker.id)}
+                              style={{ top: marker.top }}
+                              className={`pointer-events-auto absolute left-[5px] flex h-5 w-6 -translate-y-1/2 items-center justify-center rounded-full border-0 bg-transparent p-0 text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${marker.visible ? "" : "invisible"}`}
                             >
                               <span
-                                data-testid="prompt-navigation-dash"
+                                data-testid="message-navigation-dash"
                                 aria-hidden="true"
                                 className={`h-0.5 rounded-full bg-current transition-[width] duration-150 ${isActive ? "w-5" : "w-3"}`}
                               />
-                              {hoveredPromptRailMarkerId === message.id && (
+                              {hoveredMessageMarkerId === marker.id && (
                                 <span
-                                  id={`prompt-rail-preview-${message.id}`}
+                                  id={`message-preview-${marker.id}`}
                                   role="tooltip"
-                                  className="pointer-events-none absolute left-full top-1/2 z-50 ml-1.5 w-max max-w-[min(18rem,calc(100vw-4rem))] -translate-y-1/2 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-left text-xs leading-5 text-neutral-800 shadow-lg"
+                                  className="pointer-events-auto absolute left-full top-1/2 z-50 ml-1.5 max-h-[min(40vh,10rem)] w-max max-w-[min(20rem,calc(100vw-4rem))] -translate-y-1/2 overflow-y-auto rounded-xl border border-neutral-200 bg-white px-3 py-2 text-left text-xs leading-5 text-neutral-800 shadow-lg"
                                 >
-                                  <span className="line-clamp-4 whitespace-pre-wrap break-words">
-                                    {prompt}
+                                  <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-neutral-500">
+                                    {speaker}
+                                  </span>
+                                  <span
+                                    data-testid="message-preview-text"
+                                    className="block whitespace-pre-wrap break-words"
+                                  >
+                                    {marker.content}
                                   </span>
                                 </span>
                               )}
                             </button>
                           );
-                        })}
+                      })}
                     </nav>
                   )}
                   {artifactActionError && (

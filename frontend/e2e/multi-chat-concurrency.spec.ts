@@ -123,8 +123,9 @@ test("two chats stream concurrently and keep their messages and thinking state i
   await expect(page.getByText("Answer for run gamma in the background")).toHaveCount(0);
 });
 
-test("prompt rail previews each user turn and jumps to the selected prompt", async ({ page }) => {
+test("message rail previews and targets every user message and assistant reply", async ({ page }) => {
   const prompts = ["First project question", "Second project question", "Third project question"];
+  const assistantReplies: string[] = [];
   let conversationCount = 0;
 
   await page.route("**/api/conversations**", async (route) => {
@@ -136,7 +137,7 @@ test("prompt rail previews each user turn and jumps to the selected prompt", asy
     }
     if (request.method() === "POST" && url.pathname === "/api/conversations") {
       conversationCount += 1;
-      await fulfillJson(route, { conversation: { id: `prompt-rail-conversation-${conversationCount}` } });
+      await fulfillJson(route, { conversation: { id: `message-rail-conversation-${conversationCount}` } });
       return;
     }
     if (request.method() === "GET" && /^\/api\/conversations\/[^/]+$/.test(url.pathname)) {
@@ -154,6 +155,7 @@ test("prompt rail previews each user turn and jumps to the selected prompt", asy
     const payload = route.request().postDataJSON() as { messages?: Array<{ content?: string }> };
     const prompt = payload.messages?.at(-1)?.content ?? "unknown";
     const answer = `Answer to ${prompt}.\n\n${"This answer gives useful context for the selected conversation turn.\\n\\n".repeat(8)}`;
+    assistantReplies.push(answer);
     await route.fulfill({
       status: 200,
       contentType: "text/event-stream",
@@ -177,68 +179,88 @@ test("prompt rail previews each user turn and jumps to the selected prompt", asy
     await expect(page.getByRole("button", { name: "Stop generation" })).toHaveCount(0);
   }
 
-  const railItems = page.getByTestId("prompt-navigation-item");
-  const rail = page.getByTestId("prompt-navigation-rail");
-  await expect(railItems).toHaveCount(prompts.length);
+  const railItems = page.getByTestId("message-navigation-marker");
+  const rail = page.getByTestId("message-navigation-rail");
+  await expect(page.getByTestId("message-navigation-guide")).toBeVisible();
+  const messageLog = page.getByRole("log", { name: "Chat messages" });
+  const messageRoots = messageLog.locator("[data-message-id][data-message-role]");
+  const messageCount = await messageRoots.count();
+  const markerCount = await railItems.count();
+  test.info().annotations.push({
+    type: "message-navigation-counts",
+    description: `${messageCount} messages / ${markerCount} markers`,
+  });
+  console.log(`[message-navigation] ${messageCount} messages / ${markerCount} markers`);
+  expect(messageCount).toBe(prompts.length * 2);
+  expect(markerCount).toBe(messageCount);
   const railBounds = await rail.boundingBox();
   const mainBounds = await page.locator(".chat-preview-main").boundingBox();
   const composerBounds = await page.getByTestId("chat-composer").boundingBox();
-  const markerBounds = await railItems.evaluateAll((items) =>
-    items.map((item) => (item as HTMLElement).getBoundingClientRect().toJSON())
-  );
   expect(railBounds).not.toBeNull();
   expect(mainBounds).not.toBeNull();
   expect(composerBounds).not.toBeNull();
-  expect(markerBounds).not.toBeNull();
   expect(Math.abs(railBounds!.y - mainBounds!.y)).toBeLessThanOrEqual(1);
   expect(railBounds!.y + railBounds!.height).toBeGreaterThanOrEqual(composerBounds!.y + composerBounds!.height - 1);
   expect(composerBounds!.x).toBeGreaterThan(railBounds!.x + 32);
-  const desktopMarkerCenters = markerBounds.map((bounds) => bounds.y + bounds.height / 2);
-  const desktopGaps = desktopMarkerCenters.slice(1).map((center, index) => center - desktopMarkerCenters[index]!);
-  expect(desktopGaps.every((gap) => Math.abs(gap - desktopGaps[0]!) <= 1)).toBe(true);
-  const desktopClusterCenter = (desktopMarkerCenters[0]! + desktopMarkerCenters.at(-1)!) / 2;
-  expect(Math.abs(desktopClusterCenter - (mainBounds!.y + mainBounds!.height / 2))).toBeLessThanOrEqual(1);
-  const promptContent = await page.getByTestId("chat-message-content").boundingBox();
-  expect(promptContent).not.toBeNull();
-  expect(railBounds!.x + 36).toBeLessThanOrEqual(promptContent!.x + 1);
-  const selectedDash = railItems.nth(1).locator("span[aria-hidden='true']");
-  const dashBeforeHover = await selectedDash.boundingBox();
-  await railItems.nth(1).hover();
-  await expect(page.getByRole("tooltip")).toContainText(prompts[1]);
-  await expect(page.getByRole("tooltip")).toHaveText(prompts[1]);
-  await expect
-    .poll(async () => (await selectedDash.boundingBox())?.width ?? 0)
-    .toBeGreaterThan(dashBeforeHover?.width ?? 0);
-  await railItems.nth(2).focus();
-  await expect(page.getByRole("tooltip")).toContainText(prompts[2]);
+  const messageContent = await page.getByTestId("chat-message-content").boundingBox();
+  expect(messageContent).not.toBeNull();
+  expect(railBounds!.x + 36).toBeLessThanOrEqual(messageContent!.x + 1);
 
-  const firstPrompt = page.getByText(prompts[0], { exact: true });
-  const firstPromptRow = firstPrompt.locator("xpath=ancestor::div[@data-message-id]");
-  const messageLog = page.getByRole("log", { name: "Chat messages" });
-  const activeDash = railItems.nth(0).getByTestId("prompt-navigation-dash");
-  const inactiveDashWidth = (await activeDash.boundingBox())!.width;
-  const previousScrollTop = await messageLog.evaluate((element) => element.scrollTop);
-  await railItems.nth(0).click();
-  await expect(firstPromptRow).toHaveAttribute("data-navigation-highlight", "true");
-  await expect(railItems.nth(0)).toHaveAttribute("aria-current", "location");
-  await railItems.nth(0).evaluate((element) => (element as HTMLElement).blur());
-  await page.mouse.move(railBounds!.x + railBounds!.width + 80, railBounds!.y + railBounds!.height / 2);
-  await expect
-    .poll(async () => (await activeDash.boundingBox())?.width ?? 0)
-    .toBeGreaterThan(inactiveDashWidth);
-  await expect
-    .poll(() => messageLog.evaluate((element) => element.scrollTop))
-    .toBeLessThan(previousScrollTop);
+  const expectedMessages = prompts.flatMap((prompt, index) => [
+    { role: "user", text: prompt },
+    { role: "assistant", text: assistantReplies[index]! },
+  ]);
+  for (const [index, expected] of expectedMessages.entries()) {
+    const messageRoot = messageRoots.nth(index);
+    const marker = railItems.nth(index);
+    const messageId = await messageRoot.getAttribute("data-message-id");
+    await expect(messageRoot).toHaveAttribute("data-message-role", expected.role);
+    await expect(marker).toHaveAttribute("data-message-id", messageId!);
+    await expect(marker).toHaveAttribute("data-message-role", expected.role);
+
+    await messageLog.evaluate((log, id) => {
+      const target = [...log.querySelectorAll<HTMLElement>("[data-message-id]")].find(
+        (element) => element.dataset.messageId === id
+      );
+      if (!target) return;
+      log.scrollTop += target.getBoundingClientRect().top - log.getBoundingClientRect().top;
+    }, messageId);
+    await expect(marker).toBeVisible();
+    await expect
+      .poll(async () => {
+        const messageBounds = await messageRoot.boundingBox();
+        const markerBounds = await marker.boundingBox();
+        if (!messageBounds || !markerBounds) return Number.POSITIVE_INFINITY;
+        return Math.abs(markerBounds.y + markerBounds.height / 2 - messageBounds.y);
+      })
+      .toBeLessThanOrEqual(1);
+
+    const preview = page.getByTestId("message-preview-text");
+    await marker.focus();
+    await expect(preview).toBeVisible();
+    expect(await preview.textContent()).toBe(expected.text);
+    await marker.hover();
+    await expect(preview).toBeVisible();
+    expect(await preview.textContent()).toBe(expected.text);
+    const dash = marker.getByTestId("message-navigation-dash");
+    const dashBeforeClick = await dash.boundingBox();
+    await marker.click();
+    await expect(messageRoot).toHaveAttribute("data-navigation-highlight", "true");
+    await expect(marker).toHaveAttribute("aria-current", "location");
+    await expect(messageRoot).toBeInViewport();
+    await marker.evaluate((element) => (element as HTMLElement).blur());
+    await page.mouse.move(railBounds!.x + railBounds!.width + 80, railBounds!.y + railBounds!.height / 2);
+    await expect
+      .poll(async () => (await dash.boundingBox())?.width ?? 0)
+      .toBeGreaterThan(dashBeforeClick?.width ?? 0);
+  }
 
   await page.setViewportSize({ width: 375, height: 812 });
-  await expect(railItems).toHaveCount(prompts.length);
+  await expect(railItems).toHaveCount(messageCount);
   const mobileRailBounds = await rail.boundingBox();
   const mobileMainBounds = await page.locator(".chat-preview-main").boundingBox();
   const mobileComposerBounds = await page.getByTestId("chat-composer").boundingBox();
   const mobileContentBounds = await page.getByTestId("chat-message-content").boundingBox();
-  const mobileMarkerBounds = await railItems.evaluateAll((items) =>
-    items.map((item) => (item as HTMLElement).getBoundingClientRect().toJSON())
-  );
   expect(mobileRailBounds).not.toBeNull();
   expect(mobileMainBounds).not.toBeNull();
   expect(mobileComposerBounds).not.toBeNull();
@@ -247,11 +269,7 @@ test("prompt rail previews each user turn and jumps to the selected prompt", asy
   expect(mobileRailBounds!.y + mobileRailBounds!.height).toBeGreaterThanOrEqual(mobileComposerBounds!.y + mobileComposerBounds!.height - 1);
   expect(mobileRailBounds!.x + 36).toBeLessThanOrEqual(mobileContentBounds!.x + 1);
   expect(mobileComposerBounds!.x).toBeGreaterThan(mobileRailBounds!.x + 32);
-  const mobileMarkerCenters = mobileMarkerBounds.map((bounds) => bounds.y + bounds.height / 2);
-  const mobileGaps = mobileMarkerCenters.slice(1).map((center, index) => center - mobileMarkerCenters[index]!);
-  expect(mobileGaps.every((gap) => Math.abs(gap - mobileGaps[0]!) <= 1)).toBe(true);
-  const mobileClusterCenter = (mobileMarkerCenters[0]! + mobileMarkerCenters.at(-1)!) / 2;
-  expect(Math.abs(mobileClusterCenter - (mobileMainBounds!.y + mobileMainBounds!.height / 2))).toBeLessThanOrEqual(1);
+  await expect(railItems).toHaveCount(messageCount);
 });
 
 test("an unmounted ChatWindow keeps its stream and auto-dispatches its queued follow-up", async ({
