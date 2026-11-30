@@ -323,7 +323,7 @@ const QuestionnaireBlockView: React.FC<{
             type="button"
             aria-pressed={selectedChoice === choice}
             onClick={() => setSelectedChoice(choice)}
-            className={`rounded-md px-3 py-2 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500 ${selectedChoice === choice ? "bg-neutral-900 text-white" : "bg-neutral-100 text-neutral-800 hover:bg-neutral-200"}`}
+          className={`rounded-full px-3 py-2 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple ${selectedChoice === choice ? "bg-brand-purple text-white" : "bg-neutral-100 text-neutral-800 hover:bg-brand-blue-light hover:text-brand-purple"}`}
           >
             {choice}
           </button>
@@ -334,7 +334,7 @@ const QuestionnaireBlockView: React.FC<{
           type="button"
           disabled={!onSelectSuggestion}
           onClick={() => onSelectSuggestion?.(`${block.question}\nAnswer: ${selectedChoice}`)}
-          className="rounded-md bg-neutral-900 px-3 py-2 text-[13px] font-medium text-white transition-colors hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-full bg-neutral-900 px-3.5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
         >
           Continue with this answer
         </button>
@@ -397,7 +397,7 @@ const InteractivePlanBlock: React.FC<{
                 // Ignore clipboard errors in restricted contexts.
               }
             }}
-            className="inline-flex min-h-7 items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-0.5 text-[11px] font-medium text-neutral-700 transition-colors hover:bg-neutral-200 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700"
+            className="inline-flex min-h-7 items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-brand-blue-light hover:text-brand-purple focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple"
           >
             {copiedPlan ? (
               <Check size={12} strokeWidth={2} aria-hidden="true" />
@@ -422,7 +422,7 @@ const InteractivePlanBlock: React.FC<{
                   checked={isComplete}
                   onChange={() => toggleStep(index)}
                   aria-label={`Complete: ${step.title}`}
-                  className="mt-1 size-4 shrink-0 accent-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-700"
+                  className="mt-1 size-4 shrink-0 accent-brand-purple focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-purple"
                 />
                 <span className="min-w-0">
                   <span
@@ -430,7 +430,7 @@ const InteractivePlanBlock: React.FC<{
                   >
                     {step.title}
                   </span>
-                  <span className="mt-1 block text-[12.5px] leading-5 text-neutral-600">
+                  <span className="mt-1 block text-[13px] leading-5 text-neutral-600">
                     {step.body}
                   </span>
                 </span>
@@ -441,7 +441,7 @@ const InteractivePlanBlock: React.FC<{
                     type="button"
                     onClick={() => onSelectSuggestion(`Help me with this step: ${step.title}`)}
                     aria-label={`Ask Sara to break down ${step.title}`}
-                    className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-medium text-neutral-700 transition-colors hover:bg-neutral-200/70 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700"
+                    className="rounded-full bg-white px-2.5 py-0.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-brand-blue-light hover:text-brand-purple focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple"
                   >
                     Break down
                   </button>

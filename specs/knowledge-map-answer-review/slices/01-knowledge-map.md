@@ -21,7 +21,7 @@ Open the map from a grounded answer. It should show cross-document connections a
 - Add focused service contract coverage for valid aliases, unknown aliases, bounds, and unsupported mode behavior.
 - Preserve comparison-mode results and old persisted messages.
 - Run required workspace typecheck, tests, and build after the full implementation.
-- Capture the graph and run the `screenshot-critique` skill as the final visual check.
+- Capture desktop and narrow layouts and run the `screenshot-critique` skill as the final visual check. At narrow widths, stack the graph vertically so every node remains visible without shrinking dense maps below readable scale.
 
 ## Delegated decisions
 

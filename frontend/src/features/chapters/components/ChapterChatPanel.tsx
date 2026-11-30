@@ -965,7 +965,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
                 "compare-sources"
               )
             }
-            className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-100 px-3 py-1.5 text-[11px] font-medium text-neutral-700 transition-colors hover:bg-neutral-200"
+            className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-neutral-100 px-3 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-brand-blue-light hover:text-brand-purple focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple"
           >
             <Layers size={12} aria-hidden="true" />
             Find agreements and conflicts
@@ -986,7 +986,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
                     "knowledge-map"
                   )
                 }
-                className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-100 px-3 py-1.5 text-[11px] font-medium text-neutral-700 transition-colors hover:bg-neutral-200"
+                className="inline-flex items-center gap-1.5 rounded-full bg-neutral-100 px-3 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-brand-blue-light hover:text-brand-purple focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple"
               >
                 <Layers size={12} aria-hidden="true" />
                 Build knowledge map
@@ -1005,7 +1005,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
                     "answer-review"
                   )
                 }
-                className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-100 px-3 py-1.5 text-[11px] font-medium text-neutral-700 transition-colors hover:bg-neutral-200"
+                className="inline-flex items-center gap-1.5 rounded-full bg-neutral-100 px-3 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-brand-blue-light hover:text-brand-purple focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple"
               >
                 Review answer
               </button>

@@ -37,7 +37,7 @@ export const DecisionGuideBlockView: React.FC<DecisionGuideBlockViewProps> = ({
       aria-label={block.title}
     >
       <header className="space-y-1">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
           Decision guide
         </p>
         <h3 className="font-serif text-[20px] leading-tight tracking-[-0.02em] text-neutral-950">
@@ -48,7 +48,7 @@ export const DecisionGuideBlockView: React.FC<DecisionGuideBlockViewProps> = ({
       {!isSummary && question ? (
         <div className="space-y-3" aria-live="polite">
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-500">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-purple">
               Question {stepIndex + 1} of {block.questions.length}
             </p>
             <h4 className="mt-1 text-[15px] font-semibold text-neutral-900">{question.question}</h4>
@@ -65,19 +65,19 @@ export const DecisionGuideBlockView: React.FC<DecisionGuideBlockViewProps> = ({
                 onClick={() =>
                   setAnswers((current) => ({ ...current, [question.id]: choice.id }))
                 }
-                className={`rounded-xl px-3 py-2.5 text-left text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500 ${answers[question.id] === choice.id ? "bg-neutral-900 text-white" : "bg-neutral-100 text-neutral-800 hover:bg-neutral-200"}`}
+                className={`rounded-xl px-3 py-2.5 text-left text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple ${answers[question.id] === choice.id ? "bg-brand-purple text-white" : "bg-neutral-100 text-neutral-800 hover:bg-neutral-200"}`}
               >
                 {choice.label}
               </button>
             ))}
           </div>
           {selectedChoice && (
-            <ul aria-label="How this choice affects options" className="space-y-2 border-l-2 border-neutral-300 pl-3">
+            <ul aria-label="How this choice affects options" className="space-y-2 border-l-2 border-brand-purple pl-3">
               {selectedChoice.effects.map((effect) => {
                 const option = block.options.find((candidate) => candidate.id === effect.optionId);
                 if (!option) return null;
                 return (
-                  <li key={effect.optionId} className="text-[12.5px] leading-5 text-neutral-700">
+                  <li key={effect.optionId} className="text-[13px] leading-5 text-neutral-700">
                     <span className="font-medium text-neutral-900">{option.title}: </span>
                     <span>{effect.impact === "supports" ? "Supports — " : "Trade-off — "}{effect.text}</span>
                   </li>
@@ -88,13 +88,13 @@ export const DecisionGuideBlockView: React.FC<DecisionGuideBlockViewProps> = ({
         </div>
       ) : (
         <div className="space-y-3" aria-live="polite">
-          <h4 className="text-[15px] font-semibold text-neutral-900">Trade-offs from your answers</h4>
+          <h4 className="font-serif text-[18px] text-neutral-950">Trade-offs from your answers</h4>
           <div className="grid gap-3 sm:grid-cols-2">
             {block.options.map((option) => (
               <section key={option.id} className="space-y-2 border-t border-neutral-200 pt-2">
                 <div>
                   <h5 className="font-serif text-[16px] text-neutral-950">{option.title}</h5>
-                  <p className="mt-1 text-[12.5px] leading-5 text-neutral-600">{option.summary}</p>
+                  <p className="mt-1 text-[13px] leading-5 text-neutral-600">{option.summary}</p>
                 </div>
                 <ul className="space-y-1.5">
                   {block.questions.flatMap((item) => {
@@ -103,7 +103,7 @@ export const DecisionGuideBlockView: React.FC<DecisionGuideBlockViewProps> = ({
                     const effect = choice.effects.find((candidate) => candidate.optionId === option.id);
                     return effect
                       ? [
-                          <li key={`${item.id}-${choice.id}-${option.id}`} className="text-[12px] leading-5 text-neutral-700">
+                          <li key={`${item.id}-${choice.id}-${option.id}`} className="text-[13px] leading-5 text-neutral-700">
                             <span className="font-medium">{item.question} — {choice.label}: </span>
                             <span>{effect.impact === "supports" ? "Supports — " : "Trade-off — "}{effect.text}</span>
                           </li>,
@@ -125,7 +125,7 @@ export const DecisionGuideBlockView: React.FC<DecisionGuideBlockViewProps> = ({
           type="button"
           disabled={stepIndex === 0}
           onClick={() => setStepIndex((current) => Math.max(0, current - 1))}
-          className="rounded-full bg-white px-3 py-2 text-[12px] font-medium text-neutral-700 disabled:cursor-not-allowed disabled:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500"
+          className="rounded-full bg-white px-3 py-2 text-[13px] font-medium text-neutral-700 disabled:cursor-not-allowed disabled:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple"
         >
           Back
         </button>
@@ -134,7 +134,7 @@ export const DecisionGuideBlockView: React.FC<DecisionGuideBlockViewProps> = ({
             type="button"
             disabled={!onSelectSuggestion}
             onClick={submitAnswers}
-            className="rounded-full bg-neutral-900 px-3.5 py-2 text-[12px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500 focus-visible:ring-offset-2"
+            className="rounded-full bg-neutral-900 px-3.5 py-2 text-[13px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple focus-visible:ring-offset-2"
           >
             Continue with these answers
           </button>
@@ -143,7 +143,7 @@ export const DecisionGuideBlockView: React.FC<DecisionGuideBlockViewProps> = ({
             type="button"
             disabled={!selectedChoice}
             onClick={() => setStepIndex((current) => Math.min(block.questions.length, current + 1))}
-            className="rounded-full bg-neutral-900 px-3.5 py-2 text-[12px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500 focus-visible:ring-offset-2"
+            className="rounded-full bg-neutral-900 px-3.5 py-2 text-[13px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple focus-visible:ring-offset-2"
           >
             {stepIndex === block.questions.length - 1 ? "Review trade-offs" : "Next"}
           </button>

@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import dagre from "@dagrejs/dagre";
 import {
@@ -22,13 +22,34 @@ interface ChapterChatSourcesProps {
 
 export function ChapterChatSources({ message, onOpenCitation }: ChapterChatSourcesProps) {
   const evidencePanelRef = useRef<HTMLDetailsElement>(null);
+  const mapFrameRef = useRef<HTMLDivElement>(null);
+  const [isNarrowMap, setIsNarrowMap] = useState(() =>
+    typeof window !== "undefined" && window.matchMedia("(max-width: 600px)").matches
+  );
+  useEffect(() => {
+    const frame = mapFrameRef.current;
+    if (!frame) return;
+    const observer = new ResizeObserver(([entry]) =>
+      setIsNarrowMap(entry.contentRect.width <= 600)
+    );
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, []);
   const evidencePanelId = `chapter-evidence-panel-${encodeURIComponent(message.id)}`;
   const citations = message.citations ?? [];
   const graph = new dagre.graphlib.Graph();
-  graph.setGraph({ rankdir: "LR", nodesep: 40, ranksep: 64, marginx: 24, marginy: 24 });
+  const mapNodeWidth = isNarrowMap ? 164 : 180;
+  const mapNodeHeight = isNarrowMap ? 64 : 68;
+  graph.setGraph({
+    rankdir: isNarrowMap ? "TB" : "LR",
+    nodesep: isNarrowMap ? 20 : 40,
+    ranksep: isNarrowMap ? 28 : 64,
+    marginx: 24,
+    marginy: 24,
+  });
   graph.setDefaultEdgeLabel(() => ({}));
   (message.knowledgeMap?.nodes ?? []).forEach((node) =>
-    graph.setNode(node.id, { width: 164, height: 64 })
+    graph.setNode(node.id, { width: mapNodeWidth, height: mapNodeHeight })
   );
   (message.knowledgeMap?.edges ?? []).forEach((edge) =>
     graph.setEdge(edge.from, edge.to, {
@@ -40,19 +61,19 @@ export function ChapterChatSources({ message, onOpenCitation }: ChapterChatSourc
   const mapNodes: Node[] = (message.knowledgeMap?.nodes ?? []).map((node, index) => ({
     id: node.id,
     position: {
-      x: (graph.node(node.id)?.x ?? (index % 3) * 190 + 82) - 82,
-      y: (graph.node(node.id)?.y ?? Math.floor(index / 3) * 100 + 32) - 32,
+      x: (graph.node(node.id)?.x ?? (index % 3) * 200 + 90) - mapNodeWidth / 2,
+      y: (graph.node(node.id)?.y ?? Math.floor(index / 3) * 104 + 34) - mapNodeHeight / 2,
     },
     data: { label: `${node.label}\n${node.kind}` },
     style: {
-      width: 164,
-      minHeight: 64,
+      width: mapNodeWidth,
+      minHeight: mapNodeHeight,
       border: "1px solid #d4d4d8",
-      borderRadius: 12,
+      borderRadius: 10,
       padding: "10px 12px",
       color: "#27272a",
       background: "#fff",
-      fontSize: 12,
+      fontSize: 13,
       whiteSpace: "pre-line",
       textAlign: "center",
     },
@@ -66,7 +87,7 @@ export function ChapterChatSources({ message, onOpenCitation }: ChapterChatSourc
     data: { sourceIds: edge.sourceIds },
     markerEnd: { type: MarkerType.ArrowClosed, color: "#737b87" },
     style: { stroke: "#737b87", strokeWidth: 1.5 },
-    labelStyle: { fill: "#525a66", fontSize: 10, fontWeight: 500 },
+    labelStyle: { fill: "#404652", fontSize: 13, fontWeight: 500 },
     labelBgStyle: { fill: "#fff", fillOpacity: 0.95 },
     labelBgPadding: [5, 3],
     labelBgBorderRadius: 4,
@@ -108,16 +129,16 @@ export function ChapterChatSources({ message, onOpenCitation }: ChapterChatSourc
                   key={citation.id}
                   type="button"
                   onClick={() => onOpenCitation(citation.pageNumber!)}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-neutral-100 hover:bg-neutral-200 text-neutral-700 hover:text-neutral-900 text-[11px] font-medium transition-colors cursor-pointer border border-neutral-200/60"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-neutral-100 px-3 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-brand-blue-light hover:text-brand-purple focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple"
                   aria-label={`Open the PDF to source page ${citation.pageNumber}`}
                 >
                   <span className="tabular-nums">Open PDF · p. {citation.pageNumber}</span>
-                  <ArrowRight size={11} aria-hidden="true" />
+                  <ArrowRight size={12} aria-hidden="true" />
                 </button>
               ) : (
                 <span
                   key={citation.id}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-neutral-100 text-neutral-700 text-[11px] font-medium border border-neutral-200/60"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-neutral-100 px-3 py-1.5 text-xs font-medium text-neutral-700"
                 >
                   {citation.sourceName || "Attached file"}
                 </span>
@@ -128,13 +149,13 @@ export function ChapterChatSources({ message, onOpenCitation }: ChapterChatSourc
             <details
               id={evidencePanelId}
               ref={evidencePanelRef}
-              className="group mt-2 max-w-2xl rounded-xl border border-neutral-200/70 bg-white"
+              className="group mt-2 max-w-2xl border-t border-neutral-200/70"
             >
-              <summary className="cursor-pointer list-none px-3 py-2 text-xs font-medium text-neutral-700 marker:hidden">
+              <summary className="cursor-pointer list-none py-2 text-[13px] font-medium text-neutral-700 marker:hidden focus-visible:outline-none focus-visible:text-brand-purple">
                 <span className="group-open:hidden">Inspect cited source text</span>
                 <span className="hidden group-open:inline">Hide cited source text</span>
               </summary>
-              <div className="space-y-3 border-t border-neutral-100 px-3 py-3">
+              <div className="space-y-3 border-t border-neutral-100 py-3">
                 {citations
                   .filter((citation) => citation.excerpt)
                   .map((citation) => (
@@ -143,7 +164,7 @@ export function ChapterChatSources({ message, onOpenCitation }: ChapterChatSourc
                       id={`${evidencePanelId}-${encodeURIComponent(citation.id)}`}
                       className="min-w-0"
                     >
-                      <figcaption className="mb-1 flex flex-wrap items-center gap-x-2 text-[11px] font-medium text-neutral-600">
+                      <figcaption className="mb-1 flex flex-wrap items-center gap-x-2 text-xs font-medium text-neutral-600">
                         <span>{citation.sourceName || "Selected document"}</span>
                         {citation.pageNumber !== undefined && (
                           <span className="tabular-nums text-neutral-500">
@@ -154,7 +175,7 @@ export function ChapterChatSources({ message, onOpenCitation }: ChapterChatSourc
                           <span className="text-neutral-500">Source preview</span>
                         )}
                       </figcaption>
-                      <blockquote className="max-h-40 overflow-auto whitespace-pre-wrap rounded-lg bg-neutral-50 px-3 py-2 text-xs leading-relaxed text-neutral-700">
+                      <blockquote className="max-h-40 overflow-auto whitespace-pre-wrap border-l-2 border-brand-purple/30 pl-3 text-[13px] leading-relaxed text-neutral-700">
                         {citation.excerpt}
                       </blockquote>
                     </figure>
@@ -166,15 +187,17 @@ export function ChapterChatSources({ message, onOpenCitation }: ChapterChatSourc
       )}
       {message.findings && message.findings.length > 0 && (
         <section
-          className="mt-3 max-w-2xl rounded-xl border border-neutral-200/70 bg-white px-3 py-3"
+          className="mt-4 max-w-2xl border-t border-neutral-200/70 pt-3"
           aria-label="Source comparison findings"
         >
-          <h4 className="text-xs font-semibold text-neutral-800">Source comparison</h4>
-          <ul className="mt-2 space-y-2.5">
+          <h4 className="font-serif text-[18px] leading-tight text-neutral-950">
+            Source comparison
+          </h4>
+          <ul className="mt-2 divide-y divide-neutral-200/70">
             {message.findings.map((finding, index) => (
-              <li key={`${finding.kind}-${index}`} className="rounded-lg bg-neutral-50 px-3 py-2.5">
-                <p className="text-xs leading-relaxed text-neutral-800">{finding.statement}</p>
-                <span className="mt-1.5 inline-flex rounded-full border border-neutral-200 bg-white px-2 py-0.5 text-[10px] font-medium text-neutral-600">
+              <li key={`${finding.kind}-${index}`} className="py-2.5 first:pt-0">
+                <p className="text-[13px] leading-relaxed text-neutral-800">{finding.statement}</p>
+                <span className="mt-1.5 inline-flex rounded-full bg-brand-blue-light px-2.5 py-1 text-[11px] font-medium text-brand-purple">
                   {finding.kind === "open_question"
                     ? "Open question"
                     : finding.kind === "agreement"
@@ -191,7 +214,7 @@ export function ChapterChatSources({ message, onOpenCitation }: ChapterChatSourc
                           <button
                             type="button"
                             onClick={() => inspectEvidence(sourceId)}
-                            className="rounded-full border border-neutral-200 bg-white px-2.5 py-1 text-[10px] font-medium text-neutral-700 hover:bg-neutral-100"
+                            className="rounded-full px-2.5 py-1 text-xs font-medium text-neutral-700 hover:bg-brand-blue-light hover:text-brand-purple focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple"
                           >
                             Inspect{" "}
                             {citation.sourceName ||
@@ -202,13 +225,13 @@ export function ChapterChatSources({ message, onOpenCitation }: ChapterChatSourc
                           <button
                             type="button"
                             onClick={() => onOpenCitation(citation.pageNumber!)}
-                            className="rounded-full border border-neutral-200 bg-white px-2.5 py-1 text-[10px] font-medium text-neutral-700 hover:bg-neutral-100"
+                            className="rounded-full px-2.5 py-1 text-xs font-medium text-neutral-700 hover:bg-brand-blue-light hover:text-brand-purple focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple"
                           >
                             Open p. <span className="tabular-nums">{citation.pageNumber}</span>
                           </button>
                         )}
                         {!citation.excerpt && citation.pageNumber === undefined && (
-                          <span className="rounded-full border border-neutral-200 bg-white px-2.5 py-1 text-[10px] text-neutral-600">
+                          <span className="rounded-full bg-neutral-100 px-2.5 py-1 text-xs text-neutral-600">
                             {citation.sourceName || "Attached source"}
                           </span>
                         )}
@@ -223,37 +246,49 @@ export function ChapterChatSources({ message, onOpenCitation }: ChapterChatSourc
       )}
       {message.knowledgeMap && (
         <section
-          className="mt-3 max-w-2xl rounded-xl border border-neutral-200/70 bg-white px-3 py-3"
+          className="mt-4 max-w-2xl border-t border-neutral-200/70 pt-3"
           aria-label="Knowledge map"
         >
-          <h4 className="text-xs font-semibold text-neutral-800">Knowledge map</h4>
+          <h4 className="font-serif text-[18px] leading-tight text-neutral-950">Knowledge map</h4>
           {message.knowledgeMap.nodes.length > 0 && (
-            <div
-              className="mt-2 h-56 rounded-lg bg-neutral-50"
-              role="region"
-              aria-label="Connected people and ideas"
-            >
-              <ReactFlowProvider>
-                <ReactFlow
-                  nodes={mapNodes}
-                  edges={mapEdges}
-                  fitView
-                  fitViewOptions={{ padding: 0.2 }}
-                  minZoom={0.45}
-                  maxZoom={1.4}
-                  nodesDraggable={false}
-                  nodesConnectable={false}
-                  elementsSelectable={false}
-                  zoomOnScroll={false}
-                  panOnDrag
-                >
-                  <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="#d8dde5" />
-                </ReactFlow>
-              </ReactFlowProvider>
-            </div>
+            <>
+              <p className="mt-1 text-[12px] text-neutral-500">
+                Pan to explore · Double-click or pinch to zoom
+              </p>
+              <div
+                ref={mapFrameRef}
+                className={`mt-2 ${isNarrowMap ? "h-72" : "h-56"}`}
+                role="region"
+                aria-label="Connected people and ideas"
+              >
+                <ReactFlowProvider>
+                  <ReactFlow
+                    key={isNarrowMap ? "narrow-map" : "wide-map"}
+                    nodes={mapNodes}
+                    edges={mapEdges}
+                    fitView={mapNodes.length <= 6}
+                    fitViewOptions={{ padding: 0.2 }}
+                    minZoom={0.65}
+                    maxZoom={1.4}
+                    nodesDraggable={false}
+                    nodesConnectable={false}
+                    elementsSelectable={false}
+                    zoomOnScroll={false}
+                    panOnDrag
+                  >
+                    <Background
+                      variant={BackgroundVariant.Dots}
+                      gap={20}
+                      size={1}
+                      color="#e4e4e7"
+                    />
+                  </ReactFlow>
+                </ReactFlowProvider>
+              </div>
+            </>
           )}
           {message.knowledgeMap.edges.length > 0 ? (
-            <ul className="mt-2 space-y-1.5">
+            <ul className="mt-2 divide-y divide-neutral-200/70">
               {message.knowledgeMap.edges.map((edge, index) => {
                 const from =
                   message.knowledgeMap?.nodes.find((node) => node.id === edge.from)?.label ??
@@ -265,20 +300,20 @@ export function ChapterChatSources({ message, onOpenCitation }: ChapterChatSourc
                     <button
                       type="button"
                       onClick={() => inspectSources(edge.sourceIds)}
-                      className="w-full rounded-lg bg-neutral-50 px-3 py-2 text-left text-xs text-neutral-700 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500"
+                      className="w-full px-1 py-2.5 text-left text-[13px] text-neutral-700 hover:bg-brand-blue-light/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple"
                       aria-label={`Inspect evidence: ${from} ${edge.relation} ${to}`}
                     >
                       <span className="font-medium text-neutral-900">{from}</span>
-                      <span className="mx-1.5 text-neutral-500">{edge.relation}</span>
+                      <span className="mx-1.5 text-brand-purple">{edge.relation}</span>
                       <span className="font-medium text-neutral-900">{to}</span>
-                      <span className="ml-2 text-[10px] text-neutral-500">Inspect source</span>
+                      <span className="ml-2 text-xs text-neutral-500">Inspect source</span>
                     </button>
                   </li>
                 );
               })}
             </ul>
           ) : (
-            <p className="mt-2 text-xs text-neutral-600">
+            <p className="mt-2 text-[13px] text-neutral-600">
               No source-supported connections were found.
             </p>
           )}
@@ -286,25 +321,24 @@ export function ChapterChatSources({ message, onOpenCitation }: ChapterChatSourc
       )}
       {message.answerReview && (
         <section
-          className="mt-3 max-w-2xl rounded-xl border border-neutral-200/70 bg-white px-3 py-3"
+          className="mt-4 max-w-2xl border-t border-neutral-200/70 pt-3"
           aria-label="Answer review"
         >
-          <h4 className="text-xs font-semibold text-neutral-800">Answer review</h4>
-          <p className="mt-1.5 text-xs leading-relaxed text-neutral-700">
+          <h4 className="font-serif text-[18px] leading-tight text-neutral-950">Answer review</h4>
+          <p className="mt-1.5 text-[13px] leading-relaxed text-neutral-700">
             {message.answerReview.summary}
           </p>
           {message.answerReview.supportedPoints.length > 0 && (
             <div className="mt-3">
-              <h5 className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500">
+              <h5 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
                 Supported by the sources
               </h5>
-              <ul className="mt-1.5 space-y-2">
+              <ul className="mt-1.5 divide-y divide-neutral-200/70">
                 {message.answerReview.supportedPoints.map((point, index) => (
-                  <li
-                    key={`review-supported-${index}`}
-                    className="rounded-lg bg-neutral-50 px-3 py-2"
-                  >
-                    <p className="text-xs leading-relaxed text-neutral-800">{point.statement}</p>
+                  <li key={`review-supported-${index}`} className="py-2.5 first:pt-0">
+                    <p className="text-[13px] leading-relaxed text-neutral-800">
+                      {point.statement}
+                    </p>
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
                       {point.sourceIds.map((sourceId) => {
                         const citation = citations.find((item) => item.id === sourceId);
@@ -314,7 +348,7 @@ export function ChapterChatSources({ message, onOpenCitation }: ChapterChatSourc
                             key={sourceId}
                             type="button"
                             onClick={() => inspectSources([sourceId])}
-                            className="rounded-full border border-neutral-200 bg-white px-2.5 py-1 text-[10px] font-medium text-neutral-700 hover:bg-neutral-100"
+                            className="rounded-full px-2.5 py-1 text-xs font-medium text-neutral-700 hover:bg-brand-blue-light hover:text-brand-purple focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple"
                           >
                             Inspect{" "}
                             {citation.sourceName ||
@@ -329,11 +363,11 @@ export function ChapterChatSources({ message, onOpenCitation }: ChapterChatSourc
             </div>
           )}
           {message.answerReview.missingInformation.length > 0 && (
-            <div className="mt-3 rounded-lg border border-amber-200/70 bg-amber-50/60 px-3 py-2.5">
-              <h5 className="text-[11px] font-semibold uppercase tracking-wide text-amber-800">
-                Still missing
+            <div className="mt-3 border-l-2 border-brand-purple pl-3">
+              <h5 className="text-xs font-semibold uppercase tracking-wide text-brand-purple">
+                Missing from the sources
               </h5>
-              <ul className="mt-1 list-disc space-y-1 pl-4 text-xs leading-relaxed text-amber-900">
+              <ul className="mt-1 list-disc space-y-1 pl-4 text-[13px] leading-relaxed text-neutral-700">
                 {message.answerReview.missingInformation.map((item, index) => (
                   <li key={`review-missing-${index}`}>{item}</li>
                 ))}

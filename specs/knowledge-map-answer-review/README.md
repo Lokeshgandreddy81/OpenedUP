@@ -2,7 +2,7 @@
 
 ## Next Agent Prompt
 
-You are maintaining the source-grounded document chat features requested on 2026-11-30. Both features are implemented on branch `codex/knowledge-map-answer-review`; typecheck, tests, and build have passed. An independent visual critique found that the initial map canvas had excess whitespace; the canvas was shortened and the fresh critique found no remaining visible layout/readability defects. Final review/commit is the next pickup point. Keep each analysis opt-in from an answer and limited to the chapter and files supplied for that answer. Update this handoff section before ending your pass.
+You are maintaining the source-grounded document chat features requested on 2026-11-30. Both features are implemented on branch `codex/knowledge-map-answer-review`; typecheck, tests, and build have passed. Final refinement aligns answer supplements with Sara's `#0047ff` active emphasis, readable labels, compact unboxed details, serif headings, pill actions, and clean dividers. The knowledge map reflows vertically at narrow widths so its nodes stay visible without shrinking dense desktop maps. Keep each analysis opt-in from an answer and limited to the chapter and files supplied for that answer. Update this handoff section before ending your pass.
 
 - [x] Implement the knowledge map contract, action, rendering, and source inspection in [slice 01](slices/01-knowledge-map.md).
 - [x] Implement the answer review contract, action, rendering, and source inspection in [slice 02](slices/02-answer-review.md).

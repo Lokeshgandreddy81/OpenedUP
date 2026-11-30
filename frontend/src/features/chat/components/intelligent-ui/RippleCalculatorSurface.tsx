@@ -37,25 +37,25 @@ export const RippleCalculatorSurface: React.FC<{
 
   return (
     <section
-      className="my-5 space-y-4 bg-neutral-50/70 px-5 py-5 sm:px-6"
+      className="my-5 space-y-4 py-4"
       aria-label={data.title}
       data-ripple-calculator
     >
       <header className="space-y-1">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-blue-700">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-purple">
           Interactive tool
         </p>
         <h2 className="font-serif text-[22px] leading-tight tracking-[-0.02em] text-neutral-950 sm:text-[26px]">
           {data.title}
         </h2>
         {data.summary && (
-          <p className="max-w-2xl text-[13px] leading-5 text-neutral-600">{data.summary}</p>
+          <p className="max-w-2xl text-[14px] leading-6 text-neutral-600">{data.summary}</p>
         )}
       </header>
       {data.assumptions && data.assumptions.length > 0 && (
-        <section aria-label="Planning assumptions" className="space-y-1 border-l-2 border-neutral-300 pl-3">
-          <h3 className="text-[12px] font-medium text-neutral-800">Assumptions</h3>
-          <ul className="list-disc space-y-1 pl-4 text-[12px] leading-5 text-neutral-600">
+        <section aria-label="Planning assumptions" className="space-y-1 border-l-2 border-brand-purple pl-3">
+          <h3 className="text-[13px] font-medium text-neutral-800">Assumptions</h3>
+          <ul className="list-disc space-y-1 pl-4 text-[13px] leading-5 text-neutral-600">
             {data.assumptions.map((assumption, index) => (
               <li key={`${index}-${assumption}`}>{assumption}</li>
             ))}
@@ -72,7 +72,7 @@ export const RippleCalculatorSurface: React.FC<{
             <div key={input.id} className="block min-w-0 space-y-1.5">
               {input.control === "slider" ? (
                 <>
-                  <label htmlFor={`${inputId}-slider`} className="block text-[12px] font-medium text-neutral-700">
+                  <label htmlFor={`${inputId}-slider`} className="block text-[13px] font-medium text-neutral-700">
                     {input.label}
                   </label>
                   <input
@@ -84,7 +84,7 @@ export const RippleCalculatorSurface: React.FC<{
                     max={input.max}
                     step={input.step ?? "any"}
                     onChange={(event) => updateValue(event.target.value)}
-                    className="w-full accent-neutral-800"
+                    className="w-full accent-brand-purple"
                   />
                   <label htmlFor={`${inputId}-number`} className="sr-only">
                     {input.label} value
@@ -98,12 +98,12 @@ export const RippleCalculatorSurface: React.FC<{
                     max={input.max}
                     step={input.step ?? "any"}
                     onChange={(event) => updateValue(event.target.value)}
-                    className="ripple-calculator-input w-full border-0 border-b border-neutral-300 bg-transparent px-0 py-2 text-[15px] tabular-nums text-neutral-900 outline-none transition-colors focus:border-neutral-800 focus:ring-0"
+                    className="ripple-calculator-input w-full border-0 border-b border-neutral-300 bg-transparent px-0 py-2 text-[16px] tabular-nums text-neutral-900 outline-none transition-colors focus:border-brand-purple focus:ring-0"
                   />
                 </>
               ) : (
                 <label className="block space-y-1.5">
-                  <span className="block text-[12px] font-medium text-neutral-700">{input.label}</span>
+                  <span className="block text-[13px] font-medium text-neutral-700">{input.label}</span>
                   <input
                     type="number"
                     inputMode="decimal"
@@ -112,7 +112,7 @@ export const RippleCalculatorSurface: React.FC<{
                     max={input.max}
                     step={input.step ?? "any"}
                     onChange={(event) => updateValue(event.target.value)}
-                    className="ripple-calculator-input w-full border-0 border-b border-neutral-300 bg-transparent px-0 py-2 text-[15px] tabular-nums text-neutral-900 outline-none transition-colors focus:border-neutral-800 focus:ring-0"
+                    className="ripple-calculator-input w-full border-0 border-b border-neutral-300 bg-transparent px-0 py-2 text-[16px] tabular-nums text-neutral-900 outline-none transition-colors focus:border-brand-purple focus:ring-0"
                   />
                   <span className="sr-only">Range {input.min} to {input.max}</span>
                 </label>
@@ -122,16 +122,16 @@ export const RippleCalculatorSurface: React.FC<{
         })}
       </div>
       <div
-        className="flex flex-wrap items-baseline justify-between gap-2 border-t border-neutral-200/70 pt-3"
+        className="flex flex-wrap items-baseline justify-between gap-2 border-t border-neutral-200 pt-3"
         aria-live="polite"
       >
-        <span className="text-[12px] font-medium text-neutral-600">{data.resultLabel}</span>
+        <span className="text-[13px] font-medium text-neutral-600">{data.resultLabel}</span>
         {result === null ? (
           <span className="text-[13px] text-rose-700" role="status">
             Enter values within the shown ranges.
           </span>
         ) : (
-          <output className="font-serif text-[24px] tabular-nums tracking-tight text-neutral-950">
+          <output className="font-serif text-[26px] tabular-nums tracking-tight text-brand-purple">
             {new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(result)}
           </output>
         )}
@@ -145,7 +145,7 @@ export const RippleCalculatorSurface: React.FC<{
             setStatusMessage("Calculator reset to defaults.");
           }}
           aria-label="Reset calculator inputs"
-          className="inline-flex min-h-8 items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-medium text-neutral-700 transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700"
+          className="inline-flex min-h-8 items-center gap-1 rounded-full bg-transparent px-3 py-1 text-[12px] font-medium text-neutral-700 transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple"
         >
           <RotateCcw size={12} strokeWidth={2} aria-hidden="true" />
           <span>Reset</span>
@@ -172,7 +172,7 @@ export const RippleCalculatorSurface: React.FC<{
                 setStatusMessage("Couldn't copy calculation result.");
               }
             }}
-            className="inline-flex min-h-8 items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-medium text-neutral-700 transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700"
+            className="inline-flex min-h-8 items-center gap-1 rounded-full bg-transparent px-3 py-1 text-[12px] font-medium text-neutral-700 transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple"
           >
             {copied ? (
               <Check size={12} strokeWidth={2} aria-hidden="true" />
