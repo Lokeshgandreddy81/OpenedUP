@@ -1305,6 +1305,13 @@ select:focus-visible,
   animation: jump-btn-enter 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+@media (max-width: 639px) {
+  .chat-jump-to-latest {
+    right: 0;
+    bottom: 0;
+  }
+}
+
 .chat-jump-to-latest:hover {
   background: rgba(255, 255, 255, 0.98);
   color: #0f172a;

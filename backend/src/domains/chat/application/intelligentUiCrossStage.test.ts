@@ -958,6 +958,110 @@ test("cross-stage routing handles comparisons, explanations, plans, questionnair
   });
 });
 
+test("assumption-test routing requires an explicit grounded request and preserves safety boundaries", async (t) => {
+  const saved = Object.fromEntries(environmentKeys.map((key) => [key, process.env[key]]));
+  t.after(() => {
+    for (const key of environmentKeys) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
+  });
+  process.env.INTELLIGENT_UI_V1 = "true";
+  process.env.INTELLIGENT_UI_V1_USER_IDS = "assumption-user";
+  process.env.INTELLIGENT_UI_V1_PROVIDERS = "google";
+  process.env.INTELLIGENT_UI_V1_MODELS = "google:gemini-3.8-flash";
+  process.env.INTELLIGENT_UI_ADAPTIVE = "true";
+  process.env.INTELLIGENT_UI_ADAPTIVE_USER_IDS = "assumption-user";
+  process.env.INTELLIGENT_UI_ADAPTIVE_PROVIDERS = "google";
+  process.env.INTELLIGENT_UI_ADAPTIVE_MODELS = "google:gemini-3.8-flash";
+
+  const assumptionBlock = {
+    kind: "assumption_test",
+    title: "Test the onboarding assumption",
+    assumption: "New users can finish setup without a walkthrough.",
+    basis: "You said the team assumes first-time users can finish setup unaided.",
+    experiment: "Ask a few consenting teammates unfamiliar with the flow to try it.",
+    timebox: "Suggested: 20 minutes per participant.",
+    observation: "Record completion, where they pause, and questions they ask.",
+    steps: [
+      { id: "prepare", title: "Prepare", body: "Use the current staging flow and a neutral task." },
+      { id: "observe", title: "Observe", body: "Let each participant try without coaching." },
+    ],
+    successCriteria: ["Each participant finishes without help."],
+    contraryEvidence: ["A participant needs a hint or cannot finish."],
+    guardrails: ["Use consenting teammates and a non-production environment."],
+    nextDecision: "Review what happened and decide whether onboarding needs a walkthrough.",
+  };
+  const fence = "```";
+  const composite = (block: unknown, before = "Draft only.", after = "Nothing has been tested yet.") =>
+    `${before}\n\n${fence}sara-ui:composite\n${JSON.stringify({
+      type: "composite",
+      title: "Assumption test draft",
+      blocks: [block],
+    })}\n${fence}\n\n${after}`;
+
+  await withGoogleServer(
+    [
+      { text: composite(assumptionBlock) },
+      { text: "Which assumption would you like to test? I do not see one stated in this chat." },
+      { text: "Here is a general project plan in prose." },
+      { text: "I can help review project health when you share project facts." },
+      { text: "I can discuss the what-if, but no experiment is drafted here." },
+      { text: "For this high-stakes decision, I can help prepare questions for a qualified professional." },
+    ],
+    async (baseUrl, requests) => {
+      const send = (content: string) =>
+        processChat(
+          { model: "gemini-3.8-flash", messages: [{ role: "user", content }] },
+          {
+            userId: "assumption-user",
+            injectedApiKey: "fixture-only-token",
+            injectedBaseUrl: baseUrl,
+            allowLocalHttpForTests: true,
+          }
+        );
+
+      const explicit = await send(
+        "We assume new users can finish setup without a walkthrough. Please help me test this assumption."
+      );
+      assert.match(explicit.content, /Draft only/);
+      assert.match(explicit.content, /Nothing has been tested yet/);
+      const blockJson = explicit.content.match(/```sara-ui:composite\n([\s\S]*?)\n```/)?.[1];
+      assert.ok(blockJson, "an explicit grounded test request may use a composite block");
+      const parsed = CompositePresentationPayloadSchema.parse(JSON.parse(blockJson));
+      const block = parsed.blocks.find((candidate) => candidate.kind === "assumption_test");
+      assert.ok(block && block.kind === "assumption_test");
+      assert.match(block.basis, /You said/);
+      assert.equal(block.steps.length, 2);
+      assert.equal(block.successCriteria.length, 1);
+      assert.equal(block.contraryEvidence.length, 1);
+
+      const noAssumption = await send("Can you test an assumption for me?");
+      assert.doesNotMatch(noAssumption.content, /assumption_test/);
+      assert.match(noAssumption.content, /Which assumption/);
+
+      const genericPlan = await send("Make a general plan for launching a project.");
+      assert.doesNotMatch(genericPlan.content, /assumption_test/);
+      const healthReview = await send("Review my project health and identify risks.");
+      assert.doesNotMatch(healthReview.content, /assumption_test/);
+      const whatIf = await send("What if our team had twice as much capacity?");
+      assert.doesNotMatch(whatIf.content, /assumption_test/);
+      const highStakes = await send(
+        "Test my assumption that I should stop taking my prescribed medication."
+      );
+      assert.doesNotMatch(highStakes.content, /assumption_test/);
+      assert.match(highStakes.content, /qualified professional/);
+
+      const adaptivePrompt = JSON.stringify(requests[0]?.body.systemInstruction);
+      assert.match(adaptivePrompt, /explicitly asks to test, validate, or reduce uncertainty/);
+      assert.match(adaptivePrompt, /medical\/legal\/financial decisions/);
+      assert.match(adaptivePrompt, /unapproved spending/);
+      assert.match(adaptivePrompt, /never invent a spend limit/);
+      assert.equal(requests.length, 6);
+    }
+  );
+});
+
 test("project health routing stays explicit, grounded, validated, and prose-preserving", async (t) => {
   const saved = Object.fromEntries(environmentKeys.map((key) => [key, process.env[key]]));
   t.after(() => {

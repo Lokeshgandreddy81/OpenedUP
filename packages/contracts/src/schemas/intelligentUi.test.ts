@@ -42,6 +42,76 @@ test("composite questionnaire blocks require a bounded set of unique answer choi
   assert.equal(CompositePresentationPayloadSchema.parse(base).blocks[0]?.kind, "questionnaire");
 });
 
+test("assumption tests require bounded evidence, observation, and uniquely identified steps", () => {
+  const block = {
+    kind: "assumption_test",
+    title: "Test the onboarding assumption",
+    assumption: "New users finish setup more often when the first session takes under five minutes.",
+    basis: "Several users leave during setup, but the reason is not known.",
+    experiment: "Offer a shortened setup flow to a small group of new users.",
+    timebox: "One week or 20 users",
+    observation: "Record eligible visits, completion, elapsed time, and support requests.",
+    steps: [
+      { id: "define", title: "Define the group", body: "Use one eligibility rule for all participants." },
+      { id: "review", title: "Review results", body: "Compare completion with the prior baseline." },
+    ],
+    successCriteria: ["At least 16 of 20 users complete setup."],
+    contraryEvidence: ["Fewer than 12 of 20 complete."],
+    guardrails: ["Keep required consent and security steps."],
+    nextDecision: "Consider a broader pilot only if the success criterion is met without a guardrail breach.",
+  };
+  const payload = (candidate: unknown) => ({
+    type: "composite",
+    title: "Plan a small experiment",
+    blocks: [candidate],
+  });
+  assert.equal(CompositePresentationPayloadSchema.safeParse(payload(block)).success, true);
+  assert.equal(
+    CompositePresentationPayloadSchema.safeParse(payload({ ...block, observation: undefined })).success,
+    false
+  );
+  for (const field of ["successCriteria", "contraryEvidence"] as const) {
+    assert.equal(
+      CompositePresentationPayloadSchema.safeParse(payload({ ...block, [field]: [] })).success,
+      false
+    );
+  }
+  assert.equal(
+    CompositePresentationPayloadSchema.safeParse(
+      payload({ ...block, steps: [block.steps[0], { ...block.steps[1], id: "define" }] })
+    ).success,
+    false
+  );
+  assert.equal(
+    CompositePresentationPayloadSchema.safeParse(payload({ ...block, extra: "rejected" })).success,
+    false
+  );
+  assert.equal(
+    CompositePresentationPayloadSchema.safeParse(payload({ ...block, title: "t".repeat(161) })).success,
+    false
+  );
+  assert.equal(
+    CompositePresentationPayloadSchema.safeParse(payload({ ...block, observation: "o".repeat(301) })).success,
+    false
+  );
+  assert.equal(
+    CompositePresentationPayloadSchema.safeParse(
+      payload({ ...block, steps: [{ ...block.steps[0], id: "x".repeat(65) }, block.steps[1]] })
+    ).success,
+    false
+  );
+  assert.equal(
+    CompositePresentationPayloadSchema.safeParse(payload({ ...block, steps: [block.steps[0]] })).success,
+    false
+  );
+  assert.equal(
+    CompositePresentationPayloadSchema.safeParse(
+      payload({ ...block, guardrails: Array.from({ length: 5 }, () => "A safeguard.") })
+    ).success,
+    false
+  );
+});
+
 test("project health blocks enforce bounded fields, signal requirements, and collection-local IDs", () => {
   const block = {
     kind: "project_health",

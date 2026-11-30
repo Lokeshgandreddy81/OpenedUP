@@ -72,6 +72,36 @@ ${JSON.stringify({
 \`\`\`
 
 Closing text remains visible.`;
+const assumptionTestContent = `Here is a small way to check the uncertain claim before treating it as true.
+
+\`\`\`sara-ui:composite
+${JSON.stringify({
+  type: "composite",
+  title: "Test the onboarding assumption",
+  blocks: [
+    {
+      kind: "assumption_test",
+      title: "Check whether a shorter setup helps",
+      assumption: "New users finish setup more often when the first session takes under five minutes.",
+      basis: "The current chat says several users leave during setup, but does not identify why.",
+      experiment: "Offer a shortened setup flow to a small group of new users and compare completion.",
+      timebox: "One week or 20 new users",
+      observation: "Record eligible visits, setup completion, elapsed time, and any support request.",
+      steps: [
+        { id: "define", title: "Define the group", body: "Include the next 20 first-time users and use the same eligibility rule." },
+        { id: "offer", title: "Offer the shorter flow", body: "Show the shortened setup to each eligible user during the test window." },
+        { id: "review", title: "Review the record", body: "Compare completion and time with the prior four-week baseline." },
+      ],
+      successCriteria: ["At least 16 of 20 eligible users complete setup."],
+      contraryEvidence: ["Fewer than 12 of 20 complete, or completion does not improve over baseline."],
+      guardrails: ["Do not remove required consent or security steps."],
+      nextDecision: "If the success criterion is met without a guardrail breach, consider a broader pilot; otherwise inspect where users still leave.",
+    },
+  ],
+})}
+\`\`\`
+
+The experiment is a proposal; no test has been run.`;
 const openUiContent = `A concise explanation stays readable around the visual.
 
 \`\`\`openui
@@ -428,25 +458,27 @@ function createMessage(caseName: string): ChatMessage {
             ? invalidContent
             : caseName === "composite"
               ? compositeContent
-              : caseName === "openui"
-                ? openUiContent
-                : caseName === "ripple"
-                  ? rippleContent
-                  : caseName === "project-planning"
-                    ? projectPlanningContent
-                    : caseName === "project-health"
-                      ? projectHealthContent
-                      : caseName === "decision-guide"
-                        ? decisionGuideContent
-                        : caseName === "a2ui"
-                          ? a2uiContent
-                          : caseName === "questionnaire"
-                            ? questionnaireContent
-                            : caseName === "a2ui-invalid"
-                              ? invalidA2uiContent
-                              : caseName === "plan"
-                                ? planContent
-                                : validContent);
+              : caseName === "assumption-test"
+                ? assumptionTestContent
+                : caseName === "openui"
+                  ? openUiContent
+                  : caseName === "ripple"
+                    ? rippleContent
+                    : caseName === "project-planning"
+                      ? projectPlanningContent
+                      : caseName === "project-health"
+                        ? projectHealthContent
+                        : caseName === "decision-guide"
+                          ? decisionGuideContent
+                          : caseName === "a2ui"
+                            ? a2uiContent
+                            : caseName === "questionnaire"
+                              ? questionnaireContent
+                              : caseName === "a2ui-invalid"
+                                ? invalidA2uiContent
+                                : caseName === "plan"
+                                  ? planContent
+                                  : validContent);
   return {
     id: "assistant-preview",
     role: "assistant",

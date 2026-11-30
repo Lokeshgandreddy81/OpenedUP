@@ -289,6 +289,21 @@ export interface PresentationProjectHealthBlock {
   unknowns: string[];
 }
 
+export interface PresentationAssumptionTestBlock {
+  kind: "assumption_test";
+  title: string;
+  assumption: string;
+  basis: string;
+  experiment: string;
+  timebox: string;
+  observation: string;
+  steps: Array<{ id: string; title: string; body: string }>;
+  successCriteria: string[];
+  contraryEvidence: string[];
+  guardrails: string[];
+  nextDecision: string;
+}
+
 export type CompositePresentationBlock =
   | PresentationTextBlock
   | PresentationCalloutBlock
@@ -299,7 +314,8 @@ export type CompositePresentationBlock =
   | PresentationChartBlock
   | PresentationQuestionnaireBlock
   | PresentationDecisionGuideBlock
-  | PresentationProjectHealthBlock;
+  | PresentationProjectHealthBlock
+  | PresentationAssumptionTestBlock;
 
 export interface CompositePresentationPayload {
   type: "composite";

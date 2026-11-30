@@ -30,6 +30,7 @@ import type {
   PresentationQuestionnaireBlock,
 } from "@charan-interiors/contracts";
 import { ChartVisualRenderer } from "./ChartVisualRenderer";
+import { AssumptionTestBlockView } from "./AssumptionTestBlockView";
 import { DecisionGuideBlockView } from "./DecisionGuideBlockView";
 import { ProjectHealthBlockView } from "./ProjectHealthBlockView";
 import {
@@ -293,6 +294,8 @@ const PresentationBlockView: React.FC<{
       return <DecisionGuideBlockView block={block} onSelectSuggestion={onSelectSuggestion} />;
     case "project_health":
       return <ProjectHealthBlockView block={block} />;
+    case "assumption_test":
+      return <AssumptionTestBlockView block={block} />;
   }
 };
 

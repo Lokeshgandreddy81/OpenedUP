@@ -908,6 +908,40 @@ const PresentationProjectHealthBlockSchema = z
     }
   });
 
+const PresentationAssumptionTestBlockSchema = z
+  .object({
+    kind: z.literal("assumption_test"),
+    title: z.string().trim().min(1).max(160),
+    assumption: z.string().trim().min(1).max(240),
+    basis: z.string().trim().min(1).max(300),
+    experiment: z.string().trim().min(1).max(400),
+    timebox: z.string().trim().min(1).max(120),
+    observation: z.string().trim().min(1).max(300),
+    steps: z.array(z.object({
+      id: z.string().trim().min(1).max(64),
+      title: z.string().trim().min(1).max(120),
+      body: z.string().trim().min(1).max(300),
+    }).strict()).min(2).max(5),
+    successCriteria: z.array(z.string().trim().min(1).max(240)).min(1).max(4),
+    contraryEvidence: z.array(z.string().trim().min(1).max(240)).min(1).max(4),
+    guardrails: z.array(z.string().trim().min(1).max(240)).min(1).max(4),
+    nextDecision: z.string().trim().min(1).max(300),
+  })
+  .strict()
+  .superRefine((block, context) => {
+    const ids = new Set<string>();
+    block.steps.forEach((step, index) => {
+      if (ids.has(step.id)) {
+        context.addIssue({
+          code: "custom",
+          path: ["steps", index, "id"],
+          message: "Assumption test step IDs must be unique.",
+        });
+      }
+      ids.add(step.id);
+    });
+  });
+
 export const CompositePresentationBlockSchema = z.discriminatedUnion("kind", [
   PresentationTextBlockSchema,
   PresentationCalloutBlockSchema,
@@ -919,6 +953,7 @@ export const CompositePresentationBlockSchema = z.discriminatedUnion("kind", [
   PresentationQuestionnaireBlockSchema,
   PresentationDecisionGuideBlockSchema,
   PresentationProjectHealthBlockSchema,
+  PresentationAssumptionTestBlockSchema,
 ]);
 
 export const CompositePresentationPayloadSchema = z.object({

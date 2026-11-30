@@ -103,6 +103,78 @@ test("invalid visual shows an error while AssistantResponse preserves surroundin
   assert.match(markup, /And this closing note stays too\./);
 });
 
+test("AssistantResponse renders a static assumption test and preserves adjacent prose", async () => {
+  registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith("katex/dist/katex.min.css")) {
+        return { format: "module", source: "export default {};", shortCircuit: true };
+      }
+      return nextLoad(url, context);
+    },
+  });
+  const { AssistantResponse } = await import("./components/AssistantResponse.js");
+  const block = {
+    kind: "assumption_test",
+    title: "Check the setup assumption",
+    assumption: "A shorter first session helps new users finish setup.",
+    basis: "The chat reports that some users leave during setup, without a known cause.",
+    experiment: "Offer a shortened flow to a small group and compare completion.",
+    timebox: "One week or 20 users",
+    observation: "Record eligible visits, setup completion, elapsed time, and support requests.",
+    steps: [
+      { id: "define", title: "Define the group", body: "Use one eligibility rule for each participant." },
+      { id: "review", title: "Review the results", body: "Compare completion with the prior baseline." },
+    ],
+    successCriteria: ["At least 16 of 20 users complete setup."],
+    contraryEvidence: ["Fewer than 12 of 20 users complete setup."],
+    guardrails: ["Keep required consent and security steps."],
+    nextDecision: "Consider a broader pilot only if the success criterion is met without a guardrail breach.",
+  };
+  const markup = renderToStaticMarkup(
+    createElement(AssistantResponse, {
+      isStreaming: false,
+      content: [
+        "The discussion points to one uncertain cause.",
+        "```sara-ui:composite",
+        JSON.stringify({ type: "composite", title: "A small experiment", blocks: [block] }),
+        "```",
+        "This is a proposal; no experiment has been run.",
+      ].join("\n\n"),
+    })
+  );
+  assert.match(markup, /data-presentation-block="assumption_test"/);
+  assert.match(markup, /Basis: The chat reports that some users leave during setup, without a known cause\./);
+  assert.match(markup, /Define the group/);
+  assert.match(markup, /Proposed before the experiment/);
+  assert.match(markup, /Success criteria/);
+  assert.match(markup, /Contrary evidence/);
+  assert.match(markup, /Suggested timebox: One week or 20 users/);
+  assert.match(markup, /Observe and record:/);
+  assert.match(markup, /The discussion points to one uncertain cause\./);
+  assert.match(markup, /This is a proposal; no experiment has been run\./);
+  assert.doesNotMatch(markup, /type="checkbox"/);
+
+  const invalidMarkup = renderToStaticMarkup(
+    createElement(AssistantResponse, {
+      isStreaming: false,
+      content: [
+        "Opening context remains.",
+        "```sara-ui:composite",
+        JSON.stringify({
+          type: "composite",
+          title: "Invalid experiment",
+          blocks: [{ ...block, observation: undefined }],
+        }),
+        "```",
+        "Closing context remains.",
+      ].join("\n\n"),
+    })
+  );
+  assert.match(invalidMarkup, /Visualization error/);
+  assert.match(invalidMarkup, /Opening context remains\./);
+  assert.match(invalidMarkup, /Closing context remains\./);
+});
+
 test("AssistantResponse renders comparison data when the recommendation discusses multiple options", async () => {
   registerHooks({
     load(url, context, nextLoad) {
