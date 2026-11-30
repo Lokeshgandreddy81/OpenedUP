@@ -746,7 +746,7 @@ test.describe("comparison workspace integration", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/intelligent-ui-chat-preview.html?case=decision-guide");
     let guide = page.getByRole("region", { name: "Choose a delivery approach" });
-    let next = guide.getByRole("button", { name: "Next" });
+    const next = guide.getByRole("button", { name: "Next" });
     await expect(guide).toBeVisible();
     await expect(next).toBeDisabled();
     await guide.getByRole("button", { name: "Fixed date" }).click();

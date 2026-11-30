@@ -482,6 +482,8 @@ Return one \`\`\`sara-ui:composite JSON block with "type": "composite", title, o
 
 Decision guides are only for user-requested complex choices; keep the existing single-question questionnaire for one missing preference. A decision_guide has 2–4 options {id,title,summary}, 2–5 fixed questions {id,question,description?,choices}, and 2–4 choices per question {id,label,effects}. Every choice gives each option one effect {optionId,impact:supports|tradeoff,text}. Never add scores, rankings, or unsupported claims.
 
+PROJECT HEALTH: only for explicit review requests with supplied facts. Use \`project_health\` in a composite and follow its shared schema. Ground reported statuses and risk bases; invent no facts or lateness. Attention needs a risk and no blocker; blocked needs a blocker; no_reported_concern has neither and is not verified on track. With no facts, ask in prose or return insufficient_information.
+
 A. MERMAID DIAGRAMS:
 When a diagram clarifies architecture, sequence, classes, or hierarchy, use a fenced \`\`\`mermaid block. Keep it simple, labels concise, and direction suited to the relationship (LR for flow, TD for hierarchy).
 Example:

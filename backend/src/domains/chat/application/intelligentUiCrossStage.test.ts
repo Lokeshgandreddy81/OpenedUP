@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
 import test from "node:test";
-import { MODEL_REGISTRY } from "@charan-interiors/contracts";
+import { CompositePresentationPayloadSchema, MODEL_REGISTRY } from "@charan-interiors/contracts";
 import { openChatDatabase } from "../../../platform/database/chatDatabase.js";
 import { ConversationRepository } from "../../conversations/repositories/conversationRepository.js";
 import { processChat, processChatStream } from "./chat.service.js";
@@ -244,10 +244,7 @@ test("chat entrypoint repairs an empty-row comparison visual into a validated wo
     "```",
   ].join("\n");
   await withGoogleServer(
-    [
-      { text: invalidVisual },
-      { text: JSON.stringify(comparisonPayload) },
-    ],
+    [{ text: invalidVisual }, { text: JSON.stringify(comparisonPayload) }],
     async (baseUrl, requests) => {
       const response = await processChat(
         {
@@ -292,10 +289,7 @@ test("streaming chat finalizes an empty-row comparison as a validated workspace"
     cells: [],
   })}\n\`\`\``;
   await withGoogleServer(
-    [
-      { text: invalidVisual },
-      { text: JSON.stringify(comparisonPayload) },
-    ],
+    [{ text: invalidVisual }, { text: JSON.stringify(comparisonPayload) }],
     async (baseUrl, requests) => {
       const response = await processChatStream(
         {
@@ -314,7 +308,7 @@ test("streaming chat finalizes an empty-row comparison as a validated workspace"
           injectedBaseUrl: baseUrl,
           allowLocalHttpForTests: true,
         },
-        () => {},
+        () => {}
       );
 
       assert.match(response.content, /```sara-ui:table/);
@@ -463,8 +457,22 @@ test("adaptive presentation prompt is absent by default and added for an exact a
         resultLabel: "Estimated work-weeks",
         expression: "state.effort / state.capacity",
         inputs: [
-          { id: "effort", label: "Estimated effort (person-days)", min: 1, max: 160, step: 1, control: "slider" },
-          { id: "capacity", label: "Team capacity (person-days per work-week)", min: 1, max: 40, step: 1, control: "slider" },
+          {
+            id: "effort",
+            label: "Estimated effort (person-days)",
+            min: 1,
+            max: 160,
+            step: 1,
+            control: "slider",
+          },
+          {
+            id: "capacity",
+            label: "Team capacity (person-days per work-week)",
+            min: 1,
+            max: 40,
+            step: 1,
+            control: "slider",
+          },
         ],
       },
     },
@@ -725,36 +733,88 @@ test("cross-stage routing handles comparisons, explanations, plans, questionnair
         kind: "decision_guide",
         title: "Project planning decision guide",
         options: [
-          { id: "steady", title: "Steady delivery", summary: "Keep the current team and adjust scope." },
-          { id: "expanded", title: "Expanded capacity", summary: "Add team capacity to target a shorter timeline." },
+          {
+            id: "steady",
+            title: "Steady delivery",
+            summary: "Keep the current team and adjust scope.",
+          },
+          {
+            id: "expanded",
+            title: "Expanded capacity",
+            summary: "Add team capacity to target a shorter timeline.",
+          },
         ],
         questions: [
           {
             id: "deadline",
             question: "How fixed is the target date?",
             choices: [
-              { id: "flexible", label: "Flexible", effects: [
-                { optionId: "steady", impact: "supports", text: "Allows work to continue at current capacity." },
-                { optionId: "expanded", impact: "tradeoff", text: "Extra capacity may be unnecessary." },
-              ] },
-              { id: "fixed", label: "Fixed", effects: [
-                { optionId: "steady", impact: "tradeoff", text: "Scope may need to shrink to fit." },
-                { optionId: "expanded", impact: "supports", text: "Additional capacity may help meet the date." },
-              ] },
+              {
+                id: "flexible",
+                label: "Flexible",
+                effects: [
+                  {
+                    optionId: "steady",
+                    impact: "supports",
+                    text: "Allows work to continue at current capacity.",
+                  },
+                  {
+                    optionId: "expanded",
+                    impact: "tradeoff",
+                    text: "Extra capacity may be unnecessary.",
+                  },
+                ],
+              },
+              {
+                id: "fixed",
+                label: "Fixed",
+                effects: [
+                  {
+                    optionId: "steady",
+                    impact: "tradeoff",
+                    text: "Scope may need to shrink to fit.",
+                  },
+                  {
+                    optionId: "expanded",
+                    impact: "supports",
+                    text: "Additional capacity may help meet the date.",
+                  },
+                ],
+              },
             ],
           },
           {
             id: "capacity",
             question: "Can the team add people?",
             choices: [
-              { id: "no", label: "No", effects: [
-                { optionId: "steady", impact: "supports", text: "Uses the current team." },
-                { optionId: "expanded", impact: "tradeoff", text: "Requires capacity that is unavailable." },
-              ] },
-              { id: "yes", label: "Yes", effects: [
-                { optionId: "steady", impact: "tradeoff", text: "Leaves the timeline dependent on scope." },
-                { optionId: "expanded", impact: "supports", text: "Makes the capacity option feasible." },
-              ] },
+              {
+                id: "no",
+                label: "No",
+                effects: [
+                  { optionId: "steady", impact: "supports", text: "Uses the current team." },
+                  {
+                    optionId: "expanded",
+                    impact: "tradeoff",
+                    text: "Requires capacity that is unavailable.",
+                  },
+                ],
+              },
+              {
+                id: "yes",
+                label: "Yes",
+                effects: [
+                  {
+                    optionId: "steady",
+                    impact: "tradeoff",
+                    text: "Leaves the timeline dependent on scope.",
+                  },
+                  {
+                    optionId: "expanded",
+                    impact: "supports",
+                    text: "Makes the capacity option feasible.",
+                  },
+                ],
+              },
             ],
           },
         ],
@@ -896,6 +956,145 @@ test("cross-stage routing handles comparisons, explanations, plans, questionnair
 
     assert.equal(requests.length, 11);
   });
+});
+
+test("project health routing stays explicit, grounded, validated, and prose-preserving", async (t) => {
+  const saved = Object.fromEntries(environmentKeys.map((key) => [key, process.env[key]]));
+  t.after(() => {
+    for (const key of environmentKeys) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
+  });
+  process.env.INTELLIGENT_UI_V1 = "true";
+  process.env.INTELLIGENT_UI_V1_USER_IDS = "health-user";
+  process.env.INTELLIGENT_UI_V1_PROVIDERS = "google";
+  process.env.INTELLIGENT_UI_V1_MODELS = "google:gemini-3.8-flash";
+
+  const healthBlock = {
+    kind: "project_health",
+    title: "Release health review",
+    overallSignal: "blocked",
+    summary:
+      "The API milestone is reported blocked and the review dependency has no confirmed date.",
+    milestones: [
+      {
+        id: "api",
+        title: "API integration",
+        reportedStatus: "blocked",
+        targetDateText: "Dec 12",
+        note: "The team reports waiting on the vendor sandbox.",
+      },
+      { id: "qa", title: "QA sign-off", reportedStatus: "planned", targetDateText: "Dec 18" },
+    ],
+    blockers: [
+      {
+        id: "sandbox",
+        title: "Vendor sandbox access",
+        basis: "The project update says integration is blocked while access is pending.",
+      },
+    ],
+    potentialRisks: [
+      {
+        id: "qa-date",
+        title: "QA timing may need review",
+        basis:
+          "QA is planned for Dec 18, while API integration is reported blocked; no dependency date was supplied.",
+      },
+    ],
+    unknowns: ["The vendor access resolution date and QA dependency are not provided."],
+  };
+  const composite = (block: unknown) =>
+    `Here is the review based on the update you shared.\n\n\`\`\`sara-ui:composite\n${JSON.stringify(
+      {
+        type: "composite",
+        title: "Project health",
+        blocks: [block],
+      }
+    )}\n\`\`\`\n\nPlease confirm the dependency date before treating the schedule as settled.`;
+  const insufficientBlock = {
+    kind: "project_health",
+    title: "Project health review",
+    overallSignal: "insufficient_information",
+    summary: "There are no project details in this conversation to assess.",
+    milestones: [],
+    blockers: [],
+    potentialRisks: [],
+    unknowns: [
+      "Milestones, reported statuses, target dates, blockers, and dependencies were not provided.",
+    ],
+  };
+
+  await withGoogleServer(
+    [
+      { text: composite(healthBlock) },
+      { text: composite(insufficientBlock) },
+      {
+        text: `\`\`\`sara-ui:composite\n${JSON.stringify({ type: "composite", title: "Study plan", blocks: [{ kind: "plan", steps: [{ title: "Review", body: "Read the notes." }] }] })}\n\`\`\``,
+      },
+      { text: "A timeline estimate can use the effort and capacity you provide." },
+    ],
+    async (baseUrl, requests) => {
+      const send = (content: string) =>
+        processChat(
+          { model: "gemini-3.8-flash", messages: [{ role: "user", content }] },
+          {
+            userId: "health-user",
+            injectedApiKey: "fixture-only-token",
+            injectedBaseUrl: baseUrl,
+            allowLocalHttpForTests: true,
+          }
+        );
+
+      const supplied = await send(
+        "Review this project's health and risks. The API integration milestone is blocked waiting on vendor sandbox access (target Dec 12). QA sign-off is planned for Dec 18. We have not confirmed whether QA depends on the API milestone."
+      );
+      assert.match(supplied.content, /Here is the review based on the update you shared/);
+      assert.match(supplied.content, /Please confirm the dependency date/);
+      const suppliedJson = supplied.content.match(/```sara-ui:composite\n([\s\S]*?)\n```/)?.[1];
+      assert.ok(suppliedJson, "health review should include a composite block");
+      const suppliedParsed = CompositePresentationPayloadSchema.parse(JSON.parse(suppliedJson));
+      const suppliedHealth = suppliedParsed.blocks.find((block) => block.kind === "project_health");
+      assert.ok(suppliedHealth && suppliedHealth.kind === "project_health");
+      assert.equal(suppliedHealth.overallSignal, "blocked");
+      assert.match(suppliedHealth.blockers[0]?.basis ?? "", /update says integration is blocked/);
+      assert.match(suppliedHealth.potentialRisks[0]?.basis ?? "", /dependency date was supplied/);
+      assert.doesNotMatch(supplied.content, /on track/i);
+
+      const noDetails = await send(
+        "Please review my project health and identify any milestone risks."
+      );
+      const noDetailsJson = noDetails.content.match(/```sara-ui:composite\n([\s\S]*?)\n```/)?.[1];
+      assert.ok(
+        noDetailsJson,
+        "an explicit request without project details can use an insufficient-information block"
+      );
+      const noDetailsParsed = CompositePresentationPayloadSchema.parse(JSON.parse(noDetailsJson));
+      const insufficient = noDetailsParsed.blocks.find((block) => block.kind === "project_health");
+      assert.ok(insufficient && insufficient.kind === "project_health");
+      assert.equal(insufficient.overallSignal, "insufficient_information");
+      assert.ok(insufficient.unknowns.length > 0);
+      assert.doesNotMatch(noDetails.content, /on track/i);
+
+      const genericPlan = await send("Make me a 2-week plan to prepare for my project launch.");
+      assert.match(genericPlan.content, /"kind"\s*:\s*"plan"/);
+      assert.doesNotMatch(genericPlan.content, /project_health/);
+      const estimate = await send(
+        "Estimate a project timeline from 40 person-days of work at 10 person-days per week."
+      );
+      assert.doesNotMatch(estimate.content, /project_health/);
+      assert.match(
+        JSON.stringify(requests[3]?.body.systemInstruction),
+        /only for explicit review requests with supplied facts/
+      );
+      assert.match(JSON.stringify(requests[0]?.body.systemInstruction), /explicitly asks/);
+      assert.match(
+        JSON.stringify(requests[0]?.body.systemInstruction),
+        /Ground statuses and risk basis; invent no details or calculate lateness/
+      );
+      assert.equal(requests.length, 4);
+    }
+  );
 });
 
 test("cross-stage routing supports multi-turn comparison follow-ups and topic exits", async (t) => {

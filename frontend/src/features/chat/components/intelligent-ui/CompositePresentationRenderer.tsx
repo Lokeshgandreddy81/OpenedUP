@@ -31,6 +31,7 @@ import type {
 } from "@charan-interiors/contracts";
 import { ChartVisualRenderer } from "./ChartVisualRenderer";
 import { DecisionGuideBlockView } from "./DecisionGuideBlockView";
+import { ProjectHealthBlockView } from "./ProjectHealthBlockView";
 import {
   createInteractiveUiStateKey,
   readInteractiveUiState,
@@ -290,6 +291,8 @@ const PresentationBlockView: React.FC<{
       return <QuestionnaireBlockView block={block} onSelectSuggestion={onSelectSuggestion} />;
     case "decision_guide":
       return <DecisionGuideBlockView block={block} onSelectSuggestion={onSelectSuggestion} />;
+    case "project_health":
+      return <ProjectHealthBlockView block={block} />;
   }
 };
 
@@ -323,7 +326,7 @@ const QuestionnaireBlockView: React.FC<{
             type="button"
             aria-pressed={selectedChoice === choice}
             onClick={() => setSelectedChoice(choice)}
-          className={`rounded-full px-3 py-2 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple ${selectedChoice === choice ? "bg-brand-purple text-white" : "bg-neutral-100 text-neutral-800 hover:bg-brand-blue-light hover:text-brand-purple"}`}
+            className={`rounded-full px-3 py-2 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple ${selectedChoice === choice ? "bg-brand-purple text-white" : "bg-neutral-100 text-neutral-800 hover:bg-brand-blue-light hover:text-brand-purple"}`}
           >
             {choice}
           </button>
@@ -353,7 +356,9 @@ const InteractivePlanBlock: React.FC<{
   );
   const [copiedPlan, setCopiedPlan] = React.useState(false);
   React.useEffect(() => {
-    writeInteractiveUiState(stateKey, { completedSteps: [...completedSteps].sort((a, b) => a - b) });
+    writeInteractiveUiState(stateKey, {
+      completedSteps: [...completedSteps].sort((a, b) => a - b),
+    });
   }, [completedSteps, stateKey]);
   const toggleStep = (index: number) => {
     setCompletedSteps((current) => {
@@ -584,7 +589,11 @@ const SaraDiagramNode = ({ data }: NodeProps<Node<SaraDiagramNodeData>>) => {
       role="group"
       aria-label={`${data.title}${data.detail ? `: ${data.detail}` : ""}`}
     >
-      <Handle type="target" position={targetPosition} className="!h-1 !w-1 !border-0 !bg-transparent" />
+      <Handle
+        type="target"
+        position={targetPosition}
+        className="!h-1 !w-1 !border-0 !bg-transparent"
+      />
       <div className="flex items-start justify-between gap-2">
         <p className="text-[13px] font-semibold leading-5 text-neutral-900">{data.title}</p>
         {onSelectSuggestion ? (
@@ -605,7 +614,11 @@ const SaraDiagramNode = ({ data }: NodeProps<Node<SaraDiagramNodeData>>) => {
           {data.detail}
         </p>
       )}
-      <Handle type="source" position={sourcePosition} className="!h-1 !w-1 !border-0 !bg-transparent" />
+      <Handle
+        type="source"
+        position={sourcePosition}
+        className="!h-1 !w-1 !border-0 !bg-transparent"
+      />
     </div>
   );
 };
@@ -653,10 +666,7 @@ const PresentationDiagram: React.FC<{ data: PresentationDiagramBlock }> = ({ dat
     return () => observer.disconnect();
   }, []);
   const direction = isNarrow ? "TB" : data.direction;
-  const layout = React.useMemo(
-    () => layoutDiagram({ ...data, direction }),
-    [data, direction]
-  );
+  const layout = React.useMemo(() => layoutDiagram({ ...data, direction }), [data, direction]);
   const nodes = React.useMemo<Node<SaraDiagramNodeData>[]>(
     () =>
       layout.nodes.map((node) => ({

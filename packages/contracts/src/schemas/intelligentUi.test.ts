@@ -42,6 +42,131 @@ test("composite questionnaire blocks require a bounded set of unique answer choi
   assert.equal(CompositePresentationPayloadSchema.parse(base).blocks[0]?.kind, "questionnaire");
 });
 
+test("project health blocks enforce bounded fields, signal requirements, and collection-local IDs", () => {
+  const block = {
+    kind: "project_health",
+    title: "Project health check",
+    overallSignal: "insufficient_information",
+    summary: "Current details show a blocker and one possible schedule risk.",
+    milestones: [
+      {
+        id: "prototype",
+        title: "Prototype review",
+        reportedStatus: "in_progress",
+        targetDateText: "Week of 12 May",
+        note: "Design sign-off is pending.",
+      },
+    ],
+    blockers: [
+      { id: "access", title: "Test access", basis: "The test account has not been provisioned." },
+    ],
+    potentialRisks: [
+      {
+        id: "handoff",
+        title: "Handoff delay",
+        basis: "The integration owner is not confirmed.",
+        mitigation: "Confirm an owner at the next review.",
+      },
+    ],
+    unknowns: ["Is the target week fixed?"] as string[],
+  };
+  const payload = (candidate: unknown) => ({
+    type: "composite",
+    title: "Review",
+    blocks: [candidate],
+  });
+  assert.equal(CompositePresentationPayloadSchema.safeParse(payload(block)).success, true);
+  for (const overallSignal of [
+    "no_reported_concern",
+    "attention",
+    "blocked",
+    "insufficient_information",
+  ]) {
+    const candidate = {
+      ...block,
+      overallSignal,
+      blockers: overallSignal === "blocked" ? block.blockers : [],
+      potentialRisks: overallSignal === "no_reported_concern" ? [] : block.potentialRisks,
+    };
+    assert.equal(CompositePresentationPayloadSchema.safeParse(payload(candidate)).success, true);
+  }
+  assert.equal(
+    CompositePresentationPayloadSchema.safeParse(
+      payload({ ...block, overallSignal: "blocked", blockers: [] })
+    ).success,
+    false
+  );
+  assert.equal(
+    CompositePresentationPayloadSchema.safeParse(
+      payload({ ...block, overallSignal: "no_reported_concern" })
+    ).success,
+    false
+  );
+  assert.equal(
+    CompositePresentationPayloadSchema.safeParse(
+      payload({ ...block, overallSignal: "attention", potentialRisks: [] })
+    ).success,
+    false
+  );
+  assert.equal(
+    CompositePresentationPayloadSchema.safeParse(payload({ ...block, unknowns: [] })).success,
+    false
+  );
+  assert.equal(
+    CompositePresentationPayloadSchema.safeParse(
+      payload({
+        ...block,
+        milestones: [block.milestones[0], { ...block.milestones[0], title: "Duplicate" }],
+      })
+    ).success,
+    false
+  );
+  assert.equal(
+    CompositePresentationPayloadSchema.safeParse(
+      payload({ ...block, milestones: [{ ...block.milestones[0], reportedStatus: "late" }] })
+    ).success,
+    false
+  );
+  assert.equal(
+    CompositePresentationPayloadSchema.safeParse(
+      payload({
+        ...block,
+        milestones: [{ ...block.milestones[0], targetDateText: "d".repeat(65) }],
+      })
+    ).success,
+    false
+  );
+  assert.equal(
+    CompositePresentationPayloadSchema.safeParse(
+      payload({ ...block, potentialRisks: [{ ...block.potentialRisks[0], severity: "high" }] })
+    ).success,
+    false
+  );
+  assert.equal(
+    CompositePresentationPayloadSchema.safeParse(payload({ ...block, title: "t".repeat(161) }))
+      .success,
+    false
+  );
+  assert.equal(
+    CompositePresentationPayloadSchema.safeParse(payload({ ...block, unknowns: ["u".repeat(241)] }))
+      .success,
+    false
+  );
+  assert.equal(
+    CompositePresentationPayloadSchema.safeParse(
+      payload({
+        ...block,
+        blockers: Array.from({ length: 9 }, (_, index) => ({
+          id: `b${index}`,
+          title: "Blocker",
+          basis: "Reported.",
+        })),
+      })
+    ).success,
+    false
+  );
+});
+
 test("decision guides require unique IDs and complete per-choice option effects", () => {
   const guide = {
     type: "composite",
@@ -52,7 +177,11 @@ test("decision guides require unique IDs and complete per-choice option effects"
         title: "Project planning guide",
         options: [
           { id: "steady", title: "Steady delivery", summary: "Keep capacity predictable." },
-          { id: "fast", title: "Faster delivery", summary: "Add capacity to shorten the schedule." },
+          {
+            id: "fast",
+            title: "Faster delivery",
+            summary: "Add capacity to shorten the schedule.",
+          },
         ],
         questions: [
           {
@@ -65,7 +194,11 @@ test("decision guides require unique IDs and complete per-choice option effects"
                 label: "Flexible",
                 effects: [
                   { optionId: "steady", impact: "supports", text: "Fits a steady pace." },
-                  { optionId: "fast", impact: "tradeoff", text: "Extra capacity may be unnecessary." },
+                  {
+                    optionId: "fast",
+                    impact: "tradeoff",
+                    text: "Extra capacity may be unnecessary.",
+                  },
                 ],
               },
               {
@@ -73,7 +206,11 @@ test("decision guides require unique IDs and complete per-choice option effects"
                 label: "Fixed date",
                 effects: [
                   { optionId: "steady", impact: "tradeoff", text: "Could miss the date." },
-                  { optionId: "fast", impact: "supports", text: "More capacity can protect the date." },
+                  {
+                    optionId: "fast",
+                    impact: "supports",
+                    text: "More capacity can protect the date.",
+                  },
                 ],
               },
             ],
@@ -119,10 +256,7 @@ test("decision guides require unique IDs and complete per-choice option effects"
     { ...block, questions: [firstQuestion] },
     {
       ...block,
-      questions: [
-        { ...firstQuestion, id: secondQuestion.id },
-        secondQuestion,
-      ],
+      questions: [{ ...firstQuestion, id: secondQuestion.id }, secondQuestion],
     },
     {
       ...block,
@@ -142,7 +276,10 @@ test("decision guides require unique IDs and complete per-choice option effects"
           choices: [
             {
               ...firstChoice,
-              effects: [firstChoice.effects[0]!, { ...firstChoice.effects[1]!, optionId: "missing" }],
+              effects: [
+                firstChoice.effects[0]!,
+                { ...firstChoice.effects[1]!, optionId: "missing" },
+              ],
             },
             secondChoice,
           ],
@@ -155,10 +292,7 @@ test("decision guides require unique IDs and complete per-choice option effects"
       questions: [
         {
           ...firstQuestion,
-          choices: [
-            { ...firstChoice, effects: [firstChoice.effects[0]!] },
-            secondChoice,
-          ],
+          choices: [{ ...firstChoice, effects: [firstChoice.effects[0]!] }, secondChoice],
         },
         secondQuestion,
       ],

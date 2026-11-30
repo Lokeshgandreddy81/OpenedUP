@@ -123,8 +123,22 @@ ${JSON.stringify({
       resultLabel: "Estimated duration (weeks)",
       expression: "state.effort / state.capacity",
       inputs: [
-        { id: "effort", label: "Estimated effort (person-days)", min: 10, max: 200, step: 10, control: "slider" },
-        { id: "capacity", label: "Team capacity (person-days per week)", min: 1, max: 40, step: 1, control: "slider" },
+        {
+          id: "effort",
+          label: "Estimated effort (person-days)",
+          min: 10,
+          max: 200,
+          step: 10,
+          control: "slider",
+        },
+        {
+          id: "capacity",
+          label: "Team capacity (person-days per week)",
+          min: 1,
+          max: 40,
+          step: 1,
+          control: "slider",
+        },
       ],
     },
   },
@@ -222,6 +236,64 @@ ${JSON.stringify({
 })}
 \`\`\``;
 
+const projectHealthContent = [
+  "Here is a review of the details supplied so far.",
+  "```sara-ui:composite",
+  JSON.stringify({
+    type: "composite",
+    title: "Delivery readiness",
+    blocks: [
+      {
+        kind: "project_health",
+        title: "Project health check",
+        overallSignal: "insufficient_information",
+        summary:
+          "One reported blocker and a possible handoff risk need review. The target date has not been confirmed.",
+        milestones: [
+          {
+            id: "design",
+            title: "Design approval",
+            reportedStatus: "complete",
+            targetDateText: "Week of 10 May",
+            note: "Approval was reported complete.",
+          },
+          {
+            id: "integration",
+            title: "Partner integration",
+            reportedStatus: "in_progress",
+            targetDateText: "Week of 24 May",
+            note: "Partner test access is still pending.",
+          },
+          {
+            id: "launch",
+            title: "Launch review",
+            reportedStatus: "planned",
+            note: "Date not supplied.",
+          },
+        ],
+        blockers: [
+          {
+            id: "access",
+            title: "Partner test access",
+            basis: "The supplied update says the account has not been provisioned.",
+          },
+        ],
+        potentialRisks: [
+          {
+            id: "handoff",
+            title: "Integration handoff may slip",
+            basis: "The integration owner is not identified in the supplied notes.",
+            mitigation: "Confirm an owner and review the handoff date.",
+          },
+        ],
+        unknowns: ["Is the launch date fixed?", "Who owns the integration handoff?"],
+      },
+    ],
+  }),
+  "```",
+  "This review uses reported details; it does not calculate schedule status.",
+].join("\n\n");
+
 const questionnaireContent = [
   "I can tailor the next step once I know your priority.",
   "```sara-ui:composite",
@@ -273,15 +345,27 @@ const decisionGuideContent = [
                 label: "Fixed date",
                 effects: [
                   { optionId: "core-team", impact: "tradeoff", text: "Less buffer for changes." },
-                  { optionId: "add-support", impact: "supports", text: "Added capacity can protect the date." },
+                  {
+                    optionId: "add-support",
+                    impact: "supports",
+                    text: "Added capacity can protect the date.",
+                  },
                 ],
               },
               {
                 id: "flexible",
                 label: "Flexible date",
                 effects: [
-                  { optionId: "core-team", impact: "supports", text: "More room to sequence work." },
-                  { optionId: "add-support", impact: "tradeoff", text: "Extra capacity may add coordination overhead." },
+                  {
+                    optionId: "core-team",
+                    impact: "supports",
+                    text: "More room to sequence work.",
+                  },
+                  {
+                    optionId: "add-support",
+                    impact: "tradeoff",
+                    text: "Extra capacity may add coordination overhead.",
+                  },
                 ],
               },
             ],
@@ -294,16 +378,32 @@ const decisionGuideContent = [
                 id: "constrained",
                 label: "Capacity is constrained",
                 effects: [
-                  { optionId: "core-team", impact: "tradeoff", text: "The timeline may need more buffer." },
-                  { optionId: "add-support", impact: "supports", text: "Temporary help can cover the capacity gap." },
+                  {
+                    optionId: "core-team",
+                    impact: "tradeoff",
+                    text: "The timeline may need more buffer.",
+                  },
+                  {
+                    optionId: "add-support",
+                    impact: "supports",
+                    text: "Temporary help can cover the capacity gap.",
+                  },
                 ],
               },
               {
                 id: "available",
                 label: "Capacity is available",
                 effects: [
-                  { optionId: "core-team", impact: "supports", text: "The current team can absorb the work." },
-                  { optionId: "add-support", impact: "tradeoff", text: "Extra help may not be necessary." },
+                  {
+                    optionId: "core-team",
+                    impact: "supports",
+                    text: "The current team can absorb the work.",
+                  },
+                  {
+                    optionId: "add-support",
+                    impact: "tradeoff",
+                    text: "Extra help may not be necessary.",
+                  },
                 ],
               },
             ],
@@ -322,29 +422,31 @@ function createMessage(caseName: string): ChatMessage {
       ? "Sara keeps **formatting readable as the reply streams"
       : caseName === "comparison-markdown"
         ? comparisonMarkdownContent
-      : caseName === "near-miss"
-      ? "Explain whether to use TCP or UDP historically."
-      : caseName === "invalid"
-        ? invalidContent
-        : caseName === "composite"
-          ? compositeContent
-          : caseName === "openui"
-            ? openUiContent
-            : caseName === "ripple"
-              ? rippleContent
-              : caseName === "project-planning"
-                ? projectPlanningContent
-                : caseName === "decision-guide"
-                  ? decisionGuideContent
-              : caseName === "a2ui"
-                ? a2uiContent
-                : caseName === "questionnaire"
-                  ? questionnaireContent
-                  : caseName === "a2ui-invalid"
-                    ? invalidA2uiContent
-                    : caseName === "plan"
-                      ? planContent
-                      : validContent);
+        : caseName === "near-miss"
+          ? "Explain whether to use TCP or UDP historically."
+          : caseName === "invalid"
+            ? invalidContent
+            : caseName === "composite"
+              ? compositeContent
+              : caseName === "openui"
+                ? openUiContent
+                : caseName === "ripple"
+                  ? rippleContent
+                  : caseName === "project-planning"
+                    ? projectPlanningContent
+                    : caseName === "project-health"
+                      ? projectHealthContent
+                      : caseName === "decision-guide"
+                        ? decisionGuideContent
+                        : caseName === "a2ui"
+                          ? a2uiContent
+                          : caseName === "questionnaire"
+                            ? questionnaireContent
+                            : caseName === "a2ui-invalid"
+                              ? invalidA2uiContent
+                              : caseName === "plan"
+                                ? planContent
+                                : validContent);
   return {
     id: "assistant-preview",
     role: "assistant",
@@ -380,7 +482,9 @@ export function Preview() {
         isThinking={isThinking}
         isResponding={false}
         interactiveUiStateUserId={previewParams.get("user") ?? "preview-user"}
-        interactiveUiStateConversationId={previewParams.get("conversation") ?? "preview-conversation"}
+        interactiveUiStateConversationId={
+          previewParams.get("conversation") ?? "preview-conversation"
+        }
         thinkingElapsedSeconds={0}
         onSelectActionChip={setSubmittedClarification}
         onRetryMessage={async (_messageId, retryPayload) => {

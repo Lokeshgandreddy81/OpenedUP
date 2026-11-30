@@ -272,6 +272,23 @@ export interface PresentationDecisionGuideBlock {
   }>;
 }
 
+export interface PresentationProjectHealthBlock {
+  kind: "project_health";
+  title: string;
+  overallSignal: "no_reported_concern" | "attention" | "blocked" | "insufficient_information";
+  summary: string;
+  milestones: Array<{
+    id: string;
+    title: string;
+    reportedStatus: "planned" | "in_progress" | "complete" | "blocked" | "unknown";
+    targetDateText?: string;
+    note?: string;
+  }>;
+  blockers: Array<{ id: string; title: string; basis: string }>;
+  potentialRisks: Array<{ id: string; title: string; basis: string; mitigation?: string }>;
+  unknowns: string[];
+}
+
 export type CompositePresentationBlock =
   | PresentationTextBlock
   | PresentationCalloutBlock
@@ -281,7 +298,8 @@ export type CompositePresentationBlock =
   | PresentationDiagramBlock
   | PresentationChartBlock
   | PresentationQuestionnaireBlock
-  | PresentationDecisionGuideBlock;
+  | PresentationDecisionGuideBlock
+  | PresentationProjectHealthBlock;
 
 export interface CompositePresentationPayload {
   type: "composite";

@@ -255,7 +255,11 @@ test("AssistantResponse renders the first bounded decision-guide step through th
     title: "Choose a project approach",
     options: [
       { id: "lean", title: "Lean team", summary: "A smaller team with more focused ownership." },
-      { id: "expanded", title: "Expanded team", summary: "More parallel capacity with added coordination." },
+      {
+        id: "expanded",
+        title: "Expanded team",
+        summary: "More parallel capacity with added coordination.",
+      },
     ],
     questions: [
       {
@@ -268,15 +272,27 @@ test("AssistantResponse renders the first bounded decision-guide step through th
             label: "Fixed date",
             effects: [
               { optionId: "lean", impact: "tradeoff", text: "Less room to absorb delays." },
-              { optionId: "expanded", impact: "supports", text: "More capacity can protect the date." },
+              {
+                optionId: "expanded",
+                impact: "supports",
+                text: "More capacity can protect the date.",
+              },
             ],
           },
           {
             id: "flexible",
             label: "Flexible date",
             effects: [
-              { optionId: "lean", impact: "supports", text: "The team can sequence work carefully." },
-              { optionId: "expanded", impact: "tradeoff", text: "Extra coordination may not be needed." },
+              {
+                optionId: "lean",
+                impact: "supports",
+                text: "The team can sequence work carefully.",
+              },
+              {
+                optionId: "expanded",
+                impact: "tradeoff",
+                text: "Extra coordination may not be needed.",
+              },
             ],
           },
         ],
@@ -289,7 +305,11 @@ test("AssistantResponse renders the first bounded decision-guide step through th
             id: "low",
             label: "Keep handoffs low",
             effects: [
-              { optionId: "lean", impact: "supports", text: "Fewer people can simplify ownership." },
+              {
+                optionId: "lean",
+                impact: "supports",
+                text: "Fewer people can simplify ownership.",
+              },
               { optionId: "expanded", impact: "tradeoff", text: "More contributors add handoffs." },
             ],
           },
@@ -297,8 +317,16 @@ test("AssistantResponse renders the first bounded decision-guide step through th
             id: "high",
             label: "Coordination is manageable",
             effects: [
-              { optionId: "lean", impact: "tradeoff", text: "Less parallel work may extend the schedule." },
-              { optionId: "expanded", impact: "supports", text: "Parallel work can use the added capacity." },
+              {
+                optionId: "lean",
+                impact: "tradeoff",
+                text: "Less parallel work may extend the schedule.",
+              },
+              {
+                optionId: "expanded",
+                impact: "supports",
+                text: "Parallel work can use the added capacity.",
+              },
             ],
           },
         ],
@@ -328,6 +356,67 @@ test("AssistantResponse renders the first bounded decision-guide step through th
   assert.doesNotMatch(markup, /Less room to absorb delays\./);
   assert.doesNotMatch(markup, /Continue with these answers/);
   assert.match(markup, /Compare the trade-offs\./);
+});
+
+test("AssistantResponse renders project health facts and preserves prose around malformed health data", async () => {
+  registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith("katex/dist/katex.min.css")) {
+        return { format: "module", source: "export default {};", shortCircuit: true };
+      }
+      return nextLoad(url, context);
+    },
+  });
+  const { AssistantResponse } = await import("./components/AssistantResponse.js");
+  const healthBlock = {
+    kind: "project_health",
+    title: "Project health check",
+    overallSignal: "insufficient_information",
+    summary: "A blocker and possible risk need review.",
+    milestones: [
+      {
+        id: "m1",
+        title: "Integration test",
+        reportedStatus: "in_progress",
+        targetDateText: "Week of 24 May",
+        note: "Access pending.",
+      },
+    ],
+    blockers: [{ id: "b1", title: "Test access", basis: "The test account is not ready." }],
+    potentialRisks: [{ id: "r1", title: "Handoff may slip", basis: "The owner is not confirmed." }],
+    unknowns: ["Is the target date fixed?"],
+  };
+  const render = (block: unknown) =>
+    renderToStaticMarkup(
+      createElement(AssistantResponse, {
+        isStreaming: false,
+        content: [
+          "Opening context stays visible.",
+          "```sara-ui:composite",
+          JSON.stringify({ type: "composite", title: "Review", blocks: [block] }),
+          "```",
+          "Closing context stays visible.",
+        ].join("\n\n"),
+        onSelectSuggestion: () => {},
+      })
+    );
+  const markup = render(healthBlock);
+  assert.match(markup, /data-presentation-block="project-health"/);
+  assert.match(markup, /Reported milestones/);
+  assert.match(markup, /In progress/);
+  assert.match(markup, /Reported blockers/);
+  assert.match(markup, /The test account is not ready\./);
+  assert.match(markup, /Assessed potential risks/);
+  assert.match(markup, /The owner is not confirmed\./);
+  assert.match(markup, /Still unknown/);
+  assert.match(markup, /Is the target date fixed\?/);
+  assert.match(markup, /Opening context stays visible\./);
+  assert.match(markup, /Closing context stays visible\./);
+
+  const malformedMarkup = render({ ...healthBlock, overallSignal: "blocked", blockers: [] });
+  assert.match(malformedMarkup, /Opening context stays visible\./);
+  assert.match(malformedMarkup, /Closing context stays visible\./);
+  assert.match(malformedMarkup, /This visual needs a data correction before it can be shown\./);
 });
 
 test("AssistantResponse renders an A2UI v0.9.1 Sara surface through native components and keeps prose", async () => {
@@ -516,7 +605,14 @@ test("AssistantResponse renders planning assumptions and paired slider controls 
         resultLabel: "Estimated weeks",
         expression: "state.effort / 10",
         inputs: [
-          { id: "effort", label: "Effort (person-weeks)", min: 0, max: 100, step: 1, control: "slider" },
+          {
+            id: "effort",
+            label: "Effort (person-weeks)",
+            min: 0,
+            max: 100,
+            step: 1,
+            control: "slider",
+          },
         ],
       },
     },
@@ -532,7 +628,10 @@ test("AssistantResponse renders planning assumptions and paired slider controls 
   assert.match(markup, /Team capacity stays steady each week\./);
   assert.match(markup, /Estimated weeks/);
   assert.match(markup, />4<\/output>/);
-  assert.match(markup, /type="range"[^>]*aria-label="Effort \(person-weeks\) slider"[^>]*value="40"/);
+  assert.match(
+    markup,
+    /type="range"[^>]*aria-label="Effort \(person-weeks\) slider"[^>]*value="40"/
+  );
   assert.match(markup, /type="number"[^>]*min="0"[^>]*max="100"[^>]*value="40"/);
 });
 
@@ -1128,8 +1227,15 @@ test("[audit #8] validateRenderedMermaidSvg accepts valid diagrams with <br/>, m
   C --> D[Service Orders]
   D --> E[Service Search]`;
   const oneSharedPrefixLabelSvg = `<svg viewBox="0 0 800 300"><text>Service Auth</text></svg>`;
-  const sharedPrefixResult = validateRenderedMermaidSvg(oneSharedPrefixLabelSvg, sharedPrefixSource);
-  assert.equal(sharedPrefixResult.valid, false, "One label must not satisfy five nodes with a shared prefix");
+  const sharedPrefixResult = validateRenderedMermaidSvg(
+    oneSharedPrefixLabelSvg,
+    sharedPrefixSource
+  );
+  assert.equal(
+    sharedPrefixResult.valid,
+    false,
+    "One label must not satisfy five nodes with a shared prefix"
+  );
   assert.match(sharedPrefixResult.reason ?? "", /1\/5/);
 });
 
@@ -1410,7 +1516,7 @@ test("AssistantResponse renders domain-appropriate skeletons while sara-ui fence
 
   const openTable = renderToStaticMarkup(
     createElement(AssistantResponse, {
-      content: "Comparing options:\n\n```sara-ui:table\n{\"type\":\"comparison_table\"",
+      content: 'Comparing options:\n\n```sara-ui:table\n{"type":"comparison_table"',
       isStreaming: true,
     })
   );
@@ -1419,7 +1525,7 @@ test("AssistantResponse renders domain-appropriate skeletons while sara-ui fence
 
   const openChart = renderToStaticMarkup(
     createElement(AssistantResponse, {
-      content: "Here is the chart:\n\n```sara-ui:chart\n{\"type\":\"chart\"",
+      content: 'Here is the chart:\n\n```sara-ui:chart\n{"type":"chart"',
       isStreaming: true,
     })
   );
@@ -1429,7 +1535,7 @@ test("AssistantResponse renders domain-appropriate skeletons while sara-ui fence
 
   const openComposite = renderToStaticMarkup(
     createElement(AssistantResponse, {
-      content: "Overview:\n\n```sara-ui:composite\n{\"type\":\"composite\"",
+      content: 'Overview:\n\n```sara-ui:composite\n{"type":"composite"',
       isStreaming: true,
     })
   );

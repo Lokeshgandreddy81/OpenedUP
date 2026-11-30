@@ -356,7 +356,8 @@ export const ComparisonTablePayloadSchema = z
         context.addIssue({
           code: "custom",
           path: ["cells"],
-          message: "A decision workspace must provide one cell for every option and criterion pair.",
+          message:
+            "A decision workspace must provide one cell for every option and criterion pair.",
         });
       }
       criteria.forEach((criterion, index) => {
@@ -803,6 +804,110 @@ const PresentationDecisionGuideBlockSchema = z
     });
   });
 
+const PresentationProjectHealthBlockSchema = z
+  .object({
+    kind: z.literal("project_health"),
+    title: z.string().trim().min(1).max(160),
+    overallSignal: z.enum([
+      "no_reported_concern",
+      "attention",
+      "blocked",
+      "insufficient_information",
+    ]),
+    summary: z.string().trim().min(1).max(500),
+    milestones: z
+      .array(
+        z
+          .object({
+            id: z.string().trim().min(1).max(64),
+            title: z.string().trim().min(1).max(160),
+            reportedStatus: z.enum(["planned", "in_progress", "complete", "blocked", "unknown"]),
+            targetDateText: z.string().trim().min(1).max(64).optional(),
+            note: z.string().trim().min(1).max(300).optional(),
+          })
+          .strict()
+      )
+      .max(8),
+    blockers: z
+      .array(
+        z
+          .object({
+            id: z.string().trim().min(1).max(64),
+            title: z.string().trim().min(1).max(160),
+            basis: z.string().trim().min(1).max(300),
+          })
+          .strict()
+      )
+      .max(8),
+    potentialRisks: z
+      .array(
+        z
+          .object({
+            id: z.string().trim().min(1).max(64),
+            title: z.string().trim().min(1).max(160),
+            basis: z.string().trim().min(1).max(300),
+            mitigation: z.string().trim().min(1).max(300).optional(),
+          })
+          .strict()
+      )
+      .max(8),
+    unknowns: z.array(z.string().trim().min(1).max(240)).max(8),
+  })
+  .strict()
+  .superRefine((block, context) => {
+    for (const collectionName of ["milestones", "blockers", "potentialRisks"] as const) {
+      const ids = new Set<string>();
+      block[collectionName].forEach((item, index) => {
+        if (ids.has(item.id)) {
+          context.addIssue({
+            code: "custom",
+            path: [collectionName, index, "id"],
+            message: `${collectionName} IDs must be unique.`,
+          });
+        }
+        ids.add(item.id);
+      });
+    }
+    if (block.overallSignal === "blocked" && block.blockers.length === 0) {
+      context.addIssue({
+        code: "custom",
+        path: ["blockers"],
+        message: "A blocked signal requires a reported blocker.",
+      });
+    }
+    if (
+      block.overallSignal === "no_reported_concern" &&
+      (block.blockers.length > 0 ||
+        block.potentialRisks.length > 0 ||
+        block.milestones.some((milestone) => milestone.reportedStatus === "blocked"))
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["overallSignal"],
+        message: "No reported concern cannot include a blocker or potential risk.",
+      });
+    }
+    if (
+      block.overallSignal === "attention" &&
+      (block.blockers.length > 0 ||
+        block.milestones.some((milestone) => milestone.reportedStatus === "blocked") ||
+        block.potentialRisks.length === 0)
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["overallSignal"],
+        message: "An attention signal requires a potential risk and no reported blocker.",
+      });
+    }
+    if (block.overallSignal === "insufficient_information" && block.unknowns.length === 0) {
+      context.addIssue({
+        code: "custom",
+        path: ["unknowns"],
+        message: "Insufficient information requires at least one unknown.",
+      });
+    }
+  });
+
 export const CompositePresentationBlockSchema = z.discriminatedUnion("kind", [
   PresentationTextBlockSchema,
   PresentationCalloutBlockSchema,
@@ -813,6 +918,7 @@ export const CompositePresentationBlockSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("chart"), chart: ChartVisualPayloadSchema }),
   PresentationQuestionnaireBlockSchema,
   PresentationDecisionGuideBlockSchema,
+  PresentationProjectHealthBlockSchema,
 ]);
 
 export const CompositePresentationPayloadSchema = z.object({
