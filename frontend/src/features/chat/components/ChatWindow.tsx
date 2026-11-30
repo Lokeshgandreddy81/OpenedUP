@@ -1447,17 +1447,17 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                   <PanelLeft size={16} strokeWidth={1.75} />
                 </button>
               )}
-              <div className="flex items-center gap-1.5 min-w-0 group cursor-default">
-                <p
-                  className="truncate text-[14px] font-semibold text-neutral-800 max-w-[240px] sm:max-w-[400px] md:max-w-[560px]"
-                  title={
-                    isTemporaryChat ? "Temporary chat" : activeConversation?.title || "New chat"
-                  }
-                >
-                  {isTemporaryChat ? "Temporary chat" : activeConversation?.title || "New chat"}
-                </p>
-                <ChevronDown size={14} className="text-neutral-400 shrink-0" />
-              </div>
+              {(isTemporaryChat || activeConversation?.title) && (
+                <div className="flex items-center gap-1.5 min-w-0 group cursor-default">
+                  <p
+                    className="truncate text-[14px] font-semibold text-neutral-800 max-w-[240px] sm:max-w-[400px] md:max-w-[560px]"
+                    title={isTemporaryChat ? "Temporary chat" : activeConversation?.title || ""}
+                  >
+                    {isTemporaryChat ? "Temporary chat" : activeConversation?.title}
+                  </p>
+                  <ChevronDown size={14} className="text-neutral-400 shrink-0" />
+                </div>
+              )}
             </div>
 
             {/* Center/Right: Temporary Chat Toggle Button */}
@@ -1484,16 +1484,13 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                   size={14}
                   className={isTemporaryChat ? "text-neutral-600" : "text-neutral-500"}
                 />
-                <span className="hidden lg:inline">
-                  {isTemporaryChat ? "Temporary on" : "Temporary"}
-                </span>
               </button>
             </div>
           </header>
 
           {isEmptyChat ? (
             <div className="relative flex w-full flex-1 flex-col items-center justify-center overflow-hidden bg-white px-4 pb-12 select-none animate-in fade-in duration-200 sm:pb-16">
-              <div className="relative z-10 flex w-full max-w-[900px] -translate-y-22 flex-col items-center px-4 sm:px-6">
+              <div className="relative z-10 flex w-full max-w-[72.5rem] -translate-y-40 flex-col items-center px-4 sm:px-6">
                 {/* Hero Heading */}
                 {isTemporaryChat ? (
                   <div className="mb-6 text-center animate-landing-hero">

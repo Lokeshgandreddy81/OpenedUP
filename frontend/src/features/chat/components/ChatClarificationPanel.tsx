@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { Check } from "lucide-react";
 import type { ChatClarificationRequest } from "@charan-interiors/contracts";
 
 interface ChatClarificationPanelProps {
@@ -21,21 +21,20 @@ export function ChatClarificationPanel({
   onSubmit,
   onDismiss,
 }: ChatClarificationPanelProps) {
-  const [questionIndex, setQuestionIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
-  const question = request.questions[questionIndex];
+  const question = request.questions[0];
   const answer = question ? answers[question.id] : undefined;
   const selectedOption = useMemo(
     () => question?.options.find((option) => option.id === answer?.optionId),
     [question, answer]
   );
   const isCustom = Boolean(
-    selectedOption && isCustomOption(selectedOption.id, selectedOption.label)
+    answer?.optionId === "custom" ||
+      (selectedOption && isCustomOption(selectedOption.id, selectedOption.label))
   );
   const canContinue = Boolean(answer && (!isCustom || answer.custom?.trim()));
 
   useEffect(() => {
-    setQuestionIndex(0);
     setAnswers({});
   }, [request]);
 
@@ -50,60 +49,41 @@ export function ChatClarificationPanel({
     }));
   };
 
+  const chooseCustom = () => {
+    setAnswers((current) => ({
+      ...current,
+      [question.id]: { optionId: "custom", label: "Type your own answer" },
+    }));
+  };
+
   const continueFlow = () => {
-    if (!canContinue) return;
-    if (questionIndex < request.questions.length - 1) {
-      setQuestionIndex((index) => index + 1);
-      return;
-    }
-    const formattedAnswers = request.questions
-      .map((item) => {
-        const currentAnswer = answers[item.id];
-        return currentAnswer
-          ? `- ${item.prompt}: ${currentAnswer.custom?.trim() || currentAnswer.label}`
-          : null;
-      })
-      .filter(Boolean)
-      .join("\n");
+    if (!canContinue || !answer) return;
+    const formattedAnswers = `- ${question.prompt}: ${
+      isCustom ? answer.custom?.trim() || "Type your own answer" : answer.label
+    }`;
     onSubmit(`Here are my answers to your clarifying questions:\n${formattedAnswers}`);
   };
+
+  const normalOptions = question.options.filter(
+    (option) => !isCustomOption(option.id, option.label)
+  );
 
   return (
     <section
       aria-label="Clarify your request"
-      className="pointer-events-auto mx-auto flex max-h-[min(56dvh,34rem)] w-full max-w-[44rem] flex-col overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-[0_12px_40px_rgba(15,23,42,0.10)]"
+      className="pointer-events-auto mx-auto flex w-full max-w-[44rem] flex-col overflow-hidden rounded-2xl border border-[#dadada] bg-white shadow-[0_12px_40px_rgba(15,23,42,0.10)]"
     >
-      <header className="flex shrink-0 items-center gap-3 px-5 pt-4">
-        <div className="min-w-0 flex-1 text-sm font-medium text-neutral-600">
-          {request.title || "A few details will help"}
-          <span className="ml-2 text-xs tabular-nums text-neutral-400">
-            {questionIndex + 1} of {request.questions.length}
-          </span>
-        </div>
-        <div className="flex items-center gap-1.5" aria-hidden="true">
-          {request.questions.map((item, index) => (
-            <span
-              key={item.id}
-              className={`h-[3px] w-5 rounded-full ${index <= questionIndex ? "bg-neutral-400" : "bg-neutral-200"}`}
-            />
-          ))}
-        </div>
-        <button
-          type="button"
-          onClick={onDismiss}
-          aria-label="Dismiss clarifying questions"
-          className="grid size-8 shrink-0 place-items-center rounded-full text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-        >
-          <X size={16} />
-        </button>
-      </header>
-
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-3 pt-3">
-        <h2 className="font-serif text-[17px] sm:text-[18px] font-normal tracking-tight text-neutral-950 leading-6">
+      <div className="px-3 pt-2 pb-2">
+        <div className="text-sm font-medium text-[#b2b2b2]">Question</div>
+        <h2 className="mt-1 text-[17px] font-medium leading-6 tracking-tight text-neutral-950">
           {question.prompt}
         </h2>
-        <div className="mt-3 space-y-1">
-          {question.options.map((option, index) => {
+        <div className="mt-1 text-xs text-[#808080]">Select one answer</div>
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
+        <div className="space-y-6">
+          {normalOptions.map((option, index) => {
             const selected = answer?.optionId === option.id;
             return (
               <button
@@ -111,76 +91,83 @@ export function ChatClarificationPanel({
                 type="button"
                 onClick={() => chooseOption(option.id)}
                 aria-pressed={selected}
-                className={`flex min-h-11 w-full items-start gap-3 rounded-xl px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${selected ? "bg-neutral-100 text-neutral-950 font-medium" : "text-neutral-800 hover:bg-neutral-50"}`}
+                className={`flex min-h-11 w-full items-start gap-3 rounded-xl px-3.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                  selected ? "bg-neutral-100 text-[#161616]" : "text-[#161616] hover:bg-neutral-50"
+                }`}
               >
-                <span
-                  className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border text-xs font-semibold tabular-nums ${selected ? "border-neutral-300 bg-neutral-100 text-neutral-700" : "border-neutral-200 bg-neutral-50 text-neutral-500"}`}
-                >
-                  {selected ? <Check size={13} strokeWidth={2.5} /> : index + 1}
-                </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] font-semibold leading-5 sm:text-sm">
+                  <span className="block text-[13px] font-semibold leading-5">
                     {option.label}
                   </span>
                   {option.description && (
-                    <span className="mt-0.5 block text-xs leading-5 text-neutral-500">
+                    <span className="mt-0.5 block text-xs leading-5 text-[#5c5c5c]">
                       {option.description}
                     </span>
                   )}
                 </span>
+                <span
+                  className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border text-xs font-semibold tabular-nums ${
+                    selected
+                      ? "border-[#d4d4d4] bg-neutral-100 text-[#404040]"
+                      : "border-[#d4d4d4] bg-[#eeeeee] text-[#5c5c5c]"
+                  }`}
+                >
+                  {selected ? <Check size={13} strokeWidth={2.5} /> : index + 1}
+                </span>
               </button>
             );
           })}
+
+          <button
+            type="button"
+            onClick={chooseCustom}
+            aria-pressed={isCustom}
+            className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-3.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+              isCustom ? "bg-neutral-100 text-[#161616]" : "text-[#808080] hover:bg-neutral-50"
+            }`}
+          >
+            <span className="text-base leading-none">•</span>
+            <span className="text-[13px] font-medium">Type your own answer…</span>
+          </button>
+
+          {isCustom && (
+            <textarea
+              autoFocus
+              value={answer?.custom ?? ""}
+              onChange={(event) =>
+                setAnswers((current) => ({
+                  ...current,
+                  [question.id]: {
+                    optionId: "custom",
+                    label: "Type your own answer",
+                    custom: event.target.value,
+                  },
+                }))
+              }
+              rows={2}
+              placeholder="Type your answer…"
+              className="mt-2 w-full resize-y rounded-xl border border-neutral-200/80 bg-neutral-50 px-3 py-2.5 text-sm leading-5 text-neutral-900 outline-none placeholder:text-neutral-400 focus:border-neutral-400 focus:ring-2 focus:ring-neutral-200"
+            />
+          )}
         </div>
-        {isCustom && (
-          <textarea
-            autoFocus
-            value={answer?.custom ?? ""}
-            onChange={(event) =>
-              setAnswers((current) => ({
-                ...current,
-                [question.id]: {
-                  optionId: selectedOption?.id ?? "custom",
-                  label: answer?.label ?? selectedOption?.label ?? "Other",
-                  custom: event.target.value,
-                },
-              }))
-            }
-            rows={2}
-            placeholder="Type your answer…"
-            className="mt-2 w-full resize-y rounded-xl border border-neutral-200/80 bg-neutral-50 px-3 py-2.5 text-sm leading-5 text-neutral-900 outline-none placeholder:text-neutral-400 focus:border-neutral-400 focus:ring-2 focus:ring-neutral-200"
-          />
-        )}
       </div>
 
-      <footer className="flex shrink-0 items-center justify-between border-t border-neutral-100 px-5 py-3">
+      <footer className="flex shrink-0 items-center justify-between border-t border-neutral-100 px-3 py-3">
         <button
           type="button"
           onClick={onDismiss}
-          className="rounded-full px-3 py-1.5 text-sm font-medium text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+          className="rounded-full px-3 py-1.5 text-sm font-medium text-[#5c5c5c] transition hover:bg-neutral-100 hover:text-[#161616] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
         >
           Dismiss
         </button>
-        <div className="flex items-center gap-2">
-          {questionIndex > 0 && (
-            <button
-              type="button"
-              onClick={() => setQuestionIndex((index) => Math.max(0, index - 1))}
-              className="inline-flex h-9 items-center gap-1 rounded-full px-3 text-sm font-medium text-neutral-700 transition hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-            >
-              <ChevronLeft size={15} /> Back
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={continueFlow}
-            disabled={!canContinue}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-neutral-100 px-4 text-sm font-semibold text-neutral-800 transition hover:bg-neutral-200 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 shadow-2xs"
-          >
-            {questionIndex === request.questions.length - 1 ? "Submit" : "Next"}
-            {questionIndex < request.questions.length - 1 && <ChevronRight size={15} />}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={continueFlow}
+          disabled={!canContinue}
+          className="rounded-full px-3 py-1.5 text-sm font-semibold text-neutral-800 transition hover:bg-neutral-100 disabled:cursor-not-allowed disabled:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+        >
+          Submit
+        </button>
       </footer>
     </section>
   );

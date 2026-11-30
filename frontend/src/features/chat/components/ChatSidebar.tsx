@@ -412,7 +412,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
         {/* ─── PERMANENT PRIMARY RAIL (56px) — Always visible on desktop across all views ─── */}
         <div
           data-testid="primary-navigation-rail"
-          className="hidden md:flex h-full w-14 shrink-0 flex-col items-center gap-2 border-r border-neutral-200/80 bg-white py-3 select-none z-[100]"
+          className="hidden md:flex h-full w-14 shrink-0 flex-col items-center gap-2 border-r border-neutral-200/80 bg-neutral-50 py-3 select-none z-[100]"
         >
           {/* Scheduled */}
           <button
@@ -484,7 +484,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
           <aside
             ref={sidebarRef}
             aria-label="Chat history"
-            className="absolute inset-y-0 left-0 z-40 flex h-full w-[272px] min-w-[272px] max-w-[272px] shrink-0 flex-col border-r border-neutral-200/80 bg-white py-3 select-none shadow-[12px_0_36px_-28px_rgba(0,0,0,0.12)] transition-all duration-150 md:static md:w-[272px] md:shadow-none"
+            className="absolute inset-y-0 left-0 z-40 flex h-full w-[272px] min-w-[272px] max-w-[272px] shrink-0 flex-col border-r border-neutral-200/80 bg-neutral-50 py-3 select-none shadow-[12px_0_36px_-28px_rgba(0,0,0,0.12)] transition-all duration-150 md:static md:w-[272px] md:shadow-none"
           >
             {/* Top action row: Sara brand + Search + Collapse sidebar matching screenshot */}
             <div className="flex items-center justify-between px-3.5 pb-2.5 mb-1">

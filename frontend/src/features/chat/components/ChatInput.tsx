@@ -881,10 +881,10 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             void handleFilesSelected(event.dataTransfer.files);
           }}
           data-testid="chat-composer-shell"
-          className={`relative flex flex-col gap-0.5 rounded-2xl px-4 pt-2.5 pb-2 transition-colors duration-150 ${
+          className={`relative flex flex-col gap-0 rounded-xl bg-white transition-colors duration-150 sm:min-h-[88px] ${
             chapterContextLabel
               ? "border-0 bg-neutral-50/70 shadow-none"
-              : "border border-neutral-200/80 bg-white shadow-[0_4px_16px_-2px_rgba(0,0,0,0.05),0_1px_2px_rgba(0,0,0,0.02)] hover:border-neutral-300"
+              : "border border-[#dbdbdb] bg-white shadow-none"
           } ${stableFrame ? "shadow-[0_2px_12px_rgba(15,23,42,0.045)]" : ""}
           ${isFileDragActive ? "bg-blue-50 ring-2 ring-blue-500/40 border-blue-400" : ""}`}
         >
@@ -1044,11 +1044,11 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   : placeholder
             }
             rows={1}
-            className="chat-composer-input w-full resize-none select-text bg-transparent px-1 py-0.5 text-base md:text-[14.5px] font-normal leading-[1.5] tracking-normal text-neutral-900 text-left outline-none placeholder:font-normal placeholder:text-neutral-400 placeholder:text-base md:placeholder:text-[14px] focus:placeholder:text-neutral-300 min-h-11 sm:min-h-[28px] max-h-[min(200px,35dvh)] overflow-y-auto"
+            className="chat-composer-input w-full resize-none select-text bg-transparent ps-4 pe-[12px] pt-4 pb-2 text-[13px] font-[440] leading-[20px] tracking-normal text-[#161616] text-left outline-none placeholder:font-[440] placeholder:text-[#808080] placeholder:text-[13px] min-h-11 max-h-[180px] overflow-y-auto"
           />
 
           {/* Bottom action row: Plus on left, Model selector + Stop/Send on right */}
-          <div className="chat-composer-actions flex min-h-7 items-center justify-between select-none pt-0">
+          <div className="chat-composer-actions mt-auto flex h-11 shrink-0 items-center justify-between select-none px-2 pt-0">
             {/* Left: Add context / file plus icon with popover menu */}
             {chapterContextLabel ? (
               <div
@@ -1083,7 +1083,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   aria-label="Add context"
                   aria-expanded={isPlusMenuOpen}
                   disabled={visibleIsReadingFiles}
-                  className={`h-11 w-11 sm:h-10 sm:w-10 rounded-full transition-all duration-150 cursor-pointer flex items-center justify-center disabled:cursor-wait disabled:opacity-40 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                  className={`h-11 w-11 sm:h-[28px] sm:w-[28px] rounded-md transition-all duration-150 cursor-pointer flex items-center justify-center disabled:cursor-wait disabled:opacity-40 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
                     isPlusMenuOpen
                       ? "bg-neutral-100 text-neutral-900"
                       : landingMode
@@ -1275,7 +1275,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   aria-expanded={isModelDropdownOpen}
                   aria-label={`Select model. Current model: ${currentModelName}`}
                   title={currentModelName}
-                  className={`min-h-11 flex items-center gap-1.5 rounded-full border border-transparent px-2.5 py-1 text-[12px] font-medium text-neutral-700 transition-all duration-150 cursor-pointer hover:text-neutral-950 hover:bg-neutral-100/80 hover:border-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 sm:gap-2 ${
+                  className={`h-[28px] min-w-0 flex items-center gap-1.5 rounded-md border border-transparent px-2.5 py-1 text-[13px] font-[440] leading-[20px] text-neutral-900 transition-all duration-150 cursor-pointer hover:text-neutral-950 hover:bg-neutral-100/80 hover:border-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 sm:gap-2 ${
                     chapterContextLabel
                       ? "max-w-[min(56vw,360px)]"
                     : "max-w-[min(44vw,360px)] max-lg:max-w-[min(28vw,180px)] max-[340px]:max-w-[64px]"
@@ -1671,7 +1671,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 aria-label={isDictating ? "Stop dictation" : "Dictate (Speech to text)"}
                 aria-pressed={isDictating}
                 onClick={toggleDictation}
-                className={`relative h-11 w-11 sm:h-8 sm:w-8 flex items-center justify-center rounded-full transition-all duration-150 cursor-pointer active:scale-95 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                className={`relative h-11 w-11 sm:h-[34px] sm:w-[34px] flex items-center justify-center rounded-full transition-all duration-150 cursor-pointer active:scale-95 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
                   isDictating
                     ? "text-red-600 bg-red-50 ring-2 ring-red-500/30"
                     : landingMode
@@ -1712,20 +1712,20 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                             : "Queue follow-up"
                       }
                       aria-label={visibleIsReadingFiles ? "Reading files…" : "Queue follow-up"}
-                      className={`group h-11 w-11 sm:h-10 sm:w-10 rounded-full flex items-center justify-center transition-all duration-150 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                      className={`group h-11 w-11 sm:h-[28px] sm:w-[28px] flex items-center justify-center rounded-md border-0 bg-[#dbdbdb] text-white shadow-none transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
                         !isQueueFull &&
                         !isSendDisabled &&
                         !visibleIsReadingFiles &&
                         !isImageCapabilityBlocked &&
                         (Boolean(visibleText.trim()) || visibleAttachments.length > 0)
-                          ? "border border-neutral-200 bg-neutral-100 text-neutral-800 shadow-2xs hover:bg-neutral-200 active:scale-95 cursor-pointer"
-                          : "bg-neutral-100 text-neutral-400 border border-neutral-200/60 cursor-not-allowed shadow-none"
+                          ? "bg-[#dbdbdb] text-white shadow-none hover:bg-[#c4c4c4] active:scale-95 cursor-pointer"
+                          : "bg-[#dbdbdb] text-white opacity-40 cursor-not-allowed shadow-none"
                       }`}
                     >
                       {visibleIsReadingFiles ? (
                         <LoaderCircle size={15} className="animate-spin text-neutral-500" />
                       ) : (
-                        <ArrowUp size={14} strokeWidth={2.5} />
+                        <ArrowUp size={16} strokeWidth={2.5} />
                       )}
                     </button>
                   )}
@@ -1734,7 +1734,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   onClick={() => onStopThinking?.()}
                   title="Stop generation"
                   aria-label="Stop generation"
-                  className="inline-flex h-11 w-11 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-neutral-200 bg-neutral-100 text-neutral-800 shadow-xs transition-all hover:bg-neutral-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer"
+                  className="inline-flex h-11 w-11 sm:h-[28px] sm:w-[28px] items-center justify-center rounded-md border-0 bg-[#dbdbdb] text-white shadow-none transition-all hover:bg-[#c4c4c4] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer"
                 >
                   <Square size={12} fill="currentColor" strokeWidth={0} />
                 </button>
@@ -1760,20 +1760,20 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                           : "Send message"
                   }
                   aria-label={visibleIsReadingFiles ? "Reading files…" : "Send message"}
-                  className={`group h-11 w-11 sm:h-10 sm:w-10 rounded-full flex items-center justify-center transition-all duration-150 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                  className={`group h-11 w-11 rounded-md sm:h-[28px] sm:w-[28px] flex items-center justify-center transition-all duration-150 border-0 bg-[#dbdbdb] text-white shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
                     (Boolean(visibleText.trim()) || visibleAttachments.length > 0) &&
                     !isImageCapabilityBlocked
                       ? chapterContextLabel
-                        ? "border border-neutral-200 bg-neutral-100 text-neutral-800 shadow-2xs active:scale-95 cursor-pointer"
-                        : "border border-neutral-200 bg-neutral-100 text-neutral-800 shadow-2xs hover:bg-neutral-200 hover:scale-105 active:scale-95 cursor-pointer"
-                      : "bg-neutral-100 text-neutral-400 border border-neutral-200/60 cursor-not-allowed scale-100 shadow-none"
+                        ? "bg-[#dbdbdb] text-white shadow-none active:scale-95 cursor-pointer"
+                        : "bg-[#dbdbdb] text-white shadow-none hover:bg-[#c4c4c4] hover:scale-105 active:scale-95 cursor-pointer"
+                      : "bg-[#dbdbdb] text-white opacity-40 cursor-not-allowed scale-100 shadow-none"
                   }`}
                 >
                   {visibleIsReadingFiles ? (
                     <LoaderCircle size={15} className="animate-spin text-neutral-500" />
                   ) : (
                     <ArrowUp
-                      size={14}
+                      size={16}
                       strokeWidth={2.5}
                       className={`transition-transform duration-150 ${
                         !chapterContextLabel &&

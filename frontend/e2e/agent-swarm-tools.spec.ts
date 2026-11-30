@@ -197,7 +197,7 @@ test("real ChatWindow keeps the split composer in Sara's column and resizes the 
     await expect(page.getByRole("button", { name: prompt })).toHaveCount(0);
   }
   await expect(page.getByRole("button", { name: "Add context" })).toBeVisible();
-  await expect(page.getByTestId("chat-composer-shell")).toHaveCSS("border-radius", "16px");
+  await expect(page.getByTestId("chat-composer-shell")).toHaveCSS("border-radius", "12px");
 
   const primaryRail = page.getByTestId("primary-navigation-rail");
   const accountTrigger = primaryRail.getByRole("button", {

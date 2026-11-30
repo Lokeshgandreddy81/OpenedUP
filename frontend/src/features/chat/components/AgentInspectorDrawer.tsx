@@ -212,7 +212,7 @@ export function AgentInspectorDrawer({
             type="button"
             aria-label="Close agent inspector"
             onClick={onClose}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-neutral-200 text-neutral-600 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-neutral-200 dark:text-neutral-700 dark:hover:bg-neutral-100"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] border border-neutral-200 text-neutral-600 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 dark:border-neutral-200 dark:text-neutral-700 dark:hover:bg-neutral-100"
           >
             <X size={16} aria-hidden="true" />
           </button>

@@ -96,7 +96,7 @@ export function SubagentLifecycleDock({
           aria-label="Running subagents"
           id="subagent-lifecycle-popover"
           data-testid="subagent-lifecycle-popover"
-          className="absolute bottom-full left-0 z-30 mb-3 w-[min(420px,calc(100vw-2.5rem))] overflow-hidden rounded-xl border border-neutral-200 bg-white p-1.5 shadow-xl animate-in fade-in slide-in-from-bottom-1 duration-150 dark:border-neutral-200 dark:bg-white motion-reduce:animate-none"
+          className="absolute bottom-full left-0 z-30 mb-3 w-[min(420px,calc(100vw-2.5rem))] overflow-hidden rounded-[8px] border border-neutral-200 bg-white p-1.5 shadow-xl animate-in fade-in slide-in-from-bottom-1 duration-150 dark:border-neutral-200 dark:bg-white motion-reduce:animate-none"
         >
           <ul className="space-y-0.5">
             {runningAgents.map((agent) => {
@@ -157,7 +157,7 @@ export function SubagentLifecycleDock({
         aria-label={`${isOpen ? "Hide" : "Show"} ${countLabel}`}
         data-testid="subagent-lifecycle-dock"
         onClick={() => setIsOpen((open) => !open)}
-        className="inline-flex items-center gap-2 rounded-full border border-neutral-200 bg-white px-3 py-1.5 text-xs font-medium text-neutral-700 shadow-2xs transition-colors hover:border-neutral-300 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-neutral-200 dark:bg-white dark:text-neutral-800 dark:hover:border-neutral-300"
+        className="inline-flex h-9 items-center gap-2 rounded-[8px] bg-neutral-100 px-3 text-[13px] font-medium text-neutral-800 shadow-2xs transition-colors hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 dark:bg-neutral-100 dark:text-neutral-800 dark:hover:bg-neutral-200"
       >
         <span className="tabular-nums">{countLabel}</span>
       </button>

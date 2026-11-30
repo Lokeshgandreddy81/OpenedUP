@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import type {
   ChatSubagentNode,
   ChatSubagentReviewStatus,
@@ -181,11 +181,18 @@ export function AgentSwarmPanel({
       {totalCount === 0 ? (
         <>
           <p
-            className="mb-2 inline-flex items-center gap-2 rounded-full border border-neutral-200 bg-white px-3 py-2 text-xs font-medium text-neutral-700 dark:border-neutral-200 dark:bg-white dark:text-neutral-800"
+            className="mb-2 inline-flex h-9 w-fit max-w-full items-center gap-2 rounded-[8px] bg-neutral-100 px-3 text-[13px] font-[530] text-neutral-800 dark:bg-neutral-100 dark:text-neutral-800"
             role="status"
             aria-live="polite"
             data-testid={isDelegating ? "chat-agent-delegating" : undefined}
+            data-component={isDelegating ? "task-tool-delegating" : undefined}
           >
+            {isDelegating && (
+              <span
+                aria-hidden="true"
+                className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-neutral-300 border-t-neutral-700 motion-reduce:animate-none"
+              />
+            )}
             {isDelegating ? "Delegating subagents…" : completionLabel}
           </p>
           <ActivityTimeline activities={activities} />
@@ -202,7 +209,7 @@ export function AgentSwarmPanel({
             aria-expanded={isExpanded}
             aria-label={`${isExpanded ? "Hide" : "Show"} ${countLabel}`}
             onClick={() => setIsExpanded((previous) => !previous)}
-            className="mb-2 inline-flex min-w-0 items-center gap-2 rounded-full border border-neutral-200/80 bg-white px-3 py-2 text-sm text-neutral-700 shadow-2xs transition-colors hover:border-neutral-300 hover:bg-neutral-50 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 dark:border-neutral-200 dark:bg-white dark:text-neutral-800 dark:hover:border-neutral-300 dark:hover:bg-neutral-100 dark:hover:text-neutral-900 dark:focus-visible:ring-neutral-300"
+            className="mb-2 inline-flex h-9 min-w-0 items-center gap-2 rounded-[8px] bg-neutral-100 px-3 text-[13px] font-medium text-neutral-800 shadow-2xs transition-colors hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 dark:bg-neutral-100 dark:text-neutral-800 dark:hover:bg-neutral-200 dark:focus-visible:ring-neutral-300"
           >
             <span className="truncate">{completionLabel}</span>
             {!hasRunningAgents && (
@@ -243,23 +250,29 @@ export function AgentSwarmPanel({
                         data-agent-id={agent.id}
                         data-agent-status={agent.status}
                         data-review-status={agent.reviewStatus ?? "none"}
-                        className="group flex w-full min-w-0 items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm text-neutral-900 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 dark:text-neutral-900 dark:hover:bg-neutral-100 dark:focus-visible:ring-neutral-300"
+                        data-component="task-tool-card"
+                        className="group flex w-full min-w-0 items-center gap-2 rounded-[8px] bg-neutral-100 px-3 py-2 text-left text-[13px] text-neutral-900 transition-colors hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-200 dark:focus-visible:ring-neutral-300"
                       >
-                        <span data-testid="chat-agent-archetype" className="shrink-0 text-xs font-semibold text-neutral-600">
-                          {agent.archetype ? archetypeLabel(agent.archetype) : "General"}
-                        </span>
-                        <span className="min-w-0 flex-1 truncate">{agent.name}</span>
-                        {activeToolEvent ? (
-                          <span className="max-w-[34%] shrink truncate text-xs text-neutral-500" role="status">
-                            {activeToolEvent.summary}
+                        <div data-component="task-tool-surface" className="flex min-w-0 flex-1 items-center gap-2">
+                          {agent.status === "running" && <MatrixIndicator />}
+                          <span data-component="task-tool-title" className={`shrink-0 text-[13px] font-[530] capitalize text-neutral-900 ${agent.status === "running" ? "animate-pulse" : ""}`}>
+                            {agent.archetype ? archetypeLabel(agent.archetype) : "General"}
                           </span>
-                        ) : toolSummary ? (
-                          <span className="shrink-0 text-xs text-neutral-500" data-testid="chat-agent-tool-summary">
-                            {toolSummary.calls} {toolSummary.calls === 1 ? "check" : "checks"} · {toolSummary.partialEvidence ? "partial evidence" : `${toolSummary.grounded} grounded`}
-                          </span>
-                        ) : null}
-                        {agent.status === "running" && <MatrixIndicator />}
-                        <span className={`shrink-0 text-xs ${stateColor}`}>{stateLabel}</span>
+                          <span className="min-w-0 flex-1 truncate text-neutral-600">{agent.name}</span>
+                          {activeToolEvent ? (
+                            <span className="max-w-[34%] shrink truncate text-xs text-neutral-500" role="status">
+                              {activeToolEvent.summary}
+                            </span>
+                          ) : toolSummary ? (
+                            <span className="shrink-0 text-xs text-neutral-500" data-testid="chat-agent-tool-summary">
+                              {toolSummary.calls} {toolSummary.calls === 1 ? "check" : "checks"} · {toolSummary.partialEvidence ? "partial evidence" : `${toolSummary.grounded} grounded`}
+                            </span>
+                          ) : null}
+                          <span className={`shrink-0 text-xs ${stateColor}`}>{stateLabel}</span>
+                        </div>
+                        <div data-component="task-tool-action" className="flex shrink-0 items-center text-neutral-400 opacity-0 transition-opacity group-hover:opacity-100">
+                          <ChevronRight size={14} aria-hidden="true" />
+                        </div>
                       </button>
                     </li>
                   );
