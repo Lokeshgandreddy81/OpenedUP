@@ -11,6 +11,7 @@ import { ChatSidebar, type ActiveRunSidebarItem } from "./ChatSidebar";
 import { ChatMessages } from "./ChatMessages";
 import { AgentInspectorDrawer } from "./AgentInspectorDrawer";
 import { ChatInput } from "./ChatInput";
+import { ContextCompactionControls } from "./ContextCompactionControls";
 import { ChatClarificationPanel } from "./ChatClarificationPanel";
 import { DiagramPreviewContext, type DiagramPreview } from "./intelligent-ui/DiagramPreviewContext";
 import { DiagramPreviewTools } from "./intelligent-ui/DiagramPreviewTools";
@@ -31,6 +32,7 @@ import {
 } from "../pages/ChatPage/ChatWorkspaceScreens";
 import { getKeyForModel } from "../../customize/publicApi";
 import { useChatAuth } from "../../../app/auth/useChatAuth";
+import { useProviderKeys } from "../../customize/publicApi";
 import {
   authenticatedChatFetch,
   cancelSubagent,
@@ -53,6 +55,7 @@ import { chatConversationStore } from "../state/chatConversationStore";
 import { chatRunUiStore } from "../state/chatRunUiStore";
 import { createQueuedRunRequest, pendingUserMessageSaves } from "../state/chatRunExecutor";
 import { useFeatureIntroModal } from "../../../app/hooks/useFeatureIntroModal";
+import { shouldAutoCompactContext } from "../state/contextCompaction";
 
 const DEFAULT_CHAT_MODEL: AiModelId = "openrouter-nemotron-3.5-lightning-free";
 
@@ -302,6 +305,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
   const [artifactActionError, setArtifactActionError] = useState("");
   const [retryActionError, setRetryActionError] = useState("");
+  const [isCompacting, setIsCompacting] = useState(false);
+  const [checkpointStatus, setCheckpointStatus] = useState("");
+  const autoCompactedConversationRef = useRef<{ conversationId: string; messageCount: number } | null>(null);
+  const compactAbortControllerRef = useRef<AbortController | null>(null);
+  const { customModelId, customModelProvider } = useProviderKeys();
 
   useEffect(() => {
     if (processedInitialViewRef.current === initialView) return;
@@ -787,11 +795,13 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             }
             const detail = (await detailResponse.json()) as {
               conversation: {
+                checkpoint: { summary: string; coveredThroughSequence: number; createdAt: number } | null;
                 messages: Array<{
                   id: string;
                   role: "user" | "assistant";
                   content: string;
                   createdAt: number;
+                  sequence: number;
                   metadata: Record<string, unknown>;
                 }>;
               };
@@ -804,6 +814,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 role: message.role,
                 content: message.content,
                 timestamp: new Date(message.createdAt).toISOString(),
+                sequence: message.sequence,
                 ...(attachments ? { attachments } : {}),
               } as ChatMessage;
             });
@@ -811,6 +822,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               ...summary,
               lastUpdated: new Date(summary.updatedAt).toISOString(),
               messages,
+              checkpoint: detail.conversation.checkpoint,
             };
           })
         );
@@ -1229,6 +1241,82 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     [isTemporaryChat, temporaryMessages, activeConversation?.messages]
   );
 
+  useEffect(() => {
+    setCheckpointStatus(activeConversation?.checkpoint ? "Conversation checkpoint active" : "");
+  }, [activeConversationId, activeConversation?.checkpoint]);
+
+  const compactActiveConversation = useCallback(async () => {
+    if (!activeConversationId || isTemporaryChat || isThinking || isCompacting) return;
+    const controller = new AbortController();
+    compactAbortControllerRef.current = controller;
+    setIsCompacting(true);
+    setCheckpointStatus("Compacting conversation…");
+    try {
+      const response = await authenticatedChatFetch(
+        `/api/conversations/${encodeURIComponent(activeConversationId)}/compact`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            model: selectedModel,
+            ...(selectedModel === "custom-model" && customModelId ? { customModel: customModelId } : {}),
+            ...(selectedModel === "custom-model" && customModelProvider ? { customProvider: customModelProvider } : {}),
+            messages: currentMessages.map(({ role, content, sequence }) => ({ role, content, ...(sequence !== undefined ? { sequence } : {}) })),
+            conversationId: activeConversationId,
+          }),
+        },
+        currentUserId ?? undefined
+      );
+      const result = (await response.json()) as {
+        error?: string;
+        summary?: string;
+        coveredThroughSequence?: number;
+        createdAt?: number;
+        retainedMessages?: number;
+      };
+      if (!response.ok) throw new Error(result.error || "Could not compact this conversation.");
+      const checkpoint = {
+        summary: result.summary ?? "",
+        coveredThroughSequence: result.coveredThroughSequence ?? -1,
+        createdAt: result.createdAt ?? Date.now(),
+      };
+      chatConversationStore.setConversations((items) => items.map((item) =>
+        item.id === activeConversationId ? { ...item, checkpoint } : item
+      ));
+      autoCompactedConversationRef.current = {
+        conversationId: activeConversationId,
+        messageCount: currentMessages.filter((message) => message.sequence === undefined || message.sequence > checkpoint.coveredThroughSequence).length,
+      };
+      setCheckpointStatus("Conversation compacted");
+    } catch (error) {
+      setCheckpointStatus(controller.signal.aborted ? "Compaction cancelled" : error instanceof Error ? error.message : "Could not compact this conversation.");
+    } finally {
+      if (compactAbortControllerRef.current === controller) compactAbortControllerRef.current = null;
+      setIsCompacting(false);
+    }
+  }, [activeConversationId, currentUserId, currentMessages, customModelId, customModelProvider, isCompacting, isTemporaryChat, isThinking, selectedModel]);
+  const checkpoint = isTemporaryChat ? null : activeConversation?.checkpoint ?? null;
+  const contextMessages = checkpoint
+    ? currentMessages.filter((message) => message.sequence === undefined || message.sequence > checkpoint.coveredThroughSequence)
+    : currentMessages;
+  const contextEstimate = Math.ceil(([checkpoint?.summary ?? "", ...contextMessages.map((message) => message.content)].join("\n").length) / 4);
+  const contextLimit = getModelMeta(selectedModel).contextWindowTokens ?? 128_000;
+  useEffect(() => {
+    if (!shouldAutoCompactContext({
+      temporary: isTemporaryChat,
+      conversationId: activeConversationId,
+      streaming: isThinking,
+      compacting: isCompacting,
+      messageCount: contextMessages.length,
+      estimate: contextEstimate,
+      limit: contextLimit,
+      lastAttempt: autoCompactedConversationRef.current,
+    })) return;
+    autoCompactedConversationRef.current = { conversationId: activeConversationId, messageCount: contextMessages.length };
+    void compactActiveConversation();
+  }, [activeConversationId, compactActiveConversation, contextEstimate, contextLimit, contextMessages.length, isCompacting, isTemporaryChat, isThinking]);
+
   useLayoutEffect(() => {
     if (activeView !== "chat") {
       setMessageMarkers([]);
@@ -1626,6 +1714,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
                 {/* Centered Input Box */}
                 <div className="w-full animate-landing-composer">
+                  {activeConversationId && <ContextCompactionControls temporary={isTemporaryChat} status={checkpointStatus} canCompact={!isThinking && contextMessages.length >= 10} compacting={isCompacting} onCompact={() => void compactActiveConversation()} onCancel={() => compactAbortControllerRef.current?.abort()} />}
                   {showClientLimitNotice && (
                     <p className="mb-2 text-center text-xs text-neutral-500" role="status">
                       Up to 3 chats can run at once. Wait for one to finish or stop an active chat.
@@ -1686,6 +1775,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                   <DiagramPreviewContext.Provider value={diagramPreviewController}>
                     <ChatMessages
                       messages={currentMessages}
+                      checkpoint={checkpoint}
                       isThinking={isThinking}
                       isResponding={isResponding}
                       interactiveUiStateUserId={isTemporaryChat ? undefined : user?.uid}
@@ -1928,6 +2018,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     </p>
                   )}
                   <div className="chat-preview-composer relative z-10 w-full min-w-0 shrink-0 animate-in fade-in duration-150 pl-10 sm:pl-12 pt-1 pb-2 sm:pb-2.5 bg-gradient-to-t from-white via-white/95 to-transparent">
+                    {activeConversationId && <ContextCompactionControls temporary={isTemporaryChat} status={checkpointStatus} canCompact={!isThinking && contextMessages.length >= 10} compacting={isCompacting} onCompact={() => void compactActiveConversation()} onCancel={() => compactAbortControllerRef.current?.abort()} />}
                     {showClientLimitNotice && (
                       <p className="mb-2 text-center text-xs text-neutral-500" role="status">
                         Up to 3 chats can run at once. Wait for one to finish or stop an active chat.

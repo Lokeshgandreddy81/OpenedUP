@@ -24,6 +24,7 @@ export interface StoredMessage {
   status: "complete" | "interrupted";
   metadata: Record<string, unknown>;
   createdAt: number;
+  sequence: number;
 }
 
 export interface StoredConversation {
@@ -35,6 +36,13 @@ export interface StoredConversation {
   createdAt: number;
   updatedAt: number;
   messages: StoredMessage[];
+  checkpoint: ConversationCheckpoint | null;
+}
+
+export interface ConversationCheckpoint {
+  summary: string;
+  coveredThroughSequence: number;
+  createdAt: number;
 }
 
 export class ConversationRepository {
@@ -64,12 +72,14 @@ export class ConversationRepository {
     );
     if (!row) return null;
     const messageRows = await this.db.all(
-      `SELECT id, role, content, status, metadata_json, created_at
+      `SELECT id, role, content, status, metadata_json, created_at, sequence
        FROM chat_messages WHERE user_id = ? AND conversation_id = ? ORDER BY sequence ASC`,
       [userId, id]
     );
+    const checkpoint = await this.getCheckpoint(userId, id);
     return {
       ...this.mapConversation(row),
+      checkpoint,
       messages: messageRows.map((message) => ({
         id: String(message["id"]),
         role: message["role"] as StoredMessage["role"],
@@ -77,8 +87,43 @@ export class ConversationRepository {
         status: message["status"] as StoredMessage["status"],
         metadata: JSON.parse(String(message["metadata_json"])) as Record<string, unknown>,
         createdAt: Number(message["created_at"]),
+        sequence: Number(message["sequence"]),
       })),
     };
+  }
+
+  async getCheckpoint(userId: string, conversationId: string): Promise<ConversationCheckpoint | null> {
+    const row = await this.db.get(
+      `SELECT summary, covered_through_sequence, created_at
+       FROM conversation_checkpoints WHERE user_id = ? AND conversation_id = ?`,
+      [userId, conversationId]
+    );
+    return row ? {
+      summary: String(row["summary"]),
+      coveredThroughSequence: Number(row["covered_through_sequence"]),
+      createdAt: Number(row["created_at"]),
+    } : null;
+  }
+
+  async saveCheckpoint(
+    userId: string,
+    conversationId: string,
+    summary: string,
+    coveredThroughSequence: number
+  ): Promise<boolean> {
+    const result = await this.db.run(
+      `INSERT INTO conversation_checkpoints(user_id, conversation_id, summary, covered_through_sequence, created_at)
+       SELECT ?, ?, ?, ?, ? WHERE EXISTS (
+         SELECT 1 FROM conversations WHERE user_id = ? AND id = ?
+       )
+       ON CONFLICT(user_id, conversation_id) DO UPDATE SET
+         summary = excluded.summary,
+         covered_through_sequence = excluded.covered_through_sequence,
+         created_at = excluded.created_at
+       WHERE excluded.covered_through_sequence > conversation_checkpoints.covered_through_sequence`,
+      [userId, conversationId, summary, coveredThroughSequence, Date.now(), userId, conversationId]
+    );
+    return result.changes > 0;
   }
 
   async create(
@@ -120,6 +165,7 @@ export class ConversationRepository {
       createdAt: now,
       updatedAt: now,
       messages: [],
+      checkpoint: null,
     };
   }
 
@@ -167,6 +213,17 @@ export class ConversationRepository {
     conversationId: string,
     messageId: string
   ): Promise<boolean> {
+    const deletedSequence = await this.db.get<{ sequence: number }>(
+      `SELECT sequence FROM chat_messages WHERE user_id = ? AND conversation_id = ? AND id = ?`,
+      [userId, conversationId, messageId]
+    );
+    if (deletedSequence) {
+      await this.db.run(
+        `DELETE FROM conversation_checkpoints
+         WHERE user_id = ? AND conversation_id = ? AND covered_through_sequence >= ?`,
+        [userId, conversationId, Number(deletedSequence.sequence)]
+      );
+    }
     const result = await this.db.run(
       `DELETE FROM chat_messages
        WHERE user_id = ? AND conversation_id = ? AND sequence >= (
@@ -242,7 +299,7 @@ export class ConversationRepository {
   async appendMessage(
     userId: string,
     conversationId: string,
-    message: Omit<StoredMessage, "id" | "createdAt"> & { id?: string | undefined }
+    message: Omit<StoredMessage, "id" | "createdAt" | "sequence"> & { id?: string | undefined }
   ): Promise<StoredMessage | null> {
     return this.db.transaction(async (tx) => {
       const conversation = await tx.get<{ id: string; title: string }>(
@@ -252,7 +309,7 @@ export class ConversationRepository {
       if (!conversation) return null;
       if (message.id) {
         const existing = await tx.get(
-          `SELECT id, role, content, status, metadata_json, created_at
+          `SELECT id, role, content, status, metadata_json, created_at, sequence
            FROM chat_messages
            WHERE id = ? AND user_id = ? AND conversation_id = ?`,
           [message.id, userId, conversationId]
@@ -265,6 +322,7 @@ export class ConversationRepository {
             status: existing["status"] as StoredMessage["status"],
             metadata: JSON.parse(String(existing["metadata_json"])) as Record<string, unknown>,
             createdAt: Number(existing["created_at"]),
+            sequence: Number(existing["sequence"]),
           };
         }
       }
@@ -306,6 +364,7 @@ export class ConversationRepository {
         status: message.status,
         metadata: message.metadata,
         createdAt: now,
+        sequence: nextSequence,
       };
     })();
   }
@@ -320,6 +379,7 @@ export class ConversationRepository {
       createdAt: Number(row["created_at"]),
       updatedAt: Number(row["updated_at"]),
       messages: [],
+      checkpoint: null,
     };
   }
 }

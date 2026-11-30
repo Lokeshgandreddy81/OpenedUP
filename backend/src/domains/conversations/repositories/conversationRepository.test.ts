@@ -106,6 +106,42 @@ test("ConversationRepository: lifecycle, CRUD, message appending, and sequential
   assert.equal(afterDelete, null);
 });
 
+test("conversation checkpoints are owner-scoped and only advance without changing transcript", async () => {
+  const repo = new ConversationRepository();
+  const owner = `checkpoint-owner-${Math.random()}`;
+  const conversation = await repo.create(owner, "Checkpoint", "gemini-3.8-flash");
+  await repo.appendMessage(owner, conversation.id, {
+    role: "user", content: "Keep this transcript", status: "complete", metadata: {},
+  });
+  assert.equal(await repo.saveCheckpoint(owner, conversation.id, "Current goal: preserve context", 0), true);
+  assert.equal(await repo.saveCheckpoint(owner, conversation.id, "Older checkpoint", -1), false);
+  assert.equal(await repo.getCheckpoint("another-user", conversation.id), null);
+  assert.equal((await repo.get(owner, conversation.id))?.messages[0]?.content, "Keep this transcript");
+  assert.deepEqual(await repo.getCheckpoint(owner, conversation.id), {
+    summary: "Current goal: preserve context",
+    coveredThroughSequence: 0,
+    createdAt: (await repo.getCheckpoint(owner, conversation.id))?.createdAt,
+  });
+});
+
+test("deleteMessagesFrom invalidates a checkpoint that covers deleted turns", async () => {
+  const repo = new ConversationRepository();
+  const owner = `checkpoint-delete-${Math.random()}`;
+  const conversation = await repo.create(owner, "Checkpoint rewind", "gemini-3.8-flash");
+  const messages = [];
+  for (let index = 0; index < 4; index += 1) {
+    messages.push(await repo.appendMessage(owner, conversation.id, {
+      role: index % 2 ? "assistant" as const : "user" as const,
+      content: `turn-${index}`,
+      status: "complete",
+      metadata: {},
+    }));
+  }
+  await repo.saveCheckpoint(owner, conversation.id, "summarized through turn 2", 2);
+  assert.equal(await repo.deleteMessagesFrom(owner, conversation.id, messages[2]!.id), true);
+  assert.equal(await repo.getCheckpoint(owner, conversation.id), null);
+});
+
 test("ConversationRepository: project skill inheritance runs inside conversation creation transaction", async () => {
   let inheritedInput:
     | {

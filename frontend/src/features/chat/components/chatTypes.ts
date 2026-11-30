@@ -18,6 +18,7 @@ export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
+  sequence?: number;
   timestamp?: string;
   thinkingTime?: string; // elapsed generation time, e.g. "7s"
   taskPlan?: ChatProgressTask[];
@@ -47,6 +48,7 @@ export interface ChatConversation {
   isScheduled?: boolean;
   isPinned?: boolean;
   isArchived?: boolean;
+  checkpoint?: { summary: string; coveredThroughSequence: number; createdAt: number } | null;
   messages: ChatMessage[];
 }
 

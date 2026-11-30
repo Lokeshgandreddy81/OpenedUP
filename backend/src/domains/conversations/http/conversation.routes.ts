@@ -6,6 +6,7 @@ import {
   UpdateConversationRequestSchema,
 } from "@charan-interiors/contracts";
 import { validateBody } from "../../../platform/http/middleware/validate.js";
+import { ChatRequestSchema } from "@charan-interiors/contracts";
 import { asyncHandler } from "../../../platform/http/middleware/asyncHandler.js";
 import {
   appendConversationMessage,
@@ -18,6 +19,7 @@ import {
   updateConversation,
   updateConversationMessageAttachments,
 } from "./conversation.controller.js";
+import { compactConversation } from "../../chat/http/chat.controller.js";
 
 export const conversationRouter = Router();
 conversationRouter.get("/", asyncHandler(listConversations));
@@ -27,6 +29,7 @@ conversationRouter.post(
   asyncHandler(createConversation)
 );
 conversationRouter.get("/:id", asyncHandler(getConversation));
+conversationRouter.post("/:id/compact", validateBody(ChatRequestSchema), asyncHandler(compactConversation));
 conversationRouter.patch(
   "/:id",
   validateBody(UpdateConversationRequestSchema),

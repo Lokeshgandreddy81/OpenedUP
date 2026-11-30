@@ -51,6 +51,14 @@ type MessageUploadProgress = {
 const MIN_SCROLL_ANCHOR_VISIBLE_PX = 16;
 const MESSAGE_COLLAPSE_HEIGHT_PX = 320;
 
+const CheckpointDivider: React.FC = () => (
+  <div data-testid="conversation-checkpoint-divider" role="separator" className="flex items-center gap-3 py-1 text-[11px] text-neutral-400">
+    <span aria-hidden="true" className="h-px flex-1 bg-neutral-200" />
+    <span>Context checkpoint</span>
+    <span aria-hidden="true" className="h-px flex-1 bg-neutral-200" />
+  </div>
+);
+
 const hasStructuredMarkdown = (content: string) => /```/.test(content);
 
 const CollapsibleMessageContent: React.FC<{
@@ -205,6 +213,7 @@ function captureVisibleScrollAnchor(
 
 interface ChatMessagesProps {
   messages: ChatMessage[];
+  checkpoint?: { summary: string; coveredThroughSequence: number; createdAt: number } | null;
   isThinking: boolean;
   isResponding: boolean;
   thinkingElapsedSeconds: number;
@@ -238,6 +247,7 @@ interface ChatMessagesProps {
 
 export const ChatMessages: React.FC<ChatMessagesProps> = ({
   messages,
+  checkpoint = null,
   isThinking,
   isResponding,
   thinkingElapsedSeconds,
@@ -263,6 +273,9 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
   interactiveUiStateUserId,
   interactiveUiStateConversationId,
 }) => {
+  const checkpointBoundaryMessageId = checkpoint
+    ? messages.find((message) => (message.sequence ?? -1) > checkpoint.coveredThroughSequence)?.id
+    : undefined;
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copyFailedId, setCopyFailedId] = useState<string | null>(null);
   const [selectionCopied, setSelectionCopied] = useState(false);
@@ -492,6 +505,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
 
               return (
                 <React.Fragment key={message.id}>
+                  {checkpointBoundaryMessageId === message.id && <CheckpointDivider />}
                   <div
                     data-message-id={message.id}
                     data-message-role={message.role}
@@ -721,6 +735,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
             const isError = message.generationStatus === "error";
             return (
               <React.Fragment key={message.id}>
+                {checkpointBoundaryMessageId === message.id && <CheckpointDivider />}
                 <div
                   data-message-id={message.id}
                   data-message-role={message.role}
@@ -987,6 +1002,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
               </React.Fragment>
             );
           })}
+          {checkpoint && !checkpointBoundaryMessageId && <CheckpointDivider />}
         </div>
       </div>
       {selectedResponse && (

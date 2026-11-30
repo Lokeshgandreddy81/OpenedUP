@@ -577,6 +577,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
       messages: [...priorMessages, userMessage].map((message) => ({
         role: message.role,
         content: message.content,
+        ...(message.sequence !== undefined ? { sequence: message.sequence } : {}),
       })),
       context: {
         docTitle,

@@ -38,6 +38,16 @@ CREATE INDEX IF NOT EXISTS messages_conversation_sequence
 CREATE INDEX IF NOT EXISTS idx_chat_messages_user_conv_seq
   ON chat_messages(user_id, conversation_id, sequence ASC);
 
+CREATE TABLE IF NOT EXISTS conversation_checkpoints (
+  user_id TEXT NOT NULL,
+  conversation_id TEXT NOT NULL,
+  summary TEXT NOT NULL,
+  covered_through_sequence INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY(user_id, conversation_id),
+  FOREIGN KEY(conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS chapter_corrections (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL,

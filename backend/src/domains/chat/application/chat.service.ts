@@ -51,6 +51,8 @@ import type { SwarmToolTurnAdapter } from "./swarmToolTurnAdapter.js";
 import type { SwarmToolDefinition } from "./swarmWorkspaceTools.js";
 import { shouldBypassDynamicLead } from "./dynamicLeadOrchestrator.js";
 import { logger } from "../../../platform/observability/logger.js";
+import { ConversationRepository } from "../../conversations/repositories/conversationRepository.js";
+import { projectConversationContext } from "./contextProjection.js";
 
 const SUBAGENT_TOOL_DEFINITION = {
   name: "Subagent",
@@ -348,7 +350,12 @@ export async function processChat(
 }> {
   const startTime = Date.now();
   const budgetClock = new SwarmBudgetClock(Date.now, CHAT_GENERATION_TIMEOUT_MS, 25_000, startTime);
-  const { messages, model, customModel, customProvider, effort, images } = payload;
+  const { model, customModel, customProvider, effort, images } = payload;
+  let messages = payload.messages;
+  if (options?.userId && payload.conversationId) {
+    const checkpoint = await new ConversationRepository().getCheckpoint(options.userId, payload.conversationId);
+    messages = projectConversationContext(messages, checkpoint);
+  }
 
   const imagePages = (
     payload as {
@@ -637,7 +644,12 @@ export async function processChatStream(
 }> {
   const startTime = Date.now();
   const budgetClock = new SwarmBudgetClock(Date.now, CHAT_GENERATION_TIMEOUT_MS, 25_000, startTime);
-  const { messages, model, customModel, customProvider, effort, images } = payload;
+  const { model, customModel, customProvider, effort, images } = payload;
+  let messages = payload.messages;
+  if (options?.userId && payload.conversationId) {
+    const checkpoint = await new ConversationRepository().getCheckpoint(options.userId, payload.conversationId);
+    messages = projectConversationContext(messages, checkpoint);
+  }
 
   const imagePages = (
     payload as {

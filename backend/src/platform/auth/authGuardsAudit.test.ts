@@ -68,6 +68,7 @@ test("security audit: API authorization guards enforce strict JWT verification &
     const protectedPaths = [
       "/api/scheduled-tasks",
       "/api/conversations",
+      "/api/conversations/compaction-auth-check/compact",
       "/api/artifacts",
       "/api/credentials",
       "/api/projects",

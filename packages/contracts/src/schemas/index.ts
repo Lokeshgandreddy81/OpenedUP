@@ -81,6 +81,7 @@ export const ParsePdfChaptersRequestSchema = z
 export const ChatMessageSchema = z.object({
   role: z.enum(["user", "assistant"]),
   content: z.string().max(40_000),
+  sequence: z.number().int().nonnegative().optional(),
 });
 
 export const ChatRequestSchema = z.object({
