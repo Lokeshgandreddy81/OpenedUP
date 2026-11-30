@@ -28,6 +28,7 @@ import {
   type ChapterSource,
 } from "../services/chapterSource";
 import { commitForCurrentUser } from "../services/chapterChatIdentity";
+import { ChapterChatSources } from "./ChapterChatSources";
 import { ChapterChatThreadMenu } from "./ChapterChatThreadMenu";
 import {
   activeChapterChatThread,
@@ -39,6 +40,7 @@ import {
   restoreChapterChatThreadCollection,
   selectChapterChatThread,
   updateChapterChatThreadMessages,
+  type ChapterChatFinding,
   type ChapterChatMessage,
   type ChapterChatThreadCollection,
 } from "../services/chapterChatThreads";
@@ -46,6 +48,13 @@ import {
 export type { ChapterChatMessage } from "../services/chapterChatThreads";
 
 export type ChapterChatScope = "chapter" | "document";
+
+interface ChapterChatHistoryTarget {
+  slot: string;
+  threadId: string;
+  scope: ChapterChatScope;
+  fallbackCollection: ChapterChatThreadCollection;
+}
 
 interface ChapterChatPanelProps {
   pdfUrl: string | undefined;
@@ -108,7 +117,13 @@ const DOCUMENT_STARTER_PROMPTS = [
 interface ChapterChatStreamResult {
   answer: string;
   abstained: boolean;
-  citations?: Array<{ id: string; pageNumber?: number; sourceName?: string }>;
+  citations?: Array<{
+    id: string;
+    pageNumber?: number;
+    sourceName?: string;
+    excerpt?: string;
+  }>;
+  findings?: ChapterChatFinding[];
   status?: "generation-error";
   error?: string;
 }
@@ -245,6 +260,16 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
   const activeThread = activeThreadCollection
     ? activeChapterChatThread(activeThreadCollection)
     : undefined;
+  const activeThreadLocationRef = useRef({
+    slot: activeThreadSlot,
+    threadId: activeThread?.id,
+    scope,
+  });
+  activeThreadLocationRef.current = {
+    slot: activeThreadSlot,
+    threadId: activeThread?.id,
+    scope,
+  };
   const visibleHistory =
     historyUserId === userId
       ? historyStorageReady && activeThread
@@ -263,26 +288,41 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
           ? "settled"
           : "neutral";
 
-  const publishHistory = (requestUserId: string | null, nextHistory: ChapterChatMessage[]) => {
+  const publishHistory = (
+    requestUserId: string | null,
+    nextHistory: ChapterChatMessage[],
+    target?: ChapterChatHistoryTarget
+  ) => {
     if (historyUserId !== requestUserId) return false;
     return commitForCurrentUser(requestUserId, currentUserIdRef.current, () => {
+      const slot = target?.slot ?? activeThreadSlot;
       const collection =
-        threadCollections[activeThreadSlot] ?? createChapterChatThreadCollection(currentHistory);
-      const thread = activeChapterChatThread(collection);
-      if (thread) {
-        setThreadCollections((current) => {
-          const currentCollection = current[activeThreadSlot] ?? collection;
-          return {
-            ...current,
-            [activeThreadSlot]: updateChapterChatThreadMessages(
-              currentCollection,
-              currentCollection.activeThreadId,
-              nextHistory
-            ),
-          };
-        });
+        threadCollections[slot] ??
+        target?.fallbackCollection ??
+        createChapterChatThreadCollection(currentHistory);
+      const threadId = target?.threadId ?? collection.activeThreadId;
+      if (!collection.threads.some((thread) => thread.id === threadId)) return;
+      setThreadCollections((current) => {
+        const currentCollection = current[slot] ?? collection;
+        if (!currentCollection.threads.some((thread) => thread.id === threadId)) return current;
+        return {
+          ...current,
+          [slot]: updateChapterChatThreadMessages(currentCollection, threadId, nextHistory),
+        };
+      });
+      if (!target) {
+        currentOnHistoryChange(nextHistory);
+      } else if (
+        activeThreadLocationRef.current.slot === target.slot &&
+        activeThreadLocationRef.current.threadId === target.threadId
+      ) {
+        const callbacks = historyCallbacksRef.current;
+        const updateHistory =
+          target.scope === "document"
+            ? callbacks.onDocumentHistoryChange ?? callbacks.onHistoryChange
+            : callbacks.onHistoryChange;
+        updateHistory(nextHistory);
       }
-      currentOnHistoryChange(nextHistory);
     });
   };
 
@@ -515,11 +555,22 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
     model: AiModelId,
     effort: EffortLevel = "Medium",
     baseHistory: ChapterChatMessage[] = visibleHistory,
-    attachedFiles: ChatAttachmentFile[] = []
+    attachedFiles: ChatAttachmentFile[] = [],
+    analysisMode?: "compare-sources"
   ) {
     const content = question.trim();
     if (!content || isSending || !source) return;
     const requestUserId = userId;
+    const fallbackCollection =
+      threadCollections[activeThreadSlot] ?? createChapterChatThreadCollection(currentHistory);
+    const historyTarget: ChapterChatHistoryTarget = {
+      slot: activeThreadSlot,
+      threadId: fallbackCollection.activeThreadId,
+      scope,
+      fallbackCollection,
+    };
+    const publishRequestHistory = (nextHistory: ChapterChatMessage[]) =>
+      publishHistory(requestUserId, nextHistory, historyTarget);
     const isCurrentIdentity = () => currentUserIdRef.current === requestUserId;
     const requestSupportsVision = getModelMeta(model).inputModalities?.includes("image") === true;
     const textAttachments = chatAttachmentsForContext(attachedFiles);
@@ -537,10 +588,11 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
       timestamp: new Date().toISOString(),
       model,
       effort,
+      ...(analysisMode ? { analysisMode } : {}),
       ...(attachedFiles.length ? { attachments: attachedFiles } : {}),
     };
     const updatedHistory = [...baseHistory, userMessage];
-    if (!publishHistory(requestUserId, updatedHistory)) return;
+    if (!publishRequestHistory(updatedHistory)) return;
     const streamingAssistant: ChapterChatMessage = {
       id: crypto.randomUUID(),
       role: "assistant",
@@ -558,7 +610,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
     userStoppedRequestRef.current = false;
     const requestTimeoutId = window.setTimeout(() => controller.abort(), 90_000);
     setIsSending(true);
-    publishHistory(requestUserId, [...updatedHistory, streamingAssistant]);
+    publishRequestHistory([...updatedHistory, streamingAssistant]);
     await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
     if (!isCurrentIdentity()) {
       window.clearTimeout(requestTimeoutId);
@@ -623,7 +675,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
       }
       const evidence = preparedEvidence.evidence;
       if (evidence.length === 0 && textAttachments.length === 0 && imageAttachments.length === 0) {
-        publishHistory(requestUserId, [
+        publishRequestHistory([
           ...updatedHistory,
           {
             id: crypto.randomUUID(),
@@ -656,6 +708,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
           startPage: source.startPage,
           endPage: source.endPage,
           question: content,
+          ...(analysisMode ? { analysisMode } : {}),
           model,
           effort,
           ...provider.customModelFields,
@@ -723,7 +776,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
           error.error.startsWith("MISSING_API_KEY:")
         ) {
           const providerName = PROVIDER_CATALOG[getModelMeta(model).provider]?.name ?? "Provider";
-          publishHistory(requestUserId, [
+          publishRequestHistory([
             ...updatedHistory,
             {
               id: crypto.randomUUID(),
@@ -747,7 +800,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
       });
       if (!isMountedRef.current || !isCurrentIdentity()) return;
       if (result.status === "generation-error") {
-        publishHistory(requestUserId, [
+        publishRequestHistory([
           ...updatedHistory,
           {
             id: crypto.randomUUID(),
@@ -761,7 +814,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
         ]);
         return;
       }
-      publishHistory(requestUserId, [
+      publishRequestHistory([
         ...updatedHistory,
         {
           id: crypto.randomUUID(),
@@ -769,6 +822,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
           content: result.answer,
           abstained: result.abstained,
           citations: result.citations,
+          ...(result.findings?.length ? { findings: result.findings } : {}),
           timestamp: new Date().toISOString(),
           model,
           effort,
@@ -790,7 +844,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
             : error instanceof Error
               ? error.message
               : "Chapter chat failed.";
-      publishHistory(requestUserId, [
+      publishRequestHistory([
         ...updatedHistory,
         {
           id: crypto.randomUUID(),
@@ -866,40 +920,44 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
   });
 
   const renderChapterMessageSupplement = (message: ChatMessage) => {
-    const chapterMessage = visibleHistory.find((entry) => entry.id === message.id);
+    const messageIndex = visibleHistory.findIndex((entry) => entry.id === message.id);
+    const chapterMessage = messageIndex >= 0 ? visibleHistory[messageIndex] : undefined;
+    const precedingUser = visibleHistory
+      .slice(0, Math.max(0, messageIndex))
+      .reverse()
+      .find((entry) => entry.role === "user");
+    const comparisonSources = precedingUser?.attachmentsUnavailable
+      ? []
+      : chatAttachmentsForContext(precedingUser?.attachments ?? []);
+    const canCompareSources =
+      chapterMessage?.role === "assistant" &&
+      precedingUser?.analysisMode !== "compare-sources" &&
+      comparisonSources.length > 0 &&
+      !chapterMessage.findings?.length &&
+      !chapterMessage.isStreaming;
     return (
       <>
-        {chapterMessage?.citations && chapterMessage.citations.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Answer sources">
-            {[
-              ...new Map(
-                chapterMessage.citations.map((citation) => [
-                  citation.pageNumber ? `page-${citation.pageNumber}` : `source-${citation.id}`,
-                  citation,
-                ])
-              ).values(),
-            ].map((citation) =>
-              citation.pageNumber ? (
-                <button
-                  key={citation.id}
-                  type="button"
-                  onClick={() => onOpenCitation(citation.pageNumber!)}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-neutral-100 hover:bg-neutral-200 text-neutral-700 hover:text-neutral-900 text-[11px] font-medium transition-colors cursor-pointer border border-neutral-200/60"
-                  aria-label={`Open the PDF to source page ${citation.pageNumber}`}
-                >
-                  <span className="tabular-nums">Open PDF · p. {citation.pageNumber}</span>
-                  <ArrowRight size={11} aria-hidden="true" />
-                </button>
-              ) : (
-                <span
-                  key={citation.id}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-neutral-100 text-neutral-700 text-[11px] font-medium border border-neutral-200/60"
-                >
-                  {citation.sourceName || "Attached file"}
-                </span>
+        {chapterMessage && (
+          <ChapterChatSources message={chapterMessage} onOpenCitation={onOpenCitation} />
+        )}
+        {canCompareSources && chapterMessage && precedingUser && (
+          <button
+            type="button"
+            onClick={() =>
+              void sendQuestion(
+                "Compare the selected document with the attached reference files. Identify well-supported agreements, disagreements, and open questions, and cite the sources for each finding.",
+                chapterMessage.model ?? selectedModel,
+                chapterMessage.effort ?? "Medium",
+                visibleHistory,
+                precedingUser.attachments ?? [],
+                "compare-sources"
               )
-            )}
-          </div>
+            }
+            className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-100 px-3 py-1.5 text-[11px] font-medium text-neutral-700 transition-colors hover:bg-neutral-200"
+          >
+            <Layers size={12} aria-hidden="true" />
+            Find agreements and conflicts
+          </button>
         )}
         {chapterMessage?.attachmentsUnavailable && (
           <p className="mt-2 text-[11px] text-neutral-500">
@@ -1219,7 +1277,10 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
           </p>
         )}
         {attachmentError && (
-          <p role="alert" className="mx-6 mb-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          <p
+            role="alert"
+            className="mx-6 mb-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800"
+          >
             {attachmentError}
           </p>
         )}

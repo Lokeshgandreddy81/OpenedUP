@@ -6,11 +6,13 @@ export interface ChapterCitation {
   id: string;
   pageNumber?: number;
   sourceName?: string;
+  excerpt?: string;
 }
 
 export interface ChapterChatResult {
   answer: string;
   citations: ChapterCitation[];
+  findings?: ChapterConflictFinding[];
   abstained: boolean;
   modelUsed: string;
   providerUsed: string;
@@ -18,7 +20,70 @@ export interface ChapterChatResult {
   error?: string;
 }
 
+export interface ChapterConflictFinding {
+  kind: "agreement" | "disagreement" | "open_question";
+  statement: string;
+  sourceIds: string[];
+}
+
 const ABSTENTION = "This answer isn’t in the selected chapter.";
+
+/** Resolve model-selected source aliases only against content supplied by the host. */
+export function resolveChapterCitations(
+  request: ChapterChatRequest,
+  citationIds: unknown[]
+): ChapterCitation[] {
+  const sourceByAlias = new Map<
+    string,
+    { id: string; pageNumber?: number; sourceName?: string; excerpt?: string }
+  >([
+    ...request.evidence.map(
+      (source, index) =>
+        [
+          `P${index + 1}`,
+          { id: source.id, pageNumber: source.pageNumber, excerpt: source.text },
+        ] as const
+    ),
+    ...(request.attachments ?? []).map(
+      (source, index) =>
+        [
+          `A${index + 1}`,
+          { id: `attachment-${index + 1}`, sourceName: source.name, excerpt: source.content },
+        ] as const
+    ),
+    ...(request.images ?? []).map(
+      (source, index) =>
+        [
+          `I${index + 1}`,
+          { id: `image-${index + 1}`, sourceName: source.name ?? `Image ${index + 1}` },
+        ] as const
+    ),
+    ...(request.imagePages ?? []).map(
+      (source, index) =>
+        [
+          `V${index + 1}`,
+          { id: `image-page-${source.pageNumber}`, pageNumber: source.pageNumber },
+        ] as const
+    ),
+  ]);
+  const seen = new Set<string>();
+  const citations: ChapterCitation[] = [];
+  for (const value of citationIds) {
+    if (typeof value !== "string") continue;
+    const alias = value.toUpperCase();
+    const source = sourceByAlias.get(alias);
+    if (!source || seen.has(alias)) continue;
+    seen.add(alias);
+    citations.push({
+      id: source.id,
+      ...(source.pageNumber !== undefined ? { pageNumber: source.pageNumber } : {}),
+      ...(source.sourceName ? { sourceName: source.sourceName } : {}),
+      ...(source.excerpt ? { excerpt: source.excerpt.trim().slice(0, 1_200) } : {}),
+    });
+    if (citations.length === 8) break;
+  }
+  return citations;
+}
 
 function invalidGenerationResult(generated: {
   modelUsed: string;
@@ -89,6 +154,11 @@ function buildPrompt(request: ChapterChatRequest): ChatMessage[] {
               JSON.stringify(pageImageSources),
             ]
           : []),
+        ...(request.analysisMode === "compare-sources"
+          ? [
+              "The user explicitly requested a comparison of the selected document passages and attached reference sources. Return JSON with answer, citationIds, abstained, and findings. Each finding must have kind (agreement, disagreement, or open_question), a concise statement, and citationIds containing only supplied aliases. Agreements and disagreements must cite at least one selected-document alias (P or V) and one attached-source alias (A or I). Open questions must cite at least one relevant supplied source. Report only direct, material tensions or agreements; account for differences in scope, dates, and definitions. If evidence is insufficient, use open_question or return no finding. Never invent a citation or assert a conflict from unrelated passages.",
+            ]
+          : []),
       ].join("\n\n"),
     },
   ];
@@ -102,6 +172,7 @@ function parseChapterAnswer(
   let parsed: unknown;
   let answer: string;
   let citationIds: unknown[];
+  let rawFindings: unknown[] = [];
   let abstained: boolean;
   try {
     const cleaned = responseText.trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
@@ -116,7 +187,12 @@ function parseChapterAnswer(
   }
 
   if (parsed && typeof parsed === "object") {
-    const output = parsed as { answer?: unknown; citationIds?: unknown; abstained?: unknown };
+    const output = parsed as {
+      answer?: unknown;
+      citationIds?: unknown;
+      abstained?: unknown;
+      findings?: unknown;
+    };
     if (
       typeof output.answer !== "string" ||
       !output.answer.trim() ||
@@ -127,6 +203,7 @@ function parseChapterAnswer(
     answer = output.answer.trim();
     citationIds = output.citationIds;
     abstained = output.abstained;
+    rawFindings = Array.isArray(output.findings) ? output.findings : [];
   } else {
     // Free model endpoints may not support constrained JSON output. Parse a
     // small, explicit text envelope instead and validate aliases below.
@@ -142,37 +219,18 @@ function parseChapterAnswer(
     if (!answer) return null;
   }
 
-  const sourceByAlias = new Map<
-    string,
-    { id: string; pageNumber?: number; sourceName?: string }
-  >([
-    ...request.evidence.map((source, index) => [
-      `P${index + 1}`,
-      { id: source.id, pageNumber: source.pageNumber },
-    ] as const),
-    ...(request.attachments ?? []).map((source, index) => [
-      `A${index + 1}`,
-      { id: `attachment-${index + 1}`, sourceName: source.name },
-    ] as const),
-    ...(request.images ?? []).map((source, index) => [
-      `I${index + 1}`,
-      { id: `image-${index + 1}`, sourceName: source.name ?? `Image ${index + 1}` },
-    ] as const),
-    ...(request.imagePages ?? []).map((source, index) => [
-      `V${index + 1}`,
-      { id: `image-page-${source.pageNumber}`, pageNumber: source.pageNumber },
-    ] as const),
-  ]);
-  const citations = [...new Set(citationIds)]
-    .filter((id): id is string => typeof id === "string" && sourceByAlias.has(id.toUpperCase()))
-    .map((id) => {
-      const source = sourceByAlias.get(id.toUpperCase())!;
-      return {
-        id: source.id,
-        ...(source.pageNumber !== undefined ? { pageNumber: source.pageNumber } : {}),
-        ...(source.sourceName ? { sourceName: source.sourceName } : {}),
-      };
-    });
+  const citations = resolveChapterCitations(request, citationIds);
+
+  const { findings, citations: findingCitations } = resolveChapterConflictFindings(
+    request,
+    rawFindings
+  );
+  const allCitations = [
+    ...findingCitations,
+    ...citations.filter((citation) =>
+      findingCitations.every((findingCitation) => findingCitation.id !== citation.id)
+    ),
+  ].slice(0, 8);
 
   if (abstained) {
     return {
@@ -185,17 +243,82 @@ function parseChapterAnswer(
   }
 
   const isConversationalReply =
-    citations.length === 0 &&
+    allCitations.length === 0 &&
     /^(hi|hello|hey|good morning|good afternoon|good evening)\b/i.test(answer);
-  if (citations.length === 0 && !isConversationalReply) return null;
+  if (allCitations.length === 0 && !isConversationalReply) return null;
 
   return {
     answer: answer.slice(0, 12_000),
-    citations,
+    citations: allCitations,
+    ...(findings.length ? { findings } : {}),
     abstained: false,
     modelUsed: generated.modelUsed,
     providerUsed: generated.providerUsed,
   };
+}
+
+/** Resolve comparison findings only to host-supplied sources with the required cross-source mix. */
+export function resolveChapterConflictFindings(
+  request: ChapterChatRequest,
+  value: unknown[]
+): { findings: ChapterConflictFinding[]; citations: ChapterCitation[] } {
+  if (request.analysisMode !== "compare-sources" || !request.attachments?.length) {
+    return { findings: [], citations: [] };
+  }
+  const findings: ChapterConflictFinding[] = [];
+  const citationsById = new Map<string, ChapterCitation>();
+  for (const candidate of value.slice(0, 4)) {
+    if (!candidate || typeof candidate !== "object") continue;
+    const item = candidate as { kind?: unknown; statement?: unknown; citationIds?: unknown };
+    if (
+      (item.kind !== "agreement" &&
+        item.kind !== "disagreement" &&
+        item.kind !== "open_question") ||
+      typeof item.statement !== "string" ||
+      !Array.isArray(item.citationIds)
+    )
+      continue;
+    const requestedAliases = item.citationIds.slice(0, 8);
+    if (requestedAliases.some((alias) => typeof alias !== "string")) continue;
+    const requestedStrings = requestedAliases as string[];
+    const uniqueAliases = [...new Set(requestedStrings.map((alias) => alias.toUpperCase()))];
+    const resolvedByAlias = new Map(
+      uniqueAliases.map((alias) => [alias, resolveChapterCitations(request, [alias])[0]])
+    );
+    const resolved = [...resolvedByAlias.values()].filter(
+      (citation): citation is ChapterCitation => citation !== undefined
+    );
+    if (requestedStrings.length < 1 || resolved.length !== uniqueAliases.length) continue;
+    const aliases = new Set(uniqueAliases);
+    const hasSelectedDocument = [...aliases].some((alias) => /^(?:P|V)\d+$/.test(alias));
+    const hasAttachment = [...aliases].some((alias) => /^(?:A|I)\d+$/.test(alias));
+    if (item.kind !== "open_question" && (!hasSelectedDocument || !hasAttachment)) continue;
+    if (item.kind !== "open_question" && uniqueAliases.length !== 2) continue;
+    if (item.kind === "open_question" && uniqueAliases.length > 2) continue;
+    if (item.kind === "open_question" && resolved.length < 1) continue;
+    const selectedAliases =
+      item.kind === "open_question"
+        ? uniqueAliases
+        : [
+            uniqueAliases.find(
+              (alias) => /^(?:P|V)\d+$/.test(alias) && resolvedByAlias.get(alias)
+            )!,
+            uniqueAliases.find(
+              (alias) => /^(?:A|I)\d+$/.test(alias) && resolvedByAlias.get(alias)
+            )!,
+          ];
+    const selectedCitations = selectedAliases
+      .map((alias) => resolvedByAlias.get(alias))
+      .filter((citation): citation is ChapterCitation => citation !== undefined);
+    const sourceIds = [...new Set(selectedCitations.map((citation) => citation.id))];
+    if (item.kind !== "open_question" && sourceIds.length < 2) continue;
+    const statement = item.statement.trim().slice(0, 500);
+    if (!statement) continue;
+    if ([...new Set([...citationsById.keys(), ...sourceIds])].length > 8) continue;
+    for (const citation of selectedCitations) citationsById.set(citation.id, citation);
+    findings.push({ kind: item.kind, statement, sourceIds });
+  }
+  return { findings, citations: [...citationsById.values()].slice(0, 8) };
 }
 
 export async function answerChapterQuestion(
@@ -223,7 +346,9 @@ export async function answerChapterQuestion(
     "Abstain only when none of the supplied chapter or attachment sources supports a useful answer. In that case, use the exact required answer below.",
     "For greetings or brief conversational acknowledgements, respond naturally as Sara and invite a chapter question; do not claim the content is missing.",
     "When no supplied source supports the requested information, return the exact answer: This answer isn’t in the selected chapter or attached files.",
-    "Return exactly this plain-text format (not JSON): ANSWER: followed by your answer; CITATIONS: followed by supporting labels such as P1, V1, A1, I1 or none; ABSTAINED: true or false. Chapter passages are labelled P1, P2; chapter page images use V1, V2; attached text files use A1, A2; attached images use I1, I2. Use only labels that directly support the answer. For greetings, use no citations and false. For abstention, use the exact sentence above, no citations, and true.",
+    request.analysisMode === "compare-sources"
+      ? 'For comparison mode, return only JSON shaped like {"answer":"concise answer","citationIds":["P1","A1"],"abstained":false,"findings":[{"kind":"agreement|disagreement|open_question","statement":"one finding","citationIds":["P1","A1"]}]}. Include at most four findings. Agreements and disagreements must cite exactly two aliases: one selected-document alias (P or V) and one attached-source alias (A or I). Open questions may cite one or two relevant aliases. Return an empty findings array if comparison evidence is insufficient. Use only supplied citation labels; do not include additional keys or markdown.'
+      : "Return exactly this plain-text format (not JSON): ANSWER: followed by your answer; CITATIONS: followed by supporting labels such as P1, V1, A1, I1 or none; ABSTAINED: true or false. Chapter passages are labelled P1, P2; chapter page images use V1, V2; attached text files use A1, A2; attached images use I1, I2. Use only labels that directly support the answer. For greetings, use no citations and false. For abstention, use the exact sentence above, no citations, and true.",
     "Do not invent page numbers, quotes, facts, or source IDs.",
   ].join("\n");
   const generationParams = {

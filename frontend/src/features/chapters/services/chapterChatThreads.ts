@@ -10,11 +10,25 @@ export interface ChapterChatMessage {
   effort?: EffortLevel;
   attachments?: ChatAttachmentFile[];
   attachmentsUnavailable?: boolean;
-  citations?: Array<{ id: string; pageNumber?: number; sourceName?: string }>;
+  analysisMode?: "compare-sources";
+  citations?: Array<{
+    id: string;
+    pageNumber?: number;
+    sourceName?: string;
+    /** Bounded source text snapshot; old saved messages may not have one. */
+    excerpt?: string;
+  }>;
+  findings?: ChapterChatFinding[];
   action?: "connect-provider" | "check-provider-connection";
   abstained?: boolean;
   isStreaming?: boolean;
   generationStatus?: "stopped" | "error";
+}
+
+export interface ChapterChatFinding {
+  kind: "agreement" | "disagreement" | "open_question";
+  statement: string;
+  sourceIds: string[];
 }
 
 export interface ChapterChatThread {

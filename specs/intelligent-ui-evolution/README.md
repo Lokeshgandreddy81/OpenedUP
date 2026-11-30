@@ -53,6 +53,8 @@ This is a product evolution of the existing visual system, not a replacement cha
 
 The existing `specs/intelligent-visuals/` records the first learning-presentation implementation. This plan owns the next product phase and supersedes that plan only for adaptive routing and catalog integration; its shipped contracts and rendering guarantees remain in force.
 
+Source inspection and cross-document comparison are covered by the [verified chapter-chat evidence rationale](../done/intelligent-evidence-and-conflicts/README.md).
+
 ## Verification gates
 
 - Shared schema tests reject unknown components/actions, malformed trees, oversized payloads, and invalid evidence; compatibility fixtures still resolve all existing `sara-ui:*` blocks.

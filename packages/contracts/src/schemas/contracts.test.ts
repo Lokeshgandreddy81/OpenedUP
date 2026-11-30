@@ -178,8 +178,10 @@ test("ChapterChatRequestSchema: verifies start/end page ordering and evidence bo
     endPage: 20,
     question: "What is discussed?",
     model: "gemini-3.8-flash",
+    analysisMode: "compare-sources",
     history: [{ role: "user", content: "Previous question" }],
     evidence: [{ id: "ev-1", pageNumber: 12, text: "Relevant excerpt" }],
+    attachments: [{ name: "reference.txt", content: "A second source." }],
   });
   assert.equal(validChapter.success, true);
 });

@@ -66,6 +66,30 @@ test("thread actions preserve separate histories and keep one thread active", ()
   assert.equal(cleared.activeThreadId, "first");
 });
 
+test("a delayed response updates its originating thread without selecting it", () => {
+  const first = createChapterChatThreadCollection([question], { id: "first", now: 1 });
+  const withSecond = addChapterChatThread(first, 2);
+  const requestThreadId = withSecond.activeThreadId;
+  const selectedFirst = selectChapterChatThread(withSecond, "first");
+  const updatedRequestThread = updateChapterChatThreadMessages(
+    selectedFirst,
+    requestThreadId,
+    [{ ...question, id: "answer-2", role: "assistant", content: "The delayed answer." }],
+    3
+  );
+
+  assert.equal(updatedRequestThread.activeThreadId, "first");
+  assert.equal(
+    updatedRequestThread.threads.find((thread) => thread.id === "first")?.messages[0]?.id,
+    "question-1"
+  );
+  assert.equal(
+    updatedRequestThread.threads.find((thread) => thread.id === requestThreadId)?.messages[0]
+      ?.content,
+    "The delayed answer."
+  );
+});
+
 test("deleting a thread selects another and recreates an empty thread when deleting the last one", () => {
   const first = createChapterChatThreadCollection([question], { id: "first", now: 1 });
   const second = addChapterChatThread(first, 2);
@@ -99,6 +123,50 @@ test("thread persistence removes attachment contents while retaining attachment 
   assert.equal(savedMessage?.attachments?.[0]?.name, "notes.txt");
   assert.equal("content" in (savedMessage?.attachments?.[0] ?? {}), false);
   assert.equal(savedMessage?.attachmentsUnavailable, true);
+});
+
+test("thread persistence keeps bounded cited excerpts without saving full attachment text", () => {
+  const message: ChapterChatMessage = {
+    id: "answer-1",
+    role: "assistant",
+    content: "The source supports this answer.",
+    citations: [
+      {
+        id: "passage-1",
+        pageNumber: 3,
+        excerpt: "The cited passage is retained for later inspection.",
+      },
+    ],
+  };
+  const saved = chapterChatThreadsForStorage(
+    createChapterChatThreadCollection([message], { id: "thread-1" })
+  );
+
+  assert.deepEqual(saved.threads[0]?.messages[0], message);
+});
+
+test("thread persistence keeps validated comparison findings linked to saved citations", () => {
+  const message: ChapterChatMessage = {
+    id: "comparison-1",
+    role: "assistant",
+    content: "The documents differ on the release date.",
+    citations: [
+      { id: "passage-1", pageNumber: 3, excerpt: "The release date is May 1." },
+      { id: "attachment-1", sourceName: "plan.txt", excerpt: "The release date is May 7." },
+    ],
+    findings: [
+      {
+        kind: "disagreement",
+        statement: "The documents list different release dates.",
+        sourceIds: ["passage-1", "attachment-1"],
+      },
+    ],
+  };
+  const saved = chapterChatThreadsForStorage(
+    createChapterChatThreadCollection([message], { id: "thread-1" })
+  );
+
+  assert.deepEqual(saved.threads[0]?.messages[0], message);
 });
 
 test("thread persistence settles an in-flight response for the next panel mount", () => {
