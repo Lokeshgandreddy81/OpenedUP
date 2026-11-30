@@ -1053,10 +1053,10 @@ test("assumption-test routing requires an explicit grounded request and preserve
       assert.match(highStakes.content, /qualified professional/);
 
       const adaptivePrompt = JSON.stringify(requests[0]?.body.systemInstruction);
-      assert.match(adaptivePrompt, /explicitly asks to test, validate, or reduce uncertainty/);
+      assert.match(adaptivePrompt, /explicit requests to test one chat-grounded assumption/);
       assert.match(adaptivePrompt, /medical\/legal\/financial decisions/);
       assert.match(adaptivePrompt, /unapproved spending/);
-      assert.match(adaptivePrompt, /never invent a spend limit/);
+      assert.match(adaptivePrompt, /invent no spend limits/);
       assert.equal(requests.length, 6);
     }
   );
