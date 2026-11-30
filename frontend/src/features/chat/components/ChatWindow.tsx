@@ -209,6 +209,20 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const attachmentPreviewUrlsRef = useRef(new Set<string>());
   const attachmentPreviewRequestsRef = useRef(new Map<string, Promise<string | undefined>>());
   const attachmentPreviewCacheRef = useRef(new Map<string, string>());
+  const chatPreviewMainRef = useRef<HTMLDivElement | null>(null);
+  const promptNavigationTimerRef = useRef<number | null>(null);
+  const [hoveredPromptRailMarkerId, setHoveredPromptRailMarkerId] = useState<string | null>(null);
+  const [activePromptRailMarkerId, setActivePromptRailMarkerId] = useState<string | null>(null);
+  const [navigationHighlightId, setNavigationHighlightId] = useState<string | null>(null);
+
+  useEffect(
+    () => () => {
+      if (promptNavigationTimerRef.current !== null) {
+        window.clearTimeout(promptNavigationTimerRef.current);
+      }
+    },
+    []
+  );
 
   useLayoutEffect(() => {
     if (!isOpen) return;
@@ -1211,6 +1225,27 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     () => (isTemporaryChat ? temporaryMessages : (activeConversation?.messages ?? [])),
     [isTemporaryChat, temporaryMessages, activeConversation?.messages]
   );
+  const jumpToPrompt = (messageId: string) => {
+    const main = chatPreviewMainRef.current;
+    const content = main?.querySelector<HTMLElement>("[data-testid='chat-message-content']");
+    const target = [...(content?.querySelectorAll<HTMLElement>("[data-message-id]") ?? [])].find(
+      (element) => element.dataset.messageId === messageId
+    );
+    if (!target) return;
+    target.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      block: "center",
+    });
+    setActivePromptRailMarkerId(messageId);
+    setNavigationHighlightId(messageId);
+    if (promptNavigationTimerRef.current !== null) {
+      window.clearTimeout(promptNavigationTimerRef.current);
+    }
+    promptNavigationTimerRef.current = window.setTimeout(() => {
+      setNavigationHighlightId(null);
+      promptNavigationTimerRef.current = null;
+    }, 1400);
+  };
   const inspectedSwarm = inspectedSubagent?.runKey === currentRunKey
     ? thinkingProgress?.mode === "swarm" && thinkingProgress.swarm.swarmId === inspectedSubagent.swarmId
       ? thinkingProgress.swarm
@@ -1576,7 +1611,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                   } as React.CSSProperties
                 }
               >
-                <div className="chat-preview-main flex min-h-0 min-w-0 flex-1 flex-col">
+                <div ref={chatPreviewMainRef} className="chat-preview-main relative flex min-h-0 min-w-0 flex-1 flex-col">
                   {/* Scrollable Conversation Thread */}
                   <DiagramPreviewContext.Provider value={diagramPreviewController}>
                     <ChatMessages
@@ -1589,6 +1624,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       }
                       thinkingElapsedSeconds={thinkingElapsedSeconds}
                       thinkingProgress={thinkingProgress}
+                      navigationHighlightId={navigationHighlightId}
                       inspectorAgentId={
                         inspectedSubagent?.runKey === currentRunKey
                           ? inspectedSubagent.agentId
@@ -1721,6 +1757,67 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       }}
                     />
                   </DiagramPreviewContext.Provider>
+                  {currentMessages.some((message) => message.role === "user") && (
+                    <nav
+                      aria-label="Conversation prompts"
+                      data-testid="prompt-navigation-rail"
+                      className="pointer-events-none absolute inset-y-0 left-0 z-30 flex w-9 flex-col items-center justify-center gap-1"
+                    >
+                      {currentMessages
+                        .filter((message) => message.role === "user")
+                        .map((message) => {
+                          const prompt = message.content.trim() || "Attachment";
+                          const isActive =
+                            activePromptRailMarkerId === message.id ||
+                            hoveredPromptRailMarkerId === message.id;
+                          return (
+                            <button
+                              key={message.id}
+                              type="button"
+                              data-testid="prompt-navigation-item"
+                              aria-label={`Jump to prompt: ${prompt.slice(0, 120)}`}
+                              aria-current={activePromptRailMarkerId === message.id ? "location" : undefined}
+                              aria-describedby={
+                                hoveredPromptRailMarkerId === message.id
+                                  ? `prompt-rail-preview-${message.id}`
+                                  : undefined
+                              }
+                              onMouseEnter={() => setHoveredPromptRailMarkerId(message.id)}
+                              onMouseLeave={() =>
+                                setHoveredPromptRailMarkerId((current) =>
+                                  current === message.id ? null : current
+                                )
+                              }
+                              onFocus={() => setHoveredPromptRailMarkerId(message.id)}
+                              onBlur={() =>
+                                setHoveredPromptRailMarkerId((current) =>
+                                  current === message.id ? null : current
+                                )
+                              }
+                              onClick={() => jumpToPrompt(message.id)}
+                              className="pointer-events-auto relative flex h-5 w-6 shrink-0 items-center justify-center rounded-full border-0 bg-transparent p-0 text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                            >
+                              <span
+                                data-testid="prompt-navigation-dash"
+                                aria-hidden="true"
+                                className={`h-0.5 rounded-full bg-current transition-[width] duration-150 ${isActive ? "w-5" : "w-3"}`}
+                              />
+                              {hoveredPromptRailMarkerId === message.id && (
+                                <span
+                                  id={`prompt-rail-preview-${message.id}`}
+                                  role="tooltip"
+                                  className="pointer-events-none absolute left-full top-1/2 z-50 ml-1.5 w-max max-w-[min(18rem,calc(100vw-4rem))] -translate-y-1/2 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-left text-xs leading-5 text-neutral-800 shadow-lg"
+                                >
+                                  <span className="line-clamp-4 whitespace-pre-wrap break-words">
+                                    {prompt}
+                                  </span>
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                    </nav>
+                  )}
                   {artifactActionError && (
                     <p
                       role="alert"
@@ -1745,7 +1842,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       {saveMessageWarning}
                     </p>
                   )}
-                  <div className="chat-preview-composer relative z-10 w-full min-w-0 shrink-0 animate-in fade-in duration-150 pt-1 pb-2 sm:pb-2.5 bg-gradient-to-t from-white via-white/95 to-transparent">
+                  <div className="chat-preview-composer relative z-10 w-full min-w-0 shrink-0 animate-in fade-in duration-150 pl-10 sm:pl-12 pt-1 pb-2 sm:pb-2.5 bg-gradient-to-t from-white via-white/95 to-transparent">
                     {showClientLimitNotice && (
                       <p className="mb-2 text-center text-xs text-neutral-500" role="status">
                         Up to 3 chats can run at once. Wait for one to finish or stop an active chat.

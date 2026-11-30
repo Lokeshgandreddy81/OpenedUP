@@ -209,6 +209,7 @@ interface ChatMessagesProps {
   isResponding: boolean;
   thinkingElapsedSeconds: number;
   thinkingProgress?: LiveChatProgress | null;
+  navigationHighlightId?: string | null;
   visualRepairStatus?: string | null;
   thinkingLabel?: string;
   imageUploadProgress?: MessageUploadProgress | null;
@@ -241,6 +242,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
   isResponding,
   thinkingElapsedSeconds,
   thinkingProgress = null,
+  navigationHighlightId = null,
   visualRepairStatus = null,
   thinkingLabel = "Thinking",
   imageUploadProgress,
@@ -468,16 +470,18 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
     <div className="relative z-10 flex-1 min-h-0">
       <div
         ref={scrollContainerRef}
+        data-testid="chat-message-scroll-container"
         onScroll={handleMessagesScroll}
         onMouseUp={updateSelectedResponse}
         onKeyUp={updateSelectedResponse}
         role="log"
         aria-live="off"
         aria-label="Chat messages"
-        className="absolute inset-0 overflow-y-auto px-5 sm:px-8 lg:px-10 pt-10 pb-8 md:pt-14 select-text flex flex-col justify-start no-native-scrollbar no-scrollbar"
+        className="absolute inset-0 overflow-y-auto pl-12 pr-5 sm:pl-14 sm:pr-8 lg:pr-10 pt-10 pb-8 md:pt-14 select-text flex flex-col justify-start no-native-scrollbar no-scrollbar"
       >
         <div
           ref={contentColumnRef}
+          data-testid="chat-message-content"
           className="chat-content-column flex flex-1 flex-col gap-6 pb-10"
         >
           {messages.map((message) => {
@@ -488,7 +492,11 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
 
               return (
                 <React.Fragment key={message.id}>
-                  <div className="flex justify-end w-full group/user-msg">
+                  <div
+                    data-message-id={message.id}
+                    data-navigation-highlight={navigationHighlightId === message.id ? "true" : undefined}
+                    className={`relative flex justify-end w-full group/user-msg ${navigationHighlightId === message.id ? "rounded-2xl ring-2 ring-neutral-300 ring-offset-4 ring-offset-white" : ""}`}
+                  >
                     <div className="relative flex flex-col items-end max-w-[min(82%,680px)] w-full">
                       {isEditing ? (
                         /* ─── Inline edit mode: textarea with Cancel / Send ─── */
