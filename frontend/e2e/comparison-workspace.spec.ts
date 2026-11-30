@@ -26,6 +26,58 @@ function runFullTraceFixture(scenario: "valid" | "near-miss" | "always-invalid" 
 }
 
 test.describe("comparison workspace integration", () => {
+  test("long completed messages collapse and expand with accessible arrows on desktop and mobile", async ({ page }) => {
+    const longMessage = Array.from(
+      { length: 30 },
+      (_, index) =>
+        `Section ${index + 1}: This is a long paragraph in the saved message. It stays available when collapsed and becomes fully readable when expanded. ` +
+        "The response should be easy to scan without taking over the whole conversation." +
+        (index === 29 ? " [Open resource](https://example.test)." : "")
+    ).join("\n\n");
+    await page.addInitScript((content) => {
+      localStorage.setItem("intelligent_ui_full_trace_content", content);
+    }, longMessage);
+    await page.addInitScript(() => localStorage.setItem("intelligent_ui_v1", "true"));
+
+    for (const viewport of [
+      { width: 1280, height: 900 },
+      { width: 375, height: 812 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.goto("/intelligent-ui-chat-preview.html?case=near-miss");
+
+      const expandButton = page.getByRole("button", { name: "Expand message" });
+      await expect(expandButton).toBeVisible();
+      await expect(expandButton).toHaveAttribute("aria-expanded", "false");
+      const contentId = await expandButton.getAttribute("aria-controls");
+      expect(contentId).toBeTruthy();
+      const content = page.locator(`#${contentId}`);
+      await expect
+        .poll(() => content.evaluate((element) => element.getBoundingClientRect().height))
+        .toBeLessThanOrEqual(320);
+
+      await expandButton.click();
+      const collapseButton = page.getByRole("button", { name: "Collapse message" });
+      await expect(collapseButton).toHaveAttribute("aria-expanded", "true");
+      await expect
+        .poll(() => content.evaluate((element) => element.getBoundingClientRect().height))
+        .toBeGreaterThan(320);
+
+      await collapseButton.click();
+      await expect(page.getByRole("button", { name: "Expand message" })).toHaveAttribute(
+        "aria-expanded",
+        "false"
+      );
+      const hiddenLink = content.getByRole("link", { name: "Open resource" });
+      await hiddenLink.focus();
+      await expect(page.getByRole("button", { name: "Collapse message" })).toHaveAttribute(
+        "aria-expanded",
+        "true"
+      );
+      await expect(hiddenLink).toBeFocused();
+    }
+  });
+
   test("comparison results lead the workspace and prose tables have a clean responsive surface", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.addInitScript(() => localStorage.setItem("intelligent_ui_v1", "true"));

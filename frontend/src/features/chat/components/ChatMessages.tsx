@@ -2,6 +2,8 @@ import React, { useState } from "react";
 import {
   ArrowDown,
   BookmarkPlus,
+  ChevronDown,
+  ChevronUp,
   CircleAlert,
   Check,
   Copy,
@@ -47,6 +49,84 @@ type MessageUploadProgress = {
 };
 
 const MIN_SCROLL_ANCHOR_VISIBLE_PX = 16;
+const MESSAGE_COLLAPSE_HEIGHT_PX = 320;
+
+const hasStructuredMarkdown = (content: string) => /```/.test(content);
+
+const CollapsibleMessageContent: React.FC<{
+  children: React.ReactNode;
+  enabled: boolean;
+}> = ({ children, enabled }) => {
+  const contentRef = React.useRef<HTMLDivElement>(null);
+  const contentId = React.useId();
+  const [isLong, setIsLong] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
+  const isCollapsed = enabled && isLong && !isExpanded;
+
+  React.useEffect(() => {
+    const content = contentRef.current;
+    if (!content || !enabled) {
+      setIsLong(false);
+      setIsExpanded(false);
+      return;
+    }
+
+    const measure = () => {
+      const nextIsLong = content.scrollHeight > MESSAGE_COLLAPSE_HEIGHT_PX;
+      setIsLong(nextIsLong);
+      if (!nextIsLong) setIsExpanded(false);
+    };
+
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [enabled]);
+
+  return (
+    <div className="min-w-0 w-full">
+      <div
+        id={contentId}
+        ref={contentRef}
+        onFocusCapture={() => {
+          if (isCollapsed) setIsExpanded(true);
+        }}
+        className="min-w-0 w-full transition-[max-height] duration-200 ease-out"
+        style={
+          isCollapsed
+            ? {
+                maxHeight: MESSAGE_COLLAPSE_HEIGHT_PX,
+                overflow: "hidden",
+                maskImage: "linear-gradient(to bottom, #000 calc(100% - 32px), transparent)",
+                WebkitMaskImage: "linear-gradient(to bottom, #000 calc(100% - 32px), transparent)",
+              }
+            : undefined
+        }
+      >
+        {children}
+      </div>
+      {isLong && enabled && (
+        <button
+          type="button"
+          aria-label={isExpanded ? "Collapse message" : "Expand message"}
+          aria-expanded={isExpanded}
+          aria-controls={contentId}
+          data-testid="message-collapse-toggle"
+          onClick={() => setIsExpanded((current) => !current)}
+          className="mt-1 inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[12px] font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-950 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+        >
+          {isExpanded ? (
+            <ChevronUp size={14} aria-hidden="true" />
+          ) : (
+            <ChevronDown size={14} aria-hidden="true" />
+          )}
+          <span>{isExpanded ? "Show less" : "Show more"}</span>
+        </button>
+      )}
+    </div>
+  );
+};
 
 function captureVisibleScrollAnchor(
   scrollContainer: HTMLElement,
@@ -470,58 +550,60 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                       ) : (
                         /* ─── Normal display mode ─── */
                         <>
-                          <div className="max-w-full rounded-[22px] rounded-br-[6px] border-0 bg-neutral-100 px-5 py-3.5 text-[16px] font-normal leading-[1.65] text-neutral-900 shadow-xs select-text break-words whitespace-pre-wrap">
-                            {message.attachments && message.attachments.length > 0 && (
-                              <div className="mb-2.5 flex flex-wrap gap-2.5">
-                                {message.attachments.map((file, index) => {
-                                  const mimeType =
-                                    file.mimeType || file.type || "application/octet-stream";
-                                  const previewUrl =
-                                    file.previewUrl ||
-                                    (file.base64Data
-                                      ? `data:${mimeType};base64,${file.base64Data}`
-                                      : undefined);
-                                  const isImg =
-                                    mimeType.startsWith("image/") ||
-                                    /\.(png|jpe?g|webp|gif|avif|heic)$/i.test(file.name);
+                          <CollapsibleMessageContent enabled>
+                            <div className="max-w-full rounded-[22px] rounded-br-[6px] border-0 bg-neutral-100 px-5 py-3.5 text-[16px] font-normal leading-[1.65] text-neutral-900 shadow-xs select-text break-words whitespace-pre-wrap">
+                              {message.attachments && message.attachments.length > 0 && (
+                                <div className="mb-2.5 flex flex-wrap gap-2.5">
+                                  {message.attachments.map((file, index) => {
+                                    const mimeType =
+                                      file.mimeType || file.type || "application/octet-stream";
+                                    const previewUrl =
+                                      file.previewUrl ||
+                                      (file.base64Data
+                                        ? `data:${mimeType};base64,${file.base64Data}`
+                                        : undefined);
+                                    const isImg =
+                                      mimeType.startsWith("image/") ||
+                                      /\.(png|jpe?g|webp|gif|avif|heic)$/i.test(file.name);
 
-                                  if (isImg && (previewUrl || file.storagePath)) {
+                                    if (isImg && (previewUrl || file.storagePath)) {
+                                      return (
+                                        <ChatImageAttachmentPreview
+                                          key={file.id ?? `${file.name}-${index}`}
+                                          file={file}
+                                          messageId={message.id}
+                                          attachmentIndex={index}
+                                          previewUrl={previewUrl}
+                                          onLoad={onLoadAttachmentPreview}
+                                          onOpen={(src) =>
+                                            setActiveLightboxImage({
+                                              src,
+                                              alt: file.name,
+                                              fileName: file.name,
+                                              fileSize: formatFileSize(file.size),
+                                            })
+                                          }
+                                        />
+                                      );
+                                    }
                                     return (
-                                      <ChatImageAttachmentPreview
+                                      <ChatFileAttachment
                                         key={file.id ?? `${file.name}-${index}`}
                                         file={file}
+                                        mimeType={mimeType}
+                                        previewUrl={previewUrl}
                                         messageId={message.id}
                                         attachmentIndex={index}
-                                        previewUrl={previewUrl}
                                         onLoad={onLoadAttachmentPreview}
-                                        onOpen={(src) =>
-                                          setActiveLightboxImage({
-                                            src,
-                                            alt: file.name,
-                                            fileName: file.name,
-                                            fileSize: formatFileSize(file.size),
-                                          })
-                                        }
+                                        isImage={isImg}
                                       />
                                     );
-                                  }
-                                  return (
-                                    <ChatFileAttachment
-                                      key={file.id ?? `${file.name}-${index}`}
-                                      file={file}
-                                      mimeType={mimeType}
-                                      previewUrl={previewUrl}
-                                      messageId={message.id}
-                                      attachmentIndex={index}
-                                      onLoad={onLoadAttachmentPreview}
-                                      isImage={isImg}
-                                    />
-                                  );
-                                })}
-                              </div>
-                            )}
-                            {message.content}
-                          </div>
+                                  })}
+                                </div>
+                              )}
+                              {message.content}
+                            </div>
+                          </CollapsibleMessageContent>
                           {/* Action buttons down below the input text: edit & copy */}
                           <div className="mt-1.5 flex h-6 items-center gap-1 select-none text-neutral-400 opacity-100 transition-opacity sm:absolute sm:right-0 sm:top-full sm:mt-0 sm:opacity-0 sm:group-hover/user-msg:opacity-100 sm:group-focus-within/user-msg:opacity-100">
                             <button
@@ -735,26 +817,30 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                     <div
                       className={`w-full select-text ${isError ? "rounded-xl border-0 bg-neutral-100 px-4 py-3 text-xs font-medium text-neutral-900" : ""}`}
                     >
-                      <AssistantResponse
-                        content={message.content}
-                        isStreaming={Boolean(message.isStreaming)}
-                        isLatestResponse={message.id === lastAssistantMessageId}
-                        repairStatus={
-                          message.id === lastAssistantMessageId ? visualRepairStatus : null
-                        }
-                        onSelectSuggestion={(prompt) => onSelectActionChip?.(prompt, message.id)}
-                        interactiveUiStateScope={
-                          interactiveUiStateUserId &&
-                          interactiveUiStateConversationId &&
-                          !interactiveUiStateConversationId.startsWith("chat-")
-                            ? {
-                                userId: interactiveUiStateUserId,
-                                conversationId: interactiveUiStateConversationId,
-                                messageId: message.id,
-                              }
-                            : undefined
-                        }
-                      />
+                      <CollapsibleMessageContent
+                        enabled={!message.isStreaming && !hasStructuredMarkdown(message.content)}
+                      >
+                        <AssistantResponse
+                          content={message.content}
+                          isStreaming={Boolean(message.isStreaming)}
+                          isLatestResponse={message.id === lastAssistantMessageId}
+                          repairStatus={
+                            message.id === lastAssistantMessageId ? visualRepairStatus : null
+                          }
+                          onSelectSuggestion={(prompt) => onSelectActionChip?.(prompt, message.id)}
+                          interactiveUiStateScope={
+                            interactiveUiStateUserId &&
+                            interactiveUiStateConversationId &&
+                            !interactiveUiStateConversationId.startsWith("chat-")
+                              ? {
+                                  userId: interactiveUiStateUserId,
+                                  conversationId: interactiveUiStateConversationId,
+                                  messageId: message.id,
+                                }
+                              : undefined
+                          }
+                        />
+                      </CollapsibleMessageContent>
                     </div>
                     {renderMessageSupplement?.(message)}
 
