@@ -45,3 +45,14 @@ test("completed unread runs show done state and do not expose stop", () => {
   assert.match(markup, /Unread completion/);
   assert.doesNotMatch(markup, /aria-label="Stop API latency"/);
 });
+
+test("active run status uses singular wording for one subagent", () => {
+  const markup = renderToStaticMarkup(
+    createElement(ActiveRunsTray, {
+      runs: [{ runKey: "conversation-c", title: "Review", status: "streaming", subagentCount: 1 }],
+    })
+  );
+
+  assert.match(markup, />1 subagent</);
+  assert.doesNotMatch(markup, />1 subagents</);
+});

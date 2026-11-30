@@ -51,7 +51,7 @@ test("subagent lifecycle transitions from delegation through individual terminat
   const dock = page.getByTestId("subagent-lifecycle-dock");
   await expect(dock).toHaveText("2 subagents");
   await page.getByTestId("chat-agent-row").first().waitFor();
-  await expect(page.locator("[data-testid='subagent-matrix-indicator']")).toHaveCount(2);
+  await expect(page.locator("[data-testid='subagent-progress-indicator']")).toHaveCount(2);
 
   await dock.click();
   const popover = page.getByTestId("subagent-lifecycle-popover");
@@ -89,11 +89,11 @@ test("subagent lifecycle transitions from delegation through individual terminat
   await popover.getByRole("button", { name: "Terminate Cache review" }).click();
   await expect(dock).toHaveText("1 subagent");
   await expect(popover.getByText("Cache review")).toHaveCount(0);
-  await expect(page.locator('[data-agent-id="explorer-one"] [data-testid="subagent-matrix-indicator"]')).toHaveCount(0);
+  await expect(page.locator('[data-agent-id="explorer-one"] [data-testid="subagent-progress-indicator"]')).toHaveCount(0);
   await page.getByTestId("finish-sibling").click();
   await expect(dock).toHaveCount(0);
   await expect(popover).toHaveCount(0);
-  await expect(page.locator("[data-testid='subagent-matrix-indicator']")).toHaveCount(0);
+  await expect(page.locator("[data-testid='subagent-progress-indicator']")).toHaveCount(0);
 });
 
 test("subagent inspector opens from an agent row and closes accessibly on desktop and mobile", async ({
@@ -310,11 +310,23 @@ test("real ChatWindow keeps the split composer in Sara's column and resizes the 
     const rect = element.getBoundingClientRect();
     return { left: rect.left, right: rect.right };
   });
+  const composerShellBounds = await page.getByTestId("chat-composer-shell").evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return { top: rect.top, bottom: rect.bottom };
+  });
   const paneBounds = await pane.evaluate((element) => {
     const rect = element.getBoundingClientRect();
     return { left: rect.left, right: rect.right };
   });
   expect(composerBounds.right).toBeLessThanOrEqual(paneBounds.left + 1);
+  expect(composerShellBounds.top).toBeGreaterThanOrEqual(0);
+  expect(composerShellBounds.bottom).toBeLessThanOrEqual(page.viewportSize()!.height);
+  const inspectorFooterBounds = await pane.locator("footer").evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return { top: rect.top, bottom: rect.bottom };
+  });
+  expect(inspectorFooterBounds.top).toBeGreaterThanOrEqual(0);
+  expect(inspectorFooterBounds.bottom).toBeLessThanOrEqual(page.viewportSize()!.height);
   await page.screenshot({ path: "/tmp/agent-inspector-real-chat-desktop.png", fullPage: true });
 
   await resizer.focus();

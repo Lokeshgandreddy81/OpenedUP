@@ -39,7 +39,7 @@ export const EducationalTableRenderer: React.FC<EducationalTableRendererProps> =
   const [viewMode, setViewMode] = useState<"table" | "cards">("table");
 
   return (
-    <section className="@container my-5 w-full rounded-2xl border border-neutral-200/80 bg-white p-5 sm:p-6 shadow-2xs space-y-4 text-neutral-800 assistant-educational-table">
+    <section className="@container my-5 w-full rounded-2xl border border-neutral-200/80 bg-transparent p-5 sm:p-6 shadow-2xs space-y-4 text-neutral-800 assistant-educational-table">
       <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
         <h3 className="font-serif text-base font-normal tracking-tight text-neutral-900">
           {typeof title === "string" && title.trim() ? title : "Comparison table"}

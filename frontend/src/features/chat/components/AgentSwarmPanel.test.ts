@@ -36,7 +36,7 @@ test("agent rows use compact task surfaces and keep assignments and output off t
   assert.match(markup, /data-component="task-tool-card"/);
   assert.match(markup, /data-component="task-tool-surface" class="flex min-w-0 flex-1 items-center gap-2 rounded-\[8px\] bg-neutral-100 px-3 py-2"/);
   assert.match(markup, /data-component="task-tool-title"[^>]*>Redis Specialist</);
-  assert.equal((markup.match(/data-testid="subagent-matrix-indicator"/g) ?? []).length, 1);
+  assert.equal((markup.match(/data-testid="subagent-progress-indicator"/g) ?? []).length, 1);
   assert.doesNotMatch(markup, />Inspect</);
   assert.doesNotMatch(markup, /Investigate cache invalidation|Redis lowers read latency/);
   assert.doesNotMatch(markup, /PRIVATE_DELEGATED/);
@@ -76,7 +76,7 @@ test("settled agent rows remain compact and the completion label appears once", 
   assert.equal((markup.match(/Thought for 0s · 1 handoff/g) ?? []).length, 1);
   assert.match(markup, /Release reviewer/);
   assert.match(markup, /aria-label="Open Release reviewer preview · Complete"/);
-  assert.doesNotMatch(markup, /subagent-matrix-indicator/);
+  assert.doesNotMatch(markup, /subagent-progress-indicator/);
   assert.doesNotMatch(markup, /Find blocking release risks|rollback path is ready|Verify rollback readiness/);
 });
 
@@ -91,7 +91,7 @@ test("planning shows one delegation placeholder before agent rows arrive", () =>
   });
 
   assert.equal((markup.match(/Delegating subagents…/g) ?? []).length, 1);
-  assert.doesNotMatch(markup, /matrix|subagent-matrix-indicator|chat-agent-row/);
+  assert.doesNotMatch(markup, /chat-agent-row/);
 });
 
 test("failed, cancelled, and timed out states stay distinguishable to assistive technology", () => {

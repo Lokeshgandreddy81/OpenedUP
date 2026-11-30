@@ -78,7 +78,10 @@ const providerServer: Server = createServer(async (request, response) => {
     return;
   }
   providerRequests.push({ url: String(request.url), body });
-  const text = replies.shift() ?? "Plain response from local provider fixture.";
+  const text =
+    scenario === "always-invalid"
+      ? "```sara-ui:table\n{not-json\n```"
+      : replies.shift() ?? "Plain response from local provider fixture.";
   response.setHeader("content-type", "application/json");
   response.end(JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text }] } }] }));
 });

@@ -232,7 +232,7 @@ export function AgentSwarmPanel({
                         className="group flex w-full min-w-0 items-center gap-2 rounded-none border-0 bg-transparent p-0 text-left text-[13px] text-neutral-900 shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 dark:text-neutral-900 dark:focus-visible:ring-neutral-300"
                       >
                         <div data-component="task-tool-surface" className="flex min-w-0 flex-1 items-center gap-2 rounded-[8px] bg-neutral-100 px-3 py-2">
-                          {agent.status === "running" && <SubagentProgressIndicator testId="subagent-matrix-indicator" />}
+                          {agent.status === "running" && <SubagentProgressIndicator testId="subagent-progress-indicator" />}
                           <span data-component="task-tool-title" className="h-5 shrink-0 text-[13px] font-[530] leading-5 tracking-[-0.04px] text-neutral-900">
                             {agent.name}
                           </span>

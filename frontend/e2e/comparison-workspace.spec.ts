@@ -26,6 +26,48 @@ function runFullTraceFixture(scenario: "valid" | "near-miss" | "always-invalid" 
 }
 
 test.describe("comparison workspace integration", () => {
+  test("comparison results lead the workspace and prose tables have a clean responsive surface", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.addInitScript(() => localStorage.setItem("intelligent_ui_v1", "true"));
+    await page.goto("/intelligent-ui-chat-preview.html?case=comparison-markdown");
+
+    const frame = page.locator(".assistant-markdown-table-frame");
+    const table = frame.getByRole("table");
+    await expect(table).toBeVisible();
+    await expect(table.getByRole("columnheader")).toHaveCount(4);
+    await expect(table.locator("tbody tr > :first-child")).toHaveText([
+      "Sony WH-1000XM5",
+      "Bose QuietComfort Ultra",
+      "Sennheiser Momentum 4",
+    ]);
+    const frameStyle = await frame.evaluate((element) => ({
+      radius: getComputedStyle(element).borderTopLeftRadius,
+      border: getComputedStyle(element).borderTopWidth,
+      scrollWidth: element.scrollWidth,
+      clientWidth: element.clientWidth,
+    }));
+    expect(frameStyle.radius).toBe("12px");
+    expect(frameStyle.border).toBe("1px");
+    expect(frameStyle.scrollWidth - frameStyle.clientWidth).toBeLessThanOrEqual(1);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.locator("body *").evaluateAll((elements) => {
+      for (const element of elements) {
+        if (element.scrollTop > 0) element.scrollTop = 0;
+      }
+    });
+    await page.getByText("For daily commuting", { exact: false }).scrollIntoViewIfNeeded();
+    await expect(page.locator(".assistant-mobile-table-row")).toHaveCount(3);
+    await expect(page.locator(".assistant-mobile-table-row").first()).toContainText(
+      "Sony WH-1000XM5"
+    );
+    const mobileRowBackground = await page
+      .locator(".assistant-mobile-table-row")
+      .first()
+      .evaluate((element) => getComputedStyle(element).backgroundColor);
+    expect(mobileRowBackground).toBe("rgba(0, 0, 0, 0)");
+  });
+
   test("flag on ranks after dragging a weight and undo restores the winner", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.addInitScript(() => localStorage.setItem("intelligent_ui_v1", "true"));
@@ -33,6 +75,15 @@ test.describe("comparison workspace integration", () => {
 
     const workspace = page.getByTestId("comparison-workspace");
     await expect(workspace).toBeVisible();
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.setViewportSize({ width: 375, height: 812 });
+    const resultBounds = await workspace.getByRole("region", { name: "Options by criteria" }).boundingBox();
+    const priorityBounds = await workspace.getByTestId("comparison-weight-controls").boundingBox();
+    expect(resultBounds).not.toBeNull();
+    expect(priorityBounds).not.toBeNull();
+    if (resultBounds && priorityBounds) expect(resultBounds.y).toBeLessThan(priorityBounds.y);
     const alphaRow = page.getByRole("row", { name: /Alpha/ });
     const betaRow = page.getByRole("row", { name: /Beta/ });
     await expect(alphaRow).toContainText("Best match");
@@ -100,18 +151,18 @@ test.describe("comparison workspace integration", () => {
     const tableStyle = await comparisonTable.evaluate((element) => ({
       backgroundColor: getComputedStyle(element).backgroundColor,
       color: getComputedStyle(element).color,
+      headerBackground: getComputedStyle(element.querySelector("thead th")!).backgroundColor,
       winnerBackground: getComputedStyle(element.querySelector("tbody tr")!).backgroundColor,
     }));
-    expect(tableStyle.backgroundColor).toBe("rgb(255, 255, 255)");
+    expect(tableStyle.backgroundColor).toBe("rgba(0, 0, 0, 0)");
     expect(["oklch(0.269 0 none)", "rgb(38, 38, 38)"]).toContain(tableStyle.color);
-    expect(["oklch(0.97 0 none)", "rgb(245, 245, 245)"]).toContain(
-      tableStyle.winnerBackground
-    );
+    expect(tableStyle.headerBackground).not.toBe("rgba(0, 0, 0, 0)");
+    expect(tableStyle.winnerBackground).not.toBe("rgba(0, 0, 0, 0)");
 
     for (const { badge, backgroundColors } of [
       {
         badge: page.locator("tbody").getByText("Best match").first(),
-        backgroundColors: ["rgb(255, 255, 255)"],
+        backgroundColors: ["rgba(255, 255, 255, 0.65)"],
       },
       {
         badge: page.locator("tbody").getByText("Unsourced, estimate").first(),
@@ -125,7 +176,9 @@ test.describe("comparison workspace integration", () => {
       }));
       expect(badgeStyle.borderWidth).toBe("0px");
       expect(backgroundColors).toContain(badgeStyle.backgroundColor);
-      expect(["oklch(0.269 0 none)", "rgb(38, 38, 38)"]).toContain(badgeStyle.color);
+      expect(["oklch(0.269 0 none)", "rgb(38, 38, 38)", "rgb(64, 64, 64)"]).toContain(
+        badgeStyle.color
+      );
     }
     const sortStyle = await page.getByLabel("Sort options").evaluate((element) => ({
       borderWidth: getComputedStyle(element).borderTopWidth,

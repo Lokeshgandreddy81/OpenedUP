@@ -1,4 +1,5 @@
 import React from "react";
+import { LoaderCircle } from "lucide-react";
 
 interface SubagentProgressIndicatorProps {
   testId?: string;
@@ -7,14 +8,12 @@ interface SubagentProgressIndicatorProps {
 /** Shared active state for subagent task rows, activity chips, and previews. */
 export function SubagentProgressIndicator({ testId }: SubagentProgressIndicatorProps) {
   return (
-    <span
+    <LoaderCircle
       aria-hidden="true"
       data-testid={testId}
-      className="subagent-matrix-indicator !h-4 !w-4 shrink-0 place-content-center text-neutral-500"
-    >
-      {Array.from({ length: 9 }, (_, index) => (
-        <span key={index} aria-hidden="true" style={{ animationDelay: `${index * 70}ms` }} />
-      ))}
-    </span>
+      size={16}
+      strokeWidth={1.75}
+      className="shrink-0 animate-spin text-neutral-500 motion-reduce:animate-none"
+    />
   );
 }

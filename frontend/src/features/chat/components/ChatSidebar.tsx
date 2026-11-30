@@ -114,7 +114,10 @@ export const ActiveRunsTray: React.FC<{
         {runs.map((run) => {
           const isStreaming = run.status === "streaming";
           const statusLabel = isStreaming
-            ? run.phase || (run.subagentCount ? `${run.subagentCount} subagents` : "Running")
+            ? run.phase ||
+              (run.subagentCount
+                ? `${run.subagentCount} subagent${run.subagentCount === 1 ? "" : "s"}`
+                : "Running")
             : "Done";
 
           return (

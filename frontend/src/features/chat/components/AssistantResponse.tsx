@@ -245,26 +245,29 @@ function MarkdownBlocks({
       const hasOpenStreamingTableRow = isStreaming && index === lines.length;
       precedingParagraph = "";
       const tableNode = (
-        <div key={`table-${startIndex}`} className="@container w-full min-w-0">
+        <div
+          key={`table-${startIndex}`}
+          className="assistant-markdown-table-layout @container w-full min-w-0"
+        >
           <div
-            className="assistant-table-scroll assistant-markdown-table hidden @sm:block"
+            className="assistant-table-scroll assistant-markdown-table assistant-markdown-table-frame hidden @sm:block"
             role="region"
             aria-label={`Table: ${(header ?? []).join(", ")}`}
             tabIndex={0}
           >
             <table
               style={{
-                minWidth: `${Math.max(34, 8 + Math.max((header?.length ?? 1) - 1, 0) * 8)}rem`,
+                minWidth: `${Math.max(34, 28 + Math.max((header?.length ?? 1) - 2, 0) * 7)}rem`,
                 tableLayout: "fixed",
               }}
             >
               <caption className="sr-only">{(header ?? []).join("; ")}</caption>
               <colgroup>
-                <col style={{ width: "22%" }} />
+                <col style={{ width: "26%" }} />
                 {(header ?? []).slice(1).map((cell, cellIndex) => (
                   <col
                     key={`${cell}-${cellIndex}`}
-                    style={{ width: `${78 / Math.max((header?.length ?? 1) - 1, 1)}%` }}
+                    style={{ width: `${74 / Math.max((header?.length ?? 1) - 1, 1)}%` }}
                   />
                 ))}
               </colgroup>

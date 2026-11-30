@@ -336,7 +336,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   useEffect(() => {
     if (!textareaRef.current) return;
     textareaRef.current.style.height = "auto";
-    const nextHeight = Math.min(200, Math.max(28, textareaRef.current.scrollHeight));
+    const nextHeight = Math.min(180, Math.max(28, textareaRef.current.scrollHeight));
     textareaRef.current.style.height = `${nextHeight}px`;
   }, [visibleText]);
 

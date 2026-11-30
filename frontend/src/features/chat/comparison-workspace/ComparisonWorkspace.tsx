@@ -359,6 +359,136 @@ export const ComparisonWorkspace: React.FC<ComparisonWorkspaceProps> = ({
     }
   };
 
+  const comparisonViewToggle = chartPayload ? (
+    <div className="comparison-view-toggle" role="group" aria-label="Comparison view">
+      {(["table", "chart"] as const).map((mode) => (
+        <button
+          key={mode}
+          type="button"
+          aria-pressed={view === mode}
+          onClick={() => {
+            setView(mode);
+            setStatusMessage(`Showing ${mode} view.`);
+          }}
+        >
+          {mode === "table" ? "Table" : "Chart"}
+        </button>
+      ))}
+    </div>
+  ) : null;
+
+  const comparisonContent = view === "chart" && chartPayload ? (
+    <section data-testid="comparison-score-chart" aria-label="Estimated comparison scores">
+      <p className="mb-2 text-xs leading-5 text-neutral-500">
+        Model-assigned estimates from 1 to 10. Criteria without a numeric score are omitted.
+      </p>
+      <ChartVisualRenderer data={chartPayload} compactLabels />
+    </section>
+  ) : (
+    <div
+      className={`comparison-workspace-table-frame ${focusRingNeutral}`}
+      role="region"
+      aria-label="Options by criteria"
+      tabIndex={0}
+    >
+      <table className="comparison-workspace-table">
+        <thead>
+          <tr>
+            <th scope="col">Option</th>
+            {data.criteria.map((criterion) => (
+              <th scope="col" key={criterion.id}>
+                <span className="block">{criterion.name}</span>
+                {criterion.unit && <span className="ml-1 font-normal">({criterion.unit})</span>}
+                <span className="comparison-workspace-weight-label">
+                  Weight {(criterion.weight ?? 1).toFixed(1)}/10
+                </span>
+              </th>
+            ))}
+            <th scope="col" className="text-right">Weighted score</th>
+          </tr>
+        </thead>
+        <tbody>
+          {visibleOptions.map((option) => (
+            <tr
+              key={option.id}
+              data-best-match={option.id === bestOptionId ? "true" : undefined}
+            >
+              <th scope="row">
+                <div className="comparison-workspace-option">
+                  <div className="min-w-0">
+                    <span className="block">{option.name}</span>
+                    {option.id === bestOptionId && (
+                      <span className="comparison-workspace-best-match">
+                        <Trophy size={12} aria-hidden="true" />
+                        Best match
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${option.name} option`}
+                    title={canRemoveOption ? `Remove ${option.name}` : "At least one option is required"}
+                    disabled={!canRemoveOption}
+                    onClick={() => {
+                      dispatch({ type: "removeOption", optionId: option.id, source: "user" });
+                      setStatusMessage(`Removed option ${option.name}.`);
+                    }}
+                    className={`comparison-workspace-remove ${focusRingNeutral}`}
+                  >
+                    <X size={14} strokeWidth={2} aria-hidden="true" />
+                  </button>
+                </div>
+              </th>
+              {data.criteria.map((criterion) => {
+                const cell = cellByKey.get(`${option.id}\u0000${criterion.id}`);
+                const linkedEvidence = (cell?.evidenceIds ?? [])
+                  .map((id) => evidenceById.get(id))
+                  .filter((item): item is ComparisonWorkspaceEvidence => Boolean(item));
+                const needsUnsourcedBadge = cell
+                  ? cellNeedsUnsourcedBadge(cell, data.evidence)
+                  : false;
+                return (
+                  <td key={criterion.id}>
+                    <div className="comparison-workspace-cell-value">
+                      {comparisonCellText(String(cell ? cell.value : (option.values[criterion.id] ?? "—")))}
+                    </div>
+                    {cell?.score !== undefined && (
+                      <CellScoreControl
+                        optionId={option.id}
+                        optionName={option.name}
+                        criterionId={criterion.id}
+                        criterionName={criterion.name}
+                        cellValue={cell.value}
+                        score={cell.score}
+                        isUserEdited={
+                          state.provenance[`cells.${option.id}.${criterion.id}.score`] === "user"
+                        }
+                        needsUnsourcedBadge={needsUnsourcedBadge}
+                        dispatch={dispatch}
+                        onAnnounce={setStatusMessage}
+                        onAskFollowUp={onAskFollowUp}
+                      />
+                    )}
+                    {linkedEvidence.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1.5" role="list" aria-label="Evidence sources">
+                        {linkedEvidence.map((item) => (
+                          <EvidenceChip key={item.id} evidence={item} />
+                        ))}
+                      </div>
+                    )}
+                  </td>
+                );
+              })}
+              <td className="comparison-workspace-score">
+                {option.score === null ? "—" : option.score.toFixed(1)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+
   const handleAddOptionSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     const trimmed = newOptionName.trim();
@@ -411,19 +541,24 @@ export const ComparisonWorkspace: React.FC<ComparisonWorkspaceProps> = ({
           data-testid="comparison-workspace-helper"
           className="text-sm leading-6 text-neutral-600"
         >
-          Adjust the weights to rank what matters most.
+          Compare the options, then adjust priorities to change the ranking.
         </div>
       </header>
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
-        <span className="text-sm font-medium text-neutral-700">Sort by</span>
-        <SortDropdown
-          criteria={data.criteria}
-          sort={state.sort}
-          dispatch={dispatch}
-          onAnnounce={setStatusMessage}
-        />
+      <div className="comparison-workspace-toolbar">
+        <div className="flex items-center gap-2 text-xs font-medium text-neutral-600">
+          Sort
+          <SortDropdown
+            criteria={data.criteria}
+            sort={state.sort}
+            dispatch={dispatch}
+            onAnnounce={setStatusMessage}
+          />
+        </div>
+        {comparisonViewToggle}
       </div>
+
+      {comparisonContent}
 
       <div
         className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
@@ -663,162 +798,7 @@ export const ComparisonWorkspace: React.FC<ComparisonWorkspaceProps> = ({
         </form>
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-neutral-500">Compare the details or view the numeric scores.</p>
-        {chartPayload ? (
-          <div
-            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-neutral-100/80 p-1"
-            role="group"
-            aria-label="Comparison view"
-          >
-            {(["table", "chart"] as const).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                aria-pressed={view === mode}
-                onClick={() => {
-                  setView(mode);
-                  setStatusMessage(`Showing ${mode} view.`);
-                }}
-                className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700 focus-visible:ring-offset-1 ${view === mode ? "bg-white text-neutral-900 shadow-xs" : "text-neutral-600 hover:text-neutral-900"}`}
-              >
-                {mode === "table" ? "Table" : "Chart"}
-              </button>
-            ))}
-          </div>
-        ) : null}
-      </div>
 
-      {view === "chart" && chartPayload ? (
-        <section data-testid="comparison-score-chart" aria-label="Estimated comparison scores">
-          <p className="mb-2 text-xs leading-5 text-neutral-500">
-            Model-assigned estimates from 1 to 10. Criteria without a numeric score are omitted.
-          </p>
-          <ChartVisualRenderer data={chartPayload} compactLabels />
-        </section>
-      ) : (
-        <div
-          className={`overflow-x-auto rounded-lg ${focusRingNeutral}`}
-          role="region"
-          aria-label="Options by criteria"
-          tabIndex={0}
-        >
-          <table className="w-full min-w-[42rem] border-collapse bg-white text-left text-sm text-neutral-800">
-            <thead className="bg-neutral-50 text-xs text-neutral-600">
-              <tr>
-                <th scope="col" className="px-3 py-3 font-semibold">
-                  Option
-                </th>
-                {data.criteria.map((criterion) => (
-                  <th scope="col" key={criterion.id} className="px-3 py-3 font-semibold">
-                    <span>{criterion.name}</span>
-                    {criterion.unit && (
-                      <span className="ml-1 font-normal text-neutral-500">({criterion.unit})</span>
-                    )}
-                  </th>
-                ))}
-                <th scope="col" className="px-3 py-3 text-right font-semibold">
-                  Weighted score
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-200">
-              {visibleOptions.map((option) => (
-                <tr
-                  key={option.id}
-                  className={option.id === bestOptionId ? "bg-neutral-100" : "bg-white"}
-                >
-                  <th
-                    scope="row"
-                    className="min-w-36 px-3 py-3 align-top font-medium text-neutral-900"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <span className="block">{option.name}</span>
-                        {option.id === bestOptionId && (
-                          <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-neutral-800 ring-1 ring-inset ring-neutral-200">
-                            <Trophy size={12} aria-hidden="true" />
-                            Best match
-                          </span>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        aria-label={`Remove ${option.name} option`}
-                        title={
-                          canRemoveOption
-                            ? `Remove ${option.name}`
-                            : "At least one option is required"
-                        }
-                        disabled={!canRemoveOption}
-                        onClick={() => {
-                          dispatch({ type: "removeOption", optionId: option.id, source: "user" });
-                          setStatusMessage(`Removed option ${option.name}.`);
-                        }}
-                        className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-800 disabled:cursor-not-allowed disabled:text-neutral-300 disabled:hover:bg-transparent ${focusRingNeutral}`}
-                      >
-                        <X size={14} strokeWidth={2} aria-hidden="true" />
-                      </button>
-                    </div>
-                  </th>
-                  {data.criteria.map((criterion) => {
-                    const cell = cellByKey.get(`${option.id}\u0000${criterion.id}`);
-                    const linkedEvidence = (cell?.evidenceIds ?? [])
-                      .map((id) => evidenceById.get(id))
-                      .filter((item): item is ComparisonWorkspaceEvidence => Boolean(item));
-                    const needsUnsourcedBadge = cell
-                      ? cellNeedsUnsourcedBadge(cell, data.evidence)
-                      : false;
-                    return (
-                      <td
-                        key={criterion.id}
-                        className="max-w-64 px-3 py-3 align-top text-neutral-700"
-                      >
-                        <div>
-                          {comparisonCellText(
-                            String(cell ? cell.value : (option.values[criterion.id] ?? "—"))
-                          )}
-                        </div>
-                        {cell?.score !== undefined && (
-                          <CellScoreControl
-                            optionId={option.id}
-                            optionName={option.name}
-                            criterionId={criterion.id}
-                            criterionName={criterion.name}
-                            cellValue={cell.value}
-                            score={cell.score}
-                            isUserEdited={
-                              state.provenance[`cells.${option.id}.${criterion.id}.score`] === "user"
-                            }
-                            needsUnsourcedBadge={needsUnsourcedBadge}
-                            dispatch={dispatch}
-                            onAnnounce={setStatusMessage}
-                            onAskFollowUp={onAskFollowUp}
-                          />
-                        )}
-                        {linkedEvidence.length > 0 && (
-                          <div
-                            className="mt-2 flex flex-wrap gap-1.5"
-                            role="list"
-                            aria-label="Evidence sources"
-                          >
-                            {linkedEvidence.map((item) => (
-                              <EvidenceChip key={item.id} evidence={item} />
-                            ))}
-                          </div>
-                        )}
-                      </td>
-                    );
-                  })}
-                  <td className="px-3 py-3 text-right align-top tabular-nums font-semibold text-neutral-900">
-                    {option.score === null ? "—" : option.score.toFixed(1)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
     </section>
   );
 };

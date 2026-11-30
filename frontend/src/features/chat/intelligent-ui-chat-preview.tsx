@@ -27,6 +27,7 @@ const payload: ComparisonTablePayload = {
 };
 
 const validContent = `A useful comparison follows.\n\n\`\`\`sara-ui:table\n${JSON.stringify(payload)}\n\`\`\`\n\nCheck the figures before deciding.`;
+const comparisonMarkdownContent = `For daily commuting, a balanced pick depends on how you weigh sound, comfort, and battery life.\n\n## Head-to-head comparison\n\n| Model | Sound quality | Comfort & ergonomics | Battery life & power |\n|---|---|---|---|\n| Sony WH-1000XM5 | Dynamic tuning with clear detail and flexible EQ. | Lightweight fit with soft ear cushions for long rides. | Around 30 hours with noise cancellation enabled. |\n| Bose QuietComfort Ultra | Immersive spatial audio with a full, bass-forward sound. | Plush padding and even weight distribution. | Around 24 hours with noise cancellation enabled. |\n| Sennheiser Momentum 4 | Detailed sound with a warm, natural balance. | Generous padding, though the frame feels heavier. | Around 60 hours for longer trips between charges. |\n\nThe best choice depends on your priorities and fit; use the figures as a starting point.`;
 const invalidContent =
   'The answer text remains visible.\n\n```sara-ui:table\n{"type":"comparison_table","rows":[]}\n```\n\nThis conclusion needs more data.';
 const compositeContent = `Intro text stays with Sara's visual answer.
@@ -216,6 +217,8 @@ function createMessage(caseName: string): ChatMessage {
     window.localStorage.getItem("intelligent_ui_full_trace_content") ??
     (caseName === "streaming-markdown"
       ? "Sara keeps **formatting readable as the reply streams"
+      : caseName === "comparison-markdown"
+        ? comparisonMarkdownContent
       : caseName === "near-miss"
       ? "Explain whether to use TCP or UDP historically."
       : caseName === "invalid"
