@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { ArrowLeft, Check, Circle, X } from "lucide-react";
 import type { ChatSubagentNode, ChatSwarmState } from "@charan-interiors/contracts";
+import { SubagentProgressIndicator } from "./SubagentProgressIndicator";
+import { formatSubagentDuration } from "./subagentDuration";
 
 interface AgentInspectorDrawerProps {
   swarm: ChatSwarmState;
@@ -15,13 +17,19 @@ interface AgentInspectorDrawerProps {
 }
 
 function statusLabel(agent: ChatSubagentNode) {
+  if (agent.reviewStatus === "pending") return "Reviewing";
+  if (agent.reviewStatus === "failed") return "Review failed";
   if (agent.status === "running") return "Thinking";
   if (agent.status === "idle") return "Ready for follow-up";
   if (agent.status === "cancelled") return "Stopped";
   if (agent.status === "timed_out") return "Timed out";
-  if (agent.status === "failed" || agent.reviewStatus === "failed") return "Failed";
+  if (agent.status === "failed") return "Failed";
   if (agent.status === "completed") return "Complete";
   return agent.status.replaceAll("_", " ");
+}
+
+function isFailed(agent: ChatSubagentNode) {
+  return ["failed", "timed_out", "aborted", "cancelled"].includes(agent.status) || agent.reviewStatus === "failed";
 }
 
 export function AgentInspectorDrawer({
@@ -49,18 +57,16 @@ export function AgentInspectorDrawer({
   const takeaways = swarm.digest?.agentTakeaways
     .filter((item) => item.title === agent.name || item.archetype === agent.archetype)
     .slice(0, 3) ?? [];
-  const elapsedSeconds =
+  const elapsedMs =
     agent.status === "running"
       ? typeof agent.startedAt === "number"
-        ? Math.max(0, Math.floor((now - agent.startedAt) / 1_000))
+        ? Math.max(0, now - agent.startedAt)
         : null
       : typeof agent.durationMs === "number"
-        ? Math.floor(agent.durationMs / 1_000)
+        ? Math.max(0, agent.durationMs)
         : null;
-  const elapsedLabel =
-    elapsedSeconds === null
-      ? null
-      : `${String(Math.floor(elapsedSeconds / 60)).padStart(2, "0")}:${String(elapsedSeconds % 60).padStart(2, "0")}`;
+  const elapsedSeconds = elapsedMs === null ? null : Math.floor(elapsedMs / 1_000);
+  const elapsedLabel = elapsedSeconds === null ? null : formatSubagentDuration(elapsedSeconds);
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 1279px)");
@@ -187,35 +193,63 @@ export function AgentInspectorDrawer({
             className="agent-preview-resizer absolute inset-y-0 left-0 z-10 w-2 cursor-col-resize touch-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-400"
           />
         )}
-        <header className="flex min-h-16 shrink-0 items-start justify-between gap-4 border-b border-neutral-100 px-5 py-4 dark:border-neutral-100 sm:px-7">
-          <div className="min-w-0">
-            <div className="flex min-w-0 items-center gap-2 text-xs font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-500">
-              <span className="truncate">{agent.archetype ?? "General"} · {statusLabel(agent)}</span>
+        <header className="shrink-0 border-b border-neutral-100 dark:border-neutral-100">
+          <div
+            data-component="subagent-bar"
+            className="flex h-8 min-w-0 items-center gap-2 bg-white px-3 text-xs font-[440] leading-4 tracking-[-0.04px] text-neutral-500 dark:bg-white dark:text-neutral-500"
+          >
+            <span className="flex h-4 w-4 shrink-0 items-center justify-center text-neutral-500" aria-hidden="true">
+              {agent.status === "running" ? (
+                <SubagentProgressIndicator />
+              ) : isFailed(agent) ? (
+                <X size={14} />
+              ) : agent.status === "completed" || agent.status === "idle" || agent.status === "released" || agent.status === "closed" ? (
+                <Check size={14} />
+              ) : (
+                <Circle size={12} />
+              )}
+            </span>
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 whitespace-nowrap tabular-nums">
+              <span className="shrink-0">{statusLabel(agent)}</span>
               {elapsedLabel && (
-                <span
-                  role="timer"
-                  aria-label={`${statusLabel(agent)} time ${elapsedLabel}`}
-                  data-testid="agent-thinking-timer"
-                  className="shrink-0 font-mono tabular-nums"
-                >
-                  {elapsedLabel}
-                </span>
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span
+                    role="timer"
+                    aria-label={`${statusLabel(agent)} time ${elapsedLabel}`}
+                    data-testid="agent-thinking-timer"
+                    className="shrink-0"
+                  >
+                    {elapsedLabel}
+                  </span>
+                </>
+              )}
+              {agent.archetype && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="shrink-0 capitalize">{agent.archetype}</span>
+                </>
               )}
             </div>
-            <h2 id="agent-inspector-title" className="mt-1 truncate font-serif text-xl text-neutral-950 dark:text-neutral-950">
-              {agent.name}
-            </h2>
-            <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-700">{agent.role}</p>
+            <button
+              ref={closeRef}
+              type="button"
+              aria-label="Back to chat"
+              onClick={onClose}
+              className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-neutral-600 transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 dark:text-neutral-700 dark:hover:bg-neutral-100"
+            >
+              <ArrowLeft size={14} aria-hidden="true" />
+              <span>Back to chat</span>
+            </button>
           </div>
-          <button
-            ref={closeRef}
-            type="button"
-            aria-label="Close agent inspector"
-            onClick={onClose}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] border border-neutral-200 text-neutral-600 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 dark:border-neutral-200 dark:text-neutral-700 dark:hover:bg-neutral-100"
-          >
-            <X size={16} aria-hidden="true" />
-          </button>
+          <div className="flex min-w-0 items-start justify-between gap-4 px-5 py-4 sm:px-7">
+            <div className="min-w-0">
+              <h2 id="agent-inspector-title" className="mt-1 truncate font-serif text-xl text-neutral-950 dark:text-neutral-950">
+                {agent.name}
+              </h2>
+              <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-700">{agent.role}</p>
+            </div>
+          </div>
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6 text-sm text-neutral-700 dark:text-neutral-800 sm:px-8">

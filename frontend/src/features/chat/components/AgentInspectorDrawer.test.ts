@@ -20,6 +20,7 @@ test("agent preview retains specialist findings, handoff lineage, and its takeaw
         objective: "Review invalidation and memory costs.",
         handoffFrom: ["coordinator"],
         status: "completed",
+        durationMs: 65_000,
         specialistResult: {
           confidence: "high",
           unverifiedAssumptionsCount: 0,
@@ -54,6 +55,11 @@ test("agent preview retains specialist findings, handoff lineage, and its takeaw
     })
   );
 
+  assert.match(markup, /data-component="subagent-bar"/);
+  assert.match(markup, />Complete</);
+  assert.match(markup, /1m 05s/);
+  assert.match(markup, />analyst</);
+  assert.match(markup, /aria-label="Back to chat"/);
   assert.match(markup, /Handoff lineage/);
   assert.match(markup, /Coordinator/);
   assert.match(markup, /Explicit invalidation keeps cache behavior predictable\./);

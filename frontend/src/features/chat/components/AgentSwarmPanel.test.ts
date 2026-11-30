@@ -10,7 +10,7 @@ function renderSwarm(swarm: ChatSwarmState, props: Record<string, unknown> = {})
   return renderToStaticMarkup(createElement(AgentSwarmPanel, { swarm, ...props }));
 }
 
-test("agent rows open a preview and keep assignments and output off the chat canvas", () => {
+test("agent rows use compact task surfaces and keep assignments and output off the chat canvas", () => {
   const markup = renderSwarm({
     swarmId: "preview-run",
     goal: "Compare caching approaches",
@@ -31,10 +31,11 @@ test("agent rows open a preview and keep assignments and output off the chat can
     toolEvents: [],
   });
 
-  assert.match(markup, /aria-label="Open Redis Specialist preview"/);
+  assert.match(markup, /aria-label="Open Redis Specialist preview · Thinking"/);
   assert.doesNotMatch(markup, /aria-haspopup=/);
-  assert.match(markup, />Redis Specialist</);
-  assert.match(markup, />Thinking</);
+  assert.match(markup, /data-component="task-tool-card"/);
+  assert.match(markup, /data-component="task-tool-surface" class="flex min-w-0 flex-1 items-center gap-2 rounded-\[8px\] bg-neutral-100 px-3 py-2"/);
+  assert.match(markup, /data-component="task-tool-title"[^>]*>Redis Specialist</);
   assert.equal((markup.match(/data-testid="subagent-matrix-indicator"/g) ?? []).length, 1);
   assert.doesNotMatch(markup, />Inspect</);
   assert.doesNotMatch(markup, /Investigate cache invalidation|Redis lowers read latency/);
@@ -74,7 +75,7 @@ test("settled agent rows remain compact and the completion label appears once", 
   assert.match(markup, /Thought for 0s · 1 handoff/);
   assert.equal((markup.match(/Thought for 0s · 1 handoff/g) ?? []).length, 1);
   assert.match(markup, /Release reviewer/);
-  assert.match(markup, />Complete</);
+  assert.match(markup, /aria-label="Open Release reviewer preview · Complete"/);
   assert.doesNotMatch(markup, /subagent-matrix-indicator/);
   assert.doesNotMatch(markup, /Find blocking release risks|rollback path is ready|Verify rollback readiness/);
 });
@@ -93,7 +94,7 @@ test("planning shows one delegation placeholder before agent rows arrive", () =>
   assert.doesNotMatch(markup, /matrix|subagent-matrix-indicator|chat-agent-row/);
 });
 
-test("failed, cancelled, and timed out states stay distinguishable in the compact list", () => {
+test("failed, cancelled, and timed out states stay distinguishable to assistive technology", () => {
   const markup = renderSwarm({
     swarmId: "terminal-run",
     goal: "Compare approaches",
@@ -107,9 +108,9 @@ test("failed, cancelled, and timed out states stay distinguishable in the compac
     toolEvents: [],
   });
 
-  assert.match(markup, />Failed</);
-  assert.match(markup, />Stopped</);
-  assert.match(markup, />Timed out</);
+  assert.match(markup, /aria-label="Open Failed reviewer preview · Failed"/);
+  assert.match(markup, /aria-label="Open Stopped analyst preview · Stopped"/);
+  assert.match(markup, /aria-label="Open Slow critic preview · Timed out"/);
 });
 
 test("swarm activity and coordination history remain available without exposing message bodies", () => {

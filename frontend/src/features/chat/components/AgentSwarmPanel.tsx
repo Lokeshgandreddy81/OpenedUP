@@ -7,6 +7,7 @@ import type {
   ChatSwarmState,
 } from "@charan-interiors/contracts";
 import { AgentInspectorDrawer } from "./AgentInspectorDrawer";
+import { SubagentProgressIndicator } from "./SubagentProgressIndicator";
 import { ActivityTimeline } from "./ActivityTimeline";
 import type { LiveChatActivity } from "./thinkingProgress";
 
@@ -26,21 +27,6 @@ interface AgentSwarmPanelProps {
   activities?: LiveChatActivity[];
 }
 
-function MatrixIndicator() {
-  return (
-    <span
-      className="subagent-matrix-indicator"
-      data-testid="subagent-matrix-indicator"
-      role="img"
-      aria-label="Working"
-    >
-      {Array.from({ length: 9 }, (_, index) => (
-        <span key={index} aria-hidden="true" style={{ animationDelay: `${index * 70}ms` }} />
-      ))}
-    </span>
-  );
-}
-
 function statusLabel(status: ChatSubagentStatus, reviewStatus?: ChatSubagentReviewStatus) {
   if (reviewStatus === "pending") return "Reviewing";
   if (reviewStatus === "failed") return "Review failed";
@@ -54,10 +40,6 @@ function statusLabel(status: ChatSubagentStatus, reviewStatus?: ChatSubagentRevi
   if (status === "timed_out") return "Timed out";
   if (status === "cancelled") return "Stopped";
   return "Queued";
-}
-
-function archetypeLabel(archetype: NonNullable<ChatSubagentNode["archetype"]>) {
-  return archetype.charAt(0).toUpperCase() + archetype.slice(1);
 }
 
 function coordinationAgentName(agentId: string, agents: ChatSubagentNode[]) {
@@ -232,15 +214,11 @@ export function AgentSwarmPanel({
                     (event) => event.agentId === agent.id && event.status === "running"
                   );
                   const toolSummary = agent.toolSummary;
-                  const stateColor =
-                    agent.status === "failed" || agent.reviewStatus === "failed"
-                      ? "text-red-600"
-                      : "text-neutral-500";
                   return (
                     <li key={agent.id} className="min-w-0">
                       <button
                         type="button"
-                        aria-label={`Open ${agent.name} preview`}
+                        aria-label={`Open ${agent.name} preview · ${stateLabel}`}
                         onClick={(event) => {
                           inspectorTriggerRef.current = event.currentTarget;
                           setLocalInspectorAgentId(agent.id);
@@ -251,26 +229,24 @@ export function AgentSwarmPanel({
                         data-agent-status={agent.status}
                         data-review-status={agent.reviewStatus ?? "none"}
                         data-component="task-tool-card"
-                        className="group flex w-full min-w-0 items-center gap-2 rounded-[8px] bg-neutral-100 px-3 py-2 text-left text-[13px] text-neutral-900 transition-colors hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-200 dark:focus-visible:ring-neutral-300"
+                        className="group flex w-full min-w-0 items-center gap-2 rounded-none border-0 bg-transparent p-0 text-left text-[13px] text-neutral-900 shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 dark:text-neutral-900 dark:focus-visible:ring-neutral-300"
                       >
-                        <div data-component="task-tool-surface" className="flex min-w-0 flex-1 items-center gap-2">
-                          {agent.status === "running" && <MatrixIndicator />}
-                          <span data-component="task-tool-title" className={`shrink-0 text-[13px] font-[530] capitalize text-neutral-900 ${agent.status === "running" ? "animate-pulse" : ""}`}>
-                            {agent.archetype ? archetypeLabel(agent.archetype) : "General"}
+                        <div data-component="task-tool-surface" className="flex min-w-0 flex-1 items-center gap-2 rounded-[8px] bg-neutral-100 px-3 py-2">
+                          {agent.status === "running" && <SubagentProgressIndicator testId="subagent-matrix-indicator" />}
+                          <span data-component="task-tool-title" className="h-5 shrink-0 text-[13px] font-[530] leading-5 tracking-[-0.04px] text-neutral-900">
+                            {agent.name}
                           </span>
-                          <span className="min-w-0 flex-1 truncate text-neutral-600">{agent.name}</span>
                           {activeToolEvent ? (
-                            <span className="max-w-[34%] shrink truncate text-xs text-neutral-500" role="status">
+                            <span data-slot="basic-tool-tool-subtitle" className="min-w-0 flex-1 truncate text-[13px] font-[440] leading-5 tracking-[-0.04px] text-neutral-900">
                               {activeToolEvent.summary}
                             </span>
                           ) : toolSummary ? (
-                            <span className="shrink-0 text-xs text-neutral-500" data-testid="chat-agent-tool-summary">
+                            <span data-slot="basic-tool-tool-subtitle" className="min-w-0 flex-1 truncate text-[13px] font-[440] leading-5 tracking-[-0.04px] text-neutral-900" data-testid="chat-agent-tool-summary">
                               {toolSummary.calls} {toolSummary.calls === 1 ? "check" : "checks"} · {toolSummary.partialEvidence ? "partial evidence" : `${toolSummary.grounded} grounded`}
                             </span>
                           ) : null}
-                          <span className={`shrink-0 text-xs ${stateColor}`}>{stateLabel}</span>
                         </div>
-                        <div data-component="task-tool-action" className="flex shrink-0 items-center text-neutral-400 opacity-0 transition-opacity group-hover:opacity-100">
+                        <div data-component="task-tool-action" className="-translate-x-1 flex w-0 shrink-0 items-center justify-center overflow-hidden text-neutral-400 opacity-0 transition-[width,margin,opacity,transform] duration-150 group-hover:ml-0.5 group-hover:w-4 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:ml-0.5 group-focus-visible:w-4 group-focus-visible:translate-x-0 group-focus-visible:opacity-100 [@media(hover:none)]:ml-0.5 [@media(hover:none)]:w-4 [@media(hover:none)]:translate-x-0 [@media(hover:none)]:opacity-100">
                           <ChevronRight size={14} aria-hidden="true" />
                         </div>
                       </button>

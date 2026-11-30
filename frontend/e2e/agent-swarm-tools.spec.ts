@@ -15,7 +15,10 @@ test("swarm cards show live tool status, compact settled summaries, and legacy a
   });
 
   const live = page.getByRole("region", { name: "Live tool activity" });
-  await expect(live.getByRole("status")).toHaveText("Searching workspace");
+  await expect(live.getByTestId("chat-agent-row")).toHaveAttribute(
+    "aria-label",
+    "Open Workspace reader preview · Thinking"
+  );
 
   const settled = page.getByRole("region", { name: "Settled tool summary" });
   await expect(settled.getByTestId("chat-agent-tool-summary")).toHaveText("3 checks · 2 grounded");
@@ -64,9 +67,10 @@ test("subagent lifecycle transitions from delegation through individual terminat
     fullPage: true,
   });
   const firstTimer = popover.getByRole("button", { name: "Terminate Cache review" });
-  await expect(firstTimer).toHaveText(/\d+s/);
-  await expect(firstTimer).toHaveClass(/tabular-nums/);
-  await expect(firstTimer).not.toHaveText("0s", { timeout: 2_500 });
+  const firstElapsed = popover.locator('[data-agent-id="explorer-one"] [data-slot="session-activity-elapsed"]');
+  await expect(firstElapsed).toHaveText(/\d+s/);
+  await expect(firstElapsed).toHaveClass(/tabular-nums/);
+  await expect(firstElapsed).not.toHaveText("0s", { timeout: 2_500 });
   await page.keyboard.press("Escape");
   await expect(popover).toHaveCount(0);
   await dock.click();
@@ -79,8 +83,9 @@ test("subagent lifecycle transitions from delegation through individual terminat
   await expect(popover).toHaveCount(0);
   await dock.click();
   await expect(popover).toBeVisible();
-  await popover.getByRole("button", { name: "Terminate Cache review" }).hover();
-  await expect(popover.getByRole("button", { name: "Terminate Cache review" })).toContainText("×");
+  await popover.locator('[data-agent-id="explorer-one"]').hover();
+  await expect(firstTimer).toBeVisible();
+  await expect(firstTimer).toHaveCSS("opacity", "1");
   await popover.getByRole("button", { name: "Terminate Cache review" }).click();
   await expect(dock).toHaveText("1 subagent");
   await expect(popover.getByText("Cache review")).toHaveCount(0);
@@ -115,10 +120,10 @@ test("subagent inspector opens from an agent row and closes accessibly on deskto
   await expect(drawer).toBeVisible();
   await expect(drawer).toHaveAttribute("aria-modal", "true");
   await expect.poll(() => agentRow.evaluate((row) => row.closest("[inert]") !== null)).toBe(true);
-  await expect(drawer.getByRole("button", { name: "Close agent inspector" })).toBeFocused();
+  await expect(drawer.getByRole("button", { name: "Back to chat" })).toBeFocused();
   await expect(drawer).toContainText("Review cache options");
   const timer = drawer.getByTestId("agent-thinking-timer");
-  await expect(timer).toHaveText(/\d{2}:\d{2}/);
+  await expect(timer).toHaveText(/\d+s|\d+m \d{2}s|\d+h \d{2}m/);
   await expect(drawer).toContainText("Thinking through the assignment…");
   await expect(drawer.getByText("Thinking…", { exact: true })).toHaveCount(0);
   await expect(drawer.getByLabel("Subagent composer is locked")).toBeDisabled();
@@ -145,7 +150,7 @@ test("subagent inspector opens from an agent row and closes accessibly on deskto
   await page.screenshot({ path: "/tmp/agent-inspector-desktop.png", fullPage: true });
   await page.getByTestId("finish-sibling").click();
   await expect(desktopDrawer).toContainText("Cache review findings are ready.");
-  await page.getByRole("button", { name: "Close agent inspector" }).click();
+  await page.getByRole("button", { name: "Back to chat" }).click();
   await expect(desktopDrawer).toHaveCount(0);
 });
 
@@ -310,6 +315,7 @@ test("real ChatWindow keeps the split composer in Sara's column and resizes the 
     return { left: rect.left, right: rect.right };
   });
   expect(composerBounds.right).toBeLessThanOrEqual(paneBounds.left + 1);
+  await page.screenshot({ path: "/tmp/agent-inspector-real-chat-desktop.png", fullPage: true });
 
   await resizer.focus();
   await page.keyboard.press("ArrowLeft");
@@ -337,7 +343,7 @@ test("real ChatWindow keeps the split composer in Sara's column and resizes the 
   await expect(resizer).toHaveAttribute("aria-valuenow", String(draggedWidth));
 
   const timer = pane.getByTestId("agent-thinking-timer");
-  await expect(timer).toHaveText(/\d{2}:\d{2}/);
+  await expect(timer).toHaveText(/\d+s|\d+m \d{2}s|\d+h \d{2}m/);
   const initialTimer = await timer.textContent();
   await expect(timer).not.toHaveText(initialTimer ?? "", { timeout: 2_500 });
   await page.evaluate(() => window.dispatchEvent(new Event("e2e-finish-chat-stream")));
