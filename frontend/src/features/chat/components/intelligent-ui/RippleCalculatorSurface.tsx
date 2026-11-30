@@ -8,32 +8,56 @@ export const RippleCalculatorSurface: React.FC<{
   data: RippleCalculatorPayload;
   stateKey?: string;
 }> = ({ data, stateKey }) => {
-  const [values, setValues] = React.useState<Record<string, string>>(() =>
-    readCalculatorValues(data, stateKey)
+  const [values, setValues] = React.useState<Record<string, string>>(() => readCalculatorValues(data, stateKey));
+  const [savedScenarios, setSavedScenarios] = React.useState<SavedCalculatorScenario[]>(() =>
+    readSavedCalculatorScenarios(data, stateKey)
   );
+  const [isNamingScenario, setIsNamingScenario] = React.useState(false);
+  const [scenarioName, setScenarioName] = React.useState("");
   const [statusMessage, setStatusMessage] = React.useState("");
   const [copied, setCopied] = React.useState(false);
   const inputIdPrefix = React.useId();
+  const scenarioNameHintId = `${inputIdPrefix}-scenario-name-hint`;
   const defaults = React.useMemo(() => initialCalculatorDefaults(data), [data]);
   const isAtDefaults = data.inputs.every((input) => values[input.id] === defaults[input.id]);
   React.useEffect(() => {
-    writeInteractiveUiState(stateKey, { values });
-  }, [stateKey, values]);
-  const numericValues = Object.fromEntries(
-    Object.entries(values).map(([id, value]) => [id, Number(value)])
+    writeInteractiveUiState(stateKey, { values, savedScenarios });
+  }, [stateKey, values, savedScenarios]);
+  const result = calculateCalculatorResult(data, values);
+
+  const scenarioCapacityReached = savedScenarios.length >= MAX_SAVED_CALCULATOR_SCENARIOS;
+  const normalizedScenarioName = normalizeScenarioName(scenarioName);
+  const scenarioNameTaken = normalizedScenarioName !== null && savedScenarios.some(
+    (scenario) => scenario.name.toLowerCase() === normalizedScenarioName.toLowerCase()
   );
-  const inputsValid = data.inputs.every((input) => {
-    const value = numericValues[input.id];
-    return Number.isFinite(value) && value >= input.min && value <= input.max;
-  });
-  let result: number | null = null;
-  if (inputsValid) {
-    try {
-      result = evaluateRippleCalculatorExpression(data.expression, numericValues);
-    } catch {
-      result = null;
-    }
-  }
+  const scenarioNameIsBlank = scenarioName.trim().length === 0;
+  const scenarioNameIsInvalid =
+    scenarioNameIsBlank || scenarioNameTaken || normalizedScenarioName === null;
+  const canSaveScenario =
+    result !== null &&
+    !scenarioCapacityReached &&
+    normalizedScenarioName !== null &&
+    !scenarioNameTaken;
+
+  const saveScenario = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!canSaveScenario) return;
+    const name = normalizedScenarioName;
+    const snapshot = snapshotCalculatorValues(data, values);
+    if (!snapshot) return;
+    setSavedScenarios((current) => {
+      if (
+        current.length >= MAX_SAVED_CALCULATOR_SCENARIOS ||
+        current.some((scenario) => scenario.name.toLowerCase() === name.toLowerCase())
+      ) {
+        return current;
+      }
+      return [...current, { name, values: snapshot }];
+    });
+    setScenarioName("");
+    setIsNamingScenario(false);
+    setStatusMessage(`Saved scenario ${name}.`);
+  };
 
   return (
     <section
@@ -132,7 +156,7 @@ export const RippleCalculatorSurface: React.FC<{
           </span>
         ) : (
           <output className="font-serif text-[26px] tabular-nums tracking-tight text-brand-purple">
-            {new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(result)}
+            {formatCalculatorResult(result)}
           </output>
         )}
       </div>
@@ -182,13 +206,212 @@ export const RippleCalculatorSurface: React.FC<{
             <span>{copied ? "Copied" : "Copy result"}</span>
           </button>
         ) : null}
+        <button
+          type="button"
+          disabled={scenarioCapacityReached || result === null}
+          onClick={() => {
+            setScenarioName(nextScenarioName(savedScenarios));
+            setIsNamingScenario(true);
+          }}
+          className="inline-flex min-h-8 items-center rounded-full bg-brand-blue-light px-3 py-1 text-[12px] font-medium text-brand-purple transition-colors hover:bg-brand-purple hover:text-white disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple"
+        >
+          Save scenario
+        </button>
         <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
           {statusMessage}
         </span>
       </div>
+      {isNamingScenario && (
+        <form onSubmit={saveScenario} className="flex flex-wrap items-end gap-2 border-t border-neutral-200 pt-3">
+          <label className="min-w-0 flex-1 space-y-1">
+            <span className="block text-[13px] font-medium text-neutral-700">Scenario name</span>
+            <input
+              autoFocus
+              value={scenarioName}
+              maxLength={MAX_SCENARIO_NAME_LENGTH}
+              onChange={(event) => setScenarioName(event.target.value)}
+              aria-invalid={scenarioNameIsInvalid}
+              aria-describedby={scenarioNameHintId}
+              className="w-full border-0 border-b border-neutral-300 bg-transparent px-0 py-2 text-[15px] text-neutral-900 outline-none transition-colors focus:border-brand-purple focus:ring-0"
+            />
+            <span id={scenarioNameHintId} className="block text-xs text-neutral-500">
+              {scenarioNameIsBlank
+                ? "A scenario name is required. "
+                : scenarioNameTaken
+                  ? "This name is already used. "
+                  : ""}
+              Use a unique name up to {MAX_SCENARIO_NAME_LENGTH} characters.
+            </span>
+          </label>
+          <button
+            type="submit"
+            disabled={!canSaveScenario}
+            className="min-h-8 rounded-full bg-neutral-900 px-3.5 py-1 text-[12px] font-medium text-white transition-colors hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple focus-visible:ring-offset-2"
+          >
+            Save
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsNamingScenario(false)}
+            className="min-h-8 rounded-full px-3 py-1 text-[12px] font-medium text-neutral-700 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple"
+          >
+            Cancel
+          </button>
+        </form>
+      )}
+      {savedScenarios.length > 0 && (
+        <section aria-label="Saved calculator scenarios" className="border-t border-neutral-200 pt-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="font-serif text-[18px] leading-tight text-neutral-950">Saved scenarios</h3>
+            <span className="text-xs tabular-nums text-neutral-500">
+              {savedScenarios.length} of {MAX_SAVED_CALCULATOR_SCENARIOS}
+            </span>
+          </div>
+          <ul className="mt-2 divide-y divide-neutral-200/70">
+            {savedScenarios.map((scenario) => {
+              const scenarioResult = calculateCalculatorResult(data, scenario.values);
+              return (
+                <li key={scenario.name} className="grid gap-2 py-3 first:pt-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                      <h4 className="break-words text-[14px] font-medium text-neutral-900">{scenario.name}</h4>
+                      <span className="text-[13px] text-neutral-600">{data.resultLabel}</span>
+                      {scenarioResult === null ? (
+                        <span className="text-[13px] text-rose-700" role="status">Inputs are no longer valid.</span>
+                      ) : (
+                        <output
+                          aria-label={`${data.resultLabel} for ${scenario.name}`}
+                          className="font-serif text-[20px] tabular-nums text-brand-purple"
+                        >
+                          {formatCalculatorResult(scenarioResult)}
+                        </output>
+                      )}
+                    </div>
+                    <div role="list" className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[13px] leading-relaxed text-neutral-600">
+                      {data.inputs.map((input) => (
+                        <div key={input.id} role="listitem" className="break-words">
+                          <span className="font-medium text-neutral-700">{input.label}:</span>{" "}
+                          <span className="tabular-nums">{scenario.values[input.id]}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1 sm:justify-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setValues({ ...scenario.values });
+                        setStatusMessage(`Restored scenario ${scenario.name}.`);
+                      }}
+                      className="rounded-full px-2.5 py-1 text-xs font-medium text-neutral-700 transition-colors hover:bg-brand-blue-light hover:text-brand-purple focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple"
+                    >
+                      Restore
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSavedScenarios((current) => current.filter((item) => item.name !== scenario.name));
+                        setStatusMessage(`Deleted scenario ${scenario.name}.`);
+                      }}
+                      aria-label={`Delete scenario ${scenario.name}`}
+                      className="rounded-full px-2.5 py-1 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          {scenarioCapacityReached && (
+            <p className="mt-1 text-xs text-neutral-500">Delete a saved scenario to make room for another.</p>
+          )}
+        </section>
+      )}
     </section>
   );
 };
+
+export const MAX_SAVED_CALCULATOR_SCENARIOS = 5;
+export const MAX_SCENARIO_NAME_LENGTH = 40;
+
+export interface SavedCalculatorScenario {
+  name: string;
+  values: Record<string, string>;
+}
+
+export function normalizeScenarioName(value: string): string | null {
+  const name = value.trim();
+  return name.length > 0 && name.length <= MAX_SCENARIO_NAME_LENGTH ? name : null;
+}
+
+export function nextScenarioName(scenarios: SavedCalculatorScenario[]): string {
+  let index = 1;
+  const names = new Set(scenarios.map(({ name }) => name.toLowerCase()));
+  while (names.has(`scenario ${index}`.toLowerCase())) index += 1;
+  return `Scenario ${index}`;
+}
+
+export function snapshotCalculatorValues(
+  data: RippleCalculatorPayload,
+  values: Record<string, string>
+): Record<string, string> | null {
+  const snapshot: Record<string, string> = {};
+  for (const input of data.inputs) {
+    const value = values[input.id];
+    if (typeof value !== "string" || value.trim() === "") return null;
+    const numericValue = Number(value);
+    if (!Number.isFinite(numericValue) || numericValue < input.min || numericValue > input.max) return null;
+    snapshot[input.id] = value;
+  }
+  return snapshot;
+}
+
+export function readSavedCalculatorScenarios(
+  data: RippleCalculatorPayload,
+  stateKey: string | undefined,
+  storage?: Pick<Storage, "getItem" | "setItem">
+): SavedCalculatorScenario[] {
+  const stored = readInteractiveUiState(stateKey, storage);
+  if (!stored || typeof stored !== "object" || !("savedScenarios" in stored) || !Array.isArray(stored.savedScenarios)) {
+    return [];
+  }
+  const scenarios: SavedCalculatorScenario[] = [];
+  const names = new Set<string>();
+  for (const candidate of stored.savedScenarios) {
+    if (!candidate || typeof candidate !== "object" || !("name" in candidate) || !("values" in candidate)) continue;
+    const name = typeof candidate.name === "string" ? normalizeScenarioName(candidate.name) : null;
+    if (!name || names.has(name.toLowerCase())) continue;
+    const values = candidate.values;
+    if (!values || typeof values !== "object" || Array.isArray(values)) continue;
+    const snapshot = snapshotCalculatorValues(data, values as Record<string, string>);
+    if (!snapshot) continue;
+    scenarios.push({ name, values: snapshot });
+    names.add(name.toLowerCase());
+    if (scenarios.length === MAX_SAVED_CALCULATOR_SCENARIOS) break;
+  }
+  return scenarios;
+}
+
+export function calculateCalculatorResult(
+  data: RippleCalculatorPayload,
+  values: Record<string, string>
+): number | null {
+  const snapshot = snapshotCalculatorValues(data, values);
+  if (!snapshot) return null;
+  const numericValues = Object.fromEntries(
+    Object.entries(snapshot).map(([id, value]) => [id, Number(value)])
+  );
+  try {
+    return evaluateRippleCalculatorExpression(data.expression, numericValues);
+  } catch {
+    return null;
+  }
+}
+
+function formatCalculatorResult(value: number): string {
+  return new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value);
+}
 
 function initialCalculatorDefaults(data: RippleCalculatorPayload): Record<string, string> {
   return Object.fromEntries(
@@ -196,12 +419,13 @@ function initialCalculatorDefaults(data: RippleCalculatorPayload): Record<string
   );
 }
 
-function readCalculatorValues(
+export function readCalculatorValues(
   data: RippleCalculatorPayload,
-  stateKey: string | undefined
+  stateKey: string | undefined,
+  storage?: Pick<Storage, "getItem" | "setItem">
 ): Record<string, string> {
   const defaults = initialCalculatorDefaults(data);
-  const saved = readInteractiveUiState(stateKey);
+  const saved = readInteractiveUiState(stateKey, storage);
   if (!saved || typeof saved !== "object" || !("values" in saved)) return defaults;
   const savedValues = saved.values;
   if (!savedValues || typeof savedValues !== "object") return defaults;

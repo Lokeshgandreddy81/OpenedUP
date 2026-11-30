@@ -5,6 +5,7 @@ export default defineConfig({
   testMatch: [
     "tests/mobile-*.spec.ts",
     "frontend/e2e/visual-pipeline.spec.ts",
+    "frontend/e2e/saved-calculator-scenarios.spec.ts",
     "frontend/e2e/agent-swarm-tools.spec.ts",
     "frontend/e2e/multi-chat-concurrency.spec.ts",
   ],

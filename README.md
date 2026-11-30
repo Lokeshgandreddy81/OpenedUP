@@ -98,6 +98,7 @@ The root [`package.json`](package.json) owns the current workspace commands; CI 
 - [Feature implementation notes](specs/)
 - [Multi-agent chat lifecycle rationale](specs/done/multi-agent-workflow/README.md)
 - [Intelligent UI evolution plan](specs/intelligent-ui-evolution/README.md)
+- [Sara project planning interactions](specs/intelligent-ui-planning/README.md)
 - [Knowledge map and answer review](specs/knowledge-map-answer-review/README.md)
 
 ## Security
