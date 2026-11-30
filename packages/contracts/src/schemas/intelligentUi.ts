@@ -685,6 +685,124 @@ const PresentationQuestionnaireBlockSchema = z
     });
   });
 
+const DecisionGuideIdSchema = z.string().trim().min(1).max(64);
+
+const PresentationDecisionGuideBlockSchema = z
+  .object({
+    kind: z.literal("decision_guide"),
+    title: z.string().trim().min(1).max(200),
+    options: z
+      .array(
+        z
+          .object({
+            id: DecisionGuideIdSchema,
+            title: z.string().trim().min(1).max(160),
+            summary: z.string().trim().min(1).max(500),
+          })
+          .strict()
+      )
+      .min(2)
+      .max(4),
+    questions: z
+      .array(
+        z
+          .object({
+            id: DecisionGuideIdSchema,
+            question: z.string().trim().min(1).max(300),
+            description: z.string().trim().min(1).max(500).optional(),
+            choices: z
+              .array(
+                z
+                  .object({
+                    id: DecisionGuideIdSchema,
+                    label: z.string().trim().min(1).max(160),
+                    effects: z
+                      .array(
+                        z
+                          .object({
+                            optionId: DecisionGuideIdSchema,
+                            impact: z.enum(["supports", "tradeoff"]),
+                            text: z.string().trim().min(1).max(300),
+                          })
+                          .strict()
+                      )
+                      .min(2)
+                      .max(4),
+                  })
+                  .strict()
+              )
+              .min(2)
+              .max(4),
+          })
+          .strict()
+      )
+      .min(2)
+      .max(5),
+  })
+  .strict()
+  .superRefine((guide, context) => {
+    const addDuplicateIssues = (ids: string[], path: Array<string | number>, label: string) => {
+      const seen = new Set<string>();
+      ids.forEach((id, index) => {
+        if (seen.has(id)) {
+          context.addIssue({
+            code: "custom",
+            path: [...path, index, "id"],
+            message: `${label} IDs must be unique.`,
+          });
+        }
+        seen.add(id);
+      });
+    };
+    const optionIds = guide.options.map((option) => option.id);
+    const optionIdSet = new Set(optionIds);
+    addDuplicateIssues(optionIds, ["options"], "Option");
+    addDuplicateIssues(
+      guide.questions.map((question) => question.id),
+      ["questions"],
+      "Question"
+    );
+
+    guide.questions.forEach((question, questionIndex) => {
+      const questionPath: Array<string | number> = ["questions", questionIndex];
+      addDuplicateIssues(
+        question.choices.map((choice) => choice.id),
+        [...questionPath, "choices"],
+        "Choice"
+      );
+      question.choices.forEach((choice, choiceIndex) => {
+        const seenEffects = new Set<string>();
+        const effectPath = [...questionPath, "choices", choiceIndex, "effects"];
+        choice.effects.forEach((effect, effectIndex) => {
+          if (seenEffects.has(effect.optionId)) {
+            context.addIssue({
+              code: "custom",
+              path: [...effectPath, effectIndex, "optionId"],
+              message: "Each choice may declare one effect per option.",
+            });
+          }
+          seenEffects.add(effect.optionId);
+          if (!optionIdSet.has(effect.optionId)) {
+            context.addIssue({
+              code: "custom",
+              path: [...effectPath, effectIndex, "optionId"],
+              message: "Choice effects must reference a declared option.",
+            });
+          }
+        });
+        optionIds.forEach((optionId) => {
+          if (!seenEffects.has(optionId)) {
+            context.addIssue({
+              code: "custom",
+              path: effectPath,
+              message: "Each choice must declare an effect for every option.",
+            });
+          }
+        });
+      });
+    });
+  });
+
 export const CompositePresentationBlockSchema = z.discriminatedUnion("kind", [
   PresentationTextBlockSchema,
   PresentationCalloutBlockSchema,
@@ -694,6 +812,7 @@ export const CompositePresentationBlockSchema = z.discriminatedUnion("kind", [
   PresentationDiagramBlockSchema,
   z.object({ kind: z.literal("chart"), chart: ChartVisualPayloadSchema }),
   PresentationQuestionnaireBlockSchema,
+  PresentationDecisionGuideBlockSchema,
 ]);
 
 export const CompositePresentationPayloadSchema = z.object({
@@ -708,6 +827,7 @@ export const RippleCalculatorPayloadSchema = z
     type: z.literal("ripple_calculator"),
     title: nonEmptyText,
     summary: z.string().trim().max(500).optional(),
+    assumptions: z.array(z.string().trim().min(1).max(300)).min(1).max(8).optional(),
     expression: z.string().trim().min(1).max(200),
     resultLabel: nonEmptyText,
     inputs: z
@@ -720,6 +840,7 @@ export const RippleCalculatorPayloadSchema = z
             min: finiteNumber,
             max: finiteNumber,
             step: finiteNumber.positive().optional(),
+            control: z.enum(["number", "slider"]).optional(),
           })
           .strict()
       )

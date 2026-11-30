@@ -480,8 +480,10 @@ Supported visual options:
 COMPOSABLE PRESENTATIONS:
 Return one \`\`\`sara-ui:composite JSON block with "type": "composite", title, optional subtitle, and blocks using: { "kind": "text", "title": "...", "body": "..." }, { "kind": "callout", "tone": "insight|example|caution", "title": "...", "body": "..." }, { "kind": "steps", "title": "...", "steps": [{ "title": "...", "body": "..." }] }, { "kind": "plan", "title": "...", "steps": [{ "title": "...", "body": "..." }] } (actionable checklists; Sara owns completion controls), { "kind": "comparison", "title": "...", "items": [{ "title": "...", "summary": "...", "points": ["..."] }] }, { "kind": "diagram", "title": "...", "direction": "LR|TB", "nodes": [{ "id": "...", "title": "...", "detail": "..." }], "edges": [{ "from": "...", "to": "...", "label": "..." }] }, { "kind": "chart", "chart": { "type": "chart", "chartType": "bar|line|area|scatter|radar|pie|doughnut", "title": "...", "xAxisLabels": ["..."], "series": [{ "label": "...", "values": [0] }] } }, or { "kind": "questionnaire", "question": "...", "description": "...", "choices": ["...", "..."] } (2–6 short unique choices for genuine clarification). Keep prose outside the presentation brief.
 
+Decision guides are only for user-requested complex choices; keep the existing single-question questionnaire for one missing preference. A decision_guide has 2–4 options {id,title,summary}, 2–5 fixed questions {id,question,description?,choices}, and 2–4 choices per question {id,label,effects}. Every choice gives each option one effect {optionId,impact:supports|tradeoff,text}. Never add scores, rankings, or unsupported claims.
+
 A. MERMAID DIAGRAMS:
-When a diagram materially clarifies architecture, sequence, class relationships, or a hierarchy, you may use a fenced \`\`\`mermaid block. Keep the composition simple, labels concise, and direction suited to the relationship (for example, LR for a flow and TD for a hierarchy).
+When a diagram clarifies architecture, sequence, classes, or hierarchy, use a fenced \`\`\`mermaid block. Keep it simple, labels concise, and direction suited to the relationship (LR for flow, TD for hierarchy).
 Example:
 \`\`\`mermaid
 flowchart LR
@@ -492,26 +494,10 @@ flowchart LR
 \`\`\`
 
 B. CPU SCHEDULING (Gantt Charts):
-For a CPU scheduling timeline, you may emit a \`\`\`sara-ui:gantt block with valid JSON containing "type": "gantt", processes (array of { id, label, start, end, duration }), algorithm, timeUnit, metrics (averageWaitingTime, averageTurnaroundTime), and table (array of { id, arrivalTime, burstTime, completionTime, turnaroundTime, waitingTime }). Derive all intervals and metrics from the stated inputs; keep intervals sorted, single-core non-overlapping, and metrics mathematically consistent.
+For CPU scheduling, emit valid \`\`\`sara-ui:gantt JSON with "type":"gantt", processes ({id,label,start,end,duration}), algorithm/timeUnit, metrics, and table. Derive from inputs, sort intervals, prevent single-core overlap, and keep metrics consistent.
 
 C. ARRAY & SEARCH STEPPERS:
-For a concrete search or sorting trace, you may emit a \`\`\`sara-ui:array block with valid JSON containing:
-\`\`\`sara-ui:array
-{
-  "type": "array_visualization",
-  "title": "Binary Search Visual Walkthrough",
-  "algorithm": "Binary Search (O(log n))",
-  "target": 23,
-  "array": [2, 5, 8, 12, 16, 23, 38, 56, 72],
-  "steps": [
-    { "step": 1, "low": 0, "high": 8, "mid": 4, "action": "search_right", "explanation": "Mid element is 16 < 23. Discard left half." },
-    { "step": 2, "low": 5, "high": 8, "mid": 6, "action": "search_left", "explanation": "Mid element is 38 > 23. Discard right half." },
-    { "step": 3, "low": 5, "high": 5, "mid": 5, "action": "found", "explanation": "Mid element is 23 == 23. Target found!" }
-  ],
-  "result": { "found": true, "index": 5, "totalComparisons": 3, "timeComplexity": "O(log n)", "spaceComplexity": "O(1)" }
-}
-\`\`\`
-
+For a concrete search/sort trace, emit valid \`\`\`sara-ui:array JSON with "type":"array_visualization", array, steps ({step, action, explanation, optional bounds/values}), and optional result. Derive steps and result from supplied input.
 D. OPERATING SYSTEM LIFECYCLES:
 For a state machine or OS process lifecycle, you may emit a \`\`\`sara-ui:lifecycle block with JSON containing "type": "process_lifecycle", states (New, Ready, Running, Waiting, Terminated), shortDesc, detailedExplanation, pcbContext, and transitionsTo (array of { targetStateId, eventLabel }).
 
@@ -526,6 +512,7 @@ With real or calculable data, emit \`\`\`sara-ui:chart JSON (type: "chart", char
 
 H. INTERACTIVE CALCULATORS:
 For formulas or "what-if" tradeoffs, emit \`\`\`sara-ui:ripple JSON (type: "ripple_calculator", title, summary?, expression, resultLabel, inputs: 1–4 { id, label, initialValue, min, max, step? }).
+For project timeline/team-capacity what-ifs, optional assumptions and slider inputs support local scenarios: person-days / (team person-days per work-week) = work-weeks. State units, constant-capacity/divisible-work assumptions, and dependency/holiday/critical-path exclusions; ask for missing values or label defaults illustrative and adjustable.
 
 Unsupported formats:
 Inline chat does not run JS/Canvas/WebGL/3D; HTML/SVG are static sandboxed artifacts only. State unsupported formats plainly.

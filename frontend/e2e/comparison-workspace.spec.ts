@@ -657,6 +657,157 @@ test.describe("comparison workspace integration", () => {
     await expect(resetButton).toBeDisabled();
   });
 
+  test("project planning simulator keeps slider and numeric inputs synchronized at mobile width", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/intelligent-ui-chat-preview.html?case=project-planning");
+
+    const calculator = page.getByRole("region", { name: "Project timeline and capacity" });
+    await expect(calculator).toBeVisible();
+    await expect(calculator.getByText("Effort is measured in person-days.")).toBeVisible();
+    await expect(calculator.getByText("Estimated duration (weeks)")).toBeVisible();
+    await expect(page.getByText("4", { exact: true })).toBeVisible();
+    const desktopDimensions = await calculator.evaluate((element) => ({
+      width: element.getBoundingClientRect().width,
+      scrollWidth: element.scrollWidth,
+      clientWidth: element.clientWidth,
+      documentWidth: document.documentElement.scrollWidth,
+    }));
+    expect(desktopDimensions.width).toBeLessThanOrEqual(1440);
+    expect(desktopDimensions.scrollWidth - desktopDimensions.clientWidth).toBeLessThanOrEqual(1);
+    expect(desktopDimensions.documentWidth).toBeLessThanOrEqual(1440);
+    await calculator.screenshot({ path: "test-results/intelligent-ui-project-planning-desktop.png" });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.reload();
+
+    await expect(calculator).toBeVisible();
+    await expect(calculator.getByText("Effort is measured in person-days.")).toBeVisible();
+    await expect(calculator.getByText("Team capacity stays steady each week.")).toBeVisible();
+    await expect(calculator.getByText("Work is treated as sequential; dependencies and calendar time are not modeled.")).toBeVisible();
+    await expect(calculator.getByText("Estimated duration (weeks)")).toBeVisible();
+    await expect(page.getByText("4", { exact: true })).toBeVisible();
+
+    const effortSlider = calculator.getByRole("slider", {
+      name: "Estimated effort (person-days) slider",
+    });
+    const effortInput = calculator.getByRole("spinbutton", {
+      name: "Estimated effort (person-days) value",
+    });
+    await expect(effortSlider).toHaveValue("40");
+    await expect(effortInput).toHaveValue("40");
+
+    await effortSlider.focus();
+    await effortSlider.press("ArrowRight");
+    await expect(effortSlider).toHaveValue("50");
+    await expect(effortInput).toHaveValue("50");
+    await expect(page.getByText("5", { exact: true })).toBeVisible();
+
+    await effortInput.fill("80");
+    await expect(effortSlider).toHaveValue("80");
+    await expect(page.getByText("8", { exact: true })).toBeVisible();
+    const capacityInput = calculator.getByRole("spinbutton", {
+      name: "Team capacity (person-days per week) value",
+    });
+    await capacityInput.fill("5");
+    await expect(
+      calculator.getByRole("slider", { name: "Team capacity (person-days per week) slider" })
+    ).toHaveValue("5");
+    await expect(page.getByText("16", { exact: true })).toBeVisible();
+
+    const dimensions = await calculator.evaluate((element) => ({
+      width: element.getBoundingClientRect().width,
+      scrollWidth: element.scrollWidth,
+      clientWidth: element.clientWidth,
+      documentWidth: document.documentElement.scrollWidth,
+    }));
+    expect(dimensions.width).toBeLessThanOrEqual(375);
+    expect(dimensions.scrollWidth - dimensions.clientWidth).toBeLessThanOrEqual(1);
+    expect(dimensions.documentWidth).toBeLessThanOrEqual(375);
+    await calculator.screenshot({ path: "test-results/intelligent-ui-project-planning-mobile.png" });
+  });
+
+  test("decision guide preserves answers, shows selected trade-offs, and submits only on Continue", async ({
+    page,
+  }) => {
+    const checkOverflow = async (guide: ReturnType<typeof page.getByRole>, viewportWidth: number) => {
+      const dimensions = await guide.evaluate((element) => ({
+        width: element.getBoundingClientRect().width,
+        scrollWidth: element.scrollWidth,
+        clientWidth: element.clientWidth,
+        documentWidth: document.documentElement.scrollWidth,
+      }));
+      expect(dimensions.width).toBeLessThanOrEqual(viewportWidth);
+      expect(dimensions.scrollWidth - dimensions.clientWidth).toBeLessThanOrEqual(1);
+      expect(dimensions.documentWidth).toBeLessThanOrEqual(viewportWidth);
+    };
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/intelligent-ui-chat-preview.html?case=decision-guide");
+    let guide = page.getByRole("region", { name: "Choose a delivery approach" });
+    let next = guide.getByRole("button", { name: "Next" });
+    await expect(guide).toBeVisible();
+    await expect(next).toBeDisabled();
+    await guide.getByRole("button", { name: "Fixed date" }).click();
+    await expect(guide.getByText("Less buffer for changes.")).toBeVisible();
+    await expect(guide.getByText("Added capacity can protect the date.")).toBeVisible();
+    await expect(guide.getByText("More room to sequence work.")).toHaveCount(0);
+    await next.click();
+    await expect(guide.getByText("How much team capacity is available each week?")).toBeVisible();
+    await expect(guide.getByRole("button", { name: "Review trade-offs" })).toBeDisabled();
+    await guide.getByRole("button", { name: "Capacity is constrained" }).click();
+    await expect(guide.getByText("Temporary help can cover the capacity gap.")).toBeVisible();
+    await guide.getByRole("button", { name: "Back" }).click();
+    const fixedDate = guide.getByRole("button", { name: "Fixed date" });
+    await expect(fixedDate).toHaveAttribute("aria-pressed", "true");
+    await expect(guide.getByRole("button", { name: "Next" })).toBeEnabled();
+    await guide.getByRole("button", { name: "Next" }).click();
+    const constrainedCapacity = guide.getByRole("button", { name: "Capacity is constrained" });
+    await expect(constrainedCapacity).toHaveAttribute("aria-pressed", "true");
+    await guide.getByRole("button", { name: "Review trade-offs" }).click();
+    await expect(guide.getByText("Trade-offs from your answers")).toBeVisible();
+    await expect(guide.getByRole("heading", { name: "Core team" })).toBeVisible();
+    await expect(guide.getByRole("heading", { name: "Add short-term support" })).toBeVisible();
+    await expect(guide.getByText("Less buffer for changes.")).toBeVisible();
+    await expect(guide.getByText("Temporary help can cover the capacity gap.")).toBeVisible();
+    await expect(guide.getByText("More room to sequence work.")).toHaveCount(0);
+    await checkOverflow(guide, 1440);
+    await guide.screenshot({ path: "test-results/intelligent-ui-decision-guide-desktop.png" });
+    await guide.getByRole("button", { name: "Continue with these answers" }).click();
+    const desktopSubmission = page.locator('p[role="status"]');
+    await expect(desktopSubmission).toContainText("Decision guide answers:");
+    await expect(desktopSubmission).toContainText("A: Fixed date");
+    await expect(desktopSubmission).toContainText("A: Capacity is constrained");
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/intelligent-ui-chat-preview.html?case=decision-guide");
+    guide = page.getByRole("region", { name: "Choose a delivery approach" });
+    await expect(guide).toBeVisible();
+    await expect(guide.getByRole("button", { name: "Next" })).toBeDisabled();
+    await guide.getByRole("button", { name: "Fixed date" }).click();
+    await guide.getByRole("button", { name: "Next" }).click();
+    await guide.getByRole("button", { name: "Capacity is constrained" }).click();
+    await guide.getByRole("button", { name: "Review trade-offs" }).click();
+    await expect(guide.getByText("Trade-offs from your answers")).toBeVisible();
+    await expect(guide.getByText("Added capacity can protect the date.")).toBeVisible();
+    await checkOverflow(guide, 375);
+    const continueButton = guide.getByRole("button", { name: "Continue with these answers" });
+    const jumpToLatest = page.getByRole("button", { name: "Jump to latest message" });
+    await expect(jumpToLatest).toBeVisible();
+    const continueBounds = await continueButton.boundingBox();
+    const jumpBounds = await jumpToLatest.boundingBox();
+    expect(continueBounds).not.toBeNull();
+    expect(jumpBounds).not.toBeNull();
+    if (!continueBounds || !jumpBounds) throw new Error("Expected visible decision-guide footer controls.");
+    expect(continueBounds.x + continueBounds.width + 4).toBeLessThanOrEqual(jumpBounds.x);
+    await guide.screenshot({ path: "test-results/intelligent-ui-decision-guide-mobile.png" });
+    await continueButton.click();
+    const mobileSubmission = page.locator('p[role="status"]');
+    await expect(mobileSubmission).toContainText("A: Fixed date");
+    await expect(mobileSubmission).toContainText("A: Capacity is constrained");
+  });
+
   test("unsupported A2UI components show a visual error and keep adjacent text", async ({
     page,
   }) => {

@@ -39,6 +39,146 @@ test("composite questionnaire blocks require a bounded set of unique answer choi
     }).success,
     false
   );
+  assert.equal(CompositePresentationPayloadSchema.parse(base).blocks[0]?.kind, "questionnaire");
+});
+
+test("decision guides require unique IDs and complete per-choice option effects", () => {
+  const guide = {
+    type: "composite",
+    title: "Choose a project plan",
+    blocks: [
+      {
+        kind: "decision_guide",
+        title: "Project planning guide",
+        options: [
+          { id: "steady", title: "Steady delivery", summary: "Keep capacity predictable." },
+          { id: "fast", title: "Faster delivery", summary: "Add capacity to shorten the schedule." },
+        ],
+        questions: [
+          {
+            id: "deadline",
+            question: "How soon must this ship?",
+            description: "Choose the closest target.",
+            choices: [
+              {
+                id: "flexible",
+                label: "Flexible",
+                effects: [
+                  { optionId: "steady", impact: "supports", text: "Fits a steady pace." },
+                  { optionId: "fast", impact: "tradeoff", text: "Extra capacity may be unnecessary." },
+                ],
+              },
+              {
+                id: "fixed",
+                label: "Fixed date",
+                effects: [
+                  { optionId: "steady", impact: "tradeoff", text: "Could miss the date." },
+                  { optionId: "fast", impact: "supports", text: "More capacity can protect the date." },
+                ],
+              },
+            ],
+          },
+          {
+            id: "capacity",
+            question: "Can the team add capacity?",
+            choices: [
+              {
+                id: "no",
+                label: "No",
+                effects: [
+                  { optionId: "steady", impact: "supports", text: "Uses the current team." },
+                  { optionId: "fast", impact: "tradeoff", text: "Needs additional people." },
+                ],
+              },
+              {
+                id: "yes",
+                label: "Yes",
+                effects: [
+                  { optionId: "steady", impact: "tradeoff", text: "May leave time unused." },
+                  { optionId: "fast", impact: "supports", text: "Can shorten the timeline." },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  assert.equal(CompositePresentationPayloadSchema.safeParse(guide).success, true);
+
+  const block = guide.blocks[0]!;
+  const firstQuestion = block.questions[0]!;
+  const secondQuestion = block.questions[1]!;
+  const firstChoice = firstQuestion.choices[0]!;
+  const secondChoice = firstQuestion.choices[1]!;
+  const firstOption = block.options[0]!;
+  const secondOption = block.options[1]!;
+  const invalidCases = [
+    { ...block, options: [firstOption] },
+    { ...block, options: [firstOption, { ...secondOption, id: firstOption.id }] },
+    { ...block, questions: [firstQuestion] },
+    {
+      ...block,
+      questions: [
+        { ...firstQuestion, id: secondQuestion.id },
+        secondQuestion,
+      ],
+    },
+    {
+      ...block,
+      questions: [
+        {
+          ...firstQuestion,
+          choices: [firstChoice, { ...secondChoice, id: firstChoice.id }],
+        },
+        secondQuestion,
+      ],
+    },
+    {
+      ...block,
+      questions: [
+        {
+          ...firstQuestion,
+          choices: [
+            {
+              ...firstChoice,
+              effects: [firstChoice.effects[0]!, { ...firstChoice.effects[1]!, optionId: "missing" }],
+            },
+            secondChoice,
+          ],
+        },
+        secondQuestion,
+      ],
+    },
+    {
+      ...block,
+      questions: [
+        {
+          ...firstQuestion,
+          choices: [
+            { ...firstChoice, effects: [firstChoice.effects[0]!] },
+            secondChoice,
+          ],
+        },
+        secondQuestion,
+      ],
+    },
+    { ...block, unexpected: true },
+    {
+      ...block,
+      options: [{ ...firstOption, summary: "   " }, secondOption],
+    },
+  ];
+  for (const invalidGuide of invalidCases) {
+    assert.equal(
+      CompositePresentationPayloadSchema.safeParse({
+        type: "composite",
+        title: "Choose a project plan",
+        blocks: [invalidGuide],
+      }).success,
+      false
+    );
+  }
 });
 
 test("composite plans accept only bounded step data and reject model-selected actions", () => {

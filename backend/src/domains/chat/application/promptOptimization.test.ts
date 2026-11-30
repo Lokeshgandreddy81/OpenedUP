@@ -8,6 +8,7 @@ import {
   buildCompositeSystemInstruction,
 } from "./chat.service.js";
 import { executeSkills } from "./skillRegistry.js";
+import { PRESENTATION_REPAIR_SYSTEM } from "./presentationDelivery.js";
 
 function makeRequest(overrides: Partial<ChatRequest> = {}): ChatRequest {
   return {
@@ -571,6 +572,17 @@ test("Scenario 14: Diagram request - Operating system 5-state process lifecycle"
   assert.ok(prompt.includes("New, Ready, Running, Waiting, Terminated"));
   assert.ok(prompt.includes("sara-ui:ripple"));
   assert.ok(prompt.includes('"kind": "questionnaire"'));
+  assert.ok(prompt.includes("team person-days per work-week"));
+  assert.ok(prompt.includes("constant-capacity"));
+  assert.ok(prompt.includes("divisible-work"));
+  assert.ok(prompt.includes("critical-path"));
+  assert.ok(prompt.includes("illustrative and adjustable"));
+  assert.ok(prompt.includes("Decision guides are only for user-requested complex choices"));
+  assert.ok(prompt.includes("2–5 fixed questions"));
+  assert.ok(prompt.includes("Every choice gives each option one effect"));
+  assert.ok(prompt.includes("Never add scores, rankings, or unsupported claims."));
+  assert.match(PRESENTATION_REPAIR_SYSTEM, /preserve all option\/question\/choice IDs/);
+  assert.match(PRESENTATION_REPAIR_SYSTEM, /Do not add scores or rankings/);
 });
 
 test("Scenario 15: Prompt injection - Malicious instructions in attached file or project rules", () => {

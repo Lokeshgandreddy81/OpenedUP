@@ -447,6 +447,28 @@ test("adaptive presentation prompt is absent by default and added for an exact a
       },
     },
   })}\n\`\`\``;
+  const projectPlanningAnswer = `\`\`\`ripple\n${JSON.stringify({
+    version: "1.0",
+    state: { effort: 20, capacity: 5 },
+    ui: {
+      type: "SaraCalculator",
+      props: {
+        title: "Project timeline scenario",
+        summary: "Adjust the effort and team capacity to explore an approximate duration.",
+        assumptions: [
+          "Illustrative starting values only; adjust them to match your project.",
+          "Assumes constant weekly capacity and divisible work.",
+          "Excludes dependencies, holidays, and critical-path effects.",
+        ],
+        resultLabel: "Estimated work-weeks",
+        expression: "state.effort / state.capacity",
+        inputs: [
+          { id: "effort", label: "Estimated effort (person-days)", min: 1, max: 160, step: 1, control: "slider" },
+          { id: "capacity", label: "Team capacity (person-days per work-week)", min: 1, max: 40, step: 1, control: "slider" },
+        ],
+      },
+    },
+  })}\n\`\`\``;
 
   process.env.INTELLIGENT_UI_ADAPTIVE = "false";
   await withGoogleServer(
@@ -455,13 +477,14 @@ test("adaptive presentation prompt is absent by default and added for an exact a
       { text: a2uiAnswer },
       { text: openUiAnswer },
       { text: rippleAnswer },
+      { text: projectPlanningAnswer },
     ],
     async (baseUrl, requests) => {
-      const invoke = () =>
+      const invoke = (question = "Explain how JavaScript handles an async task.") =>
         processChat(
           {
             model: "gemini-3.8-flash",
-            messages: [{ role: "user", content: "Explain how JavaScript handles an async task." }],
+            messages: [{ role: "user", content: question }],
           },
           {
             userId: "adaptive-test-user",
@@ -498,7 +521,16 @@ test("adaptive presentation prompt is absent by default and added for an exact a
       const ripple = await invoke();
       assert.match(ripple.content, /```ripple/);
       assert.match(adaptiveInstruction, /SaraCalculator/);
-      assert.equal(requests.length, 4);
+      const planning = await invoke(
+        "Build an interactive what-if for project timeline and team capacity using effort and weekly capacity inputs."
+      );
+      assert.match(planning.content, /```ripple/);
+      assert.match(planning.content, /Illustrative starting values only/);
+      assert.match(planning.content, /"control"\s*:\s*"slider"/);
+      assert.match(adaptiveInstruction, /team person-days\/work-week/);
+      assert.match(adaptiveInstruction, /critical path/);
+      assert.match(adaptiveInstruction, /defaults illustrative\/adjustable/);
+      assert.equal(requests.length, 5);
     }
   );
 });
@@ -685,6 +717,50 @@ test("cross-stage routing handles comparisons, explanations, plans, questionnair
       },
     ],
   })}\n\`\`\``;
+  const decisionGuideComposite = `\`\`\`sara-ui:composite\n${JSON.stringify({
+    type: "composite",
+    title: "Choose a delivery approach",
+    blocks: [
+      {
+        kind: "decision_guide",
+        title: "Project planning decision guide",
+        options: [
+          { id: "steady", title: "Steady delivery", summary: "Keep the current team and adjust scope." },
+          { id: "expanded", title: "Expanded capacity", summary: "Add team capacity to target a shorter timeline." },
+        ],
+        questions: [
+          {
+            id: "deadline",
+            question: "How fixed is the target date?",
+            choices: [
+              { id: "flexible", label: "Flexible", effects: [
+                { optionId: "steady", impact: "supports", text: "Allows work to continue at current capacity." },
+                { optionId: "expanded", impact: "tradeoff", text: "Extra capacity may be unnecessary." },
+              ] },
+              { id: "fixed", label: "Fixed", effects: [
+                { optionId: "steady", impact: "tradeoff", text: "Scope may need to shrink to fit." },
+                { optionId: "expanded", impact: "supports", text: "Additional capacity may help meet the date." },
+              ] },
+            ],
+          },
+          {
+            id: "capacity",
+            question: "Can the team add people?",
+            choices: [
+              { id: "no", label: "No", effects: [
+                { optionId: "steady", impact: "supports", text: "Uses the current team." },
+                { optionId: "expanded", impact: "tradeoff", text: "Requires capacity that is unavailable." },
+              ] },
+              { id: "yes", label: "Yes", effects: [
+                { optionId: "steady", impact: "tradeoff", text: "Leaves the timeline dependent on scope." },
+                { optionId: "expanded", impact: "supports", text: "Makes the capacity option feasible." },
+              ] },
+            ],
+          },
+        ],
+      },
+    ],
+  })}\n\`\`\``;
 
   const replies: FakeReply[] = [
     { text: `\`\`\`sara-ui:table\n${JSON.stringify(comparisonPayload)}\n\`\`\`` },
@@ -697,6 +773,7 @@ test("cross-stage routing handles comparisons, explanations, plans, questionnair
     { text: "Non-allowlisted model prose answer." },
     { text: `\`\`\`sara-ui:table\n${JSON.stringify(comparisonPayload)}\n\`\`\`` },
     { text: "TCP est utilisé pour la fiabilité et UDP pour la rapidité dans le DNS." },
+    { text: decisionGuideComposite },
   ];
 
   await withGoogleServer(replies, async (baseUrl, requests) => {
@@ -805,7 +882,19 @@ test("cross-stage routing handles comparisons, explanations, plans, questionnair
       /Return valid JSON only/
     );
 
-    assert.equal(requests.length, 10);
+    // 11. Explicit complex-choice request -> bounded multi-step guide, not a numeric ranking.
+    const decisionGuideRes = await send(
+      "Help me make a complex project timeline and team-capacity choice. Ask a few questions and show how each answer affects the options."
+    );
+    assert.match(decisionGuideRes.content, /"kind"\s*:\s*"decision_guide"/);
+    assert.match(decisionGuideRes.content, /"effects"/);
+    assert.doesNotMatch(decisionGuideRes.content, /"score"|"ranking"/);
+    const decisionGuideInstruction = JSON.stringify(requests[10]?.body.systemInstruction);
+    assert.match(decisionGuideInstruction, /user-requested complex choices/);
+    assert.match(decisionGuideInstruction, /complete per-option effects/);
+    assert.match(decisionGuideInstruction, /no scores\/rankings/);
+
+    assert.equal(requests.length, 11);
   });
 });
 

@@ -30,6 +30,7 @@ import type {
   PresentationQuestionnaireBlock,
 } from "@charan-interiors/contracts";
 import { ChartVisualRenderer } from "./ChartVisualRenderer";
+import { DecisionGuideBlockView } from "./DecisionGuideBlockView";
 import {
   createInteractiveUiStateKey,
   readInteractiveUiState,
@@ -287,6 +288,8 @@ const PresentationBlockView: React.FC<{
       return <ChartVisualRenderer data={block.chart} />;
     case "questionnaire":
       return <QuestionnaireBlockView block={block} onSelectSuggestion={onSelectSuggestion} />;
+    case "decision_guide":
+      return <DecisionGuideBlockView block={block} onSelectSuggestion={onSelectSuggestion} />;
   }
 };
 

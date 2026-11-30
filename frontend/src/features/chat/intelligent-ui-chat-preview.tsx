@@ -104,6 +104,34 @@ ${JSON.stringify({
 \`\`\`
 
 The displayed amount is calculated from your current inputs.`;
+const projectPlanningContent = `Adjust effort and weekly capacity to explore a simple timeline estimate.
+
+\`\`\`ripple
+${JSON.stringify({
+  version: "1.0",
+  state: { effort: 40, capacity: 10 },
+  ui: {
+    type: "SaraCalculator",
+    props: {
+      title: "Project timeline and capacity",
+      summary: "Estimated duration is total effort divided by team capacity per week.",
+      assumptions: [
+        "Effort is measured in person-days.",
+        "Team capacity stays steady each week.",
+        "Work is treated as sequential; dependencies and calendar time are not modeled.",
+      ],
+      resultLabel: "Estimated duration (weeks)",
+      expression: "state.effort / state.capacity",
+      inputs: [
+        { id: "effort", label: "Estimated effort (person-days)", min: 10, max: 200, step: 10, control: "slider" },
+        { id: "capacity", label: "Team capacity (person-days per week)", min: 1, max: 40, step: 1, control: "slider" },
+      ],
+    },
+  },
+})}
+\`\`\`
+
+Use this ratio as a planning estimate, not a delivery commitment.`;
 const a2uiContent = `A short introduction stays readable.
 
 \`\`\`a2ui
@@ -212,6 +240,81 @@ const questionnaireContent = [
   "```",
 ].join("\n");
 
+const decisionGuideContent = [
+  "Answer two questions to compare the planning trade-offs.",
+  "```sara-ui:composite",
+  JSON.stringify({
+    type: "composite",
+    title: "Project team decision",
+    blocks: [
+      {
+        kind: "decision_guide",
+        title: "Choose a delivery approach",
+        options: [
+          {
+            id: "core-team",
+            title: "Core team",
+            summary: "Keep the current team focused on the highest-priority work.",
+          },
+          {
+            id: "add-support",
+            title: "Add short-term support",
+            summary: "Add temporary capacity to parallelize selected work.",
+          },
+        ],
+        questions: [
+          {
+            id: "deadline",
+            question: "How fixed is the delivery date?",
+            description: "Choose the schedule constraint that fits.",
+            choices: [
+              {
+                id: "fixed",
+                label: "Fixed date",
+                effects: [
+                  { optionId: "core-team", impact: "tradeoff", text: "Less buffer for changes." },
+                  { optionId: "add-support", impact: "supports", text: "Added capacity can protect the date." },
+                ],
+              },
+              {
+                id: "flexible",
+                label: "Flexible date",
+                effects: [
+                  { optionId: "core-team", impact: "supports", text: "More room to sequence work." },
+                  { optionId: "add-support", impact: "tradeoff", text: "Extra capacity may add coordination overhead." },
+                ],
+              },
+            ],
+          },
+          {
+            id: "capacity",
+            question: "How much team capacity is available each week?",
+            choices: [
+              {
+                id: "constrained",
+                label: "Capacity is constrained",
+                effects: [
+                  { optionId: "core-team", impact: "tradeoff", text: "The timeline may need more buffer." },
+                  { optionId: "add-support", impact: "supports", text: "Temporary help can cover the capacity gap." },
+                ],
+              },
+              {
+                id: "available",
+                label: "Capacity is available",
+                effects: [
+                  { optionId: "core-team", impact: "supports", text: "The current team can absorb the work." },
+                  { optionId: "add-support", impact: "tradeoff", text: "Extra help may not be necessary." },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  }),
+  "```",
+].join("\n\n");
+
 function createMessage(caseName: string): ChatMessage {
   const content =
     window.localStorage.getItem("intelligent_ui_full_trace_content") ??
@@ -229,6 +332,10 @@ function createMessage(caseName: string): ChatMessage {
             ? openUiContent
             : caseName === "ripple"
               ? rippleContent
+              : caseName === "project-planning"
+                ? projectPlanningContent
+                : caseName === "decision-guide"
+                  ? decisionGuideContent
               : caseName === "a2ui"
                 ? a2uiContent
                 : caseName === "questionnaire"

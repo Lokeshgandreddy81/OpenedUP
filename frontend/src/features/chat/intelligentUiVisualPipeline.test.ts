@@ -240,6 +240,96 @@ test("AssistantResponse renders every validated composite block through the host
   assert.match(markup, /Closing text remains visible\./);
 });
 
+test("AssistantResponse renders the first bounded decision-guide step through the composite catalog", async () => {
+  registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith("katex/dist/katex.min.css")) {
+        return { format: "module", source: "export default {};", shortCircuit: true };
+      }
+      return nextLoad(url, context);
+    },
+  });
+  const { AssistantResponse } = await import("./components/AssistantResponse.js");
+  const guide = {
+    kind: "decision_guide",
+    title: "Choose a project approach",
+    options: [
+      { id: "lean", title: "Lean team", summary: "A smaller team with more focused ownership." },
+      { id: "expanded", title: "Expanded team", summary: "More parallel capacity with added coordination." },
+    ],
+    questions: [
+      {
+        id: "deadline",
+        question: "How fixed is the delivery date?",
+        description: "Choose the schedule constraint that fits.",
+        choices: [
+          {
+            id: "fixed",
+            label: "Fixed date",
+            effects: [
+              { optionId: "lean", impact: "tradeoff", text: "Less room to absorb delays." },
+              { optionId: "expanded", impact: "supports", text: "More capacity can protect the date." },
+            ],
+          },
+          {
+            id: "flexible",
+            label: "Flexible date",
+            effects: [
+              { optionId: "lean", impact: "supports", text: "The team can sequence work carefully." },
+              { optionId: "expanded", impact: "tradeoff", text: "Extra coordination may not be needed." },
+            ],
+          },
+        ],
+      },
+      {
+        id: "handoffs",
+        question: "How much coordination can the team absorb?",
+        choices: [
+          {
+            id: "low",
+            label: "Keep handoffs low",
+            effects: [
+              { optionId: "lean", impact: "supports", text: "Fewer people can simplify ownership." },
+              { optionId: "expanded", impact: "tradeoff", text: "More contributors add handoffs." },
+            ],
+          },
+          {
+            id: "high",
+            label: "Coordination is manageable",
+            effects: [
+              { optionId: "lean", impact: "tradeoff", text: "Less parallel work may extend the schedule." },
+              { optionId: "expanded", impact: "supports", text: "Parallel work can use the added capacity." },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const markup = renderToStaticMarkup(
+    createElement(AssistantResponse, {
+      isStreaming: false,
+      content: [
+        "Compare the trade-offs.",
+        "```sara-ui:composite",
+        JSON.stringify({ type: "composite", title: "Project planning", blocks: [guide] }),
+        "```",
+      ].join("\n\n"),
+      onSelectSuggestion: () => {},
+    })
+  );
+
+  assert.match(markup, /data-presentation-block="decision_guide"/);
+  assert.match(markup, /Choose a project approach/);
+  assert.match(markup, /Question 1 of 2/);
+  assert.match(markup, /How fixed is the delivery date\?/);
+  assert.match(markup, /Fixed date/);
+  assert.match(markup, /Flexible date/);
+  assert.match(markup, /disabled=""[^>]*>Next<\/button>/);
+  assert.doesNotMatch(markup, /Less room to absorb delays\./);
+  assert.doesNotMatch(markup, /Continue with these answers/);
+  assert.match(markup, /Compare the trade-offs\./);
+});
+
 test("AssistantResponse renders an A2UI v0.9.1 Sara surface through native components and keeps prose", async () => {
   registerHooks({
     load(url, context, nextLoad) {
@@ -399,8 +489,51 @@ test("AssistantResponse renders a bounded Ripple calculator, updates no server s
   assert.match(markup, /Discount calculator/);
   assert.match(markup, />Price<\/span>/);
   assert.match(markup, />18<\/output>/);
+  assert.doesNotMatch(markup, /type="range"/);
   assert.match(markup, /The local tool is optional\./);
   assert.match(markup, /This stays as ordinary assistant text\./);
+});
+
+test("AssistantResponse renders planning assumptions and paired slider controls from shared values", async () => {
+  registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith("katex/dist/katex.min.css")) {
+        return { format: "module", source: "export default {};", shortCircuit: true };
+      }
+      return nextLoad(url, context);
+    },
+  });
+  const { AssistantResponse } = await import("./components/AssistantResponse.js");
+  const spec = {
+    version: "1.0",
+    state: { effort: 40 },
+    ui: {
+      type: "SaraCalculator",
+      props: {
+        title: "Project timeline estimate",
+        summary: "A simple capacity-based estimate.",
+        assumptions: ["Team capacity stays steady each week."],
+        resultLabel: "Estimated weeks",
+        expression: "state.effort / 10",
+        inputs: [
+          { id: "effort", label: "Effort (person-weeks)", min: 0, max: 100, step: 1, control: "slider" },
+        ],
+      },
+    },
+  };
+  const markup = renderToStaticMarkup(
+    createElement(AssistantResponse, {
+      isStreaming: false,
+      content: `\`\`\`ripple\n${JSON.stringify(spec)}\n\`\`\``,
+    })
+  );
+
+  assert.match(markup, /Planning assumptions/);
+  assert.match(markup, /Team capacity stays steady each week\./);
+  assert.match(markup, /Estimated weeks/);
+  assert.match(markup, />4<\/output>/);
+  assert.match(markup, /type="range"[^>]*aria-label="Effort \(person-weeks\) slider"[^>]*value="40"/);
+  assert.match(markup, /type="number"[^>]*min="0"[^>]*max="100"[^>]*value="40"/);
 });
 
 test("unknown Ripple handlers show a visual error and preserve surrounding prose", async () => {

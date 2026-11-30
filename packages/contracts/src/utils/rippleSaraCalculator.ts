@@ -45,7 +45,9 @@ export function adaptRippleSaraCalculator(input: unknown): RippleCalculatorResul
     return fail("Ripple surface must use Sara's registered SaraCalculator component.", "ui.type");
   }
   const props = ui.props as Record<string, unknown>;
-  if (!hasOnlyKeys(props, ["title", "summary", "expression", "resultLabel", "inputs"]))
+  if (
+    !hasOnlyKeys(props, ["title", "summary", "assumptions", "expression", "resultLabel", "inputs"])
+  )
     return fail(
       "Unknown calculator props or model-supplied actions are not supported.",
       "ui.props"
@@ -73,7 +75,7 @@ export function adaptRippleSaraCalculator(input: unknown): RippleCalculatorResul
   const inputs = props.inputs.map((entry) => {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) return entry;
     const field = entry as Record<string, unknown>;
-    if (!hasOnlyKeys(field, ["id", "label", "min", "max", "step"]))
+    if (!hasOnlyKeys(field, ["id", "label", "min", "max", "step", "control"]))
       return { ...field, unsupported: true };
     return {
       id: field.id,
@@ -82,12 +84,14 @@ export function adaptRippleSaraCalculator(input: unknown): RippleCalculatorResul
       min: field.min,
       max: field.max,
       ...(field.step !== undefined ? { step: field.step } : {}),
+      ...(field.control !== undefined ? { control: field.control } : {}),
     };
   });
   const payload = {
     type: "ripple_calculator",
     title: props.title,
     summary: props.summary,
+    ...(props.assumptions !== undefined ? { assumptions: props.assumptions } : {}),
     expression: props.expression,
     resultLabel: props.resultLabel,
     inputs,

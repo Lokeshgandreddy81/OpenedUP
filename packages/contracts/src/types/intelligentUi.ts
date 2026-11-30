@@ -18,6 +18,7 @@ export interface RippleCalculatorPayload {
   type: "ripple_calculator";
   title: string;
   summary?: string;
+  assumptions?: string[];
   expression: string;
   resultLabel: string;
   inputs: Array<{
@@ -27,6 +28,8 @@ export interface RippleCalculatorPayload {
     min: number;
     max: number;
     step?: number;
+    /** Omitted for legacy payloads; render as a standard number input. */
+    control?: "number" | "slider";
   }>;
 }
 
@@ -249,6 +252,26 @@ export interface PresentationQuestionnaireBlock {
   choices: string[];
 }
 
+export interface PresentationDecisionGuideBlock {
+  kind: "decision_guide";
+  title: string;
+  options: Array<{ id: string; title: string; summary: string }>;
+  questions: Array<{
+    id: string;
+    question: string;
+    description?: string;
+    choices: Array<{
+      id: string;
+      label: string;
+      effects: Array<{
+        optionId: string;
+        impact: "supports" | "tradeoff";
+        text: string;
+      }>;
+    }>;
+  }>;
+}
+
 export type CompositePresentationBlock =
   | PresentationTextBlock
   | PresentationCalloutBlock
@@ -257,7 +280,8 @@ export type CompositePresentationBlock =
   | PresentationComparisonBlock
   | PresentationDiagramBlock
   | PresentationChartBlock
-  | PresentationQuestionnaireBlock;
+  | PresentationQuestionnaireBlock
+  | PresentationDecisionGuideBlock;
 
 export interface CompositePresentationPayload {
   type: "composite";

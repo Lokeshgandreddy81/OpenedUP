@@ -28,9 +28,61 @@ test("adapts a Ripple 1.0 host-catalog calculator and evaluates its initial resu
   assert.equal(adapted.success, true);
   if (!adapted.success) return;
   assert.equal(adapted.payload.type, "ripple_calculator");
+  assert.equal(adapted.payload.assumptions, undefined);
+  assert.equal(adapted.payload.inputs[0]?.control, undefined);
   assert.equal(
     evaluateRippleCalculatorExpression(adapted.payload.expression, { price: 120, discount: 15 }),
     18
+  );
+});
+
+test("adapts bounded planning assumptions and per-input controls", () => {
+  const spec = {
+    ...validSpec,
+    ui: {
+      ...validSpec.ui,
+      props: {
+        ...validSpec.ui.props,
+        assumptions: ["Five working days per week", "Capacity stays constant"],
+        inputs: validSpec.ui.props.inputs.map((input, index) => ({
+          ...input,
+          ...(index === 0 ? { control: "slider" } : { control: "number" }),
+        })),
+      },
+    },
+  };
+  const adapted = adaptRippleSaraCalculator(spec);
+  assert.equal(adapted.success, true);
+  if (!adapted.success) return;
+  assert.deepEqual(adapted.payload.assumptions, ["Five working days per week", "Capacity stays constant"]);
+  assert.equal(adapted.payload.inputs[0]?.control, "slider");
+  assert.equal(adapted.payload.inputs[1]?.control, "number");
+});
+
+test("rejects invalid planning assumptions and control metadata", () => {
+  const withProps = (overrides: Record<string, unknown>) => ({
+    ...validSpec,
+    ui: {
+      ...validSpec.ui,
+      props: { ...validSpec.ui.props, ...overrides },
+    },
+  });
+  assert.equal(adaptRippleSaraCalculator(withProps({ assumptions: Array(9).fill("Assumption") })).success, false);
+  assert.equal(adaptRippleSaraCalculator(withProps({ assumptions: [""] })).success, false);
+  assert.equal(
+    adaptRippleSaraCalculator({
+      ...validSpec,
+      ui: {
+        ...validSpec.ui,
+        props: {
+          ...validSpec.ui.props,
+          inputs: validSpec.ui.props.inputs.map((input, index) =>
+            index === 0 ? { ...input, control: "toggle" } : input
+          ),
+        },
+      },
+    }).success,
+    false
   );
 });
 
