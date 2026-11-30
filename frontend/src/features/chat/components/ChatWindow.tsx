@@ -1463,24 +1463,26 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             {/* Center/Right: Temporary Chat Toggle Button */}
             <div className="flex shrink-0 items-center justify-end gap-2 sm:gap-2.5">
               {/* Temporary Chat Toggle Button */}
-              <button
-                type="button"
-                onClick={() => {
-                  setIsTemporaryChat((prev) => !prev);
-                }}
-                title={
-                  isTemporaryChat
-                    ? "Turn off temporary chat"
-                    : "Turn on temporary chat (history not saved)"
-                }
-                aria-label="Temporary chat"
-                className="inline-flex h-11 w-11 items-center justify-center border-0 bg-transparent p-0 text-neutral-500 transition-colors hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-              >
-                <GhostIcon
-                  size={14}
-                  className={isTemporaryChat ? "text-neutral-600" : "text-neutral-500"}
-                />
-              </button>
+              {isEmptyChat && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsTemporaryChat((prev) => !prev);
+                  }}
+                  title={
+                    isTemporaryChat
+                      ? "Turn off temporary chat"
+                      : "Turn on temporary chat (history not saved)"
+                  }
+                  aria-label="Temporary chat"
+                  className="inline-flex h-11 w-11 items-center justify-center border-0 bg-transparent p-0 text-neutral-500 transition-colors hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                >
+                  <GhostIcon
+                    size={14}
+                    className={isTemporaryChat ? "text-neutral-600" : "text-neutral-500"}
+                  />
+                </button>
+              )}
             </div>
           </header>
 
