@@ -1,39 +1,25 @@
-export interface DevSecOpsRoadmapNode {
-  id: string;
-  title: string;
-  roadmapId?: string;
-}
+import type {
+  RoleRoadmapStatus,
+  RoleRoadmapNode,
+  RoleRoadmapGroup,
+  RoleRoadmapStage,
+  RoleRoadmapSection,
+  RoleRoadmapLink,
+  RoleRoadmapMarker,
+} from "./roleRoadmapTypes";
 
-export interface DevSecOpsRoadmapGroup {
-  id: string;
-  parent?: DevSecOpsRoadmapNode;
-  items: DevSecOpsRoadmapNode[];
-}
+export const DEVSECOPS_MARKERS: RoleRoadmapMarker[] = [
+  { status: "personal", label: "Recommended" },
+  { status: "alternative", label: "Alternative" },
+  { status: "optional", label: "Flexible order" },
+];
 
-export interface DevSecOpsRoadmapStage {
-  id: string;
-  node: DevSecOpsRoadmapNode;
-  left?: DevSecOpsRoadmapGroup[];
-  right?: DevSecOpsRoadmapGroup[];
-}
-
-export interface DevSecOpsRoadmapSection {
-  id: string;
-  title?: string;
-  stages: DevSecOpsRoadmapStage[];
-}
-
-export interface DevSecOpsRoadmapLink {
-  label: string;
-  roadmapId: string;
-}
-
-export const DEVSECOPS_RELATED_ROADMAPS: DevSecOpsRoadmapLink[] = [
+export const DEVSECOPS_RELATED_ROADMAPS: RoleRoadmapLink[] = [
   { label: "DevOps Roadmap", roadmapId: "devops" },
   { label: "Cybersecurity Roadmap", roadmapId: "cyber-security" },
 ];
 
-export const DEVSECOPS_CONTINUE_LEARNING: DevSecOpsRoadmapLink[] = [
+export const DEVSECOPS_CONTINUE_LEARNING: RoleRoadmapLink[] = [
   { label: "Cybersecurity", roadmapId: "cyber-security" },
   { label: "DevOps", roadmapId: "devops" },
   { label: "Network Engineer", roadmapId: "network-engineer" },
@@ -45,16 +31,20 @@ const slug = (value: string): string =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
-const n = (title: string, roadmapId?: string): DevSecOpsRoadmapNode => ({
+const n = (
+  title: string,
+  status?: RoleRoadmapNode["status"],
+  roadmapId?: string,
+  projectIdea?: boolean
+): RoleRoadmapNode => ({
   id: slug(title),
   title,
+  status,
   roadmapId,
+  projectIdea,
 });
 
-const g = (
-  items: DevSecOpsRoadmapNode[],
-  parent?: DevSecOpsRoadmapNode
-): DevSecOpsRoadmapGroup => ({
+const g = (items: RoleRoadmapNode[], parent?: RoleRoadmapNode): RoleRoadmapGroup => ({
   id: slug(parent?.title ?? items[0]?.title ?? "group"),
   parent,
   items,
@@ -62,14 +52,21 @@ const g = (
 
 const stage = (
   title: string,
-  options: Omit<DevSecOpsRoadmapStage, "id" | "node"> = {}
-): DevSecOpsRoadmapStage => ({
-  id: slug(title),
-  node: n(title),
-  ...options,
-});
+  options: Omit<RoleRoadmapStage, "id" | "node"> & {
+    status?: RoleRoadmapNode["status"];
+    roadmapId?: string;
+  } = {}
+): RoleRoadmapStage => {
+  const { status, roadmapId, ...rest } = options;
 
-const FOUNDATIONS: DevSecOpsRoadmapSection = {
+  return {
+    id: slug(title),
+    node: n(title, status ?? "personal", roadmapId),
+    ...rest,
+  };
+};
+
+const FOUNDATIONS: RoleRoadmapSection = {
   id: "foundations",
   title: "Learn the Foundations",
   stages: [
@@ -92,7 +89,7 @@ const FOUNDATIONS: DevSecOpsRoadmapSection = {
   ],
 };
 
-const MANAGING_THREATS: DevSecOpsRoadmapSection = {
+const MANAGING_THREATS: RoleRoadmapSection = {
   id: "managing-threats",
   title: "Managing Threats & Risks",
   stages: [
@@ -139,7 +136,7 @@ const MANAGING_THREATS: DevSecOpsRoadmapSection = {
   ],
 };
 
-const SECURE_ARCHITECTURE: DevSecOpsRoadmapSection = {
+const SECURE_ARCHITECTURE: RoleRoadmapSection = {
   id: "secure-architecture",
   title: "Secure Architecture",
   stages: [
@@ -181,7 +178,7 @@ const SECURE_ARCHITECTURE: DevSecOpsRoadmapSection = {
   ],
 };
 
-const GOVERNANCE: DevSecOpsRoadmapSection = {
+const GOVERNANCE: RoleRoadmapSection = {
   id: "governance",
   stages: [
     stage("Governance", {
@@ -191,7 +188,7 @@ const GOVERNANCE: DevSecOpsRoadmapSection = {
   ],
 };
 
-export const DEVSECOPS_SECTIONS: DevSecOpsRoadmapSection[] = [
+export const DEVSECOPS_SECTIONS: RoleRoadmapSection[] = [
   FOUNDATIONS,
   MANAGING_THREATS,
   SECURE_ARCHITECTURE,

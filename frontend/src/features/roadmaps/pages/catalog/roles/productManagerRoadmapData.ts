@@ -1,48 +1,20 @@
-export type ProductManagerRoadmapStatus = "personal" | "alternative" | "optional";
+import type {
+  RoleRoadmapStatus,
+  RoleRoadmapNode,
+  RoleRoadmapGroup,
+  RoleRoadmapStage,
+  RoleRoadmapSection,
+  RoleRoadmapLink,
+  RoleRoadmapMarker,
+} from "./roleRoadmapTypes";
 
-export interface ProductManagerRoadmapNode {
-  id: string;
-  title: string;
-  status?: ProductManagerRoadmapStatus;
-  roadmapId?: string;
-}
-
-export interface ProductManagerRoadmapGroup {
-  id: string;
-  parent?: ProductManagerRoadmapNode;
-  items: ProductManagerRoadmapNode[];
-}
-
-export interface ProductManagerRoadmapStage {
-  id: string;
-  node: ProductManagerRoadmapNode;
-  left?: ProductManagerRoadmapGroup[];
-  right?: ProductManagerRoadmapGroup[];
-  noteAfter?: string;
-  projectIdea?: string;
-}
-
-export interface ProductManagerRoadmapSection {
-  id: string;
-  title?: string;
-  stages: ProductManagerRoadmapStage[];
-}
-
-export interface ProductManagerRoadmapLink {
-  label: string;
-  roadmapId: string;
-}
-
-export const PRODUCT_MANAGER_MARKERS: Array<{
-  status: ProductManagerRoadmapStatus;
-  label: string;
-}> = [
+export const PRODUCT_MANAGER_MARKERS: RoleRoadmapMarker[] = [
   { status: "personal", label: "Personal Recommendation" },
   { status: "alternative", label: "Alternative Option" },
   { status: "optional", label: "Order not strict on roadmap" },
 ];
 
-export const PRODUCT_MANAGER_RELATED_ROADMAPS: ProductManagerRoadmapLink[] = [
+export const PRODUCT_MANAGER_RELATED_ROADMAPS: RoleRoadmapLink[] = [
   { label: "Engineering Manager Roadmap", roadmapId: "engineering-manager" },
   { label: "UX Design Roadmap", roadmapId: "ux-design" },
   { label: "Product Design Roadmap", roadmapId: "product-design" },
@@ -51,7 +23,7 @@ export const PRODUCT_MANAGER_RELATED_ROADMAPS: ProductManagerRoadmapLink[] = [
   { label: "Prompt Engineering Roadmap", roadmapId: "skill-prompt-engineering" },
 ];
 
-export const PRODUCT_MANAGER_CONTINUE_LEARNING: ProductManagerRoadmapLink[] = [
+export const PRODUCT_MANAGER_CONTINUE_LEARNING: RoleRoadmapLink[] = [
   { label: "Engineering Manager", roadmapId: "engineering-manager" },
   { label: "AI Product Builder", roadmapId: "skill-ai-product-builders" },
   { label: "BI Analyst", roadmapId: "bi-analyst" },
@@ -66,10 +38,10 @@ const slug = (value: string): string =>
 
 const n = (
   title: string,
-  status?: ProductManagerRoadmapStatus,
+  status?: RoleRoadmapStatus,
   roadmapId?: string,
   customId?: string
-): ProductManagerRoadmapNode => ({
+): RoleRoadmapNode => ({
   id: customId ?? slug(title),
   title,
   status,
@@ -77,10 +49,10 @@ const n = (
 });
 
 const g = (
-  items: ProductManagerRoadmapNode[],
-  parent?: ProductManagerRoadmapNode,
+  items: RoleRoadmapNode[],
+  parent?: RoleRoadmapNode,
   customId?: string
-): ProductManagerRoadmapGroup => ({
+): RoleRoadmapGroup => ({
   id: customId ?? slug(parent?.title ?? items[0]?.title ?? "group"),
   parent,
   items,
@@ -88,12 +60,12 @@ const g = (
 
 const stage = (
   title: string,
-  options: Omit<ProductManagerRoadmapStage, "id" | "node"> & {
-    status?: ProductManagerRoadmapStatus;
+  options: Omit<RoleRoadmapStage, "id" | "node"> & {
+    status?: RoleRoadmapStatus;
     customId?: string;
     roadmapId?: string;
   } = {}
-): ProductManagerRoadmapStage => {
+): RoleRoadmapStage => {
   const { status, customId, roadmapId, ...rest } = options;
   return {
     id: customId ?? slug(title),
@@ -102,7 +74,7 @@ const stage = (
   };
 };
 
-const FUNDAMENTALS: ProductManagerRoadmapSection = {
+const FUNDAMENTALS: RoleRoadmapSection = {
   id: "fundamentals",
   stages: [
     stage("Product Management Foundations", {
@@ -128,7 +100,7 @@ const FUNDAMENTALS: ProductManagerRoadmapSection = {
   ],
 };
 
-const DISCOVERY_AND_RESEARCH: ProductManagerRoadmapSection = {
+const DISCOVERY_AND_RESEARCH: RoleRoadmapSection = {
   id: "discovery-and-research",
   title: "Product Discovery & User Research",
   stages: [
@@ -167,7 +139,7 @@ const DISCOVERY_AND_RESEARCH: ProductManagerRoadmapSection = {
   ],
 };
 
-const STRATEGY_AND_PRIORITIZATION: ProductManagerRoadmapSection = {
+const STRATEGY_AND_PRIORITIZATION: RoleRoadmapSection = {
   id: "strategy-and-prioritization",
   title: "Strategy, Metrics & Prioritization",
   stages: [
@@ -208,7 +180,7 @@ const STRATEGY_AND_PRIORITIZATION: ProductManagerRoadmapSection = {
   ],
 };
 
-const EXECUTION_AND_DELIVERY: ProductManagerRoadmapSection = {
+const EXECUTION_AND_DELIVERY: RoleRoadmapSection = {
   id: "execution-and-delivery",
   title: "Execution, Roadmapping & Agile Delivery",
   stages: [
@@ -248,7 +220,7 @@ const EXECUTION_AND_DELIVERY: ProductManagerRoadmapSection = {
   ],
 };
 
-const ANALYTICS_AND_EXPERIMENTATION: ProductManagerRoadmapSection = {
+const ANALYTICS_AND_EXPERIMENTATION: RoleRoadmapSection = {
   id: "analytics-and-experimentation",
   title: "Product Analytics & Experimentation",
   stages: [
@@ -288,7 +260,7 @@ const ANALYTICS_AND_EXPERIMENTATION: ProductManagerRoadmapSection = {
   ],
 };
 
-const GTM_AND_LEADERSHIP: ProductManagerRoadmapSection = {
+const GTM_AND_LEADERSHIP: RoleRoadmapSection = {
   id: "gtm-and-leadership",
   title: "Go-To-Market & Leadership Skills",
   stages: [
@@ -328,7 +300,7 @@ const GTM_AND_LEADERSHIP: ProductManagerRoadmapSection = {
   ],
 };
 
-export const PRODUCT_MANAGER_SECTIONS: ProductManagerRoadmapSection[] = [
+export const PRODUCT_MANAGER_SECTIONS: RoleRoadmapSection[] = [
   FUNDAMENTALS,
   DISCOVERY_AND_RESEARCH,
   STRATEGY_AND_PRIORITIZATION,

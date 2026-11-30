@@ -1,48 +1,20 @@
-export type SeoRoadmapStatus = "personal" | "alternative" | "optional";
+import type {
+  RoleRoadmapStatus,
+  RoleRoadmapNode,
+  RoleRoadmapGroup,
+  RoleRoadmapStage,
+  RoleRoadmapSection,
+  RoleRoadmapLink,
+  RoleRoadmapMarker,
+} from "./roleRoadmapTypes";
 
-export interface SeoRoadmapNode {
-  id: string;
-  title: string;
-  status?: SeoRoadmapStatus;
-  roadmapId?: string;
-}
-
-export interface SeoRoadmapGroup {
-  id: string;
-  parent?: SeoRoadmapNode;
-  items: SeoRoadmapNode[];
-}
-
-export interface SeoRoadmapStage {
-  id: string;
-  node: SeoRoadmapNode;
-  left?: SeoRoadmapGroup[];
-  right?: SeoRoadmapGroup[];
-  noteAfter?: string;
-  projectIdea?: string;
-}
-
-export interface SeoRoadmapSection {
-  id: string;
-  title?: string;
-  stages: SeoRoadmapStage[];
-}
-
-export interface SeoRoadmapLink {
-  label: string;
-  roadmapId: string;
-}
-
-export const SEO_MARKERS: Array<{
-  status: SeoRoadmapStatus;
-  label: string;
-}> = [
+export const SEO_MARKERS: RoleRoadmapMarker[] = [
   { status: "personal", label: "Personal Recommendation" },
   { status: "alternative", label: "Alternative Option" },
   { status: "optional", label: "Order not strict on roadmap" },
 ];
 
-export const SEO_RELATED_ROADMAPS: SeoRoadmapLink[] = [
+export const SEO_RELATED_ROADMAPS: RoleRoadmapLink[] = [
   { label: "HTML Roadmap", roadmapId: "skill-html" },
   { label: "Next.js Roadmap", roadmapId: "skill-nextjs" },
   { label: "JavaScript Roadmap", roadmapId: "skill-javascript" },
@@ -52,7 +24,7 @@ export const SEO_RELATED_ROADMAPS: SeoRoadmapLink[] = [
   { label: "Product Manager", roadmapId: "product-manager" },
 ];
 
-export const SEO_CONTINUE_LEARNING: SeoRoadmapLink[] = [
+export const SEO_CONTINUE_LEARNING: RoleRoadmapLink[] = [
   { label: "Frontend Developer", roadmapId: "frontend" },
   { label: "Next.js", roadmapId: "skill-nextjs" },
   { label: "Technical Writer", roadmapId: "technical-writer" },
@@ -68,10 +40,10 @@ const slug = (value: string): string =>
 
 const n = (
   title: string,
-  status?: SeoRoadmapStatus,
+  status?: RoleRoadmapStatus,
   roadmapId?: string,
   customId?: string
-): SeoRoadmapNode => ({
+): RoleRoadmapNode => ({
   id: customId ?? slug(title),
   title,
   status,
@@ -79,10 +51,10 @@ const n = (
 });
 
 const g = (
-  items: SeoRoadmapNode[],
-  parent?: SeoRoadmapNode,
+  items: RoleRoadmapNode[],
+  parent?: RoleRoadmapNode,
   customId?: string
-): SeoRoadmapGroup => ({
+): RoleRoadmapGroup => ({
   id: customId ?? slug(parent?.title ?? items[0]?.title ?? "group"),
   parent,
   items,
@@ -90,12 +62,12 @@ const g = (
 
 const stage = (
   title: string,
-  options: Omit<SeoRoadmapStage, "id" | "node"> & {
-    status?: SeoRoadmapStatus;
+  options: Omit<RoleRoadmapStage, "id" | "node"> & {
+    status?: RoleRoadmapStatus;
     roadmapId?: string;
     customId?: string;
   } = {}
-): SeoRoadmapStage => {
+): RoleRoadmapStage => {
   const { status, roadmapId, customId, ...rest } = options;
 
   return {
@@ -105,7 +77,7 @@ const stage = (
   };
 };
 
-const HOW_SEARCH_WORKS: SeoRoadmapSection = {
+const HOW_SEARCH_WORKS: RoleRoadmapSection = {
   id: "how-search-works",
   title: "1. Search Engines & AI Discovery",
   stages: [
@@ -138,7 +110,7 @@ const HOW_SEARCH_WORKS: SeoRoadmapSection = {
   ],
 };
 
-const GEO_AND_AI_SEARCH: SeoRoadmapSection = {
+const GEO_AND_AI_SEARCH: RoleRoadmapSection = {
   id: "geo-and-ai-search",
   title: "2. Generative Engine Optimization (GEO)",
   stages: [
@@ -175,7 +147,7 @@ const GEO_AND_AI_SEARCH: SeoRoadmapSection = {
   ],
 };
 
-const TECHNICAL_SEO: SeoRoadmapSection = {
+const TECHNICAL_SEO: RoleRoadmapSection = {
   id: "technical-seo",
   title: "3. Technical SEO & Architecture",
   stages: [
@@ -236,7 +208,7 @@ const TECHNICAL_SEO: SeoRoadmapSection = {
   ],
 };
 
-const ON_PAGE_SEO: SeoRoadmapSection = {
+const ON_PAGE_SEO: RoleRoadmapSection = {
   id: "on-page-seo",
   title: "4. On-Page SEO & Semantic HTML",
   stages: [
@@ -272,7 +244,7 @@ const ON_PAGE_SEO: SeoRoadmapSection = {
   ],
 };
 
-const STRUCTURED_DATA: SeoRoadmapSection = {
+const STRUCTURED_DATA: RoleRoadmapSection = {
   id: "structured-data",
   title: "5. Structured Data & Entities",
   stages: [
@@ -306,7 +278,7 @@ const STRUCTURED_DATA: SeoRoadmapSection = {
   ],
 };
 
-const KEYWORD_RESEARCH: SeoRoadmapSection = {
+const KEYWORD_RESEARCH: RoleRoadmapSection = {
   id: "keyword-research",
   title: "6. Keyword Research & Topic Clustering",
   stages: [
@@ -340,7 +312,7 @@ const KEYWORD_RESEARCH: SeoRoadmapSection = {
   ],
 };
 
-const CONTENT_QUALITY: SeoRoadmapSection = {
+const CONTENT_QUALITY: RoleRoadmapSection = {
   id: "content-quality",
   title: "7. Content Quality & E-E-A-T",
   stages: [
@@ -373,7 +345,7 @@ const CONTENT_QUALITY: SeoRoadmapSection = {
   ],
 };
 
-const OFF_PAGE_SEO: SeoRoadmapSection = {
+const OFF_PAGE_SEO: RoleRoadmapSection = {
   id: "off-page-seo",
   title: "8. Authority Building & Digital PR",
   stages: [
@@ -407,7 +379,7 @@ const OFF_PAGE_SEO: SeoRoadmapSection = {
   ],
 };
 
-const LOCAL_AND_INTERNATIONAL: SeoRoadmapSection = {
+const LOCAL_AND_INTERNATIONAL: RoleRoadmapSection = {
   id: "local-and-international",
   title: "9. Local & International SEO",
   stages: [
@@ -439,7 +411,7 @@ const LOCAL_AND_INTERNATIONAL: SeoRoadmapSection = {
   ],
 };
 
-const ANALYTICS_AND_MONITORING: SeoRoadmapSection = {
+const ANALYTICS_AND_MONITORING: RoleRoadmapSection = {
   id: "analytics-and-monitoring",
   title: "10. Analytics & Performance Tracking",
   stages: [
@@ -473,7 +445,7 @@ const ANALYTICS_AND_MONITORING: SeoRoadmapSection = {
   ],
 };
 
-const GOVERNANCE_AND_AUDITS: SeoRoadmapSection = {
+const GOVERNANCE_AND_AUDITS: RoleRoadmapSection = {
   id: "governance-and-audits",
   title: "11. Audits, Governance & Strategy",
   stages: [
@@ -506,7 +478,7 @@ const GOVERNANCE_AND_AUDITS: SeoRoadmapSection = {
   ],
 };
 
-export const SEO_SECTIONS: SeoRoadmapSection[] = [
+export const SEO_SECTIONS: RoleRoadmapSection[] = [
   HOW_SEARCH_WORKS,
   GEO_AND_AI_SEARCH,
   TECHNICAL_SEO,

@@ -1,48 +1,20 @@
-export type BiAnalystRoadmapStatus = "personal" | "alternative" | "optional";
+import type {
+  RoleRoadmapStatus,
+  RoleRoadmapNode,
+  RoleRoadmapGroup,
+  RoleRoadmapStage,
+  RoleRoadmapSection,
+  RoleRoadmapLink,
+  RoleRoadmapMarker,
+} from "./roleRoadmapTypes";
 
-export interface BiAnalystRoadmapNode {
-  id: string;
-  title: string;
-  status?: BiAnalystRoadmapStatus;
-  roadmapId?: string;
-}
-
-export interface BiAnalystRoadmapGroup {
-  id: string;
-  parent?: BiAnalystRoadmapNode;
-  items: BiAnalystRoadmapNode[];
-}
-
-export interface BiAnalystRoadmapStage {
-  id: string;
-  node: BiAnalystRoadmapNode;
-  left?: BiAnalystRoadmapGroup[];
-  right?: BiAnalystRoadmapGroup[];
-  noteAfter?: string;
-  projectIdea?: string;
-}
-
-export interface BiAnalystRoadmapSection {
-  id: string;
-  title?: string;
-  stages: BiAnalystRoadmapStage[];
-}
-
-export interface BiAnalystRoadmapLink {
-  label: string;
-  roadmapId: string;
-}
-
-export const BI_ANALYST_MARKERS: Array<{
-  status: BiAnalystRoadmapStatus;
-  label: string;
-}> = [
+export const BI_ANALYST_MARKERS: RoleRoadmapMarker[] = [
   { status: "personal", label: "Personal Recommendation" },
   { status: "alternative", label: "Alternative Option" },
   { status: "optional", label: "Order not strict on roadmap" },
 ];
 
-export const BI_ANALYST_RELATED_ROADMAPS: BiAnalystRoadmapLink[] = [
+export const BI_ANALYST_RELATED_ROADMAPS: RoleRoadmapLink[] = [
   { label: "Data Analyst Roadmap", roadmapId: "data-analyst" },
   { label: "Data Engineer Roadmap", roadmapId: "data-engineer" },
   { label: "SQL Roadmap", roadmapId: "skill-sql" },
@@ -50,7 +22,7 @@ export const BI_ANALYST_RELATED_ROADMAPS: BiAnalystRoadmapLink[] = [
   { label: "Python Roadmap", roadmapId: "skill-python" },
 ];
 
-export const BI_ANALYST_CONTINUE_LEARNING: BiAnalystRoadmapLink[] = [
+export const BI_ANALYST_CONTINUE_LEARNING: RoleRoadmapLink[] = [
   { label: "Data Analyst", roadmapId: "data-analyst" },
   { label: "Data Engineer", roadmapId: "data-engineer" },
   { label: "AI & Data Scientist", roadmapId: "ai-and-data-scientist" },
@@ -66,10 +38,10 @@ const slug = (value: string): string =>
 
 const n = (
   title: string,
-  status?: BiAnalystRoadmapStatus,
+  status?: RoleRoadmapStatus,
   roadmapId?: string,
   customId?: string
-): BiAnalystRoadmapNode => ({
+): RoleRoadmapNode => ({
   id: customId ?? slug(title),
   title,
   status,
@@ -77,10 +49,10 @@ const n = (
 });
 
 const g = (
-  items: BiAnalystRoadmapNode[],
-  parent?: BiAnalystRoadmapNode,
+  items: RoleRoadmapNode[],
+  parent?: RoleRoadmapNode,
   customId?: string
-): BiAnalystRoadmapGroup => ({
+): RoleRoadmapGroup => ({
   id: customId ?? slug(parent?.title ?? items[0]?.title ?? "group"),
   parent,
   items,
@@ -88,12 +60,12 @@ const g = (
 
 const stage = (
   title: string,
-  options: Omit<BiAnalystRoadmapStage, "id" | "node"> & {
-    status?: BiAnalystRoadmapStatus;
+  options: Omit<RoleRoadmapStage, "id" | "node"> & {
+    status?: RoleRoadmapStatus;
     customId?: string;
     roadmapId?: string;
   } = {}
-): BiAnalystRoadmapStage => {
+): RoleRoadmapStage => {
   const { status, customId, roadmapId, ...rest } = options;
 
   return {
@@ -104,7 +76,7 @@ const stage = (
 };
 
 // --- SECTION 1: BUSINESS ACUMEN & PROBLEM FRAMING ---
-const BUSINESS_ACUMEN: BiAnalystRoadmapSection = {
+const BUSINESS_ACUMEN: RoleRoadmapSection = {
   id: "business-acumen",
   title: "Business Acumen & Problem Framing",
   stages: [
@@ -165,7 +137,7 @@ const BUSINESS_ACUMEN: BiAnalystRoadmapSection = {
 };
 
 // --- SECTION 2: DIMENSIONAL DATA MODELING ---
-const DATA_MODELING: BiAnalystRoadmapSection = {
+const DATA_MODELING: RoleRoadmapSection = {
   id: "data-modeling",
   title: "Data Modeling & Architecture",
   stages: [
@@ -228,7 +200,7 @@ const DATA_MODELING: BiAnalystRoadmapSection = {
 };
 
 // --- SECTION 3: ADVANCED SQL FOR BI ---
-const ADVANCED_SQL: BiAnalystRoadmapSection = {
+const ADVANCED_SQL: RoleRoadmapSection = {
   id: "advanced-sql",
   title: "Advanced SQL for Analytics",
   stages: [
@@ -291,7 +263,7 @@ const ADVANCED_SQL: BiAnalystRoadmapSection = {
 };
 
 // --- SECTION 4: DATA WAREHOUSES & LAKEHOUSES ---
-const DATA_WAREHOUSES: BiAnalystRoadmapSection = {
+const DATA_WAREHOUSES: RoleRoadmapSection = {
   id: "data-warehouses",
   title: "Cloud Data Warehouses & Lakehouses",
   stages: [
@@ -351,7 +323,7 @@ const DATA_WAREHOUSES: BiAnalystRoadmapSection = {
 };
 
 // --- SECTION 5: ETL / ELT PROCESSES & DBT ---
-const ETL_ELT_PROCESSES: BiAnalystRoadmapSection = {
+const ETL_ELT_PROCESSES: RoleRoadmapSection = {
   id: "etl-elt-processes",
   title: "ETL / ELT Processes & Transformations",
   stages: [
@@ -411,7 +383,7 @@ const ETL_ELT_PROCESSES: BiAnalystRoadmapSection = {
 };
 
 // --- SECTION 6: BI & VISUALIZATION PLATFORMS ---
-const BI_AND_VISUALIZATION: BiAnalystRoadmapSection = {
+const BI_AND_VISUALIZATION: RoleRoadmapSection = {
   id: "bi-and-visualization",
   title: "BI Platforms & Semantic Layers",
   stages: [
@@ -488,7 +460,7 @@ const BI_AND_VISUALIZATION: BiAnalystRoadmapSection = {
 };
 
 // --- SECTION 7: DASHBOARD UX & STORYTELLING ---
-const DASHBOARD_UX: BiAnalystRoadmapSection = {
+const DASHBOARD_UX: RoleRoadmapSection = {
   id: "dashboard-ux",
   title: "Dashboard UX, Visual Design & Storytelling",
   stages: [
@@ -551,7 +523,7 @@ const DASHBOARD_UX: BiAnalystRoadmapSection = {
 };
 
 // --- SECTION 8: METRICS DEFINITION & GOVERNANCE ---
-const METRICS_AND_GOVERNANCE: BiAnalystRoadmapSection = {
+const METRICS_AND_GOVERNANCE: RoleRoadmapSection = {
   id: "metrics-and-governance",
   title: "Metrics Definition & Data Governance",
   stages: [
@@ -611,7 +583,7 @@ const METRICS_AND_GOVERNANCE: BiAnalystRoadmapSection = {
   ],
 };
 
-export const BI_ANALYST_SECTIONS: BiAnalystRoadmapSection[] = [
+export const BI_ANALYST_SECTIONS: RoleRoadmapSection[] = [
   BUSINESS_ACUMEN,
   DATA_MODELING,
   ADVANCED_SQL,

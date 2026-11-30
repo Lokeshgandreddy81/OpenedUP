@@ -1,54 +1,26 @@
-export type ProductDesignRoadmapStatus = "personal" | "alternative" | "optional";
+import type {
+  RoleRoadmapStatus,
+  RoleRoadmapNode,
+  RoleRoadmapGroup,
+  RoleRoadmapStage,
+  RoleRoadmapSection,
+  RoleRoadmapLink,
+  RoleRoadmapMarker,
+} from "./roleRoadmapTypes";
 
-export interface ProductDesignRoadmapNode {
-  id: string;
-  title: string;
-  status?: ProductDesignRoadmapStatus;
-  roadmapId?: string;
-}
-
-export interface ProductDesignRoadmapGroup {
-  id: string;
-  parent?: ProductDesignRoadmapNode;
-  items: ProductDesignRoadmapNode[];
-}
-
-export interface ProductDesignRoadmapStage {
-  id: string;
-  node: ProductDesignRoadmapNode;
-  left?: ProductDesignRoadmapGroup[];
-  right?: ProductDesignRoadmapGroup[];
-  noteAfter?: string;
-  projectIdea?: string;
-}
-
-export interface ProductDesignRoadmapSection {
-  id: string;
-  title?: string;
-  stages: ProductDesignRoadmapStage[];
-}
-
-export interface ProductDesignRoadmapLink {
-  label: string;
-  roadmapId: string;
-}
-
-export const PRODUCT_DESIGN_MARKERS: Array<{
-  status: ProductDesignRoadmapStatus;
-  label: string;
-}> = [
+export const PRODUCT_DESIGN_MARKERS: RoleRoadmapMarker[] = [
   { status: "personal", label: "Personal Recommendation" },
   { status: "alternative", label: "Alternative Option" },
   { status: "optional", label: "Order not strict on roadmap" },
 ];
 
-export const PRODUCT_DESIGN_RELATED_ROADMAPS: ProductDesignRoadmapLink[] = [
+export const PRODUCT_DESIGN_RELATED_ROADMAPS: RoleRoadmapLink[] = [
   { label: "UX Design Roadmap", roadmapId: "ux-design" },
   { label: "Frontend Roadmap", roadmapId: "frontend" },
   { label: "Design System", roadmapId: "skill-design-system" },
 ];
 
-export const PRODUCT_DESIGN_CONTINUE_LEARNING: ProductDesignRoadmapLink[] = [
+export const PRODUCT_DESIGN_CONTINUE_LEARNING: RoleRoadmapLink[] = [
   { label: "UX Design", roadmapId: "ux-design" },
   { label: "Frontend", roadmapId: "frontend" },
   { label: "Design System", roadmapId: "skill-design-system" },
@@ -63,10 +35,10 @@ const slug = (value: string): string =>
 
 const n = (
   title: string,
-  status?: ProductDesignRoadmapStatus,
+  status?: RoleRoadmapStatus,
   roadmapId?: string,
   customId?: string
-): ProductDesignRoadmapNode => ({
+): RoleRoadmapNode => ({
   id: customId ?? slug(title),
   title,
   status,
@@ -74,10 +46,10 @@ const n = (
 });
 
 const g = (
-  items: ProductDesignRoadmapNode[],
-  parent?: ProductDesignRoadmapNode,
+  items: RoleRoadmapNode[],
+  parent?: RoleRoadmapNode,
   customId?: string
-): ProductDesignRoadmapGroup => ({
+): RoleRoadmapGroup => ({
   id: customId ?? slug(parent?.title ?? items[0]?.title ?? "group"),
   parent,
   items,
@@ -85,12 +57,12 @@ const g = (
 
 const stage = (
   title: string,
-  options: Omit<ProductDesignRoadmapStage, "id" | "node"> & {
-    status?: ProductDesignRoadmapStatus;
+  options: Omit<RoleRoadmapStage, "id" | "node"> & {
+    status?: RoleRoadmapStatus;
     customId?: string;
     roadmapId?: string;
   } = {}
-): ProductDesignRoadmapStage => {
+): RoleRoadmapStage => {
   const { status, customId, roadmapId, ...rest } = options;
 
   return {
@@ -100,7 +72,7 @@ const stage = (
   };
 };
 
-const FOUNDATIONS: ProductDesignRoadmapSection = {
+const FOUNDATIONS: RoleRoadmapSection = {
   id: "foundations",
   stages: [
     stage("Introduction", {
@@ -131,7 +103,7 @@ const FOUNDATIONS: ProductDesignRoadmapSection = {
   ],
 };
 
-const DISCOVER: ProductDesignRoadmapSection = {
+const DISCOVER: RoleRoadmapSection = {
   id: "discover",
   title: "Discover",
   stages: [
@@ -147,7 +119,7 @@ const DISCOVER: ProductDesignRoadmapSection = {
   ],
 };
 
-const DEFINE: ProductDesignRoadmapSection = {
+const DEFINE: RoleRoadmapSection = {
   id: "define",
   title: "Define",
   stages: [
@@ -175,7 +147,7 @@ const DEFINE: ProductDesignRoadmapSection = {
   ],
 };
 
-const STRATEGY_AND_PLANNING: ProductDesignRoadmapSection = {
+const STRATEGY_AND_PLANNING: RoleRoadmapSection = {
   id: "strategy-and-planning",
   title: "Strategy & Planning",
   stages: [
@@ -193,7 +165,7 @@ const STRATEGY_AND_PLANNING: ProductDesignRoadmapSection = {
   ],
 };
 
-const DESIGN_THE_EXPERIENCE: ProductDesignRoadmapSection = {
+const DESIGN_THE_EXPERIENCE: RoleRoadmapSection = {
   id: "design-the-experience",
   title: "Design the Experience",
   stages: [
@@ -212,7 +184,7 @@ const DESIGN_THE_EXPERIENCE: ProductDesignRoadmapSection = {
   ],
 };
 
-const VALIDATE: ProductDesignRoadmapSection = {
+const VALIDATE: RoleRoadmapSection = {
   id: "validate",
   title: "Validate",
   stages: [
@@ -228,7 +200,7 @@ const VALIDATE: ProductDesignRoadmapSection = {
   ],
 };
 
-const BUILD_THE_INTERFACE: ProductDesignRoadmapSection = {
+const BUILD_THE_INTERFACE: RoleRoadmapSection = {
   id: "build-the-interface",
   title: "Build the Interface",
   stages: [
@@ -253,7 +225,7 @@ const BUILD_THE_INTERFACE: ProductDesignRoadmapSection = {
   ],
 };
 
-const WORKING_WITH_ENGINEERING: ProductDesignRoadmapSection = {
+const WORKING_WITH_ENGINEERING: RoleRoadmapSection = {
   id: "working-with-engineering",
   title: "Working with Engineering",
   stages: [
@@ -276,7 +248,7 @@ const WORKING_WITH_ENGINEERING: ProductDesignRoadmapSection = {
   ],
 };
 
-const SHIP_AND_SCALE: ProductDesignRoadmapSection = {
+const SHIP_AND_SCALE: RoleRoadmapSection = {
   id: "ship-and-scale",
   title: "Ship & Scale",
   stages: [
@@ -290,7 +262,7 @@ const SHIP_AND_SCALE: ProductDesignRoadmapSection = {
   ],
 };
 
-const MEASURE_AND_ITERATE: ProductDesignRoadmapSection = {
+const MEASURE_AND_ITERATE: RoleRoadmapSection = {
   id: "measure-and-iterate",
   title: "Measure & Iterate",
   stages: [
@@ -304,7 +276,7 @@ const MEASURE_AND_ITERATE: ProductDesignRoadmapSection = {
   ],
 };
 
-export const PRODUCT_DESIGN_SECTIONS: ProductDesignRoadmapSection[] = [
+export const PRODUCT_DESIGN_SECTIONS: RoleRoadmapSection[] = [
   FOUNDATIONS,
   DISCOVER,
   DEFINE,

@@ -1,48 +1,20 @@
-export type MachineLearningRoadmapStatus = "personal" | "alternative" | "optional";
+import type {
+  RoleRoadmapStatus,
+  RoleRoadmapNode,
+  RoleRoadmapGroup,
+  RoleRoadmapStage,
+  RoleRoadmapSection,
+  RoleRoadmapLink,
+  RoleRoadmapMarker,
+} from "./roleRoadmapTypes";
 
-export interface MachineLearningRoadmapNode {
-  id: string;
-  title: string;
-  status?: MachineLearningRoadmapStatus;
-  roadmapId?: string;
-}
-
-export interface MachineLearningRoadmapGroup {
-  id: string;
-  parent?: MachineLearningRoadmapNode;
-  items: MachineLearningRoadmapNode[];
-}
-
-export interface MachineLearningRoadmapStage {
-  id: string;
-  node: MachineLearningRoadmapNode;
-  left?: MachineLearningRoadmapGroup[];
-  right?: MachineLearningRoadmapGroup[];
-  noteAfter?: string;
-  projectIdea?: string;
-}
-
-export interface MachineLearningRoadmapSection {
-  id: string;
-  title?: string;
-  stages: MachineLearningRoadmapStage[];
-}
-
-export interface MachineLearningRoadmapLink {
-  label: string;
-  roadmapId: string;
-}
-
-export const MACHINE_LEARNING_MARKERS: Array<{
-  status: MachineLearningRoadmapStatus;
-  label: string;
-}> = [
+export const MACHINE_LEARNING_MARKERS: RoleRoadmapMarker[] = [
   { status: "personal", label: "Personal Recommendation" },
   { status: "alternative", label: "Alternative Option" },
   { status: "optional", label: "Order not strict on roadmap" },
 ];
 
-export const MACHINE_LEARNING_RELATED_ROADMAPS: MachineLearningRoadmapLink[] = [
+export const MACHINE_LEARNING_RELATED_ROADMAPS: RoleRoadmapLink[] = [
   { label: "Python Roadmap", roadmapId: "skill-python" },
   { label: "AI and Data Scientist", roadmapId: "ai-and-data-scientist" },
   { label: "AI Engineer Roadmap", roadmapId: "ai-engineer" },
@@ -51,7 +23,7 @@ export const MACHINE_LEARNING_RELATED_ROADMAPS: MachineLearningRoadmapLink[] = [
   { label: "Data Engineer Roadmap", roadmapId: "data-engineer" },
 ];
 
-export const MACHINE_LEARNING_CONTINUE_LEARNING: MachineLearningRoadmapLink[] = [
+export const MACHINE_LEARNING_CONTINUE_LEARNING: RoleRoadmapLink[] = [
   { label: "AI & Data Scientist", roadmapId: "ai-and-data-scientist" },
   { label: "MLOps", roadmapId: "mlops" },
   { label: "AI Engineer", roadmapId: "ai-engineer" },
@@ -66,10 +38,10 @@ const slug = (value: string): string =>
 
 const n = (
   title: string,
-  status?: MachineLearningRoadmapStatus,
+  status?: RoleRoadmapStatus,
   roadmapId?: string,
   customId?: string
-): MachineLearningRoadmapNode => ({
+): RoleRoadmapNode => ({
   id: customId ?? slug(title),
   title,
   status,
@@ -77,10 +49,10 @@ const n = (
 });
 
 const g = (
-  items: MachineLearningRoadmapNode[],
-  parent?: MachineLearningRoadmapNode,
+  items: RoleRoadmapNode[],
+  parent?: RoleRoadmapNode,
   customId?: string
-): MachineLearningRoadmapGroup => ({
+): RoleRoadmapGroup => ({
   id: customId ?? slug(parent?.title ?? items[0]?.title ?? "group"),
   parent,
   items,
@@ -88,12 +60,12 @@ const g = (
 
 const stage = (
   title: string,
-  options: Omit<MachineLearningRoadmapStage, "id" | "node"> & {
-    status?: MachineLearningRoadmapStatus;
+  options: Omit<RoleRoadmapStage, "id" | "node"> & {
+    status?: RoleRoadmapStatus;
     customId?: string;
     roadmapId?: string;
   } = {}
-): MachineLearningRoadmapStage => {
+): RoleRoadmapStage => {
   const { status, customId, roadmapId, ...rest } = options;
 
   return {
@@ -103,7 +75,7 @@ const stage = (
   };
 };
 
-const INTRODUCTION: MachineLearningRoadmapSection = {
+const INTRODUCTION: RoleRoadmapSection = {
   id: "introduction",
   stages: [
     stage("Introduction", {
@@ -118,7 +90,7 @@ const INTRODUCTION: MachineLearningRoadmapSection = {
   ],
 };
 
-const MATHEMATICAL_FOUNDATIONS: MachineLearningRoadmapSection = {
+const MATHEMATICAL_FOUNDATIONS: RoleRoadmapSection = {
   id: "mathematical-foundations",
   title: "Mathematical Foundations",
   stages: [
@@ -168,7 +140,7 @@ const MATHEMATICAL_FOUNDATIONS: MachineLearningRoadmapSection = {
   ],
 };
 
-const PROGRAMMING_FUNDAMENTALS: MachineLearningRoadmapSection = {
+const PROGRAMMING_FUNDAMENTALS: RoleRoadmapSection = {
   id: "programming-fundamentals",
   title: "Programming Fundamentals",
   stages: [
@@ -194,7 +166,7 @@ const PROGRAMMING_FUNDAMENTALS: MachineLearningRoadmapSection = {
   ],
 };
 
-const DATA_COLLECTION: MachineLearningRoadmapSection = {
+const DATA_COLLECTION: RoleRoadmapSection = {
   id: "data-collection",
   title: "Data Collection",
   stages: [
@@ -206,7 +178,7 @@ const DATA_COLLECTION: MachineLearningRoadmapSection = {
   ],
 };
 
-const DATA_CLEANING: MachineLearningRoadmapSection = {
+const DATA_CLEANING: RoleRoadmapSection = {
   id: "data-cleaning",
   title: "Data Cleaning",
   stages: [
@@ -228,7 +200,7 @@ const DATA_CLEANING: MachineLearningRoadmapSection = {
   ],
 };
 
-const MACHINE_LEARNING: MachineLearningRoadmapSection = {
+const MACHINE_LEARNING: RoleRoadmapSection = {
   id: "machine-learning",
   title: "Machine Learning",
   stages: [
@@ -260,7 +232,7 @@ const MACHINE_LEARNING: MachineLearningRoadmapSection = {
   ],
 };
 
-const SUPERVISED_LEARNING: MachineLearningRoadmapSection = {
+const SUPERVISED_LEARNING: RoleRoadmapSection = {
   id: "supervised-learning",
   title: "Supervised Learning",
   stages: [
@@ -291,7 +263,7 @@ const SUPERVISED_LEARNING: MachineLearningRoadmapSection = {
   ],
 };
 
-const UNSUPERVISED_LEARNING: MachineLearningRoadmapSection = {
+const UNSUPERVISED_LEARNING: RoleRoadmapSection = {
   id: "unsupervised-learning",
   title: "Unsupervised Learning",
   stages: [
@@ -311,7 +283,7 @@ const UNSUPERVISED_LEARNING: MachineLearningRoadmapSection = {
   ],
 };
 
-const REINFORCEMENT_LEARNING: MachineLearningRoadmapSection = {
+const REINFORCEMENT_LEARNING: RoleRoadmapSection = {
   id: "reinforcement-learning",
   title: "Reinforcement Learning",
   stages: [
@@ -323,7 +295,7 @@ const REINFORCEMENT_LEARNING: MachineLearningRoadmapSection = {
   ],
 };
 
-const MODEL_EVALUATION: MachineLearningRoadmapSection = {
+const MODEL_EVALUATION: RoleRoadmapSection = {
   id: "model-evaluation",
   title: "Model Evaluation",
   stages: [
@@ -348,7 +320,7 @@ const MODEL_EVALUATION: MachineLearningRoadmapSection = {
   ],
 };
 
-const DEEP_LEARNING: MachineLearningRoadmapSection = {
+const DEEP_LEARNING: RoleRoadmapSection = {
   id: "deep-learning",
   title: "Deep Learning",
   stages: [
@@ -405,7 +377,7 @@ const DEEP_LEARNING: MachineLearningRoadmapSection = {
   ],
 };
 
-const ADVANCED_CONCEPTS_IN_ML: MachineLearningRoadmapSection = {
+const ADVANCED_CONCEPTS_IN_ML: RoleRoadmapSection = {
   id: "advanced-concepts-in-ml",
   title: "Advanced Concepts in ML",
   stages: [
@@ -424,7 +396,7 @@ const ADVANCED_CONCEPTS_IN_ML: MachineLearningRoadmapSection = {
   ],
 };
 
-export const MACHINE_LEARNING_SECTIONS: MachineLearningRoadmapSection[] = [
+export const MACHINE_LEARNING_SECTIONS: RoleRoadmapSection[] = [
   INTRODUCTION,
   MATHEMATICAL_FOUNDATIONS,
   PROGRAMMING_FUNDAMENTALS,

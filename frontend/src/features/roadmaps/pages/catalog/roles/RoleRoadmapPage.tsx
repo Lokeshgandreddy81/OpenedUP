@@ -1,39 +1,50 @@
 import React from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import {
-  BLOCKCHAIN_CONTINUE_LEARNING,
-  BLOCKCHAIN_MARKERS,
-  BLOCKCHAIN_RELATED_ROADMAPS,
-  BLOCKCHAIN_SECTIONS,
-  type BlockchainRoadmapGroup,
-  type BlockchainRoadmapLink,
-  type BlockchainRoadmapNode,
-  type BlockchainRoadmapStage,
-  type BlockchainRoadmapStatus,
-} from "./blockchainRoadmapData";
+import type {
+  RoleRoadmapGroup,
+  RoleRoadmapLink,
+  RoleRoadmapMarker,
+  RoleRoadmapNode,
+  RoleRoadmapSection,
+  RoleRoadmapStage,
+  RoleRoadmapStatus,
+} from "./roleRoadmapTypes";
 
-export interface BlockchainRoadmapPageProps {
+export interface RoleRoadmapPageProps {
+  title: string;
+  sections: readonly RoleRoadmapSection[];
+  markers: readonly RoleRoadmapMarker[];
+  relatedRoadmaps: readonly RoleRoadmapLink[];
+  continueLearning: readonly RoleRoadmapLink[];
   onBack?: () => void;
   backLabel?: string;
   onSelectRoadmap?: (roadmapId: string) => void;
 }
 
 const StatusDot: React.FC<{
-  status?: BlockchainRoadmapStatus;
+  status?: RoleRoadmapStatus;
   variant: "light" | "dark";
 }> = ({ status, variant }) => {
   if (!status) return null;
 
   if (status === "optional") {
-    return <span aria-hidden="true" className="h-2 w-2 shrink-0 bg-slate-400" />;
+    return (
+      <span
+        aria-hidden="true"
+        className="h-2 w-2 shrink-0 rounded-full border border-dashed border-slate-400 bg-transparent"
+      />
+    );
   }
 
   if (status === "personal") {
     return (
       <span
         aria-hidden="true"
-        className={["h-2 w-2 shrink-0", variant === "dark" ? "bg-white" : "bg-[#0F172A]"].join(" ")}
+        className={[
+          "h-2 w-2 shrink-0 rounded-full",
+          variant === "dark" ? "bg-white" : "bg-slate-900",
+        ].join(" ")}
       />
     );
   }
@@ -42,35 +53,41 @@ const StatusDot: React.FC<{
     <span
       aria-hidden="true"
       className={[
-        "h-2 w-2 shrink-0 border bg-transparent",
-        variant === "dark" ? "border-white" : "border-[#0F172A]",
+        "h-2 w-2 shrink-0 rounded-full border bg-transparent",
+        variant === "dark" ? "border-white" : "border-slate-900",
       ].join(" ")}
     />
   );
 };
 
 const NodeTile: React.FC<{
-  node: BlockchainRoadmapNode;
+  node: RoleRoadmapNode;
   onSelectRoadmap: (roadmapId: string) => void;
 }> = ({ node, onSelectRoadmap }) => {
-  const className =
-    "inline-flex max-w-full items-center gap-2 border border-slate-300 bg-white px-3 py-2 text-left text-[12px] leading-snug text-slate-700";
+  const className = [
+    "inline-flex max-w-full items-center gap-2 rounded-md border bg-white px-3 py-2 text-left text-[12px] leading-snug text-slate-800 transition-colors shadow-2xs",
+    node.projectIdea
+      ? "rounded-full border-dashed border-slate-300 bg-slate-50 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-700"
+      : "border-slate-200 hover:border-slate-400 hover:bg-slate-50/60",
+    node.roadmapId ? "cursor-pointer group" : "",
+  ].join(" ");
 
   const content = (
     <>
       <StatusDot status={node.status} variant="light" />
-      <span>{node.title}</span>
-      {node.roadmapId ? <ArrowRight size={11} className="shrink-0" /> : null}
+      <span className={node.projectIdea ? "" : "truncate"}>{node.title}</span>
+      {node.roadmapId ? (
+        <ArrowRight
+          size={11}
+          className="shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-700"
+        />
+      ) : null}
     </>
   );
 
   if (node.roadmapId) {
     return (
-      <button
-        type="button"
-        onClick={() => onSelectRoadmap(node.roadmapId!)}
-        className={[className, "cursor-pointer"].join(" ")}
-      >
+      <button type="button" onClick={() => onSelectRoadmap(node.roadmapId!)} className={className}>
         {content}
       </button>
     );
@@ -80,7 +97,7 @@ const NodeTile: React.FC<{
 };
 
 const BranchGroup: React.FC<{
-  group: BlockchainRoadmapGroup;
+  group: RoleRoadmapGroup;
   side: "left" | "right";
   onSelectRoadmap: (roadmapId: string) => void;
 }> = ({ group, side, onSelectRoadmap }) => (
@@ -93,10 +110,22 @@ const BranchGroup: React.FC<{
         ].join(" ")}
       >
         <span className="hidden h-px w-5 shrink-0 bg-slate-300 md:block" />
-        <span className="inline-flex max-w-full items-center gap-2 border border-slate-400 bg-white px-3 py-2 text-left text-[12px] font-semibold leading-snug text-slate-800">
-          <StatusDot status={group.parent.status} variant="light" />
-          {group.parent.title}
-        </span>
+        {group.parent.roadmapId ? (
+          <button
+            type="button"
+            onClick={() => onSelectRoadmap(group.parent!.roadmapId!)}
+            className="inline-flex max-w-full cursor-pointer items-center gap-2 rounded-md border border-slate-300 bg-slate-50/70 px-3 py-1.5 text-left text-[12px] font-semibold leading-snug text-slate-900 shadow-2xs transition-colors hover:border-slate-400"
+          >
+            <StatusDot status={group.parent.status} variant="light" />
+            <span>{group.parent.title}</span>
+            <ArrowRight size={11} className="shrink-0 text-slate-500" />
+          </button>
+        ) : (
+          <span className="inline-flex max-w-full items-center gap-2 rounded-md border border-slate-300 bg-slate-50/70 px-3 py-1.5 text-left text-[12px] font-semibold leading-snug text-slate-900 shadow-2xs">
+            <StatusDot status={group.parent.status} variant="light" />
+            <span>{group.parent.title}</span>
+          </span>
+        )}
       </div>
     ) : null}
 
@@ -120,7 +149,7 @@ const BranchGroup: React.FC<{
 );
 
 const BranchColumn: React.FC<{
-  groups?: BlockchainRoadmapGroup[];
+  groups?: RoleRoadmapGroup[];
   side: "left" | "right";
   onSelectRoadmap: (roadmapId: string) => void;
 }> = ({ groups, side, onSelectRoadmap }) => {
@@ -148,48 +177,68 @@ const BranchColumn: React.FC<{
 };
 
 const StageRow: React.FC<{
-  stage: BlockchainRoadmapStage;
+  stage: RoleRoadmapStage;
   onSelectRoadmap: (roadmapId: string) => void;
-}> = ({ stage, onSelectRoadmap }) => (
-  <div className="roadmap-stage-row relative grid gap-5 md:grid-cols-[minmax(0,1fr)_230px_minmax(0,1fr)] md:items-center">
-    <span
-      aria-hidden="true"
-      className="pointer-events-none absolute left-1/2 top-0 bottom-0 z-0 w-px -translate-x-1/2 bg-slate-300 md:hidden"
-    />
-    <div className="order-2 md:order-1">
-      <BranchColumn groups={stage.left} side="left" onSelectRoadmap={onSelectRoadmap} />
-    </div>
+}> = ({ stage, onSelectRoadmap }) => {
+  const milestoneContent = (
+    <>
+      {stage.left?.length ? (
+        <span className="absolute right-full top-1/2 hidden h-px w-5 -translate-y-1/2 bg-slate-300 md:block" />
+      ) : null}
+      {stage.right?.length ? (
+        <span className="absolute left-full top-1/2 hidden h-px w-5 -translate-y-1/2 bg-slate-300 md:block" />
+      ) : null}
+      <span className="inline-flex items-center justify-center gap-2">
+        <StatusDot status={stage.node.status} variant="dark" />
+        <span>{stage.node.title}</span>
+        {stage.node.roadmapId ? <ArrowRight size={11} className="shrink-0 text-white/80" /> : null}
+      </span>
+    </>
+  );
 
-    <div className="relative z-10 order-1 flex justify-center md:order-2">
-      <div className="relative w-full max-w-[280px] bg-[#0F172A] px-5 py-3 text-center text-[13px] font-medium leading-snug tracking-wide text-white">
-        {stage.left?.length ? (
-          <span className="absolute right-full top-1/2 hidden h-px w-5 -translate-y-1/2 bg-slate-300 md:block" />
-        ) : null}
-        {stage.right?.length ? (
-          <span className="absolute left-full top-1/2 hidden h-px w-5 -translate-y-1/2 bg-slate-300 md:block" />
-        ) : null}
-        <span className="inline-flex items-center justify-center gap-2">
-          <StatusDot status={stage.node.status} variant="dark" />
-          <span>{stage.node.title}</span>
-        </span>
+  return (
+    <div className="roadmap-stage-row relative grid gap-5 md:grid-cols-[minmax(0,1fr)_240px_minmax(0,1fr)] md:items-center">
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute left-1/2 top-0 bottom-0 z-0 w-px -translate-x-1/2 bg-slate-300 md:hidden"
+      />
+      <div className="order-2 md:order-1">
+        <BranchColumn groups={stage.left} side="left" onSelectRoadmap={onSelectRoadmap} />
+      </div>
+
+      <div className="relative z-10 order-1 flex justify-center md:order-2">
+        {stage.node.roadmapId ? (
+          <button
+            type="button"
+            onClick={() => onSelectRoadmap(stage.node.roadmapId!)}
+            className="relative w-full max-w-[280px] cursor-pointer rounded-xl bg-slate-900 px-5 py-3 text-center text-[13px] font-semibold leading-snug tracking-wide text-white shadow-sm transition-colors hover:bg-slate-800"
+          >
+            {milestoneContent}
+          </button>
+        ) : (
+          <div className="relative w-full max-w-[280px] rounded-xl bg-slate-900 px-5 py-3 text-center text-[13px] font-semibold leading-snug tracking-wide text-white shadow-sm">
+            {milestoneContent}
+          </div>
+        )}
+      </div>
+
+      <div className="order-3">
+        <BranchColumn groups={stage.right} side="right" onSelectRoadmap={onSelectRoadmap} />
       </div>
     </div>
-
-    <div className="order-3">
-      <BranchColumn groups={stage.right} side="right" onSelectRoadmap={onSelectRoadmap} />
-    </div>
-  </div>
-);
+  );
+};
 
 const Note: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <p className="relative z-10 mx-auto max-w-2xl border-y border-slate-200 bg-white px-4 py-3 text-center text-[13px] leading-relaxed text-slate-600">
+  <p className="relative z-10 mx-auto max-w-2xl rounded-lg border border-slate-200 bg-slate-50/80 px-4 py-3 text-center text-[12.5px] leading-relaxed text-slate-600">
     {children}
   </p>
 );
 
 const ProjectIdea: React.FC<{ label: string }> = ({ label }) => (
   <div className="relative z-10 flex justify-center">
-    <span className="inline-flex border border-dashed border-slate-400 bg-white px-3 py-2 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-700">
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-slate-300 bg-white px-3.5 py-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-slate-700 shadow-2xs">
+      <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
       {label}
     </span>
   </div>
@@ -206,32 +255,24 @@ const SectionHeading: React.FC<{ title: string }> = ({ title }) => (
 );
 
 const RoadmapLink: React.FC<{
-  link: BlockchainRoadmapLink;
+  link: RoleRoadmapLink;
   onSelectRoadmap: (roadmapId: string) => void;
 }> = ({ link, onSelectRoadmap }) => (
   <button
     type="button"
     onClick={() => onSelectRoadmap(link.roadmapId)}
-    className="inline-flex cursor-pointer items-center gap-1 border-b border-slate-300 pb-0.5 text-[12px] text-slate-700 hover:border-slate-500 transition-colors"
+    className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1 text-[12px] font-medium text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-50"
   >
-    {link.label}
-    <ArrowRight size={11} className="shrink-0" />
+    <span>{link.label}</span>
+    <ArrowRight size={11} className="shrink-0 text-slate-400" />
   </button>
 );
 
 const MarkerStack: React.FC<{
-  horizontal?: boolean;
-  className?: string;
-}> = ({ horizontal = false, className }) => (
-  <div
-    className={[
-      horizontal
-        ? "flex flex-wrap items-center justify-center gap-x-4 gap-y-2"
-        : "flex flex-col items-end gap-1.5",
-      className ?? "",
-    ].join(" ")}
-  >
-    {BLOCKCHAIN_MARKERS.map((marker) => (
+  markers: readonly RoleRoadmapMarker[];
+}> = ({ markers }) => (
+  <div className="flex w-full flex-wrap items-center justify-center gap-x-4 gap-y-2">
+    {markers.map((marker) => (
       <div key={marker.status} className="flex items-center gap-2">
         <StatusDot status={marker.status} variant="light" />
         <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500">
@@ -242,7 +283,12 @@ const MarkerStack: React.FC<{
   </div>
 );
 
-export const BlockchainRoadmapPage: React.FC<BlockchainRoadmapPageProps> = ({
+export const RoleRoadmapPage: React.FC<RoleRoadmapPageProps> = ({
+  title,
+  sections,
+  markers,
+  relatedRoadmaps,
+  continueLearning,
   onBack,
   backLabel = "Back to roadmaps",
   onSelectRoadmap,
@@ -268,8 +314,8 @@ export const BlockchainRoadmapPage: React.FC<BlockchainRoadmapPageProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex flex-col overflow-y-auto overscroll-contain bg-[#FFFFFF] font-sans text-[#0F172A] animate-in fade-in duration-150">
-      <div className="sticky top-0 z-50 flex items-center justify-between bg-white/95 px-6 py-3 backdrop-blur-xs">
+    <div className="fixed inset-0 z-[60] flex flex-col overflow-y-auto overscroll-contain bg-white font-sans text-slate-900 animate-in fade-in duration-150">
+      <div className="sticky top-0 z-50 flex items-center justify-between border-b border-slate-100 bg-white/95 px-6 py-3 backdrop-blur-xs">
         <button
           type="button"
           aria-label={backLabel}
@@ -286,27 +332,27 @@ export const BlockchainRoadmapPage: React.FC<BlockchainRoadmapPageProps> = ({
 
       <div className="mx-auto flex w-full max-w-[1180px] flex-1 flex-col px-6 pb-24 pt-12 sm:pt-[4rem]">
         <div className="flex flex-col items-center justify-center gap-5">
-          <h1 className="w-full text-center font-serif text-4xl font-normal leading-tight tracking-tight text-[#0F172A] sm:text-5xl">
-            Blockchain Developer Roadmap
+          <h1 className="w-full text-center font-serif text-4xl font-normal leading-tight tracking-tight text-slate-900 sm:text-5xl">
+            {title}
           </h1>
-          <MarkerStack horizontal className="w-full" />
+          <MarkerStack markers={markers} />
         </div>
 
         <section className="mt-10 border-t border-slate-200 pt-6">
           <h2 className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
             Related Roadmaps
           </h2>
-          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
-            {BLOCKCHAIN_RELATED_ROADMAPS.map((link) => (
+          <div className="mt-3 flex flex-wrap gap-2.5">
+            {relatedRoadmaps.map((link) => (
               <RoadmapLink key={link.roadmapId} link={link} onSelectRoadmap={handleSelectRoadmap} />
             ))}
           </div>
         </section>
 
-        <section aria-label="Blockchain Developer roadmap" className="relative mt-12">
+        <section aria-label={`${title} roadmap`} className="relative mt-12">
           <div className="pointer-events-none absolute left-1/2 top-0 hidden h-full w-px -translate-x-1/2 bg-slate-200 md:block" />
           <div className="relative space-y-8 md:space-y-10">
-            {BLOCKCHAIN_SECTIONS.map((section) => (
+            {sections.map((section) => (
               <div key={section.id} className="space-y-8 md:space-y-10">
                 {section.title ? <SectionHeading title={section.title} /> : null}
                 {section.stages.map((stage) => (
@@ -325,8 +371,8 @@ export const BlockchainRoadmapPage: React.FC<BlockchainRoadmapPageProps> = ({
           <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
             Continue Learning with following relevant tracks
           </h2>
-          <div className="mt-4 flex flex-wrap gap-x-6 gap-y-3">
-            {BLOCKCHAIN_CONTINUE_LEARNING.map((link) => (
+          <div className="mt-4 flex flex-wrap gap-2.5">
+            {continueLearning.map((link) => (
               <RoadmapLink key={link.roadmapId} link={link} onSelectRoadmap={handleSelectRoadmap} />
             ))}
           </div>
@@ -336,4 +382,4 @@ export const BlockchainRoadmapPage: React.FC<BlockchainRoadmapPageProps> = ({
   );
 };
 
-export default BlockchainRoadmapPage;
+export default RoleRoadmapPage;

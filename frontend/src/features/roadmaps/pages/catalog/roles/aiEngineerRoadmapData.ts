@@ -1,48 +1,20 @@
-export type AiEngineerRoadmapStatus = "personal" | "alternative" | "optional";
+import type {
+  RoleRoadmapStatus,
+  RoleRoadmapNode,
+  RoleRoadmapGroup,
+  RoleRoadmapStage,
+  RoleRoadmapSection,
+  RoleRoadmapLink,
+  RoleRoadmapMarker,
+} from "./roleRoadmapTypes";
 
-export interface AiEngineerRoadmapNode {
-  id: string;
-  title: string;
-  status?: AiEngineerRoadmapStatus;
-  roadmapId?: string;
-}
-
-export interface AiEngineerRoadmapGroup {
-  id: string;
-  parent?: AiEngineerRoadmapNode;
-  items: AiEngineerRoadmapNode[];
-}
-
-export interface AiEngineerRoadmapStage {
-  id: string;
-  node: AiEngineerRoadmapNode;
-  left?: AiEngineerRoadmapGroup[];
-  right?: AiEngineerRoadmapGroup[];
-  noteAfter?: string;
-  projectIdea?: string;
-}
-
-export interface AiEngineerRoadmapSection {
-  id: string;
-  title?: string;
-  stages: AiEngineerRoadmapStage[];
-}
-
-export interface AiEngineerRoadmapLink {
-  label: string;
-  roadmapId: string;
-}
-
-export const AI_ENGINEER_MARKERS: Array<{
-  status: AiEngineerRoadmapStatus;
-  label: string;
-}> = [
+export const AI_ENGINEER_MARKERS: RoleRoadmapMarker[] = [
   { status: "personal", label: "Personal Recommendation" },
   { status: "alternative", label: "Alternative Option" },
   { status: "optional", label: "Order not strict on roadmap" },
 ];
 
-export const AI_ENGINEER_RELATED_ROADMAPS: AiEngineerRoadmapLink[] = [
+export const AI_ENGINEER_RELATED_ROADMAPS: RoleRoadmapLink[] = [
   { label: "Vibe Coding", roadmapId: "skill-vibe-coding" },
   { label: "Claude Code", roadmapId: "skill-claude-code" },
   { label: "Prompt Engineering", roadmapId: "skill-prompt-engineering" },
@@ -53,7 +25,7 @@ export const AI_ENGINEER_RELATED_ROADMAPS: AiEngineerRoadmapLink[] = [
   { label: "Full Stack", roadmapId: "full-stack" },
 ];
 
-export const AI_ENGINEER_CONTINUE_LEARNING: AiEngineerRoadmapLink[] = [
+export const AI_ENGINEER_CONTINUE_LEARNING: RoleRoadmapLink[] = [
   { label: "Forward Deployed Eng.", roadmapId: "forward-deployed-engineer" },
   { label: "Prompt Engineering", roadmapId: "skill-prompt-engineering" },
   { label: "Inference Engineering", roadmapId: "inference-engineering" },
@@ -65,15 +37,12 @@ const slug = (value: string): string =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
-const n = (title: string): AiEngineerRoadmapNode => ({
+const n = (title: string): RoleRoadmapNode => ({
   id: slug(title),
   title,
 });
 
-const g = (
-  items: AiEngineerRoadmapNode[],
-  parent?: AiEngineerRoadmapNode
-): AiEngineerRoadmapGroup => ({
+const g = (items: RoleRoadmapNode[], parent?: RoleRoadmapNode): RoleRoadmapGroup => ({
   id: slug(parent?.title ?? items[0]?.title ?? "group"),
   parent,
   items,
@@ -81,14 +50,14 @@ const g = (
 
 const stage = (
   title: string,
-  options: Omit<AiEngineerRoadmapStage, "id" | "node"> = {}
-): AiEngineerRoadmapStage => ({
+  options: Omit<RoleRoadmapStage, "id" | "node"> = {}
+): RoleRoadmapStage => ({
   id: slug(title),
   node: n(title),
   ...options,
 });
 
-const INTRODUCTION: AiEngineerRoadmapSection = {
+const INTRODUCTION: RoleRoadmapSection = {
   id: "introduction",
   title: "Introduction",
   stages: [
@@ -105,7 +74,7 @@ const INTRODUCTION: AiEngineerRoadmapSection = {
   ],
 };
 
-const WORKING_WITH_LLMS: AiEngineerRoadmapSection = {
+const WORKING_WITH_LLMS: RoleRoadmapSection = {
   id: "working-with-llms",
   title: "Working With LLMs",
   stages: [
@@ -200,7 +169,7 @@ const WORKING_WITH_LLMS: AiEngineerRoadmapSection = {
   ],
 };
 
-const AI_MODELS: AiEngineerRoadmapSection = {
+const AI_MODELS: RoleRoadmapSection = {
   id: "ai-models",
   title: "AI Models",
   stages: [
@@ -263,25 +232,25 @@ const AI_MODELS: AiEngineerRoadmapSection = {
   ],
 };
 
-const USE_CASES_FOR_EMBEDDINGS: AiEngineerRoadmapSection = {
+const USE_CASES_FOR_EMBEDDINGS: RoleRoadmapSection = {
   id: "use-cases-for-embeddings",
   title: "Use Cases for Embeddings",
   stages: [],
 };
 
-const PROPRIETARY_MODELS: AiEngineerRoadmapSection = {
+const PROPRIETARY_MODELS: RoleRoadmapSection = {
   id: "proprietary-models",
   title: "Proprietary Models",
   stages: [],
 };
 
-const OPEN_SOURCE_MODELS: AiEngineerRoadmapSection = {
+const OPEN_SOURCE_MODELS: RoleRoadmapSection = {
   id: "open-source-models",
   title: "Open Source Models",
   stages: [],
 };
 
-const EMBEDDINGS_VECTOR_DATABASES: AiEngineerRoadmapSection = {
+const EMBEDDINGS_VECTOR_DATABASES: RoleRoadmapSection = {
   id: "embeddings-vector-databases",
   title: "Embeddings & Vector Databases",
   stages: [
@@ -362,7 +331,7 @@ const EMBEDDINGS_VECTOR_DATABASES: AiEngineerRoadmapSection = {
   ],
 };
 
-const RAGS: AiEngineerRoadmapSection = {
+const RAGS: RoleRoadmapSection = {
   id: "rags",
   title: "RAGs",
   stages: [
@@ -395,19 +364,19 @@ const RAGS: AiEngineerRoadmapSection = {
   ],
 };
 
-const AI_AGENTS: AiEngineerRoadmapSection = {
+const AI_AGENTS: RoleRoadmapSection = {
   id: "ai-agents",
   title: "AI Agents",
   stages: [],
 };
 
-const AI_SAFETY_AND_ETHICS: AiEngineerRoadmapSection = {
+const AI_SAFETY_AND_ETHICS: RoleRoadmapSection = {
   id: "ai-safety-and-ethics",
   title: "AI Safety and Ethics",
   stages: [],
 };
 
-const EVALUATION_OBSERVABIITY: AiEngineerRoadmapSection = {
+const EVALUATION_OBSERVABIITY: RoleRoadmapSection = {
   id: "evaluation-observabiity",
   title: "Evaluation & Observabiity",
   stages: [
@@ -444,13 +413,13 @@ const EVALUATION_OBSERVABIITY: AiEngineerRoadmapSection = {
   ],
 };
 
-const OTHER_AI_APPLICATIONS: AiEngineerRoadmapSection = {
+const OTHER_AI_APPLICATIONS: RoleRoadmapSection = {
   id: "other-ai-applications",
   title: "Other AI Applications",
   stages: [],
 };
 
-export const AI_ENGINEER_SECTIONS: AiEngineerRoadmapSection[] = [
+export const AI_ENGINEER_SECTIONS: RoleRoadmapSection[] = [
   INTRODUCTION,
   WORKING_WITH_LLMS,
   AI_MODELS,

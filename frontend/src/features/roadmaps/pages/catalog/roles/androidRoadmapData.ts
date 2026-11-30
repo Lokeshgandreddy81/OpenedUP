@@ -1,48 +1,20 @@
-export type AndroidRoadmapStatus = "personal" | "alternative" | "optional";
+import type {
+  RoleRoadmapStatus,
+  RoleRoadmapNode,
+  RoleRoadmapGroup,
+  RoleRoadmapStage,
+  RoleRoadmapSection,
+  RoleRoadmapLink,
+  RoleRoadmapMarker,
+} from "./roleRoadmapTypes";
 
-export interface AndroidRoadmapNode {
-  id: string;
-  title: string;
-  status?: AndroidRoadmapStatus;
-  roadmapId?: string;
-}
-
-export interface AndroidRoadmapGroup {
-  id: string;
-  parent?: AndroidRoadmapNode;
-  items: AndroidRoadmapNode[];
-}
-
-export interface AndroidRoadmapStage {
-  id: string;
-  node: AndroidRoadmapNode;
-  left?: AndroidRoadmapGroup[];
-  right?: AndroidRoadmapGroup[];
-  noteAfter?: string;
-  projectIdea?: string;
-}
-
-export interface AndroidRoadmapSection {
-  id: string;
-  title?: string;
-  stages: AndroidRoadmapStage[];
-}
-
-export interface AndroidRoadmapLink {
-  label: string;
-  roadmapId: string;
-}
-
-export const ANDROID_MARKERS: Array<{
-  status: AndroidRoadmapStatus;
-  label: string;
-}> = [
+export const ANDROID_MARKERS: RoleRoadmapMarker[] = [
   { status: "personal", label: "Personal Recommendation" },
   { status: "alternative", label: "Alternative Option" },
   { status: "optional", label: "Order not strict on roadmap" },
 ];
 
-export const ANDROID_RELATED_ROADMAPS: AndroidRoadmapLink[] = [
+export const ANDROID_RELATED_ROADMAPS: RoleRoadmapLink[] = [
   { label: "Kotlin Roadmap", roadmapId: "skill-kotlin" },
   { label: "Java Roadmap", roadmapId: "skill-java" },
   { label: "Flutter Roadmap", roadmapId: "skill-flutter" },
@@ -50,7 +22,7 @@ export const ANDROID_RELATED_ROADMAPS: AndroidRoadmapLink[] = [
   { label: "Git & GitHub Roadmap", roadmapId: "skill-git-github" },
 ];
 
-export const ANDROID_CONTINUE_LEARNING: AndroidRoadmapLink[] = [
+export const ANDROID_CONTINUE_LEARNING: RoleRoadmapLink[] = [
   { label: "Flutter", roadmapId: "skill-flutter" },
   { label: "React Native", roadmapId: "skill-react-native" },
   { label: "iOS", roadmapId: "ios" },
@@ -66,10 +38,10 @@ const slug = (value: string): string =>
 
 const n = (
   title: string,
-  status?: AndroidRoadmapStatus,
+  status?: RoleRoadmapStatus,
   roadmapId?: string,
   customId?: string
-): AndroidRoadmapNode => ({
+): RoleRoadmapNode => ({
   id: customId ?? slug(title),
   title,
   status,
@@ -77,10 +49,10 @@ const n = (
 });
 
 const g = (
-  items: AndroidRoadmapNode[],
-  parent?: AndroidRoadmapNode,
+  items: RoleRoadmapNode[],
+  parent?: RoleRoadmapNode,
   customId?: string
-): AndroidRoadmapGroup => ({
+): RoleRoadmapGroup => ({
   id: customId ?? slug(parent?.title ?? items[0]?.title ?? "group"),
   parent,
   items,
@@ -88,12 +60,12 @@ const g = (
 
 const stage = (
   title: string,
-  options: Omit<AndroidRoadmapStage, "id" | "node"> & {
-    status?: AndroidRoadmapStatus;
+  options: Omit<RoleRoadmapStage, "id" | "node"> & {
+    status?: RoleRoadmapStatus;
     roadmapId?: string;
     customId?: string;
   } = {}
-): AndroidRoadmapStage => {
+): RoleRoadmapStage => {
   const { status, roadmapId, customId, ...rest } = options;
 
   return {
@@ -103,7 +75,7 @@ const stage = (
   };
 };
 
-const FOUNDATIONS: AndroidRoadmapSection = {
+const FOUNDATIONS: RoleRoadmapSection = {
   id: "foundations",
   title: "1. Language & Development Environment",
   stages: [
@@ -181,7 +153,7 @@ const FOUNDATIONS: AndroidRoadmapSection = {
   ],
 };
 
-const APP_COMPONENTS_AND_UI: AndroidRoadmapSection = {
+const APP_COMPONENTS_AND_UI: RoleRoadmapSection = {
   id: "app-components-and-ui",
   title: "2. App Components & UI Architecture",
   stages: [
@@ -282,7 +254,7 @@ const APP_COMPONENTS_AND_UI: AndroidRoadmapSection = {
   ],
 };
 
-const ASYNC_NETWORKING_STORAGE: AndroidRoadmapSection = {
+const ASYNC_NETWORKING_STORAGE: RoleRoadmapSection = {
   id: "async-networking-storage",
   title: "3. Concurrency, Networking & Data Persistence",
   stages: [
@@ -374,7 +346,7 @@ const ASYNC_NETWORKING_STORAGE: AndroidRoadmapSection = {
   ],
 };
 
-const ARCHITECTURE_AND_INJECTION: AndroidRoadmapSection = {
+const ARCHITECTURE_AND_INJECTION: RoleRoadmapSection = {
   id: "architecture-and-injection",
   title: "4. Architecture & Dependency Injection",
   stages: [
@@ -437,7 +409,7 @@ const ARCHITECTURE_AND_INJECTION: AndroidRoadmapSection = {
   ],
 };
 
-const TESTING_QUALITY_SECURITY: AndroidRoadmapSection = {
+const TESTING_QUALITY_SECURITY: RoleRoadmapSection = {
   id: "testing-quality-security",
   title: "5. Testing, Code Quality & Security",
   stages: [
@@ -525,7 +497,7 @@ const TESTING_QUALITY_SECURITY: AndroidRoadmapSection = {
   ],
 };
 
-const SERVICES_AND_DISTRIBUTION: AndroidRoadmapSection = {
+const SERVICES_AND_DISTRIBUTION: RoleRoadmapSection = {
   id: "services-and-distribution",
   title: "6. Common Services & Play Store Distribution",
   stages: [
@@ -589,7 +561,7 @@ const SERVICES_AND_DISTRIBUTION: AndroidRoadmapSection = {
   ],
 };
 
-export const ANDROID_SECTIONS: AndroidRoadmapSection[] = [
+export const ANDROID_SECTIONS: RoleRoadmapSection[] = [
   FOUNDATIONS,
   APP_COMPONENTS_AND_UI,
   ASYNC_NETWORKING_STORAGE,

@@ -1,48 +1,20 @@
-export type EngineeringManagerRoadmapStatus = "personal" | "alternative" | "optional";
+import type {
+  RoleRoadmapStatus,
+  RoleRoadmapNode,
+  RoleRoadmapGroup,
+  RoleRoadmapStage,
+  RoleRoadmapSection,
+  RoleRoadmapLink,
+  RoleRoadmapMarker,
+} from "./roleRoadmapTypes";
 
-export interface EngineeringManagerRoadmapNode {
-  id: string;
-  title: string;
-  status?: EngineeringManagerRoadmapStatus;
-  roadmapId?: string;
-}
-
-export interface EngineeringManagerRoadmapGroup {
-  id: string;
-  parent?: EngineeringManagerRoadmapNode;
-  items: EngineeringManagerRoadmapNode[];
-}
-
-export interface EngineeringManagerRoadmapStage {
-  id: string;
-  node: EngineeringManagerRoadmapNode;
-  left?: EngineeringManagerRoadmapGroup[];
-  right?: EngineeringManagerRoadmapGroup[];
-  noteAfter?: string;
-  projectIdea?: string;
-}
-
-export interface EngineeringManagerRoadmapSection {
-  id: string;
-  title?: string;
-  stages: EngineeringManagerRoadmapStage[];
-}
-
-export interface EngineeringManagerRoadmapLink {
-  label: string;
-  roadmapId: string;
-}
-
-export const ENGINEERING_MANAGER_MARKERS: Array<{
-  status: EngineeringManagerRoadmapStatus;
-  label: string;
-}> = [
+export const ENGINEERING_MANAGER_MARKERS: RoleRoadmapMarker[] = [
   { status: "personal", label: "Personal Recommendation" },
   { status: "alternative", label: "Alternative Option" },
   { status: "optional", label: "Order not strict on roadmap" },
 ];
 
-export const ENGINEERING_MANAGER_RELATED_ROADMAPS: EngineeringManagerRoadmapLink[] = [
+export const ENGINEERING_MANAGER_RELATED_ROADMAPS: RoleRoadmapLink[] = [
   { label: "Software Architect", roadmapId: "software-architect" },
   { label: "Product Manager", roadmapId: "product-manager" },
   { label: "DevOps Roadmap", roadmapId: "devops" },
@@ -50,7 +22,7 @@ export const ENGINEERING_MANAGER_RELATED_ROADMAPS: EngineeringManagerRoadmapLink
   { label: "Code Review", roadmapId: "skill-code-review" },
 ];
 
-export const ENGINEERING_MANAGER_CONTINUE_LEARNING: EngineeringManagerRoadmapLink[] = [
+export const ENGINEERING_MANAGER_CONTINUE_LEARNING: RoleRoadmapLink[] = [
   { label: "Product Manager", roadmapId: "product-manager" },
   { label: "Software Architect", roadmapId: "software-architect" },
   { label: "System Design", roadmapId: "skill-system-design" },
@@ -66,10 +38,10 @@ const slug = (value: string): string =>
 
 const n = (
   title: string,
-  status?: EngineeringManagerRoadmapStatus,
+  status?: RoleRoadmapStatus,
   roadmapId?: string,
   customId?: string
-): EngineeringManagerRoadmapNode => ({
+): RoleRoadmapNode => ({
   id: customId ?? slug(title),
   title,
   status,
@@ -77,10 +49,10 @@ const n = (
 });
 
 const g = (
-  items: EngineeringManagerRoadmapNode[],
-  parent?: EngineeringManagerRoadmapNode,
+  items: RoleRoadmapNode[],
+  parent?: RoleRoadmapNode,
   customId?: string
-): EngineeringManagerRoadmapGroup => ({
+): RoleRoadmapGroup => ({
   id: customId ?? slug(parent?.title ?? items[0]?.title ?? "group"),
   parent,
   items,
@@ -88,12 +60,12 @@ const g = (
 
 const stage = (
   title: string,
-  options: Omit<EngineeringManagerRoadmapStage, "id" | "node"> & {
-    status?: EngineeringManagerRoadmapStatus;
+  options: Omit<RoleRoadmapStage, "id" | "node"> & {
+    status?: RoleRoadmapStatus;
     customId?: string;
     roadmapId?: string;
   } = {}
-): EngineeringManagerRoadmapStage => {
+): RoleRoadmapStage => {
   const { status, customId, roadmapId, ...rest } = options;
 
   return {
@@ -103,7 +75,7 @@ const stage = (
   };
 };
 
-const TRANSITION_AND_MINDSET: EngineeringManagerRoadmapSection = {
+const TRANSITION_AND_MINDSET: RoleRoadmapSection = {
   id: "transition-and-mindset",
   title: "Transitioning from IC to EM",
   stages: [
@@ -161,7 +133,7 @@ const TRANSITION_AND_MINDSET: EngineeringManagerRoadmapSection = {
   ],
 };
 
-const PEOPLE_MANAGEMENT: EngineeringManagerRoadmapSection = {
+const PEOPLE_MANAGEMENT: RoleRoadmapSection = {
   id: "people-management",
   title: "People Management & 1:1s",
   stages: [
@@ -219,7 +191,7 @@ const PEOPLE_MANAGEMENT: EngineeringManagerRoadmapSection = {
   ],
 };
 
-const TEAM_DYNAMICS: EngineeringManagerRoadmapSection = {
+const TEAM_DYNAMICS: RoleRoadmapSection = {
   id: "team-dynamics",
   title: "Team Dynamics & Psychological Safety",
   stages: [
@@ -275,7 +247,7 @@ const TEAM_DYNAMICS: EngineeringManagerRoadmapSection = {
   ],
 };
 
-const HIRING_AND_PERFORMANCE: EngineeringManagerRoadmapSection = {
+const HIRING_AND_PERFORMANCE: RoleRoadmapSection = {
   id: "hiring-and-performance",
   title: "Hiring, Onboarding & Performance",
   stages: [
@@ -333,7 +305,7 @@ const HIRING_AND_PERFORMANCE: EngineeringManagerRoadmapSection = {
   ],
 };
 
-const DELIVERY_AND_METRICS: EngineeringManagerRoadmapSection = {
+const DELIVERY_AND_METRICS: RoleRoadmapSection = {
   id: "delivery-and-metrics",
   title: "Delivery & Engineering Metrics",
   stages: [
@@ -392,7 +364,7 @@ const DELIVERY_AND_METRICS: EngineeringManagerRoadmapSection = {
   ],
 };
 
-const TECHNICAL_STRATEGY: EngineeringManagerRoadmapSection = {
+const TECHNICAL_STRATEGY: RoleRoadmapSection = {
   id: "technical-strategy",
   title: "Technical Strategy & Architecture Governance",
   stages: [
@@ -424,7 +396,7 @@ const TECHNICAL_STRATEGY: EngineeringManagerRoadmapSection = {
   ],
 };
 
-const LEADERSHIP_AND_COMMUNICATION: EngineeringManagerRoadmapSection = {
+const LEADERSHIP_AND_COMMUNICATION: RoleRoadmapSection = {
   id: "leadership-and-communication",
   title: "Cross-Functional Leadership & Executive Alignment",
   stages: [
@@ -458,7 +430,7 @@ const LEADERSHIP_AND_COMMUNICATION: EngineeringManagerRoadmapSection = {
   ],
 };
 
-export const ENGINEERING_MANAGER_SECTIONS: EngineeringManagerRoadmapSection[] = [
+export const ENGINEERING_MANAGER_SECTIONS: RoleRoadmapSection[] = [
   TRANSITION_AND_MINDSET,
   PEOPLE_MANAGEMENT,
   TEAM_DYNAMICS,

@@ -1,49 +1,20 @@
-export type DataEngineerRoadmapStatus = "personal" | "alternative" | "optional";
+import type {
+  RoleRoadmapStatus,
+  RoleRoadmapNode,
+  RoleRoadmapGroup,
+  RoleRoadmapStage,
+  RoleRoadmapSection,
+  RoleRoadmapLink,
+  RoleRoadmapMarker,
+} from "./roleRoadmapTypes";
 
-export interface DataEngineerRoadmapNode {
-  id: string;
-  title: string;
-  status?: DataEngineerRoadmapStatus;
-  roadmapId?: string;
-  projectIdea?: boolean;
-}
-
-export interface DataEngineerRoadmapGroup {
-  id: string;
-  parent?: DataEngineerRoadmapNode;
-  items: DataEngineerRoadmapNode[];
-}
-
-export interface DataEngineerRoadmapStage {
-  id: string;
-  node: DataEngineerRoadmapNode;
-  left?: DataEngineerRoadmapGroup[];
-  right?: DataEngineerRoadmapGroup[];
-  noteAfter?: string;
-  projectIdea?: string;
-}
-
-export interface DataEngineerRoadmapSection {
-  id: string;
-  title?: string;
-  stages: DataEngineerRoadmapStage[];
-}
-
-export interface DataEngineerRoadmapLink {
-  label: string;
-  roadmapId: string;
-}
-
-export const DATA_ENGINEER_MARKERS: Array<{
-  status: DataEngineerRoadmapStatus;
-  label: string;
-}> = [
+export const DATA_ENGINEER_MARKERS: RoleRoadmapMarker[] = [
   { status: "personal", label: "Recommended" },
   { status: "alternative", label: "Alternative" },
   { status: "optional", label: "Flexible order" },
 ];
 
-export const DATA_ENGINEER_RELATED_ROADMAPS: DataEngineerRoadmapLink[] = [
+export const DATA_ENGINEER_RELATED_ROADMAPS: RoleRoadmapLink[] = [
   { label: "Python", roadmapId: "skill-python" },
   { label: "SQL", roadmapId: "skill-sql" },
   { label: "PostgreSQL", roadmapId: "postgresql" },
@@ -53,7 +24,7 @@ export const DATA_ENGINEER_RELATED_ROADMAPS: DataEngineerRoadmapLink[] = [
   { label: "AWS", roadmapId: "best-practice-aws" },
 ];
 
-export const DATA_ENGINEER_CONTINUE_LEARNING: DataEngineerRoadmapLink[] = [
+export const DATA_ENGINEER_CONTINUE_LEARNING: RoleRoadmapLink[] = [
   { label: "Data Analyst", roadmapId: "data-analyst" },
   { label: "BI Analyst", roadmapId: "bi-analyst" },
   { label: "Machine Learning", roadmapId: "machine-learning" },
@@ -68,15 +39,12 @@ const slug = (value: string): string =>
 
 const n = (
   title: string,
-  status?: DataEngineerRoadmapStatus,
+  status?: RoleRoadmapStatus,
   roadmapId?: string,
   projectIdea?: boolean
-): DataEngineerRoadmapNode => ({ id: slug(title), title, status, roadmapId, projectIdea });
+): RoleRoadmapNode => ({ id: slug(title), title, status, roadmapId, projectIdea });
 
-const g = (
-  items: DataEngineerRoadmapNode[],
-  parent?: DataEngineerRoadmapNode
-): DataEngineerRoadmapGroup => ({
+const g = (items: RoleRoadmapNode[], parent?: RoleRoadmapNode): RoleRoadmapGroup => ({
   id: slug(parent?.title ?? items[0]?.title ?? "group"),
   parent,
   items,
@@ -84,16 +52,16 @@ const g = (
 
 const stage = (
   title: string,
-  options: Omit<DataEngineerRoadmapStage, "id" | "node"> & {
-    status?: DataEngineerRoadmapStatus;
+  options: Omit<RoleRoadmapStage, "id" | "node"> & {
+    status?: RoleRoadmapStatus;
     roadmapId?: string;
   } = {}
-): DataEngineerRoadmapStage => {
+): RoleRoadmapStage => {
   const { status, roadmapId, ...rest } = options;
   return { id: slug(title), node: n(title, status, roadmapId), ...rest };
 };
 
-const FOUNDATIONS: DataEngineerRoadmapSection = {
+const FOUNDATIONS: RoleRoadmapSection = {
   id: "foundations",
   title: "Foundations",
   stages: [
@@ -116,6 +84,8 @@ const FOUNDATIONS: DataEngineerRoadmapSection = {
           n("Developer Tools")
         ),
       ],
+      noteAfter:
+        "Step by step guide to building reliable data platforms, from source systems to trusted analytics.",
     }),
     stage("Choose a Programming Language", {
       status: "personal",
@@ -172,7 +142,7 @@ const FOUNDATIONS: DataEngineerRoadmapSection = {
   ],
 };
 
-const DATA_SYSTEMS: DataEngineerRoadmapSection = {
+const DATA_SYSTEMS: RoleRoadmapSection = {
   id: "data-systems",
   title: "Storage & Data Modeling",
   stages: [
@@ -252,7 +222,7 @@ const DATA_SYSTEMS: DataEngineerRoadmapSection = {
   ],
 };
 
-const PROCESSING: DataEngineerRoadmapSection = {
+const PROCESSING: RoleRoadmapSection = {
   id: "processing",
   title: "Batch & Streaming Processing",
   stages: [
@@ -330,7 +300,7 @@ const PROCESSING: DataEngineerRoadmapSection = {
   ],
 };
 
-const ORCHESTRATION: DataEngineerRoadmapSection = {
+const ORCHESTRATION: RoleRoadmapSection = {
   id: "orchestration",
   title: "Orchestration, Transformation & Quality",
   stages: [
@@ -407,7 +377,7 @@ const ORCHESTRATION: DataEngineerRoadmapSection = {
   ],
 };
 
-const CLOUD_AND_PRACTICE: DataEngineerRoadmapSection = {
+const CLOUD_AND_PRACTICE: RoleRoadmapSection = {
   id: "cloud-and-practice",
   title: "Cloud, Governance & Production Practice",
   stages: [
@@ -486,7 +456,7 @@ const CLOUD_AND_PRACTICE: DataEngineerRoadmapSection = {
   ],
 };
 
-export const DATA_ENGINEER_SECTIONS: DataEngineerRoadmapSection[] = [
+export const DATA_ENGINEER_SECTIONS: RoleRoadmapSection[] = [
   FOUNDATIONS,
   DATA_SYSTEMS,
   PROCESSING,

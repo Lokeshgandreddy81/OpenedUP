@@ -1,48 +1,20 @@
-export type IosRoadmapStatus = "personal" | "alternative" | "optional";
+import type {
+  RoleRoadmapStatus,
+  RoleRoadmapNode,
+  RoleRoadmapGroup,
+  RoleRoadmapStage,
+  RoleRoadmapSection,
+  RoleRoadmapLink,
+  RoleRoadmapMarker,
+} from "./roleRoadmapTypes";
 
-export interface IosRoadmapNode {
-  id: string;
-  title: string;
-  status?: IosRoadmapStatus;
-  roadmapId?: string;
-}
-
-export interface IosRoadmapGroup {
-  id: string;
-  parent?: IosRoadmapNode;
-  items: IosRoadmapNode[];
-}
-
-export interface IosRoadmapStage {
-  id: string;
-  node: IosRoadmapNode;
-  left?: IosRoadmapGroup[];
-  right?: IosRoadmapGroup[];
-  noteAfter?: string;
-  projectIdea?: string;
-}
-
-export interface IosRoadmapSection {
-  id: string;
-  title?: string;
-  stages: IosRoadmapStage[];
-}
-
-export interface IosRoadmapLink {
-  label: string;
-  roadmapId: string;
-}
-
-export const IOS_MARKERS: Array<{
-  status: IosRoadmapStatus;
-  label: string;
-}> = [
+export const IOS_MARKERS: RoleRoadmapMarker[] = [
   { status: "personal", label: "Personal Recommendation" },
   { status: "alternative", label: "Alternative Option" },
   { status: "optional", label: "Order not strict on roadmap" },
 ];
 
-export const IOS_RELATED_ROADMAPS: IosRoadmapLink[] = [
+export const IOS_RELATED_ROADMAPS: RoleRoadmapLink[] = [
   { label: "Swift Roadmap", roadmapId: "skill-swift" },
   { label: "React Native Roadmap", roadmapId: "skill-react-native" },
   { label: "Flutter Roadmap", roadmapId: "skill-flutter" },
@@ -50,7 +22,7 @@ export const IOS_RELATED_ROADMAPS: IosRoadmapLink[] = [
   { label: "Git & GitHub Roadmap", roadmapId: "skill-git-github" },
 ];
 
-export const IOS_CONTINUE_LEARNING: IosRoadmapLink[] = [
+export const IOS_CONTINUE_LEARNING: RoleRoadmapLink[] = [
   { label: "Android", roadmapId: "android" },
   { label: "Flutter", roadmapId: "skill-flutter" },
   { label: "React Native", roadmapId: "skill-react-native" },
@@ -66,10 +38,10 @@ const slug = (value: string): string =>
 
 const n = (
   title: string,
-  status?: IosRoadmapStatus,
+  status?: RoleRoadmapStatus,
   roadmapId?: string,
   customId?: string
-): IosRoadmapNode => ({
+): RoleRoadmapNode => ({
   id: customId ?? slug(title),
   title,
   status,
@@ -77,10 +49,10 @@ const n = (
 });
 
 const g = (
-  items: IosRoadmapNode[],
-  parent?: IosRoadmapNode,
+  items: RoleRoadmapNode[],
+  parent?: RoleRoadmapNode,
   customId?: string
-): IosRoadmapGroup => ({
+): RoleRoadmapGroup => ({
   id: customId ?? slug(parent?.title ?? items[0]?.title ?? "group"),
   parent,
   items,
@@ -88,12 +60,12 @@ const g = (
 
 const stage = (
   title: string,
-  options: Omit<IosRoadmapStage, "id" | "node"> & {
-    status?: IosRoadmapStatus;
+  options: Omit<RoleRoadmapStage, "id" | "node"> & {
+    status?: RoleRoadmapStatus;
     roadmapId?: string;
     customId?: string;
   } = {}
-): IosRoadmapStage => {
+): RoleRoadmapStage => {
   const { status, roadmapId, customId, ...rest } = options;
 
   return {
@@ -104,7 +76,7 @@ const stage = (
 };
 
 // --- SECTION 1: LANGUAGES & ARCHITECTURE ---
-const LANGUAGES_AND_ARCHITECTURE: IosRoadmapSection = {
+const LANGUAGES_AND_ARCHITECTURE: RoleRoadmapSection = {
   id: "languages-and-architecture",
   title: "Pick a Language & Architecture",
   stages: [
@@ -140,7 +112,7 @@ const LANGUAGES_AND_ARCHITECTURE: IosRoadmapSection = {
 };
 
 // --- SECTION 2: CORE CONCEPTS & VERSION CONTROL ---
-const CORE_CONCEPTS: IosRoadmapSection = {
+const CORE_CONCEPTS: RoleRoadmapSection = {
   id: "core-concepts",
   title: "Core Concepts & Version Control",
   stages: [
@@ -171,7 +143,7 @@ const CORE_CONCEPTS: IosRoadmapSection = {
 };
 
 // --- SECTION 3: XCODE & TOOLING ---
-const XCODE_ENVIRONMENT: IosRoadmapSection = {
+const XCODE_ENVIRONMENT: RoleRoadmapSection = {
   id: "xcode-environment",
   title: "Xcode IDE & Environment",
   stages: [
@@ -207,7 +179,7 @@ const XCODE_ENVIRONMENT: IosRoadmapSection = {
 };
 
 // --- SECTION 4: USER INTERFACE DEVELOPMENT ---
-const USER_INTERFACE: IosRoadmapSection = {
+const USER_INTERFACE: RoleRoadmapSection = {
   id: "user-interface",
   title: "User Interface Development (UIKit & SwiftUI)",
   stages: [
@@ -299,7 +271,7 @@ const USER_INTERFACE: IosRoadmapSection = {
 };
 
 // --- SECTION 5: ARCHITECTURE & REACTIVE PROGRAMMING ---
-const ARCHITECTURE_AND_REACTIVE: IosRoadmapSection = {
+const ARCHITECTURE_AND_REACTIVE: RoleRoadmapSection = {
   id: "architecture-and-reactive",
   title: "Architecture & Reactive Programming",
   stages: [
@@ -358,7 +330,7 @@ const ARCHITECTURE_AND_REACTIVE: IosRoadmapSection = {
 };
 
 // --- SECTION 6: DATA PERSISTENCE & STORAGE ---
-const DATA_PERSISTENCE: IosRoadmapSection = {
+const DATA_PERSISTENCE: RoleRoadmapSection = {
   id: "data-persistence",
   title: "Data Persistence & Storage",
   stages: [
@@ -388,7 +360,7 @@ const DATA_PERSISTENCE: IosRoadmapSection = {
 };
 
 // --- SECTION 7: NETWORKING & CONCURRENCY ---
-const NETWORKING_AND_CONCURRENCY: IosRoadmapSection = {
+const NETWORKING_AND_CONCURRENCY: RoleRoadmapSection = {
   id: "networking-and-concurrency",
   title: "Networking & Concurrency",
   stages: [
@@ -411,7 +383,7 @@ const NETWORKING_AND_CONCURRENCY: IosRoadmapSection = {
 };
 
 // --- SECTION 8: DEPENDENCY MANAGEMENT & FRAMEWORKS ---
-const DEPENDENCY_AND_FRAMEWORKS: IosRoadmapSection = {
+const DEPENDENCY_AND_FRAMEWORKS: RoleRoadmapSection = {
   id: "dependency-and-frameworks",
   title: "Dependencies, Libraries & System Frameworks",
   stages: [
@@ -464,7 +436,7 @@ const DEPENDENCY_AND_FRAMEWORKS: IosRoadmapSection = {
 };
 
 // --- SECTION 9: CODE QUALITY, DEBUGGING & TESTING ---
-const QUALITY_AND_TESTING: IosRoadmapSection = {
+const QUALITY_AND_TESTING: RoleRoadmapSection = {
   id: "quality-and-testing",
   title: "Code Quality, Debugging & Testing",
   stages: [
@@ -503,7 +475,7 @@ const QUALITY_AND_TESTING: IosRoadmapSection = {
 };
 
 // --- SECTION 10: CI/CD, DISTRIBUTION & CONTINUOUS LEARNING ---
-const CICD_DISTRIBUTION_AND_LEARNING: IosRoadmapSection = {
+const CICD_DISTRIBUTION_AND_LEARNING: RoleRoadmapSection = {
   id: "cicd-distribution-and-learning",
   title: "CI/CD, App Distribution & Continuous Learning",
   stages: [
@@ -550,7 +522,7 @@ const CICD_DISTRIBUTION_AND_LEARNING: IosRoadmapSection = {
   ],
 };
 
-export const IOS_SECTIONS: IosRoadmapSection[] = [
+export const IOS_SECTIONS: RoleRoadmapSection[] = [
   LANGUAGES_AND_ARCHITECTURE,
   CORE_CONCEPTS,
   XCODE_ENVIRONMENT,

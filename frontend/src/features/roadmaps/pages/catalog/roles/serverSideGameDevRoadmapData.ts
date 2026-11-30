@@ -1,48 +1,20 @@
-export type ServerSideGameDevRoadmapStatus = "personal" | "alternative" | "optional";
+import type {
+  RoleRoadmapStatus,
+  RoleRoadmapNode,
+  RoleRoadmapGroup,
+  RoleRoadmapStage,
+  RoleRoadmapSection,
+  RoleRoadmapLink,
+  RoleRoadmapMarker,
+} from "./roleRoadmapTypes";
 
-export interface ServerSideGameDevRoadmapNode {
-  id: string;
-  title: string;
-  status?: ServerSideGameDevRoadmapStatus;
-  roadmapId?: string;
-}
-
-export interface ServerSideGameDevRoadmapGroup {
-  id: string;
-  parent?: ServerSideGameDevRoadmapNode;
-  items: ServerSideGameDevRoadmapNode[];
-}
-
-export interface ServerSideGameDevRoadmapStage {
-  id: string;
-  node: ServerSideGameDevRoadmapNode;
-  left?: ServerSideGameDevRoadmapGroup[];
-  right?: ServerSideGameDevRoadmapGroup[];
-  noteAfter?: string;
-  projectIdea?: string;
-}
-
-export interface ServerSideGameDevRoadmapSection {
-  id: string;
-  title?: string;
-  stages: ServerSideGameDevRoadmapStage[];
-}
-
-export interface ServerSideGameDevRoadmapLink {
-  label: string;
-  roadmapId: string;
-}
-
-export const SERVER_SIDE_GAME_DEV_MARKERS: Array<{
-  status: ServerSideGameDevRoadmapStatus;
-  label: string;
-}> = [
+export const SERVER_SIDE_GAME_DEV_MARKERS: RoleRoadmapMarker[] = [
   { status: "personal", label: "Personal Recommendation" },
   { status: "alternative", label: "Alternative Option" },
   { status: "optional", label: "Order not strict on roadmap" },
 ];
 
-export const SERVER_SIDE_GAME_DEV_RELATED_ROADMAPS: ServerSideGameDevRoadmapLink[] = [
+export const SERVER_SIDE_GAME_DEV_RELATED_ROADMAPS: RoleRoadmapLink[] = [
   { label: "Game Developer", roadmapId: "game-developer" },
   { label: "Backend Developer", roadmapId: "backend" },
   { label: "System Design", roadmapId: "skill-system-design" },
@@ -53,7 +25,7 @@ export const SERVER_SIDE_GAME_DEV_RELATED_ROADMAPS: ServerSideGameDevRoadmapLink
   { label: "Redis Roadmap", roadmapId: "skill-redis" },
 ];
 
-export const SERVER_SIDE_GAME_DEV_CONTINUE_LEARNING: ServerSideGameDevRoadmapLink[] = [
+export const SERVER_SIDE_GAME_DEV_CONTINUE_LEARNING: RoleRoadmapLink[] = [
   { label: "Game Developer", roadmapId: "game-developer" },
   { label: "Software Architect", roadmapId: "software-architect" },
   { label: "DevOps", roadmapId: "devops" },
@@ -69,10 +41,10 @@ const slug = (value: string): string =>
 
 const n = (
   title: string,
-  status?: ServerSideGameDevRoadmapStatus,
+  status?: RoleRoadmapStatus,
   roadmapId?: string,
   customId?: string
-): ServerSideGameDevRoadmapNode => ({
+): RoleRoadmapNode => ({
   id: customId ?? slug(title),
   title,
   status,
@@ -80,10 +52,10 @@ const n = (
 });
 
 const g = (
-  items: ServerSideGameDevRoadmapNode[],
-  parent?: ServerSideGameDevRoadmapNode,
+  items: RoleRoadmapNode[],
+  parent?: RoleRoadmapNode,
   customId?: string
-): ServerSideGameDevRoadmapGroup => ({
+): RoleRoadmapGroup => ({
   id: customId ?? slug(parent?.title ?? items[0]?.title ?? "group"),
   parent,
   items,
@@ -91,12 +63,12 @@ const g = (
 
 const stage = (
   title: string,
-  options: Omit<ServerSideGameDevRoadmapStage, "id" | "node"> & {
-    status?: ServerSideGameDevRoadmapStatus;
+  options: Omit<RoleRoadmapStage, "id" | "node"> & {
+    status?: RoleRoadmapStatus;
     roadmapId?: string;
     customId?: string;
   } = {}
-): ServerSideGameDevRoadmapStage => {
+): RoleRoadmapStage => {
   const { status, roadmapId, customId, ...rest } = options;
 
   return {
@@ -107,7 +79,7 @@ const stage = (
 };
 
 // --- SECTION 1: PROGRAMMING LANGUAGES & SYSTEMS FOUNDATIONS ---
-const SYSTEMS_AND_LANGUAGES: ServerSideGameDevRoadmapSection = {
+const SYSTEMS_AND_LANGUAGES: RoleRoadmapSection = {
   id: "systems-and-languages",
   title: "1. Programming Languages & Systems Foundations",
   stages: [
@@ -184,7 +156,7 @@ const SYSTEMS_AND_LANGUAGES: ServerSideGameDevRoadmapSection = {
 };
 
 // --- SECTION 2: NETWORKING PROTOCOLS & TRANSPORT LAYER ---
-const NETWORKING_PROTOCOLS: ServerSideGameDevRoadmapSection = {
+const NETWORKING_PROTOCOLS: RoleRoadmapSection = {
   id: "networking-protocols",
   title: "2. Networking Protocols & Transport Layer",
   stages: [
@@ -262,7 +234,7 @@ const NETWORKING_PROTOCOLS: ServerSideGameDevRoadmapSection = {
 };
 
 // --- SECTION 3: SERVER ARCHITECTURE & TOPOLOGIES ---
-const SERVER_ARCHITECTURE: ServerSideGameDevRoadmapSection = {
+const SERVER_ARCHITECTURE: RoleRoadmapSection = {
   id: "server-architecture",
   title: "3. Server Architecture & Topologies",
   stages: [
@@ -332,7 +304,7 @@ const SERVER_ARCHITECTURE: ServerSideGameDevRoadmapSection = {
 };
 
 // --- SECTION 4: SYNCHRONIZATION & LATENCY COMPENSATION ---
-const LATENCY_COMPENSATION: ServerSideGameDevRoadmapSection = {
+const LATENCY_COMPENSATION: RoleRoadmapSection = {
   id: "latency-compensation",
   title: "4. Synchronization & Latency Compensation",
   stages: [
@@ -393,7 +365,7 @@ const LATENCY_COMPENSATION: ServerSideGameDevRoadmapSection = {
 };
 
 // --- SECTION 5: MATCHMAKING, LOBBY & SESSION SYSTEMS ---
-const MATCHMAKING_AND_LOBBIES: ServerSideGameDevRoadmapSection = {
+const MATCHMAKING_AND_LOBBIES: RoleRoadmapSection = {
   id: "matchmaking-and-lobbies",
   title: "5. Matchmaking, Lobbies & Session Systems",
   stages: [
@@ -453,7 +425,7 @@ const MATCHMAKING_AND_LOBBIES: ServerSideGameDevRoadmapSection = {
 };
 
 // --- SECTION 6: PERSISTENCE, STATE MANAGEMENT & DATABASES ---
-const PERSISTENCE_AND_DATABASES: ServerSideGameDevRoadmapSection = {
+const PERSISTENCE_AND_DATABASES: RoleRoadmapSection = {
   id: "persistence-and-databases",
   title: "6. Persistence, State Management & Databases",
   stages: [
@@ -512,7 +484,7 @@ const PERSISTENCE_AND_DATABASES: ServerSideGameDevRoadmapSection = {
 };
 
 // --- SECTION 7: SCALABILITY & GAME SERVER ORCHESTRATION ---
-const ORCHESTRATION_AND_SCALABILITY: ServerSideGameDevRoadmapSection = {
+const ORCHESTRATION_AND_SCALABILITY: RoleRoadmapSection = {
   id: "orchestration-and-scalability",
   title: "7. Scalability & Dedicated Server Orchestration",
   stages: [
@@ -577,7 +549,7 @@ const ORCHESTRATION_AND_SCALABILITY: ServerSideGameDevRoadmapSection = {
 };
 
 // --- SECTION 8: SECURITY, ANTI-CHEAT & DDOS MITIGATION ---
-const SECURITY_AND_ANTI_CHEAT: ServerSideGameDevRoadmapSection = {
+const SECURITY_AND_ANTI_CHEAT: RoleRoadmapSection = {
   id: "security-and-anti-cheat",
   title: "8. Game Security, Anti-Cheat & Reliability",
   stages: [
@@ -639,7 +611,7 @@ const SECURITY_AND_ANTI_CHEAT: ServerSideGameDevRoadmapSection = {
 };
 
 // --- SECTION 9: OBSERVABILITY, TELEMETRY & LIVE-OPS ---
-const OBSERVABILITY_AND_LIVEOPS: ServerSideGameDevRoadmapSection = {
+const OBSERVABILITY_AND_LIVEOPS: RoleRoadmapSection = {
   id: "observability-and-liveops",
   title: "9. Observability, Telemetry & Live Operations",
   stages: [
@@ -674,7 +646,7 @@ const OBSERVABILITY_AND_LIVEOPS: ServerSideGameDevRoadmapSection = {
   ],
 };
 
-export const SERVER_SIDE_GAME_DEV_SECTIONS: ServerSideGameDevRoadmapSection[] = [
+export const SERVER_SIDE_GAME_DEV_SECTIONS: RoleRoadmapSection[] = [
   SYSTEMS_AND_LANGUAGES,
   NETWORKING_PROTOCOLS,
   SERVER_ARCHITECTURE,

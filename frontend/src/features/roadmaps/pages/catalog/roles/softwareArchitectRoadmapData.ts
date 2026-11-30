@@ -1,55 +1,27 @@
-export type SoftwareArchitectRoadmapStatus = "personal" | "alternative" | "optional";
+import type {
+  RoleRoadmapStatus,
+  RoleRoadmapNode,
+  RoleRoadmapGroup,
+  RoleRoadmapStage,
+  RoleRoadmapSection,
+  RoleRoadmapLink,
+  RoleRoadmapMarker,
+} from "./roleRoadmapTypes";
 
-export interface SoftwareArchitectRoadmapNode {
-  id: string;
-  title: string;
-  status?: SoftwareArchitectRoadmapStatus;
-  roadmapId?: string;
-}
-
-export interface SoftwareArchitectRoadmapGroup {
-  id: string;
-  parent?: SoftwareArchitectRoadmapNode;
-  items: SoftwareArchitectRoadmapNode[];
-}
-
-export interface SoftwareArchitectRoadmapStage {
-  id: string;
-  node: SoftwareArchitectRoadmapNode;
-  left?: SoftwareArchitectRoadmapGroup[];
-  right?: SoftwareArchitectRoadmapGroup[];
-  noteAfter?: string;
-  projectIdea?: string;
-}
-
-export interface SoftwareArchitectRoadmapSection {
-  id: string;
-  title?: string;
-  stages: SoftwareArchitectRoadmapStage[];
-}
-
-export interface SoftwareArchitectRoadmapLink {
-  label: string;
-  roadmapId: string;
-}
-
-export const SOFTWARE_ARCHITECT_MARKERS: Array<{
-  status: SoftwareArchitectRoadmapStatus;
-  label: string;
-}> = [
+export const SOFTWARE_ARCHITECT_MARKERS: RoleRoadmapMarker[] = [
   { status: "personal", label: "Personal Recommendation" },
   { status: "alternative", label: "Alternative Option" },
   { status: "optional", label: "Order not strict on roadmap" },
 ];
 
-export const SOFTWARE_ARCHITECT_RELATED_ROADMAPS: SoftwareArchitectRoadmapLink[] = [
+export const SOFTWARE_ARCHITECT_RELATED_ROADMAPS: RoleRoadmapLink[] = [
   { label: "Backend Roadmap", roadmapId: "backend" },
   { label: "Full Stack Roadmap", roadmapId: "full-stack" },
   { label: "System Design Roadmap", roadmapId: "skill-system-design" },
   { label: "Software Design & Architecture", roadmapId: "skill-design-architecture" },
 ];
 
-export const SOFTWARE_ARCHITECT_CONTINUE_LEARNING: SoftwareArchitectRoadmapLink[] = [
+export const SOFTWARE_ARCHITECT_CONTINUE_LEARNING: RoleRoadmapLink[] = [
   { label: "Backend", roadmapId: "backend" },
   { label: "System Design", roadmapId: "skill-system-design" },
   { label: "Software Design & Architecture", roadmapId: "skill-design-architecture" },
@@ -63,10 +35,10 @@ const slug = (value: string): string =>
 
 const n = (
   title: string,
-  status?: SoftwareArchitectRoadmapStatus,
+  status?: RoleRoadmapStatus,
   roadmapId?: string,
   customId?: string
-): SoftwareArchitectRoadmapNode => ({
+): RoleRoadmapNode => ({
   id: customId ?? slug(title),
   title,
   status,
@@ -74,10 +46,10 @@ const n = (
 });
 
 const g = (
-  items: SoftwareArchitectRoadmapNode[],
-  parent?: SoftwareArchitectRoadmapNode,
+  items: RoleRoadmapNode[],
+  parent?: RoleRoadmapNode,
   customId?: string
-): SoftwareArchitectRoadmapGroup => ({
+): RoleRoadmapGroup => ({
   id: customId ?? slug(parent?.title ?? items[0]?.title ?? "group"),
   parent,
   items,
@@ -85,12 +57,12 @@ const g = (
 
 const stage = (
   title: string,
-  options: Omit<SoftwareArchitectRoadmapStage, "id" | "node"> & {
-    status?: SoftwareArchitectRoadmapStatus;
+  options: Omit<RoleRoadmapStage, "id" | "node"> & {
+    status?: RoleRoadmapStatus;
     customId?: string;
     roadmapId?: string;
   } = {}
-): SoftwareArchitectRoadmapStage => {
+): RoleRoadmapStage => {
   const { status, customId, roadmapId, ...rest } = options;
 
   return {
@@ -100,7 +72,7 @@ const stage = (
   };
 };
 
-const FOUNDATIONS: SoftwareArchitectRoadmapSection = {
+const FOUNDATIONS: RoleRoadmapSection = {
   id: "foundations",
   title: "Foundations & Basics",
   stages: [
@@ -134,7 +106,7 @@ const FOUNDATIONS: SoftwareArchitectRoadmapSection = {
   ],
 };
 
-const RESPONSIBILITIES_AND_SKILLS: SoftwareArchitectRoadmapSection = {
+const RESPONSIBILITIES_AND_SKILLS: RoleRoadmapSection = {
   id: "responsibilities-and-skills",
   title: "Responsibilities & Skills",
   stages: [
@@ -171,7 +143,7 @@ const RESPONSIBILITIES_AND_SKILLS: SoftwareArchitectRoadmapSection = {
   ],
 };
 
-const TECHNICAL_SKILLS: SoftwareArchitectRoadmapSection = {
+const TECHNICAL_SKILLS: RoleRoadmapSection = {
   id: "technical-skills",
   title: "Technical Skills & Tools",
   stages: [
@@ -205,7 +177,7 @@ const TECHNICAL_SKILLS: SoftwareArchitectRoadmapSection = {
   ],
 };
 
-const PATTERNS_AND_ARCHITECTURE: SoftwareArchitectRoadmapSection = {
+const PATTERNS_AND_ARCHITECTURE: RoleRoadmapSection = {
   id: "patterns-and-architecture",
   title: "Patterns & Architecture",
   stages: [
@@ -238,7 +210,7 @@ const PATTERNS_AND_ARCHITECTURE: SoftwareArchitectRoadmapSection = {
   ],
 };
 
-const SECURITY: SoftwareArchitectRoadmapSection = {
+const SECURITY: RoleRoadmapSection = {
   id: "security",
   title: "Security",
   stages: [
@@ -248,7 +220,7 @@ const SECURITY: SoftwareArchitectRoadmapSection = {
   ],
 };
 
-const DATA_AND_APIS: SoftwareArchitectRoadmapSection = {
+const DATA_AND_APIS: RoleRoadmapSection = {
   id: "data-and-apis",
   title: "Data & APIs",
   stages: [
@@ -278,7 +250,7 @@ const DATA_AND_APIS: SoftwareArchitectRoadmapSection = {
   ],
 };
 
-const APPLICATION_PLATFORMS: SoftwareArchitectRoadmapSection = {
+const APPLICATION_PLATFORMS: RoleRoadmapSection = {
   id: "application-platforms",
   title: "Web & Mobile Platforms",
   stages: [
@@ -297,7 +269,7 @@ const APPLICATION_PLATFORMS: SoftwareArchitectRoadmapSection = {
   ],
 };
 
-const FRAMEWORKS_AND_MANAGEMENT: SoftwareArchitectRoadmapSection = {
+const FRAMEWORKS_AND_MANAGEMENT: RoleRoadmapSection = {
   id: "frameworks-and-management",
   title: "Frameworks & Methodologies",
   stages: [
@@ -313,7 +285,7 @@ const FRAMEWORKS_AND_MANAGEMENT: SoftwareArchitectRoadmapSection = {
   ],
 };
 
-const OPERATIONS_AND_INFRASTRUCTURE: SoftwareArchitectRoadmapSection = {
+const OPERATIONS_AND_INFRASTRUCTURE: RoleRoadmapSection = {
   id: "operations-and-infrastructure",
   title: "Networks & Operations",
   stages: [
@@ -338,7 +310,7 @@ const OPERATIONS_AND_INFRASTRUCTURE: SoftwareArchitectRoadmapSection = {
   ],
 };
 
-const ENTERPRISE_SOFTWARE: SoftwareArchitectRoadmapSection = {
+const ENTERPRISE_SOFTWARE: RoleRoadmapSection = {
   id: "enterprise-software",
   title: "Enterprise Software",
   stages: [
@@ -356,7 +328,7 @@ const ENTERPRISE_SOFTWARE: SoftwareArchitectRoadmapSection = {
   ],
 };
 
-export const SOFTWARE_ARCHITECT_SECTIONS: SoftwareArchitectRoadmapSection[] = [
+export const SOFTWARE_ARCHITECT_SECTIONS: RoleRoadmapSection[] = [
   FOUNDATIONS,
   RESPONSIBILITIES_AND_SKILLS,
   TECHNICAL_SKILLS,

@@ -1,48 +1,20 @@
-export type DevOpsRoadmapStatus = "personal" | "alternative" | "optional";
+import type {
+  RoleRoadmapStatus,
+  RoleRoadmapNode,
+  RoleRoadmapGroup,
+  RoleRoadmapStage,
+  RoleRoadmapSection,
+  RoleRoadmapLink,
+  RoleRoadmapMarker,
+} from "./roleRoadmapTypes";
 
-export interface DevOpsRoadmapNode {
-  id: string;
-  title: string;
-  status?: DevOpsRoadmapStatus;
-  roadmapId?: string;
-}
-
-export interface DevOpsRoadmapGroup {
-  id: string;
-  parent?: DevOpsRoadmapNode;
-  items: DevOpsRoadmapNode[];
-}
-
-export interface DevOpsRoadmapStage {
-  id: string;
-  node: DevOpsRoadmapNode;
-  left?: DevOpsRoadmapGroup[];
-  right?: DevOpsRoadmapGroup[];
-  noteAfter?: string;
-  projectIdea?: string;
-}
-
-export interface DevOpsRoadmapSection {
-  id: string;
-  title?: string;
-  stages: DevOpsRoadmapStage[];
-}
-
-export interface DevOpsRoadmapLink {
-  label: string;
-  roadmapId: string;
-}
-
-export const DEVOPS_MARKERS: Array<{
-  status: DevOpsRoadmapStatus;
-  label: string;
-}> = [
+export const DEVOPS_MARKERS: RoleRoadmapMarker[] = [
   { status: "personal", label: "Personal Recommendation" },
   { status: "alternative", label: "Alternative Option" },
   { status: "optional", label: "Order not strict on roadmap" },
 ];
 
-export const DEVOPS_RELATED_ROADMAPS: DevOpsRoadmapLink[] = [
+export const DEVOPS_RELATED_ROADMAPS: RoleRoadmapLink[] = [
   { label: "Docker Roadmap", roadmapId: "skill-docker" },
   { label: "Kubernetes Roadmap", roadmapId: "skill-kubernetes" },
   { label: "Linux Roadmap", roadmapId: "skill-linux" },
@@ -52,7 +24,7 @@ export const DEVOPS_RELATED_ROADMAPS: DevOpsRoadmapLink[] = [
   { label: "Go Roadmap", roadmapId: "skill-go" },
 ];
 
-export const DEVOPS_CONTINUE_LEARNING: DevOpsRoadmapLink[] = [
+export const DEVOPS_CONTINUE_LEARNING: RoleRoadmapLink[] = [
   { label: "DevSecOps", roadmapId: "devsecops" },
   { label: "Software Architect", roadmapId: "software-architect" },
   { label: "Network Engineer", roadmapId: "network-engineer" },
@@ -68,10 +40,10 @@ const slug = (value: string): string =>
 
 const n = (
   title: string,
-  status?: DevOpsRoadmapStatus,
+  status?: RoleRoadmapStatus,
   roadmapId?: string,
   customId?: string
-): DevOpsRoadmapNode => ({
+): RoleRoadmapNode => ({
   id: customId ?? slug(title),
   title,
   status,
@@ -79,10 +51,10 @@ const n = (
 });
 
 const g = (
-  items: DevOpsRoadmapNode[],
-  parent?: DevOpsRoadmapNode,
+  items: RoleRoadmapNode[],
+  parent?: RoleRoadmapNode,
   customId?: string
-): DevOpsRoadmapGroup => ({
+): RoleRoadmapGroup => ({
   id: customId ?? slug(parent?.title ?? items[0]?.title ?? "group"),
   parent,
   items,
@@ -90,12 +62,12 @@ const g = (
 
 const stage = (
   title: string,
-  options: Omit<DevOpsRoadmapStage, "id" | "node"> & {
-    status?: DevOpsRoadmapStatus;
+  options: Omit<RoleRoadmapStage, "id" | "node"> & {
+    status?: RoleRoadmapStatus;
     roadmapId?: string;
     customId?: string;
   } = {}
-): DevOpsRoadmapStage => {
+): RoleRoadmapStage => {
   const { status, roadmapId, customId, ...rest } = options;
 
   return {
@@ -105,7 +77,7 @@ const stage = (
   };
 };
 
-const PROGRAMMING_LANGUAGE: DevOpsRoadmapSection = {
+const PROGRAMMING_LANGUAGE: RoleRoadmapSection = {
   id: "programming-language",
   title: "1. Programming Language",
   stages: [
@@ -146,7 +118,7 @@ const PROGRAMMING_LANGUAGE: DevOpsRoadmapSection = {
   ],
 };
 
-const OPERATING_SYSTEMS: DevOpsRoadmapSection = {
+const OPERATING_SYSTEMS: RoleRoadmapSection = {
   id: "operating-systems",
   title: "2. Operating Systems & Linux Mastery",
   stages: [
@@ -212,7 +184,7 @@ const OPERATING_SYSTEMS: DevOpsRoadmapSection = {
   ],
 };
 
-const NETWORKING_AND_SERVERS: DevOpsRoadmapSection = {
+const NETWORKING_AND_SERVERS: RoleRoadmapSection = {
   id: "networking-and-servers",
   title: "3. Networking, Security & Web Servers",
   stages: [
@@ -252,7 +224,7 @@ const NETWORKING_AND_SERVERS: DevOpsRoadmapSection = {
   ],
 };
 
-const VERSION_CONTROL: DevOpsRoadmapSection = {
+const VERSION_CONTROL: RoleRoadmapSection = {
   id: "version-control",
   title: "4. Version Control Systems",
   stages: [
@@ -282,7 +254,7 @@ const VERSION_CONTROL: DevOpsRoadmapSection = {
   ],
 };
 
-const CONTAINERS: DevOpsRoadmapSection = {
+const CONTAINERS: RoleRoadmapSection = {
   id: "containers",
   title: "5. Containers & Virtualization",
   stages: [
@@ -318,7 +290,7 @@ const CONTAINERS: DevOpsRoadmapSection = {
   ],
 };
 
-const CONFIG_AND_IAC: DevOpsRoadmapSection = {
+const CONFIG_AND_IAC: RoleRoadmapSection = {
   id: "config-and-iac",
   title: "6. Configuration Management & Infrastructure as Code",
   stages: [
@@ -370,7 +342,7 @@ const CONFIG_AND_IAC: DevOpsRoadmapSection = {
   ],
 };
 
-const CICD_PIPELINES: DevOpsRoadmapSection = {
+const CICD_PIPELINES: RoleRoadmapSection = {
   id: "cicd-pipelines",
   title: "7. CI / CD Pipelines & Artifacts",
   stages: [
@@ -404,7 +376,7 @@ const CICD_PIPELINES: DevOpsRoadmapSection = {
   ],
 };
 
-const ORCHESTRATION_AND_GITOPS: DevOpsRoadmapSection = {
+const ORCHESTRATION_AND_GITOPS: RoleRoadmapSection = {
   id: "orchestration-and-gitops",
   title: "8. Container Orchestration & GitOps",
   stages: [
@@ -463,7 +435,7 @@ const ORCHESTRATION_AND_GITOPS: DevOpsRoadmapSection = {
   ],
 };
 
-const SERVICE_MESH_AND_CLOUD: DevOpsRoadmapSection = {
+const SERVICE_MESH_AND_CLOUD: RoleRoadmapSection = {
   id: "service-mesh-and-cloud",
   title: "9. Service Mesh & Cloud Providers",
   stages: [
@@ -518,7 +490,7 @@ const SERVICE_MESH_AND_CLOUD: DevOpsRoadmapSection = {
   ],
 };
 
-const OBSERVABILITY: DevOpsRoadmapSection = {
+const OBSERVABILITY: RoleRoadmapSection = {
   id: "observability",
   title: "10. Observability: Metrics, Logs & Tracing",
   stages: [
@@ -563,7 +535,7 @@ const OBSERVABILITY: DevOpsRoadmapSection = {
   ],
 };
 
-const SECURITY_AND_RESILIENCE: DevOpsRoadmapSection = {
+const SECURITY_AND_RESILIENCE: RoleRoadmapSection = {
   id: "security-and-resilience",
   title: "11. Security, Secrets & Chaos Engineering",
   stages: [
@@ -608,7 +580,7 @@ const SECURITY_AND_RESILIENCE: DevOpsRoadmapSection = {
   ],
 };
 
-export const DEVOPS_SECTIONS: DevOpsRoadmapSection[] = [
+export const DEVOPS_SECTIONS: RoleRoadmapSection[] = [
   PROGRAMMING_LANGUAGE,
   OPERATING_SYSTEMS,
   NETWORKING_AND_SERVERS,

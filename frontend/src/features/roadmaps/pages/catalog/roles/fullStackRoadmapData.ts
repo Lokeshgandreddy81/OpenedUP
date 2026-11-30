@@ -1,49 +1,20 @@
-export type FullStackRoadmapStatus = "personal" | "alternative" | "optional";
+import type {
+  RoleRoadmapStatus,
+  RoleRoadmapNode,
+  RoleRoadmapGroup,
+  RoleRoadmapStage,
+  RoleRoadmapSection,
+  RoleRoadmapLink,
+  RoleRoadmapMarker,
+} from "./roleRoadmapTypes";
 
-export interface FullStackRoadmapNode {
-  id: string;
-  title: string;
-  status?: FullStackRoadmapStatus;
-  roadmapId?: string;
-  projectIdea?: boolean;
-}
-
-export interface FullStackRoadmapGroup {
-  id: string;
-  parent?: FullStackRoadmapNode;
-  items: FullStackRoadmapNode[];
-}
-
-export interface FullStackRoadmapStage {
-  id: string;
-  node: FullStackRoadmapNode;
-  left?: FullStackRoadmapGroup[];
-  right?: FullStackRoadmapGroup[];
-  noteAfter?: string;
-  projectIdea?: string;
-}
-
-export interface FullStackRoadmapSection {
-  id: string;
-  title?: string;
-  stages: FullStackRoadmapStage[];
-}
-
-export interface FullStackRoadmapLink {
-  label: string;
-  roadmapId: string;
-}
-
-export const FULLSTACK_MARKERS: Array<{
-  status: FullStackRoadmapStatus;
-  label: string;
-}> = [
+export const FULLSTACK_MARKERS: RoleRoadmapMarker[] = [
   { status: "personal", label: "Recommended" },
   { status: "alternative", label: "Alternative" },
   { status: "optional", label: "Flexible order" },
 ];
 
-export const FULLSTACK_RELATED_ROADMAPS: FullStackRoadmapLink[] = [
+export const FULLSTACK_RELATED_ROADMAPS: RoleRoadmapLink[] = [
   { label: "Frontend", roadmapId: "frontend" },
   { label: "Backend", roadmapId: "backend" },
   { label: "DevOps", roadmapId: "devops" },
@@ -54,7 +25,7 @@ export const FULLSTACK_RELATED_ROADMAPS: FullStackRoadmapLink[] = [
   { label: "Docker", roadmapId: "skill-docker" },
 ];
 
-export const FULLSTACK_CONTINUE_LEARNING: FullStackRoadmapLink[] = [
+export const FULLSTACK_CONTINUE_LEARNING: RoleRoadmapLink[] = [
   { label: "System Design", roadmapId: "skill-system-design" },
   { label: "Software Architect", roadmapId: "software-architect" },
   { label: "DevOps", roadmapId: "devops" },
@@ -70,10 +41,10 @@ const slug = (value: string): string =>
 
 const n = (
   title: string,
-  status?: FullStackRoadmapStatus,
+  status?: RoleRoadmapStatus,
   roadmapId?: string,
   projectIdea?: boolean
-): FullStackRoadmapNode => ({
+): RoleRoadmapNode => ({
   id: slug(title),
   title,
   status,
@@ -81,10 +52,7 @@ const n = (
   projectIdea,
 });
 
-const g = (
-  items: FullStackRoadmapNode[],
-  parent?: FullStackRoadmapNode
-): FullStackRoadmapGroup => ({
+const g = (items: RoleRoadmapNode[], parent?: RoleRoadmapNode): RoleRoadmapGroup => ({
   id: slug(parent?.title ?? items[0]?.title ?? "group"),
   parent,
   items,
@@ -92,11 +60,11 @@ const g = (
 
 const stage = (
   title: string,
-  options: Omit<FullStackRoadmapStage, "id" | "node"> & {
-    status?: FullStackRoadmapStatus;
+  options: Omit<RoleRoadmapStage, "id" | "node"> & {
+    status?: RoleRoadmapStatus;
     roadmapId?: string;
   } = {}
-): FullStackRoadmapStage => {
+): RoleRoadmapStage => {
   const { status, roadmapId, ...rest } = options;
 
   return {
@@ -106,7 +74,7 @@ const stage = (
   };
 };
 
-const FOUNDATIONS: FullStackRoadmapSection = {
+const FOUNDATIONS: RoleRoadmapSection = {
   id: "foundations",
   title: "Web Foundations & Core Language",
   stages: [
@@ -250,9 +218,7 @@ const FOUNDATIONS: FullStackRoadmapSection = {
     }),
     stage("Package Managers & Build Tools", {
       status: "personal",
-      left: [
-        g([n("npm", "personal"), n("pnpm", "personal"), n("yarn"), n("Lockfiles & SemVer")]),
-      ],
+      left: [g([n("npm", "personal"), n("pnpm", "personal"), n("yarn"), n("Lockfiles & SemVer")])],
       right: [
         g([
           n("Vite", "personal"),
@@ -265,7 +231,7 @@ const FOUNDATIONS: FullStackRoadmapSection = {
   ],
 };
 
-const FRONTEND_FRAMEWORKS: FullStackRoadmapSection = {
+const FRONTEND_FRAMEWORKS: RoleRoadmapSection = {
   id: "frontend-frameworks",
   title: "Frontend Meta-Frameworks & State",
   stages: [
@@ -341,7 +307,7 @@ const FRONTEND_FRAMEWORKS: FullStackRoadmapSection = {
   ],
 };
 
-const BACKEND_ARCHITECTURE: FullStackRoadmapSection = {
+const BACKEND_ARCHITECTURE: RoleRoadmapSection = {
   id: "backend-architecture",
   title: "Backend Services, APIs & Databases",
   stages: [
@@ -475,7 +441,7 @@ const BACKEND_ARCHITECTURE: FullStackRoadmapSection = {
   ],
 };
 
-const SECURITY_AND_TESTING: FullStackRoadmapSection = {
+const SECURITY_AND_TESTING: RoleRoadmapSection = {
   id: "security-and-testing",
   title: "Security, Authentication & Testing",
   stages: [
@@ -556,7 +522,7 @@ const SECURITY_AND_TESTING: FullStackRoadmapSection = {
   ],
 };
 
-const DEVOPS_AND_DEPLOYMENT: FullStackRoadmapSection = {
+const DEVOPS_AND_DEPLOYMENT: RoleRoadmapSection = {
   id: "devops-and-deployment",
   title: "DevOps, Cloud & System Scalability",
   stages: [
@@ -673,7 +639,7 @@ const DEVOPS_AND_DEPLOYMENT: FullStackRoadmapSection = {
   ],
 };
 
-export const FULLSTACK_SECTIONS: FullStackRoadmapSection[] = [
+export const FULLSTACK_SECTIONS: RoleRoadmapSection[] = [
   FOUNDATIONS,
   FRONTEND_FRAMEWORKS,
   BACKEND_ARCHITECTURE,

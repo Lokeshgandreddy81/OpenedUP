@@ -36,7 +36,8 @@ Let a learner create one personal plan from one role roadmap, multiple skill roa
 - `data/roadmapCatalog.ts` owns catalog IDs, titles, categories, and catalog-level badges. Existing explorer and new plan UI consume this owner.
 - `services/learningPlanSelection.ts` owns the typed selection contract, category-aware add/remove/replace operations, validation, and user-scoped local persistence.
 - `components/LearningPlanBuilder.tsx` owns plan selection and the saved-plan review surface; it composes catalog data and navigation callbacks but does not reimplement roadmap curricula or graph layout.
-- `RoadmapExplorer.tsx` owns the existing browse/detail shell and opens the builder. `RoadmapCanvas.tsx` and `roadmapEngine.ts` remain the owners of standalone roadmap graph and progress behavior.
+- `pages/catalog/roles/RoleRoadmapPage.tsx` owns the shared role-roadmap presentation. Role route modules bind the title and roadmap data; role data adapters normalize exceptional source shapes before rendering.
+- `RoadmapExplorer.tsx` owns the existing browse/detail shell and opens the builder. `RoadmapCanvas.tsx` and `roadmapEngine.ts` remain the owners of generic roadmap graph and progress behavior.
 
 ## Slice graph
 

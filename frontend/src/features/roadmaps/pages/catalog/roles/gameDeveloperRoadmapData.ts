@@ -1,48 +1,20 @@
-export type GameDeveloperRoadmapStatus = "personal" | "alternative" | "optional";
+import type {
+  RoleRoadmapStatus,
+  RoleRoadmapNode,
+  RoleRoadmapGroup,
+  RoleRoadmapStage,
+  RoleRoadmapSection,
+  RoleRoadmapLink,
+  RoleRoadmapMarker,
+} from "./roleRoadmapTypes";
 
-export interface GameDeveloperRoadmapNode {
-  id: string;
-  title: string;
-  status?: GameDeveloperRoadmapStatus;
-  roadmapId?: string;
-}
-
-export interface GameDeveloperRoadmapGroup {
-  id: string;
-  parent?: GameDeveloperRoadmapNode;
-  items: GameDeveloperRoadmapNode[];
-}
-
-export interface GameDeveloperRoadmapStage {
-  id: string;
-  node: GameDeveloperRoadmapNode;
-  left?: GameDeveloperRoadmapGroup[];
-  right?: GameDeveloperRoadmapGroup[];
-  noteAfter?: string;
-  projectIdea?: string;
-}
-
-export interface GameDeveloperRoadmapSection {
-  id: string;
-  title?: string;
-  stages: GameDeveloperRoadmapStage[];
-}
-
-export interface GameDeveloperRoadmapLink {
-  label: string;
-  roadmapId: string;
-}
-
-export const GAME_DEVELOPER_MARKERS: Array<{
-  status: GameDeveloperRoadmapStatus;
-  label: string;
-}> = [
+export const GAME_DEVELOPER_MARKERS: RoleRoadmapMarker[] = [
   { status: "personal", label: "Personal Recommendation" },
   { status: "alternative", label: "Alternative Option" },
   { status: "optional", label: "Order not strict on roadmap" },
 ];
 
-export const GAME_DEVELOPER_RELATED_ROADMAPS: GameDeveloperRoadmapLink[] = [
+export const GAME_DEVELOPER_RELATED_ROADMAPS: RoleRoadmapLink[] = [
   { label: "C++ Roadmap", roadmapId: "skill-cpp" },
   { label: "C Programming", roadmapId: "skill-c-programming" },
   { label: "Rust Roadmap", roadmapId: "skill-rust" },
@@ -51,7 +23,7 @@ export const GAME_DEVELOPER_RELATED_ROADMAPS: GameDeveloperRoadmapLink[] = [
   { label: "Server-Side Game Developer", roadmapId: "server-side-game-developer" },
 ];
 
-export const GAME_DEVELOPER_CONTINUE_LEARNING: GameDeveloperRoadmapLink[] = [
+export const GAME_DEVELOPER_CONTINUE_LEARNING: RoleRoadmapLink[] = [
   { label: "Server-Side Game Developer", roadmapId: "server-side-game-developer" },
   { label: "Design Architecture", roadmapId: "skill-design-architecture" },
   { label: "System Design", roadmapId: "skill-system-design" },
@@ -67,10 +39,10 @@ const slug = (value: string): string =>
 
 const n = (
   title: string,
-  status?: GameDeveloperRoadmapStatus,
+  status?: RoleRoadmapStatus,
   roadmapId?: string,
   customId?: string
-): GameDeveloperRoadmapNode => ({
+): RoleRoadmapNode => ({
   id: customId ?? slug(title),
   title,
   status,
@@ -78,10 +50,10 @@ const n = (
 });
 
 const g = (
-  items: GameDeveloperRoadmapNode[],
-  parent?: GameDeveloperRoadmapNode,
+  items: RoleRoadmapNode[],
+  parent?: RoleRoadmapNode,
   customId?: string
-): GameDeveloperRoadmapGroup => ({
+): RoleRoadmapGroup => ({
   id: customId ?? slug(parent?.title ?? items[0]?.title ?? "group"),
   parent,
   items,
@@ -89,12 +61,12 @@ const g = (
 
 const stage = (
   title: string,
-  options: Omit<GameDeveloperRoadmapStage, "id" | "node"> & {
-    status?: GameDeveloperRoadmapStatus;
+  options: Omit<RoleRoadmapStage, "id" | "node"> & {
+    status?: RoleRoadmapStatus;
     roadmapId?: string;
     customId?: string;
   } = {}
-): GameDeveloperRoadmapStage => {
+): RoleRoadmapStage => {
   const { status, roadmapId, customId, ...rest } = options;
 
   return {
@@ -105,7 +77,7 @@ const stage = (
 };
 
 // --- SECTION 1: PROGRAMMING LANGUAGES & CORE FOUNDATIONS ---
-const PROGRAMMING_FOUNDATIONS: GameDeveloperRoadmapSection = {
+const PROGRAMMING_FOUNDATIONS: RoleRoadmapSection = {
   id: "programming-foundations",
   title: "1. Programming Languages & Core Foundations",
   stages: [
@@ -184,7 +156,7 @@ const PROGRAMMING_FOUNDATIONS: GameDeveloperRoadmapSection = {
 };
 
 // --- SECTION 2: MATHEMATICS & PHYSICS FOR GAMES ---
-const MATHEMATICS_AND_PHYSICS: GameDeveloperRoadmapSection = {
+const MATHEMATICS_AND_PHYSICS: RoleRoadmapSection = {
   id: "mathematics-and-physics",
   title: "2. Mathematics & Physics for Games",
   stages: [
@@ -265,7 +237,7 @@ const MATHEMATICS_AND_PHYSICS: GameDeveloperRoadmapSection = {
 };
 
 // --- SECTION 3: GAME ENGINES & LOW-LEVEL FRAMEWORKS ---
-const GAME_ENGINES_AND_FRAMEWORKS: GameDeveloperRoadmapSection = {
+const GAME_ENGINES_AND_FRAMEWORKS: RoleRoadmapSection = {
   id: "game-engines-and-frameworks",
   title: "3. Game Engines & Low-Level Frameworks",
   stages: [
@@ -320,7 +292,7 @@ const GAME_ENGINES_AND_FRAMEWORKS: GameDeveloperRoadmapSection = {
 };
 
 // --- SECTION 4: 2D & 3D GRAPHICS & RENDERING PIPELINE ---
-const GRAPHICS_AND_RENDERING: GameDeveloperRoadmapSection = {
+const GRAPHICS_AND_RENDERING: RoleRoadmapSection = {
   id: "graphics-and-rendering",
   title: "4. 2D & 3D Graphics & Rendering Pipeline",
   stages: [
@@ -400,7 +372,7 @@ const GRAPHICS_AND_RENDERING: GameDeveloperRoadmapSection = {
 };
 
 // --- SECTION 5: GAME ARCHITECTURE & DESIGN PATTERNS ---
-const GAME_ARCHITECTURE_AND_PATTERNS: GameDeveloperRoadmapSection = {
+const GAME_ARCHITECTURE_AND_PATTERNS: RoleRoadmapSection = {
   id: "game-architecture-and-patterns",
   title: "5. Game Architecture & Design Patterns",
   stages: [
@@ -471,7 +443,7 @@ const GAME_ARCHITECTURE_AND_PATTERNS: GameDeveloperRoadmapSection = {
 };
 
 // --- SECTION 6: GAME DESIGN, GAMEPLAY MECHANICS & FEEL ---
-const GAME_DESIGN_AND_MECHANICS: GameDeveloperRoadmapSection = {
+const GAME_DESIGN_AND_MECHANICS: RoleRoadmapSection = {
   id: "game-design-and-mechanics",
   title: "6. Game Design, Gameplay Mechanics & Game Feel",
   stages: [
@@ -539,7 +511,7 @@ const GAME_DESIGN_AND_MECHANICS: GameDeveloperRoadmapSection = {
 };
 
 // --- SECTION 7: ARTIFICIAL INTELLIGENCE IN GAMES ---
-const ARTIFICIAL_INTELLIGENCE: GameDeveloperRoadmapSection = {
+const ARTIFICIAL_INTELLIGENCE: RoleRoadmapSection = {
   id: "artificial-intelligence",
   title: "7. Artificial Intelligence in Games",
   stages: [
@@ -605,7 +577,7 @@ const ARTIFICIAL_INTELLIGENCE: GameDeveloperRoadmapSection = {
 };
 
 // --- SECTION 8: AUDIO IN GAMES ---
-const AUDIO_IN_GAMES: GameDeveloperRoadmapSection = {
+const AUDIO_IN_GAMES: RoleRoadmapSection = {
   id: "audio-in-games",
   title: "8. Audio Implementation & Sound Design",
   stages: [
@@ -638,7 +610,7 @@ const AUDIO_IN_GAMES: GameDeveloperRoadmapSection = {
 };
 
 // --- SECTION 9: OPTIMIZATION, PROFILING & DEBUGGING ---
-const OPTIMIZATION_AND_PROFILING: GameDeveloperRoadmapSection = {
+const OPTIMIZATION_AND_PROFILING: RoleRoadmapSection = {
   id: "optimization-and-profiling",
   title: "9. Optimization, Profiling & Performance",
   stages: [
@@ -682,7 +654,7 @@ const OPTIMIZATION_AND_PROFILING: GameDeveloperRoadmapSection = {
 };
 
 // --- SECTION 10: PLATFORMS, MULTIPLAYER & PUBLISHING ---
-const PLATFORMS_AND_PUBLISHING: GameDeveloperRoadmapSection = {
+const PLATFORMS_AND_PUBLISHING: RoleRoadmapSection = {
   id: "platforms-and-publishing",
   title: "10. Platforms, Deployment & Multiplayer",
   stages: [
@@ -740,7 +712,7 @@ const PLATFORMS_AND_PUBLISHING: GameDeveloperRoadmapSection = {
   ],
 };
 
-export const GAME_DEVELOPER_SECTIONS: GameDeveloperRoadmapSection[] = [
+export const GAME_DEVELOPER_SECTIONS: RoleRoadmapSection[] = [
   PROGRAMMING_FOUNDATIONS,
   MATHEMATICS_AND_PHYSICS,
   GAME_ENGINES_AND_FRAMEWORKS,

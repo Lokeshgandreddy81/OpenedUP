@@ -1,48 +1,20 @@
-export type ForwardDeployedEngineerRoadmapStatus = "personal" | "alternative" | "optional";
+import type {
+  RoleRoadmapStatus,
+  RoleRoadmapNode,
+  RoleRoadmapGroup,
+  RoleRoadmapStage,
+  RoleRoadmapSection,
+  RoleRoadmapLink,
+  RoleRoadmapMarker,
+} from "./roleRoadmapTypes";
 
-export interface ForwardDeployedEngineerRoadmapNode {
-  id: string;
-  title: string;
-  status?: ForwardDeployedEngineerRoadmapStatus;
-  roadmapId?: string;
-  projectIdea?: boolean;
-}
-
-export interface ForwardDeployedEngineerRoadmapGroup {
-  id: string;
-  parent?: ForwardDeployedEngineerRoadmapNode;
-  items: ForwardDeployedEngineerRoadmapNode[];
-}
-
-export interface ForwardDeployedEngineerRoadmapStage {
-  id: string;
-  node: ForwardDeployedEngineerRoadmapNode;
-  left?: ForwardDeployedEngineerRoadmapGroup[];
-  right?: ForwardDeployedEngineerRoadmapGroup[];
-  noteAfter?: string;
-}
-
-export interface ForwardDeployedEngineerRoadmapSection {
-  id: string;
-  title?: string;
-  stages: ForwardDeployedEngineerRoadmapStage[];
-}
-
-export interface ForwardDeployedEngineerRoadmapLink {
-  label: string;
-  roadmapId: string;
-}
-
-export const FDE_MARKERS: Array<{
-  status: ForwardDeployedEngineerRoadmapStatus;
-  label: string;
-}> = [
+export const FDE_MARKERS: RoleRoadmapMarker[] = [
   { status: "personal", label: "Personal Recommendation" },
   { status: "alternative", label: "Alternative Option" },
   { status: "optional", label: "Order not strict on roadmap" },
 ];
 
-export const FDE_RELATED_ROADMAPS: ForwardDeployedEngineerRoadmapLink[] = [
+export const FDE_RELATED_ROADMAPS: RoleRoadmapLink[] = [
   { label: "AI Engineer Roadmap", roadmapId: "ai-engineer" },
   { label: "Full Stack Roadmap", roadmapId: "full-stack" },
   { label: "System Design Roadmap", roadmapId: "skill-system-design" },
@@ -59,7 +31,7 @@ export const FDE_GLOSSARY = [
   "UAT",
 ];
 
-export const FDE_CONTINUE_LEARNING: ForwardDeployedEngineerRoadmapLink[] = [
+export const FDE_CONTINUE_LEARNING: RoleRoadmapLink[] = [
   { label: "AI Engineer", roadmapId: "ai-engineer" },
   { label: "Full Stack", roadmapId: "full-stack" },
   { label: "System Design", roadmapId: "skill-system-design" },
@@ -75,10 +47,10 @@ const slug = (value: string): string =>
 
 const n = (
   title: string,
-  status?: ForwardDeployedEngineerRoadmapStatus,
+  status?: RoleRoadmapStatus,
   roadmapId?: string,
   projectIdea?: boolean
-): ForwardDeployedEngineerRoadmapNode => ({
+): RoleRoadmapNode => ({
   id: slug(title),
   title,
   status,
@@ -86,10 +58,7 @@ const n = (
   projectIdea,
 });
 
-const g = (
-  items: ForwardDeployedEngineerRoadmapNode[],
-  parent?: ForwardDeployedEngineerRoadmapNode
-): ForwardDeployedEngineerRoadmapGroup => ({
+const g = (items: RoleRoadmapNode[], parent?: RoleRoadmapNode): RoleRoadmapGroup => ({
   id: slug(parent?.title ?? items[0]?.title ?? "group"),
   parent,
   items,
@@ -97,10 +66,10 @@ const g = (
 
 const stage = (
   title: string,
-  options: Omit<ForwardDeployedEngineerRoadmapStage, "id" | "node"> & {
-    status?: ForwardDeployedEngineerRoadmapStatus;
+  options: Omit<RoleRoadmapStage, "id" | "node"> & {
+    status?: RoleRoadmapStatus;
   } = {}
-): ForwardDeployedEngineerRoadmapStage => {
+): RoleRoadmapStage => {
   const { status, ...rest } = options;
 
   return {
@@ -110,7 +79,7 @@ const stage = (
   };
 };
 
-const INTRODUCTION: ForwardDeployedEngineerRoadmapSection = {
+const INTRODUCTION: RoleRoadmapSection = {
   id: "introduction",
   stages: [
     stage("Introduction", {
@@ -121,7 +90,7 @@ const INTRODUCTION: ForwardDeployedEngineerRoadmapSection = {
   ],
 };
 
-const COMPUTER_SCIENCE_BASICS: ForwardDeployedEngineerRoadmapSection = {
+const COMPUTER_SCIENCE_BASICS: RoleRoadmapSection = {
   id: "computer-science-basics",
   title: "Computer Science Basics",
   stages: [
@@ -164,7 +133,7 @@ const COMPUTER_SCIENCE_BASICS: ForwardDeployedEngineerRoadmapSection = {
   ],
 };
 
-const FULL_STACK_DEVELOPMENT: ForwardDeployedEngineerRoadmapSection = {
+const FULL_STACK_DEVELOPMENT: RoleRoadmapSection = {
   id: "full-stack-development",
   title: "Full Stack Development",
   stages: [
@@ -196,7 +165,7 @@ const FULL_STACK_DEVELOPMENT: ForwardDeployedEngineerRoadmapSection = {
   ],
 };
 
-const DATA_ENGINEERING: ForwardDeployedEngineerRoadmapSection = {
+const DATA_ENGINEERING: RoleRoadmapSection = {
   id: "data-engineering",
   title: "Data Engineering",
   stages: [
@@ -217,7 +186,7 @@ const DATA_ENGINEERING: ForwardDeployedEngineerRoadmapSection = {
   ],
 };
 
-const AI_ENGINEERING: ForwardDeployedEngineerRoadmapSection = {
+const AI_ENGINEERING: RoleRoadmapSection = {
   id: "ai-engineering",
   title: "AI Engineering",
   stages: [
@@ -266,7 +235,7 @@ const AI_ENGINEERING: ForwardDeployedEngineerRoadmapSection = {
   ],
 };
 
-const DEVOPS_AND_CLOUD_SKILLS: ForwardDeployedEngineerRoadmapSection = {
+const DEVOPS_AND_CLOUD_SKILLS: RoleRoadmapSection = {
   id: "devops-cloud-skills",
   title: "DevOps & Cloud Skills",
   stages: [
@@ -287,7 +256,7 @@ const DEVOPS_AND_CLOUD_SKILLS: ForwardDeployedEngineerRoadmapSection = {
   ],
 };
 
-const PRODUCTION_AI_SYSTEMS: ForwardDeployedEngineerRoadmapSection = {
+const PRODUCTION_AI_SYSTEMS: RoleRoadmapSection = {
   id: "production-ai-systems",
   title: "Production AI Systems",
   stages: [
@@ -318,7 +287,7 @@ const PRODUCTION_AI_SYSTEMS: ForwardDeployedEngineerRoadmapSection = {
   ],
 };
 
-const CUSTOMER_DELIVERY_AND_FIELD_SKILLS: ForwardDeployedEngineerRoadmapSection = {
+const CUSTOMER_DELIVERY_AND_FIELD_SKILLS: RoleRoadmapSection = {
   id: "customer-delivery-field-skills",
   title: "Customer Delivery & Field Skills",
   stages: [
@@ -344,7 +313,22 @@ const CUSTOMER_DELIVERY_AND_FIELD_SKILLS: ForwardDeployedEngineerRoadmapSection 
   ],
 };
 
-export const FDE_SECTIONS: ForwardDeployedEngineerRoadmapSection[] = [
+const GLOSSARY: RoleRoadmapSection = {
+  id: "glossary",
+  title: "Glossary",
+  stages: [
+    stage("Field Engineering Vocabulary", {
+      left: [
+        g(
+          FDE_GLOSSARY.map((term) => n(term, "optional")),
+          n("Key Terms")
+        ),
+      ],
+    }),
+  ],
+};
+
+export const FDE_SECTIONS: RoleRoadmapSection[] = [
   INTRODUCTION,
   COMPUTER_SCIENCE_BASICS,
   FULL_STACK_DEVELOPMENT,
@@ -353,4 +337,5 @@ export const FDE_SECTIONS: ForwardDeployedEngineerRoadmapSection[] = [
   DEVOPS_AND_CLOUD_SKILLS,
   PRODUCTION_AI_SYSTEMS,
   CUSTOMER_DELIVERY_AND_FIELD_SKILLS,
+  GLOSSARY,
 ];

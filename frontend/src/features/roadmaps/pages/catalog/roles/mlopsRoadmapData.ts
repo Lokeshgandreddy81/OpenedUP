@@ -1,48 +1,20 @@
-export type MlopsRoadmapStatus = "personal" | "alternative" | "optional";
+import type {
+  RoleRoadmapStatus,
+  RoleRoadmapNode,
+  RoleRoadmapGroup,
+  RoleRoadmapStage,
+  RoleRoadmapSection,
+  RoleRoadmapLink,
+  RoleRoadmapMarker,
+} from "./roleRoadmapTypes";
 
-export interface MlopsRoadmapNode {
-  id: string;
-  title: string;
-  status?: MlopsRoadmapStatus;
-  roadmapId?: string;
-}
-
-export interface MlopsRoadmapGroup {
-  id: string;
-  parent?: MlopsRoadmapNode;
-  items: MlopsRoadmapNode[];
-}
-
-export interface MlopsRoadmapStage {
-  id: string;
-  node: MlopsRoadmapNode;
-  left?: MlopsRoadmapGroup[];
-  right?: MlopsRoadmapGroup[];
-  noteAfter?: string;
-  projectIdea?: string;
-}
-
-export interface MlopsRoadmapSection {
-  id: string;
-  title?: string;
-  stages: MlopsRoadmapStage[];
-}
-
-export interface MlopsRoadmapLink {
-  label: string;
-  roadmapId: string;
-}
-
-export const MLOPS_MARKERS: Array<{
-  status: MlopsRoadmapStatus;
-  label: string;
-}> = [
+export const MLOPS_MARKERS: RoleRoadmapMarker[] = [
   { status: "personal", label: "Personal Recommendation" },
   { status: "alternative", label: "Alternative Option" },
   { status: "optional", label: "Order not strict on roadmap" },
 ];
 
-export const MLOPS_RELATED_ROADMAPS: MlopsRoadmapLink[] = [
+export const MLOPS_RELATED_ROADMAPS: RoleRoadmapLink[] = [
   { label: "Python Roadmap", roadmapId: "skill-python" },
   { label: "Docker Roadmap", roadmapId: "skill-docker" },
   { label: "Kubernetes Roadmap", roadmapId: "skill-kubernetes" },
@@ -53,7 +25,7 @@ export const MLOPS_RELATED_ROADMAPS: MlopsRoadmapLink[] = [
   { label: "System Design Roadmap", roadmapId: "skill-system-design" },
 ];
 
-export const MLOPS_CONTINUE_LEARNING: MlopsRoadmapLink[] = [
+export const MLOPS_CONTINUE_LEARNING: RoleRoadmapLink[] = [
   { label: "AI Engineer", roadmapId: "ai-engineer" },
   { label: "Inference Engineering", roadmapId: "inference-engineering" },
   { label: "DevSecOps", roadmapId: "devsecops" },
@@ -69,10 +41,10 @@ const slug = (value: string): string =>
 
 const n = (
   title: string,
-  status?: MlopsRoadmapStatus,
+  status?: RoleRoadmapStatus,
   roadmapId?: string,
   customId?: string
-): MlopsRoadmapNode => ({
+): RoleRoadmapNode => ({
   id: customId ?? slug(title),
   title,
   status,
@@ -80,10 +52,10 @@ const n = (
 });
 
 const g = (
-  items: MlopsRoadmapNode[],
-  parent?: MlopsRoadmapNode,
+  items: RoleRoadmapNode[],
+  parent?: RoleRoadmapNode,
   customId?: string
-): MlopsRoadmapGroup => ({
+): RoleRoadmapGroup => ({
   id: customId ?? slug(parent?.title ?? items[0]?.title ?? "group"),
   parent,
   items,
@@ -91,12 +63,12 @@ const g = (
 
 const stage = (
   title: string,
-  options: Omit<MlopsRoadmapStage, "id" | "node"> & {
-    status?: MlopsRoadmapStatus;
+  options: Omit<RoleRoadmapStage, "id" | "node"> & {
+    status?: RoleRoadmapStatus;
     customId?: string;
     roadmapId?: string;
   } = {}
-): MlopsRoadmapStage => {
+): RoleRoadmapStage => {
   const { status, customId, roadmapId, ...rest } = options;
 
   return {
@@ -107,7 +79,7 @@ const stage = (
 };
 
 // --- SECTION 1: FOUNDATIONS & SOFTWARE ENGINEERING ---
-const FOUNDATIONS: MlopsRoadmapSection = {
+const FOUNDATIONS: RoleRoadmapSection = {
   id: "mlops-foundations",
   title: "MLOps Foundations & Software Engineering",
   stages: [
@@ -193,7 +165,7 @@ const FOUNDATIONS: MlopsRoadmapSection = {
 };
 
 // --- SECTION 2: CONTAINERIZATION & CLOUD INFRASTRUCTURE ---
-const CONTAINERS_AND_INFRASTRUCTURE: MlopsRoadmapSection = {
+const CONTAINERS_AND_INFRASTRUCTURE: RoleRoadmapSection = {
   id: "containers-infrastructure",
   title: "Containerization & Cloud Infrastructure",
   stages: [
@@ -276,7 +248,7 @@ const CONTAINERS_AND_INFRASTRUCTURE: MlopsRoadmapSection = {
 };
 
 // --- SECTION 3: DATA MANAGEMENT, VERSIONING & FEATURE STORES ---
-const DATA_MANAGEMENT: MlopsRoadmapSection = {
+const DATA_MANAGEMENT: RoleRoadmapSection = {
   id: "data-management",
   title: "Data Versioning, Validation & Feature Stores",
   stages: [
@@ -358,7 +330,7 @@ const DATA_MANAGEMENT: MlopsRoadmapSection = {
 };
 
 // --- SECTION 4: MODEL DEVELOPMENT & EXPERIMENT TRACKING ---
-const EXPERIMENT_TRACKING_AND_PIPELINES: MlopsRoadmapSection = {
+const EXPERIMENT_TRACKING_AND_PIPELINES: RoleRoadmapSection = {
   id: "experiment-tracking-pipelines",
   title: "Experiment Tracking & Pipeline Orchestration",
   stages: [
@@ -442,7 +414,7 @@ const EXPERIMENT_TRACKING_AND_PIPELINES: MlopsRoadmapSection = {
 };
 
 // --- SECTION 5: MODEL PACKAGING, OPTIMIZATION & SERVING ---
-const MODEL_PACKAGING_AND_SERVING: MlopsRoadmapSection = {
+const MODEL_PACKAGING_AND_SERVING: RoleRoadmapSection = {
   id: "packaging-serving",
   title: "Model Packaging, Optimization & Serving",
   stages: [
@@ -571,7 +543,7 @@ const MODEL_PACKAGING_AND_SERVING: MlopsRoadmapSection = {
 };
 
 // --- SECTION 6: CI/CD FOR MACHINE LEARNING (CML / CT) ---
-const CICD_FOR_MACHINE_LEARNING: MlopsRoadmapSection = {
+const CICD_FOR_MACHINE_LEARNING: RoleRoadmapSection = {
   id: "cicd-for-ml",
   title: "CI/CD for Machine Learning & Continuous Training",
   stages: [
@@ -652,7 +624,7 @@ const CICD_FOR_MACHINE_LEARNING: MlopsRoadmapSection = {
 };
 
 // --- SECTION 7: MONITORING & OBSERVABILITY ---
-const MONITORING_AND_OBSERVABILITY: MlopsRoadmapSection = {
+const MONITORING_AND_OBSERVABILITY: RoleRoadmapSection = {
   id: "monitoring-observability",
   title: "Model Monitoring, Drift & Observability",
   stages: [
@@ -736,7 +708,7 @@ const MONITORING_AND_OBSERVABILITY: MlopsRoadmapSection = {
 };
 
 // --- SECTION 8: MODEL GOVERNANCE, SECURITY & RESPONSIBLE AI ---
-const GOVERNANCE_SECURITY_AND_RESPONSIBLE_AI: MlopsRoadmapSection = {
+const GOVERNANCE_SECURITY_AND_RESPONSIBLE_AI: RoleRoadmapSection = {
   id: "governance-security",
   title: "Model Governance, Security & Responsible AI",
   stages: [
@@ -816,7 +788,7 @@ const GOVERNANCE_SECURITY_AND_RESPONSIBLE_AI: MlopsRoadmapSection = {
   ],
 };
 
-export const MLOPS_SECTIONS: MlopsRoadmapSection[] = [
+export const MLOPS_SECTIONS: RoleRoadmapSection[] = [
   FOUNDATIONS,
   CONTAINERS_AND_INFRASTRUCTURE,
   DATA_MANAGEMENT,

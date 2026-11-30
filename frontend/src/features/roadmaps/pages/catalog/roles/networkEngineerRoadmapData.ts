@@ -1,48 +1,20 @@
-export type NetworkEngineerRoadmapStatus = "personal" | "alternative" | "optional";
+import type {
+  RoleRoadmapStatus,
+  RoleRoadmapNode,
+  RoleRoadmapGroup,
+  RoleRoadmapStage,
+  RoleRoadmapSection,
+  RoleRoadmapLink,
+  RoleRoadmapMarker,
+} from "./roleRoadmapTypes";
 
-export interface NetworkEngineerRoadmapNode {
-  id: string;
-  title: string;
-  status?: NetworkEngineerRoadmapStatus;
-  roadmapId?: string;
-}
-
-export interface NetworkEngineerRoadmapGroup {
-  id: string;
-  parent?: NetworkEngineerRoadmapNode;
-  items: NetworkEngineerRoadmapNode[];
-}
-
-export interface NetworkEngineerRoadmapStage {
-  id: string;
-  node: NetworkEngineerRoadmapNode;
-  left?: NetworkEngineerRoadmapGroup[];
-  right?: NetworkEngineerRoadmapGroup[];
-  noteAfter?: string;
-  projectIdea?: string;
-}
-
-export interface NetworkEngineerRoadmapSection {
-  id: string;
-  title?: string;
-  stages: NetworkEngineerRoadmapStage[];
-}
-
-export interface NetworkEngineerRoadmapLink {
-  label: string;
-  roadmapId: string;
-}
-
-export const NETWORK_ENGINEER_MARKERS: Array<{
-  status: NetworkEngineerRoadmapStatus;
-  label: string;
-}> = [
+export const NETWORK_ENGINEER_MARKERS: RoleRoadmapMarker[] = [
   { status: "personal", label: "Personal Recommendation" },
   { status: "alternative", label: "Alternative Option" },
   { status: "optional", label: "Order not strict on roadmap" },
 ];
 
-export const NETWORK_ENGINEER_RELATED_ROADMAPS: NetworkEngineerRoadmapLink[] = [
+export const NETWORK_ENGINEER_RELATED_ROADMAPS: RoleRoadmapLink[] = [
   { label: "Cyber Security Roadmap", roadmapId: "cyber-security" },
   { label: "DevOps Roadmap", roadmapId: "devops" },
   { label: "Linux Roadmap", roadmapId: "skill-linux" },
@@ -50,7 +22,7 @@ export const NETWORK_ENGINEER_RELATED_ROADMAPS: NetworkEngineerRoadmapLink[] = [
   { label: "Cloudflare Roadmap", roadmapId: "skill-cloudflare" },
 ];
 
-export const NETWORK_ENGINEER_CONTINUE_LEARNING: NetworkEngineerRoadmapLink[] = [
+export const NETWORK_ENGINEER_CONTINUE_LEARNING: RoleRoadmapLink[] = [
   { label: "Cyber Security", roadmapId: "cyber-security" },
   { label: "DevOps", roadmapId: "devops" },
   { label: "DevSecOps", roadmapId: "devsecops" },
@@ -68,10 +40,10 @@ const slug = (value: string): string =>
 
 const n = (
   title: string,
-  status?: NetworkEngineerRoadmapStatus,
+  status?: RoleRoadmapStatus,
   roadmapId?: string,
   customId?: string
-): NetworkEngineerRoadmapNode => ({
+): RoleRoadmapNode => ({
   id: customId ?? slug(title),
   title,
   status,
@@ -79,10 +51,10 @@ const n = (
 });
 
 const g = (
-  items: NetworkEngineerRoadmapNode[],
-  parent?: NetworkEngineerRoadmapNode,
+  items: RoleRoadmapNode[],
+  parent?: RoleRoadmapNode,
   customId?: string
-): NetworkEngineerRoadmapGroup => ({
+): RoleRoadmapGroup => ({
   id: customId ?? slug(parent?.title ?? items[0]?.title ?? "group"),
   parent,
   items,
@@ -90,12 +62,12 @@ const g = (
 
 const stage = (
   title: string,
-  options: Omit<NetworkEngineerRoadmapStage, "id" | "node"> & {
-    status?: NetworkEngineerRoadmapStatus;
+  options: Omit<RoleRoadmapStage, "id" | "node"> & {
+    status?: RoleRoadmapStatus;
     customId?: string;
     roadmapId?: string;
   } = {}
-): NetworkEngineerRoadmapStage => {
+): RoleRoadmapStage => {
   const { status, customId, roadmapId, ...rest } = options;
 
   return {
@@ -106,7 +78,7 @@ const stage = (
 };
 
 // --- SECTION 1: NETWORKING FUNDAMENTALS & PROTOCOLS ---
-const NETWORKING_FUNDAMENTALS: NetworkEngineerRoadmapSection = {
+const NETWORKING_FUNDAMENTALS: RoleRoadmapSection = {
   id: "networking-fundamentals",
   title: "Networking Fundamentals & Protocols",
   stages: [
@@ -177,7 +149,7 @@ const NETWORKING_FUNDAMENTALS: NetworkEngineerRoadmapSection = {
 };
 
 // --- SECTION 2: IP ADDRESSING & SUBNETTING ---
-const IP_ADDRESSING: NetworkEngineerRoadmapSection = {
+const IP_ADDRESSING: RoleRoadmapSection = {
   id: "ip-addressing",
   title: "IP Addressing & Subnetting",
   stages: [
@@ -248,7 +220,7 @@ const IP_ADDRESSING: NetworkEngineerRoadmapSection = {
 };
 
 // --- SECTION 3: SWITCHING & LAYER 2 TECHNOLOGIES ---
-const SWITCHING_LAYER2: NetworkEngineerRoadmapSection = {
+const SWITCHING_LAYER2: RoleRoadmapSection = {
   id: "switching-layer2",
   title: "Switching & Layer 2 Technologies",
   stages: [
@@ -313,7 +285,7 @@ const SWITCHING_LAYER2: NetworkEngineerRoadmapSection = {
 };
 
 // --- SECTION 4: ROUTING & LAYER 3 TECHNOLOGIES ---
-const ROUTING_LAYER3: NetworkEngineerRoadmapSection = {
+const ROUTING_LAYER3: RoleRoadmapSection = {
   id: "routing-layer3",
   title: "Routing & Layer 3 Technologies",
   stages: [
@@ -386,7 +358,7 @@ const ROUTING_LAYER3: NetworkEngineerRoadmapSection = {
 };
 
 // --- SECTION 5: NETWORK SECURITY & ACCESS CONTROL ---
-const NETWORK_SECURITY: NetworkEngineerRoadmapSection = {
+const NETWORK_SECURITY: RoleRoadmapSection = {
   id: "network-security",
   title: "Network Security & Edge Defense",
   stages: [
@@ -451,7 +423,7 @@ const NETWORK_SECURITY: NetworkEngineerRoadmapSection = {
 };
 
 // --- SECTION 6: WIRELESS NETWORKING ---
-const WIRELESS_NETWORKING: NetworkEngineerRoadmapSection = {
+const WIRELESS_NETWORKING: RoleRoadmapSection = {
   id: "wireless-networking",
   title: "Wireless Networking (Wi-Fi)",
   stages: [
@@ -514,7 +486,7 @@ const WIRELESS_NETWORKING: NetworkEngineerRoadmapSection = {
 };
 
 // --- SECTION 7: MONITORING & TROUBLESHOOTING ---
-const MONITORING_TROUBLESHOOTING: NetworkEngineerRoadmapSection = {
+const MONITORING_TROUBLESHOOTING: RoleRoadmapSection = {
   id: "monitoring-troubleshooting",
   title: "Network Monitoring & Troubleshooting",
   stages: [
@@ -579,7 +551,7 @@ const MONITORING_TROUBLESHOOTING: NetworkEngineerRoadmapSection = {
 };
 
 // --- SECTION 8: NETWORK AUTOMATION & PROGRAMMABILITY ---
-const NETWORK_AUTOMATION: NetworkEngineerRoadmapSection = {
+const NETWORK_AUTOMATION: RoleRoadmapSection = {
   id: "network-automation",
   title: "Network Automation & Programmability",
   stages: [
@@ -646,7 +618,7 @@ const NETWORK_AUTOMATION: NetworkEngineerRoadmapSection = {
 };
 
 // --- SECTION 9: CLOUD & HYBRID NETWORKING ---
-const CLOUD_NETWORKING: NetworkEngineerRoadmapSection = {
+const CLOUD_NETWORKING: RoleRoadmapSection = {
   id: "cloud-networking",
   title: "Cloud & Hybrid Networking",
   stages: [
@@ -710,7 +682,7 @@ const CLOUD_NETWORKING: NetworkEngineerRoadmapSection = {
   ],
 };
 
-export const NETWORK_ENGINEER_SECTIONS: NetworkEngineerRoadmapSection[] = [
+export const NETWORK_ENGINEER_SECTIONS: RoleRoadmapSection[] = [
   NETWORKING_FUNDAMENTALS,
   IP_ADDRESSING,
   SWITCHING_LAYER2,

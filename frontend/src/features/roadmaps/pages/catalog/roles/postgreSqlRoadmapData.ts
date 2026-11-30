@@ -1,60 +1,32 @@
-export type PostgreSqlRoadmapStatus = "personal" | "alternative" | "optional";
+import type {
+  RoleRoadmapStatus,
+  RoleRoadmapNode,
+  RoleRoadmapGroup,
+  RoleRoadmapStage,
+  RoleRoadmapSection,
+  RoleRoadmapLink,
+  RoleRoadmapMarker,
+} from "./roleRoadmapTypes";
 
-export interface PostgreSqlRoadmapNode {
-  id: string;
-  title: string;
-  status?: PostgreSqlRoadmapStatus;
-  roadmapId?: string;
-}
-
-export interface PostgreSqlRoadmapGroup {
-  id: string;
-  parent?: PostgreSqlRoadmapNode;
-  items: PostgreSqlRoadmapNode[];
-}
-
-export interface PostgreSqlRoadmapStage {
-  id: string;
-  node: PostgreSqlRoadmapNode;
-  left?: PostgreSqlRoadmapGroup[];
-  right?: PostgreSqlRoadmapGroup[];
-  noteAfter?: string;
-  projectIdea?: string;
-}
-
-export interface PostgreSqlRoadmapSection {
-  id: string;
-  title?: string;
-  stages: PostgreSqlRoadmapStage[];
-}
-
-export interface PostgreSqlRoadmapLink {
-  label: string;
-  roadmapId: string;
-}
-
-export const POSTGRESQL_MARKERS: Array<{
-  status: PostgreSqlRoadmapStatus;
-  label: string;
-}> = [
+export const POSTGRESQL_MARKERS: RoleRoadmapMarker[] = [
   { status: "personal", label: "Personal Recommendation" },
   { status: "alternative", label: "Alternative Option" },
   { status: "optional", label: "Order not strict on roadmap" },
 ];
 
-export const POSTGRESQL_RELATED_ROADMAPS: PostgreSqlRoadmapLink[] = [
-  { label: "SQL Roadmap", roadmapId: "sql" },
-  { label: "MongoDB Roadmap", roadmapId: "mongodb" },
+export const POSTGRESQL_RELATED_ROADMAPS: RoleRoadmapLink[] = [
+  { label: "SQL Roadmap", roadmapId: "skill-sql" },
+  { label: "MongoDB Roadmap", roadmapId: "skill-mongodb" },
   { label: "Backend Roadmap", roadmapId: "backend" },
   { label: "DevOps Roadmap", roadmapId: "devops" },
   { label: "Full Stack Roadmap", roadmapId: "full-stack" },
 ];
 
-export const POSTGRESQL_CONTINUE_LEARNING: PostgreSqlRoadmapLink[] = [
-  { label: "MongoDB", roadmapId: "mongodb" },
+export const POSTGRESQL_CONTINUE_LEARNING: RoleRoadmapLink[] = [
+  { label: "MongoDB", roadmapId: "skill-mongodb" },
   { label: "Backend", roadmapId: "backend" },
   { label: "DevOps", roadmapId: "devops" },
-  { label: "SQL", roadmapId: "sql" },
+  { label: "SQL", roadmapId: "skill-sql" },
   { label: "Full Stack", roadmapId: "full-stack" },
 ];
 
@@ -66,10 +38,10 @@ const slug = (value: string): string =>
 
 const n = (
   title: string,
-  status?: PostgreSqlRoadmapStatus,
+  status?: RoleRoadmapStatus,
   roadmapId?: string,
   customId?: string
-): PostgreSqlRoadmapNode => ({
+): RoleRoadmapNode => ({
   id: customId ?? slug(title),
   title,
   status,
@@ -77,10 +49,10 @@ const n = (
 });
 
 const g = (
-  items: PostgreSqlRoadmapNode[],
-  parent?: PostgreSqlRoadmapNode,
+  items: RoleRoadmapNode[],
+  parent?: RoleRoadmapNode,
   customId?: string
-): PostgreSqlRoadmapGroup => ({
+): RoleRoadmapGroup => ({
   id: customId ?? slug(parent?.title ?? items[0]?.title ?? "group"),
   parent,
   items,
@@ -88,12 +60,12 @@ const g = (
 
 const stage = (
   title: string,
-  options: Omit<PostgreSqlRoadmapStage, "id" | "node"> & {
-    status?: PostgreSqlRoadmapStatus;
+  options: Omit<RoleRoadmapStage, "id" | "node"> & {
+    status?: RoleRoadmapStatus;
     customId?: string;
     roadmapId?: string;
   } = {}
-): PostgreSqlRoadmapStage => {
+): RoleRoadmapStage => {
   const { status, customId, roadmapId, ...rest } = options;
 
   return {
@@ -103,7 +75,7 @@ const stage = (
   };
 };
 
-const FOUNDATIONS_SECTION: PostgreSqlRoadmapSection = {
+const FOUNDATIONS_SECTION: RoleRoadmapSection = {
   id: "relational-foundations",
   title: "Relational & Database Foundations",
   stages: [
@@ -152,7 +124,7 @@ const FOUNDATIONS_SECTION: PostgreSqlRoadmapSection = {
   ],
 };
 
-const SETUP_AND_SQL_SECTION: PostgreSqlRoadmapSection = {
+const SETUP_AND_SQL_SECTION: RoleRoadmapSection = {
   id: "installation-and-sql",
   title: "Installation, Management & SQL",
   stages: [
@@ -175,7 +147,7 @@ const SETUP_AND_SQL_SECTION: PostgreSqlRoadmapSection = {
         "Understand PostgreSQL cluster architecture and process lifecycle before moving to advanced administration.",
     }),
     stage("Learn SQL", {
-      roadmapId: "sql",
+      roadmapId: "skill-sql",
       status: "personal",
       right: [
         g(
@@ -213,7 +185,7 @@ const SETUP_AND_SQL_SECTION: PostgreSqlRoadmapSection = {
   ],
 };
 
-const CONFIGURATION_AND_SECURITY_SECTION: PostgreSqlRoadmapSection = {
+const CONFIGURATION_AND_SECURITY_SECTION: RoleRoadmapSection = {
   id: "configuration-and-security",
   title: "Configuration & Security",
   stages: [
@@ -260,7 +232,7 @@ const CONFIGURATION_AND_SECURITY_SECTION: PostgreSqlRoadmapSection = {
   ],
 };
 
-const INFRASTRUCTURE_AND_AUTOMATION_SECTION: PostgreSqlRoadmapSection = {
+const INFRASTRUCTURE_AND_AUTOMATION_SECTION: RoleRoadmapSection = {
   id: "infrastructure-and-automation",
   title: "Infrastructure, Backups & High Availability",
   stages: [
@@ -363,7 +335,7 @@ const INFRASTRUCTURE_AND_AUTOMATION_SECTION: PostgreSqlRoadmapSection = {
   ],
 };
 
-const APPLICATION_SKILLS_AND_INTERNALS_SECTION: PostgreSqlRoadmapSection = {
+const APPLICATION_SKILLS_AND_INTERNALS_SECTION: RoleRoadmapSection = {
   id: "application-skills-and-internals",
   title: "Application Architecture, Tuning & Internals",
   stages: [
@@ -439,7 +411,7 @@ const APPLICATION_SKILLS_AND_INTERNALS_SECTION: PostgreSqlRoadmapSection = {
   ],
 };
 
-const TROUBLESHOOTING_OPTIMIZATION_AND_DEV_SECTION: PostgreSqlRoadmapSection = {
+const TROUBLESHOOTING_OPTIMIZATION_AND_DEV_SECTION: RoleRoadmapSection = {
   id: "troubleshooting-and-dev",
   title: "Troubleshooting, Query Optimization & Open Source",
   stages: [
@@ -527,7 +499,7 @@ const TROUBLESHOOTING_OPTIMIZATION_AND_DEV_SECTION: PostgreSqlRoadmapSection = {
   ],
 };
 
-export const POSTGRESQL_SECTIONS: PostgreSqlRoadmapSection[] = [
+export const POSTGRESQL_SECTIONS: RoleRoadmapSection[] = [
   FOUNDATIONS_SECTION,
   SETUP_AND_SQL_SECTION,
   CONFIGURATION_AND_SECURITY_SECTION,

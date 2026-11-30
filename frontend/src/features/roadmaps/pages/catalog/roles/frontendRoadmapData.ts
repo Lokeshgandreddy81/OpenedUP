@@ -1,55 +1,27 @@
-export type FrontendRoadmapStatus = "personal" | "alternative" | "optional";
+import type {
+  RoleRoadmapStatus,
+  RoleRoadmapNode,
+  RoleRoadmapGroup,
+  RoleRoadmapStage,
+  RoleRoadmapSection,
+  RoleRoadmapLink,
+  RoleRoadmapMarker,
+} from "./roleRoadmapTypes";
 
-export interface FrontendRoadmapNode {
-  id: string;
-  title: string;
-  status?: FrontendRoadmapStatus;
-  roadmapId?: string;
-}
-
-export interface FrontendRoadmapGroup {
-  id: string;
-  parent?: FrontendRoadmapNode;
-  items: FrontendRoadmapNode[];
-}
-
-export interface FrontendRoadmapStage {
-  id: string;
-  node: FrontendRoadmapNode;
-  left?: FrontendRoadmapGroup[];
-  right?: FrontendRoadmapGroup[];
-  noteAfter?: string;
-  projectIdea?: string;
-}
-
-export interface FrontendRoadmapSection {
-  id: string;
-  title?: string;
-  stages: FrontendRoadmapStage[];
-}
-
-export interface FrontendRoadmapLink {
-  label: string;
-  roadmapId: string;
-}
-
-export const FRONTEND_MARKERS: Array<{
-  status: FrontendRoadmapStatus;
-  label: string;
-}> = [
+export const FRONTEND_MARKERS: RoleRoadmapMarker[] = [
   { status: "personal", label: "Recommended" },
   { status: "alternative", label: "Alternative" },
   { status: "optional", label: "Flexible order" },
 ];
 
-export const FRONTEND_RELATED_ROADMAPS: FrontendRoadmapLink[] = [
+export const FRONTEND_RELATED_ROADMAPS: RoleRoadmapLink[] = [
   { label: "JavaScript Roadmap", roadmapId: "skill-javascript" },
   { label: "React Roadmap", roadmapId: "skill-react" },
   { label: "TypeScript Roadmap", roadmapId: "skill-typescript" },
   { label: "Node.js Roadmap", roadmapId: "skill-nodejs" },
 ];
 
-export const FRONTEND_CONTINUE_LEARNING: FrontendRoadmapLink[] = [
+export const FRONTEND_CONTINUE_LEARNING: RoleRoadmapLink[] = [
   { label: "Nodejs", roadmapId: "skill-nodejs" },
   { label: "Fullstack", roadmapId: "full-stack" },
   { label: "Backend", roadmapId: "backend" },
@@ -62,18 +34,14 @@ const slug = (value: string): string =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
-const n = (
-  title: string,
-  status?: FrontendRoadmapStatus,
-  roadmapId?: string
-): FrontendRoadmapNode => ({
+const n = (title: string, status?: RoleRoadmapStatus, roadmapId?: string): RoleRoadmapNode => ({
   id: slug(title),
   title,
   status,
   roadmapId,
 });
 
-const g = (items: FrontendRoadmapNode[], parent?: FrontendRoadmapNode): FrontendRoadmapGroup => ({
+const g = (items: RoleRoadmapNode[], parent?: RoleRoadmapNode): RoleRoadmapGroup => ({
   id: slug(parent?.title ?? items[0]?.title ?? "group"),
   parent,
   items,
@@ -81,10 +49,10 @@ const g = (items: FrontendRoadmapNode[], parent?: FrontendRoadmapNode): Frontend
 
 const stage = (
   title: string,
-  options: Omit<FrontendRoadmapStage, "id" | "node"> & {
-    status?: FrontendRoadmapStatus;
+  options: Omit<RoleRoadmapStage, "id" | "node"> & {
+    status?: RoleRoadmapStatus;
   } = {}
-): FrontendRoadmapStage => {
+): RoleRoadmapStage => {
   const { status, ...rest } = options;
 
   return {
@@ -94,7 +62,7 @@ const stage = (
   };
 };
 
-const FOUNDATIONS: FrontendRoadmapSection = {
+const FOUNDATIONS: RoleRoadmapSection = {
   id: "foundations",
   stages: [
     stage("Internet", {
@@ -152,7 +120,7 @@ const FOUNDATIONS: FrontendRoadmapSection = {
   ],
 };
 
-const AI_IN_DEVELOPMENT: FrontendRoadmapSection = {
+const AI_IN_DEVELOPMENT: RoleRoadmapSection = {
   id: "ai-in-development",
   title: "AI in Development",
   stages: [
@@ -195,7 +163,7 @@ const AI_IN_DEVELOPMENT: FrontendRoadmapSection = {
   ],
 };
 
-const ADVANCED_FRONTEND: FrontendRoadmapSection = {
+const ADVANCED_FRONTEND: RoleRoadmapSection = {
   id: "advanced-frontend",
   title: "Advanced Frontend",
   stages: [
@@ -321,7 +289,7 @@ const ADVANCED_FRONTEND: FrontendRoadmapSection = {
   ],
 };
 
-export const FRONTEND_SECTIONS: FrontendRoadmapSection[] = [
+export const FRONTEND_SECTIONS: RoleRoadmapSection[] = [
   FOUNDATIONS,
   AI_IN_DEVELOPMENT,
   ADVANCED_FRONTEND,

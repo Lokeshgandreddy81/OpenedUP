@@ -1,48 +1,20 @@
-export type DataAnalystRoadmapStatus = "personal" | "alternative" | "optional";
+import type {
+  RoleRoadmapStatus,
+  RoleRoadmapNode,
+  RoleRoadmapGroup,
+  RoleRoadmapStage,
+  RoleRoadmapSection,
+  RoleRoadmapLink,
+  RoleRoadmapMarker,
+} from "./roleRoadmapTypes";
 
-export interface DataAnalystRoadmapNode {
-  id: string;
-  title: string;
-  status?: DataAnalystRoadmapStatus;
-  roadmapId?: string;
-}
-
-export interface DataAnalystRoadmapGroup {
-  id: string;
-  parent?: DataAnalystRoadmapNode;
-  items: DataAnalystRoadmapNode[];
-}
-
-export interface DataAnalystRoadmapStage {
-  id: string;
-  node: DataAnalystRoadmapNode;
-  left?: DataAnalystRoadmapGroup[];
-  right?: DataAnalystRoadmapGroup[];
-  noteAfter?: string;
-  projectIdea?: string;
-}
-
-export interface DataAnalystRoadmapSection {
-  id: string;
-  title?: string;
-  stages: DataAnalystRoadmapStage[];
-}
-
-export interface DataAnalystRoadmapLink {
-  label: string;
-  roadmapId: string;
-}
-
-export const DATA_ANALYST_MARKERS: Array<{
-  status: DataAnalystRoadmapStatus;
-  label: string;
-}> = [
+export const DATA_ANALYST_MARKERS: RoleRoadmapMarker[] = [
   { status: "personal", label: "Personal Recommendation" },
   { status: "alternative", label: "Alternative Option" },
   { status: "optional", label: "Order not strict on roadmap" },
 ];
 
-export const DATA_ANALYST_RELATED_ROADMAPS: DataAnalystRoadmapLink[] = [
+export const DATA_ANALYST_RELATED_ROADMAPS: RoleRoadmapLink[] = [
   { label: "SQL Roadmap", roadmapId: "skill-sql" },
   { label: "Python Data Analysis Roadmap", roadmapId: "skill-python-data-analysis" },
   { label: "Power BI Roadmap", roadmapId: "skill-power-bi" },
@@ -52,7 +24,7 @@ export const DATA_ANALYST_RELATED_ROADMAPS: DataAnalystRoadmapLink[] = [
   { label: "Git & GitHub Roadmap", roadmapId: "skill-git-github" },
 ];
 
-export const DATA_ANALYST_CONTINUE_LEARNING: DataAnalystRoadmapLink[] = [
+export const DATA_ANALYST_CONTINUE_LEARNING: RoleRoadmapLink[] = [
   { label: "BI Analyst", roadmapId: "bi-analyst" },
   { label: "Data Engineer", roadmapId: "data-engineer" },
   { label: "AI & Data Scientist", roadmapId: "ai-and-data-scientist" },
@@ -68,10 +40,10 @@ const slug = (value: string): string =>
 
 const n = (
   title: string,
-  status?: DataAnalystRoadmapStatus,
+  status?: RoleRoadmapStatus,
   roadmapId?: string,
   customId?: string
-): DataAnalystRoadmapNode => ({
+): RoleRoadmapNode => ({
   id: customId ?? slug(title),
   title,
   status,
@@ -79,10 +51,10 @@ const n = (
 });
 
 const g = (
-  items: DataAnalystRoadmapNode[],
-  parent?: DataAnalystRoadmapNode,
+  items: RoleRoadmapNode[],
+  parent?: RoleRoadmapNode,
   customId?: string
-): DataAnalystRoadmapGroup => ({
+): RoleRoadmapGroup => ({
   id: customId ?? slug(parent?.title ?? items[0]?.title ?? "group"),
   parent,
   items,
@@ -90,12 +62,12 @@ const g = (
 
 const stage = (
   title: string,
-  options: Omit<DataAnalystRoadmapStage, "id" | "node"> & {
-    status?: DataAnalystRoadmapStatus;
+  options: Omit<RoleRoadmapStage, "id" | "node"> & {
+    status?: RoleRoadmapStatus;
     roadmapId?: string;
     customId?: string;
   } = {}
-): DataAnalystRoadmapStage => {
+): RoleRoadmapStage => {
   const { status, roadmapId, customId, ...rest } = options;
 
   return {
@@ -105,7 +77,7 @@ const stage = (
   };
 };
 
-const FOUNDATIONS: DataAnalystRoadmapSection = {
+const FOUNDATIONS: RoleRoadmapSection = {
   id: "foundations",
   title: "1. Data Analytics Fundamentals",
   stages: [
@@ -139,7 +111,7 @@ const FOUNDATIONS: DataAnalystRoadmapSection = {
   ],
 };
 
-const STATISTICS: DataAnalystRoadmapSection = {
+const STATISTICS: RoleRoadmapSection = {
   id: "statistics",
   title: "2. Mathematics & Statistics",
   stages: [
@@ -176,7 +148,7 @@ const STATISTICS: DataAnalystRoadmapSection = {
   ],
 };
 
-const SPREADSHEETS: DataAnalystRoadmapSection = {
+const SPREADSHEETS: RoleRoadmapSection = {
   id: "spreadsheets",
   title: "3. Spreadsheets (Excel & Google Sheets)",
   stages: [
@@ -211,7 +183,7 @@ const SPREADSHEETS: DataAnalystRoadmapSection = {
   ],
 };
 
-const SQL_AND_DATABASES: DataAnalystRoadmapSection = {
+const SQL_AND_DATABASES: RoleRoadmapSection = {
   id: "sql-and-databases",
   title: "4. SQL & Relational Databases",
   stages: [
@@ -274,7 +246,7 @@ const SQL_AND_DATABASES: DataAnalystRoadmapSection = {
   ],
 };
 
-const PROGRAMMING_LANGUAGES: DataAnalystRoadmapSection = {
+const PROGRAMMING_LANGUAGES: RoleRoadmapSection = {
   id: "programming-languages",
   title: "5. Programming Languages (Python or R)",
   stages: [
@@ -317,7 +289,7 @@ const PROGRAMMING_LANGUAGES: DataAnalystRoadmapSection = {
   ],
 };
 
-const DATA_WRANGLING: DataAnalystRoadmapSection = {
+const DATA_WRANGLING: RoleRoadmapSection = {
   id: "data-wrangling",
   title: "6. Data Collection, Cleaning & Preparation",
   stages: [
@@ -351,7 +323,7 @@ const DATA_WRANGLING: DataAnalystRoadmapSection = {
   ],
 };
 
-const EDA: DataAnalystRoadmapSection = {
+const EDA: RoleRoadmapSection = {
   id: "eda",
   title: "7. Exploratory Data Analysis (EDA)",
   stages: [
@@ -384,7 +356,7 @@ const EDA: DataAnalystRoadmapSection = {
   ],
 };
 
-const DATA_VISUALIZATION: DataAnalystRoadmapSection = {
+const DATA_VISUALIZATION: RoleRoadmapSection = {
   id: "data-visualization",
   title: "8. Data Visualization & Storytelling",
   stages: [
@@ -424,7 +396,7 @@ const DATA_VISUALIZATION: DataAnalystRoadmapSection = {
   ],
 };
 
-const BUSINESS_INTELLIGENCE: DataAnalystRoadmapSection = {
+const BUSINESS_INTELLIGENCE: RoleRoadmapSection = {
   id: "business-intelligence",
   title: "9. Business Intelligence (BI) & Dashboards",
   stages: [
@@ -463,7 +435,7 @@ const BUSINESS_INTELLIGENCE: DataAnalystRoadmapSection = {
   ],
 };
 
-const VERSION_CONTROL_AND_PORTFOLIO: DataAnalystRoadmapSection = {
+const VERSION_CONTROL_AND_PORTFOLIO: RoleRoadmapSection = {
   id: "version-control-and-portfolio",
   title: "10. Version Control & Portfolio Engineering",
   stages: [
@@ -495,7 +467,7 @@ const VERSION_CONTROL_AND_PORTFOLIO: DataAnalystRoadmapSection = {
   ],
 };
 
-const APPLIED_ANALYTICS_AND_STRATEGY: DataAnalystRoadmapSection = {
+const APPLIED_ANALYTICS_AND_STRATEGY: RoleRoadmapSection = {
   id: "applied-analytics-and-strategy",
   title: "11. Applied Analytics & Business Acumen",
   stages: [
@@ -553,7 +525,7 @@ const APPLIED_ANALYTICS_AND_STRATEGY: DataAnalystRoadmapSection = {
   ],
 };
 
-export const DATA_ANALYST_SECTIONS: DataAnalystRoadmapSection[] = [
+export const DATA_ANALYST_SECTIONS: RoleRoadmapSection[] = [
   FOUNDATIONS,
   STATISTICS,
   SPREADSHEETS,

@@ -1,55 +1,27 @@
-export type BackendRoadmapStatus = "personal" | "alternative" | "optional";
+import type {
+  RoleRoadmapStatus,
+  RoleRoadmapNode,
+  RoleRoadmapGroup,
+  RoleRoadmapStage,
+  RoleRoadmapSection,
+  RoleRoadmapLink,
+  RoleRoadmapMarker,
+} from "./roleRoadmapTypes";
 
-export interface BackendRoadmapNode {
-  id: string;
-  title: string;
-  status?: BackendRoadmapStatus;
-  roadmapId?: string;
-}
-
-export interface BackendRoadmapGroup {
-  id: string;
-  parent?: BackendRoadmapNode;
-  items: BackendRoadmapNode[];
-}
-
-export interface BackendRoadmapStage {
-  id: string;
-  node: BackendRoadmapNode;
-  left?: BackendRoadmapGroup[];
-  right?: BackendRoadmapGroup[];
-  noteAfter?: string;
-  projectIdea?: string;
-}
-
-export interface BackendRoadmapSection {
-  id: string;
-  title?: string;
-  stages: BackendRoadmapStage[];
-}
-
-export interface BackendRoadmapLink {
-  label: string;
-  roadmapId: string;
-}
-
-export const BACKEND_MARKERS: Array<{
-  status: BackendRoadmapStatus;
-  label: string;
-}> = [
+export const BACKEND_MARKERS: RoleRoadmapMarker[] = [
   { status: "personal", label: "Personal Recommendation" },
   { status: "alternative", label: "Alternative Option" },
   { status: "optional", label: "Order not strict on roadmap" },
 ];
 
-export const BACKEND_RELATED_ROADMAPS: BackendRoadmapLink[] = [
+export const BACKEND_RELATED_ROADMAPS: RoleRoadmapLink[] = [
   { label: "JavaScript Roadmap", roadmapId: "skill-javascript" },
   { label: "Python Roadmap", roadmapId: "skill-python" },
   { label: "Go Roadmap", roadmapId: "skill-go" },
   { label: "Databases Roadmap", roadmapId: "postgresql" },
 ];
 
-export const BACKEND_CONTINUE_LEARNING: BackendRoadmapLink[] = [
+export const BACKEND_CONTINUE_LEARNING: RoleRoadmapLink[] = [
   { label: "DevOps", roadmapId: "devops" },
   { label: "System Design", roadmapId: "skill-system-design" },
   { label: "Full Stack", roadmapId: "full-stack" },
@@ -61,18 +33,14 @@ const slug = (value: string): string =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
-const n = (
-  title: string,
-  status?: BackendRoadmapStatus,
-  roadmapId?: string
-): BackendRoadmapNode => ({
+const n = (title: string, status?: RoleRoadmapStatus, roadmapId?: string): RoleRoadmapNode => ({
   id: slug(title),
   title,
   status,
   roadmapId,
 });
 
-const g = (items: BackendRoadmapNode[], parent?: BackendRoadmapNode): BackendRoadmapGroup => ({
+const g = (items: RoleRoadmapNode[], parent?: RoleRoadmapNode): RoleRoadmapGroup => ({
   id: slug(parent?.title ?? items[0]?.title ?? "group"),
   parent,
   items,
@@ -80,10 +48,10 @@ const g = (items: BackendRoadmapNode[], parent?: BackendRoadmapNode): BackendRoa
 
 const stage = (
   title: string,
-  options: Omit<BackendRoadmapStage, "id" | "node"> & {
-    status?: BackendRoadmapStatus;
+  options: Omit<RoleRoadmapStage, "id" | "node"> & {
+    status?: RoleRoadmapStatus;
   } = {}
-): BackendRoadmapStage => {
+): RoleRoadmapStage => {
   const { status, ...rest } = options;
 
   return {
@@ -93,7 +61,7 @@ const stage = (
   };
 };
 
-const FOUNDATIONS: BackendRoadmapSection = {
+const FOUNDATIONS: RoleRoadmapSection = {
   id: "foundations",
   stages: [
     stage("Introduction", {
@@ -212,7 +180,7 @@ const FOUNDATIONS: BackendRoadmapSection = {
   ],
 };
 
-const AI_IN_DEVELOPMENT: BackendRoadmapSection = {
+const AI_IN_DEVELOPMENT: RoleRoadmapSection = {
   id: "ai-in-development",
   title: "AI in Development",
   stages: [
@@ -255,7 +223,7 @@ const AI_IN_DEVELOPMENT: BackendRoadmapSection = {
   ],
 };
 
-const ADVANCED_BACKEND: BackendRoadmapSection = {
+const ADVANCED_BACKEND: RoleRoadmapSection = {
   id: "advanced-backend",
   title: "Advanced Backend",
   stages: [
@@ -373,7 +341,7 @@ const ADVANCED_BACKEND: BackendRoadmapSection = {
   ],
 };
 
-export const BACKEND_SECTIONS: BackendRoadmapSection[] = [
+export const BACKEND_SECTIONS: RoleRoadmapSection[] = [
   FOUNDATIONS,
   AI_IN_DEVELOPMENT,
   ADVANCED_BACKEND,

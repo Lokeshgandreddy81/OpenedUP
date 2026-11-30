@@ -1,48 +1,20 @@
-export type CyberSecurityRoadmapStatus = "personal" | "alternative" | "optional";
+import type {
+  RoleRoadmapStatus,
+  RoleRoadmapNode,
+  RoleRoadmapGroup,
+  RoleRoadmapStage,
+  RoleRoadmapSection,
+  RoleRoadmapLink,
+  RoleRoadmapMarker,
+} from "./roleRoadmapTypes";
 
-export interface CyberSecurityRoadmapNode {
-  id: string;
-  title: string;
-  status?: CyberSecurityRoadmapStatus;
-  roadmapId?: string;
-}
-
-export interface CyberSecurityRoadmapGroup {
-  id: string;
-  parent?: CyberSecurityRoadmapNode;
-  items: CyberSecurityRoadmapNode[];
-}
-
-export interface CyberSecurityRoadmapStage {
-  id: string;
-  node: CyberSecurityRoadmapNode;
-  left?: CyberSecurityRoadmapGroup[];
-  right?: CyberSecurityRoadmapGroup[];
-  noteAfter?: string;
-  projectIdea?: string;
-}
-
-export interface CyberSecurityRoadmapSection {
-  id: string;
-  title?: string;
-  stages: CyberSecurityRoadmapStage[];
-}
-
-export interface CyberSecurityRoadmapLink {
-  label: string;
-  roadmapId: string;
-}
-
-export const CYBER_SECURITY_MARKERS: Array<{
-  status: CyberSecurityRoadmapStatus;
-  label: string;
-}> = [
+export const CYBER_SECURITY_MARKERS: RoleRoadmapMarker[] = [
   { status: "personal", label: "Personal Recommendation" },
   { status: "alternative", label: "Alternative Option" },
   { status: "optional", label: "Order not strict on roadmap" },
 ];
 
-export const CYBER_SECURITY_RELATED_ROADMAPS: CyberSecurityRoadmapLink[] = [
+export const CYBER_SECURITY_RELATED_ROADMAPS: RoleRoadmapLink[] = [
   { label: "DevSecOps Roadmap", roadmapId: "devsecops" },
   { label: "Network Engineer Roadmap", roadmapId: "network-engineer" },
   { label: "Linux Roadmap", roadmapId: "skill-linux" },
@@ -51,7 +23,7 @@ export const CYBER_SECURITY_RELATED_ROADMAPS: CyberSecurityRoadmapLink[] = [
   { label: "Kubernetes Roadmap", roadmapId: "skill-kubernetes" },
 ];
 
-export const CYBER_SECURITY_CONTINUE_LEARNING: CyberSecurityRoadmapLink[] = [
+export const CYBER_SECURITY_CONTINUE_LEARNING: RoleRoadmapLink[] = [
   { label: "DevSecOps", roadmapId: "devsecops" },
   { label: "Network Engineer", roadmapId: "network-engineer" },
   { label: "Software Architect", roadmapId: "software-architect" },
@@ -67,10 +39,10 @@ const slug = (value: string): string =>
 
 const n = (
   title: string,
-  status?: CyberSecurityRoadmapStatus,
+  status?: RoleRoadmapStatus,
   roadmapId?: string,
   customId?: string
-): CyberSecurityRoadmapNode => ({
+): RoleRoadmapNode => ({
   id: customId ?? slug(title),
   title,
   status,
@@ -78,10 +50,10 @@ const n = (
 });
 
 const g = (
-  items: CyberSecurityRoadmapNode[],
-  parent?: CyberSecurityRoadmapNode,
+  items: RoleRoadmapNode[],
+  parent?: RoleRoadmapNode,
   customId?: string
-): CyberSecurityRoadmapGroup => ({
+): RoleRoadmapGroup => ({
   id: customId ?? slug(parent?.title ?? items[0]?.title ?? "group"),
   parent,
   items,
@@ -89,12 +61,12 @@ const g = (
 
 const stage = (
   title: string,
-  options: Omit<CyberSecurityRoadmapStage, "id" | "node"> & {
-    status?: CyberSecurityRoadmapStatus;
+  options: Omit<RoleRoadmapStage, "id" | "node"> & {
+    status?: RoleRoadmapStatus;
     customId?: string;
     roadmapId?: string;
   } = {}
-): CyberSecurityRoadmapStage => {
+): RoleRoadmapStage => {
   const { status, customId, roadmapId, ...rest } = options;
 
   return {
@@ -104,7 +76,7 @@ const stage = (
   };
 };
 
-const BASIC_IT_AND_SYSTEMS: CyberSecurityRoadmapSection = {
+const BASIC_IT_AND_SYSTEMS: RoleRoadmapSection = {
   id: "basic-it-and-systems",
   title: "Prerequisites & Fundamentals",
   stages: [
@@ -174,7 +146,7 @@ const BASIC_IT_AND_SYSTEMS: CyberSecurityRoadmapSection = {
   ],
 };
 
-const SECURITY_FOUNDATIONS: CyberSecurityRoadmapSection = {
+const SECURITY_FOUNDATIONS: RoleRoadmapSection = {
   id: "security-foundations",
   title: "Security Core Principles & Cryptography",
   stages: [
@@ -245,7 +217,7 @@ const SECURITY_FOUNDATIONS: CyberSecurityRoadmapSection = {
   ],
 };
 
-const DEFENSIVE_SECURITY: CyberSecurityRoadmapSection = {
+const DEFENSIVE_SECURITY: RoleRoadmapSection = {
   id: "defensive-security",
   title: "Defensive Security (Blue Team) & SOC",
   stages: [
@@ -348,7 +320,7 @@ const DEFENSIVE_SECURITY: CyberSecurityRoadmapSection = {
   ],
 };
 
-const OFFENSIVE_SECURITY: CyberSecurityRoadmapSection = {
+const OFFENSIVE_SECURITY: RoleRoadmapSection = {
   id: "offensive-security",
   title: "Offensive Security (Red Team) & Ethical Hacking",
   stages: [
@@ -451,7 +423,7 @@ const OFFENSIVE_SECURITY: CyberSecurityRoadmapSection = {
   ],
 };
 
-const IAM_AND_INFRASTRUCTURE: CyberSecurityRoadmapSection = {
+const IAM_AND_INFRASTRUCTURE: RoleRoadmapSection = {
   id: "iam-and-infrastructure",
   title: "Identity, Access & Infrastructure Security",
   stages: [
@@ -528,7 +500,7 @@ const IAM_AND_INFRASTRUCTURE: CyberSecurityRoadmapSection = {
   ],
 };
 
-const APP_SEC_AND_DEVSECOPS: CyberSecurityRoadmapSection = {
+const APP_SEC_AND_DEVSECOPS: RoleRoadmapSection = {
   id: "appsec-and-devsecops",
   title: "Application Security & DevSecOps",
   stages: [
@@ -576,7 +548,7 @@ const APP_SEC_AND_DEVSECOPS: CyberSecurityRoadmapSection = {
   ],
 };
 
-const GOVERNANCE_RISK_COMPLIANCE: CyberSecurityRoadmapSection = {
+const GOVERNANCE_RISK_COMPLIANCE: RoleRoadmapSection = {
   id: "governance-risk-compliance",
   title: "Governance, Risk & Compliance (GRC)",
   stages: [
@@ -622,7 +594,7 @@ const GOVERNANCE_RISK_COMPLIANCE: CyberSecurityRoadmapSection = {
   ],
 };
 
-const PRACTICE_AND_CERTIFICATIONS: CyberSecurityRoadmapSection = {
+const PRACTICE_AND_CERTIFICATIONS: RoleRoadmapSection = {
   id: "practice-and-certifications",
   title: "Hands-on Practice & Certifications",
   stages: [
@@ -673,7 +645,7 @@ const PRACTICE_AND_CERTIFICATIONS: CyberSecurityRoadmapSection = {
   ],
 };
 
-export const CYBER_SECURITY_SECTIONS: CyberSecurityRoadmapSection[] = [
+export const CYBER_SECURITY_SECTIONS: RoleRoadmapSection[] = [
   BASIC_IT_AND_SYSTEMS,
   SECURITY_FOUNDATIONS,
   DEFENSIVE_SECURITY,

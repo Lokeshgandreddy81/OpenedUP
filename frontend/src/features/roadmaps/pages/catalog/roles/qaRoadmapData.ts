@@ -1,48 +1,20 @@
-export type QaRoadmapStatus = "personal" | "alternative" | "optional";
+import type {
+  RoleRoadmapStatus,
+  RoleRoadmapNode,
+  RoleRoadmapGroup,
+  RoleRoadmapStage,
+  RoleRoadmapSection,
+  RoleRoadmapLink,
+  RoleRoadmapMarker,
+} from "./roleRoadmapTypes";
 
-export interface QaRoadmapNode {
-  id: string;
-  title: string;
-  status?: QaRoadmapStatus;
-  roadmapId?: string;
-}
-
-export interface QaRoadmapGroup {
-  id: string;
-  parent?: QaRoadmapNode;
-  items: QaRoadmapNode[];
-}
-
-export interface QaRoadmapStage {
-  id: string;
-  node: QaRoadmapNode;
-  left?: QaRoadmapGroup[];
-  right?: QaRoadmapGroup[];
-  noteAfter?: string;
-  projectIdea?: string;
-}
-
-export interface QaRoadmapSection {
-  id: string;
-  title?: string;
-  stages: QaRoadmapStage[];
-}
-
-export interface QaRoadmapLink {
-  label: string;
-  roadmapId: string;
-}
-
-export const QA_MARKERS: Array<{
-  status: QaRoadmapStatus;
-  label: string;
-}> = [
+export const QA_MARKERS: RoleRoadmapMarker[] = [
   { status: "personal", label: "Personal Recommendation" },
   { status: "alternative", label: "Alternative Option" },
   { status: "optional", label: "Order not strict on roadmap" },
 ];
 
-export const QA_RELATED_ROADMAPS: QaRoadmapLink[] = [
+export const QA_RELATED_ROADMAPS: RoleRoadmapLink[] = [
   { label: "Frontend", roadmapId: "frontend" },
   { label: "Backend", roadmapId: "backend" },
   { label: "DevOps", roadmapId: "devops" },
@@ -50,7 +22,7 @@ export const QA_RELATED_ROADMAPS: QaRoadmapLink[] = [
   { label: "Node.js", roadmapId: "skill-nodejs" },
 ];
 
-export const QA_CONTINUE_LEARNING: QaRoadmapLink[] = [
+export const QA_CONTINUE_LEARNING: RoleRoadmapLink[] = [
   { label: "Backend", roadmapId: "backend" },
   { label: "Full-stack", roadmapId: "full-stack" },
   { label: "DevOps", roadmapId: "devops" },
@@ -65,17 +37,21 @@ const slug = (value: string): string =>
 
 const n = (
   title: string,
-  status?: QaRoadmapStatus,
+  status?: RoleRoadmapStatus,
   roadmapId?: string,
   customId?: string
-): QaRoadmapNode => ({
+): RoleRoadmapNode => ({
   id: customId ?? slug(title),
   title,
   status,
   roadmapId,
 });
 
-const g = (items: QaRoadmapNode[], parent?: QaRoadmapNode, customId?: string): QaRoadmapGroup => ({
+const g = (
+  items: RoleRoadmapNode[],
+  parent?: RoleRoadmapNode,
+  customId?: string
+): RoleRoadmapGroup => ({
   id: customId ?? slug(parent?.title ?? items[0]?.title ?? "group"),
   parent,
   items,
@@ -83,12 +59,12 @@ const g = (items: QaRoadmapNode[], parent?: QaRoadmapNode, customId?: string): Q
 
 const stage = (
   title: string,
-  options: Omit<QaRoadmapStage, "id" | "node"> & {
-    status?: QaRoadmapStatus;
+  options: Omit<RoleRoadmapStage, "id" | "node"> & {
+    status?: RoleRoadmapStatus;
     customId?: string;
     roadmapId?: string;
   } = {}
-): QaRoadmapStage => {
+): RoleRoadmapStage => {
   const { status, customId, roadmapId, ...rest } = options;
 
   return {
@@ -98,7 +74,7 @@ const stage = (
   };
 };
 
-const FOUNDATIONS: QaRoadmapSection = {
+const FOUNDATIONS: RoleRoadmapSection = {
   id: "foundations",
   title: "Foundations",
   stages: [
@@ -133,7 +109,7 @@ const FOUNDATIONS: QaRoadmapSection = {
   ],
 };
 
-const SDLC: QaRoadmapSection = {
+const SDLC: RoleRoadmapSection = {
   id: "sdlc-delivery-models",
   title: "Software Development Lifecycle",
   stages: [
@@ -149,7 +125,7 @@ const SDLC: QaRoadmapSection = {
   ],
 };
 
-const METHODOLOGIES: QaRoadmapSection = {
+const METHODOLOGIES: RoleRoadmapSection = {
   id: "testing-methodologies",
   title: "Testing Methodologies & Techniques",
   stages: [
@@ -189,7 +165,7 @@ const METHODOLOGIES: QaRoadmapSection = {
   ],
 };
 
-const MANUAL_TESTING: QaRoadmapSection = {
+const MANUAL_TESTING: RoleRoadmapSection = {
   id: "manual-testing",
   title: "Manual Testing",
   stages: [
@@ -215,7 +191,7 @@ const MANUAL_TESTING: QaRoadmapSection = {
   ],
 };
 
-const AUTOMATED_TESTING: QaRoadmapSection = {
+const AUTOMATED_TESTING: RoleRoadmapSection = {
   id: "automated-testing",
   title: "Automated Testing",
   stages: [
@@ -267,7 +243,7 @@ const AUTOMATED_TESTING: QaRoadmapSection = {
   ],
 };
 
-const SPECIALIZED_TESTING: QaRoadmapSection = {
+const SPECIALIZED_TESTING: RoleRoadmapSection = {
   id: "specialized-testing",
   title: "Specialized & Non-Functional Testing",
   stages: [
@@ -327,7 +303,7 @@ const SPECIALIZED_TESTING: QaRoadmapSection = {
   ],
 };
 
-const REPORTING_AND_MONITORING: QaRoadmapSection = {
+const REPORTING_AND_MONITORING: RoleRoadmapSection = {
   id: "reporting-and-monitoring",
   title: "Test Data, Reporting & Monitoring",
   stages: [
@@ -365,7 +341,7 @@ const REPORTING_AND_MONITORING: QaRoadmapSection = {
   ],
 };
 
-const CICD_AND_HEADLESS: QaRoadmapSection = {
+const CICD_AND_HEADLESS: RoleRoadmapSection = {
   id: "cicd-and-headless",
   title: "CI/CD & Headless Testing",
   stages: [
@@ -417,7 +393,7 @@ const CICD_AND_HEADLESS: QaRoadmapSection = {
   ],
 };
 
-export const QA_SECTIONS: QaRoadmapSection[] = [
+export const QA_SECTIONS: RoleRoadmapSection[] = [
   FOUNDATIONS,
   SDLC,
   METHODOLOGIES,

@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import {
   AI_AGENTS_CONTINUE_LEARNING,
@@ -12,6 +12,24 @@ import {
   type AiAgentsRoadmapStage,
   type AiAgentsRoadmapStatus,
 } from "./aiAgentsRoadmapData";
+import type {
+  RoleRoadmapLink,
+  RoleRoadmapMarker,
+  RoleRoadmapSection,
+} from "../roles/roleRoadmapTypes";
+
+export interface SkillRoadmapPageProps {
+  title: string;
+  sections: RoleRoadmapSection[];
+  markers: RoleRoadmapMarker[];
+  relatedRoadmaps: RoleRoadmapLink[];
+  continueLearning: RoleRoadmapLink[];
+  description?: string;
+  resources?: Array<{ label: string; badge?: string; url: string }>;
+  resourcesTitle?: string;
+  onBack?: () => void;
+  onSelectRoadmap?: (roadmapId: string) => void;
+}
 
 export interface AiAgentsRoadmapPageProps {
   onBack?: () => void;
@@ -151,7 +169,10 @@ const StageRow: React.FC<{
   onSelectRoadmap: (roadmapId: string) => void;
 }> = ({ stage, onSelectRoadmap }) => (
   <div className="roadmap-stage-row relative grid gap-5 md:grid-cols-[minmax(0,1fr)_230px_minmax(0,1fr)] md:items-center">
-    <span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-0 bottom-0 z-0 w-px -translate-x-1/2 bg-slate-300 md:hidden" />
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute left-1/2 top-0 bottom-0 z-0 w-px -translate-x-1/2 bg-slate-300 md:hidden"
+    />
     <div className="order-2 md:order-1">
       <BranchColumn groups={stage.left} side="left" onSelectRoadmap={onSelectRoadmap} />
     </div>
@@ -216,9 +237,10 @@ const RoadmapLink: React.FC<{
 );
 
 const MarkerStack: React.FC<{
+  markers: RoleRoadmapMarker[];
   horizontal?: boolean;
   className?: string;
-}> = ({ horizontal = false, className }) => (
+}> = ({ markers, horizontal = false, className }) => (
   <div
     className={[
       horizontal
@@ -227,7 +249,7 @@ const MarkerStack: React.FC<{
       className ?? "",
     ].join(" ")}
   >
-    {AI_AGENTS_MARKERS.map((marker) => (
+    {markers.map((marker) => (
       <div key={marker.status} className="flex items-center gap-2">
         <StatusDot status={marker.status} variant="light" />
         <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500">
@@ -238,7 +260,15 @@ const MarkerStack: React.FC<{
   </div>
 );
 
-export const AiAgentsRoadmapPage: React.FC<AiAgentsRoadmapPageProps> = ({
+export const SkillRoadmapPage: React.FC<SkillRoadmapPageProps> = ({
+  title,
+  sections,
+  markers,
+  relatedRoadmaps,
+  continueLearning,
+  description,
+  resources,
+  resourcesTitle = "Additional Resources",
   onBack,
   onSelectRoadmap,
 }) => {
@@ -281,27 +311,51 @@ export const AiAgentsRoadmapPage: React.FC<AiAgentsRoadmapPageProps> = ({
       <div className="mx-auto flex w-full max-w-[1180px] flex-1 flex-col px-6 pb-24 pt-12 sm:pt-[4rem]">
         <div className="flex flex-col items-center justify-center gap-5">
           <h1 className="w-full text-center font-serif text-4xl font-normal leading-tight tracking-tight text-[#0F172A] sm:text-5xl">
-            AI Agents Roadmap
+            {title}
           </h1>
-          <MarkerStack horizontal className="w-full" />
+          {description ? (
+            <p className="max-w-xl text-center text-[13px] text-slate-500">{description}</p>
+          ) : null}
+          <MarkerStack markers={markers} horizontal className="w-full" />
         </div>
-
 
         <section className="mt-10 border-t border-slate-200 pt-6">
           <h2 className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
             Related Roadmaps
           </h2>
           <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
-            {AI_AGENTS_RELATED_ROADMAPS.map((link) => (
+            {relatedRoadmaps.map((link) => (
               <RoadmapLink key={link.roadmapId} link={link} onSelectRoadmap={handleSelectRoadmap} />
             ))}
           </div>
         </section>
 
-        <section aria-label="AI Agents roadmap" className="relative mt-12">
+        {resources?.length ? (
+          <section className="mt-6 border-t border-slate-200 pt-6">
+            <h2 className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+              {resourcesTitle}
+            </h2>
+            <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
+              {resources.map((resource) => (
+                <a
+                  key={resource.url}
+                  href={resource.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 border-b border-slate-300 pb-0.5 text-[12px] text-slate-700 hover:border-slate-500"
+                >
+                  <span>{resource.label}</span>
+                  <ExternalLink size={11} className="shrink-0 text-slate-400" />
+                </a>
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        <section aria-label={`${title} roadmap`} className="relative mt-12">
           <div className="pointer-events-none absolute left-1/2 top-0 hidden h-full w-px -translate-x-1/2 bg-slate-200 md:block" />
           <div className="relative space-y-8 md:space-y-10">
-            {AI_AGENTS_SECTIONS.map((section) => (
+            {sections.map((section) => (
               <div key={section.id} className="space-y-8 md:space-y-10">
                 {section.title ? <SectionHeading title={section.title} /> : null}
                 {section.stages.map((stage) => (
@@ -321,7 +375,7 @@ export const AiAgentsRoadmapPage: React.FC<AiAgentsRoadmapPageProps> = ({
             Continue Learning with following relevant tracks
           </h2>
           <div className="mt-4 flex flex-wrap gap-x-6 gap-y-3">
-            {AI_AGENTS_CONTINUE_LEARNING.map((link) => (
+            {continueLearning.map((link) => (
               <RoadmapLink key={link.roadmapId} link={link} onSelectRoadmap={handleSelectRoadmap} />
             ))}
           </div>
@@ -330,5 +384,16 @@ export const AiAgentsRoadmapPage: React.FC<AiAgentsRoadmapPageProps> = ({
     </div>
   );
 };
+
+export const AiAgentsRoadmapPage: React.FC<AiAgentsRoadmapPageProps> = (props) => (
+  <SkillRoadmapPage
+    {...props}
+    title="AI Agents Roadmap"
+    sections={AI_AGENTS_SECTIONS}
+    markers={AI_AGENTS_MARKERS}
+    relatedRoadmaps={AI_AGENTS_RELATED_ROADMAPS}
+    continueLearning={AI_AGENTS_CONTINUE_LEARNING}
+  />
+);
 
 export default AiAgentsRoadmapPage;

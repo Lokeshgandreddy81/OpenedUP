@@ -1,48 +1,20 @@
-export type AiAndDataScientistRoadmapStatus = "personal" | "alternative" | "optional";
+import type {
+  RoleRoadmapStatus,
+  RoleRoadmapNode,
+  RoleRoadmapGroup,
+  RoleRoadmapStage,
+  RoleRoadmapSection,
+  RoleRoadmapLink,
+  RoleRoadmapMarker,
+} from "./roleRoadmapTypes";
 
-export interface AiAndDataScientistRoadmapNode {
-  id: string;
-  title: string;
-  status?: AiAndDataScientistRoadmapStatus;
-  roadmapId?: string;
-}
-
-export interface AiAndDataScientistRoadmapGroup {
-  id: string;
-  parent?: AiAndDataScientistRoadmapNode;
-  items: AiAndDataScientistRoadmapNode[];
-}
-
-export interface AiAndDataScientistRoadmapStage {
-  id: string;
-  node: AiAndDataScientistRoadmapNode;
-  left?: AiAndDataScientistRoadmapGroup[];
-  right?: AiAndDataScientistRoadmapGroup[];
-  noteAfter?: string;
-  projectIdea?: string;
-}
-
-export interface AiAndDataScientistRoadmapSection {
-  id: string;
-  title?: string;
-  stages: AiAndDataScientistRoadmapStage[];
-}
-
-export interface AiAndDataScientistRoadmapLink {
-  label: string;
-  roadmapId: string;
-}
-
-export const AI_AND_DATA_SCIENTIST_MARKERS: Array<{
-  status: AiAndDataScientistRoadmapStatus;
-  label: string;
-}> = [
+export const AI_AND_DATA_SCIENTIST_MARKERS: RoleRoadmapMarker[] = [
   { status: "personal", label: "Personal Recommendation" },
   { status: "alternative", label: "Alternative Option" },
   { status: "optional", label: "Order not strict on roadmap" },
 ];
 
-export const AI_AND_DATA_SCIENTIST_RELATED_ROADMAPS: AiAndDataScientistRoadmapLink[] = [
+export const AI_AND_DATA_SCIENTIST_RELATED_ROADMAPS: RoleRoadmapLink[] = [
   { label: "Data Analyst", roadmapId: "data-analyst" },
   { label: "AI Engineer", roadmapId: "ai-engineer" },
   { label: "Machine Learning", roadmapId: "machine-learning" },
@@ -50,7 +22,7 @@ export const AI_AND_DATA_SCIENTIST_RELATED_ROADMAPS: AiAndDataScientistRoadmapLi
   { label: "Python", roadmapId: "skill-python" },
 ];
 
-export const AI_AND_DATA_SCIENTIST_CONTINUE_LEARNING: AiAndDataScientistRoadmapLink[] = [
+export const AI_AND_DATA_SCIENTIST_CONTINUE_LEARNING: RoleRoadmapLink[] = [
   { label: "AI Agents", roadmapId: "skill-ai-agents" },
   { label: "Prompt Engineering", roadmapId: "skill-prompt-engineering" },
   { label: "MLOps", roadmapId: "mlops" },
@@ -64,21 +36,14 @@ const slug = (value: string): string =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
-const n = (
-  title: string,
-  status?: AiAndDataScientistRoadmapStatus,
-  roadmapId?: string
-): AiAndDataScientistRoadmapNode => ({
+const n = (title: string, status?: RoleRoadmapStatus, roadmapId?: string): RoleRoadmapNode => ({
   id: slug(title),
   title,
   status,
   roadmapId,
 });
 
-const g = (
-  items: AiAndDataScientistRoadmapNode[],
-  parent?: AiAndDataScientistRoadmapNode
-): AiAndDataScientistRoadmapGroup => ({
+const g = (items: RoleRoadmapNode[], parent?: RoleRoadmapNode): RoleRoadmapGroup => ({
   id: slug(parent?.title ?? items[0]?.title ?? "group"),
   parent,
   items,
@@ -86,10 +51,10 @@ const g = (
 
 const stage = (
   title: string,
-  options: Omit<AiAndDataScientistRoadmapStage, "id" | "node"> & {
-    status?: AiAndDataScientistRoadmapStatus;
+  options: Omit<RoleRoadmapStage, "id" | "node"> & {
+    status?: RoleRoadmapStatus;
   } = {}
-): AiAndDataScientistRoadmapStage => {
+): RoleRoadmapStage => {
   const { status, ...rest } = options;
 
   return {
@@ -99,7 +64,7 @@ const stage = (
   };
 };
 
-const MATHEMATICS_AND_STATISTICS: AiAndDataScientistRoadmapSection = {
+const MATHEMATICS_AND_STATISTICS: RoleRoadmapSection = {
   id: "math-and-statistics",
   title: "1. Mathematical Foundations & Statistics",
   stages: [
@@ -170,7 +135,7 @@ const MATHEMATICS_AND_STATISTICS: AiAndDataScientistRoadmapSection = {
   ],
 };
 
-const CODING_AND_TOOLING: AiAndDataScientistRoadmapSection = {
+const CODING_AND_TOOLING: RoleRoadmapSection = {
   id: "coding-tooling",
   title: "2. Programming, Data Structures & SQL",
   stages: [
@@ -215,7 +180,7 @@ const CODING_AND_TOOLING: AiAndDataScientistRoadmapSection = {
   ],
 };
 
-const DATA_WRANGLING_AND_EDA: AiAndDataScientistRoadmapSection = {
+const DATA_WRANGLING_AND_EDA: RoleRoadmapSection = {
   id: "eda-and-wrangling",
   title: "3. Exploratory Data Analysis & Feature Engineering",
   stages: [
@@ -254,7 +219,7 @@ const DATA_WRANGLING_AND_EDA: AiAndDataScientistRoadmapSection = {
   ],
 };
 
-const MACHINE_LEARNING_PILLAR: AiAndDataScientistRoadmapSection = {
+const MACHINE_LEARNING_PILLAR: RoleRoadmapSection = {
   id: "machine-learning",
   title: "4. Classical Machine Learning & Validation",
   stages: [
@@ -298,7 +263,7 @@ const MACHINE_LEARNING_PILLAR: AiAndDataScientistRoadmapSection = {
   ],
 };
 
-const DEEP_LEARNING_PILLAR: AiAndDataScientistRoadmapSection = {
+const DEEP_LEARNING_PILLAR: RoleRoadmapSection = {
   id: "deep-learning",
   title: "5. Deep Learning, Computer Vision & NLP",
   stages: [
@@ -350,7 +315,7 @@ const DEEP_LEARNING_PILLAR: AiAndDataScientistRoadmapSection = {
   ],
 };
 
-const MODERN_AI_AND_LLMS: AiAndDataScientistRoadmapSection = {
+const MODERN_AI_AND_LLMS: RoleRoadmapSection = {
   id: "modern-ai",
   title: "6. Modern Generative AI, RAG & LLMs",
   stages: [
@@ -400,7 +365,7 @@ const MODERN_AI_AND_LLMS: AiAndDataScientistRoadmapSection = {
   ],
 };
 
-const MLOPS_AND_DELIVERY: AiAndDataScientistRoadmapSection = {
+const MLOPS_AND_DELIVERY: RoleRoadmapSection = {
   id: "mlops-delivery",
   title: "7. MLOps, Model Deployment & Delivery",
   stages: [
@@ -450,7 +415,7 @@ const MLOPS_AND_DELIVERY: AiAndDataScientistRoadmapSection = {
   ],
 };
 
-export const AI_AND_DATA_SCIENTIST_SECTIONS: AiAndDataScientistRoadmapSection[] = [
+export const AI_AND_DATA_SCIENTIST_SECTIONS: RoleRoadmapSection[] = [
   MATHEMATICS_AND_STATISTICS,
   CODING_AND_TOOLING,
   DATA_WRANGLING_AND_EDA,

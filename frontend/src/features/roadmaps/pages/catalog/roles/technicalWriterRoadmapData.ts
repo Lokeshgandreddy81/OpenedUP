@@ -1,48 +1,20 @@
-export type TechnicalWriterRoadmapStatus = "personal" | "alternative" | "optional";
+import type {
+  RoleRoadmapStatus,
+  RoleRoadmapNode,
+  RoleRoadmapGroup,
+  RoleRoadmapStage,
+  RoleRoadmapSection,
+  RoleRoadmapLink,
+  RoleRoadmapMarker,
+} from "./roleRoadmapTypes";
 
-export interface TechnicalWriterRoadmapNode {
-  id: string;
-  title: string;
-  status?: TechnicalWriterRoadmapStatus;
-  roadmapId?: string;
-}
-
-export interface TechnicalWriterRoadmapGroup {
-  id: string;
-  parent?: TechnicalWriterRoadmapNode;
-  items: TechnicalWriterRoadmapNode[];
-}
-
-export interface TechnicalWriterRoadmapStage {
-  id: string;
-  node: TechnicalWriterRoadmapNode;
-  left?: TechnicalWriterRoadmapGroup[];
-  right?: TechnicalWriterRoadmapGroup[];
-  noteAfter?: string;
-  projectIdea?: string;
-}
-
-export interface TechnicalWriterRoadmapSection {
-  id: string;
-  title?: string;
-  stages: TechnicalWriterRoadmapStage[];
-}
-
-export interface TechnicalWriterRoadmapLink {
-  label: string;
-  roadmapId: string;
-}
-
-export const TECHNICAL_WRITER_MARKERS: Array<{
-  status: TechnicalWriterRoadmapStatus;
-  label: string;
-}> = [
+export const TECHNICAL_WRITER_MARKERS: RoleRoadmapMarker[] = [
   { status: "personal", label: "Personal Recommendation" },
   { status: "alternative", label: "Alternative Option" },
   { status: "optional", label: "Order not strict on roadmap" },
 ];
 
-export const TECHNICAL_WRITER_RELATED_ROADMAPS: TechnicalWriterRoadmapLink[] = [
+export const TECHNICAL_WRITER_RELATED_ROADMAPS: RoleRoadmapLink[] = [
   { label: "Frontend Roadmap", roadmapId: "frontend" },
   { label: "Backend Roadmap", roadmapId: "backend" },
   { label: "Git & GitHub Roadmap", roadmapId: "skill-git-github" },
@@ -50,7 +22,7 @@ export const TECHNICAL_WRITER_RELATED_ROADMAPS: TechnicalWriterRoadmapLink[] = [
   { label: "Developer Relations", roadmapId: "developer-relations" },
 ];
 
-export const TECHNICAL_WRITER_CONTINUE_LEARNING: TechnicalWriterRoadmapLink[] = [
+export const TECHNICAL_WRITER_CONTINUE_LEARNING: RoleRoadmapLink[] = [
   { label: "Developer Relations", roadmapId: "developer-relations" },
   { label: "Product Manager", roadmapId: "product-manager" },
   { label: "UX Design", roadmapId: "ux-design" },
@@ -66,10 +38,10 @@ const slug = (value: string): string =>
 
 const n = (
   title: string,
-  status?: TechnicalWriterRoadmapStatus,
+  status?: RoleRoadmapStatus,
   roadmapId?: string,
   customId?: string
-): TechnicalWriterRoadmapNode => ({
+): RoleRoadmapNode => ({
   id: customId ?? slug(title),
   title,
   status,
@@ -77,10 +49,10 @@ const n = (
 });
 
 const g = (
-  items: TechnicalWriterRoadmapNode[],
-  parent?: TechnicalWriterRoadmapNode,
+  items: RoleRoadmapNode[],
+  parent?: RoleRoadmapNode,
   customId?: string
-): TechnicalWriterRoadmapGroup => ({
+): RoleRoadmapGroup => ({
   id: customId ?? slug(parent?.title ?? items[0]?.title ?? "group"),
   parent,
   items,
@@ -88,12 +60,12 @@ const g = (
 
 const stage = (
   title: string,
-  options: Omit<TechnicalWriterRoadmapStage, "id" | "node"> & {
-    status?: TechnicalWriterRoadmapStatus;
+  options: Omit<RoleRoadmapStage, "id" | "node"> & {
+    status?: RoleRoadmapStatus;
     customId?: string;
     roadmapId?: string;
   } = {}
-): TechnicalWriterRoadmapStage => {
+): RoleRoadmapStage => {
   const { status, customId, roadmapId, ...rest } = options;
 
   return {
@@ -103,7 +75,7 @@ const stage = (
   };
 };
 
-const FOUNDATIONS: TechnicalWriterRoadmapSection = {
+const FOUNDATIONS: RoleRoadmapSection = {
   id: "foundations",
   title: "Core Foundations & Principles",
   stages: [
@@ -174,7 +146,7 @@ const FOUNDATIONS: TechnicalWriterRoadmapSection = {
   ],
 };
 
-const TECHNICAL_SKILLS_AND_MARKUP: TechnicalWriterRoadmapSection = {
+const TECHNICAL_SKILLS_AND_MARKUP: RoleRoadmapSection = {
   id: "technical-skills-and-markup",
   title: "Technical Skills & Authoring Formats",
   stages: [
@@ -245,7 +217,7 @@ const TECHNICAL_SKILLS_AND_MARKUP: TechnicalWriterRoadmapSection = {
   ],
 };
 
-const DOCS_AS_CODE: TechnicalWriterRoadmapSection = {
+const DOCS_AS_CODE: RoleRoadmapSection = {
   id: "docs-as-code",
   title: "Docs-as-Code & Version Control",
   stages: [
@@ -320,7 +292,7 @@ const DOCS_AS_CODE: TechnicalWriterRoadmapSection = {
   ],
 };
 
-const API_DOCUMENTATION: TechnicalWriterRoadmapSection = {
+const API_DOCUMENTATION: RoleRoadmapSection = {
   id: "api-documentation",
   title: "API & Developer Documentation",
   stages: [
@@ -395,7 +367,7 @@ const API_DOCUMENTATION: TechnicalWriterRoadmapSection = {
   ],
 };
 
-const EDITORIAL_AND_COLLABORATION: TechnicalWriterRoadmapSection = {
+const EDITORIAL_AND_COLLABORATION: RoleRoadmapSection = {
   id: "editorial-and-collaboration",
   title: "Review, Editing & SME Collaboration",
   stages: [
@@ -461,7 +433,7 @@ const EDITORIAL_AND_COLLABORATION: TechnicalWriterRoadmapSection = {
   ],
 };
 
-const PUBLISHING_METRICS_AND_GOVERNANCE: TechnicalWriterRoadmapSection = {
+const PUBLISHING_METRICS_AND_GOVERNANCE: RoleRoadmapSection = {
   id: "publishing-metrics-and-governance",
   title: "Publishing, Maintenance & Metrics",
   stages: [
@@ -532,7 +504,7 @@ const PUBLISHING_METRICS_AND_GOVERNANCE: TechnicalWriterRoadmapSection = {
   ],
 };
 
-export const TECHNICAL_WRITER_SECTIONS: TechnicalWriterRoadmapSection[] = [
+export const TECHNICAL_WRITER_SECTIONS: RoleRoadmapSection[] = [
   FOUNDATIONS,
   TECHNICAL_SKILLS_AND_MARKUP,
   DOCS_AS_CODE,

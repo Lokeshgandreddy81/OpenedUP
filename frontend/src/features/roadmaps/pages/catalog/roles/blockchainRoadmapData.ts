@@ -1,48 +1,20 @@
-export type BlockchainRoadmapStatus = "personal" | "alternative" | "optional";
+import type {
+  RoleRoadmapStatus,
+  RoleRoadmapNode,
+  RoleRoadmapGroup,
+  RoleRoadmapStage,
+  RoleRoadmapSection,
+  RoleRoadmapLink,
+  RoleRoadmapMarker,
+} from "./roleRoadmapTypes";
 
-export interface BlockchainRoadmapNode {
-  id: string;
-  title: string;
-  status?: BlockchainRoadmapStatus;
-  roadmapId?: string;
-}
-
-export interface BlockchainRoadmapGroup {
-  id: string;
-  parent?: BlockchainRoadmapNode;
-  items: BlockchainRoadmapNode[];
-}
-
-export interface BlockchainRoadmapStage {
-  id: string;
-  node: BlockchainRoadmapNode;
-  left?: BlockchainRoadmapGroup[];
-  right?: BlockchainRoadmapGroup[];
-  noteAfter?: string;
-  projectIdea?: string;
-}
-
-export interface BlockchainRoadmapSection {
-  id: string;
-  title?: string;
-  stages: BlockchainRoadmapStage[];
-}
-
-export interface BlockchainRoadmapLink {
-  label: string;
-  roadmapId: string;
-}
-
-export const BLOCKCHAIN_MARKERS: Array<{
-  status: BlockchainRoadmapStatus;
-  label: string;
-}> = [
+export const BLOCKCHAIN_MARKERS: RoleRoadmapMarker[] = [
   { status: "personal", label: "Personal Recommendation" },
   { status: "alternative", label: "Alternative Option" },
   { status: "optional", label: "Order not strict on roadmap" },
 ];
 
-export const BLOCKCHAIN_RELATED_ROADMAPS: BlockchainRoadmapLink[] = [
+export const BLOCKCHAIN_RELATED_ROADMAPS: RoleRoadmapLink[] = [
   { label: "Computer Science", roadmapId: "skill-computer-science" },
   { label: "Software Architect", roadmapId: "software-architect" },
   { label: "Linux", roadmapId: "skill-linux" },
@@ -51,7 +23,7 @@ export const BLOCKCHAIN_RELATED_ROADMAPS: BlockchainRoadmapLink[] = [
   { label: "Node.js", roadmapId: "skill-nodejs" },
 ];
 
-export const BLOCKCHAIN_CONTINUE_LEARNING: BlockchainRoadmapLink[] = [
+export const BLOCKCHAIN_CONTINUE_LEARNING: RoleRoadmapLink[] = [
   { label: "Backend", roadmapId: "backend" },
   { label: "JavaScript", roadmapId: "skill-javascript" },
   { label: "Python", roadmapId: "skill-python" },
@@ -67,10 +39,10 @@ const slug = (value: string): string =>
 
 const n = (
   title: string,
-  status?: BlockchainRoadmapStatus,
+  status?: RoleRoadmapStatus,
   roadmapId?: string,
   customId?: string
-): BlockchainRoadmapNode => ({
+): RoleRoadmapNode => ({
   id: customId ?? slug(title),
   title,
   status,
@@ -78,10 +50,10 @@ const n = (
 });
 
 const g = (
-  items: BlockchainRoadmapNode[],
-  parent?: BlockchainRoadmapNode,
+  items: RoleRoadmapNode[],
+  parent?: RoleRoadmapNode,
   customId?: string
-): BlockchainRoadmapGroup => ({
+): RoleRoadmapGroup => ({
   id: customId ?? slug(parent?.title ?? items[0]?.title ?? "group"),
   parent,
   items,
@@ -89,12 +61,12 @@ const g = (
 
 const stage = (
   title: string,
-  options: Omit<BlockchainRoadmapStage, "id" | "node"> & {
-    status?: BlockchainRoadmapStatus;
+  options: Omit<RoleRoadmapStage, "id" | "node"> & {
+    status?: RoleRoadmapStatus;
     customId?: string;
     roadmapId?: string;
   } = {}
-): BlockchainRoadmapStage => {
+): RoleRoadmapStage => {
   const { status, customId, roadmapId, ...rest } = options;
 
   return {
@@ -104,7 +76,7 @@ const stage = (
   };
 };
 
-const FOUNDATIONS: BlockchainRoadmapSection = {
+const FOUNDATIONS: RoleRoadmapSection = {
   id: "foundations",
   title: "Blockchain Foundations",
   stages: [
@@ -187,7 +159,7 @@ const FOUNDATIONS: BlockchainRoadmapSection = {
   ],
 };
 
-const SMART_CONTRACTS_SECTION: BlockchainRoadmapSection = {
+const SMART_CONTRACTS_SECTION: RoleRoadmapSection = {
   id: "smart-contracts-and-security",
   title: "Smart Contracts & Security",
   stages: [
@@ -273,7 +245,7 @@ const SMART_CONTRACTS_SECTION: BlockchainRoadmapSection = {
   ],
 };
 
-const DAPPS_AND_ORACLES: BlockchainRoadmapSection = {
+const DAPPS_AND_ORACLES: RoleRoadmapSection = {
   id: "dapps-and-oracles",
   title: "Oracles & Decentralized Applications",
   stages: [
@@ -323,7 +295,7 @@ const DAPPS_AND_ORACLES: BlockchainRoadmapSection = {
   ],
 };
 
-const SCALING_AND_ECOSYSTEM: BlockchainRoadmapSection = {
+const SCALING_AND_ECOSYSTEM: RoleRoadmapSection = {
   id: "scaling-and-ecosystem",
   title: "Scaling & Ecosystem",
   stages: [
@@ -377,7 +349,7 @@ const SCALING_AND_ECOSYSTEM: BlockchainRoadmapSection = {
   ],
 };
 
-export const BLOCKCHAIN_SECTIONS: BlockchainRoadmapSection[] = [
+export const BLOCKCHAIN_SECTIONS: RoleRoadmapSection[] = [
   FOUNDATIONS,
   SMART_CONTRACTS_SECTION,
   DAPPS_AND_ORACLES,

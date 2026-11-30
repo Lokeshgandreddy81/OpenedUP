@@ -1,5 +1,3 @@
-export type UxDesignNodeKind = "topic" | "subtopic";
-
 export interface UxDesignRoadmapNode {
   id: string;
   title: string;
@@ -33,14 +31,6 @@ const b = (
   label: options.label,
   items,
 });
-
-export const UX_DESIGN_LEGEND: Array<{
-  kind: UxDesignNodeKind;
-  label: string;
-}> = [
-  { kind: "topic", label: "Key topics to learn" },
-  { kind: "subtopic", label: "Subtopics" },
-];
 
 export interface UxDesignRoadmapLink {
   label: string;

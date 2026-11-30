@@ -1,48 +1,20 @@
-export type InferenceEngineeringRoadmapStatus = "personal" | "alternative" | "optional";
+import type {
+  RoleRoadmapStatus,
+  RoleRoadmapNode,
+  RoleRoadmapGroup,
+  RoleRoadmapStage,
+  RoleRoadmapSection,
+  RoleRoadmapLink,
+  RoleRoadmapMarker,
+} from "./roleRoadmapTypes";
 
-export interface InferenceEngineeringRoadmapNode {
-  id: string;
-  title: string;
-  status?: InferenceEngineeringRoadmapStatus;
-  roadmapId?: string;
-}
-
-export interface InferenceEngineeringRoadmapGroup {
-  id: string;
-  parent?: InferenceEngineeringRoadmapNode;
-  items: InferenceEngineeringRoadmapNode[];
-}
-
-export interface InferenceEngineeringRoadmapStage {
-  id: string;
-  node: InferenceEngineeringRoadmapNode;
-  left?: InferenceEngineeringRoadmapGroup[];
-  right?: InferenceEngineeringRoadmapGroup[];
-  noteAfter?: string;
-  projectIdea?: string;
-}
-
-export interface InferenceEngineeringRoadmapSection {
-  id: string;
-  title?: string;
-  stages: InferenceEngineeringRoadmapStage[];
-}
-
-export interface InferenceEngineeringRoadmapLink {
-  label: string;
-  roadmapId: string;
-}
-
-export const INFERENCE_ENGINEERING_MARKERS: Array<{
-  status: InferenceEngineeringRoadmapStatus;
-  label: string;
-}> = [
+export const INFERENCE_ENGINEERING_MARKERS: RoleRoadmapMarker[] = [
   { status: "personal", label: "Personal Recommendation" },
   { status: "alternative", label: "Alternative Option" },
   { status: "optional", label: "Order not strict on roadmap" },
 ];
 
-export const INFERENCE_ENGINEERING_RELATED_ROADMAPS: InferenceEngineeringRoadmapLink[] = [
+export const INFERENCE_ENGINEERING_RELATED_ROADMAPS: RoleRoadmapLink[] = [
   { label: "AI Engineer Roadmap", roadmapId: "ai-engineer" },
   { label: "ML Roadmap", roadmapId: "machine-learning" },
   { label: "C++ Roadmap", roadmapId: "skill-cpp" },
@@ -50,7 +22,7 @@ export const INFERENCE_ENGINEERING_RELATED_ROADMAPS: InferenceEngineeringRoadmap
   { label: "Kubernetes Roadmap", roadmapId: "skill-kubernetes" },
 ];
 
-export const INFERENCE_ENGINEERING_CONTINUE_LEARNING: InferenceEngineeringRoadmapLink[] = [
+export const INFERENCE_ENGINEERING_CONTINUE_LEARNING: RoleRoadmapLink[] = [
   { label: "AI Engineer", roadmapId: "ai-engineer" },
   { label: "Machine Learning", roadmapId: "machine-learning" },
   { label: "C++", roadmapId: "skill-cpp" },
@@ -64,21 +36,14 @@ const slug = (value: string): string =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
-const n = (
-  title: string,
-  status?: InferenceEngineeringRoadmapStatus,
-  roadmapId?: string
-): InferenceEngineeringRoadmapNode => ({
+const n = (title: string, status?: RoleRoadmapStatus, roadmapId?: string): RoleRoadmapNode => ({
   id: slug(title),
   title,
   status,
   roadmapId,
 });
 
-const g = (
-  items: InferenceEngineeringRoadmapNode[],
-  parent?: InferenceEngineeringRoadmapNode
-): InferenceEngineeringRoadmapGroup => ({
+const g = (items: RoleRoadmapNode[], parent?: RoleRoadmapNode): RoleRoadmapGroup => ({
   id: slug(parent?.title ?? items[0]?.title ?? "group"),
   parent,
   items,
@@ -86,10 +51,10 @@ const g = (
 
 const stage = (
   title: string,
-  options: Omit<InferenceEngineeringRoadmapStage, "id" | "node"> & {
-    status?: InferenceEngineeringRoadmapStatus;
+  options: Omit<RoleRoadmapStage, "id" | "node"> & {
+    status?: RoleRoadmapStatus;
   } = {}
-): InferenceEngineeringRoadmapStage => {
+): RoleRoadmapStage => {
   const { status, ...rest } = options;
 
   return {
@@ -99,7 +64,7 @@ const stage = (
   };
 };
 
-const INTRODUCTION: InferenceEngineeringRoadmapSection = {
+const INTRODUCTION: RoleRoadmapSection = {
   id: "introduction",
   stages: [
     stage("Introduction", {
@@ -116,7 +81,7 @@ const INTRODUCTION: InferenceEngineeringRoadmapSection = {
   ],
 };
 
-const MODELS_AND_PERFORMANCE: InferenceEngineeringRoadmapSection = {
+const MODELS_AND_PERFORMANCE: RoleRoadmapSection = {
   id: "models-and-performance",
   title: "Models & Performance",
   stages: [
@@ -195,7 +160,7 @@ const MODELS_AND_PERFORMANCE: InferenceEngineeringRoadmapSection = {
   ],
 };
 
-const HARDWARE: InferenceEngineeringRoadmapSection = {
+const HARDWARE: RoleRoadmapSection = {
   id: "hardware",
   title: "Hardware",
   stages: [
@@ -219,7 +184,7 @@ const HARDWARE: InferenceEngineeringRoadmapSection = {
   ],
 };
 
-const SOFTWARE: InferenceEngineeringRoadmapSection = {
+const SOFTWARE: RoleRoadmapSection = {
   id: "software",
   title: "Software",
   stages: [
@@ -246,7 +211,7 @@ const SOFTWARE: InferenceEngineeringRoadmapSection = {
   ],
 };
 
-const INFERENCE_TECHNIQUES: InferenceEngineeringRoadmapSection = {
+const INFERENCE_TECHNIQUES: RoleRoadmapSection = {
   id: "inference-techniques",
   title: "Inference Techniques",
   stages: [
@@ -285,7 +250,7 @@ const INFERENCE_TECHNIQUES: InferenceEngineeringRoadmapSection = {
   ],
 };
 
-const INFERENCE_BEYOND_LLMS: InferenceEngineeringRoadmapSection = {
+const INFERENCE_BEYOND_LLMS: RoleRoadmapSection = {
   id: "inference-beyond-llms",
   title: "Inference Beyond LLMs",
   stages: [
@@ -320,7 +285,7 @@ const INFERENCE_BEYOND_LLMS: InferenceEngineeringRoadmapSection = {
   ],
 };
 
-const PRODUCTION: InferenceEngineeringRoadmapSection = {
+const PRODUCTION: RoleRoadmapSection = {
   id: "production",
   title: "Production",
   stages: [
@@ -366,7 +331,7 @@ const PRODUCTION: InferenceEngineeringRoadmapSection = {
   ],
 };
 
-export const INFERENCE_ENGINEERING_SECTIONS: InferenceEngineeringRoadmapSection[] = [
+export const INFERENCE_ENGINEERING_SECTIONS: RoleRoadmapSection[] = [
   INTRODUCTION,
   MODELS_AND_PERFORMANCE,
   HARDWARE,

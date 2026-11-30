@@ -1,48 +1,20 @@
-export type DeveloperRelationsRoadmapStatus = "personal" | "alternative" | "optional";
+import type {
+  RoleRoadmapStatus,
+  RoleRoadmapNode,
+  RoleRoadmapGroup,
+  RoleRoadmapStage,
+  RoleRoadmapSection,
+  RoleRoadmapLink,
+  RoleRoadmapMarker,
+} from "./roleRoadmapTypes";
 
-export interface DeveloperRelationsRoadmapNode {
-  id: string;
-  title: string;
-  status?: DeveloperRelationsRoadmapStatus;
-  roadmapId?: string;
-}
-
-export interface DeveloperRelationsRoadmapGroup {
-  id: string;
-  parent?: DeveloperRelationsRoadmapNode;
-  items: DeveloperRelationsRoadmapNode[];
-}
-
-export interface DeveloperRelationsRoadmapStage {
-  id: string;
-  node: DeveloperRelationsRoadmapNode;
-  left?: DeveloperRelationsRoadmapGroup[];
-  right?: DeveloperRelationsRoadmapGroup[];
-  noteAfter?: string;
-  projectIdea?: string;
-}
-
-export interface DeveloperRelationsRoadmapSection {
-  id: string;
-  title?: string;
-  stages: DeveloperRelationsRoadmapStage[];
-}
-
-export interface DeveloperRelationsRoadmapLink {
-  label: string;
-  roadmapId: string;
-}
-
-export const DEVELOPER_RELATIONS_MARKERS: Array<{
-  status: DeveloperRelationsRoadmapStatus;
-  label: string;
-}> = [
+export const DEVELOPER_RELATIONS_MARKERS: RoleRoadmapMarker[] = [
   { status: "personal", label: "Personal Recommendation" },
   { status: "alternative", label: "Alternative Option" },
   { status: "optional", label: "Order not strict on roadmap" },
 ];
 
-export const DEVELOPER_RELATIONS_RELATED_ROADMAPS: DeveloperRelationsRoadmapLink[] = [
+export const DEVELOPER_RELATIONS_RELATED_ROADMAPS: RoleRoadmapLink[] = [
   { label: "Technical Writer", roadmapId: "technical-writer" },
   { label: "Product Manager", roadmapId: "product-manager" },
   { label: "Full Stack Roadmap", roadmapId: "full-stack" },
@@ -50,7 +22,7 @@ export const DEVELOPER_RELATIONS_RELATED_ROADMAPS: DeveloperRelationsRoadmapLink
   { label: "Git & GitHub", roadmapId: "skill-git-github" },
 ];
 
-export const DEVELOPER_RELATIONS_CONTINUE_LEARNING: DeveloperRelationsRoadmapLink[] = [
+export const DEVELOPER_RELATIONS_CONTINUE_LEARNING: RoleRoadmapLink[] = [
   { label: "Engineering Manager", roadmapId: "engineering-manager" },
   { label: "Software Architect", roadmapId: "software-architect" },
   { label: "Product Manager", roadmapId: "product-manager" },
@@ -66,10 +38,10 @@ const slug = (value: string): string =>
 
 const n = (
   title: string,
-  status?: DeveloperRelationsRoadmapStatus,
+  status?: RoleRoadmapStatus,
   roadmapId?: string,
   customId?: string
-): DeveloperRelationsRoadmapNode => ({
+): RoleRoadmapNode => ({
   id: customId ?? slug(title),
   title,
   status,
@@ -77,10 +49,10 @@ const n = (
 });
 
 const g = (
-  items: DeveloperRelationsRoadmapNode[],
-  parent?: DeveloperRelationsRoadmapNode,
+  items: RoleRoadmapNode[],
+  parent?: RoleRoadmapNode,
   customId?: string
-): DeveloperRelationsRoadmapGroup => ({
+): RoleRoadmapGroup => ({
   id: customId ?? slug(parent?.title ?? items[0]?.title ?? "group"),
   parent,
   items,
@@ -88,12 +60,12 @@ const g = (
 
 const stage = (
   title: string,
-  options: Omit<DeveloperRelationsRoadmapStage, "id" | "node"> & {
-    status?: DeveloperRelationsRoadmapStatus;
+  options: Omit<RoleRoadmapStage, "id" | "node"> & {
+    status?: RoleRoadmapStatus;
     customId?: string;
     roadmapId?: string;
   } = {}
-): DeveloperRelationsRoadmapStage => {
+): RoleRoadmapStage => {
   const { status, customId, roadmapId, ...rest } = options;
 
   return {
@@ -103,7 +75,7 @@ const stage = (
   };
 };
 
-const FOUNDATIONS: DeveloperRelationsRoadmapSection = {
+const FOUNDATIONS: RoleRoadmapSection = {
   id: "foundations-and-landscape",
   title: "Foundations & The DevRel Landscape",
   stages: [
@@ -137,7 +109,7 @@ const FOUNDATIONS: DeveloperRelationsRoadmapSection = {
   ],
 };
 
-const DX_AND_ADVOCACY: DeveloperRelationsRoadmapSection = {
+const DX_AND_ADVOCACY: RoleRoadmapSection = {
   id: "dx-and-advocacy",
   title: "Developer Experience (DX) & Product Evangelism",
   stages: [
@@ -196,7 +168,7 @@ const DX_AND_ADVOCACY: DeveloperRelationsRoadmapSection = {
   ],
 };
 
-const TECHNICAL_CONTENT: DeveloperRelationsRoadmapSection = {
+const TECHNICAL_CONTENT: RoleRoadmapSection = {
   id: "technical-content",
   title: "Technical Content Creation & Education",
   stages: [
@@ -252,7 +224,7 @@ const TECHNICAL_CONTENT: DeveloperRelationsRoadmapSection = {
   ],
 };
 
-const COMMUNITY_BUILDING: DeveloperRelationsRoadmapSection = {
+const COMMUNITY_BUILDING: RoleRoadmapSection = {
   id: "community-building",
   title: "Community Building & Engagement",
   stages: [
@@ -310,7 +282,7 @@ const COMMUNITY_BUILDING: DeveloperRelationsRoadmapSection = {
   ],
 };
 
-const PUBLIC_SPEAKING: DeveloperRelationsRoadmapSection = {
+const PUBLIC_SPEAKING: RoleRoadmapSection = {
   id: "public-speaking",
   title: "Public Speaking & Event Evangelism",
   stages: [
@@ -342,7 +314,7 @@ const PUBLIC_SPEAKING: DeveloperRelationsRoadmapSection = {
   ],
 };
 
-const DEVREL_METRICS: DeveloperRelationsRoadmapSection = {
+const DEVREL_METRICS: RoleRoadmapSection = {
   id: "devrel-metrics",
   title: "DevRel Metrics, Analytics & Business Value",
   stages: [
@@ -376,7 +348,7 @@ const DEVREL_METRICS: DeveloperRelationsRoadmapSection = {
   ],
 };
 
-const OPEN_SOURCE_STRATEGY: DeveloperRelationsRoadmapSection = {
+const OPEN_SOURCE_STRATEGY: RoleRoadmapSection = {
   id: "open-source-strategy",
   title: "Open Source Strategy & Ecosystem Expansion",
   stages: [
@@ -410,7 +382,7 @@ const OPEN_SOURCE_STRATEGY: DeveloperRelationsRoadmapSection = {
   ],
 };
 
-export const DEVELOPER_RELATIONS_SECTIONS: DeveloperRelationsRoadmapSection[] = [
+export const DEVELOPER_RELATIONS_SECTIONS: RoleRoadmapSection[] = [
   FOUNDATIONS,
   DX_AND_ADVOCACY,
   TECHNICAL_CONTENT,
