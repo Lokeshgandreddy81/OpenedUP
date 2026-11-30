@@ -82,6 +82,8 @@ export interface QualityMetrics {
   /** Terminal-Bench 4.0 agentic coding & terminal use pass rate (0 to 100).
    *  Only evaluated frontier models carry a score. */
   terminalBench40: number | null;
+  /** Terminal-Bench 4.1 pass@1 score; null when not yet refreshed locally. */
+  terminalBench41?: number | null;
   /** FrontierCode-AA 2.0 agentic software engineering score (0 to 100). */
   frontierCode20: number | null;
   /** AA-AnalystAgent quantitative analysis on spreadsheets & documents score

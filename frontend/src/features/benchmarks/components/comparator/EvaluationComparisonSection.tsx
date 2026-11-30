@@ -59,6 +59,13 @@ const EVALUATION_METRICS: EvaluationMetric[] = [
     description: "Agentic software engineering score",
   },
   {
+    field: "terminalBench41",
+    label: "Terminal-Bench 4.1",
+    category: "Coding & agentic",
+    unit: "percent",
+    description: "Terminal tasks with updated v4.1 verifiers",
+  },
+  {
     field: "itBenchAa",
     label: "ITBench-AA",
     category: "Coding & agentic",

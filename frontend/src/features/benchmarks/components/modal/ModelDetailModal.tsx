@@ -70,6 +70,12 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
       unit: "%",
     },
     {
+      label: "Terminal-Bench 4.1 (updated verifiers)",
+      value: model.quality.terminalBench41 ?? null,
+      max: 100,
+      unit: "%",
+    },
+    {
       label: "FrontierCode-AA 2.0 (Repository Engineering)",
       value: model.quality.frontierCode20,
       max: 100,
@@ -295,7 +301,8 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
                   </span>
                   <div className="text-xl font-bold text-neutral-900 mt-1 tabular-nums">
                     {model.performance.timeToFirstAnswerTokenSeconds ??
-                      model.performance.ttftSeconds?.median ?? "—"}
+                      model.performance.ttftSeconds?.median ??
+                      "—"}
                     {(model.performance.timeToFirstAnswerTokenSeconds != null ||
                       model.performance.ttftSeconds?.median != null) && (
                       <span className="text-xs text-neutral-400 font-normal"> s</span>
@@ -461,9 +468,7 @@ export const ModelDetailModal: React.FC<ModelDetailModalProps> = ({
                       <span className="text-xs text-neutral-400 font-normal"> s</span>
                     )}
                   </div>
-                  <div className="text-[11px] text-neutral-500 mt-1">
-                    Includes reasoning time
-                  </div>
+                  <div className="text-[11px] text-neutral-500 mt-1">Includes reasoning time</div>
                 </div>
 
                 <div className="rounded-2xl bg-neutral-50/80 p-4">

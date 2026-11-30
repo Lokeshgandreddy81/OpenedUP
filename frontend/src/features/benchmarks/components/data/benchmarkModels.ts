@@ -109,6 +109,12 @@ export const CREATOR_METADATA: Record<
     accentColor: "#5CB9FF",
     website: "https://hunyuan.tencent.com",
   },
+  kt: {
+    name: "Korea Telecom",
+    shortName: "KT",
+    accentColor: "#E6007E",
+    website: "https://artificialanalysis.ai/models/midm-k-3-0-pro",
+  },
   xiaomi: {
     name: "Xiaomi",
     shortName: "Xiaomi",
@@ -399,6 +405,7 @@ const GPT62_MODEL_DATA: Record<
     briefcase: Record<Gpt62Effort, number>;
     automationBench: Record<Gpt62Effort, number>;
     terminalBench: Record<Gpt62Effort, number>;
+    terminalBench41: Record<Gpt62Effort, number>;
     frontierCode: Record<Gpt62Effort, number>;
     gdpPdf: Record<Gpt62Effort, number>;
     hleDiamond: Record<Gpt62Effort, number>;
@@ -420,6 +427,7 @@ const GPT62_MODEL_DATA: Record<
     briefcase: { max: 1644, xhigh: 1594, high: 1570, medium: 1408, low: 1039 },
     automationBench: { max: 77.2, xhigh: 76.1, high: 76.0, medium: 72.8, low: 68.6 },
     terminalBench: { max: 64.1, xhigh: 64.1, high: 60.1, medium: 58.6, low: 51.0 },
+    terminalBench41: { max: 64.6, xhigh: 66.2, high: 62.1, medium: 59.1, low: 51.0 },
     frontierCode: { max: 45.4, xhigh: 49.0, high: 47.1, medium: 46.6, low: 32.7 },
     gdpPdf: { max: 29.8, xhigh: 28.0, high: 28.6, medium: 28.4, low: 28.0 },
     hleDiamond: { max: 72.2, xhigh: 67.3, high: 65.9, medium: 56.0, low: 47.7 },
@@ -440,6 +448,7 @@ const GPT62_MODEL_DATA: Record<
     briefcase: { max: 1612, xhigh: 1580, high: 1541, medium: 1495, low: 1229 },
     automationBench: { max: 71.3, xhigh: 70.6, high: 69.9, medium: 70.3, low: 63.2 },
     terminalBench: { max: 60.1, xhigh: 56.1, high: 58.6, medium: 56.1, low: 37.9 },
+    terminalBench41: { max: 60.1, xhigh: 55.1, high: 58.1, medium: 53.5, low: 37.9 },
     frontierCode: { max: 44.4, xhigh: 42.8, high: 40.2, medium: 41.4, low: 31.4 },
     gdpPdf: { max: 30.0, xhigh: 28.4, high: 28.8, medium: 29.2, low: 28.6 },
     hleDiamond: { max: 64.0, xhigh: 61.8, high: 58.3, medium: 50.7, low: 34.5 },
@@ -480,6 +489,7 @@ function createGpt62Model(family: Gpt62Family, effort: Gpt62Effort): AIModelBenc
       briefcaseV11: data.briefcase[effort],
       gdpvalAa: null,
       terminalBench40: data.terminalBench[effort],
+      terminalBench41: data.terminalBench41[effort],
       frontierCode20: data.frontierCode[effort],
       analystAgentAa: null,
       itBenchAa: null,
@@ -505,7 +515,7 @@ function createGpt62Model(family: Gpt62Family, effort: Gpt62Effort): AIModelBenc
       cacheHitPricePer1M: data.cachePrice,
       costPerTaskUsd: data.costPerTask[effort],
     },
-    summary: `${name} scores ${intelligenceIndex} on the Sara Analysis Intelligence Index v5.0.1.`,
+    summary: `${name} scores ${intelligenceIndex} on the Artificial Analysis Intelligence Index v5.0.2.`,
     tags: ["reasoning", "frontier", "coding", "agentic"],
     officialUrl: `https://artificialanalysis.ai/models/gpt-6-2-${family}`,
   };
@@ -663,7 +673,206 @@ function createGemini4NeonModel(effort: Gemini4NeonEffort): AIModelBenchmark {
   };
 }
 
+/** Current AA v5.0.2 results for releases without verified local API measurements. */
+type AaScoreOnlyModel = {
+  id: string;
+  name: string;
+  creator: CreatorId;
+  creatorDisplayName: string;
+  releaseDate: string;
+  intelligenceIndex: number;
+  contextWindowTokens: number;
+  weightsType: AIModelBenchmark["weightsType"];
+  modalities: AIModelBenchmark["modalities"];
+  officialUrl: string;
+};
+
+const AA_V502_SCORE_ONLY_MODEL_DATA: AaScoreOnlyModel[] = [
+  {
+    id: "step-5",
+    name: "Step 5",
+    creator: "stepfun",
+    creatorDisplayName: "StepFun",
+    releaseDate: "2026-11-30",
+    intelligenceIndex: 40,
+    contextWindowTokens: 1000000,
+    weightsType: "proprietary",
+    modalities: ["text", "vision"],
+    officialUrl: "https://artificialanalysis.ai/models/step-5",
+  },
+  {
+    id: "midm-k-3-0-pro",
+    name: "Mi:dm K 3.0 Pro",
+    creator: "kt",
+    creatorDisplayName: "Korea Telecom",
+    releaseDate: "2026-11-29",
+    intelligenceIndex: 11,
+    contextWindowTokens: 262000,
+    weightsType: "proprietary",
+    modalities: ["text"],
+    officialUrl: "https://artificialanalysis.ai/models/midm-k-3-0-pro",
+  },
+  {
+    id: "ernie-5-5-flash",
+    name: "ERNIE 5.5 Flash Preview",
+    creator: "baidu",
+    creatorDisplayName: "Baidu",
+    releaseDate: "2026-11-26",
+    intelligenceIndex: 31,
+    contextWindowTokens: 1000000,
+    weightsType: "open-weights",
+    modalities: ["text"],
+    officialUrl: "https://artificialanalysis.ai/models/ernie-5-5-flash",
+  },
+  {
+    id: "ling-3-2-air",
+    name: "Ling-3.2-air",
+    creator: "inclusionai",
+    creatorDisplayName: "InclusionAI",
+    releaseDate: "2026-11-23",
+    intelligenceIndex: 23,
+    contextWindowTokens: 1000000,
+    weightsType: "open-weights",
+    modalities: ["text", "vision"],
+    officialUrl: "https://artificialanalysis.ai/models/ling-3-2-air",
+  },
+  {
+    id: "inkling-2-mini",
+    name: "Inkling 2 Mini",
+    creator: "thinkingmachines",
+    creatorDisplayName: "Thinking Machines",
+    releaseDate: "2026-11-20",
+    intelligenceIndex: 20,
+    contextWindowTokens: 1000000,
+    weightsType: "open-weights",
+    modalities: ["text", "vision"],
+    officialUrl: "https://artificialanalysis.ai/models/inkling-2-mini",
+  },
+  {
+    id: "k2-horizon-32b",
+    name: "K2 Horizon 32B",
+    creator: "ifm",
+    creatorDisplayName: "Institute of Foundation Models",
+    releaseDate: "2026-09-01",
+    intelligenceIndex: 14,
+    contextWindowTokens: 524000,
+    weightsType: "open-weights",
+    modalities: ["text"],
+    officialUrl: "https://artificialanalysis.ai/models/k2-horizon-32b",
+  },
+  {
+    id: "inkling-high",
+    name: "Inkling (High)",
+    creator: "thinkingmachines",
+    creatorDisplayName: "Thinking Machines",
+    releaseDate: "2026-07-01",
+    intelligenceIndex: 11,
+    contextWindowTokens: 1000000,
+    weightsType: "open-weights",
+    modalities: ["text", "vision"],
+    officialUrl: "https://artificialanalysis.ai/models/inkling",
+  },
+  {
+    id: "lfm3-1-7b",
+    name: "LFM3-1.7B",
+    creator: "liquidai",
+    creatorDisplayName: "Liquid AI",
+    releaseDate: "2026-11-17",
+    intelligenceIndex: 6,
+    contextWindowTokens: 262000,
+    weightsType: "open-weights",
+    modalities: ["text"],
+    officialUrl: "https://artificialanalysis.ai/models/lfm3-1-7b",
+  },
+  {
+    id: "lfm3-vl-2b",
+    name: "LFM3-VL-2B",
+    creator: "liquidai",
+    creatorDisplayName: "Liquid AI",
+    releaseDate: "2026-11-17",
+    intelligenceIndex: 2,
+    contextWindowTokens: 128000,
+    weightsType: "open-weights",
+    modalities: ["text", "vision", "video"],
+    officialUrl: "https://artificialanalysis.ai/models/lfm3-vl-2b",
+  },
+  {
+    id: "quasar-1-2-358b",
+    name: "Quasar 1.2 358B (Max)",
+    creator: "multiversecomputing",
+    creatorDisplayName: "Multiverse Computing",
+    releaseDate: "2026-10-01",
+    intelligenceIndex: 23,
+    contextWindowTokens: 1000000,
+    weightsType: "proprietary",
+    modalities: ["text"],
+    officialUrl: "https://artificialanalysis.ai/models/quasar-1-2-358b",
+  },
+  {
+    id: "agnes-2-5-pro-theta",
+    name: "Agnes 2.5 Pro Theta",
+    creator: "sapiens",
+    creatorDisplayName: "Sapiens AI",
+    releaseDate: "2026-11-01",
+    intelligenceIndex: 24,
+    contextWindowTokens: 1000000,
+    weightsType: "proprietary",
+    modalities: ["text"],
+    officialUrl: "https://artificialanalysis.ai/models/agnes-2-5-pro-theta",
+  },
+];
+
+const AA_V502_SCORE_ONLY_MODELS: AIModelBenchmark[] = AA_V502_SCORE_ONLY_MODEL_DATA.map(
+  ({ intelligenceIndex, ...model }): AIModelBenchmark => ({
+    ...model,
+    maxOutputTokens: null,
+    isReasoningModel: true,
+    reasoningType: "extended-thinking",
+    quality: {
+      intelligenceIndex,
+      critPtV2HardSubset: null,
+      aa3dElo: null,
+      aaRobotics01: null,
+      mmluPro: null,
+      gpqaDiamond: null,
+      sweBenchVerified: null,
+      humanitiesLastExam: null,
+      chatbotArenaElo: null,
+      omniscienceAccuracy: null,
+      omniscienceNonHallucination: null,
+      math500: null,
+      briefcaseV11: null,
+      gdpvalAa: null,
+      terminalBench40: null,
+      frontierCode20: null,
+      analystAgentAa: null,
+      itBenchAa: null,
+      automationBenchAa: null,
+      harveyLabAa: null,
+      gdpPdfAllPass: null,
+      hleDiamond: null,
+      terminalBenchScience01: null,
+    },
+    performance: {
+      outputSpeedTokensPerSec: null,
+      ttftSeconds: null,
+      timeToFirstAnswerTokenSeconds: null,
+      endToEnd500TokensSec: null,
+    },
+    pricingAvailable: false,
+    pricing: {
+      blendedPricePer1M: 0,
+      inputPricePer1M: 0,
+      outputPricePer1M: 0,
+      cacheHitPricePer1M: 0,
+      costPerTaskUsd: null,
+    },
+    summary: `${model.name} scores ${intelligenceIndex} on the Artificial Analysis Intelligence Index v5.0.2. Other measurements are not published in this snapshot.`,
+    tags: ["reasoning", "frontier"],
+  })
+);
 const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
+  ...AA_V502_SCORE_ONLY_MODELS,
   ...(["xhigh", "high", "medium", "low"] as const).map(createGemini4NeonModel),
   {
     id: "claude-fable-5-2-max-with-fallback",
@@ -690,6 +899,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       briefcaseV11: 1785,
       gdpvalAa: 1831,
       terminalBench40: 59.6,
+      terminalBench41: 61.6,
       frontierCode20: 48.8,
       analystAgentAa: null,
       itBenchAa: null,
@@ -749,7 +959,8 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       briefcaseV11: null,
       gdpvalAa: null,
       terminalBench40: null,
-      frontierCode20: null,
+      terminalBench41: 61.6,
+      frontierCode20: 47.6,
       analystAgentAa: null,
       itBenchAa: null,
       automationBenchAa: null,
@@ -864,6 +1075,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       briefcaseV11: 1611,
       gdpvalAa: 1733,
       terminalBench40: 65.2,
+      terminalBench41: 66.2,
       frontierCode20: 40.6,
       analystAgentAa: 58.0,
       itBenchAa: 42.0,
@@ -1213,6 +1425,7 @@ const CATALOG_BENCHMARK_MODELS: AIModelBenchmark[] = [
       briefcaseV11: 1674,
       gdpvalAa: 1861,
       terminalBench40: 67.2,
+      terminalBench41: 68.2,
       frontierCode20: 25.5,
       analystAgentAa: 54,
       itBenchAa: 42,

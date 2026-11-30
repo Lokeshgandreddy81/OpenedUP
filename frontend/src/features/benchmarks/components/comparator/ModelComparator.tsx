@@ -965,6 +965,46 @@ export const ModelComparator: React.FC<ModelComparatorProps> = ({
                 );
               })()}
 
+              {/* Row: Terminal-Bench 4.1 */}
+              {(() => {
+                const res = calculateWinner(
+                  activeModels.map(({ slot, model }) => ({
+                    slot,
+                    val: model.quality.terminalBench41 ?? null,
+                  })),
+                  "higher"
+                );
+                return (
+                  <div className="grid grid-cols-[minmax(190px,1.45fr)_repeat(var(--models),minmax(130px,1fr))] px-5 py-4 text-[13px] hover:bg-slate-50/60 transition-colors items-center">
+                    <div className="font-bold text-neutral-800 text-[13px]">
+                      Terminal-Bench 4.1
+                      <div className="text-xs text-neutral-600 font-normal">
+                        Updated verifiers · agentic coding (%), v5.0.2
+                      </div>
+                    </div>
+                    {activeModels.map(({ slot, model }) => {
+                      const isWinner = res.winnerSlot === slot && !res.isTie;
+                      const score = model.quality.terminalBench41;
+                      return (
+                        <div
+                          key={slot}
+                          className={`flex items-center justify-center gap-2 tabular-nums font-bold ${
+                            isWinner ? "text-slate-900" : "text-neutral-800"
+                          }`}
+                        >
+                          <span>{score == null ? "—" : `${score.toFixed(1)}%`}</span>
+                          {isWinner && (
+                            <span className="px-1.5 py-0.5 rounded-none text-[10px] font-semibold bg-emerald-50 text-emerald-800">
+                              {res.deltaLabel}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+
               {/* Row: GPQA Diamond */}
               {(() => {
                 const res = calculateWinner(

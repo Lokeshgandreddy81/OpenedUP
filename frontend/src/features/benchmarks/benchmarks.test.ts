@@ -22,6 +22,8 @@ import {
   AA_3D_V1_RESULTS,
   AA_ROBOTICS_V0_1_RESULTS,
   CRITPT_V2_HARD_RESULTS,
+  FRONTIERCODE_20_RESULTS,
+  TERMINAL_BENCH_41_RESULTS,
 } from "./components/data/benchmarkEvaluations.js";
 import { estimateWorkloadCost } from "./components/comparator/WorkloadCostEstimator.js";
 
@@ -83,6 +85,19 @@ test("CAPABILITY_INDEXES: Gemini 4 Neon matches published AA effort scores", () 
       scores
     );
   }
+});
+
+test("Engineering Index reflects AA's current v5.0.2 leaders", () => {
+  const engineering = CAPABILITY_INDEXES.find((candidate) => candidate.id === "engineering");
+  assert.ok(engineering);
+  assert.deepEqual(
+    engineering.models.slice(0, 3).map(({ name, value }) => [name, value]),
+    [
+      ["Claude Fable 5.2 (max with fallback)", 73],
+      ["Claude Fable 5.2 (xhigh)", 70],
+      ["Claude Fable 5.2 (high)", 70],
+    ]
+  );
 });
 
 test("ALL_CODING_AGENT_MODELS: data validation and unique IDs", () => {
@@ -361,5 +376,33 @@ test("Artificial Analysis evaluation snapshots preserve full published leaderboa
       ["Claude Fable 5.2", 75],
     ],
     "AA-Robotics v0.1 must include the current source-published model results"
+  );
+});
+
+test("Terminal-Bench 4.1 snapshot matches AA's latest published leaders", () => {
+  assert.deepEqual(
+    TERMINAL_BENCH_41_RESULTS.map(({ name, value }) => [name, value]),
+    [
+      ["Kimi K3.1 Pro", 68.2],
+      ["GPT-6.2 Astra (xhigh)", 66.2],
+      ["Gemini 4 Carbon (high)", 66.2],
+    ]
+  );
+
+  const modelsById = new Map(BENCHMARK_MODELS.map((model) => [model.id, model]));
+  for (const result of TERMINAL_BENCH_41_RESULTS) {
+    assert.ok(result.modelId);
+    assert.equal(modelsById.get(result.modelId)?.quality.terminalBench41, result.value);
+  }
+});
+
+test("FrontierCode 2.0 snapshot includes AA's latest published leaders", () => {
+  assert.deepEqual(
+    FRONTIERCODE_20_RESULTS.map(({ name, value }) => [name, value]),
+    [
+      ["Claude Fable 5.2 (high, default fallback)", 49.1],
+      ["GPT-6.2 Astra (xhigh)", 49.0],
+      ["Claude Fable 5.2 (max, default fallback)", 48.8],
+    ]
   );
 });

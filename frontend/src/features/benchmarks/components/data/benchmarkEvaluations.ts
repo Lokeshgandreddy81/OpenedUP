@@ -481,6 +481,53 @@ export const AA_ROBOTICS_V0_1_RESULTS: readonly EvaluationResult[] = [
   },
 ];
 
+export const TERMINAL_BENCH_41_RESULTS: readonly EvaluationResult[] = [
+  {
+    id: "kimi-k3-1-pro-terminal-bench-41",
+    name: "Kimi K3.1 Pro",
+    creator: "kimi",
+    value: 68.2,
+    modelId: "kimi-k3-1-pro",
+  },
+  {
+    id: "gpt-6-2-astra-xhigh-terminal-bench-41",
+    name: "GPT-6.2 Astra (xhigh)",
+    creator: "openai",
+    value: 66.2,
+    modelId: "gpt-6-2-astra-xhigh",
+  },
+  {
+    id: "gemini-4-carbon-high-terminal-bench-41",
+    name: "Gemini 4 Carbon (high)",
+    creator: "google",
+    value: 66.2,
+    modelId: "gemini-4-carbon-high",
+  },
+];
+
+export const FRONTIERCODE_20_RESULTS: readonly EvaluationResult[] = [
+  {
+    id: "claude-fable-5-2-high-frontiercode-20",
+    name: "Claude Fable 5.2 (high, default fallback)",
+    creator: "anthropic",
+    value: 49.1,
+  },
+  {
+    id: "gpt-6-2-astra-xhigh-frontiercode-20",
+    name: "GPT-6.2 Astra (xhigh)",
+    creator: "openai",
+    value: 49.0,
+    modelId: "gpt-6-2-astra-xhigh",
+  },
+  {
+    id: "claude-fable-5-2-max-frontiercode-20",
+    name: "Claude Fable 5.2 (max, default fallback)",
+    creator: "anthropic",
+    value: 48.8,
+    modelId: "claude-fable-5-2-max-with-fallback",
+  },
+];
+
 export const BENCHMARK_EVALUATIONS: BenchmarkEvaluation[] = [
   {
     id: "critpt-v2-hard-subset",
@@ -490,7 +537,7 @@ export const BENCHMARK_EVALUATIONS: BenchmarkEvaluation[] = [
       "Research-level physics reasoning · 40-question hard subset · current public AA scores",
     unit: "percent",
     decimalPlaces: 1,
-    badge: "Index v5.0.1",
+    badge: "Index v5.0.2",
     sourceUrl: "https://artificialanalysis.ai/evaluations/critpt-v2?critpt-subset=hard",
     results: CRITPT_V2_HARD_RESULTS,
     metric: (model) => model.quality.critPtV2HardSubset ?? null,
@@ -574,7 +621,7 @@ export const BENCHMARK_EVALUATIONS: BenchmarkEvaluation[] = [
     category: "Agentic",
     subtitle: "Agentic knowledge work, Elo",
     unit: "elo",
-    badge: "Index v5.0.1",
+    badge: "Index v5.0.2",
     metric: (model) => model.quality.briefcaseV11,
   },
   {
@@ -583,7 +630,7 @@ export const BENCHMARK_EVALUATIONS: BenchmarkEvaluation[] = [
     category: "Knowledge",
     subtitle: "Factual recall accuracy",
     unit: "percent",
-    badge: "Index v5.0.1",
+    badge: "Index v5.0.2",
     metric: (model) => model.quality.omniscienceAccuracy,
   },
   {
@@ -592,7 +639,7 @@ export const BENCHMARK_EVALUATIONS: BenchmarkEvaluation[] = [
     category: "Factuality",
     subtitle: "1 - hallucination rate",
     unit: "percent",
-    badge: "Index v5.0.1",
+    badge: "Index v5.0.2",
     metric: (model) => model.quality.omniscienceNonHallucination,
   },
   {
@@ -602,7 +649,7 @@ export const BENCHMARK_EVALUATIONS: BenchmarkEvaluation[] = [
     subtitle: "Agentic SaaS workflows",
     unit: "percent",
     decimalPlaces: 1,
-    badge: "Index v5.0.1",
+    badge: "Index v5.0.2",
     metric: (model) => model.quality.automationBenchAa,
   },
   {
@@ -627,13 +674,25 @@ export const BENCHMARK_EVALUATIONS: BenchmarkEvaluation[] = [
   },
   {
     id: "terminal-bench-4-0",
-    name: "Terminal-Bench 4.0",
+    name: "Terminal-Bench 4.0 (Legacy)",
     category: "Coding",
     subtitle: "Agentic coding & terminal use",
     unit: "percent",
     decimalPlaces: 1,
-    badge: "Index v5.0.1",
+    badge: "Legacy",
     metric: (model) => model.quality.terminalBench40,
+  },
+  {
+    id: "terminal-bench-4-1",
+    name: "Terminal-Bench 4.1",
+    category: "Coding",
+    subtitle: "Same 66 tasks as v4.0, with updated verifiers · pass@1",
+    unit: "percent",
+    decimalPlaces: 1,
+    badge: "Index v5.0.2",
+    sourceUrl: "https://artificialanalysis.ai/evaluations/terminalbench-4-1",
+    results: TERMINAL_BENCH_41_RESULTS,
+    metric: (model) => model.quality.terminalBench41 ?? null,
   },
   {
     id: "frontiercode-2-0",
@@ -642,8 +701,9 @@ export const BENCHMARK_EVALUATIONS: BenchmarkEvaluation[] = [
     subtitle: "Agentic software engineering in open-source repositories",
     unit: "percent",
     decimalPlaces: 1,
-    badge: "Index v5.0.1",
+    badge: "Index v5.0.2",
     sourceUrl: "https://artificialanalysis.ai/evaluations/frontiercode-2-0",
+    results: FRONTIERCODE_20_RESULTS,
     metric: (model) => model.quality.frontierCode20,
   },
   {
@@ -683,7 +743,7 @@ export const BENCHMARK_EVALUATIONS: BenchmarkEvaluation[] = [
     unit: "percent",
     decimalPlaces: 1,
     includeZeroValues: true,
-    badge: "Index v5.0.1",
+    badge: "Index v5.0.2",
     sourceUrl: "https://artificialanalysis.ai/evaluations/gdp-pdf",
     metric: (model) => model.quality.gdpPdfAllPass,
   },
@@ -695,7 +755,7 @@ export const BENCHMARK_EVALUATIONS: BenchmarkEvaluation[] = [
     unit: "percent",
     decimalPlaces: 1,
     includeZeroValues: true,
-    badge: "Index v5.0.1",
+    badge: "Index v5.0.2",
     sourceUrl: "https://artificialanalysis.ai/evaluations/hle-diamond",
     metric: (model) => model.quality.hleDiamond,
   },
@@ -707,7 +767,7 @@ export const BENCHMARK_EVALUATIONS: BenchmarkEvaluation[] = [
     unit: "percent",
     decimalPlaces: 1,
     includeZeroValues: true,
-    badge: "Index v5.0.1",
+    badge: "Index v5.0.2",
     sourceUrl: "https://artificialanalysis.ai/evaluations/terminal-bench-science",
     metric: (model) => model.quality.terminalBenchScience01,
   },
