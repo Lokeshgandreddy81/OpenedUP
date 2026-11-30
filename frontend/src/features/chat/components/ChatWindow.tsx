@@ -1242,8 +1242,14 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   );
 
   useEffect(() => {
-    setCheckpointStatus(activeConversation?.checkpoint ? "Conversation checkpoint active" : "");
-  }, [activeConversationId, activeConversation?.checkpoint]);
+    if (!checkpointStatus || checkpointStatus === "Compacting conversation…") return;
+    const timeout = window.setTimeout(() => setCheckpointStatus(""), 5_000);
+    return () => window.clearTimeout(timeout);
+  }, [checkpointStatus]);
+
+  useEffect(() => {
+    setCheckpointStatus("");
+  }, [activeConversationId]);
 
   const compactActiveConversation = useCallback(async () => {
     if (!activeConversationId || isTemporaryChat || isThinking || isCompacting) return;
@@ -1288,7 +1294,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         conversationId: activeConversationId,
         messageCount: currentMessages.filter((message) => message.sequence === undefined || message.sequence > checkpoint.coveredThroughSequence).length,
       };
-      setCheckpointStatus("Conversation compacted");
+      setCheckpointStatus("");
     } catch (error) {
       setCheckpointStatus(controller.signal.aborted ? "Compaction cancelled" : error instanceof Error ? error.message : "Could not compact this conversation.");
     } finally {
@@ -1302,6 +1308,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     : currentMessages;
   const contextEstimate = Math.ceil(([checkpoint?.summary ?? "", ...contextMessages.map((message) => message.content)].join("\n").length) / 4);
   const contextLimit = getModelMeta(selectedModel).contextWindowTokens ?? 128_000;
+  const contextNearLimit = contextEstimate >= contextLimit * 0.75;
   useEffect(() => {
     if (!shouldAutoCompactContext({
       temporary: isTemporaryChat,
@@ -1714,7 +1721,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
                 {/* Centered Input Box */}
                 <div className="w-full animate-landing-composer">
-                  {activeConversationId && <ContextCompactionControls temporary={isTemporaryChat} status={checkpointStatus} canCompact={!isThinking && contextMessages.length >= 10} compacting={isCompacting} onCompact={() => void compactActiveConversation()} onCancel={() => compactAbortControllerRef.current?.abort()} />}
+                  {activeConversationId && <ContextCompactionControls temporary={isTemporaryChat} status={checkpointStatus} nearLimit={contextNearLimit} canCompact={!isThinking && contextMessages.length >= 10} compacting={isCompacting} onCompact={() => void compactActiveConversation()} onCancel={() => compactAbortControllerRef.current?.abort()} />}
                   {showClientLimitNotice && (
                     <p className="mb-2 text-center text-xs text-neutral-500" role="status">
                       Up to 3 chats can run at once. Wait for one to finish or stop an active chat.
@@ -2018,7 +2025,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     </p>
                   )}
                   <div className="chat-preview-composer relative z-10 w-full min-w-0 shrink-0 animate-in fade-in duration-150 pl-10 sm:pl-12 pt-1 pb-2 sm:pb-2.5 bg-gradient-to-t from-white via-white/95 to-transparent">
-                    {activeConversationId && <ContextCompactionControls temporary={isTemporaryChat} status={checkpointStatus} canCompact={!isThinking && contextMessages.length >= 10} compacting={isCompacting} onCompact={() => void compactActiveConversation()} onCancel={() => compactAbortControllerRef.current?.abort()} />}
+                    {activeConversationId && <ContextCompactionControls temporary={isTemporaryChat} status={checkpointStatus} nearLimit={contextNearLimit} canCompact={!isThinking && contextMessages.length >= 10} compacting={isCompacting} onCompact={() => void compactActiveConversation()} onCancel={() => compactAbortControllerRef.current?.abort()} />}
                     {showClientLimitNotice && (
                       <p className="mb-2 text-center text-xs text-neutral-500" role="status">
                         Up to 3 chats can run at once. Wait for one to finish or stop an active chat.
