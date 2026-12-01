@@ -22,6 +22,46 @@ function unwrapEnvelope(value: unknown): RecordValue | undefined {
   return current;
 }
 
+const SPECIALIZED_BLOCK_KINDS = new Set([
+  "project_health",
+  "assumption_test",
+  "intelligence_activity",
+  "dependency_explorer",
+  "constraint_tracker",
+  "stakeholder_impact",
+  "plan_consistency",
+  "decision_brief",
+  "risk_scenario",
+  "decision_guide",
+]);
+
+function snakeKeyToCamel(key: string): string {
+  return key.replace(/_([a-z])/g, (_, ch: string) => ch.toUpperCase());
+}
+
+function normalizeSpecializedKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(normalizeSpecializedKeys);
+  const obj = record(value);
+  if (!obj) return value;
+  const out: RecordValue = {};
+  for (const [key, val] of Object.entries(obj)) {
+    const camel = snakeKeyToCamel(key);
+    const targetKey = key in out || !(camel in obj) ? camel : key;
+    if (!(targetKey in out)) {
+      out[targetKey] = normalizeSpecializedKeys(val);
+    }
+  }
+  return out;
+}
+
+function longestBacktickRun(value: string): number {
+  let max = 0;
+  for (const match of value.matchAll(/`+/g)) {
+    if (match[0].length > max) max = match[0].length;
+  }
+  return max;
+}
+
 function presentationHint(value: unknown): boolean {
   if (typeof value !== "string") return false;
   const normalized = value
@@ -49,24 +89,33 @@ function normalizeBlocks(raw: RecordValue): unknown[] {
     return source.slice(0, 12).map((value) => {
       const block = record(value);
       if (!block) return value;
-      if (typeof block.kind === "string") {
-        if (block.kind === "text" || block.kind === "callout") {
+      const kind = typeof block.kind === "string" ? block.kind : typeof block.type === "string" ? block.type : undefined;
+      if (kind) {
+        if (kind === "text" || kind === "callout") {
           const body = text(
             block.body ?? block.content ?? block.text ?? block.description ?? block.summary
           );
           const title = text(block.title ?? block.heading);
           return body
-            ? { ...block, ...(title ? { title } : {}), body }
-            : block;
+            ? { ...block, kind, ...(title ? { title } : {}), body }
+            : { ...block, kind };
         }
         // Normalize common minor variations on explicit kinds
-        if (block.kind === "diagram") {
+        if (kind === "diagram") {
           return {
             ...block,
+            kind,
             direction: block.direction === "TB" || block.direction === "TD" ? "TB" : "LR",
           };
         }
-        return block;
+        if (SPECIALIZED_BLOCK_KINDS.has(kind)) {
+          const normalized = normalizeSpecializedKeys({ ...block, kind }) as RecordValue;
+          if ("type" in normalized && normalized.type === kind) {
+            delete normalized.type;
+          }
+          return normalized;
+        }
+        return { ...block, kind };
       }
       if (Array.isArray(block.nodes) && Array.isArray(block.edges)) {
         return {
@@ -124,9 +173,25 @@ export function normalizeCompositePresentationInput(
   if (!raw) return undefined;
 
   const declaredType = typeof raw.type === "string" ? raw.type : undefined;
+  const hasExplicitBlocks = [raw.blocks, raw.slides, raw.sections, raw.panels, raw.cards].some(
+    Array.isArray
+  );
+  const hasNonCompositeVisualShape =
+    Array.isArray(raw.series) ||
+    Array.isArray(raw.processes) ||
+    Array.isArray(raw.timeline) ||
+    Array.isArray(raw.states) ||
+    Array.isArray(raw.stages) ||
+    Array.isArray(raw.columns) ||
+    Array.isArray(raw.headers) ||
+    Array.isArray(raw.array) ||
+    typeof raw.expression === "string" ||
+    Boolean(raw.ui && typeof raw.ui === "object");
   const hasPresentationShape =
-    [raw.blocks, raw.slides, raw.sections, raw.panels, raw.cards].some(Array.isArray) ||
-    (Array.isArray(raw.nodes) && Array.isArray(raw.edges));
+    hasExplicitBlocks || (Array.isArray(raw.nodes) && Array.isArray(raw.edges));
+  if (hasNonCompositeVisualShape && !hasExplicitBlocks) {
+    return undefined;
+  }
   if (!presentationHint(declaredType) && !presentationHint(hint) && !hasPresentationShape) {
     return undefined;
   }
@@ -155,13 +220,13 @@ export function canonicalizeCompositePresentationFences(content: string): {
   content: string;
   presentationCount: number;
 } {
-  // Handle 3+ backticks, optional leading indentation, normal multi-line and compact single-line JSON fences
+  // Handle 3+ backticks with matching closing fence length, optional leading indentation, multi-line and compact single-line JSON fences
   const fencePattern =
-    /^ {0,3}`{3,}([^\r\n`]*)(?:\r?\n([\s\S]*?)\r?\n|[ \t]+(\{[^\r\n]*\}))[ \t]*`{3,}[ \t]*$/gm;
+    /^ {0,3}(`{3,})([^\r\n`]*)(?:\r?\n([\s\S]*?)\r?\n|[ \t]+(\{[^\r\n]*\}))[ \t]*\1[ \t]*$/gm;
   let presentationCount = 0;
   const normalizedContent = content.replace(
     fencePattern,
-    (fence: string, language: string, multilineBody: string | undefined, inlineBody: string | undefined) => {
+    (fence: string, _ticks: string, language: string, multilineBody: string | undefined, inlineBody: string | undefined) => {
       const hint = language.trim();
       if (
         !/^(?:sara-ui(?::[\w-]+)?|json(?::[\w-]+)?|presentation|slides?|infographic)$/i.test(hint)
@@ -182,7 +247,9 @@ export function canonicalizeCompositePresentationFences(content: string): {
       const payload = parseCompositePresentationInput(parsed, hint);
       if (!payload) return fence;
       presentationCount += 1;
-      return `\`\`\`sara-ui:composite\n${JSON.stringify(payload, null, 2)}\n\`\`\``;
+      const serialized = JSON.stringify(payload, null, 2);
+      const outTicks = "`".repeat(Math.max(3, longestBacktickRun(serialized) + 1));
+      return `${outTicks}sara-ui:composite\n${serialized}\n${outTicks}`;
     }
   );
 

@@ -420,7 +420,7 @@ export async function generateMultiProviderChatStream(
   const modelMeta = getModelMeta(resolveLiveModelId(params.modelId));
   const maxTokens = Math.min(
     modelMeta.maxOutputTokens ??
-      (supportsNativeEffort ? 8192 : maxOutputTokensForEffort("medium")),
+      (supportsNativeEffort ? 8192 : 4096),
     params.maxOutputTokens ?? Number.POSITIVE_INFINITY
   );
   let text = "";
@@ -469,7 +469,8 @@ export async function generateMultiProviderChatStream(
     try {
       for await (const chunk of stream) {
         const candidates = (chunk as { candidates?: Array<{ finishReason?: unknown }> }).candidates;
-        googleFinishReason ??= safeProviderReason(candidates?.[0]?.finishReason);
+        const nextFinishReason = safeProviderReason(candidates?.[0]?.finishReason);
+        if (nextFinishReason) googleFinishReason = nextFinishReason;
         const promptFeedback = (chunk as { promptFeedback?: { blockReason?: unknown } })
           .promptFeedback;
         googleBlockReason ??= safeProviderReason(promptFeedback?.blockReason);
@@ -633,8 +634,10 @@ export async function generateMultiProviderChatStream(
           onDelta(text);
         }
       }
-    } catch {
-      // Fall through to error diagnostics below
+    } catch (fallbackError) {
+      if (!text.trim()) {
+        throw fallbackError;
+      }
     }
   }
   if (!text.trim()) {
@@ -1326,6 +1329,18 @@ async function callAnthropic(params: {
     usage?: { input_tokens?: number; output_tokens?: number };
   };
   const toolInput = data.content?.find((block) => block.type === "tool_use")?.input;
+  const finishReason = safeProviderReason(data.stop_reason);
+  if (
+    params.responseFormat === "json" &&
+    finishReason === "max_tokens" &&
+    toolInput !== undefined &&
+    typeof toolInput === "object" &&
+    toolInput !== null &&
+    !Array.isArray(toolInput) &&
+    Object.keys(toolInput).length === 0
+  ) {
+    throw new Error("EMPTY_PROVIDER_RESPONSE:anthropic:FINISH_REASON:max_tokens");
+  }
   const text = toolInput !== undefined
     ? JSON.stringify(toolInput)
     : data.content
@@ -1333,7 +1348,6 @@ async function callAnthropic(params: {
     .map((c) => c.text)
     .join("\n");
   const usage = normalizeUsage(data.usage?.input_tokens, data.usage?.output_tokens, undefined);
-  const finishReason = safeProviderReason(data.stop_reason);
   return {
     text: requireProviderText(text, "anthropic"),
     ...(usage ? { usage } : {}),
@@ -1518,7 +1532,7 @@ export async function generateMultiProviderChat(
   const modelMeta = getModelMeta(resolveLiveModelId(params.modelId));
   const maxTokens = Math.min(
     modelMeta.maxOutputTokens ??
-      (supportsNativeEffort ? 8192 : maxOutputTokensForEffort("medium")),
+      (supportsNativeEffort ? 8192 : 4096),
     params.maxOutputTokens ?? Number.POSITIVE_INFINITY
   );
   const allImages = resolveAllImages(params);

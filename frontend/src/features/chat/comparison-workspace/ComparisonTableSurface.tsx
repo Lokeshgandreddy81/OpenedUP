@@ -7,6 +7,7 @@ import { ComparisonWorkspace } from "./ComparisonWorkspace.js";
 import {
   comparisonPayloadToWorkspace,
   ComparisonWorkspaceProvider,
+  useComparisonWorkspace,
 } from "./comparisonWorkspaceState.js";
 
 export function resolveComparisonTableSurface(
@@ -92,6 +93,8 @@ const WorkspaceWithTextSwitch: React.FC<{
   onSelectSuggestion?: (prompt: string) => void;
 }> = ({ data, userId, onSelectSuggestion }) => {
   const [showText, setShowText] = useState(false);
+  const { state } = useComparisonWorkspace();
+  const activeData = state.data ?? data;
   return (
     <div className="space-y-2">
       <button
@@ -104,7 +107,7 @@ const WorkspaceWithTextSwitch: React.FC<{
         {showText ? "Back to comparison workspace" : "Switch to text"}
       </button>
       {showText ? (
-        <EducationalTableRenderer data={workspaceAsLegacyTable(data)} />
+        <EducationalTableRenderer data={workspaceAsLegacyTable(activeData)} />
       ) : (
         <ComparisonWorkspace
           onAskFollowUp={onSelectSuggestion}

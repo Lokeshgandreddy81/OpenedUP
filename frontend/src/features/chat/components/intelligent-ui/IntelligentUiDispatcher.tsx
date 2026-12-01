@@ -105,7 +105,7 @@ function renderVisual(
         : undefined;
       return (
         <RippleCalculatorSurface
-          key={stateKey ?? interactiveUiBlockId ?? "ripple-calculator"}
+          key={interactiveUiBlockId ?? "ripple-calculator"}
           data={payload}
           stateKey={stateKey}
         />

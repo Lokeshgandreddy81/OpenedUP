@@ -173,6 +173,40 @@ test("validateVisualResponse rejects text-only presentation card when a diagram 
   assert.equal(classifyVisualRequest("Draw a flowchart diagram of OAuth2."), "diagram");
 });
 
+test("a presentation that explicitly includes a diagram requires a diagram block", () => {
+  const request = "Create a presentation with a diagram of the checkout flow.";
+  const textOnlyCard = `\`\`\`sara-ui:composite
+{"type":"composite","title":"Checkout flow","blocks":[{"kind":"text","title":"Overview","body":"The process includes payment and confirmation."}]}
+\`\`\``;
+  const textOnlyResult = validateVisualResponse(request, textOnlyCard);
+  assert.equal(classifyVisualRequest(request), "presentation");
+  assert.equal(textOnlyResult.status, "needs_repair");
+  assert.match(textOnlyResult.issues.join(" "), /did not include.*diagram/i);
+
+  const diagramCard = `\`\`\`sara-ui:composite
+{"type":"composite","title":"Checkout flow","blocks":[{"kind":"diagram","title":"Checkout flow","direction":"LR","nodes":[{"id":"cart","title":"Cart"},{"id":"payment","title":"Payment"}],"edges":[{"from":"cart","to":"payment","label":"Submit"}]}]}
+\`\`\``;
+  assert.equal(validateVisualResponse(request, diagramCard).status, "valid");
+});
+
+test("a chart alone does not satisfy a requested diagram in a presentation", () => {
+  const request = "Create a presentation including a diagram of the checkout flow.";
+  const chartOnlyCard = `\`\`\`sara-ui:composite
+{"type":"composite","title":"Checkout flow","blocks":[{"kind":"chart","chart":{"type":"chart","chartType":"bar","title":"Steps","xAxisLabels":["Cart","Payment"],"series":[{"label":"Count","values":[1,1]}]}}]}
+\`\`\``;
+  const result = validateVisualResponse(request, chartOnlyCard);
+  assert.equal(result.status, "needs_repair");
+  assert.match(result.issues.join(" "), /did not include.*diagram/i);
+});
+
+test("plain presentation requests still accept a text-only presentation", () => {
+  const request = "Create a presentation on Raft consensus.";
+  const textOnlyCard = `\`\`\`sara-ui:composite
+{"type":"composite","title":"Raft consensus","blocks":[{"kind":"text","title":"Overview","body":"Raft is a consensus algorithm."}]}
+\`\`\``;
+  assert.equal(validateVisualResponse(request, textOnlyCard).status, "valid");
+});
+
 test("sanitizeHtmlForPreview and sanitizeSvgMarkup strip scripts, event handlers, and unsafe URLs", () => {
   const dirtyHtml = `<div onclick="alert(1)"><script>steal()</script><a href="javascript:evil()">Click</a><iframe src="https://evil.test"></iframe><p>Safe text</p></div>`;
   const cleanHtml = sanitizeHtmlForPreview(dirtyHtml);
@@ -764,4 +798,49 @@ test("classifyVisualFence handles untagged json ripple_calculator and validateVi
   ].join("\n");
   const openUiCheck = validateVisualResponse("Explain event loop", brokenOpenUi);
   assert.equal(openUiCheck.status, "needs_repair");
+});
+
+test("regression: SVG CSS scoping, multi-line Mermaid init, negated visual request, and sara-ui:openui", () => {
+  const svgWithHostCss = `<svg viewBox="0 0 100 100"><style>body { display: none; } .node rect { fill: #0f172a; }</style><g class="node"><rect width="10" height="10"/></g></svg>`;
+  const cleanSvg = sanitizeSvgMarkup(svgWithHostCss);
+  assert.doesNotMatch(cleanSvg, /body\s*\{/i);
+  assert.match(cleanSvg, /\.node rect/i);
+
+  const multilineInitMermaid = [
+    "%%{init: {",
+    "  'theme': 'base'",
+    "}}%%",
+    "flowchart LR",
+    "  A[Start] --> B[End]",
+  ].join("\n");
+  assert.equal(validateMermaidSource(multilineInitMermaid).valid, true);
+
+  assert.equal(classifyVisualRequest("Don't draw a diagram of OAuth2."), "none");
+
+  const validSaraOpenUi = [
+    "```sara-ui:openui",
+    'root = Presentation("Event Loop", null, [stepOne]);',
+    'stepOne = Text("Call Stack", "Runs synchronous frames.");',
+    "```",
+  ].join("\n");
+  assert.equal(validateVisualResponse("Explain event loop", validSaraOpenUi).status, "valid");
+
+  const snakeCaseRiskScenario = [
+    "```sara-ui:composite",
+    JSON.stringify({
+      type: "composite",
+      title: "Supplier delay review",
+      blocks: [
+        {
+          kind: "risk_scenario",
+          title: "Supplier delay",
+          risk: { title: "Late shipment", basis: "Port congestion", likelihood: "medium" },
+          baseline: { finish_date: "2026-06-30" },
+          scenarios: [{ id: "delay-14", title: "14-day delay", delay_calendar_days: 14, budget_delta: 2000 }],
+        },
+      ],
+    }),
+    "```",
+  ].join("\n");
+  assert.equal(validateVisualResponse("Compare risk scenario", snakeCaseRiskScenario).status, "valid");
 });

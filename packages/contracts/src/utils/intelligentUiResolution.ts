@@ -21,7 +21,10 @@ import { normalizeCompositePresentationInput } from "./compositePresentation.js"
 import { deriveGanttSchedule, type GanttSchedule } from "./ganttSchedule.js";
 import { adaptA2uiSaraSurface } from "./a2uiSaraSurface.js";
 import { adaptOpenUiSaraSurface } from "./openUiSaraSurface.js";
-import { adaptRippleSaraCalculator } from "./rippleSaraCalculator.js";
+import {
+  adaptRippleSaraCalculator,
+  evaluateRippleCalculatorExpression,
+} from "./rippleSaraCalculator.js";
 
 export type ResolvedVisualType =
   | "composite"
@@ -177,9 +180,13 @@ function inferType(
   raw: RecordValue | undefined,
   hint?: string
 ): ResolvedVisualType | undefined {
-  if (/^(?:sara-ui:)?a2ui$/i.test(hint?.trim() ?? "")) return "composite";
-  if (/^openui$/i.test(hint?.trim() ?? "")) return "composite";
-  if (/^ripple$/i.test(hint?.trim() ?? "")) return "ripple_calculator";
+  const cleanHint = hint?.trim().split(/\s+/)[0] ?? "";
+  if (/^(?:sara-ui:)?a2ui$/i.test(cleanHint)) return "composite";
+  if (/^(?:sara-ui:)?openui$/i.test(cleanHint)) return "composite";
+  if (/^ripple$/i.test(cleanHint)) return "ripple_calculator";
+  if (raw?.ui && typeof raw.ui === "object" && (raw.ui as RecordValue).type === "SaraCalculator") {
+    return "ripple_calculator";
+  }
   if (normalizeCompositePresentationInput(raw, hint)) return "composite";
   const nested = record(record(value)?.visualization) ?? record(record(value)?.data);
   const declared = [
@@ -260,7 +267,12 @@ function normalizeGantt(raw: RecordValue): unknown {
     const explicitStart = number(rawStart);
     const explicitEnd = number(rawEnd);
     const explicitDuration = number(rawDuration);
-    const start = rawStart === undefined ? Math.max(cursor, arrivalTime ?? 0) : explicitStart;
+    const start =
+      rawStart === undefined
+        ? explicitEnd !== undefined && explicitDuration !== undefined
+          ? Math.max(0, explicitEnd - explicitDuration)
+          : Math.max(cursor, arrivalTime ?? 0)
+        : explicitStart;
     const duration =
       rawDuration === undefined && explicitStart !== undefined && explicitEnd !== undefined
         ? explicitEnd - explicitStart
@@ -356,12 +368,23 @@ function normalizeArray(raw: RecordValue): unknown {
         eliminate_right: "search_left",
         eliminateright: "search_left",
         left: "search_left",
+        go_left: "search_left",
+        move_left: "search_left",
         right: "search_right",
+        go_right: "search_right",
+        move_right: "search_right",
         compare: "examine",
+        check: "examine",
+        visit: "examine",
+        inspect: "examine",
+        match: "found",
+        success: "found",
+        miss: "not_found",
       };
       const action = actionAliases[rawAction] ?? rawAction;
+      const rawStepNum = number(first(step.step, step.stepNumber, step.step_number));
       return {
-        step: number(first(step.step, step.stepNumber, step.step_number)) ?? index + 1,
+        step: rawStepNum !== undefined && rawStepNum >= 1 ? rawStepNum : index + 1,
         low: number(first(step.low, step.left)),
         high: number(first(step.high, step.right)),
         mid: number(first(step.mid, step.middle)),
@@ -541,24 +564,46 @@ function normalizeTable(raw: RecordValue): unknown {
           header: criterion.name,
         };
       });
+  const generatedColumnKeys = new Set<string>();
   const columns = columnSource.map((value, index) => {
     const column = record(value);
     const header = text(
       column ? first(column.header, column.name, column.label, column.key) : value,
       `Column ${index + 1}`
     );
-    const key = text(
-      column?.key,
-      header.toLowerCase().replace(/[^a-z0-9]+/g, "_") || `column_${index + 1}`
-    );
+    const explicitKey = text(column?.key);
+    const baseKey =
+      header
+        .toLowerCase()
+        .normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, "_")
+        .replace(/^_+|_+$/g, "") || `column_${index + 1}`;
+    let key = explicitKey || baseKey;
+    if (!explicitKey) {
+      let suffix = 2;
+      while (generatedColumnKeys.has(key)) key = `${baseKey}_${suffix++}`;
+    }
+    generatedColumnKeys.add(key);
     return { key, header, isPrimary: Boolean(column?.isPrimary ?? column?.is_primary) };
   });
-  const rawRows = list(raw.rows);
+  const normalizeCellScalar = (cell: unknown): string | number | boolean => {
+    if (typeof cell === "string" || typeof cell === "boolean") return cell;
+    if (typeof cell === "number" && Number.isFinite(cell)) return cell;
+    const obj = record(cell);
+    if (obj) {
+      const val = first(obj.value, obj.val, obj.label, obj.text, obj.name);
+      if (typeof val === "string" || typeof val === "boolean") return val;
+      if (typeof val === "number" && Number.isFinite(val)) return val;
+    }
+    return text(cell, "");
+  };
+  const rawRows = list(first(raw.rows, raw.options));
   const rows = rawRows.map((value, rowIndex) => {
     if (Array.isArray(value)) {
       const row: RecordValue = { criterion: text(value[0], `Feature ${rowIndex + 1}`) };
       columns.forEach((column, columnIndex) => {
-        row[column.key] = value[columnIndex + 1] ?? "";
+        row[column.key] = normalizeCellScalar(value[columnIndex + 1] ?? "");
       });
       return row;
     }
@@ -583,7 +628,7 @@ function normalizeTable(raw: RecordValue): unknown {
     );
     const row: RecordValue = { criterion };
     columns.forEach((column) => {
-      row[column.key] = first(source[column.key], source[column.header]) ?? "";
+      row[column.key] = normalizeCellScalar(first(source[column.key], source[column.header]) ?? "");
     });
     return row;
   });
@@ -717,6 +762,9 @@ function normalizeChart(raw: RecordValue): unknown {
   const labelAliases: Record<string, string> = {
     bar: "bar",
     barchart: "bar",
+    horizontalbar: "bar",
+    stackedbar: "bar",
+    groupedbar: "bar",
     column: "bar",
     columnchart: "bar",
     line: "line",
@@ -774,7 +822,13 @@ function normalizeChart(raw: RecordValue): unknown {
             ? first(entry.label, entry.name, entry.category, entry.title, entry.x)
             : undefined;
         });
-        if (derivedLabels.every((label) => typeof label === "string" && label.trim())) {
+        if (
+          derivedLabels.every(
+            (label) =>
+              (typeof label === "string" && label.trim()) ||
+              (typeof label === "number" && Number.isFinite(label))
+          )
+        ) {
           rawXAxisLabels = derivedLabels;
         }
       }
@@ -792,16 +846,27 @@ function normalizeChart(raw: RecordValue): unknown {
         ? []
         : [rawValues];
     const values = valuesList.map((item) => {
+      const point = record(item);
+      if (point && point.y !== undefined) {
+        const parsedY = number(point.y);
+        return parsedY === undefined ? Number.NaN : parsedY;
+      }
       const parsed = number(item);
       return parsed === undefined ? Number.NaN : parsed;
     });
     const rawXValues = first(series.xValues, series.x_values, series.x);
-    const xValues = Array.isArray(rawXValues)
+    let xValues = Array.isArray(rawXValues)
       ? rawXValues.map((item) => {
         const parsed = number(item);
         return parsed === undefined ? Number.NaN : parsed;
       })
       : undefined;
+    if (!xValues && valuesList.length > 0 && valuesList.every((item) => record(item)?.x !== undefined)) {
+      xValues = valuesList.map((item) => {
+        const parsedX = number(record(item)?.x);
+        return parsedX === undefined ? Number.NaN : parsedX;
+      });
+    }
     return {
       label: text(first(series.label, series.name, series.title, series.category, series.id)),
       values,
@@ -943,27 +1008,70 @@ export function resolveIntelligentUi(payload: unknown, hint?: string): Intellige
   };
   switch (type) {
     case "composite": {
-      if (/^(?:sara-ui:)?a2ui$/i.test(hint?.trim() ?? "")) {
+      const cleanCompositeHint = hint?.trim().split(/\s+/)[0] ?? "";
+      if (/^(?:sara-ui:)?a2ui$/i.test(cleanCompositeHint)) {
         const adapted = adaptA2uiSaraSurface(payload);
         if (!adapted.success) {
           return { status: "invalid", type, issues: adapted.issues };
         }
         candidate = adapted.payload;
-      } else if (/^openui$/i.test(hint?.trim() ?? "")) {
+      } else if (/^(?:sara-ui:)?openui$/i.test(cleanCompositeHint)) {
         const adapted = adaptOpenUiSaraSurface(payload);
         if (!adapted.success) {
           return { status: "invalid", type, issues: adapted.issues };
         }
         candidate = adapted.payload;
       } else {
-        candidate = normalizeCompositePresentationInput(source, type);
+        const normalizedComposite = normalizeCompositePresentationInput(source, type);
+        const compositeRecord = record(normalizedComposite);
+        if (compositeRecord && Array.isArray(compositeRecord.blocks)) {
+          candidate = {
+            ...compositeRecord,
+            blocks: compositeRecord.blocks.map((block) => {
+              const b = record(block);
+              if (b?.kind === "chart" && record(b.chart)) {
+                return { ...b, chart: normalizeChart(record(b.chart)!) };
+              }
+              return block;
+            }),
+          };
+        } else {
+          candidate = normalizedComposite;
+        }
       }
       schema = CompositePresentationPayloadSchema;
       break;
     }
     case "ripple_calculator": {
       if (source.type === "ripple_calculator") {
-        candidate = source;
+        const schemaCheck = RippleCalculatorPayloadSchema.safeParse(source);
+        if (!schemaCheck.success) {
+          return { status: "invalid", type, issues: schemaIssues(schemaCheck.error) };
+        }
+        const state: Record<string, number> = Object.fromEntries(
+          schemaCheck.data.inputs.map((inp) => [inp.id, inp.initialValue])
+        );
+        const normalizedExpr = schemaCheck.data.inputs.reduce((expr, inp) => {
+          const escaped = inp.id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          return expr.replace(new RegExp(`(?<!state\\.)\\b${escaped}\\b`, "g"), `state.${inp.id}`);
+        }, schemaCheck.data.expression);
+        try {
+          const evaluated = evaluateRippleCalculatorExpression(normalizedExpr, state);
+          if (!Number.isFinite(evaluated)) {
+            return {
+              status: "invalid",
+              type,
+              issues: [{ path: "expression", message: "Calculator expression did not produce a finite number." }],
+            };
+          }
+        } catch (err) {
+          return {
+            status: "invalid",
+            type,
+            issues: [{ path: "expression", message: err instanceof Error ? err.message : "Invalid calculator expression." }],
+          };
+        }
+        candidate = schemaCheck.data;
       } else {
         const adapted = adaptRippleSaraCalculator(payload);
         if (!adapted.success) return { status: "invalid", type, issues: adapted.issues };

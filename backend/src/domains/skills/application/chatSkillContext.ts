@@ -63,7 +63,11 @@ export async function loadChatSkillsContext(
         })
       ),
     };
-  } catch {
+  } catch (error) {
+    console.warn(
+      "[loadChatSkillsContext] Failed to load conversation skills:",
+      error instanceof Error ? error.message : "Unknown error"
+    );
     return { progressiveSkillsPrompt: "", conversationSkills: [] };
   }
 }

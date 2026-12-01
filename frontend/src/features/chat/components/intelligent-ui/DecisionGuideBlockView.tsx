@@ -83,9 +83,45 @@ export const DecisionGuideBlockView: React.FC<DecisionGuideBlockViewProps> = ({
   onSelectSuggestion,
   stateKey,
 }) => {
-  const [stepIndex, setStepIndex] = React.useState(0);
-  const [answers, setAnswers] = React.useState<Record<string, string>>({});
+  const [stepIndex, setStepIndex] = React.useState(() => {
+    const saved = readInteractiveUiState(stateKey);
+    const rawStep =
+      saved && typeof saved === "object" && !Array.isArray(saved)
+        ? (saved as Record<string, unknown>).stepIndex
+        : undefined;
+    return typeof rawStep === "number" &&
+      Number.isInteger(rawStep) &&
+      rawStep >= 0 &&
+      rawStep <= block.questions.length
+      ? rawStep
+      : 0;
+  });
+  const [answers, setAnswers] = React.useState<Record<string, string>>(() => {
+    const saved = readInteractiveUiState(stateKey);
+    const rawAnswers =
+      saved && typeof saved === "object" && !Array.isArray(saved)
+        ? (saved as Record<string, unknown>).answers
+        : undefined;
+    if (!rawAnswers || typeof rawAnswers !== "object" || Array.isArray(rawAnswers)) return {};
+    const valid: Record<string, string> = {};
+    for (const q of block.questions) {
+      const val = (rawAnswers as Record<string, unknown>)[q.id];
+      if (typeof val === "string" && q.choices.some((c) => c.id === val)) {
+        valid[q.id] = val;
+      }
+    }
+    return valid;
+  });
   const [history, setHistory] = React.useState<SavedDecisionRecord[]>(() => readSavedDecisionHistory(stateKey));
+  React.useEffect(() => {
+    if (!stateKey) return;
+    const existing = readInteractiveUiState(stateKey);
+    const base =
+      existing && typeof existing === "object" && !Array.isArray(existing)
+        ? (existing as Record<string, unknown>)
+        : {};
+    writeInteractiveUiState(stateKey, { ...base, stepIndex, answers });
+  }, [answers, stateKey, stepIndex]);
   const [isRecordingDecision, setIsRecordingDecision] = React.useState(false);
   const [selectedOptionId, setSelectedOptionId] = React.useState("");
   const [decisionMaker, setDecisionMaker] = React.useState("");

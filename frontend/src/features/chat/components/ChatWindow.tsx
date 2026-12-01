@@ -682,6 +682,14 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const [enabledSkills, setEnabledSkills] = useState<SkillItem[]>([]);
   const [isSkillsModalOpen, setIsSkillsModalOpen] = useState(false);
 
+  useEffect(() => {
+    setComposerDraftPrompt("");
+    setAvailableDiagramPreviews([]);
+    setArtifactActionError("");
+    setRetryActionError("");
+    setEnabledSkills([]);
+  }, [currentUserId]);
+
   useLayoutEffect(() => {
     setAvailableDiagramPreviews((current) =>
       current.filter((item) => item.conversationKey === diagramConversationKey)
@@ -738,6 +746,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
   useEffect(() => {
     let cancelled = false;
+    setEnabledSkills([]);
+    if (chatConversationStore.getSnapshot().ownerUserId !== (currentUserId ?? null)) {
+      return;
+    }
     const targetId = activeConversationId || "guest-chat";
     getConversationSkills(targetId, user?.uid)
       .then((skills) => {
@@ -753,7 +765,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       attachmentPreviewRequestsRef.current.clear();
       attachmentPreviewCacheRef.current.clear();
     };
-  }, [activeConversationId, user?.uid]);
+  }, [activeConversationId, currentUserId, user?.uid]);
 
   useEffect(() => {
     setLoadedConversationsUserId(null);
@@ -779,7 +791,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             updatedAt: number;
           }>;
         };
-        const loaded = await Promise.all(
+        const settledDetails = await Promise.allSettled(
           data.conversations.map(async (summary) => {
             const detailResponse = await authenticatedChatFetch(
               `/api/conversations/${encodeURIComponent(summary.id)}`,
@@ -826,6 +838,15 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             };
           })
         );
+        const loaded = settledDetails.map((result, index) => {
+          if (result.status === "fulfilled") return result.value;
+          const summary = data.conversations[index]!;
+          return {
+            ...summary,
+            lastUpdated: new Date(summary.updatedAt).toISOString(),
+            messages: [] as ChatMessage[],
+          };
+        });
         if (!cancelled) {
           const cached = chatConversationStore.getSnapshot();
           const loadedIds = new Set(loaded.map((conversation) => conversation.id));
@@ -1450,6 +1471,13 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
   const handleEditMessage = useCallback(
     async (messageId: string, newContent: string) => {
+      const targetRunKey = isTemporaryChat ? "temporary" : activeConversation?.id || "";
+      if (
+        targetRunKey &&
+        chatRunStore.getSnapshot().some((run) => run.runKey === targetRunKey && run.status === "streaming")
+      ) {
+        return;
+      }
       const messageIndex = currentMessages.findIndex((message) => message.id === messageId);
       if (messageIndex < 0) return;
       const messageToEdit = currentMessages[messageIndex];

@@ -223,7 +223,9 @@ function suppliedSourceText(messages: ChatMessage[], suppliedSources: string[]):
 }
 
 function parseJsonPayload(text: string): unknown {
-  const fenced = text.match(/```(?:json|sara-ui:table)?\s*([\s\S]*?)```/i)?.[1];
+  const fenced = text.match(
+    /```(?:json|sara-ui:table|sara-ui:comparison_table|sara-ui:comparison|json:table)?\s*([\s\S]*?)```/i
+  )?.[1];
   return JSON.parse((fenced ?? text).trim());
 }
 

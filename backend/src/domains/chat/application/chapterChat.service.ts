@@ -282,7 +282,9 @@ function parseChapterAnswer(
 
   const isConversationalReply =
     allCitations.length === 0 &&
-    /^(hi|hello|hey|good morning|good afternoon|good evening)\b/i.test(answer);
+    /^(hi|hello|hey|good morning|good afternoon|good evening|thanks|thank you|ok|okay|got it|sure|bye|goodbye|namaste|hola|bonjour)\b/i.test(
+      answer
+    );
   if (allCitations.length === 0 && !isConversationalReply) return null;
 
   return {
@@ -519,7 +521,7 @@ export async function answerChapterQuestion(
     "If the chapter supports only part of the answer, give that supported part and clearly identify what the chapter does not specify. Never fill gaps with outside knowledge.",
     "Abstain only when none of the supplied chapter or attachment sources supports a useful answer. In that case, use the exact required answer below.",
     "For greetings or brief conversational acknowledgements, respond naturally as Sara and invite a chapter question; do not claim the content is missing.",
-    "When no supplied source supports the requested information, return the exact answer: This answer isn’t in the selected chapter or attached files.",
+    `When no supplied source supports the requested information, return the exact answer: ${ABSTENTION}`,
     request.analysisMode === "compare-sources"
       ? 'For comparison mode, return only JSON shaped like {"answer":"concise answer","citationIds":["P1","A1"],"abstained":false,"findings":[{"kind":"agreement|disagreement|open_question","statement":"one finding","citationIds":["P1","A1"]}]}. Include at most four findings. Agreements and disagreements must cite exactly two aliases: one selected-document alias (P or V) and one attached-source alias (A or I). Open questions may cite one or two relevant aliases. Return an empty findings array if comparison evidence is insufficient. Use only supplied citation labels; do not include additional keys or markdown.'
       : request.analysisMode === "knowledge-map"

@@ -161,3 +161,68 @@ test("AnthropicToolLoop - completes tool call turn and finishes loop", async () 
     globalThis.fetch = originalFetch;
   }
 });
+
+test("runAnthropicToolLoop executes multiple tool_use blocks in parallel and preserves result order", async () => {
+  let activeCount = 0;
+  let maxConcurrent = 0;
+  let apiTurn = 0;
+
+  const mockFetch: typeof fetch = async (_url, init) => {
+    apiTurn += 1;
+    if (apiTurn === 1) {
+      return new Response(
+        JSON.stringify({
+          stop_reason: "tool_use",
+          content: [
+            { type: "tool_use", id: "call-1", name: "Subagent", input: { role: "A", prompt: "1" } },
+            { type: "tool_use", id: "call-2", name: "Subagent", input: { role: "B", prompt: "2" } },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    const body = JSON.parse(String(init?.body ?? "{}")) as {
+      messages: Array<{ role: string; content: Array<{ tool_use_id?: string; content?: string }> }>;
+    };
+    const toolResults = body.messages.at(-1)?.content ?? [];
+    assert.equal(toolResults[0]?.tool_use_id, "call-1");
+    assert.equal(toolResults[1]?.tool_use_id, "call-2");
+    return new Response(
+      JSON.stringify({
+        stop_reason: "end_turn",
+        content: [{ type: "text", text: "Both subagents finished." }],
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    );
+  };
+
+  const result = await runAnthropicToolLoop({
+    apiKey: "sk-ant-test",
+    baseUrl: "https://api.anthropic.com/v1",
+    model: "claude-sonnet-4-5",
+    messages: [{ role: "user", content: "Run two subagents" }],
+    systemInstruction: "Test",
+    conversationId: "conv-parallel",
+    tools: [],
+    repo: {
+      getUnpreloadedExplicitSkills: async () => [],
+      listAvailableSkillsForChat: async () => [],
+      logUsage: async () => undefined,
+    } as never,
+    fetchFn: mockFetch,
+    executeCustomTool: async (_name, input) => {
+      activeCount += 1;
+      maxConcurrent = Math.max(maxConcurrent, activeCount);
+      await new Promise((resolve) => setTimeout(resolve, 15));
+      activeCount -= 1;
+      return { content: `Done ${String(input["role"])}` };
+    },
+  });
+
+  assert.equal(maxConcurrent, 2);
+  assert.equal(result.finalText, "Both subagents finished.");
+  assert.deepEqual(
+    result.toolTraces.map((trace) => trace.output),
+    ["Done A", "Done B"]
+  );
+});

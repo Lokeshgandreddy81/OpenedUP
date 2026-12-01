@@ -221,6 +221,9 @@ export function comparisonWorkspaceReducer(
       if (!data.options.some((item) => item.id === action.optionId)) return state;
       data.options = data.options.filter((item) => item.id !== action.optionId);
       data.cells = data.cells.filter((cell) => cell.optionId !== action.optionId);
+      if (data.recommendation?.optionId === action.optionId) {
+        delete data.recommendation;
+      }
       return commit(state, data, mark(provenance, `options.${action.optionId}.removed`, source));
     }
     case "addCriterion": {

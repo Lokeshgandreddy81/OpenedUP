@@ -145,7 +145,9 @@ export function actionableProviderError(message: string): string {
 
   const status =
     sanitized.match(/(?:error\s*\(|HTTP\s+|status(?:\s+code)?\s*[:=]?\s*)(\d{3})\)?/i)?.[1] ||
-    sanitized.match(/\b(400|401|403|404|408|429|5\d\d)\b/)?.[1];
+    sanitized.match(
+      /\b(400|401|403|404|408|429|5\d\d)\s+(?:Bad Request|Unauthorized|Forbidden|Not Found|Request Timeout|Too Many Requests|Internal Server Error|Bad Gateway|Service Unavailable|Gateway Timeout)\b/i
+    )?.[1];
   if (/permission_(?:denied|error)/i.test(sanitized)) {
     return "This API key may not have access to the selected model. Check that the model is enabled for your provider account and API tier, or choose a model available to your key.";
   }

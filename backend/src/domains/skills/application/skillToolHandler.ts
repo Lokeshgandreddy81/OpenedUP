@@ -84,8 +84,14 @@ export async function handleSkillToolCall(
   // Log usage to skill_usage table
   await repo.logUsage(conversationId, cleanName, userId ?? null);
 
+  const MAX_SKILL_MD_CHARS = 60_000;
+  const boundedBody =
+    instructionsBody.length > MAX_SKILL_MD_CHARS
+      ? `${instructionsBody.slice(0, MAX_SKILL_MD_CHARS)}\n\n[Truncated after 60,000 characters]`
+      : instructionsBody;
+
   return {
-    content: instructionsBody,
+    content: boundedBody,
     isError: false,
   };
 }

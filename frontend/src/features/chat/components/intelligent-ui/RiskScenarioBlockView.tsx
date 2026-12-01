@@ -6,7 +6,10 @@ const likelihoodLabels = { low: "Low", medium: "Medium", high: "High" } as const
 
 export const RiskScenarioBlockView: React.FC<{ block: PresentationRiskScenarioBlock }> = ({ block }) => {
   const [selectedId, setSelectedId] = React.useState(block.scenarios[0]?.id ?? "");
-  const projection = projectRiskScenario(block, selectedId);
+  const effectiveSelectedId = block.scenarios.some((s) => s.id === selectedId)
+    ? selectedId
+    : (block.scenarios[0]?.id ?? "");
+  const projection = projectRiskScenario(block, effectiveSelectedId);
   if (!projection) return null;
 
   return (
@@ -29,7 +32,7 @@ export const RiskScenarioBlockView: React.FC<{ block: PresentationRiskScenarioBl
         Scenario
         <select
           aria-label="Risk scenario"
-          value={selectedId}
+          value={effectiveSelectedId}
           onChange={(event) => setSelectedId(event.target.value)}
           className="min-h-11 w-full min-w-0 rounded-none border-0 border-b border-neutral-300 bg-transparent px-1 text-sm text-neutral-900"
         >

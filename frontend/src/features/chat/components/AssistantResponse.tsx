@@ -675,14 +675,23 @@ function MarkdownBlocks({
 
 function collectSectionHeadings(lines: string[]): Array<{ line: number; text: string }> {
   const headings: Array<{ line: number; text: string }> = [];
-  let inCodeFence = false;
+  let activeFenceTicks = 0;
 
   lines.forEach((line, index) => {
-    if (line.startsWith("```")) {
-      inCodeFence = !inCodeFence;
-      return;
+    const trimmed = line.trim();
+    const tickMatch = /^(`{3,})/.exec(trimmed);
+    if (tickMatch) {
+      const tickCount = tickMatch[1]!.length;
+      if (activeFenceTicks === 0) {
+        activeFenceTicks = tickCount;
+        return;
+      }
+      if (tickCount >= activeFenceTicks && trimmed === tickMatch[1]) {
+        activeFenceTicks = 0;
+        return;
+      }
     }
-    if (inCodeFence) return;
+    if (activeFenceTicks > 0) return;
 
     const match = /^(#{1,3})\s+(.+)$/.exec(line);
     if (match?.[2]) headings.push({ line: index, text: match[2] });

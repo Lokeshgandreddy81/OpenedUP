@@ -286,6 +286,9 @@ export async function consumeChatStream(
   if (streamFormat === "ag-ui" && !agUiRunClosed) {
     throw protocolError("stream ended before RUN_FINISHED.");
   }
+  if (streamFormat === "sara" && !terminalEventReceived) {
+    throw protocolError("stream ended before completion.");
+  }
   const resolvedContent = finalContent ?? content;
   if (!resolvedContent && !clarificationRequested) {
     throw new Error("The model returned an empty response.");

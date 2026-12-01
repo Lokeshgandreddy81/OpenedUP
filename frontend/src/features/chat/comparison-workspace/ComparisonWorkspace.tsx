@@ -1150,8 +1150,8 @@ const RecommendationEvidencePanel: React.FC<{
                 </span>
               </div>
               <div className="mt-1 text-[13px] text-neutral-700">
-                Source: {item.url ? (
-                  <a href={item.url} target="_blank" rel="noreferrer" className="underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700">
+                Source: {safeExternalUrl(item.url) ? (
+                  <a href={safeExternalUrl(item.url)!} target="_blank" rel="noreferrer" className="underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700">
                     {item.source}
                   </a>
                 ) : item.source}
@@ -1173,13 +1173,26 @@ const RecommendationEvidencePanel: React.FC<{
   </section>;
 };
 
+function safeExternalUrl(rawUrl: string | undefined): string | null {
+  if (!rawUrl) return null;
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === "http:" || parsed.protocol === "https:" || parsed.protocol === "mailto:"
+      ? parsed.toString()
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 const EvidenceChip: React.FC<{ evidence: ComparisonWorkspaceEvidence }> = ({ evidence }) => {
   const label = evidence.source || evidence.claim;
-  return evidence.url ? (
+  const safeUrl = safeExternalUrl(evidence.url);
+  return safeUrl ? (
     <span role="listitem" className="inline-flex max-w-full">
       <a
         className="inline-flex max-w-full items-center gap-1 text-[10px] text-neutral-800 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700 focus-visible:ring-offset-1"
-        href={evidence.url}
+        href={safeUrl}
         target="_blank"
         rel="noreferrer"
         title={evidence.claim}

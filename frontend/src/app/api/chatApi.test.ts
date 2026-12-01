@@ -74,6 +74,16 @@ test("finishes the Sara stream on its terminal event even if the response body s
   assert.equal(result, "Complete answer.");
 });
 
+test("consumeChatStream rejects truncated Sara SSE streams without event: done", async () => {
+  await assert.rejects(
+    consumeChatStream(
+      sseResponse(['event: token\ndata: {"delta":"Partial answer"}']),
+      () => undefined
+    ),
+    /stream ended before completion/i
+  );
+});
+
 function agUiEvent(type: string, fields: Record<string, unknown> = {}): string {
   return `data: ${JSON.stringify({ type, ...fields })}`;
 }

@@ -315,7 +315,18 @@ export const ComparisonTablePayloadSchema = z
           id: nonEmptyText,
           claim: z.string().trim().min(1).max(5_000),
           source: z.string().trim().min(1).max(1_000),
-          url: z.string().url().max(2_048).optional(),
+          url: z
+            .string()
+            .url()
+            .max(2_048)
+            .refine((value) => {
+              try {
+                return /^https?:$/i.test(new URL(value).protocol);
+              } catch {
+                return false;
+              }
+            }, "Evidence URL must use http or https.")
+            .optional(),
           confidence: z.enum(["high", "medium", "low", "unsourced"]),
         })
       )

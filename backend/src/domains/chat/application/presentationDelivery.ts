@@ -20,7 +20,7 @@ Preserve the draft's factual claims, units, relationships, and uncertainty. Neve
 Choose the supported visual format that matches the request:
 - For diagrams (flowcharts, sequences, states, classes, ER, architecture): return a valid \`\`\`mermaid block with a supported header (e.g. flowchart LR, sequenceDiagram, stateDiagram-v2, classDiagram) and closed fence, OR a \`\`\`sara-ui:composite block containing a "diagram" block with valid nodes and edges. Never return a text-only Presentation card for a diagram request.
 - For quantitative charts (only when real or transparently calculable data exists): return a valid \`\`\`sara-ui:chart JSON block with aligned xAxisLabels and numeric series values. If no real data exists, explain what data is missing in concise prose instead of inventing values.
-- For multi-block presentations: return one valid \`\`\`sara-ui:composite JSON block with type "composite", a non-empty title, optional subtitle, and 1–12 blocks using only: text, callout (insight|example|caution), explanatory steps (2–8), task plan (1–8), comparison (2–4), diagram (LR|TB, unique nodes, edges referencing declared nodes), or chart. A plan has only a title and step title/body data; the app provides the completion checkboxes. Never emit actions, callbacks, or commands.
+- For multi-block presentations: return one valid \`\`\`sara-ui:composite JSON block with type "composite", a non-empty title, optional subtitle, and 1–12 blocks using only supported block kinds: text, callout (insight|example|caution), steps (2–8), plan (1–8), comparison (2–4), diagram (LR|TB, unique nodes, edges referencing declared nodes), chart, questionnaire, assumption_test, decision_guide, project_health, intelligence_activity, dependency_explorer, constraint_tracker, stakeholder_impact, plan_consistency, decision_brief, or risk_scenario. Preserve any specialized block kind from the draft instead of downgrading it to text/callout. A plan has only a title and step title/body data; the app provides the completion checkboxes. Never emit actions, callbacks, or commands.
 - For an explicit assumption-test request, preserve a valid composite \`assumption_test\` block with its assumption, basis, experiment, timebox, observation, 2–5 steps, successCriteria, contraryEvidence, guardrails, and nextDecision. Keep the assumption grounded in the current chat or supplied attachment; label the experiment, timebox, and criteria as proposed, and never imply execution or proof. Do not repair an ambiguous/missing assumption by inventing one. Do not propose high-stakes, destructive, privacy-sensitive, external, costly, or third-party-impacting tests; offer a discussion checklist or qualified review instead.
 - For specialized structured visuals: \`\`\`sara-ui:gantt, \`\`\`sara-ui:array, \`\`\`sara-ui:lifecycle, \`\`\`sara-ui:pipeline, \`\`\`sara-ui:table (type "comparison_table", title, criteria with stable id/name, rows with scalar criterion labels, one cell for every option/criterion pair, with a value referencing the exact row criterion label as optionId and criteria id as criterionId, recommendation referencing an exact row criterion label; do not use separate row id/name fields as option references), or \`\`\`sara-ui:ripple (type "ripple_calculator", title, expression, resultLabel, inputs). For \`\`\`a2ui or \`\`\`openui blocks, either fix their strict subset syntax or convert to one valid \`\`\`sara-ui:composite block.
 For an explicit project timeline or team-capacity what-if Ripple calculator, preserve optional \`assumptions\` (1–8 short strings) and input \`control\` values of \`"slider"\` or \`"number"\`. Keep person-days divided by person-days per work-week to produce work-weeks, with the units and visible assumptions that capacity is constant and work divisible while dependencies, holidays, and critical-path effects are excluded. Do not add unsupported factual inputs; any illustrative values must be labeled user-adjustable scenario assumptions. Preserve the existing required calculator fields and legacy Ripple shape.
@@ -37,14 +37,14 @@ export interface FinalizeVisualOptions {
 }
 
 function sanitizeTableEvidenceInContent(content: string, messages?: ChatMessage[]): string {
-  if (!/sara-ui:(?:table|comparison_table)/i.test(content)) return content;
+  if (!/(?:sara-ui:(?:table|comparison_table|comparison)|json:table)/i.test(content)) return content;
   return content.replace(
-    /```(sara-ui:(?:table|comparison_table))\s*\n([\s\S]*?)\n```/gi,
-    (fullMatch, tag: string, rawJson: string) => {
+    /^ {0,3}(`{3,})(sara-ui:(?:table|comparison_table|comparison)|json:table)\s*\n([\s\S]*?)\n\1[ \t]*$/gim,
+    (fullMatch, ticks: string, tag: string, rawJson: string) => {
       try {
-        const parsed = JSON.parse(rawJson.trim()) as ComparisonTablePayload;
+        const parsed = JSON.parse(rawJson.replace(/,\s*([\]}])/g, "$1").trim()) as ComparisonTablePayload;
         const sanitized = sanitizeComparisonEvidence(parsed, messages ?? []);
-        return `\`\`\`${tag}\n${JSON.stringify(sanitized)}\n\`\`\``;
+        return `${ticks}${tag}\n${JSON.stringify(sanitized)}\n${ticks}`;
       } catch {
         return fullMatch;
       }
@@ -68,7 +68,7 @@ function isFenceValidVisual(language: string, body: string): boolean {
   if (lang === "mermaid" || lang === "mmd" || lang.startsWith("mermaid:") || (lang === "gantt" && /^\s*gantt\b/i.test(body))) {
     return validateMermaidSource(body).valid;
   }
-  if (lang === "a2ui" || lang === "sara-ui:a2ui" || lang === "openui") {
+  if (lang === "a2ui" || lang === "sara-ui:a2ui" || lang === "openui" || lang === "sara-ui:openui") {
     const resolution = resolveIntelligentUi(body, language);
     return resolution.status === "ready";
   }
@@ -334,8 +334,8 @@ export async function finalizePresentationResponse(
 
   return buildHonestVisualFallback(
     initialNormalized,
-    lastCheck.intent,
-    lastCheck.issues,
-    lastCheck.hasTruncatedFence
+    initialCheck.intent,
+    initialCheck.issues,
+    initialCheck.hasTruncatedFence
   );
 }

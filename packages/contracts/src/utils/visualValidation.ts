@@ -33,7 +33,7 @@ export const SUPPORTED_MERMAID_HEADER_RE =
   /^\s*(?:flowchart|graph|sequenceDiagram|classDiagram(?:-v2)?|stateDiagram(?:-v2)?|erDiagram|journey|gantt|pie|mindmap|timeline|gitGraph|quadrantChart)\b/i;
 
 const MERMAID_DANGEROUS_RE =
-  /<\s*script\b|javascript\s*:|vbscript\s*:|on(?:click|load|error|mouseover|focus)\s*=|data\s*:\s*text\/html/i;
+  /<\s*(?:script|foreignObject)\b|javascript\s*:|vbscript\s*:|\bon[a-z]{2,20}\s*=|data\s*:\s*text\/html/i;
 
 /**
  * Validates Mermaid diagram syntax and structural semantics beyond non-empty text:
@@ -51,8 +51,9 @@ export function validateMermaidSource(source: string): MermaidValidationResult {
     issues.push("Mermaid diagram contains disallowed script or unsafe URL content.");
   }
 
-  // Strip optional %%{init:...}%% directive and %% comments when finding header
+  // Strip optional %%{init:...}%% directives (single or multi-line) and %% comments when finding header
   const meaningfulLines = trimmed
+    .replace(/%%\{[\s\S]*?\}%%/g, "")
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line.length > 0 && !line.startsWith("%%"));
@@ -144,7 +145,7 @@ function splitCompactMermaidStatements(source: string): string {
 
 const MERMAID_LANG_ALIAS_RE = /^(?:mermaid(?::[\w-]+)?|mmd)$/i;
 const VISUAL_JSON_LANG_RE =
-  /^(?:sara-ui(?::[\w-]+)?|json:[\w-]+|presentation|slides?|infographic|gantt|chart|pie|doughnut|donut|barchart|linechart|areachart|ripple)$/i;
+  /^(?:sara-ui(?::[\w-]+)?|json:[\w-]+|presentation|slides?|infographic|gantt|chart|pie|doughnut|donut|barchart|linechart|areachart|ripple|a2ui|openui)$/i;
 
 function longestBacktickRun(value: string): number {
   let max = 0;
@@ -196,7 +197,7 @@ export function normalizeVisualFences(content: string): string {
 
     // 2. Compact single-line visual JSON fence: ```sara-ui:chart {...}```
     const compactJson =
-      /^ {0,3}(`{3,})\s*(sara-ui(?::[\w-]+)?|json:[\w-]+|presentation|slides?|infographic|chart|gantt)[ \t]+(\{[^\n]*\}|\[[^\n]*\])\s*\1\s*$/i.exec(
+      /^ {0,3}(`{3,})\s*(sara-ui(?::[\w-]+)?|json(?::[\w-]+)?|presentation|slides?|infographic|chart|gantt|pie|doughnut|donut|barchart|linechart|areachart|ripple)[ \t]+(\{[^\n]*\}|\[[^\n]*\])\s*\1\s*$/i.exec(
         line
       );
     if (compactJson) {
@@ -260,6 +261,18 @@ export function normalizeVisualFences(content: string): string {
         if (closed) output.push(outTicks);
         continue;
       }
+
+      // Non-visual fenced code block: consume until matching closing fence without rewriting inner examples
+      const nonVisualCloseRe = new RegExp(`^ {0,3}\`{${ticks.length},}\\s*$`);
+      output.push(line);
+      i += 1;
+      while (i < lines.length) {
+        const cur = lines[i] ?? "";
+        output.push(cur);
+        i += 1;
+        if (nonVisualCloseRe.test(cur)) break;
+      }
+      continue;
     }
 
     output.push(line);
@@ -346,6 +359,10 @@ const DIRECT_PRESENTATION_RE = new RegExp(
   `^\\s*${TERSE_PREFIX}${PRESENTATION_NOUN}${TERSE_SEP}`,
   "i"
 );
+const PRESENTATION_WITH_DIAGRAM_RE = new RegExp(
+  `\\b${PRESENTATION_NOUN}\\b[^?.!]*\\b(?:with|including|containing|include|includes|contain|contains|incorporating)\\b[^?.!]*\\b${DIAGRAM_NOUN}\\b|\\b${DIAGRAM_NOUN}\\b[^?.!]*\\b(?:in|into|within)\\b[^?.!]*\\b${PRESENTATION_NOUN}\\b`,
+  "i"
+);
 
 const CREATE_DIAGRAM_RE = new RegExp(
   `\\b${VISUAL_CREATE_VERB}\\b[^?.!]*\\b${DIAGRAM_NOUN}\\b`,
@@ -384,9 +401,13 @@ const WITH_VISUAL_RE =
  * directives ("sequence diagram for login", "flowchart: A -> B", "gantt for a 6-week launch")
  * so conceptual or definitional questions do not falsely trigger visual generation or repair.
  */
+const NEGATED_VISUAL_RE =
+  /\b(?:don't|do\s+not|never|avoid|skip|without|no)\s+(?:draw|create|generate|make|build|show|include|use|produce|render|need)\b[^?.!]*\b(?:diagram|chart|presentation|visual|flowchart|graph)\b/i;
+
 export function classifyVisualRequest(request: string): VisualIntentKind {
   const trimmed = request.trim();
   if (!trimmed) return "none";
+  if (NEGATED_VISUAL_RE.test(trimmed)) return "none";
 
   // Diagram before chart so "Draw a Gantt chart" / "gantt for a 6-week launch" classifies as diagram.
   if (CREATE_PRESENTATION_RE.test(trimmed) || DIRECT_PRESENTATION_RE.test(trimmed)) {
@@ -510,7 +531,7 @@ export function classifyVisualFence(
     };
   }
 
-  if (normLang === "openui") {
+  if (normLang === "openui" || normLang === "sara-ui:openui") {
     return {
       kind: "intelligent-ui",
       payload: code,
@@ -567,6 +588,10 @@ export function classifyVisualFence(
             raw.type
           )) ||
         (typeof raw.expression === "string" && typeof raw.resultLabel === "string") ||
+        (raw.version === "1.0" &&
+          raw.ui !== null &&
+          typeof raw.ui === "object" &&
+          (raw.ui as Record<string, unknown>).type === "SaraCalculator") ||
         (Array.isArray(raw.array) && Array.isArray(raw.steps)) ||
         Array.isArray(raw.processes) ||
         Array.isArray(raw.states) ||
@@ -592,7 +617,13 @@ export function classifyVisualFence(
 function validateStructuredVisualObject(
   parsed: unknown,
   fenceLanguage: string
-): { valid: boolean; type?: string; issues: string[]; isTextOnlyPresentation?: boolean } {
+): {
+  valid: boolean;
+  type?: string;
+  issues: string[];
+  isTextOnlyPresentation?: boolean;
+  hasDiagram?: boolean;
+} {
   const resolution = resolveIntelligentUi(parsed, fenceLanguage);
   if (resolution.status === "not-visual") {
     return {
@@ -611,11 +642,12 @@ function validateStructuredVisualObject(
     const mermaidPayload = resolution.payload as MermaidPayload;
     const mermaidCheck = validateMermaidSource(mermaidPayload.chart);
     return mermaidCheck.valid
-      ? { valid: true, type: "mermaid", issues: [] }
+      ? { valid: true, type: "mermaid", issues: [], hasDiagram: true }
       : { valid: false, type: "mermaid", issues: mermaidCheck.issues };
   }
   if (resolution.type === "composite") {
     const compositePayload = resolution.payload as CompositePresentationPayload;
+    const hasDiagram = compositePayload.blocks.some((block) => block.kind === "diagram");
     const hasVisualBlock = compositePayload.blocks.some(
       (b) => b.kind === "diagram" || b.kind === "chart"
     );
@@ -624,6 +656,7 @@ function validateStructuredVisualObject(
       type: "composite",
       issues: [],
       isTextOnlyPresentation: !hasVisualBlock,
+      hasDiagram,
     };
   }
   return { valid: true, type: resolution.type, issues: [] };
@@ -649,21 +682,22 @@ export function validateVisualResponse(
   let hasTruncatedFence = false;
   let sawAnyVisualFence = false;
   let hasOnlyTextPresentation = false;
-  let compositeWithDiagramOrChart = false;
   let compositeTextOnly = false;
+  let hasDiagram = false;
 
   const isTruncatedByProvider = Boolean(
     options?.finishReason && /^(?:MAX_TOKENS|LENGTH)$/i.test(options.finishReason)
   );
 
   for (const fence of fences) {
-    const lang = fence.language.trim().toLowerCase();
+    const lang = fence.language.trim().toLowerCase().split(/\s+/)[0] ?? "";
     const isMermaid = lang === "mermaid" || (lang === "gantt" && /^\s*gantt\b/i.test(fence.body));
-    const isLineVisualDsl = lang === "a2ui" || lang === "sara-ui:a2ui" || lang === "openui";
-    const isVisualJson = VISUAL_JSON_LANG_RE.test(lang);
+    const isLineVisualDsl =
+      lang === "a2ui" || lang === "sara-ui:a2ui" || lang === "openui" || lang === "sara-ui:openui";
+    const isVisualJson = !isLineVisualDsl && VISUAL_JSON_LANG_RE.test(lang);
     const isJsonWithVisual =
       lang === "json" &&
-      /"(?:type|chartType|series|blocks|processes|states|stages|nodes|expression|resultLabel|inputs|criteria|cells)"\s*:/.test(
+      /"(?:type|chartType|series|blocks|processes|states|stages|nodes|expression|resultLabel|inputs|criteria|cells|columns|rows|array|items|chart|timeline|headers|ui)"\s*:/.test(
         fence.body
       );
 
@@ -683,6 +717,7 @@ export function validateVisualResponse(
       const check = validateMermaidSource(fence.body);
       if (check.valid) {
         validVisualTypes.push("mermaid");
+        hasDiagram = true;
       } else {
         issues.push(...check.issues);
       }
@@ -693,9 +728,9 @@ export function validateVisualResponse(
       const result = validateStructuredVisualObject(fence.body, fence.language);
       if (result.valid && result.type) {
         validVisualTypes.push(result.type);
+        hasDiagram ||= result.hasDiagram === true;
         if (result.type === "composite") {
           if (result.isTextOnlyPresentation) compositeTextOnly = true;
-          else compositeWithDiagramOrChart = true;
         }
       } else {
         issues.push(...result.issues);
@@ -712,9 +747,9 @@ export function validateVisualResponse(
     const result = validateStructuredVisualObject(parsed, fence.language);
     if (result.valid && result.type) {
       validVisualTypes.push(result.type);
+      hasDiagram ||= result.hasDiagram === true;
       if (result.type === "composite") {
         if (result.isTextOnlyPresentation) compositeTextOnly = true;
-        else compositeWithDiagramOrChart = true;
       }
     } else {
       issues.push(...result.issues);
@@ -737,17 +772,19 @@ export function validateVisualResponse(
     issues.push("The model response hit its output token limit before finishing the visual.");
   }
 
-  // If the user explicitly asked for a diagram, a text-only composite card does NOT satisfy it.
+  // A requested diagram must be present even when the broader request also asks for a presentation.
+  const diagramWasRequested =
+    intent === "diagram" ||
+    (intent === "presentation" && PRESENTATION_WITH_DIAGRAM_RE.test(request));
   if (
-    intent === "diagram" &&
+    diagramWasRequested &&
     validVisualTypes.length > 0 &&
     validVisualTypes.every((t) => t === "composite") &&
-    compositeTextOnly &&
-    !compositeWithDiagramOrChart
+    !hasDiagram
   ) {
-    hasOnlyTextPresentation = true;
+    hasOnlyTextPresentation = compositeTextOnly;
     issues.push(
-      "A diagram was requested, but the response only contained a text-only presentation card without a diagram."
+      "A diagram was requested, but the response did not include a Mermaid diagram or composite diagram block."
     );
   }
 
@@ -1012,6 +1049,19 @@ function sanitizeCssDeclarations(rawDeclarations: string): string {
   return kept.join("; ");
 }
 
+const UNSCOPED_HOST_SELECTOR_RE =
+  /^\s*(?:\*|(?::root|html|body|head|main|header|footer|nav|aside|section|article|form|input|button|textarea|select|iframe|div|span|p|a|ul|ol|li|table|h[1-6])(?:\b|\[|:|$))/i;
+
+function isAllowedSvgCssSelector(selector: string): boolean {
+  if (!selector || /[@{}]|javascript:|url\s*\(/i.test(selector)) return false;
+  const parts = selector
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (parts.length === 0) return false;
+  return parts.every((part) => !UNSCOPED_HOST_SELECTOR_RE.test(part));
+}
+
 function sanitizeCssStylesheet(rawCss: string): string {
   const decoded = decodeCssEscapes(rawCss);
   const rules: string[] = [];
@@ -1062,8 +1112,8 @@ function sanitizeCssStylesheet(rawCss: string): string {
     const body = decoded.slice(braceStart + 1, cursor);
     i = cursor + 1;
 
-    // Reject selectors containing @, nested braces, or unsafe URL/script tokens
-    if (!selector || /[@{}]|javascript:|url\s*\(/i.test(selector)) continue;
+    // Reject selectors containing @, nested braces, unsafe URL/script tokens, or unscoped host selectors
+    if (!isAllowedSvgCssSelector(selector)) continue;
     const safeDecls = sanitizeCssDeclarations(body);
     if (safeDecls) {
       rules.push(`${selector} { ${safeDecls}; }`);

@@ -95,6 +95,10 @@ export async function runAnthropicToolLoop(
     if (!body) {
       body = skill.description;
     }
+    const MAX_SKILL_MD_CHARS = 60_000;
+    if (body.length > MAX_SKILL_MD_CHARS) {
+      body = `${body.slice(0, MAX_SKILL_MD_CHARS)}\n\n[Truncated after 60,000 characters]`;
+    }
 
     const syntheticToolId = `synthetic-skill-${skill.name}-${Date.now()}-${skillIndex}`;
     conversationHistory.push({
@@ -215,68 +219,95 @@ export async function runAnthropicToolLoop(
       is_error?: boolean;
     }> = [];
 
-    for (const block of toolUseBlocks) {
-      if (options.signal?.aborted) {
-        break;
-      }
-      const toolUseId = block.id || "toolu_unknown";
-      const toolName = block.name || "";
-      const toolInput = block.input || {};
+    const settledTools = await Promise.all(
+      toolUseBlocks.map(async (block) => {
+        const toolUseId = block.id || "toolu_unknown";
+        const toolName = block.name || "";
+        const toolInput = block.input || {};
+        if (options.signal?.aborted) {
+          return {
+            trace: {
+              toolName,
+              input: toolInput,
+              output: "Error: Tool execution was cancelled.",
+              isError: true,
+            },
+            result: {
+              type: "tool_result" as const,
+              tool_use_id: toolUseId,
+              content: "Error: Tool execution was cancelled.",
+              is_error: true,
+            },
+          };
+        }
 
-      publishActivity(ACTIVITY_BY_TOOL[toolName] ?? "Using a workspace tool");
+        publishActivity(ACTIVITY_BY_TOOL[toolName] ?? "Using a workspace tool");
 
-      const toolStartTime = Date.now();
-      let result: SkillToolResult;
+        const toolStartTime = Date.now();
+        let result: SkillToolResult;
 
-      const skillName =
-        toolName === "Skill"
-          ? String(toolInput["skill"] || "unknown")
-          : String(toolInput["skill"] || toolName);
+        const skillName =
+          toolName === "Skill"
+            ? String(toolInput["skill"] || "unknown")
+            : String(toolInput["skill"] || toolName);
 
-      if (toolName === "Skill") {
-        result = await handleSkillToolCall(
-          skillName,
-          options.conversationId,
-          options.userId,
-          repo,
-          options.orgId
+        try {
+          if (toolName === "Skill") {
+            result = await handleSkillToolCall(
+              skillName,
+              options.conversationId,
+              options.userId,
+              repo,
+              options.orgId
+            );
+          } else if (options.executeCustomTool) {
+            result = await options.executeCustomTool(toolName, toolInput);
+          } else {
+            result = { content: `Error: Unknown tool '${toolName}'.`, isError: true };
+          }
+        } catch (err) {
+          result = {
+            content: `Error: ${err instanceof Error ? err.message : "Tool execution failed."}`,
+            isError: true,
+          };
+        }
+
+        const durationMs = Date.now() - toolStartTime;
+        const outcome: "success" | "error" = result.isError ? "error" : "success";
+
+        console.log(
+          JSON.stringify({
+            level: "info",
+            type: "structured_tool_log",
+            conversationId: options.conversationId,
+            skill: skillName,
+            toolName,
+            durationMs,
+            outcome,
+            timestamp: Date.now(),
+          })
         );
-      } else if (options.executeCustomTool) {
-        result = await options.executeCustomTool(toolName, toolInput);
-      } else {
-        result = { content: `Error: Unknown tool '${toolName}'.`, isError: true };
-      }
 
-      const durationMs = Date.now() - toolStartTime;
-      const outcome: "success" | "error" = result.isError ? "error" : "success";
+        return {
+          trace: {
+            toolName,
+            input: toolInput,
+            output: result.content,
+            isError: Boolean(result.isError),
+          },
+          result: {
+            type: "tool_result" as const,
+            tool_use_id: toolUseId,
+            content: result.content,
+            ...(result.isError ? { is_error: true } : {}),
+          },
+        };
+      })
+    );
 
-      // Structured logging for every Skill/Bash/Read/Write call
-      console.log(
-        JSON.stringify({
-          level: "info",
-          type: "structured_tool_log",
-          conversationId: options.conversationId,
-          skill: skillName,
-          toolName,
-          durationMs,
-          outcome,
-          timestamp: Date.now(),
-        })
-      );
-
-      toolTraces.push({
-        toolName,
-        input: toolInput,
-        output: result.content,
-        isError: Boolean(result.isError),
-      });
-
-      toolResults.push({
-        type: "tool_result",
-        tool_use_id: toolUseId,
-        content: result.content,
-        ...(result.isError ? { is_error: true } : {}),
-      });
+    for (const entry of settledTools) {
+      toolTraces.push(entry.trace);
+      toolResults.push(entry.result);
     }
 
     // Append user turn containing tool results
@@ -284,6 +315,12 @@ export async function runAnthropicToolLoop(
       role: "user",
       content: toolResults,
     });
+  }
+
+  if (options.signal?.aborted) {
+    throw options.signal.reason instanceof Error
+      ? options.signal.reason
+      : new DOMException("The operation was aborted.", "AbortError");
   }
 
   return {

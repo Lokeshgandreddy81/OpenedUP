@@ -2,8 +2,11 @@ import type { PresentationRiskScenarioBlock } from "@charan-interiors/contracts"
 
 export function addCalendarDays(date: string, days: number): string {
   const [year, month, day] = date.split("-").map(Number);
+  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) {
+    return date;
+  }
   const result = new Date(Date.UTC(year!, month! - 1, day! + days));
-  return result.toISOString().slice(0, 10);
+  return Number.isNaN(result.getTime()) ? date : result.toISOString().slice(0, 10);
 }
 
 export function projectRiskScenario(

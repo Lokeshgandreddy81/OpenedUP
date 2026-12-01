@@ -1,18 +1,33 @@
-import { CompositePresentationPayloadSchema } from "@charan-interiors/contracts";
+import { resolveIntelligentUi, type ResolvedVisualType } from "@charan-interiors/contracts";
 
 type StreamEvent = { type: string; data: Record<string, unknown> };
+
+const FENCE_LANG_BY_TYPE: Record<ResolvedVisualType, string> = {
+  composite: "sara-ui:composite",
+  comparison_table: "sara-ui:table",
+  chart: "sara-ui:chart",
+  gantt: "sara-ui:gantt",
+  ripple_calculator: "sara-ui:ripple",
+  array_visualization: "sara-ui:array",
+  process_lifecycle: "sara-ui:lifecycle",
+  execution_pipeline: "sara-ui:pipeline",
+  mermaid: "mermaid",
+};
 
 function invalidStream(message: string): Error {
   return new Error(`Invalid AI SDK UI message stream: ${message}`);
 }
 
 function presentationFence(payload: unknown): string | null {
-  const parsed = CompositePresentationPayloadSchema.safeParse(payload);
-  if (!parsed.success) return null;
-  const json = JSON.stringify(parsed.data);
-  const longestBacktickRun = Math.max(...(json.match(/`+/g) ?? [""]).map((run) => run.length));
+  const resolved = resolveIntelligentUi(payload);
+  if (resolved.status !== "ready") return null;
+  const body =
+    resolved.type === "mermaid"
+      ? (resolved.payload as { chart: string }).chart
+      : JSON.stringify(resolved.payload);
+  const longestBacktickRun = Math.max(...(body.match(/`+/g) ?? [""]).map((run) => run.length));
   const fence = "`".repeat(Math.max(3, longestBacktickRun + 1));
-  return `\n${fence}sara-ui:composite\n${json}\n${fence}\n`;
+  return `\n${fence}${FENCE_LANG_BY_TYPE[resolved.type]}\n${body}\n${fence}\n`;
 }
 
 export async function consumeAiSdkUiMessageStream(

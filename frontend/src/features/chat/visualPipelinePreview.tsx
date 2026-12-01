@@ -1,5 +1,6 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
+import "@xyflow/react/dist/style.css";
 import { AssistantResponse } from "./components/AssistantResponse";
 import { ArtifactContentView } from "../artifacts/components/ArtifactContentView";
 import "../../index.css";

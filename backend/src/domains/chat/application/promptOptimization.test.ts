@@ -304,6 +304,13 @@ test("adaptive UI guidance is opt-in and excluded from voice prompts", () => {
   );
 });
 
+test("explicit risk scenarios stay structured when baseline facts are missing", () => {
+  assert.match(ADAPTIVE_INTELLIGENT_UI_INSTRUCTION, /risk and conditional scenario are stated, even if baseline inputs are missing/);
+  assert.match(ADAPTIVE_INTELLIGENT_UI_INSTRUCTION, /Ask in prose only when the risk or conditional scenario itself is unclear/);
+  assert.match(ADAPTIVE_INTELLIGENT_UI_INSTRUCTION, /only with an explicit ISO baseline/);
+  assert.match(ADAPTIVE_INTELLIGENT_UI_INSTRUCTION, /Never infer critical-path status, float, finish dates, cost rates, budget deltas, or probabilities/);
+});
+
 test("Sara System Prompt Audit v6.1: Zero proprietary package leakage across chapterChat", async () => {
   // Read chapterChat.service.ts source to verify prompt text hygiene
   const fs = await import("node:fs");

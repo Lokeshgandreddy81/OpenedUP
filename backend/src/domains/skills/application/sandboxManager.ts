@@ -50,14 +50,29 @@ function isPathInside(root: string, candidate: string): boolean {
  * Returns base sandbox storage directory.
  */
 export function getSandboxBaseDir(conversationId: string): string {
+  const trimmed = conversationId.trim();
+  if (
+    !trimmed ||
+    trimmed === "." ||
+    trimmed === ".." ||
+    trimmed.includes("..") ||
+    !/^[a-zA-Z0-9._-]+$/.test(trimmed)
+  ) {
+    throw new Error("Invalid conversationId for sandbox directory.");
+  }
   const custom = process.env["SANDBOX_BASE_DIR"]?.trim();
   const dbPath = process.env["CHAT_DB_PATH"]?.trim();
-  const root =
+  const root = path.resolve(
     custom ||
-    (dbPath && dbPath !== ":memory:"
-      ? path.join(path.dirname(dbPath), "sandboxes")
-      : path.join(os.homedir(), ".local", "share", "openedup", "sandboxes"));
-  return path.join(root, conversationId);
+      (dbPath && dbPath !== ":memory:"
+        ? path.join(path.dirname(dbPath), "sandboxes")
+        : path.join(os.homedir(), ".local", "share", "openedup", "sandboxes"))
+  );
+  const resolved = path.resolve(root, trimmed);
+  if (resolved === root || !isPathInside(root, resolved)) {
+    throw new Error("Sandbox directory escapes sandbox root.");
+  }
+  return resolved;
 }
 
 function clearSkillMount(skillsMountDir: string): void {

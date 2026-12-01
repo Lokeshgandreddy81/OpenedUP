@@ -66,11 +66,15 @@ export const CompositePresentationRenderer: React.FC<CompositePresentationRender
   const result = compositeRenderCatalog.validate(compositeToRenderSpec(data));
   if (!result.success || !result.data) {
     return (
-      <CompositePresentationFallback
-        data={data}
-        onSelectSuggestion={onSelectSuggestion}
-        interactiveUiStateScope={interactiveUiStateScope}
-      />
+      <CompositePresentationActionContext.Provider
+        value={{ onSelectSuggestion, interactiveUiStateScope }}
+      >
+        <CompositePresentationFallback
+          data={data}
+          onSelectSuggestion={onSelectSuggestion}
+          interactiveUiStateScope={interactiveUiStateScope}
+        />
+      </CompositePresentationActionContext.Provider>
     );
   }
   return (
@@ -245,7 +249,7 @@ const PresentationBlockView: React.FC<{
         : undefined;
       return (
         <InteractivePlanBlock
-          key={`${JSON.stringify(block)}:${stateKey ?? "ephemeral"}`}
+          key={blockId}
           block={block}
           stateKey={stateKey}
         />
@@ -289,15 +293,26 @@ const PresentationBlockView: React.FC<{
       return <PresentationDiagram data={block} />;
     case "chart":
       return <ChartVisualRenderer data={block.chart} />;
-    case "questionnaire":
-      return <QuestionnaireBlockView block={block} onSelectSuggestion={onSelectSuggestion} />;
+    case "questionnaire": {
+      const stateKey = interactiveUiStateScope
+        ? createInteractiveUiStateKey({ ...interactiveUiStateScope, blockId })
+        : undefined;
+      return (
+        <QuestionnaireBlockView
+          key={blockId}
+          block={block}
+          onSelectSuggestion={onSelectSuggestion}
+          stateKey={stateKey}
+        />
+      );
+    }
     case "decision_guide": {
       const stateKey = interactiveUiStateScope
         ? createInteractiveUiStateKey({ ...interactiveUiStateScope, blockId })
         : undefined;
       return (
         <DecisionGuideBlockView
-          key={`${blockId}:${stateKey ?? "ephemeral"}`}
+          key={blockId}
           block={block}
           onSelectSuggestion={onSelectSuggestion}
           stateKey={stateKey}
@@ -328,8 +343,20 @@ const PresentationBlockView: React.FC<{
 const QuestionnaireBlockView: React.FC<{
   block: PresentationQuestionnaireBlock;
   onSelectSuggestion?: (prompt: string) => void;
-}> = ({ block, onSelectSuggestion }) => {
-  const [selectedChoice, setSelectedChoice] = React.useState<string | null>(null);
+  stateKey?: string;
+}> = ({ block, onSelectSuggestion, stateKey }) => {
+  const [selectedChoice, setSelectedChoice] = React.useState<string | null>(() => {
+    const saved = readInteractiveUiState(stateKey);
+    const choice =
+      saved && typeof saved === "object" && !Array.isArray(saved)
+        ? (saved as Record<string, unknown>).selectedChoice
+        : undefined;
+    return typeof choice === "string" && block.choices.includes(choice) ? choice : null;
+  });
+  React.useEffect(() => {
+    if (!stateKey) return;
+    writeInteractiveUiState(stateKey, { selectedChoice });
+  }, [selectedChoice, stateKey]);
 
   return (
     <section
@@ -746,7 +773,6 @@ const PresentationDiagram: React.FC<{ data: PresentationDiagramBlock }> = ({ dat
           aria-label="Interactive diagram canvas"
         >
           <ReactFlow
-            key={direction}
             nodes={nodes}
             edges={edges}
             nodeTypes={saraDiagramNodeTypes}

@@ -162,8 +162,9 @@ async function auditRenderedSvg(container: Locator): Promise<LabelAuditResult> {
 test.describe("Sara Visual Pipeline E2E (Chromium + WebKit)", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/visual-pipeline-preview.html");
-    await expect(page.locator(".chat-diagram-rendering")).toHaveCount(0);
-    await expect(page.locator("[data-testid='case-compact-flowchart'] svg").first()).toBeVisible();
+    const renderedDiagrams = page.locator(".diagram-render-reveal svg");
+    await expect(renderedDiagrams).toHaveCount(5);
+    await expect(renderedDiagrams.first()).toBeVisible();
   });
 
   test("renders flowchart with visible labels, non-zero bounding box, and >= 4.5:1 contrast", async ({

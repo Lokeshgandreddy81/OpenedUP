@@ -74,7 +74,8 @@ function parseCall(source: string): OpenUiCall | null {
   while (index < source.length) {
     index = skipWhitespace(source, index);
     if (source[index] === ")") {
-      return index === source.length - 1 ? { name, args } : null;
+      const rest = source.slice(index + 1).trim();
+      return rest === "" || rest === ";" ? { name, args } : null;
     }
 
     const stringValue = parseString(source, index);
@@ -94,7 +95,8 @@ function parseCall(source: string): OpenUiCall | null {
 
     index = skipWhitespace(source, index);
     if (source[index] === ")") {
-      return index === source.length - 1 ? { name, args } : null;
+      const rest = source.slice(index + 1).trim();
+      return rest === "" || rest === ";" ? { name, args } : null;
     }
     if (source[index] !== ",") return null;
     index = skipWhitespace(source, index + 1);
@@ -127,9 +129,9 @@ export function adaptOpenUiSaraSurface(input: unknown): OpenUiSurfaceResult {
     if (equalsIndex < 0)
       return invalid("Each OpenUI line must be a component assignment.", `line.${lineIndex + 1}`);
     const name = line.slice(0, equalsIndex).trim();
-    if (!/^[a-z_][a-z0-9_]*$/.test(name) || statements.has(name)) {
+    if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(name) || statements.has(name)) {
       return invalid(
-        "Statement names must be unique lowercase identifiers.",
+        "Statement names must be unique identifiers.",
         `line.${lineIndex + 1}`
       );
     }

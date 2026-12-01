@@ -223,7 +223,11 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const hasGoogleKey = hasKey("google");
 
   useEffect(() => {
-    if (!isModelDropdownOpen || !userId || !hasGoogleKey) return;
+    if (!userId || !hasGoogleKey) {
+      setGoogleModelAvailability(null);
+      return;
+    }
+    if (!isModelDropdownOpen) return;
     let active = true;
     setIsCheckingGoogleModels(true);
     void authenticatedChatFetch(
