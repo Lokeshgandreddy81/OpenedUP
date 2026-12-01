@@ -847,6 +847,9 @@ const PresentationProjectHealthBlockSchema = z
             title: z.string().trim().min(1).max(160),
             basis: z.string().trim().min(1).max(300),
             mitigation: z.string().trim().min(1).max(300).optional(),
+            likelihood: z.enum(["low", "medium", "high"]).optional(),
+            impact: z.enum(["low", "medium", "high"]).optional(),
+            urgency: z.enum(["low", "medium", "high"]).optional(),
           })
           .strict()
       )
@@ -917,11 +920,18 @@ const PresentationAssumptionTestBlockSchema = z
     experiment: z.string().trim().min(1).max(400),
     timebox: z.string().trim().min(1).max(120),
     observation: z.string().trim().min(1).max(300),
-    steps: z.array(z.object({
-      id: z.string().trim().min(1).max(64),
-      title: z.string().trim().min(1).max(120),
-      body: z.string().trim().min(1).max(300),
-    }).strict()).min(2).max(5),
+    steps: z
+      .array(
+        z
+          .object({
+            id: z.string().trim().min(1).max(64),
+            title: z.string().trim().min(1).max(120),
+            body: z.string().trim().min(1).max(300),
+          })
+          .strict()
+      )
+      .min(2)
+      .max(5),
     successCriteria: z.array(z.string().trim().min(1).max(240)).min(1).max(4),
     contraryEvidence: z.array(z.string().trim().min(1).max(240)).min(1).max(4),
     guardrails: z.array(z.string().trim().min(1).max(240)).min(1).max(4),
@@ -942,6 +952,146 @@ const PresentationAssumptionTestBlockSchema = z
     });
   });
 
+const PresentationIntelligenceActivityBlockSchema = z
+  .object({
+    kind: z.literal("intelligence_activity"),
+    title: z.string().trim().min(1).max(160),
+    entries: z
+      .array(
+        z
+          .object({
+            id: z.string().trim().min(1).max(64),
+            category: z.enum(["analysis", "assumption_change", "recommendation"]),
+            summary: z.string().trim().min(1).max(400),
+            dateText: z.string().trim().min(1).max(64).optional(),
+          })
+          .strict()
+      )
+      .min(1)
+      .max(12),
+  })
+  .strict()
+  .superRefine((block, context) => {
+    const ids = new Set<string>();
+    block.entries.forEach((entry, index) => {
+      if (ids.has(entry.id)) {
+        context.addIssue({
+          code: "custom",
+          path: ["entries", index, "id"],
+          message: "Intelligence activity IDs must be unique.",
+        });
+      }
+      ids.add(entry.id);
+    });
+  });
+
+const PresentationDependencyExplorerBlockSchema = z
+  .object({
+    kind: z.literal("dependency_explorer"),
+    title: z.string().trim().min(1).max(160),
+    nodes: z
+      .array(
+        z
+          .object({
+            id: z.string().trim().min(1).max(64),
+            title: z.string().trim().min(1).max(160),
+            type: z.enum(["decision", "task", "milestone"]),
+          })
+          .strict()
+      )
+      .min(2)
+      .max(30),
+    dependencies: z
+      .array(
+        z
+          .object({
+            prerequisiteId: z.string().trim().min(1).max(64),
+            dependentId: z.string().trim().min(1).max(64),
+            reason: z.string().trim().min(1).max(300).optional(),
+          })
+          .strict()
+      )
+      .min(1)
+      .max(60),
+  })
+  .strict()
+  .superRefine((block, context) => {
+    const nodeIds = new Set<string>();
+    block.nodes.forEach((node, index) => {
+      if (nodeIds.has(node.id)) {
+        context.addIssue({
+          code: "custom",
+          path: ["nodes", index, "id"],
+          message: "Dependency explorer node IDs must be unique.",
+        });
+      }
+      nodeIds.add(node.id);
+    });
+
+    const edgeKeys = new Set<string>();
+    const dependentsByPrerequisite = new Map<string, string[]>();
+    block.dependencies.forEach((dependency, index) => {
+      const { prerequisiteId, dependentId } = dependency;
+      if (!nodeIds.has(prerequisiteId)) {
+        context.addIssue({
+          code: "custom",
+          path: ["dependencies", index, "prerequisiteId"],
+          message: "Dependency prerequisite must reference a declared node.",
+        });
+      }
+      if (!nodeIds.has(dependentId)) {
+        context.addIssue({
+          code: "custom",
+          path: ["dependencies", index, "dependentId"],
+          message: "Dependency dependent must reference a declared node.",
+        });
+      }
+      if (prerequisiteId === dependentId) {
+        context.addIssue({
+          code: "custom",
+          path: ["dependencies", index],
+          message: "A node cannot depend on itself.",
+        });
+      }
+      const edgeKey = `${prerequisiteId}\u0000${dependentId}`;
+      if (edgeKeys.has(edgeKey)) {
+        context.addIssue({
+          code: "custom",
+          path: ["dependencies", index],
+          message: "Dependency links must be unique.",
+        });
+      }
+      edgeKeys.add(edgeKey);
+      dependentsByPrerequisite.set(prerequisiteId, [
+        ...(dependentsByPrerequisite.get(prerequisiteId) ?? []),
+        dependentId,
+      ]);
+    });
+
+    const visiting = new Set<string>();
+    const visited = new Set<string>();
+    let hasCycle = false;
+    const visit = (nodeId: string) => {
+      if (visiting.has(nodeId)) {
+        hasCycle = true;
+        return;
+      }
+      if (visited.has(nodeId)) return;
+      visiting.add(nodeId);
+      for (const dependentId of dependentsByPrerequisite.get(nodeId) ?? []) visit(dependentId);
+      visiting.delete(nodeId);
+      visited.add(nodeId);
+    };
+    for (const nodeId of nodeIds) visit(nodeId);
+    if (hasCycle) {
+      context.addIssue({
+        code: "custom",
+        path: ["dependencies"],
+        message: "Dependency links cannot form a cycle.",
+      });
+    }
+  });
+
 export const CompositePresentationBlockSchema = z.discriminatedUnion("kind", [
   PresentationTextBlockSchema,
   PresentationCalloutBlockSchema,
@@ -954,6 +1104,8 @@ export const CompositePresentationBlockSchema = z.discriminatedUnion("kind", [
   PresentationDecisionGuideBlockSchema,
   PresentationProjectHealthBlockSchema,
   PresentationAssumptionTestBlockSchema,
+  PresentationIntelligenceActivityBlockSchema,
+  PresentationDependencyExplorerBlockSchema,
 ]);
 
 export const CompositePresentationPayloadSchema = z.object({

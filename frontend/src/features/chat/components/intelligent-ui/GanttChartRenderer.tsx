@@ -206,7 +206,7 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({
         </div>
         </div>
         {schedule.warnings.length > 0 && (
-          <p className="mt-2 text-xs font-medium text-amber-700">
+          <p className="mt-2 text-xs font-medium text-neutral-700">
             Schedule details conflict. Burst, completion, turnaround, waiting, and average values
             shown here are derived from the plotted intervals and arrival times.
           </p>

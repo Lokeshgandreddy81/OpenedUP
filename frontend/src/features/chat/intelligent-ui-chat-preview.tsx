@@ -82,20 +82,38 @@ ${JSON.stringify({
     {
       kind: "assumption_test",
       title: "Check whether a shorter setup helps",
-      assumption: "New users finish setup more often when the first session takes under five minutes.",
+      assumption:
+        "New users finish setup more often when the first session takes under five minutes.",
       basis: "The current chat says several users leave during setup, but does not identify why.",
-      experiment: "Offer a shortened setup flow to a small group of new users and compare completion.",
+      experiment:
+        "Offer a shortened setup flow to a small group of new users and compare completion.",
       timebox: "One week or 20 new users",
-      observation: "Record eligible visits, setup completion, elapsed time, and any support request.",
+      observation:
+        "Record eligible visits, setup completion, elapsed time, and any support request.",
       steps: [
-        { id: "define", title: "Define the group", body: "Include the next 20 first-time users and use the same eligibility rule." },
-        { id: "offer", title: "Offer the shorter flow", body: "Show the shortened setup to each eligible user during the test window." },
-        { id: "review", title: "Review the record", body: "Compare completion and time with the prior four-week baseline." },
+        {
+          id: "define",
+          title: "Define the group",
+          body: "Include the next 20 first-time users and use the same eligibility rule.",
+        },
+        {
+          id: "offer",
+          title: "Offer the shorter flow",
+          body: "Show the shortened setup to each eligible user during the test window.",
+        },
+        {
+          id: "review",
+          title: "Review the record",
+          body: "Compare completion and time with the prior four-week baseline.",
+        },
       ],
       successCriteria: ["At least 16 of 20 eligible users complete setup."],
-      contraryEvidence: ["Fewer than 12 of 20 complete, or completion does not improve over baseline."],
+      contraryEvidence: [
+        "Fewer than 12 of 20 complete, or completion does not improve over baseline.",
+      ],
       guardrails: ["Do not remove required consent or security steps."],
-      nextDecision: "If the success criterion is met without a guardrail breach, consider a broader pilot; otherwise inspect where users still leave.",
+      nextDecision:
+        "If the success criterion is met without a guardrail breach, consider a broader pilot; otherwise inspect where users still leave.",
     },
   ],
 })}
@@ -314,6 +332,30 @@ const projectHealthContent = [
             title: "Integration handoff may slip",
             basis: "The integration owner is not identified in the supplied notes.",
             mitigation: "Confirm an owner and review the handoff date.",
+            likelihood: "medium",
+            impact: "high",
+            urgency: "high",
+          },
+          {
+            id: "access",
+            title: "Partner access setup could take longer",
+            basis: "Provisioning is still in progress according to the supplied update.",
+            likelihood: "high",
+            impact: "medium",
+            urgency: "medium",
+          },
+          {
+            id: "review",
+            title: "Review feedback may need another pass",
+            basis: "The review criteria are still being finalized.",
+            likelihood: "medium",
+            impact: "low",
+            urgency: "low",
+          },
+          {
+            id: "scope",
+            title: "Late scope change",
+            basis: "The update mentions a possible late request but gives no assessment.",
           },
         ],
         unknowns: ["Is the launch date fixed?", "Who owns the integration handoff?"],
@@ -341,6 +383,84 @@ const questionnaireContent = [
   }),
   "```",
 ].join("\n");
+
+const intelligenceActivityContent = [
+  "Recent updates from this chat, in the order they were discussed.",
+  "```sara-ui:composite",
+  JSON.stringify({
+    type: "composite",
+    title: "Intelligence activity",
+    blocks: [
+      {
+        kind: "intelligence_activity",
+        title: "Recent intelligence",
+        entries: [
+          {
+            id: "analysis-1",
+            category: "analysis",
+            summary:
+              "Compared the two launch options using the costs and timing shared in the conversation.",
+            dateText: "Nov 28",
+          },
+          {
+            id: "assumption-1",
+            category: "assumption_change",
+            summary:
+              "The delivery estimate changed after the team capacity assumption was revised from five to four people.",
+            dateText: "Nov 29",
+          },
+          {
+            id: "recommendation-1",
+            category: "recommendation",
+            summary: "Keep the smaller launch scope until partner access is confirmed.",
+          },
+        ],
+      },
+    ],
+  }),
+  "```",
+  "Dates appear only when they were included in the conversation context.",
+].join("\n\n");
+
+const dependencyExplorerContent = [
+  "These links come from the plan provided in this chat.",
+  "```sara-ui:composite",
+  JSON.stringify({
+    type: "composite",
+    title: "Plan dependencies",
+    blocks: [
+      {
+        kind: "dependency_explorer",
+        title: "Decision and delivery dependencies",
+        nodes: [
+          { id: "scope", title: "Confirm project scope", type: "decision" },
+          { id: "design", title: "Approve the design", type: "milestone" },
+          { id: "build", title: "Complete implementation", type: "task" },
+          { id: "review", title: "Run acceptance review", type: "milestone" },
+        ],
+        dependencies: [
+          {
+            prerequisiteId: "scope",
+            dependentId: "design",
+            reason: "The design review uses the agreed scope.",
+          },
+          {
+            prerequisiteId: "design",
+            dependentId: "build",
+            reason: "Implementation starts after design approval.",
+          },
+          {
+            prerequisiteId: "build",
+            dependentId: "review",
+            reason: "Acceptance review checks the completed implementation.",
+          },
+        ],
+      },
+    ],
+  }),
+  "```",
+  "No dates or unlisted dependencies are inferred.",
+].join("\n\n");
 
 const decisionGuideContent = [
   "Answer two questions to compare the planning trade-offs.",
@@ -468,17 +588,21 @@ function createMessage(caseName: string): ChatMessage {
                       ? projectPlanningContent
                       : caseName === "project-health"
                         ? projectHealthContent
-                        : caseName === "decision-guide"
-                          ? decisionGuideContent
-                          : caseName === "a2ui"
-                            ? a2uiContent
-                            : caseName === "questionnaire"
-                              ? questionnaireContent
-                              : caseName === "a2ui-invalid"
-                                ? invalidA2uiContent
-                                : caseName === "plan"
-                                  ? planContent
-                                  : validContent);
+                        : caseName === "intelligence-activity"
+                          ? intelligenceActivityContent
+                          : caseName === "dependency-explorer"
+                            ? dependencyExplorerContent
+                            : caseName === "decision-guide"
+                              ? decisionGuideContent
+                              : caseName === "a2ui"
+                                ? a2uiContent
+                                : caseName === "questionnaire"
+                                  ? questionnaireContent
+                                  : caseName === "a2ui-invalid"
+                                    ? invalidA2uiContent
+                                    : caseName === "plan"
+                                      ? planContent
+                                      : validContent);
   return {
     id: "assistant-preview",
     role: "assistant",

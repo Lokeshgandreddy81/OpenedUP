@@ -46,19 +46,29 @@ test("assumption tests require bounded evidence, observation, and uniquely ident
   const block = {
     kind: "assumption_test",
     title: "Test the onboarding assumption",
-    assumption: "New users finish setup more often when the first session takes under five minutes.",
+    assumption:
+      "New users finish setup more often when the first session takes under five minutes.",
     basis: "Several users leave during setup, but the reason is not known.",
     experiment: "Offer a shortened setup flow to a small group of new users.",
     timebox: "One week or 20 users",
     observation: "Record eligible visits, completion, elapsed time, and support requests.",
     steps: [
-      { id: "define", title: "Define the group", body: "Use one eligibility rule for all participants." },
-      { id: "review", title: "Review results", body: "Compare completion with the prior baseline." },
+      {
+        id: "define",
+        title: "Define the group",
+        body: "Use one eligibility rule for all participants.",
+      },
+      {
+        id: "review",
+        title: "Review results",
+        body: "Compare completion with the prior baseline.",
+      },
     ],
     successCriteria: ["At least 16 of 20 users complete setup."],
     contraryEvidence: ["Fewer than 12 of 20 complete."],
     guardrails: ["Keep required consent and security steps."],
-    nextDecision: "Consider a broader pilot only if the success criterion is met without a guardrail breach.",
+    nextDecision:
+      "Consider a broader pilot only if the success criterion is met without a guardrail breach.",
   };
   const payload = (candidate: unknown) => ({
     type: "composite",
@@ -67,7 +77,8 @@ test("assumption tests require bounded evidence, observation, and uniquely ident
   });
   assert.equal(CompositePresentationPayloadSchema.safeParse(payload(block)).success, true);
   assert.equal(
-    CompositePresentationPayloadSchema.safeParse(payload({ ...block, observation: undefined })).success,
+    CompositePresentationPayloadSchema.safeParse(payload({ ...block, observation: undefined }))
+      .success,
     false
   );
   for (const field of ["successCriteria", "contraryEvidence"] as const) {
@@ -87,11 +98,14 @@ test("assumption tests require bounded evidence, observation, and uniquely ident
     false
   );
   assert.equal(
-    CompositePresentationPayloadSchema.safeParse(payload({ ...block, title: "t".repeat(161) })).success,
+    CompositePresentationPayloadSchema.safeParse(payload({ ...block, title: "t".repeat(161) }))
+      .success,
     false
   );
   assert.equal(
-    CompositePresentationPayloadSchema.safeParse(payload({ ...block, observation: "o".repeat(301) })).success,
+    CompositePresentationPayloadSchema.safeParse(
+      payload({ ...block, observation: "o".repeat(301) })
+    ).success,
     false
   );
   assert.equal(
@@ -101,7 +115,8 @@ test("assumption tests require bounded evidence, observation, and uniquely ident
     false
   );
   assert.equal(
-    CompositePresentationPayloadSchema.safeParse(payload({ ...block, steps: [block.steps[0]] })).success,
+    CompositePresentationPayloadSchema.safeParse(payload({ ...block, steps: [block.steps[0]] }))
+      .success,
     false
   );
   assert.equal(
@@ -146,6 +161,37 @@ test("project health blocks enforce bounded fields, signal requirements, and col
     blocks: [candidate],
   });
   assert.equal(CompositePresentationPayloadSchema.safeParse(payload(block)).success, true);
+  assert.equal(
+    CompositePresentationPayloadSchema.safeParse(
+      payload({
+        ...block,
+        potentialRisks: [
+          { ...block.potentialRisks[0], likelihood: "low", impact: "medium", urgency: "high" },
+        ],
+      })
+    ).success,
+    true
+  );
+  for (const field of ["likelihood", "impact", "urgency"] as const) {
+    assert.equal(
+      CompositePresentationPayloadSchema.safeParse(
+        payload({
+          ...block,
+          potentialRisks: [{ ...block.potentialRisks[0], [field]: "certain" }],
+        })
+      ).success,
+      false
+    );
+  }
+  assert.equal(
+    CompositePresentationPayloadSchema.safeParse(
+      payload({
+        ...block,
+        potentialRisks: [{ ...block.potentialRisks[0], confidence: "high" }],
+      })
+    ).success,
+    false
+  );
   for (const overallSignal of [
     "no_reported_concern",
     "attention",
@@ -232,6 +278,63 @@ test("project health blocks enforce bounded fields, signal requirements, and col
           basis: "Reported.",
         })),
       })
+    ).success,
+    false
+  );
+});
+
+test("intelligence activity blocks preserve source order data and reject malformed entries", () => {
+  const block = {
+    kind: "intelligence_activity",
+    title: "Recent intelligence",
+    entries: [
+      {
+        id: "analysis",
+        category: "analysis",
+        summary: "A review was completed.",
+        dateText: "Nov 28",
+      },
+      { id: "assumption", category: "assumption_change", summary: "Capacity changed." },
+      { id: "recommendation", category: "recommendation", summary: "Keep the launch scope small." },
+    ],
+  };
+  const payload = (candidate: unknown) => ({
+    type: "composite",
+    title: "Activity",
+    blocks: [candidate],
+  });
+  assert.equal(CompositePresentationPayloadSchema.safeParse(payload(block)).success, true);
+  assert.equal(
+    CompositePresentationPayloadSchema.safeParse(
+      payload({ ...block, entries: [{ ...block.entries[0], category: "tool" }] })
+    ).success,
+    false
+  );
+  assert.equal(
+    CompositePresentationPayloadSchema.safeParse(
+      payload({
+        ...block,
+        entries: [
+          { ...block.entries[0], id: "duplicate" },
+          { ...block.entries[1], id: "duplicate" },
+        ],
+      })
+    ).success,
+    false
+  );
+  assert.equal(
+    CompositePresentationPayloadSchema.safeParse(
+      payload({ ...block, entries: [{ ...block.entries[0], dateText: "x".repeat(65) }] })
+    ).success,
+    false
+  );
+  assert.equal(
+    CompositePresentationPayloadSchema.safeParse(payload({ ...block, entries: [] })).success,
+    false
+  );
+  assert.equal(
+    CompositePresentationPayloadSchema.safeParse(
+      payload({ ...block, entries: [{ ...block.entries[0], timestamp: "invented" }] })
     ).success,
     false
   );
@@ -773,4 +876,70 @@ test("MermaidPayloadSchema: validates chart bounds and nonempty requirement", ()
     chart: "graph TD\nA --> B",
   });
   assert.equal(validRes.success, true);
+});
+
+test("dependency explorers require bounded, explicit, acyclic prerequisite links", () => {
+  const block = {
+    kind: "dependency_explorer",
+    title: "Delivery dependencies",
+    nodes: [
+      { id: "scope", title: "Confirm scope", type: "decision" },
+      { id: "build", title: "Complete implementation", type: "task" },
+      { id: "review", title: "Run acceptance review", type: "milestone" },
+    ],
+    dependencies: [
+      {
+        prerequisiteId: "scope",
+        dependentId: "build",
+        reason: "Implementation uses the agreed scope.",
+      },
+      { prerequisiteId: "build", dependentId: "review" },
+    ],
+  };
+  const payload = (candidate: unknown) => ({
+    type: "composite",
+    title: "Plan dependencies",
+    blocks: [candidate],
+  });
+
+  assert.equal(CompositePresentationPayloadSchema.safeParse(payload(block)).success, true);
+  assert.equal(
+    CompositePresentationPayloadSchema.safeParse(
+      payload({
+        ...block,
+        dependencies: [{ prerequisiteId: "unknown", dependentId: "build" }],
+      })
+    ).success,
+    false
+  );
+  assert.equal(
+    CompositePresentationPayloadSchema.safeParse(
+      payload({
+        ...block,
+        dependencies: [{ prerequisiteId: "build", dependentId: "build" }],
+      })
+    ).success,
+    false
+  );
+  assert.equal(
+    CompositePresentationPayloadSchema.safeParse(
+      payload({
+        ...block,
+        dependencies: [
+          { prerequisiteId: "scope", dependentId: "build" },
+          { prerequisiteId: "build", dependentId: "scope" },
+        ],
+      })
+    ).success,
+    false
+  );
+  assert.equal(
+    CompositePresentationPayloadSchema.safeParse(
+      payload({
+        ...block,
+        dependencies: [block.dependencies[0], block.dependencies[0]],
+      })
+    ).success,
+    false
+  );
 });

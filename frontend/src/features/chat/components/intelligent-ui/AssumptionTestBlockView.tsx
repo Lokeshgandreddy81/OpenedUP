@@ -5,16 +5,16 @@ export const AssumptionTestBlockView: React.FC<{ block: PresentationAssumptionTe
   block,
 }) => (
   <section
-    className="min-w-0 space-y-4 rounded-2xl border border-neutral-200 bg-white p-4 sm:p-5"
+    className="min-w-0 space-y-4 py-1 sm:p-5"
     data-presentation-block="assumption_test"
     aria-label={block.title}
   >
     <header className="min-w-0 space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="rounded-full bg-brand-purple/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-brand-purple">
+        <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-600">
           Assumption test
         </span>
-        <span className="rounded-full bg-neutral-100 px-2.5 py-1 text-[11px] text-neutral-600">
+        <span className="text-[11px] text-neutral-600">
           Suggested timebox: {block.timebox}
         </span>
       </div>
@@ -23,7 +23,7 @@ export const AssumptionTestBlockView: React.FC<{ block: PresentationAssumptionTe
       </h3>
     </header>
 
-    <div className="min-w-0 space-y-2 rounded-xl bg-neutral-50 p-3.5">
+    <div className="min-w-0 space-y-2">
       <h4 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-neutral-500">
         Assumption
       </h4>
@@ -38,16 +38,17 @@ export const AssumptionTestBlockView: React.FC<{ block: PresentationAssumptionTe
       <p className="mt-1 break-words text-[13px] leading-5 text-neutral-700">
         {block.experiment}
       </p>
-      <ol className="mt-3 grid min-w-0 gap-2">
+      <ol
+        className="mt-3 grid min-w-0 gap-1"
+        style={{ listStyleType: "none" }}
+      >
         {block.steps.map((step, index) => (
-          <li key={step.id} className="flex min-w-0 gap-3 rounded-xl bg-neutral-100/80 p-3">
-            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-[11px] font-semibold tabular-nums text-white">
-              {index + 1}
-            </span>
-            <div className="min-w-0 break-words">
-              <h5 className="text-[13px] font-semibold text-neutral-900">{step.title}</h5>
-              <p className="mt-1 text-[12.5px] leading-5 text-neutral-600">{step.body}</p>
-            </div>
+          <li key={step.id} className="min-w-0 py-0.5">
+            <h5 className="break-words text-[13px] font-semibold text-neutral-900">
+              <span className="mr-1.5 font-normal tabular-nums text-neutral-500">{index + 1}.</span>
+              {step.title}
+            </h5>
+            <p className="mt-1 break-words text-[12.5px] leading-5 text-neutral-600">{step.body}</p>
           </li>
         ))}
       </ol>
@@ -63,14 +64,14 @@ export const AssumptionTestBlockView: React.FC<{ block: PresentationAssumptionTe
         Proposed before the experiment
       </p>
       <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-        <CriteriaList title="Success criteria" items={block.successCriteria} tone="green" />
-        <CriteriaList title="Contrary evidence" items={block.contraryEvidence} tone="amber" />
+        <CriteriaList title="Success criteria" items={block.successCriteria} />
+        <CriteriaList title="Contrary evidence" items={block.contraryEvidence} />
       </div>
     </div>
 
     <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-      <CriteriaList title="Guardrails" items={block.guardrails} tone="neutral" />
-      <div className="min-w-0 rounded-xl border border-neutral-200 p-3.5">
+      <CriteriaList title="Guardrails" items={block.guardrails} />
+      <div className="min-w-0 p-3.5">
         <h4 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-neutral-500">
           Next decision
         </h4>
@@ -80,18 +81,11 @@ export const AssumptionTestBlockView: React.FC<{ block: PresentationAssumptionTe
   </section>
 );
 
-const toneClasses = {
-  green: "border-emerald-200 bg-emerald-50/60",
-  amber: "border-amber-200 bg-amber-50/60",
-  neutral: "border-neutral-200 bg-neutral-50",
-} as const;
-
 const CriteriaList: React.FC<{
   title: string;
   items: string[];
-  tone: keyof typeof toneClasses;
-}> = ({ title, items, tone }) => (
-  <div className={`min-w-0 rounded-xl border p-3.5 ${toneClasses[tone]}`}>
+}> = ({ title, items }) => (
+  <div className="min-w-0 p-3.5">
     <h4 className="break-words text-[12px] font-semibold uppercase tracking-[0.08em] text-neutral-700">
       {title}
     </h4>

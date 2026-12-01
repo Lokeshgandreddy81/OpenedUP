@@ -2297,7 +2297,7 @@ select:focus-visible,
   z-index: 2;
   padding: 0.8rem 0.9rem;
   border-bottom: 1px solid #e7e7e7;
-  background: rgb(23 23 23 / 4%);
+  background: transparent;
   color: #525252;
   font-size: 0.76rem;
   font-weight: 600;
@@ -2311,11 +2311,9 @@ select:focus-visible,
 .comparison-workspace-table tbody tr + tr > * {
   border-top: 1px solid #ededed;
 }
-.comparison-workspace-table tbody tr[data-best-match="true"] {
-  background: rgb(23 23 23 / 5%);
-}
+.comparison-workspace-table tbody tr[data-best-match="true"],
 .comparison-workspace-table tbody tr:hover {
-  background: rgb(23 23 23 / 7%);
+  background: transparent;
 }
 .comparison-workspace-table tbody th,
 .comparison-workspace-table tbody td {
@@ -2326,9 +2324,6 @@ select:focus-visible,
   min-width: 9rem;
   color: #171717;
   font-weight: 600;
-}
-.comparison-workspace-table tbody tr[data-best-match="true"] > th {
-  box-shadow: inset 2px 0 #525252;
 }
 .comparison-workspace-weight-label {
   display: block;
@@ -2348,17 +2343,17 @@ select:focus-visible,
 }
 .comparison-workspace-best-match {
   display: inline-flex;
+  width: max-content;
+  max-width: 100%;
   align-items: center;
+  white-space: nowrap;
   gap: 0.25rem;
   margin-top: 0.45rem;
-  padding: 0.2rem 0.45rem;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 65%);
-  box-shadow: inset 0 0 0 1px #e5e5e5;
   color: #404040;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
 }
 .comparison-workspace-remove {
   display: inline-flex;

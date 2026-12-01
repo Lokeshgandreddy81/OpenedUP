@@ -287,7 +287,15 @@ export interface PresentationProjectHealthBlock {
     note?: string;
   }>;
   blockers: Array<{ id: string; title: string; basis: string }>;
-  potentialRisks: Array<{ id: string; title: string; basis: string; mitigation?: string }>;
+  potentialRisks: Array<{
+    id: string;
+    title: string;
+    basis: string;
+    mitigation?: string;
+    likelihood?: "low" | "medium" | "high";
+    impact?: "low" | "medium" | "high";
+    urgency?: "low" | "medium" | "high";
+  }>;
   unknowns: string[];
 }
 
@@ -306,6 +314,32 @@ export interface PresentationAssumptionTestBlock {
   nextDecision: string;
 }
 
+export interface PresentationIntelligenceActivityBlock {
+  kind: "intelligence_activity";
+  title: string;
+  entries: Array<{
+    id: string;
+    category: "analysis" | "assumption_change" | "recommendation";
+    summary: string;
+    dateText?: string;
+  }>;
+}
+
+export interface PresentationDependencyExplorerBlock {
+  kind: "dependency_explorer";
+  title: string;
+  nodes: Array<{
+    id: string;
+    title: string;
+    type: "decision" | "task" | "milestone";
+  }>;
+  dependencies: Array<{
+    prerequisiteId: string;
+    dependentId: string;
+    reason?: string;
+  }>;
+}
+
 export type CompositePresentationBlock =
   | PresentationTextBlock
   | PresentationCalloutBlock
@@ -317,7 +351,9 @@ export type CompositePresentationBlock =
   | PresentationQuestionnaireBlock
   | PresentationDecisionGuideBlock
   | PresentationProjectHealthBlock
-  | PresentationAssumptionTestBlock;
+  | PresentationAssumptionTestBlock
+  | PresentationIntelligenceActivityBlock
+  | PresentationDependencyExplorerBlock;
 
 export interface CompositePresentationPayload {
   type: "composite";

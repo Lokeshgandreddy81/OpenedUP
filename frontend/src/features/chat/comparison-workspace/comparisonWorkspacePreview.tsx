@@ -33,6 +33,10 @@ const payload: ComparisonTablePayload = {
       confidence: "high",
     },
   ],
+  recommendation: {
+    optionId: "Alpha",
+    rationale: "The supplied course sheet supports its lower price; quality still needs a source.",
+  },
 };
 
 const root = createRoot(document.getElementById("root")!);

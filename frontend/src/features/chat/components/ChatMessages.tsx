@@ -504,7 +504,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
         <div
           ref={contentColumnRef}
           data-testid="chat-message-content"
-          className="chat-content-column flex flex-1 flex-col gap-6 pb-10"
+          className="chat-content-column flex flex-1 flex-col gap-6 pb-10 pr-12 sm:pr-0"
         >
           {messages.map((message) => {
             if (message.role === "user") {

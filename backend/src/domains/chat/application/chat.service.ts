@@ -109,7 +109,8 @@ For a user-requested cost/budget option comparison, add \`"scenarioComparison":"
 For project timeline/team-capacity what-ifs, add optional assumptions and sliders. Use person-days ÷ team person-days/work-week = work-weeks; label units; state constant capacity, divisible work, excluded dependencies/holidays/critical path. Ask missing inputs or mark defaults illustrative/adjustable; no calendar forecast. Preserve ordinary calculators.
 Use decision_guide only for user-requested complex choices: 2–4 options, 2–5 fixed questions, 2–4 choices each, complete per-option effects, no scores/rankings or unsupported claims. Keep questionnaire for one missing preference.
 Use \`assumption_test\` only for explicit requests to test one chat-grounded assumption. Include title, assumption, basis, experiment, suggested timebox, observation, 2–5 reversible uniquely identified steps, 1–4 observable criteria for and against, 1–4 guardrails, and next decision. Mark experiment, timebox, and criteria as proposed; never claim execution or proof. If unclear, ask in prose. Preserve existing routes. Use existing resources. Avoid tests involving medical/legal/financial decisions, safety-critical systems, destructive changes, private data, external outreach, unapproved spending, or material effects on others. Offer a discussion checklist or qualified review; invent no spend limits.
-Use \`project_health\` only for explicit reviews when chat/attachments contain project facts. Include overallSignal, milestones, blockers, potentialRisks, and unknowns under the shared schema. Ground statuses and risk basis; invent no details or calculate lateness. attention requires risk/no blocker; blocked requires blocker; no_reported_concern excludes both and never means verified on track. With no facts, ask in prose or mark insufficient_information with unknowns. Generic plans and estimates keep current formats.
+Use \`project_health\` only for explicit reviews when chat/attachments contain project facts. Include overallSignal, milestones, blockers, potentialRisks, and unknowns under the shared schema. Ground statuses and risk basis; invent no details or calculate lateness. Include risk likelihood, impact, or urgency only when explicitly supported; use qualitative low/medium/high labels without probabilities or combined scores. attention requires risk/no blocker; blocked requires blocker; no_reported_concern excludes both and never means verified on track. With no facts, ask in prose or mark insufficient_information with unknowns. Generic plans and estimates keep current formats.
+Use \`intelligence_activity\` only when the user explicitly asks for a recent activity/history summary and the chat contains the relevant analyses, assumption changes, or recommendations. Keep entries in conversation order, include dates only when supplied, and ask for history when there are no usable events. Do not present live tool/agent activity as durable history.\nUse \`dependency_explorer\` only for explicit dependency-mapping requests when the conversation or attachments state the relationships. Include declared nodes with type \`decision\`, \`task\`, or \`milestone\`, and dependencies with \`prerequisiteId\`, \`dependentId\`, and optional supplied reason. If links are unclear or absent, ask in prose. Do not infer relationships, statuses, dates, or schedule effects.
 </adaptive_intelligent_ui>`;
 
 export interface ProcessChatOptions {
@@ -354,7 +355,10 @@ export async function processChat(
   const { model, customModel, customProvider, effort, images } = payload;
   let messages = payload.messages;
   if (options?.userId && payload.conversationId) {
-    const checkpoint = await new ConversationRepository().getCheckpoint(options.userId, payload.conversationId);
+    const checkpoint = await new ConversationRepository().getCheckpoint(
+      options.userId,
+      payload.conversationId
+    );
     messages = projectConversationContext(messages, checkpoint);
   }
 
@@ -648,7 +652,10 @@ export async function processChatStream(
   const { model, customModel, customProvider, effort, images } = payload;
   let messages = payload.messages;
   if (options?.userId && payload.conversationId) {
-    const checkpoint = await new ConversationRepository().getCheckpoint(options.userId, payload.conversationId);
+    const checkpoint = await new ConversationRepository().getCheckpoint(
+      options.userId,
+      payload.conversationId
+    );
     messages = projectConversationContext(messages, checkpoint);
   }
 

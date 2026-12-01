@@ -107,6 +107,23 @@ export function cellNeedsUnsourcedBadge(
   return cell.score !== undefined && !cellHasSourcedEvidence(cell, evidence);
 }
 
+export function getRecommendationEvidence(
+  data: ComparisonWorkspaceData
+): ComparisonWorkspaceEvidence[] {
+  const optionId = data.recommendation?.optionId;
+  if (!optionId) return [];
+  const evidenceById = new Map(data.evidence.map((item) => [item.id, item]));
+  const linkedIds = new Set<string>();
+  for (const cell of data.cells) {
+    if (cell.optionId !== optionId) continue;
+    for (const id of cell.evidenceIds ?? []) linkedIds.add(id);
+  }
+  return [...linkedIds].flatMap((id) => {
+    const item = evidenceById.get(id);
+    return item ? [item] : [];
+  });
+}
+
 export function rankComparisonOptions(
   options: ComparisonWorkspaceOption[],
   criteria: ComparisonWorkspaceCriterion[],
@@ -328,10 +345,22 @@ export const ComparisonWorkspace: React.FC<ComparisonWorkspaceProps> = ({
     () => new Map(data.evidence.map((item) => [item.id, item])),
     [data.evidence]
   );
+  const recommendationEvidence = useMemo(
+    () => getRecommendationEvidence(data),
+    [data]
+  );
   const cellByKey = useMemo(
     () => new Map(data.cells.map((cell) => [`${cell.optionId}\u0000${cell.criterionId}`, cell])),
     [data.cells]
   );
+  const recommendationEvidenceGaps = useMemo(() => {
+    const optionId = data.recommendation?.optionId;
+    if (!optionId) return [];
+    return data.criteria.flatMap((criterion) => {
+      const cell = cellByKey.get(`${optionId}\u0000${criterion.id}`);
+      return !cell || !cellHasSourcedEvidence(cell, data.evidence) ? [criterion.name] : [];
+    });
+  }, [data, cellByKey]);
   const chartPayload = useMemo(
     () => buildComparisonChartPayload(visibleOptions, data.criteria, data.cells),
     [visibleOptions, data.criteria, data.cells]
@@ -418,9 +447,13 @@ export const ComparisonWorkspace: React.FC<ComparisonWorkspaceProps> = ({
                   <div className="min-w-0">
                     <span className="block">{option.name}</span>
                     {option.id === bestOptionId && (
-                      <span className="comparison-workspace-best-match">
+                      <span
+                        className="comparison-workspace-best-match"
+                        aria-label="Best match"
+                        title="Best match"
+                      >
                         <Trophy size={12} aria-hidden="true" />
-                        Best match
+                        Top pick
                       </span>
                     )}
                   </div>
@@ -559,6 +592,15 @@ export const ComparisonWorkspace: React.FC<ComparisonWorkspaceProps> = ({
       </div>
 
       {comparisonContent}
+
+      {data.recommendation && (
+        <RecommendationEvidencePanel
+          optionName={data.options.find((option) => option.id === data.recommendation?.optionId)?.name ?? "Recommended option"}
+          rationale={data.recommendation.rationale}
+          evidence={recommendationEvidence}
+          gaps={recommendationEvidenceGaps}
+        />
+      )}
 
       <div
         className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
@@ -911,7 +953,7 @@ const CellScoreControl: React.FC<{
   }
 
   return (
-    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+    <div className="mt-1 flex min-w-0 flex-col items-start gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-1.5">
       <button
         ref={triggerRef}
         type="button"
@@ -922,7 +964,7 @@ const CellScoreControl: React.FC<{
         Score {score}/10
       </button>
       {isUserEdited ? (
-        <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-neutral-700">
+        <span className="text-[11px] font-medium text-neutral-700">
           Edited by you
         </span>
       ) : (
@@ -936,12 +978,12 @@ const CellScoreControl: React.FC<{
               )
             }
             aria-label={`Ask Sara to verify ${optionName} ${criterionName} estimate`}
-            className={`rounded-full border-0 bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-neutral-800 transition-colors hover:bg-neutral-200 ${focusRingNeutral}`}
+            className={`min-w-0 w-full max-w-full whitespace-normal break-words text-left text-[11px] font-medium text-neutral-800 underline-offset-2 hover:underline sm:w-auto ${focusRingNeutral}`}
           >
             Unsourced, estimate
           </button>
         ) : (
-          <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-neutral-800">
+          <span className="min-w-0 w-full max-w-full break-words text-[11px] font-medium text-neutral-800 sm:w-auto">
             Unsourced, estimate
           </span>
         ))
@@ -1039,12 +1081,104 @@ const WeightControl: React.FC<{
   );
 };
 
+const EVIDENCE_CONFIDENCE_LABELS: Record<ComparisonWorkspaceEvidence["confidence"], string> = {
+  high: "High confidence",
+  medium: "Medium confidence",
+  low: "Low confidence",
+  unsourced: "Unsourced",
+};
+
+export function summarizeRecommendationEvidence(
+  evidence: ComparisonWorkspaceEvidence[],
+  gaps: string[]
+): { supported: number; uncertain: number; missing: number } {
+  return {
+    supported: evidence.filter((item) => item.confidence === "high").length,
+    uncertain: evidence.filter((item) => item.confidence === "medium" || item.confidence === "low").length,
+    missing: evidence.filter((item) => item.confidence === "unsourced").length + gaps.length,
+  };
+}
+
+const RecommendationEvidencePanel: React.FC<{
+  optionName: string;
+  rationale: string;
+  evidence: ComparisonWorkspaceEvidence[];
+  gaps: string[];
+}> = ({ optionName, rationale, evidence, gaps }) => {
+  const summary = summarizeRecommendationEvidence(evidence, gaps);
+  return <section
+    aria-label="Recommendation evidence and confidence"
+    data-testid="recommendation-evidence-panel"
+    className="space-y-3 p-4"
+  >
+    <header>
+      <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-500">Recommendation</p>
+      <h4 className="mt-1 font-serif text-[17px] leading-5 text-neutral-950">{optionName}</h4>
+      <p className="mt-1 break-words text-[13px] leading-5 text-neutral-700">{rationale}</p>
+    </header>
+    <div className="border-t border-neutral-200 pt-3">
+      <h5 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-neutral-600">Evidence and confidence</h5>
+      <p id="evidence-confidence-map-help" className="sr-only">High confidence sources are well-supported. Medium and low confidence sources are uncertain. Unsourced items and criteria without sourced support are missing evidence.</p>
+      <dl aria-describedby="evidence-confidence-map-help" aria-label="Evidence confidence map" className="mt-2 grid grid-cols-1 divide-y divide-neutral-200 text-[12px] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        <div className="flex items-baseline justify-between gap-2 py-2 sm:flex-col sm:items-start sm:px-3 sm:first:pl-0 sm:first:pt-0">
+          <dt className="font-medium text-neutral-800">Well-supported</dt>
+          <dd className="tabular-nums text-neutral-700">{summary.supported} {summary.supported === 1 ? "source" : "sources"}</dd>
+        </div>
+        <div className="flex items-baseline justify-between gap-2 py-2 sm:flex-col sm:items-start sm:px-3 sm:pt-0">
+          <dt className="font-medium text-neutral-800">Uncertain</dt>
+          <dd className="tabular-nums text-neutral-700">{summary.uncertain} {summary.uncertain === 1 ? "source" : "sources"}</dd>
+        </div>
+        <div className="flex items-baseline justify-between gap-2 py-2 sm:flex-col sm:items-start sm:px-3 sm:pt-0">
+          <dt className="font-medium text-neutral-800">Missing evidence</dt>
+          <dd className="tabular-nums text-neutral-600">
+            {summary.missing} {summary.missing === 1 ? "evidence gap" : "evidence gaps"}
+          </dd>
+        </div>
+      </dl>
+      {evidence.length === 0 ? (
+        <p className="mt-1 text-[13px] leading-5 text-neutral-600">
+          No evidence is linked to this recommendation yet. Confidence is not established.
+        </p>
+      ) : (
+        <ul className="mt-2 space-y-2">
+          {evidence.map((item) => (
+            <li key={item.id} className="min-w-0 border-b border-neutral-200 py-3 last:border-b-0">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <p className="min-w-0 flex-1 break-words text-[13px] leading-5 text-neutral-800">{item.claim}</p>
+                <span className="shrink-0 text-[12px] font-medium text-neutral-700">
+                  {EVIDENCE_CONFIDENCE_LABELS[item.confidence]}
+                </span>
+              </div>
+              <div className="mt-1 text-[13px] text-neutral-700">
+                Source: {item.url ? (
+                  <a href={item.url} target="_blank" rel="noreferrer" className="underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700">
+                    {item.source}
+                  </a>
+                ) : item.source}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {gaps.length > 0 && (
+        <div className="mt-3 border-t border-neutral-200 pt-3">
+          <h6 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-600">Information gaps</h6>
+          <p className="mt-1 text-[12px] leading-5 text-neutral-600">No sourced evidence is linked for:</p>
+          <ul className="mt-1 list-disc pl-4 text-[12px] leading-5 text-neutral-600">
+            {gaps.map((gap) => <li key={gap}>{gap}</li>)}
+          </ul>
+        </div>
+      )}
+    </div>
+  </section>;
+};
+
 const EvidenceChip: React.FC<{ evidence: ComparisonWorkspaceEvidence }> = ({ evidence }) => {
   const label = evidence.source || evidence.claim;
   return evidence.url ? (
     <span role="listitem" className="inline-flex max-w-full">
       <a
-        className="inline-flex max-w-full items-center gap-1 rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] text-neutral-800 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700 focus-visible:ring-offset-1"
+        className="inline-flex max-w-full items-center gap-1 text-[10px] text-neutral-800 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700 focus-visible:ring-offset-1"
         href={evidence.url}
         target="_blank"
         rel="noreferrer"
@@ -1057,7 +1191,7 @@ const EvidenceChip: React.FC<{ evidence: ComparisonWorkspaceEvidence }> = ({ evi
   ) : (
     <span
       role="listitem"
-      className="inline-flex max-w-full rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] text-neutral-800"
+      className="inline-flex max-w-full text-[10px] text-neutral-800"
       title={evidence.claim}
     >
       <span className="truncate">{label}</span>

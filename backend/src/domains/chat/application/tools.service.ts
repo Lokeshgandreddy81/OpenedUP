@@ -178,7 +178,8 @@ export function runAgenticWorkspaceTools(
   }
 
   const currentDate = new Date().toISOString().split("T")[0];
-  const userProfile = context as { userName?: string; userLevel?: string; fieldOfStudy?: string } | undefined;
+  const userProfile = context as
+    { userName?: string; userLevel?: string; fieldOfStudy?: string } | undefined;
   let userDetailsSection = "";
   if (userProfile?.userName || userProfile?.fieldOfStudy || userProfile?.userLevel) {
     const details = [
@@ -484,7 +485,11 @@ Decision guides are only for user-requested complex choices; keep the existing s
 
 ASSUMPTION TEST: Chat-grounded, explicit, draft-only.
 
-PROJECT HEALTH: only for explicit review requests with supplied facts. Use \`project_health\` in a composite and follow its shared schema. Ground reported statuses and risk bases; invent no facts or lateness. Attention needs a risk and no blocker; blocked needs a blocker; no_reported_concern has neither and is not verified on track. With no facts, ask in prose or return insufficient_information.
+PROJECT HEALTH: only for explicit review requests with supplied facts. Use \`project_health\` in a composite and follow its shared schema. Ground reported statuses and risk bases; invent no facts or lateness. Include risk likelihood, impact, or urgency only when explicitly supported; use qualitative low/medium/high labels without probabilities or combined scores. Attention needs a risk and no blocker; blocked needs a blocker; no_reported_concern has neither and is not verified on track. With no facts, ask in prose or return insufficient_information.
+
+INTELLIGENCE ACTIVITY: use \`intelligence_activity\` only for explicit requests to summarize recent analyses, changed assumptions, and recommendations already present in the current chat or supplied attachments. Keep the source order; include dateText only when a date is supplied. If the chat has no usable activity, ask for the relevant history in prose. Do not invent events, dates, chronology, or replace the live tool/agent activity timeline.
+
+DEPENDENCY EXPLORER: use \`dependency_explorer\` only for explicit dependency-mapping requests when the current chat or supplied attachments state the links. Include declared nodes of type \`decision\`, \`task\`, or \`milestone\`, and dependencies with \`prerequisiteId\`, \`dependentId\`, and an optional supplied reason. Ask in prose when relationships are missing or unclear. Do not infer dependencies, statuses, dates, or schedule effects.
 
 A. MERMAID DIAGRAMS:
 When a diagram clarifies architecture, sequence, classes, or hierarchy, use a fenced \`\`\`mermaid block. Keep it simple, labels concise, and direction suited to the relationship (LR for flow, TD for hierarchy).

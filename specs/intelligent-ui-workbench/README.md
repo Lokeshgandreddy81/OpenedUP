@@ -2,19 +2,20 @@
 
 ## Next Agent Prompt
 
-Status: Slice 01 implementation complete on `codex/chat-intelligence-workbench`. Rename and duplicate use the existing per-message calculator state. Focused unit tests (8/8), workspace typecheck, and the saved-scenario Playwright flow (1/1) pass. Desktop and 375px mobile captures are saved under `assets/`; fresh screenshot critique passed after fixing mobile result alignment and action affordance. Next: proceed to Slice 02. Last updated 2026-12-01.
+Status: Slices 01–06 are implemented on `codex/chat-intelligence-workbench`. The work extends chat-scoped scenario state, project health, decision guides, comparison evidence, structured activity summaries, and explicit task dependencies. The status treatment uses Sara's neutral surface and text colors; health, evidence, and assumption criteria have no colored status pills. Desktop and 375px mobile captures are saved under `assets/`. Last updated 2026-12-01.
 
 ### Checklist
 
 - [x] [Slice 01 — Saved scenario actions](slices/01-saved-scenario-actions.md)
-- [ ] [Slice 02 — Project health overview and risk ordering](slices/02-health-risk-overview.md)
-- [ ] [Slice 03 — Decision history](slices/03-decision-history.md)
-- [ ] [Slice 04 — Evidence and confidence](slices/04-evidence-confidence.md)
-- [ ] [Slice 05 — Intelligence activity feed](slices/05-intelligence-activity-feed.md)
+- [x] [Slice 02 — Project health overview and risk ordering](slices/02-health-risk-overview.md)
+- [x] [Slice 03 — Decision history](slices/03-decision-history.md)
+- [x] [Slice 04 — Evidence and confidence](slices/04-evidence-confidence.md)
+- [x] [Slice 05 — Intelligence activity feed](slices/05-intelligence-activity-feed.md)
+- [x] [Slice 06 — Dependency explorer](slices/06-dependency-explorer.md)
 
 ## Goal
 
-Make saved what-if options and structured project analysis easier to review inside the chat that produced them. Complete the existing saved-scenario actions, make project health and risk ordering scannable, let users record decisions, connect recommendations with evidence and confidence, and present recent intelligence activity in one readable list.
+Make saved what-if options and structured project analysis easier to review inside the chat that produced them. Complete the existing saved-scenario actions, make project health and risk ordering scannable, let users record decisions, connect recommendations with evidence and confidence, present recent intelligence activity in one readable list, and expose explicitly stated task dependencies.
 
 ## Context and decisions
 
@@ -22,10 +23,12 @@ Make saved what-if options and structured project analysis easier to review insi
 - Preserve existing saved chats, structured payloads, and calculator state. Add optional fields and tolerant reads where state evolves; no data migration or hard cutover.
 - Existing coverage is substantial: `project_health` already renders reported milestones, blockers, risks, and unknowns; calculator scenarios can be browsed, compared, restored, and deleted; comparison cells can reference source evidence; chat already has a live activity timeline. Extend these owners instead of creating parallel storage or a second activity stream.
 - Keep all analysis grounded in the current chat or supplied attachments. Do not infer dates, likelihood, causal impact, confidence, or completed work from missing information. Mark unknowns explicitly.
+- Keep status and evidence labels on Sara's neutral surface and text colors; do not add green or amber fills, borders, or status pills.
 - Risk ordering uses explicit qualitative likelihood, impact, and urgency labels supplied in the structured report. Provide user-selectable sorting by one field at a time; do not calculate an aggregate score.
-- Decision history is an explicit, user-saved record in the decision guide block's existing chat-scoped state. It stores the chosen option, the user's reason, the assumptions they enter, and a timestamp. It does not modify the conversation transcript or project data.
+- Decision history is an explicit, user-saved record in the decision guide block's existing chat-scoped state. It stores the chosen option, the decision maker, the user's reason, the assumptions they enter, and a timestamp. Existing records without a maker remain readable and display “Not recorded.” It does not modify the conversation transcript or project data.
 - The evidence panel uses the existing comparison evidence references and confidence vocabulary. Show support at the recommendation and cell level, and identify missing or unsourced evidence without treating model confidence as fact.
 - The intelligence feed is a bounded structured snapshot in a chat response, not a new background event service. It may contain recent analyses, changed assumptions, and recommendations that are present in the conversation context; unknown timestamps remain absent.
+- The dependency explorer shows only explicit decision, task, and milestone prerequisite links from the current chat or attachments. It does not infer relationships, status, dates, or schedule effects.
 
 ## Slice graph
 
@@ -34,6 +37,7 @@ Make saved what-if options and structured project analysis easier to review insi
 3. **[Decision history](slices/03-decision-history.md).** Let users save and reopen a decision record from the existing decision guide, scoped to that guide message.
 4. **[Evidence and confidence](slices/04-evidence-confidence.md).** Make recommendation support, confidence labels, and evidence gaps readable in the existing comparison workspace.
 5. **[Intelligence activity feed](slices/05-intelligence-activity-feed.md).** Add a bounded feed block for recent analyses, changed assumptions, and recommendations in the current chat.
+6. **[Dependency explorer](slices/06-dependency-explorer.md).** Render explicitly supplied prerequisite links among decisions, tasks, and milestones without deriving schedule effects.
 
 ## Verification and review
 
@@ -46,3 +50,8 @@ Make saved what-if options and structured project analysis easier to review insi
 ## Out of scope
 
 Project-level records, cross-chat or cross-device scenario libraries, risk probability/aggregate scores, inferred schedules, autonomous experiment execution, automatic decision extraction, and background event collection.
+
+## Known issues
+
+- `npm run verify:intelligent-ui` still has two existing comparison smoke failures: dragging the Price weight slider leaves it at `5` rather than `0`, and one composite presentation node exceeds its card bounds on mobile. The focused evidence-map and dependency-explorer browser flows pass; these failures are outside the two current slices.
+- On narrow screens, the shared assistant response column constrains the decision log and dependency explorer, so longer text wraps more heavily. The comparison workspace also hides Quality and Weighted score columns on mobile; its evidence map identifies missing support, but the hidden-column presentation needs a separate chat-layout/table pass.

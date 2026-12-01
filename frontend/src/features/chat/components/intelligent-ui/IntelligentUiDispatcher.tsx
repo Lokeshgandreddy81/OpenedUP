@@ -194,7 +194,7 @@ export const IntelligentUiDispatcher: React.FC<IntelligentUiDispatcherProps> = (
 );
 
 const ValidationNotice: React.FC<{ issues: VisualIssue[] }> = ({ issues }) => (
-  <details className="my-2 text-xs text-amber-800">
+  <details className="my-2 text-xs text-neutral-600">
     <summary className="w-fit cursor-pointer font-medium">Check visual details</summary>
     <ul className="mt-1 list-disc space-y-1 pl-5">
       {issues.map((issue, index) => (

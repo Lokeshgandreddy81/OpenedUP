@@ -32,7 +32,9 @@ import type {
 import { ChartVisualRenderer } from "./ChartVisualRenderer";
 import { AssumptionTestBlockView } from "./AssumptionTestBlockView";
 import { DecisionGuideBlockView } from "./DecisionGuideBlockView";
+import { DependencyExplorerBlockView } from "./DependencyExplorerBlockView";
 import { ProjectHealthBlockView } from "./ProjectHealthBlockView";
+import { IntelligenceActivityBlockView } from "./IntelligenceActivityBlockView";
 import {
   createInteractiveUiStateKey,
   readInteractiveUiState,
@@ -50,12 +52,6 @@ const CompositePresentationActionContext = React.createContext<{
   onSelectSuggestion?: (prompt: string) => void;
   interactiveUiStateScope?: InteractiveUiMessageScope;
 }>({});
-
-const calloutStyles = {
-  insight: "bg-blue-50/80 text-blue-950",
-  example: "bg-emerald-50/80 text-emerald-950",
-  caution: "bg-amber-50/80 text-amber-950",
-} as const;
 
 export const CompositePresentationRenderer: React.FC<CompositePresentationRendererProps> = ({
   data,
@@ -205,7 +201,7 @@ const PresentationBlockView: React.FC<{
     case "callout":
       return (
         <aside
-          className={`rounded-xl border-0 px-4 py-3.5 ${calloutStyles[block.tone]}`}
+          className="rounded-xl border-0 bg-transparent px-4 py-3.5 text-neutral-800"
           data-presentation-block="callout"
         >
           {block.title && <h3 className="text-[13px] font-semibold">{block.title}</h3>}
@@ -290,10 +286,25 @@ const PresentationBlockView: React.FC<{
       return <ChartVisualRenderer data={block.chart} />;
     case "questionnaire":
       return <QuestionnaireBlockView block={block} onSelectSuggestion={onSelectSuggestion} />;
-    case "decision_guide":
-      return <DecisionGuideBlockView block={block} onSelectSuggestion={onSelectSuggestion} />;
+    case "decision_guide": {
+      const stateKey = interactiveUiStateScope
+        ? createInteractiveUiStateKey({ ...interactiveUiStateScope, blockId })
+        : undefined;
+      return (
+        <DecisionGuideBlockView
+          key={`${blockId}:${stateKey ?? "ephemeral"}`}
+          block={block}
+          onSelectSuggestion={onSelectSuggestion}
+          stateKey={stateKey}
+        />
+      );
+    }
     case "project_health":
       return <ProjectHealthBlockView block={block} />;
+    case "intelligence_activity":
+      return <IntelligenceActivityBlockView block={block} />;
+    case "dependency_explorer":
+      return <DependencyExplorerBlockView block={block} />;
     case "assumption_test":
       return <AssumptionTestBlockView block={block} />;
   }

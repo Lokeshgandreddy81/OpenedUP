@@ -414,7 +414,7 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
                 <div
                   className={`flex h-12 w-11 sm:w-12 items-center justify-center rounded-xl font-mono text-sm font-semibold tabular-nums transition-all duration-150 ${
                     isTargetMatch
-                      ? "bg-emerald-600 text-white scale-105 shadow-xs"
+                      ? "bg-neutral-900 text-white scale-105 shadow-xs"
                       : isMid
                         ? "bg-neutral-900 text-white shadow-xs"
                         : isInActiveRange
@@ -454,9 +454,7 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
       {/* Result / Conclusion Banner */}
       {isSearchComplete && effectiveResult && (
         <div
-          className={`flex flex-wrap items-center justify-between gap-2 text-sm ${
-            effectiveResult.found ? "text-emerald-800" : "text-amber-800"
-          }`}
+          className="flex flex-wrap items-center justify-between gap-2 text-sm text-neutral-700"
         >
           <span>
             {effectiveResult.found ? (
@@ -473,9 +471,7 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
             )}
           </span>
           <span
-            className={`font-mono text-xs font-semibold ${
-              effectiveResult.found ? "text-emerald-700" : "text-amber-700"
-            }`}
+            className="font-mono text-xs font-semibold text-neutral-700"
           >
             {effectiveResult.timeComplexity}
           </span>

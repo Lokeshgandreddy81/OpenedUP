@@ -168,8 +168,8 @@ export const ExecutionPipelineRenderer: React.FC<ExecutionPipelineRendererProps>
           )}
 
           {activeStage.runtimeRealityNote && (
-            <div className="mt-3 rounded-lg border border-amber-200/80 bg-amber-50/50 p-3 text-[13px] leading-5 text-amber-900">
-              <span className="mr-1.5 font-semibold text-amber-800">Runtime note:</span>
+            <div className="mt-3 p-3 text-[13px] leading-5 text-neutral-700">
+              <span className="mr-1.5 font-semibold text-neutral-800">Runtime note:</span>
               {activeStage.runtimeRealityNote}
             </div>
           )}

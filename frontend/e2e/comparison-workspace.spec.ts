@@ -138,7 +138,7 @@ test.describe("comparison workspace integration", () => {
     if (resultBounds && priorityBounds) expect(resultBounds.y).toBeLessThan(priorityBounds.y);
     const alphaRow = page.getByRole("row", { name: /Alpha/ });
     const betaRow = page.getByRole("row", { name: /Beta/ });
-    await expect(alphaRow).toContainText("Best match");
+    await expect(alphaRow.locator(".comparison-workspace-best-match")).toContainText("Top pick");
 
     const priceWeight = page.getByRole("slider", { name: "Price weight" });
     const bounds = await priceWeight.boundingBox();
@@ -152,12 +152,12 @@ test.describe("comparison workspace integration", () => {
     await page.mouse.up();
 
     await expect(priceWeight).toHaveValue("0");
-    await expect(betaRow).toContainText("Best match");
-    await expect(alphaRow).not.toContainText("Best match");
+    await expect(betaRow.locator(".comparison-workspace-best-match")).toContainText("Top pick");
+    await expect(alphaRow.locator(".comparison-workspace-best-match")).toHaveCount(0);
 
     await page.getByRole("button", { name: "Undo" }).click();
-    await expect(alphaRow).toContainText("Best match");
-    await expect(betaRow).not.toContainText("Best match");
+    await expect(alphaRow.locator(".comparison-workspace-best-match")).toContainText("Top pick");
+    await expect(betaRow.locator(".comparison-workspace-best-match")).toHaveCount(0);
 
     await page.getByRole("button", { name: "Switch to text" }).click();
     await expect(page.getByRole("group", { name: "View mode" })).toBeVisible();
@@ -208,18 +208,12 @@ test.describe("comparison workspace integration", () => {
     }));
     expect(tableStyle.backgroundColor).toBe("rgba(0, 0, 0, 0)");
     expect(["oklch(0.269 0 none)", "rgb(38, 38, 38)"]).toContain(tableStyle.color);
-    expect(tableStyle.headerBackground).not.toBe("rgba(0, 0, 0, 0)");
-    expect(tableStyle.winnerBackground).not.toBe("rgba(0, 0, 0, 0)");
+    expect(tableStyle.headerBackground).toBe("rgba(0, 0, 0, 0)");
+    expect(tableStyle.winnerBackground).toBe("rgba(0, 0, 0, 0)");
 
-    for (const { badge, backgroundColors } of [
-      {
-        badge: page.locator("tbody").getByText("Best match").first(),
-        backgroundColors: ["rgba(255, 255, 255, 0.65)"],
-      },
-      {
-        badge: page.locator("tbody").getByText("Unsourced, estimate").first(),
-        backgroundColors: ["oklch(0.97 0 none)", "rgb(245, 245, 245)"],
-      },
+    for (const badge of [
+      page.locator("tbody .comparison-workspace-best-match").first(),
+      page.locator("tbody").getByText("Unsourced, estimate").first(),
     ]) {
       const badgeStyle = await badge.evaluate((element) => ({
         borderWidth: getComputedStyle(element).borderTopWidth,
@@ -227,7 +221,7 @@ test.describe("comparison workspace integration", () => {
         color: getComputedStyle(element).color,
       }));
       expect(badgeStyle.borderWidth).toBe("0px");
-      expect(backgroundColors).toContain(badgeStyle.backgroundColor);
+      expect(badgeStyle.backgroundColor).toBe("rgba(0, 0, 0, 0)");
       expect(["oklch(0.269 0 none)", "rgb(38, 38, 38)", "rgb(64, 64, 64)"]).toContain(
         badgeStyle.color
       );
@@ -597,7 +591,7 @@ test.describe("comparison workspace integration", () => {
     expect(visualMetrics.titleFont.toLowerCase()).toContain("serif");
     expect(visualMetrics.titleColor).not.toBe("rgb(0, 0, 0)");
     expect(visualMetrics.calloutColor).not.toBe("rgb(0, 0, 0)");
-    expect(visualMetrics.calloutBackground).not.toBe("rgba(0, 0, 0, 0)");
+    expect(visualMetrics.calloutBackground).toBe("rgba(0, 0, 0, 0)");
     expect(visualMetrics.stepCardBackground).not.toBe("rgb(255, 255, 255)");
     expect(Math.abs(visualMetrics.stepCardLeft - visualMetrics.stepHeadingLeft)).toBeLessThan(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
@@ -977,13 +971,13 @@ test.describe("comparison workspace integration", () => {
     await expect(workspace).toBeVisible();
     const alphaRow = page.getByRole("row", { name: /Alpha/ });
     const betaRow = page.getByRole("row", { name: /Beta/ });
-    await expect(alphaRow).toContainText("Best match");
+    await expect(alphaRow.locator(".comparison-workspace-best-match")).toContainText("Top pick");
     const priceWeight = page.getByRole("slider", { name: "Price weight" });
     await priceWeight.focus();
     await priceWeight.press("Home");
     await expect(priceWeight).toHaveValue("0");
-    await expect(betaRow).toContainText("Best match");
-    await expect(alphaRow).not.toContainText("Best match");
+    await expect(betaRow.locator(".comparison-workspace-best-match")).toContainText("Top pick");
+    await expect(alphaRow.locator(".comparison-workspace-best-match")).toHaveCount(0);
     await page.getByRole("button", { name: "Switch to text" }).click();
     await expect(page.getByRole("group", { name: "View mode" })).toBeVisible();
     await expect(page.getByRole("region", { name: "Course choice" })).toBeVisible();
@@ -994,10 +988,9 @@ test.describe("comparison workspace integration", () => {
       localStorage.setItem("intelligent_ui_full_trace_content", content);
     }, sourced.content);
     await page.reload();
-    await expect(page.getByRole("link", { name: "Fixture supplied source" })).toHaveAttribute(
-      "href",
-      "https://www.tosara.in/"
-    );
+    await expect(
+      page.getByRole("link", { name: "Fixture supplied source" }).first()
+    ).toHaveAttribute("href", "https://www.tosara.in/");
 
     const nearMiss = runFullTraceFixture("near-miss");
     expect(nearMiss.content).toContain("TCP and UDP developed");

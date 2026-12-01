@@ -632,7 +632,7 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
             ) : mode === "quality" ? (
               <div className="space-y-1.5">
                 {graph.diagnostics.length ? graph.diagnostics.map((diagnostic) => (
-                  <p key={diagnostic.id} className="flex gap-2"><span aria-hidden="true" className={diagnostic.severity === "attention" ? "text-amber-600" : "text-neutral-900 font-bold"}>•</span><span>{diagnostic.message}</span></p>
+                  <p key={diagnostic.id} className="flex gap-2"><span aria-hidden="true" className="text-neutral-700">•</span><span>{diagnostic.message}</span></p>
                 )) : <p>The diagram structure looks connected and readable. This check cannot verify whether the design is semantically correct.</p>}
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1">
                   {graph.direction !== "LR" && (

@@ -12,6 +12,8 @@ import {
   cellNeedsUnsourcedBadge,
   buildComparisonChartPayload,
   createUniqueComparisonId,
+  getRecommendationEvidence,
+  summarizeRecommendationEvidence,
   nextSortOptionIndex,
   parseValidCellScore,
   rankComparisonOptions,
@@ -193,6 +195,76 @@ test("tool-backed evidence renders a source chip while unsupported scores stay l
   assert.match(markup, new RegExp(`href="${sourceUrl.replaceAll("/", "\\/")}"`));
   assert.match(markup, /Project site/);
   assert.match(markup, /Unsourced, estimate/);
+});
+
+test("recommendation evidence panel shows linked confidence and makes missing support explicit", () => {
+  const sourceUrl = "https://example.com/source";
+  const supported: ComparisonWorkspaceData = {
+    options: [
+      { id: "preferred", name: "Preferred option", values: { fit: "Strong" } },
+      { id: "other", name: "Other option", values: { fit: "Mixed" } },
+    ],
+    criteria: [{ id: "fit", name: "Fit" }],
+    cells: [
+      { optionId: "preferred", criterionId: "fit", value: "Strong", evidenceIds: ["source"] },
+      { optionId: "other", criterionId: "fit", value: "Mixed" },
+    ],
+    evidence: [
+      {
+        id: "source",
+        claim: "The supplied comparison notes list the required feature.",
+        source: "Comparison notes",
+        url: sourceUrl,
+        confidence: "medium",
+      },
+      {
+        id: "unrelated",
+        claim: "This evidence supports the other option.",
+        source: "Other notes",
+        confidence: "high",
+      },
+    ],
+    recommendation: { optionId: "preferred", rationale: "It meets the stated requirement." },
+  };
+  const markup = renderToStaticMarkup(
+    createElement(ComparisonWorkspaceProvider, {
+      initialData: supported,
+      children: createElement(ComparisonWorkspace),
+    })
+  );
+  assert.deepEqual(getRecommendationEvidence(supported).map(({ id }) => id), ["source"]);
+  assert.match(markup, /Recommendation evidence and confidence/);
+  assert.match(markup, /It meets the stated requirement/);
+  assert.match(markup, /<h4[^>]*>Preferred option<\/h4>/);
+  assert.doesNotMatch(markup, /<h4[^>]*>preferred<\/h4>/);
+  assert.match(markup, /High confidence|Medium confidence/);
+  assert.match(markup, /Medium confidence/);
+  assert.match(markup, new RegExp(`href="${sourceUrl.replaceAll("/", "\\/")}"`));
+  assert.doesNotMatch(markup, /This evidence supports the other option/);
+
+  const missing: ComparisonWorkspaceData = {
+    ...supported,
+    cells: supported.cells.map((cell) => ({ ...cell, evidenceIds: [] })),
+  };
+  const missingMarkup = renderToStaticMarkup(
+    createElement(ComparisonWorkspaceProvider, {
+      initialData: missing,
+      children: createElement(ComparisonWorkspace),
+    })
+  );
+  assert.match(missingMarkup, /No evidence is linked to this recommendation yet/);
+  assert.match(missingMarkup, /Confidence is not established/);
+});
+
+test("evidence map groups high, lower-confidence, and unsourced evidence with criterion gaps", () => {
+  const summary = summarizeRecommendationEvidence([
+    { id: "high", claim: "Supported", source: "Source A", confidence: "high" },
+    { id: "medium", claim: "Partial", source: "Source B", confidence: "medium" },
+    { id: "low", claim: "Weak", source: "Source C", confidence: "low" },
+    { id: "none", claim: "Estimate", source: "Estimate", confidence: "unsourced" },
+  ], ["Quality", "Delivery"]);
+
+  assert.deepEqual(summary, { supported: 1, uncertain: 2, missing: 3 });
 });
 
 test("comparison workspace skeleton exposes a labeled loading placeholder", () => {

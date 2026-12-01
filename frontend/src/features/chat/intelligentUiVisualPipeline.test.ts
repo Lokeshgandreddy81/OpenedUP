@@ -306,7 +306,7 @@ test("AssistantResponse renders every validated composite block through the host
   assert.match(markup, /A clear explanation/);
   assert.match(markup, /font-serif/);
   assert.match(markup, /text-neutral-950/);
-  assert.match(markup, /bg-blue-50/);
+  assert.match(markup, /bg-transparent/);
   assert.match(markup, /border-0/);
   assert.match(markup, /A concise explanation\./);
   assert.match(markup, /One useful takeaway\./);
@@ -467,7 +467,17 @@ test("AssistantResponse renders project health facts and preserves prose around 
       },
     ],
     blockers: [{ id: "b1", title: "Test access", basis: "The test account is not ready." }],
-    potentialRisks: [{ id: "r1", title: "Handoff may slip", basis: "The owner is not confirmed." }],
+    potentialRisks: [
+      {
+        id: "r1",
+        title: "Handoff may slip",
+        basis: "The owner is not confirmed.",
+        likelihood: "medium",
+        impact: "high",
+        urgency: "high",
+      },
+      { id: "r2", title: "Scope may expand", basis: "The request is not confirmed." },
+    ],
     unknowns: ["Is the target date fixed?"],
   };
   const render = (block: unknown) =>
@@ -487,11 +497,23 @@ test("AssistantResponse renders project health facts and preserves prose around 
   const markup = render(healthBlock);
   assert.match(markup, /data-presentation-block="project-health"/);
   assert.match(markup, /Reported milestones/);
+  assert.match(markup, /Health overview/);
+  assert.match(markup, /Milestones/);
+  assert.match(markup, /Blockers/);
+  assert.match(markup, /Risks/);
+  assert.match(markup, /Sort risks by/);
+  assert.match(markup, /option value="likelihood"/);
+  assert.match(markup, /option value="impact"/);
+  assert.match(markup, /option value="urgency"/);
   assert.match(markup, /In progress/);
   assert.match(markup, /Reported blockers/);
   assert.match(markup, /The test account is not ready\./);
   assert.match(markup, /Assessed potential risks/);
   assert.match(markup, /The owner is not confirmed\./);
+  assert.match(markup, /Likelihood: <span[^>]*>medium<\/span>/);
+  assert.match(markup, /Impact: <span[^>]*>high<\/span>/);
+  assert.match(markup, /Urgency: <span[^>]*>high<\/span>/);
+  assert.match(markup, /Not reported/);
   assert.match(markup, /Still unknown/);
   assert.match(markup, /Is the target date fixed\?/);
   assert.match(markup, /Opening context stays visible\./);
@@ -500,6 +522,71 @@ test("AssistantResponse renders project health facts and preserves prose around 
   const malformedMarkup = render({ ...healthBlock, overallSignal: "blocked", blockers: [] });
   assert.match(malformedMarkup, /Opening context stays visible\./);
   assert.match(malformedMarkup, /Closing context stays visible\./);
+  assert.match(malformedMarkup, /This visual needs a data correction before it can be shown\./);
+});
+
+test("AssistantResponse renders the intelligence activity feed in source order and preserves prose on invalid data", async () => {
+  registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith("katex/dist/katex.min.css")) {
+        return { format: "module", source: "export default {};", shortCircuit: true };
+      }
+      return nextLoad(url, context);
+    },
+  });
+  const { AssistantResponse } = await import("./components/AssistantResponse.js");
+  const block = {
+    kind: "intelligence_activity",
+    title: "Recent intelligence",
+    entries: [
+      {
+        id: "a",
+        category: "analysis",
+        summary: "Compared the launch options.",
+        dateText: "Nov 28",
+      },
+      { id: "b", category: "assumption_change", summary: "The capacity assumption changed." },
+      { id: "c", category: "recommendation", summary: "Keep the smaller launch scope." },
+    ],
+  };
+  const render = (candidate: unknown) =>
+    renderToStaticMarkup(
+      createElement(AssistantResponse, {
+        isStreaming: false,
+        content: [
+          "Context before the feed.",
+          "```sara-ui:composite",
+          JSON.stringify({ type: "composite", title: "Updates", blocks: [candidate] }),
+          "```",
+          "Context after the feed.",
+        ].join("\n\n"),
+      })
+    );
+  const markup = render(block);
+  assert.match(markup, /data-presentation-block="intelligence_activity"/);
+  assert.match(markup, /3 updates/);
+  assert.match(markup, /Analysis/);
+  assert.match(markup, /Assumption changed/);
+  assert.match(markup, /Recommendation/);
+  assert.match(markup, /Nov 28/);
+  assert.doesNotMatch(markup, /undefined|Invalid Date/);
+  assert.ok(
+    markup.indexOf("Compared the launch options.") <
+      markup.indexOf("The capacity assumption changed.")
+  );
+  assert.ok(
+    markup.indexOf("The capacity assumption changed.") <
+      markup.indexOf("Keep the smaller launch scope.")
+  );
+  assert.match(markup, /Context before the feed\./);
+  assert.match(markup, /Context after the feed\./);
+
+  const malformedMarkup = render({
+    ...block,
+    entries: [{ ...block.entries[0], category: "tool" }],
+  });
+  assert.match(malformedMarkup, /Context before the feed\./);
+  assert.match(malformedMarkup, /Context after the feed\./);
   assert.match(malformedMarkup, /This visual needs a data correction before it can be shown\./);
 });
 
@@ -730,7 +817,8 @@ test("budget calculator compares a saved option with current assumptions, while 
     value: { localStorage: { getItem: () => state, setItem: () => undefined } },
   });
   try {
-    const { RippleCalculatorSurface } = await import("./components/intelligent-ui/RippleCalculatorSurface.js");
+    const { RippleCalculatorSurface } =
+      await import("./components/intelligent-ui/RippleCalculatorSurface.js");
     const data = {
       type: "ripple_calculator" as const,
       title: "Monthly budget options",
@@ -742,18 +830,28 @@ test("budget calculator compares a saved option with current assumptions, while 
         { id: "seats", label: "Seats", initialValue: 10, min: 1, max: 50 },
       ],
     };
-    const budgetMarkup = renderToStaticMarkup(createElement(RippleCalculatorSurface, { data, stateKey: "budget-test" }));
+    const budgetMarkup = renderToStaticMarkup(
+      createElement(RippleCalculatorSurface, { data, stateKey: "budget-test" })
+    );
     assert.match(budgetMarkup, /Current option · USD per month/);
     assert.match(budgetMarkup, /Total change vs current option \(\+ means higher\)/);
     assert.match(budgetMarkup, />\+40<\/span>/);
     assert.match(budgetMarkup, /Changed assumptions:/);
-    assert.match(budgetMarkup, /Fixed fee \(USD\): <span class="tabular-nums">100<\/span> → <span class="tabular-nums">120/);
-    assert.match(budgetMarkup, /Seats: <span class="tabular-nums">10<\/span> → <span class="tabular-nums">12/);
+    assert.match(
+      budgetMarkup,
+      /Fixed fee \(USD\): <span class="tabular-nums">100<\/span> → <span class="tabular-nums">120/
+    );
+    assert.match(
+      budgetMarkup,
+      /Seats: <span class="tabular-nums">10<\/span> → <span class="tabular-nums">12/
+    );
 
-    const ordinaryMarkup = renderToStaticMarkup(createElement(RippleCalculatorSurface, {
-      data: { ...data, scenarioComparison: undefined },
-      stateKey: "ordinary-test",
-    }));
+    const ordinaryMarkup = renderToStaticMarkup(
+      createElement(RippleCalculatorSurface, {
+        data: { ...data, scenarioComparison: undefined },
+        stateKey: "ordinary-test",
+      })
+    );
     assert.doesNotMatch(ordinaryMarkup, /Total change vs current option/);
     assert.doesNotMatch(ordinaryMarkup, /Changed assumptions:/);
     assert.doesNotMatch(ordinaryMarkup, /Current option ·/);
@@ -1720,4 +1818,64 @@ test("AssistantResponse renders domain-appropriate skeletons while sara-ui fence
   );
   assert.match(openComposite, /data-testid="intelligent-ui-skeleton"/);
   assert.match(openComposite, /aria-label="Preparing visual presentation"/);
+});
+
+test("AssistantResponse renders explicit dependency links and preserves prose when the graph is invalid", async () => {
+  registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith("katex/dist/katex.min.css")) {
+        return { format: "module", source: "export default {};", shortCircuit: true };
+      }
+      return nextLoad(url, context);
+    },
+  });
+  const { AssistantResponse } = await import("./components/AssistantResponse.js");
+  const block = {
+    kind: "dependency_explorer",
+    title: "Decision and delivery dependencies",
+    nodes: [
+      { id: "scope", title: "Confirm project scope", type: "decision" },
+      { id: "design", title: "Approve the design", type: "milestone" },
+      { id: "build", title: "Complete implementation", type: "task" },
+    ],
+    dependencies: [
+      {
+        prerequisiteId: "scope",
+        dependentId: "design",
+        reason: "The review uses the agreed scope.",
+      },
+      { prerequisiteId: "design", dependentId: "build" },
+    ],
+  };
+  const render = (candidate: unknown) =>
+    renderToStaticMarkup(
+      createElement(AssistantResponse, {
+        isStreaming: false,
+        content: [
+          "Context before the dependency map.",
+          "```sara-ui:composite",
+          JSON.stringify({ type: "composite", title: "Plan", blocks: [candidate] }),
+          "```",
+          "Context after the dependency map.",
+        ].join("\n\n"),
+      })
+    );
+  const markup = render(block);
+  assert.match(markup, /data-presentation-block="dependency_explorer"/);
+  assert.match(markup, /2 dependencies/);
+  assert.match(markup, /Approve the design/);
+  assert.match(markup, /Milestone depends on/);
+  assert.match(markup, /Confirm project scope/);
+  assert.match(markup, /Complete implementation/);
+  assert.match(markup, /Only dependencies included in the supplied plan are shown\./);
+  assert.match(markup, /Context before the dependency map\./);
+  assert.match(markup, /Context after the dependency map\./);
+
+  const malformedMarkup = render({
+    ...block,
+    dependencies: [{ prerequisiteId: "scope", dependentId: "missing" }],
+  });
+  assert.match(malformedMarkup, /Context before the dependency map\./);
+  assert.match(malformedMarkup, /Context after the dependency map\./);
+  assert.match(malformedMarkup, /This visual needs a data correction before it can be shown\./);
 });

@@ -10,14 +10,6 @@ interface EducationalTableRendererProps {
   data: ComparisonTablePayload;
 }
 
-const COLUMN_ACCENTS = [
-  "text-sky-700",
-  "text-emerald-700",
-  "text-amber-700",
-  "text-violet-700",
-  "text-rose-700",
-];
-
 function renderTableCell(value: string): React.ReactNode {
   const cleanValue = comparisonCellText(value);
   if (!cleanValue) return "—";
@@ -103,11 +95,9 @@ export const EducationalTableRenderer: React.FC<EducationalTableRendererProps> =
                   <th className="w-[22%] pb-2.5 pr-4 font-semibold uppercase tracking-wide text-[10px]">
                     Criterion
                   </th>
-                  {columns.map((col: ComparisonTableColumn, index) => (
+                  {columns.map((col: ComparisonTableColumn) => (
                     <th key={col.key} className="px-3 pb-2.5 font-semibold text-neutral-700">
-                      <span className={COLUMN_ACCENTS[index % COLUMN_ACCENTS.length]}>
-                        {col.header}
-                      </span>
+                      {col.header}
                     </th>
                   ))}
                 </tr>
@@ -141,10 +131,10 @@ export const EducationalTableRenderer: React.FC<EducationalTableRendererProps> =
                   {row.criterion}
                 </h4>
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
-                  {columns.map((col: ComparisonTableColumn, columnIndex) => (
+                  {columns.map((col: ComparisonTableColumn) => (
                     <div key={col.key}>
                       <dt
-                        className={`text-[11px] font-semibold ${COLUMN_ACCENTS[columnIndex % COLUMN_ACCENTS.length]}`}
+                        className="text-[11px] font-semibold text-neutral-700"
                       >
                         {col.header}
                       </dt>
@@ -160,11 +150,9 @@ export const EducationalTableRenderer: React.FC<EducationalTableRendererProps> =
         </>
       ) : (
         <div className="grid grid-cols-1 gap-x-8 gap-y-7 md:grid-cols-2 xl:grid-cols-3">
-          {columns.map((col: ComparisonTableColumn, index) => (
+          {columns.map((col: ComparisonTableColumn) => (
             <section key={col.key} className="min-w-0">
-              <h4
-                className={`mb-3 text-sm font-semibold ${COLUMN_ACCENTS[index % COLUMN_ACCENTS.length]}`}
-              >
+              <h4 className="mb-3 text-sm font-semibold text-neutral-700">
                 {col.header}
               </h4>
               <dl className="space-y-4">
@@ -186,7 +174,7 @@ export const EducationalTableRenderer: React.FC<EducationalTableRendererProps> =
 
       {takeaway && (
         <p className="text-[13px] leading-relaxed text-neutral-700">
-          <span className="mr-2 font-semibold text-amber-700">Key takeaway</span>
+          <span className="mr-2 font-semibold text-neutral-800">Key takeaway</span>
           {takeaway}
         </p>
       )}
