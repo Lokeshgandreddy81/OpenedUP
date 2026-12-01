@@ -100,6 +100,7 @@ The root [`package.json`](package.json) owns the current workspace commands; CI 
 - [Intelligent UI evolution plan](specs/intelligent-ui-evolution/README.md)
 - [Sara project planning interactions](specs/intelligent-ui-planning/README.md)
 - [Sara project health check](specs/intelligent-ui-project-health/README.md)
+- [Chat intelligence workbench](specs/intelligent-ui-workbench/README.md)
 - [Project task timeline and recommendation conversion](specs/done/intelligent-ui-project-tasks/README.md)
 - [Sara assumption test planner](specs/intelligent-ui-assumption-test/README.md)
 - [Knowledge map and answer review](specs/knowledge-map-answer-review/README.md)
