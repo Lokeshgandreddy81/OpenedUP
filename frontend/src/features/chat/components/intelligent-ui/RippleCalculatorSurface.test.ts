@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import type { RippleCalculatorPayload } from "@charan-interiors/contracts";
 import {
+  compareBudgetScenario,
   calculateCalculatorResult,
   MAX_SAVED_CALCULATOR_SCENARIOS,
   MAX_SCENARIO_NAME_LENGTH,
@@ -55,6 +56,26 @@ test("snapshots include only bounded current inputs and results use the calculat
   assert.equal(snapshotCalculatorValues(data, { effort: "101", capacity: "10" }), null);
   assert.equal(snapshotCalculatorValues(data, { effort: "40", capacity: "0" }), null);
   assert.equal(snapshotCalculatorValues(data, { effort: "40", capacity: "" }), null);
+});
+
+test("budget comparison reports changed assumptions and the total delta from current inputs", () => {
+  const budgetData: RippleCalculatorPayload = {
+    ...data,
+    scenarioComparison: "budget",
+    resultLabel: "USD per month",
+  };
+  assert.deepEqual(
+    compareBudgetScenario(budgetData, { effort: "50", capacity: "10" }, { effort: "40", capacity: "10" }),
+    {
+      changedInputs: [{ id: "effort", label: "Effort", currentValue: "40", scenarioValue: "50" }],
+      totalDelta: 1,
+    }
+  );
+  assert.deepEqual(
+    compareBudgetScenario(budgetData, { effort: "40", capacity: "10" }, { effort: "40", capacity: "10" }),
+    { changedInputs: [], totalDelta: 0 }
+  );
+  assert.equal(compareBudgetScenario(data, { effort: "50", capacity: "10" }, { effort: "40", capacity: "10" }), null);
 });
 
 test("scenario reads reject malformed and duplicate entries and retain only five valid snapshots", () => {

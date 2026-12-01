@@ -59,6 +59,18 @@ test("adapts bounded planning assumptions and per-input controls", () => {
   assert.equal(adapted.payload.inputs[1]?.control, "number");
 });
 
+test("preserves the opt-in budget scenario comparison marker", () => {
+  const adapted = adaptRippleSaraCalculator({
+    ...validSpec,
+    ui: {
+      ...validSpec.ui,
+      props: { ...validSpec.ui.props, scenarioComparison: "budget" },
+    },
+  });
+  assert.equal(adapted.success, true);
+  if (adapted.success) assert.equal(adapted.payload.scenarioComparison, "budget");
+});
+
 test("rejects invalid planning assumptions and control metadata", () => {
   const withProps = (overrides: Record<string, unknown>) => ({
     ...validSpec,

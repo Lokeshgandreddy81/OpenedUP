@@ -515,7 +515,7 @@ G. DATA CHARTS:
 With real or calculable data, emit \`\`\`sara-ui:chart JSON (type: "chart", chartType, title, xAxisLabels, series). Never invent values.
 
 H. INTERACTIVE CALCULATORS:
-For formulas or "what-if" tradeoffs, emit \`\`\`sara-ui:ripple JSON (type: "ripple_calculator", title, summary?, expression, resultLabel, inputs: 1–4 { id, label, initialValue, min, max, step? }).
+For formulas or "what-if" tradeoffs, emit \`\`\`sara-ui:ripple JSON (type: "ripple_calculator", title, summary?, assumptions?: string[], scenarioComparison?: "budget", expression, resultLabel, inputs: 1–4 { id, label, initialValue, min, max, step? }). Set scenarioComparison to "budget" for a user-requested cost/budget option comparison; use inputs for the numeric cost assumptions that drive the total. Do not invent costs or units; label the total with its currency/time unit and say which values are illustrative when context is missing. Saved options will display the total change and the input assumptions changed against the current option.
 For project timeline/team-capacity what-ifs, optional assumptions and slider inputs support local scenarios: person-days / (team person-days per work-week) = work-weeks. State units, constant-capacity/divisible-work assumptions, and dependency/holiday/critical-path exclusions; ask for missing values or label defaults illustrative and adjustable.
 
 Unsupported formats:

@@ -149,7 +149,9 @@ export const RippleCalculatorSurface: React.FC<{
         className="flex flex-wrap items-baseline justify-between gap-2 border-t border-neutral-200 pt-3"
         aria-live="polite"
       >
-        <span className="text-[13px] font-medium text-neutral-600">{data.resultLabel}</span>
+        <span className="text-[13px] font-medium text-neutral-600">
+          {data.scenarioComparison === "budget" ? "Current option · " : ""}{data.resultLabel}
+        </span>
         {result === null ? (
           <span className="text-[13px] text-rose-700" role="status">
             Enter values within the shown ranges.
@@ -270,6 +272,7 @@ export const RippleCalculatorSurface: React.FC<{
           <ul className="mt-2 divide-y divide-neutral-200/70">
             {savedScenarios.map((scenario) => {
               const scenarioResult = calculateCalculatorResult(data, scenario.values);
+              const comparison = compareBudgetScenario(data, scenario.values, values);
               return (
                 <li key={scenario.name} className="grid gap-2 py-3 first:pt-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
                   <div className="min-w-0">
@@ -295,6 +298,30 @@ export const RippleCalculatorSurface: React.FC<{
                         </div>
                       ))}
                     </div>
+                    {comparison && (
+                      <div className="mt-2 space-y-1.5 border-l-2 border-brand-purple pl-3 text-[12px] leading-5 text-neutral-600">
+                        <p>
+                          <span className="font-medium text-neutral-800">Total change vs current option (+ means higher):</span>{" "}
+                          <span className="tabular-nums">{comparison.totalDelta > 0 ? "+" : ""}{formatCalculatorResult(comparison.totalDelta)}</span>{" "}
+                          <span>{data.resultLabel.toLowerCase()}</span>
+                        </p>
+                        <div>
+                          <span className="font-medium text-neutral-800">Changed assumptions:</span>
+                          {comparison.changedInputs.length === 0 ? (
+                            <span> No input values changed.</span>
+                          ) : (
+                            <ul className="mt-0.5 list-disc pl-4">
+                              {comparison.changedInputs.map((input) => (
+                                <li key={input.id}>
+                                  {input.label}: <span className="tabular-nums">{input.currentValue}</span>{" → "}
+                                  <span className="tabular-nums">{input.scenarioValue}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </div>
                   <div className="flex flex-wrap gap-1 sm:justify-end">
                     <button
@@ -338,6 +365,25 @@ export const MAX_SCENARIO_NAME_LENGTH = 40;
 export interface SavedCalculatorScenario {
   name: string;
   values: Record<string, string>;
+}
+
+export function compareBudgetScenario(
+  data: RippleCalculatorPayload,
+  scenario: Record<string, string>,
+  current: Record<string, string>
+): { changedInputs: Array<{ id: string; label: string; currentValue: string; scenarioValue: string }>; totalDelta: number } | null {
+  if (data.scenarioComparison !== "budget") return null;
+  const scenarioTotal = calculateCalculatorResult(data, scenario);
+  const currentTotal = calculateCalculatorResult(data, current);
+  if (scenarioTotal === null || currentTotal === null) return null;
+  const changedInputs = data.inputs.flatMap((input) => {
+    const currentValue = current[input.id];
+    const scenarioValue = scenario[input.id];
+    return Number(currentValue) === Number(scenarioValue)
+      ? []
+      : [{ id: input.id, label: input.label, currentValue, scenarioValue }];
+  });
+  return { changedInputs, totalDelta: scenarioTotal - currentTotal };
 }
 
 export function normalizeScenarioName(value: string): string | null {

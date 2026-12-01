@@ -719,6 +719,50 @@ test("AssistantResponse renders planning assumptions and paired slider controls 
   assert.match(markup, /type="number"[^>]*min="0"[^>]*max="100"[^>]*value="40"/);
 });
 
+test("budget calculator compares a saved option with current assumptions, while ordinary calculators stay unchanged", async () => {
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  const state = JSON.stringify({
+    values: { monthly_fixed: "100", seats: "10" },
+    savedScenarios: [{ name: "Expanded", values: { monthly_fixed: "120", seats: "12" } }],
+  });
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: { localStorage: { getItem: () => state, setItem: () => undefined } },
+  });
+  try {
+    const { RippleCalculatorSurface } = await import("./components/intelligent-ui/RippleCalculatorSurface.js");
+    const data = {
+      type: "ripple_calculator" as const,
+      title: "Monthly budget options",
+      resultLabel: "USD per month",
+      scenarioComparison: "budget" as const,
+      expression: "state.monthly_fixed + state.seats * 10",
+      inputs: [
+        { id: "monthly_fixed", label: "Fixed fee (USD)", initialValue: 100, min: 0, max: 500 },
+        { id: "seats", label: "Seats", initialValue: 10, min: 1, max: 50 },
+      ],
+    };
+    const budgetMarkup = renderToStaticMarkup(createElement(RippleCalculatorSurface, { data, stateKey: "budget-test" }));
+    assert.match(budgetMarkup, /Current option · USD per month/);
+    assert.match(budgetMarkup, /Total change vs current option \(\+ means higher\)/);
+    assert.match(budgetMarkup, />\+40<\/span>/);
+    assert.match(budgetMarkup, /Changed assumptions:/);
+    assert.match(budgetMarkup, /Fixed fee \(USD\): <span class="tabular-nums">100<\/span> → <span class="tabular-nums">120/);
+    assert.match(budgetMarkup, /Seats: <span class="tabular-nums">10<\/span> → <span class="tabular-nums">12/);
+
+    const ordinaryMarkup = renderToStaticMarkup(createElement(RippleCalculatorSurface, {
+      data: { ...data, scenarioComparison: undefined },
+      stateKey: "ordinary-test",
+    }));
+    assert.doesNotMatch(ordinaryMarkup, /Total change vs current option/);
+    assert.doesNotMatch(ordinaryMarkup, /Changed assumptions:/);
+    assert.doesNotMatch(ordinaryMarkup, /Current option ·/);
+  } finally {
+    if (originalWindow) Object.defineProperty(globalThis, "window", originalWindow);
+    else Reflect.deleteProperty(globalThis, "window");
+  }
+});
+
 test("unknown Ripple handlers show a visual error and preserve surrounding prose", async () => {
   registerHooks({
     load(url, context, nextLoad) {

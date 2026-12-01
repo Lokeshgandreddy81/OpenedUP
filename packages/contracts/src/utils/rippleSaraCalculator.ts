@@ -46,7 +46,7 @@ export function adaptRippleSaraCalculator(input: unknown): RippleCalculatorResul
   }
   const props = ui.props as Record<string, unknown>;
   if (
-    !hasOnlyKeys(props, ["title", "summary", "assumptions", "expression", "resultLabel", "inputs"])
+    !hasOnlyKeys(props, ["title", "summary", "assumptions", "scenarioComparison", "expression", "resultLabel", "inputs"])
   )
     return fail(
       "Unknown calculator props or model-supplied actions are not supported.",
@@ -92,6 +92,7 @@ export function adaptRippleSaraCalculator(input: unknown): RippleCalculatorResul
     title: props.title,
     summary: props.summary,
     ...(props.assumptions !== undefined ? { assumptions: props.assumptions } : {}),
+    ...(props.scenarioComparison !== undefined ? { scenarioComparison: props.scenarioComparison } : {}),
     expression: props.expression,
     resultLabel: props.resultLabel,
     inputs,

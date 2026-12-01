@@ -19,6 +19,8 @@ export interface RippleCalculatorPayload {
   title: string;
   summary?: string;
   assumptions?: string[];
+  /** Enables explicit cost and assumption deltas for saved budget options. */
+  scenarioComparison?: "budget";
   expression: string;
   resultLabel: string;
   inputs: Array<{

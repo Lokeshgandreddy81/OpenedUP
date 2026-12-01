@@ -969,6 +969,7 @@ export const RippleCalculatorPayloadSchema = z
     title: nonEmptyText,
     summary: z.string().trim().max(500).optional(),
     assumptions: z.array(z.string().trim().min(1).max(300)).min(1).max(8).optional(),
+    scenarioComparison: z.literal("budget").optional(),
     expression: z.string().trim().min(1).max(200),
     resultLabel: nonEmptyText,
     inputs: z
