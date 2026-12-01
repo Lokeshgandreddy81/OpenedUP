@@ -257,7 +257,14 @@ export interface PresentationQuestionnaireBlock {
 export interface PresentationDecisionGuideBlock {
   kind: "decision_guide";
   title: string;
-  options: Array<{ id: string; title: string; summary: string }>;
+  options: Array<{
+    id: string;
+    title: string;
+    summary: string;
+    benefits?: string[];
+    costs?: string[];
+    downsides?: string[];
+  }>;
   questions: Array<{
     id: string;
     question: string;
@@ -319,9 +326,10 @@ export interface PresentationIntelligenceActivityBlock {
   title: string;
   entries: Array<{
     id: string;
-    category: "analysis" | "assumption_change" | "recommendation";
+    category: "analysis" | "assumption_change" | "recommendation" | "plan_change";
     summary: string;
     dateText?: string;
+    change?: { label: string; before: string; after: string; reason?: string };
   }>;
 }
 
@@ -340,6 +348,70 @@ export interface PresentationDependencyExplorerBlock {
   }>;
 }
 
+export interface PresentationConstraintTrackerBlock {
+  kind: "constraint_tracker";
+  title: string;
+  constraints: Array<
+    | { id: string; title: string; type: "budget"; plannedAmount: number; maximumAmount: number; currency: string; basis?: string }
+    | { id: string; title: string; type: "deadline"; plannedFinish: string; deadline: string; basis?: string }
+    | { id: string; title: string; type: "qualitative"; status: "met" | "at_risk" | "unmet" | "unknown"; basis: string }
+  >;
+}
+
+export interface PresentationStakeholderImpactBlock {
+  kind: "stakeholder_impact";
+  title: string;
+  stakeholders: Array<{ id: string; name: string; team?: string; role?: string }>;
+  impacts: Array<{ id: string; stakeholderId: string; decision: string; impact: string; basis?: string }>;
+}
+
+export interface PresentationPlanConsistencyBlock {
+  kind: "plan_consistency";
+  title: string;
+  checks: Array<{
+    id: string;
+    dimension: "recommendation" | "budget" | "timeline" | "constraints" | "dependencies";
+    result: "aligned" | "conflict" | "not_assessed";
+    facts: Array<{ label: string; value: string; basis?: string }>;
+    explanation: string;
+  }>;
+}
+
+export interface PresentationDecisionBriefBlock {
+  kind: "decision_brief";
+  title: string;
+  recommendation: string;
+  options: Array<{ id: string; title: string; summary: string; tradeoffs: string[] }>;
+  evidenceStatus: "provided" | "none_supplied";
+  evidence: Array<{ statement: string; source: string; support: "strong" | "moderate" | "limited" }>;
+  questionsStatus: "provided" | "none_supplied";
+  openQuestions: string[];
+  nextStep: string;
+}
+
+export interface PresentationRiskScenarioBlock {
+  kind: "risk_scenario";
+  title: string;
+  risk: {
+    title: string;
+    basis: string;
+    likelihood?: "low" | "medium" | "high";
+  };
+  baseline?: {
+    budget?: { amount: number; currency: string };
+    finishDate?: string;
+    outcome?: string;
+  };
+  scenarios: Array<{
+    id: string;
+    title: string;
+    budgetDelta?: number;
+    delayCalendarDays?: number;
+    outcome?: string;
+    assumptions?: string[];
+  }>;
+}
+
 export type CompositePresentationBlock =
   | PresentationTextBlock
   | PresentationCalloutBlock
@@ -353,7 +425,12 @@ export type CompositePresentationBlock =
   | PresentationProjectHealthBlock
   | PresentationAssumptionTestBlock
   | PresentationIntelligenceActivityBlock
-  | PresentationDependencyExplorerBlock;
+  | PresentationDependencyExplorerBlock
+  | PresentationRiskScenarioBlock
+  | PresentationConstraintTrackerBlock
+  | PresentationStakeholderImpactBlock
+  | PresentationPlanConsistencyBlock
+  | PresentationDecisionBriefBlock;
 
 export interface CompositePresentationPayload {
   type: "composite";

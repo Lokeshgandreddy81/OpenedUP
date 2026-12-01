@@ -304,6 +304,25 @@ test("intelligence activity blocks preserve source order data and reject malform
     blocks: [candidate],
   });
   assert.equal(CompositePresentationPayloadSchema.safeParse(payload(block)).success, true);
+  const changed = {
+    id: "budget-change",
+    category: "plan_change",
+    summary: "The launch budget changed.",
+    change: { label: "Launch budget", before: "$24,000", after: "$27,500", reason: "Supplier quote confirmed." },
+  };
+  assert.equal(CompositePresentationPayloadSchema.safeParse(payload({ ...block, entries: [changed] })).success, true);
+  assert.equal(
+    CompositePresentationPayloadSchema.safeParse(
+      payload({ ...block, entries: [{ id: "bad-change", category: "plan_change", summary: "Changed." }] })
+    ).success,
+    false
+  );
+  assert.equal(
+    CompositePresentationPayloadSchema.safeParse(
+      payload({ ...block, entries: [{ ...block.entries[0], change: changed.change }] })
+    ).success,
+    false
+  );
   assert.equal(
     CompositePresentationPayloadSchema.safeParse(
       payload({ ...block, entries: [{ ...block.entries[0], category: "tool" }] })
@@ -415,6 +434,20 @@ test("decision guides require unique IDs and complete per-choice option effects"
     ],
   };
   assert.equal(CompositePresentationPayloadSchema.safeParse(guide).success, true);
+  assert.equal(CompositePresentationPayloadSchema.safeParse({
+    ...guide,
+    blocks: [{ ...guide.blocks[0]!, options: [
+      { ...guide.blocks[0]!.options[0]!, benefits: ["Focused ownership."], costs: ["Staff time."], downsides: ["Less buffer."] },
+      guide.blocks[0]!.options[1]!,
+    ] }],
+  }).success, true);
+  assert.equal(CompositePresentationPayloadSchema.safeParse({
+    ...guide,
+    blocks: [{ ...guide.blocks[0]!, options: [
+      { ...guide.blocks[0]!.options[0]!, benefits: ["a", "b", "c", "d", "e"] },
+      guide.blocks[0]!.options[1]!,
+    ] }],
+  }).success, false);
 
   const block = guide.blocks[0]!;
   const firstQuestion = block.questions[0]!;

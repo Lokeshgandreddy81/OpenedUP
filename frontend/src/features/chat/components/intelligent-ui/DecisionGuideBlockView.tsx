@@ -203,29 +203,42 @@ export const DecisionGuideBlockView: React.FC<DecisionGuideBlockViewProps> = ({
           <h4 className="font-serif text-[18px] text-neutral-950">Trade-offs from your answers</h4>
           <div className="grid gap-3 sm:grid-cols-2">
             {block.options.map((option) => (
-              <section key={option.id} className="space-y-2 border-t border-neutral-200 pt-2">
+              <section key={option.id} aria-label={option.title} className="space-y-2 border-t border-neutral-200 pt-2">
                 <div>
                   <h5 className="font-serif text-[16px] text-neutral-950">{option.title}</h5>
                   <p className="mt-1 text-[13px] leading-5 text-neutral-600">{option.summary}</p>
                 </div>
-                <ul className="space-y-1.5">
-                  {block.questions.flatMap((item) => {
-                    const choice = item.choices.find((candidate) => candidate.id === answers[item.id]);
-                    if (!choice) return [];
-                    const effect = choice.effects.find((candidate) => candidate.optionId === option.id);
-                    return effect
-                      ? [
-                          <li key={`${item.id}-${choice.id}-${option.id}`} className="text-[13px] leading-5 text-neutral-700">
-                            <span className="font-medium">{item.question} — {choice.label}: </span>
-                            <span>{effect.impact === "supports" ? "Supports — " : "Trade-off — "}{effect.text}</span>
-                          </li>,
-                        ]
-                      : [];
-                  })}
-                </ul>
+                <div className="space-y-2">
+                  <TradeoffList title="Benefits" items={option.benefits} />
+                  <TradeoffList title="Costs" items={option.costs} />
+                  <TradeoffList title="Downsides" items={option.downsides} />
+                </div>
               </section>
             ))}
           </div>
+          <section aria-label="How your answers affect each option" className="space-y-2 border-t border-neutral-200 pt-3">
+            <h5 className="font-serif text-[16px] text-neutral-950">How your answers affect each option</h5>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {block.options.map((option) => (
+                <section key={option.id} aria-label={`Answer trade-offs for ${option.title}`} className="min-w-0">
+                  <h6 className="text-[12px] font-semibold text-neutral-800">{option.title}</h6>
+                  <ul className="mt-1 space-y-1.5">
+                    {block.questions.flatMap((item) => {
+                      const choice = item.choices.find((candidate) => candidate.id === answers[item.id]);
+                      if (!choice) return [];
+                      const effect = choice.effects.find((candidate) => candidate.optionId === option.id);
+                      return effect ? [
+                        <li key={`${item.id}-${choice.id}-${option.id}`} className="text-[12px] leading-5 text-neutral-700">
+                          <span className="font-medium">{item.question} — {choice.label}: </span>
+                          <span>{effect.impact === "supports" ? "Supports — " : "Trade-off — "}{effect.text}</span>
+                        </li>,
+                      ] : [];
+                    })}
+                  </ul>
+                </section>
+              ))}
+            </div>
+          </section>
         </div>
       )}
 
@@ -377,3 +390,15 @@ export const DecisionGuideBlockView: React.FC<DecisionGuideBlockViewProps> = ({
     </section>
   );
 };
+
+
+const TradeoffList: React.FC<{ title: string; items?: string[] }> = ({ title, items }) => (
+  <section aria-label={title} className="min-w-0">
+    <h6 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-700">{title}</h6>
+    {items?.length ? (
+      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[12px] leading-5 text-neutral-700">
+        {items.map((item, index) => <li key={`${title}-${index}`} className="break-words">{item}</li>)}
+      </ul>
+    ) : <p className="mt-1 text-[12px] text-neutral-500">Not provided</p>}
+  </section>
+);

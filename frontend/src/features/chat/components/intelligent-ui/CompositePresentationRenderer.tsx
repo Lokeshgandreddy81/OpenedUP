@@ -33,6 +33,11 @@ import { ChartVisualRenderer } from "./ChartVisualRenderer";
 import { AssumptionTestBlockView } from "./AssumptionTestBlockView";
 import { DecisionGuideBlockView } from "./DecisionGuideBlockView";
 import { DependencyExplorerBlockView } from "./DependencyExplorerBlockView";
+import { RiskScenarioBlockView } from "./RiskScenarioBlockView";
+import { ConstraintTrackerBlockView } from "./ConstraintTrackerBlockView";
+import { StakeholderImpactBlockView } from "./StakeholderImpactBlockView";
+import { PlanConsistencyBlockView } from "./PlanConsistencyBlockView";
+import { DecisionBriefBlockView } from "./DecisionBriefBlockView";
 import { ProjectHealthBlockView } from "./ProjectHealthBlockView";
 import { IntelligenceActivityBlockView } from "./IntelligenceActivityBlockView";
 import {
@@ -305,6 +310,16 @@ const PresentationBlockView: React.FC<{
       return <IntelligenceActivityBlockView block={block} />;
     case "dependency_explorer":
       return <DependencyExplorerBlockView block={block} />;
+    case "risk_scenario":
+      return <RiskScenarioBlockView block={block} />;
+    case "constraint_tracker":
+      return <ConstraintTrackerBlockView block={block} />;
+    case "stakeholder_impact":
+      return <StakeholderImpactBlockView block={block} />;
+    case "plan_consistency":
+      return <PlanConsistencyBlockView block={block} />;
+    case "decision_brief":
+      return <DecisionBriefBlockView block={block} />;
     case "assumption_test":
       return <AssumptionTestBlockView block={block} />;
   }
@@ -533,7 +548,7 @@ function layoutDiagram(data: PresentationDiagramBlock): {
   graph.setGraph({
     rankdir: data.direction,
     nodesep: 30,
-    ranksep: data.direction === "TB" ? 32 : 54,
+    ranksep: data.direction === "TB" ? 40 : 54,
     marginx: 20,
     marginy: 20,
   });
@@ -545,7 +560,7 @@ function layoutDiagram(data: PresentationDiagramBlock): {
     const detailLines = node.detail ? wrapLines(node.detail, 30) : [];
     const width = isVertical ? 260 : 228;
     const height = isVertical
-      ? 38 + titleLines.length * 22 + detailLines.length * 22
+      ? 50 + titleLines.length * 22 + detailLines.length * 22
       : 28 + titleLines.length * 18 + detailLines.length * 15 + 18;
     graph.setNode(node.id, { width, height });
     return { ...node, width, height, titleLines, detailLines };
@@ -726,7 +741,7 @@ const PresentationDiagram: React.FC<{ data: PresentationDiagramBlock }> = ({ dat
         <DiagramCanvasControls />
         <div
           ref={canvasRef}
-          className="h-[400px] overflow-hidden rounded-lg bg-gradient-to-br from-neutral-50/70 via-white to-blue-50/30 sm:h-[320px]"
+          className="h-[340px] overflow-hidden rounded-lg bg-gradient-to-br from-neutral-50/70 via-white to-blue-50/30 sm:h-[320px]"
           role="region"
           aria-label="Interactive diagram canvas"
         >

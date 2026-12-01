@@ -141,6 +141,7 @@ test.describe("comparison workspace integration", () => {
     await expect(alphaRow.locator(".comparison-workspace-best-match")).toContainText("Top pick");
 
     const priceWeight = page.getByRole("slider", { name: "Price weight" });
+    await priceWeight.scrollIntoViewIfNeeded();
     const bounds = await priceWeight.boundingBox();
     expect(bounds).not.toBeNull();
     if (!bounds) throw new Error("Price weight slider is missing its bounds.");
@@ -813,8 +814,16 @@ test.describe("comparison workspace integration", () => {
     await expect(constrainedCapacity).toHaveAttribute("aria-pressed", "true");
     await guide.getByRole("button", { name: "Review trade-offs" }).click();
     await expect(guide.getByText("Trade-offs from your answers")).toBeVisible();
-    await expect(guide.getByRole("heading", { name: "Core team" })).toBeVisible();
-    await expect(guide.getByRole("heading", { name: "Add short-term support" })).toBeVisible();
+    await expect(
+      guide.getByRole("region", { name: "Core team", exact: true }).getByRole("heading", {
+        name: "Core team",
+      })
+    ).toBeVisible();
+    await expect(
+      guide
+        .getByRole("region", { name: "Add short-term support", exact: true })
+        .getByRole("heading", { name: "Add short-term support" })
+    ).toBeVisible();
     await expect(guide.getByText("Less buffer for changes.")).toBeVisible();
     await expect(guide.getByText("Temporary help can cover the capacity gap.")).toBeVisible();
     await expect(guide.getByText("More room to sequence work.")).toHaveCount(0);

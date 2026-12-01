@@ -414,6 +414,18 @@ const intelligenceActivityContent = [
             category: "recommendation",
             summary: "Keep the smaller launch scope until partner access is confirmed.",
           },
+          {
+            id: "plan-change-1",
+            category: "plan_change",
+            summary: "The team revised the launch budget after confirming the supplier quote.",
+            dateText: "Nov 30",
+            change: {
+              label: "Launch budget",
+              before: "$24,000",
+              after: "$27,500",
+              reason: "The confirmed supplier quote was higher than the estimate.",
+            },
+          },
         ],
       },
     ],
@@ -462,6 +474,114 @@ const dependencyExplorerContent = [
   "No dates or unlisted dependencies are inferred.",
 ].join("\n\n");
 
+const constraintTrackerContent = [
+  "Here are the limits stated for the launch plan.",
+  "```sara-ui:composite",
+  JSON.stringify({
+    type: "composite",
+    title: "Launch constraints",
+    blocks: [{
+      kind: "constraint_tracker",
+      title: "Plan limits",
+      constraints: [
+        { id: "budget", title: "Launch budget", type: "budget", plannedAmount: 23000, maximumAmount: 20000, currency: "USD", basis: "The approved cap is $20,000." },
+        { id: "deadline", title: "Launch deadline", type: "deadline", plannedFinish: "2026-07-14", deadline: "2026-06-30", basis: "The launch brief sets June 30 as the latest finish." },
+        { id: "support", title: "Support coverage", type: "qualitative", status: "unknown", basis: "Coverage has not been confirmed." },
+      ],
+    }],
+  }),
+  "```",
+].join("\n\n");
+
+const riskScenarioContent = [
+  "Compare the conditional impacts of this reported supplier risk.",
+  "```sara-ui:composite",
+  JSON.stringify({
+    type: "composite",
+    title: "Supplier delay scenarios",
+    blocks: [{
+      kind: "risk_scenario",
+      title: "Supplier delivery delay",
+      risk: { title: "Supplier misses the delivery window", basis: "The supplier has not confirmed the shipment date.", likelihood: "medium" },
+      baseline: { budget: { amount: 20000, currency: "USD" }, finishDate: "2026-06-30", outcome: "Launch on the planned date." },
+      scenarios: [
+        { id: "wait", title: "Wait for delivery", budgetDelta: 0, delayCalendarDays: 14, outcome: "Launch may move by two weeks.", assumptions: ["The supplier delay lasts 14 calendar days."] },
+        { id: "expedite", title: "Expedite delivery", budgetDelta: 3000, delayCalendarDays: 0, outcome: "Protect the planned launch date if expedited shipping succeeds.", assumptions: ["Expedited shipping is available and succeeds."] },
+      ],
+    }],
+  }),
+  "```",
+].join("\n\n");
+
+const stakeholderImpactContent = [
+  "These impacts were stated in the project discussion.",
+  "```sara-ui:composite",
+  JSON.stringify({
+    type: "composite",
+    title: "Launch stakeholder impacts",
+    blocks: [{
+      kind: "stakeholder_impact",
+      title: "Who is affected",
+      stakeholders: [
+        { id: "ops", name: "Operations team", team: "Operations", role: "Launch readiness" },
+        { id: "support", name: "Customer support", team: "Support" },
+        { id: "partners", name: "Partner team", role: "Integration" },
+      ],
+      impacts: [
+        { id: "ops-scope", stakeholderId: "ops", decision: "Smaller launch scope", impact: "Operations can use the existing readiness checklist.", basis: "The operations lead said the checklist covers the smaller launch." },
+        { id: "support-date", stakeholderId: "support", decision: "Launch date", impact: "Support needs the final launch date before scheduling training.", basis: "The support manager requested the confirmed date." },
+      ],
+    }],
+  }),
+  "```",
+].join("\n\n");
+
+const planConsistencyContent = [
+  "These checks compare only facts supplied in the plan.",
+  "```sara-ui:composite",
+  JSON.stringify({
+    type: "composite",
+    title: "Plan consistency review",
+    blocks: [{
+      kind: "plan_consistency",
+      title: "Cross-checks",
+      checks: [
+        { id: "budget", dimension: "budget", result: "conflict", facts: [{ label: "Stated budget cap", value: "$20,000", basis: "Approved budget in the brief." }, { label: "Plan estimate", value: "$23,000", basis: "Current estimate in the plan." }], explanation: "The supplied estimate is above the stated cap." },
+        { id: "deadline", dimension: "timeline", result: "aligned", facts: [{ label: "Stated deadline", value: "June 30, 2026" }, { label: "Planned finish", value: "June 30, 2026" }], explanation: "Both supplied dates match." },
+        { id: "dependencies", dimension: "dependencies", result: "not_assessed", facts: [], explanation: "No dependency facts were supplied for this check." },
+      ],
+    }],
+  }),
+  "```",
+].join("\n\n");
+
+const decisionBriefContent = [
+  "A concise brief based on the choices and evidence shared in this chat.",
+  "```sara-ui:composite",
+  JSON.stringify({
+    type: "composite",
+    title: "Launch decision brief",
+    blocks: [{
+      kind: "decision_brief",
+      title: "Decision brief",
+      recommendation: "Choose the smaller launch scope, subject to confirming the partner access date.",
+      options: [
+        { id: "small", title: "Smaller launch", summary: "Start with the core customer workflow.", tradeoffs: ["Keeps the launch scope focused.", "Leaves partner-dependent features for a later release."] },
+        { id: "full", title: "Full launch", summary: "Include all planned features at launch.", tradeoffs: ["Provides the complete feature set.", "Depends on partner access and added support capacity."] },
+      ],
+      evidenceStatus: "provided",
+      evidence: [
+        { statement: "The smaller scope fits the approved launch budget.", source: "Budget review in this chat", support: "strong" },
+        { statement: "Partner access is still awaiting confirmation.", source: "Partner status update", support: "moderate" },
+      ],
+      questionsStatus: "provided",
+      openQuestions: ["When will partner access be confirmed?", "Can support training use the proposed launch date?"],
+      nextStep: "Confirm the partner access date with the named partner contact before locking the launch scope.",
+    }],
+  }),
+  "```",
+].join("\n\n");
+
 const decisionGuideContent = [
   "Answer two questions to compare the planning trade-offs.",
   "```sara-ui:composite",
@@ -477,11 +597,17 @@ const decisionGuideContent = [
             id: "core-team",
             title: "Core team",
             summary: "Keep the current team focused on the highest-priority work.",
+            benefits: ["Preserves focused ownership."],
+            costs: ["Requires existing staff time."],
+            downsides: ["Less room to absorb delays."],
           },
           {
             id: "add-support",
             title: "Add short-term support",
             summary: "Add temporary capacity to parallelize selected work.",
+            benefits: ["Adds capacity for parallel work."],
+            costs: ["Requires a short-term support budget."],
+            downsides: ["Adds onboarding and coordination."],
           },
         ],
         questions: [
@@ -590,10 +716,22 @@ function createMessage(caseName: string): ChatMessage {
                         ? projectHealthContent
                         : caseName === "intelligence-activity"
                           ? intelligenceActivityContent
+                          : caseName === "what-changed"
+                            ? intelligenceActivityContent
                           : caseName === "dependency-explorer"
                             ? dependencyExplorerContent
-                            : caseName === "decision-guide"
-                              ? decisionGuideContent
+                            : caseName === "constraint-tracker"
+                              ? constraintTrackerContent
+                            : caseName === "stakeholder-impact"
+                              ? stakeholderImpactContent
+                              : caseName === "plan-consistency"
+                                ? planConsistencyContent
+                                : caseName === "decision-brief"
+                                  ? decisionBriefContent
+                              : caseName === "risk-scenario"
+                                ? riskScenarioContent
+                              : caseName === "decision-guide"
+                                ? decisionGuideContent
                               : caseName === "a2ui"
                                 ? a2uiContent
                                 : caseName === "questionnaire"
