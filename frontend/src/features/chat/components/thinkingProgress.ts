@@ -127,17 +127,22 @@ function normalizeSpecialistEnvelope(value: unknown): SpecialistEnvelope | null 
     const point = value as Record<string, unknown>;
     if (
       typeof point.claim !== "string" ||
-      (point.basis !== "user_context" &&
+      (point.basis !== "tool_evidence" &&
+        point.basis !== "user_context" &&
         point.basis !== "reasoning" &&
         point.basis !== "assumption") ||
       (point.confidence !== "high" && point.confidence !== "medium" && point.confidence !== "low")
     )
       return [];
+    const evidenceRefs = Array.isArray(point.evidenceRefs)
+      ? point.evidenceRefs.filter((ref): ref is string => typeof ref === "string" && Boolean(ref.trim())).slice(0, 8)
+      : undefined;
     return [
       {
         claim: point.claim.slice(0, 220),
         basis: point.basis as SpecialistEnvelope["keyPoints"][number]["basis"],
         confidence: point.confidence as ConfidenceLevel,
+        ...(evidenceRefs && evidenceRefs.length > 0 ? { evidenceRefs } : {}),
       },
     ];
   });
@@ -346,7 +351,8 @@ export function normalizeChatSwarmState(value: unknown): ChatSwarmState | null {
       message.kind === "verification" ||
       message.kind === "followup" ||
       message.kind === "handoff" ||
-      message.kind === "reconciliation"
+      message.kind === "reconciliation" ||
+      message.kind === "decision"
         ? { kind: message.kind }
         : {}),
       ...(message.status === "sent" || message.status === "completed" || message.status === "failed"
@@ -385,6 +391,71 @@ export function normalizeChatSwarmState(value: unknown): ChatSwarmState | null {
     }
   }
 
+  const rawDigest = candidate.digest;
+  const digest =
+    rawDigest && typeof rawDigest === "object" && !Array.isArray(rawDigest)
+      ? (() => {
+          const d = rawDigest as Record<string, unknown>;
+          const agreedDecisions = Array.isArray(d.agreedDecisions)
+            ? d.agreedDecisions
+                .flatMap((item) => {
+                  if (!item || typeof item !== "object" || Array.isArray(item)) return [];
+                  const rec = item as Record<string, unknown>;
+                  if (typeof rec.topic !== "string" || typeof rec.decision !== "string") return [];
+                  const topic = rec.topic.trim().slice(0, 80);
+                  const decision = rec.decision.trim().slice(0, 240);
+                  return topic && decision ? [{ topic, decision }] : [];
+                })
+                .slice(0, 6)
+            : [];
+          const unresolvedCaveats = Array.isArray(d.unresolvedCaveats)
+            ? d.unresolvedCaveats
+                .filter((item): item is string => typeof item === "string" && Boolean(item.trim()))
+                .map((item) => item.trim().slice(0, 200))
+                .slice(0, 6)
+            : [];
+          const agentTakeaways: NonNullable<ChatSwarmState["digest"]>["agentTakeaways"] =
+            Array.isArray(d.agentTakeaways)
+              ? d.agentTakeaways
+                  .flatMap(
+                    (item): NonNullable<ChatSwarmState["digest"]>["agentTakeaways"] => {
+                      if (!item || typeof item !== "object" || Array.isArray(item)) return [];
+                      const rec = item as Record<string, unknown>;
+                      if (typeof rec.title !== "string" || typeof rec.takeaway !== "string")
+                        return [];
+                      const title = rec.title.trim().slice(0, 80);
+                      const takeaway = rec.takeaway.trim().slice(0, 240);
+                      if (!title || !takeaway) return [];
+                      return [
+                        {
+                          title,
+                          takeaway,
+                          ...(rec.archetype === "explorer" ||
+                          rec.archetype === "analyst" ||
+                          rec.archetype === "critic" ||
+                          rec.archetype === "planner"
+                            ? { archetype: rec.archetype }
+                            : {}),
+                          ...(typeof rec.decisionAxis === "string"
+                            ? { decisionAxis: rec.decisionAxis }
+                            : {}),
+                          ...(rec.confidence === "high" ||
+                          rec.confidence === "medium" ||
+                          rec.confidence === "low"
+                            ? { confidence: rec.confidence }
+                            : {}),
+                        },
+                      ];
+                    }
+                  )
+                  .slice(0, 8)
+              : [];
+          return agreedDecisions.length || unresolvedCaveats.length || agentTakeaways.length
+            ? { agreedDecisions, agentTakeaways, unresolvedCaveats }
+            : undefined;
+        })()
+      : undefined;
+
   return {
     swarmId: candidate.swarmId,
     goal: candidate.goal.slice(0, 160),
@@ -399,6 +470,7 @@ export function normalizeChatSwarmState(value: unknown): ChatSwarmState | null {
     agents,
     messages,
     toolEvents,
+    ...(digest ? { digest } : {}),
   };
 }
 
@@ -513,7 +585,14 @@ export function applyChatProgressEvent(
     const exists = current.swarm.agents.some((a) => a.id === updated.id);
     if (!exists && current.swarm.agents.length >= 8) return current;
     const agents = exists
-      ? current.swarm.agents.map((a) => (a.id === updated.id ? { ...a, ...updated } : a))
+      ? current.swarm.agents.map((a) => {
+          if (a.id !== updated.id) return a;
+          const merged = { ...a, ...updated };
+          if (updated.status === "running" && updated.summary === undefined) {
+            delete merged.summary;
+          }
+          return merged;
+        })
       : [...current.swarm.agents, updated];
     return preserveActivities(current, {
       mode: "swarm",
@@ -524,18 +603,60 @@ export function applyChatProgressEvent(
     if (!current || current.mode !== "swarm" || current.swarm.swarmId !== raw.swarmId) {
       return current;
     }
-    const msg = raw.message as ChatAgentMessage | undefined;
-    if (!msg?.id) return current;
+    const rawMsg = raw.message as Record<string, unknown> | undefined;
+    if (
+      !rawMsg ||
+      typeof rawMsg.id !== "string" ||
+      !rawMsg.id.trim() ||
+      typeof rawMsg.from !== "string" ||
+      typeof rawMsg.to !== "string" ||
+      typeof rawMsg.content !== "string"
+    ) {
+      return current;
+    }
+    const validKind =
+      rawMsg.kind === "update" ||
+      rawMsg.kind === "verification" ||
+      rawMsg.kind === "followup" ||
+      rawMsg.kind === "handoff" ||
+      rawMsg.kind === "reconciliation" ||
+      rawMsg.kind === "decision"
+        ? rawMsg.kind
+        : undefined;
+    const validStatus =
+      rawMsg.status === "sent" || rawMsg.status === "completed" || rawMsg.status === "failed"
+        ? rawMsg.status
+        : undefined;
+    const msg: ChatAgentMessage = {
+      id: rawMsg.id.trim().slice(0, 120),
+      from: rawMsg.from.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 80) || "Specialist",
+      to: rawMsg.to.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 80) || "Sara",
+      round: Math.max(1, Math.min(20, Math.round(Number(rawMsg.round) || 1))),
+      content: rawMsg.content.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 600),
+      ...(validKind ? { kind: validKind } : {}),
+      ...(validStatus ? { status: validStatus } : {}),
+    };
     const exists = current.swarm.messages.some((m) => m.id === msg.id);
+    let nextMessages: ChatAgentMessage[];
+    if (exists) {
+      nextMessages = current.swarm.messages.map((message) =>
+        message.id === msg.id ? { ...message, ...msg } : message
+      );
+    } else {
+      nextMessages = [...current.swarm.messages];
+      if (nextMessages.length >= 32) {
+        const evictIndex = nextMessages.findIndex(
+          (message) => !message.kind || message.kind === "update"
+        );
+        nextMessages.splice(evictIndex >= 0 ? evictIndex : 0, 1);
+      }
+      nextMessages.push(msg);
+    }
     return preserveActivities(current, {
       mode: "swarm",
       swarm: {
         ...current.swarm,
-        messages: exists
-          ? current.swarm.messages.map((message) =>
-              message.id === msg.id ? { ...message, ...msg } : message
-            )
-          : [...current.swarm.messages, msg],
+        messages: nextMessages.slice(-32),
       },
     });
   }
@@ -571,16 +692,28 @@ export function applyChatProgressEvent(
         ? { durationMs: rawToolEvent.durationMs }
         : {}),
     };
-    const exists = current.swarm.toolEvents.some((toolEvent) => toolEvent.id === event.id);
+    const boundedEvent: ChatAgentToolEvent = {
+      id: event.id.trim().slice(0, 120),
+      agentId: typeof event.agentId === "string" ? event.agentId.slice(0, 80) : "",
+      toolName: typeof event.toolName === "string" ? event.toolName.slice(0, 80) : "",
+      status: event.status,
+      summary: typeof event.summary === "string" ? event.summary.slice(0, 180) : "",
+      ...(typeof event.durationMs === "number" && Number.isFinite(event.durationMs)
+        ? { durationMs: Math.max(0, Math.round(event.durationMs)) }
+        : {}),
+    };
+    const exists = current.swarm.toolEvents.some(
+      (toolEvent) => toolEvent.id === boundedEvent.id
+    );
     return preserveActivities(current, {
       mode: "swarm",
       swarm: {
         ...current.swarm,
         toolEvents: exists
           ? current.swarm.toolEvents.map((toolEvent) =>
-              toolEvent.id === event.id ? { ...toolEvent, ...event } : toolEvent
+              toolEvent.id === boundedEvent.id ? { ...toolEvent, ...boundedEvent } : toolEvent
             )
-          : [...current.swarm.toolEvents, event],
+          : [...current.swarm.toolEvents, boundedEvent].slice(-64),
       },
     });
   }

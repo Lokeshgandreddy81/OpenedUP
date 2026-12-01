@@ -36,7 +36,10 @@ import { runWithPhaseLease, SwarmBudgetClock } from "./swarmBudgetClock.js";
 import { createSwarmTelemetrySink } from "./swarmTelemetrySink.js";
 import { parseVerificationAudit } from "./verificationAudit.js";
 import { evaluateVerificationTrigger } from "./verificationGate.js";
-import { runDynamicLeadOrchestrator } from "./dynamicLeadOrchestrator.js";
+import {
+  runDynamicLeadOrchestrator,
+  type PriorSwarmThreadSnapshot,
+} from "./dynamicLeadOrchestrator.js";
 import { registerActiveSwarm } from "./activeSwarmRegistry.js";
 import {
   isUnsupportedSwarmTierModelError,
@@ -45,6 +48,7 @@ import {
 } from "./swarmModelTier.js";
 import type { SwarmToolTurnAdapter } from "./swarmToolTurnAdapter.js";
 import type { SwarmToolCoalescer, SwarmToolDefinition } from "./swarmWorkspaceTools.js";
+import type { SwarmSessionExtraTool } from "./swarmToolSession.js";
 
 const MAX_SPECIALIST_AGENTS = 4;
 const MIN_SPECIALIST_AGENTS = 2;
@@ -284,6 +288,7 @@ export interface AgentSessionRequest {
   runId: string;
   slotIndex: number;
   allowedCapabilities: CapabilityId[];
+  extraTools?: SwarmSessionExtraTool[] | undefined;
   evidenceLedger: EvidenceLedger;
   params: LlmGenerateParams;
   signal?: AbortSignal | undefined;
@@ -352,7 +357,10 @@ export interface RunAgentSwarmParams {
         workspaceTools: SwarmToolDefinition[];
         coalescer: SwarmToolCoalescer;
         workspaceToolsEnabled: boolean;
+        runAgentSession?: SwarmLlmDeps["runAgentSession"];
+        extraSpecialistTools?: SwarmSessionExtraTool[];
         priorDigest?: ChatSwarmDigest;
+        priorThreads?: PriorSwarmThreadSnapshot[];
       }
     | undefined;
 }
@@ -793,14 +801,23 @@ async function runAgentSwarmOrchestrationInternal(
       systemInstruction: params.systemInstruction,
       goal: params.plan?.goal ?? "Coordinate focused work on the user's request.",
       swarmId,
+      ...(params.payload.conversationId ? { conversationId: params.payload.conversationId } : {}),
       ...(params.userId ? { userId: params.userId } : {}),
       signal: params.baseParams.signal ?? new AbortController().signal,
       budgetClock: params.budgetClock ?? new SwarmBudgetClock(),
       workspaceTools: params.dynamicLead.workspaceTools,
       workspaceToolsEnabled: params.dynamicLead.workspaceToolsEnabled,
       ...(params.dynamicLead.priorDigest ? { priorDigest: params.dynamicLead.priorDigest } : {}),
+      ...(params.dynamicLead.priorThreads?.length
+        ? { priorThreads: params.dynamicLead.priorThreads }
+        : {}),
       coalescer: params.dynamicLead.coalescer,
-      ...(deps.runAgentSession ? { runAgentSession: deps.runAgentSession } : {}),
+      ...(params.dynamicLead.extraSpecialistTools?.length
+        ? { extraSpecialistTools: params.dynamicLead.extraSpecialistTools }
+        : {}),
+      ...((params.dynamicLead.runAgentSession ?? deps.runAgentSession)
+        ? { runAgentSession: params.dynamicLead.runAgentSession ?? deps.runAgentSession }
+        : {}),
       generateChat: deps.generateChat,
       generateChatStream: deps.generateChatStream,
       ...(params.onProgress ? { onProgress: params.onProgress } : {}),
@@ -1231,8 +1248,10 @@ async function runAgentSwarmOrchestrationInternal(
                 updateToolSummary(agent, slotIndex);
               }
               if (activity.status !== "running") return;
+              const safeCallId =
+                activity.toolCallId.replace(/[^a-zA-Z0-9._:-]/g, "_").slice(0, 40) || "call";
               const toolEvent: ChatAgentToolEvent = {
-                id: `${swarmId}-tool-${agent.id}`,
+                id: `${swarmId}-tool-${agent.id}-${safeCallId}`.slice(0, 120),
                 agentId: agent.id,
                 toolName: activity.toolName.slice(0, 80),
                 status: activity.status,
@@ -1240,7 +1259,7 @@ async function runAgentSwarmOrchestrationInternal(
               };
               const existing = toolEvents.findIndex((event) => event.id === toolEvent.id);
               if (existing >= 0) toolEvents[existing] = toolEvent;
-              else toolEvents.push(toolEvent);
+              else if (toolEvents.length < 64) toolEvents.push(toolEvent);
               params.onProgress?.({ type: "swarm_tool_update", swarmId, toolEvent });
             };
             const onModelCall = (usage: NonNullable<LlmGenerateResult["usage"]> | null) => {
@@ -1658,7 +1677,7 @@ ${verificationAudit?.issues.length ? "Use the bounded verification issues below 
 Briefly attribute key specialist perspectives or resolved tensions where helpful, without exposing raw internal JSON or tool boilerplate.
 Keep internal coordination and audit details out of the user-facing answer unless the user explicitly asks for that trace.
 
-${dossier}
+${dossier.replace(/</g, "&lt;").replace(/>/g, "&gt;")}
 </multi_agent_swarm_dossier>`;
 
   const synthesisParams: LlmGenerateParams = {

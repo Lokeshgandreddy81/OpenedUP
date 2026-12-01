@@ -79,6 +79,10 @@ export interface SwarmRunTelemetry {
   tierFallbacks?: number;
   followupCalls?: number;
   handoffSpawns?: number;
+  queuedHandoffs?: number;
+  resumedThreads?: number;
+  peerBoardNotes?: number;
+  scratchWrites?: number;
   closedAgents?: number;
   blackboardNotes?: number;
   waitAnyResolutions?: number;

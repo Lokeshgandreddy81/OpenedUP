@@ -511,3 +511,131 @@ test("swarm failure and cancellation are accepted as terminal live states", () =
   });
   assert.equal(unchanged, progress);
 });
+
+test("done event preserves swarm digest, tool_evidence basis, and decision messages", () => {
+  const progress = applyChatProgressEvent(null, {
+    type: "done",
+    swarmState: {
+      swarmId: "swarm-digest",
+      goal: "Evaluate architecture",
+      phase: "completed",
+      agents: [
+        {
+          id: "agent-1",
+          name: "Explorer",
+          role: "Specialist",
+          objective: "Inspect repo",
+          status: "idle",
+          specialistResult: {
+            confidence: "high",
+            parseStatus: "strict_json",
+            hasBlockingGap: false,
+            axisPosition: null,
+            headline: "Grounded finding",
+            conclusion: "Confirmed via file read.",
+            keyPoints: [
+              {
+                claim: "Token limit is 4096",
+                basis: "tool_evidence",
+                confidence: "high",
+                evidenceRefs: ["ev_s0_1"],
+              },
+            ],
+            assumptions: [],
+            gaps: [],
+          },
+        },
+      ],
+      messages: [
+        {
+          id: "msg-decision-1",
+          from: "Sara",
+          to: "all",
+          round: 1,
+          kind: "decision",
+          status: "completed",
+          content: "Lock token cap at 4096.",
+        },
+      ],
+      toolEvents: [],
+      digest: {
+        agreedDecisions: [{ topic: "Tokens", decision: "Lock cap at 4096" }],
+        agentTakeaways: [{ title: "Explorer", archetype: "explorer", takeaway: "Confirmed 4096." }],
+        unresolvedCaveats: ["Verify streaming fallback"],
+      },
+    },
+  });
+
+  assert.equal(progress?.mode, "swarm");
+  if (progress?.mode === "swarm") {
+    assert.equal(progress.swarm.agents[0]?.specialistResult?.keyPoints[0]?.basis, "tool_evidence");
+    assert.equal(progress.swarm.messages[0]?.kind, "decision");
+    assert.deepEqual(progress.swarm.digest?.agreedDecisions, [
+      { topic: "Tokens", decision: "Lock cap at 4096" },
+    ]);
+    assert.equal(progress.swarm.digest?.agentTakeaways[0]?.takeaway, "Confirmed 4096.");
+  }
+});
+
+test("live swarm_message and swarm_tool_update streams enforce array bounds, scrub control chars, and preserve decisions", () => {
+  let progress = applyChatProgressEvent(null, {
+    type: "swarm_started",
+    swarmId: "swarm-bounds",
+    goal: "Check stream limits",
+    agents: [],
+    toolsAvailable: true,
+  });
+
+  progress = applyChatProgressEvent(progress, {
+    type: "swarm_message",
+    swarmId: "swarm-bounds",
+    message: {
+      id: "critical-decision",
+      from: "Sara",
+      to: "all",
+      round: 1,
+      kind: "decision",
+      content: "Keep edge\nrouting locked.\0",
+    },
+  });
+
+  for (let i = 0; i < 40; i += 1) {
+    progress = applyChatProgressEvent(progress, {
+      type: "swarm_message",
+      swarmId: "swarm-bounds",
+      message: {
+        id: `upd-${i}`,
+        from: "Worker",
+        to: "Sara",
+        round: 1,
+        kind: "update",
+        content: `Update ${i}\nwith newline`,
+      },
+    });
+  }
+
+  for (let i = 0; i < 75; i += 1) {
+    progress = applyChatProgressEvent(progress, {
+      type: "swarm_tool_update",
+      swarmId: "swarm-bounds",
+      toolEvent: {
+        id: `tool-${i}`,
+        agentId: "agent-1",
+        toolName: "read_file",
+        status: "completed",
+        summary: `Read file ${i}`,
+      },
+    });
+  }
+
+  assert.equal(progress?.mode, "swarm");
+  if (progress?.mode === "swarm") {
+    assert.equal(progress.swarm.messages.length, 32);
+    const decision = progress.swarm.messages.find((m) => m.id === "critical-decision");
+    assert.ok(decision, "critical decision message should survive update eviction");
+    assert.equal(decision.content, "Keep edge routing locked.");
+    assert.equal(progress.swarm.toolEvents.length, 64);
+    assert.equal(progress.swarm.toolEvents[0]?.id, "tool-11");
+    assert.equal(progress.swarm.toolEvents[63]?.id, "tool-74");
+  }
+});

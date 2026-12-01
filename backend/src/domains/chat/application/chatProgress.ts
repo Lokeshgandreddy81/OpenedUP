@@ -19,12 +19,20 @@ const MAX_TASKS = 8;
 const MAX_PROGRESS_EVENTS = 24;
 const MAX_LEGACY_UPDATES = 3;
 
+function isAtLineStart(text: string, index: number): boolean {
+  let cursor = index - 1;
+  while (cursor >= 0 && (text[cursor] === " " || text[cursor] === "\t")) {
+    cursor -= 1;
+  }
+  return cursor < 0 || text[cursor] === "\n";
+}
+
 function findOpenTag(text: string): { index: number; tag: MetadataTag } | null {
   let earliest: { index: number; tag: MetadataTag } | null = null;
   for (const tag of Object.keys(TAGS) as MetadataTag[]) {
     let index = text.indexOf(TAGS[tag].open);
     while (index >= 0) {
-      if ((index === 0 || text[index - 1] === "\n") && (!earliest || index < earliest.index)) {
+      if (isAtLineStart(text, index) && (!earliest || index < earliest.index)) {
         earliest = { index, tag };
         break;
       }
@@ -263,9 +271,10 @@ export function createChatProgressDeltaHandler(
 
       if (mode === "metadata") {
         if (frame.length + buffer.length > MAX_FRAME_LENGTH) {
-          mode = "discard";
+          mode = "text";
           frame = "";
-          buffer = buffer.slice(-Math.max(0, close.length - 1));
+          metadataTag = null;
+          buffer = "";
           continue;
         }
         let retained = 0;

@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {
+  createAgentScratchTools,
   createWorkspaceFileTools,
   SwarmToolCoalescer,
   isWorkspaceToolsFeatureEnabled,
@@ -312,4 +313,93 @@ test("coalescer aborts the underlying call after every waiter cancels", async ()
   assert.equal(underlyingSignal?.aborted, true);
   assert.equal((await pa).result.status, "aborted");
   assert.equal((await pb).result.status, "aborted");
+});
+
+test("agent scratch tools isolate per-agent writes, enforce bounds, and scope handoff reads", async () => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), "swarm-scratch-"));
+  const previousBaseDir = process.env["SANDBOX_BASE_DIR"];
+  process.env["SANDBOX_BASE_DIR"] = base;
+  try {
+    const convId = "conv-scratch-1";
+    const agentATools = createAgentScratchTools({ conversationId: convId, agentId: "agent-a" });
+    const agentBTools = createAgentScratchTools({
+      conversationId: convId,
+      agentId: "agent-b",
+      readableHandoffAgentIds: ["agent-a"],
+    });
+    const writeA = agentATools.find((t) => t.name === "write_scratch")!;
+    const readA = agentATools.find((t) => t.name === "read_scratch")!;
+    const writeB = agentBTools.find((t) => t.name === "write_scratch")!;
+    const readB = agentBTools.find((t) => t.name === "read_scratch")!;
+    const listB = agentBTools.find((t) => t.name === "list_scratch")!;
+    const ctx = { signal: new AbortController().signal, runId: "r", slotIndex: 0 };
+
+    const resA = await writeA.execute({ path: "notes/draft.md", content: "Alpha draft\n" }, ctx);
+    const resB = await writeB.execute({ path: "notes/draft.md", content: "Beta draft\n" }, ctx);
+    assert.equal(resA.status, "ok");
+    assert.equal(resB.status, "ok");
+
+    // Own scratch reads stay isolated even with identical filenames.
+    const ownA = await readA.execute({ path: "notes/draft.md" }, ctx);
+    const ownB = await readB.execute({ path: "notes/draft.md" }, ctx);
+    assert.equal(String(ownA.excerpt).includes("Alpha draft"), true);
+    assert.equal(String(ownB.excerpt).includes("Beta draft"), true);
+
+    // Authorized handoff read & list succeed; unauthorized agent-c is denied.
+    const handoffRead = await readB.execute({ path: "notes/draft.md", fromAgentId: "agent-a" }, ctx);
+    assert.equal(String(handoffRead.excerpt).includes("Alpha draft"), true);
+    const handoffList = await listB.execute({ fromAgentId: "agent-a" }, ctx);
+    assert.equal(String(handoffList.excerpt).includes("notes/draft.md"), true);
+    const denied = await readB.execute({ path: "notes/draft.md", fromAgentId: "agent-c" }, ctx);
+    assert.equal(denied.status, "rejected");
+    assert.equal(denied.reason, "handoff_access_denied");
+
+    // Traversal & size caps fail safely.
+    const escape = await writeA.execute({ path: "../agent-b/evil.txt", content: "x" }, ctx);
+    assert.equal(escape.status, "failed");
+    assert.equal(escape.errorCode, "path_outside_sandbox");
+    const oversize = await writeA.execute({ path: "big.txt", content: "a".repeat(70_000) }, ctx);
+    assert.equal(oversize.status, "failed");
+    assert.equal(oversize.errorCode, "file_too_large");
+
+    // 8-file cap per agent.
+    for (let i = 0; i < 7; i += 1) {
+      const ok = await writeA.execute({ path: `extra-${i}.txt`, content: "ok" }, ctx);
+      assert.equal(ok.status, "ok");
+    }
+    const ninth = await writeA.execute({ path: "extra-overflow.txt", content: "overflow" }, ctx);
+    assert.equal(ninth.status, "failed");
+    assert.equal(ninth.errorCode, "file_limit_reached");
+
+    // Trailing-slash directory paths are rejected cleanly.
+    const trailingSlash = await writeB.execute({ path: "notes/", content: "bad" }, ctx);
+    assert.equal(trailingSlash.status, "failed");
+    assert.equal(trailingSlash.errorCode, "invalid_arguments");
+
+    // Concurrent write_scratch calls serialize per-agent so total files cannot exceed the 8-file cap.
+    const agentCTools = createAgentScratchTools({ conversationId: convId, agentId: "agent-c" });
+    const writeC = agentCTools.find((t) => t.name === "write_scratch")!;
+    const listC = agentCTools.find((t) => t.name === "list_scratch")!;
+    const concurrentResults = await Promise.all(
+      Array.from({ length: 12 }, (_, idx) =>
+        writeC.execute({ path: `race-${idx}.txt`, content: `payload-${idx}` }, ctx)
+      )
+    );
+    const okCount = concurrentResults.filter((res) => res.status === "ok").length;
+    const limitCount = concurrentResults.filter(
+      (res) => res.status === "failed" && res.errorCode === "file_limit_reached"
+    ).length;
+    assert.equal(okCount, 8);
+    assert.equal(limitCount, 4);
+    const listed = await listC.execute({}, ctx);
+    assert.equal(listed.status, "ok");
+    const filesOnDisk = String(listed.excerpt ?? "")
+      .split("\n")
+      .filter((line: string) => line.includes("race-"));
+    assert.equal(filesOnDisk.length, 8);
+  } finally {
+    await fs.rm(base, { recursive: true, force: true });
+    if (previousBaseDir === undefined) delete process.env["SANDBOX_BASE_DIR"];
+    else process.env["SANDBOX_BASE_DIR"] = previousBaseDir;
+  }
 });

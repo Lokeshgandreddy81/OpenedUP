@@ -24,9 +24,19 @@ import {
   type ChatSkillsContext,
 } from "../../skills/application/chatSkillContext.js";
 import { runAnthropicToolLoop } from "../../skills/application/anthropicToolLoop.js";
+import type { PriorSwarmThreadSnapshot } from "./priorSwarmDigest.js";
 import { initSandbox } from "../../skills/application/sandboxManager.js";
-import { SANDBOX_TOOLS, executeSandboxTool } from "../../skills/application/sandboxTools.js";
-import { SKILL_TOOL_DEFINITION } from "../../skills/application/skillToolHandler.js";
+import {
+  READ_TOOL_DEFINITION,
+  SANDBOX_TOOLS,
+  executeSandboxTool,
+} from "../../skills/application/sandboxTools.js";
+import { handleSkillToolCall, SKILL_TOOL_DEFINITION } from "../../skills/application/skillToolHandler.js";
+import {
+  SUBAGENT_TOOL_DEFINITION,
+  createAnthropicCustomToolExecutor as createSubagentCustomToolExecutor,
+} from "./subagentExecutor.js";
+import type { SwarmSessionExtraTool } from "./swarmToolSession.js";
 import { createChatProgressDeltaHandler, stripChatProgressMetadata } from "./chatProgress.js";
 import {
   finalizePresentationResponse,
@@ -54,25 +64,95 @@ import { logger } from "../../../platform/observability/logger.js";
 import { ConversationRepository } from "../../conversations/repositories/conversationRepository.js";
 import { projectConversationContext } from "./contextProjection.js";
 
-const SUBAGENT_TOOL_DEFINITION = {
-  name: "Subagent",
-  description:
-    "Delegate a focused, self-contained subtask to an isolated specialist subagent and receive its concise findings.",
-  input_schema: {
-    type: "object",
-    properties: {
-      role: {
-        type: "string",
-        description: "Specialist role title, e.g. 'Security Auditor' or 'Systems Architect'.",
-      },
-      prompt: {
-        type: "string",
-        description: "Clear, self-contained task description and expected output.",
-      },
-    },
-    required: ["role", "prompt"],
-  },
-} as const;
+function buildDynamicLeadOptions(params: {
+  swarmRuntime: Awaited<ReturnType<typeof createSwarmRuntime>>;
+  conversationId?: string | undefined;
+  conversationSkills: Array<{ name: string }>;
+  options?: ProcessChatOptions | undefined;
+}) {
+  if (!isDynamicLeadEnabled() || !params.swarmRuntime.leadAdapter) return undefined;
+  const extraSpecialistTools: SwarmSessionExtraTool[] =
+    params.conversationSkills.length > 0 && params.conversationId
+      ? [
+          {
+            name: "read_skill",
+            description: `Load instructions for an active conversation skill (${params.conversationSkills
+              .map((s) => s.name)
+              .slice(0, 8)
+              .join(", ")}).`,
+            inputSchema: {
+              type: "object",
+              properties: { skill: { type: "string" } },
+              required: ["skill"],
+            },
+            execute: async (input) => {
+              const skillName = typeof input["skill"] === "string" ? input["skill"] : "";
+              const res = await handleSkillToolCall(
+                skillName,
+                params.conversationId!,
+                params.options?.userId,
+                getSkillRepository(),
+                params.options?.orgId
+              );
+              return {
+                status: res.isError ? "failed" : "ok",
+                content: res.content.slice(0, 6_000),
+              };
+            },
+          },
+        ]
+      : [];
+  return {
+    adapter: params.swarmRuntime.leadAdapter,
+    workspaceTools: params.swarmRuntime.workspaceTools,
+    coalescer: params.swarmRuntime.coalescer,
+    workspaceToolsEnabled: params.swarmRuntime.workspaceToolsEnabled,
+    ...(params.swarmRuntime.dynamicRunAgentSession
+      ? { runAgentSession: params.swarmRuntime.dynamicRunAgentSession }
+      : {}),
+    ...(extraSpecialistTools.length ? { extraSpecialistTools } : {}),
+    ...(params.options?.priorSwarmDigest ? { priorDigest: params.options.priorSwarmDigest } : {}),
+    ...(params.options?.priorSwarmThreads?.length
+      ? { priorThreads: params.options.priorSwarmThreads }
+      : {}),
+  };
+}
+
+function buildAnthropicExecutor(params: {
+  upstreamModelId: string;
+  conversationId: string;
+  sandboxPaths: ReturnType<typeof initSandbox> | undefined;
+  skillRepo: ReturnType<typeof getSkillRepository>;
+  options: ProcessChatOptions;
+}) {
+  return createSubagentCustomToolExecutor({
+    upstreamModelId: params.upstreamModelId,
+    conversationId: params.conversationId,
+    apiKey: params.options.injectedApiKey,
+    baseUrl: params.options.injectedBaseUrl,
+    userId: params.options.userId,
+    orgId: params.options.orgId,
+    signal: params.options.signal,
+    onProgress: params.options.onProgress,
+    skillRepo: params.skillRepo,
+    baseSubagentTools: [SKILL_TOOL_DEFINITION, READ_TOOL_DEFINITION],
+    runToolLoop: (loopParams) =>
+      runAnthropicToolLoop({
+        ...loopParams,
+        repo: params.skillRepo,
+      }),
+    executeSandboxTool: (toolName, toolInput) =>
+      executeSandboxTool(
+        toolName,
+        toolInput,
+        params.conversationId,
+        params.sandboxPaths,
+        params.skillRepo,
+        params.options.userId,
+        params.options.orgId
+      ),
+  });
+}
 
 export const CHAT_GENERATION_TIMEOUT_MS = 90_000;
 
@@ -110,7 +190,7 @@ For project timeline/team-capacity what-ifs, add optional assumptions and slider
 Use decision_guide only for user-requested complex choices: 2–4 options, 2–5 fixed questions, 2–4 choices each, complete per-option effects. Add optional benefits, costs, or downsides to an option only when the conversation states them. Use no scores/rankings and do not invent trade-offs. Keep questionnaire for one missing preference.
 Use \`assumption_test\` only for explicit requests to test one chat-grounded assumption. Include title, assumption, basis, experiment, suggested timebox, observation, 2–5 reversible uniquely identified steps, 1–4 observable criteria for and against, 1–4 guardrails, and next decision. Mark experiment, timebox, and criteria as proposed; never claim execution or proof. If unclear, ask in prose. Preserve existing routes. Use existing resources. Avoid tests involving medical/legal/financial decisions, safety-critical systems, destructive changes, private data, external outreach, unapproved spending, or material effects on others. Offer a discussion checklist or qualified review; invent no spend limits.
 Use \`decision_brief\` only for explicit requests for a decision-ready summary. Include the stated recommendation, 2–4 supplied options with trade-offs, sourced evidence with qualitative support, open questions, and one supplied next step. Mark evidence/questions as none_supplied only when the respective list is empty; never invent sources, scores, or certainty. Keep the block read-only.\nUse \`plan_consistency\` only for explicit consistency review using facts stated in the conversation or attachments. Each check names its dimension and result, includes compared labels and values, and gives a short explanation. Conflict/aligned checks require at least two supplied facts; not_assessed may explain missing input. Do not join hidden block data, infer dependency or schedule facts, or claim the full plan is consistent when only some dimensions were checked.\nUse \`stakeholder_impact\` only when the user requests a stakeholder impact map and the conversation or attachments name affected people or teams and their stated impacts. Include unique stakeholder IDs and tie each impact to its stakeholder and named decision or option. Include basis only when supplied; do not infer affected groups, sentiment, reach, or impact magnitude. If stakeholder or impact details are missing, ask in prose.\nUse \`constraint_tracker\` only when user-set limits and plan values are stated. Use budget fields with one declared currency, ISO dates for deadlines, and explicit statuses only for qualitative constraints. Compare only supplied compatible values; do not infer missing limits or status.
-Use \`risk_scenario\` only when the user asks to compare explicit conditional outcomes for a stated risk. Include baseline budget/date and scenario deltas only when supplied; calendar-day delay may be applied only to an explicit ISO baseline date. Keep qualitative likelihood as qualitative and never convert it into a probability. Ask in prose when scenario inputs are missing.
+Use \`risk_scenario\` for explicit comparisons when the risk and conditional scenario are stated, even if baseline inputs are missing. Include only supplied baseline values and scenario deltas; retain known scenario facts (such as a stated calendar-day delay) and use outcome/assumptions to identify uncalculated impacts and missing inputs. Never infer critical-path status, float, finish dates, cost rates, budget deltas, or probabilities; apply a delay to a finish date only with an explicit ISO baseline. Ask in prose only when the risk or conditional scenario itself is unclear.
 Use \`project_health\` only for explicit reviews when chat/attachments contain project facts. Include overallSignal, milestones, blockers, potentialRisks, and unknowns under the shared schema. Ground statuses and risk basis; invent no details or calculate lateness. Include risk likelihood, impact, or urgency only when explicitly supported; use qualitative low/medium/high labels without probabilities or combined scores. attention requires risk/no blocker; blocked requires blocker; no_reported_concern excludes both and never means verified on track. With no facts, ask in prose or mark insufficient_information with unknowns. Generic plans and estimates keep current formats.
 Use \`intelligence_activity\` only when the user explicitly asks for a recent activity/history summary and the chat contains the relevant analyses, assumption changes, recommendations, or explicit before/after plan changes. Keep entries in conversation order, include dates only when supplied, and ask for history when there are no usable events. For plan_change entries, include the stated label, before, after, and optional explicitly stated reason. Do not infer changes or causality. Do not present live tool/agent activity as durable history.\nUse \`dependency_explorer\` only for explicit dependency-mapping requests when the conversation or attachments state the relationships. Include declared nodes with type \`decision\`, \`task\`, or \`milestone\`, and dependencies with \`prerequisiteId\`, \`dependentId\`, and optional supplied reason. If links are unclear or absent, ask in prose. Do not infer relationships, statuses, dates, or schedule effects.
 </adaptive_intelligent_ui>`;
@@ -128,6 +208,7 @@ export interface ProcessChatOptions {
   onProgress?: (event: ChatProgressEvent) => void;
   promptTier?: "full" | "voice";
   priorSwarmDigest?: ChatSwarmDigest;
+  priorSwarmThreads?: PriorSwarmThreadSnapshot[];
 }
 
 async function createSwarmRuntime(params: {
@@ -138,6 +219,7 @@ async function createSwarmRuntime(params: {
   signal?: AbortSignal;
 }): Promise<{
   deps: SwarmLlmDeps;
+  dynamicRunAgentSession?: SwarmLlmDeps["runAgentSession"];
   availableCapabilities: import("@charan-interiors/contracts").CapabilityId[];
   leadAdapter: SwarmToolTurnAdapter | null;
   workspaceTools: SwarmToolDefinition[];
@@ -156,8 +238,31 @@ async function createSwarmRuntime(params: {
     !params.hasImages && params.requestParams.injectedApiKey && supportsSwarmTools(params.provider)
       ? createSwarmToolTurnAdapter(params.requestParams)
       : null;
+  const wrapSession = (
+    session: ReturnType<typeof createSwarmToolSession>
+  ): NonNullable<SwarmLlmDeps["runAgentSession"]> =>
+    async (request) =>
+      session.run({
+        params: { modelId: request.params.modelId },
+        runId: request.runId,
+        slotIndex: request.slotIndex,
+        evidenceLedger: request.evidenceLedger,
+        messages: request.params.messages,
+        systemPrompt: request.params.systemInstruction,
+        allowedCapabilities: request.allowedCapabilities,
+        ...(request.extraTools ? { extraTools: request.extraTools } : {}),
+        signal: request.signal ?? new AbortController().signal,
+        remainingBudgetMs: request.remainingBudgetMs,
+        ...(request.onModelCall ? { onModelCall: request.onModelCall } : {}),
+        ...(request.onToolEvent ? { onToolEvent: request.onToolEvent } : {}),
+        ...(request.onWrapUp ? { onWrapUp: request.onWrapUp } : {}),
+      });
+  const coordinationRunner = leadAdapter
+    ? wrapSession(createSwarmToolSession({ adapter: leadAdapter, tools: [], coalescer }))
+    : undefined;
   const emptyRuntime = {
     deps,
+    ...(coordinationRunner ? { dynamicRunAgentSession: coordinationRunner } : {}),
     availableCapabilities: [] as import("@charan-interiors/contracts").CapabilityId[],
     leadAdapter,
     workspaceTools: [] as SwarmToolDefinition[],
@@ -182,24 +287,12 @@ async function createSwarmRuntime(params: {
       tools: workspace.tools,
       coalescer,
     });
+    const sessionRunner = wrapSession(session);
     deps.toolsAvailable = true;
-    deps.runAgentSession = async (request) =>
-      session.run({
-        params: { modelId: request.params.modelId },
-        runId: request.runId,
-        slotIndex: request.slotIndex,
-        evidenceLedger: request.evidenceLedger,
-        messages: request.params.messages,
-        systemPrompt: request.params.systemInstruction,
-        allowedCapabilities: request.allowedCapabilities,
-        signal: request.signal ?? new AbortController().signal,
-        remainingBudgetMs: request.remainingBudgetMs,
-        ...(request.onModelCall ? { onModelCall: request.onModelCall } : {}),
-        ...(request.onToolEvent ? { onToolEvent: request.onToolEvent } : {}),
-        ...(request.onWrapUp ? { onWrapUp: request.onWrapUp } : {}),
-      });
+    deps.runAgentSession = sessionRunner;
     return {
       deps,
+      dynamicRunAgentSession: sessionRunner,
       availableCapabilities: preflight.availableCapabilities,
       leadAdapter,
       workspaceTools: workspace.tools,
@@ -249,14 +342,17 @@ async function finalizeChatPresentation(
       // no option rows. When that happens, give the dedicated schema-aware
       // comparison generator one bounded chance to rebuild it from the answer
       // and conversation before falling back to plain text.
+      const isSpecializedNonTableDraft =
+        /"kind"\s*:\s*"decision_guide"|ripple_calculator|SaraCalculator/i.test(draft);
       if (
         context &&
         context.attempt === 1 &&
         isComparisonIntent(request) &&
+        !isSpecializedNonTableDraft &&
         params.systemInstruction.includes("<adaptive_intelligent_ui>")
       ) {
         const comparison = await generateComparisonWorkspace({
-          messages: [...params.messages, { role: "assistant", content: draft }],
+          messages: params.messages,
           systemInstruction: params.systemInstruction,
           requestParams: {
             modelId: params.modelId,
@@ -424,6 +520,7 @@ export async function processChat(
       workspaceToolsEnabled: swarmRuntime.workspaceToolsEnabled,
       workspaceManifest: swarmRuntime.workspaceManifest,
       priorDigest: options?.priorSwarmDigest,
+      priorThreads: options?.priorSwarmThreads,
       swarmMode: payload.swarmMode,
     });
   const swarmRoute = bypassedDynamicLead
@@ -441,6 +538,12 @@ export async function processChat(
         budgetClock,
       });
   if (swarmRoute.mode === "swarm") {
+    const dynamicLead = buildDynamicLeadOptions({
+      swarmRuntime,
+      conversationId: payload.conversationId,
+      conversationSkills,
+      options,
+    });
     const swarmResult = await runAgentSwarmOrchestration({
       payload,
       baseParams: requestParams,
@@ -456,22 +559,12 @@ export async function processChat(
       ...(swarmRuntime.workspaceFileCountBucket
         ? { workspaceFileCountBucket: swarmRuntime.workspaceFileCountBucket }
         : {}),
-      ...(isDynamicLeadEnabled() && swarmRuntime.leadAdapter
-        ? {
-            dynamicLead: {
-              adapter: swarmRuntime.leadAdapter,
-              workspaceTools: swarmRuntime.workspaceTools,
-              coalescer: swarmRuntime.coalescer,
-              workspaceToolsEnabled: swarmRuntime.workspaceToolsEnabled,
-              ...(options?.priorSwarmDigest ? { priorDigest: options.priorSwarmDigest } : {}),
-            },
-          }
-        : {}),
+      ...(dynamicLead ? { dynamicLead } : {}),
     });
     const content = await finalizeChatPresentation(
       stripChatProgressMetadata(swarmResult.text),
       { ...requestParams, messages, systemInstruction },
-      { finishReason: swarmResult.finishReason, onProgress: options?.onProgress }
+      { finishReason: swarmResult.finishReason, onProgress: options?.onProgress, signal: options?.signal }
     );
     if (bypassedDynamicLead) recordDynamicLeadBypassTelemetry();
     const elapsedMs = Date.now() - startTime;
@@ -517,36 +610,13 @@ export async function processChat(
       repo: skillRepo,
       onActivity: (summary) => options?.onProgress?.({ type: "status", summary, kind: "step" }),
       ...(options.signal ? { signal: options.signal } : {}),
-      executeCustomTool: async (name, input) => {
-        if (name === "Subagent") {
-          const role = String(input["role"] || "Specialist Subagent").slice(0, 100);
-          const prompt = String(input["prompt"] || "").slice(0, 12_000);
-          if (!prompt.trim()) {
-            return { content: "Error: Subagent prompt cannot be empty.", isError: true };
-          }
-          const subRes = await generateMultiProviderChat({
-            modelId: model,
-            customModel,
-            customProvider,
-            effort,
-            messages: [{ role: "user", content: prompt }],
-            systemInstruction: `You are specialist subagent "${role}". Complete only this delegated subtask with precision and conciseness.`,
-            injectedApiKey: options.injectedApiKey,
-            injectedBaseUrl: options.injectedBaseUrl,
-            signal: options.signal,
-          });
-          return { content: subRes.text };
-        }
-        return executeSandboxTool(
-          name,
-          input,
-          payload.conversationId!,
-          sandboxPaths,
-          skillRepo,
-          options?.userId,
-          options?.orgId
-        );
-      },
+      executeCustomTool: buildAnthropicExecutor({
+        upstreamModelId: customModel?.trim() || meta.upstreamModelId,
+        conversationId: payload.conversationId,
+        sandboxPaths,
+        skillRepo,
+        options,
+      }),
     });
     const content = await finalizeChatPresentation(
       stripChatProgressMetadata(loopResult.finalText),
@@ -720,6 +790,7 @@ export async function processChatStream(
       workspaceToolsEnabled: swarmRuntime.workspaceToolsEnabled,
       workspaceManifest: swarmRuntime.workspaceManifest,
       priorDigest: options?.priorSwarmDigest,
+      priorThreads: options?.priorSwarmThreads,
       swarmMode: payload.swarmMode,
     });
   const swarmRoute = bypassedDynamicLead
@@ -738,6 +809,12 @@ export async function processChatStream(
       });
   const progressHandler = createChatProgressDeltaHandler(onDelta, options?.onProgress);
   if (swarmRoute.mode === "swarm") {
+    const dynamicLead = buildDynamicLeadOptions({
+      swarmRuntime,
+      conversationId: payload.conversationId,
+      conversationSkills,
+      options,
+    });
     const swarmResult = await runAgentSwarmOrchestration({
       payload,
       baseParams: requestParams,
@@ -754,23 +831,13 @@ export async function processChatStream(
       ...(swarmRuntime.workspaceFileCountBucket
         ? { workspaceFileCountBucket: swarmRuntime.workspaceFileCountBucket }
         : {}),
-      ...(isDynamicLeadEnabled() && swarmRuntime.leadAdapter
-        ? {
-            dynamicLead: {
-              adapter: swarmRuntime.leadAdapter,
-              workspaceTools: swarmRuntime.workspaceTools,
-              coalescer: swarmRuntime.coalescer,
-              workspaceToolsEnabled: swarmRuntime.workspaceToolsEnabled,
-              ...(options?.priorSwarmDigest ? { priorDigest: options.priorSwarmDigest } : {}),
-            },
-          }
-        : {}),
+      ...(dynamicLead ? { dynamicLead } : {}),
     });
     progressHandler.finish();
     const content = await finalizeChatPresentation(
       progressHandler.content(),
       { ...requestParams, messages, systemInstruction },
-      { finishReason: swarmResult.finishReason, onProgress: options?.onProgress }
+      { finishReason: swarmResult.finishReason, onProgress: options?.onProgress, signal: options?.signal }
     );
     const thinkingSeconds = Math.max(1, Math.round((Date.now() - startTime) / 1000));
     return {
@@ -815,36 +882,13 @@ export async function processChatStream(
       repo: skillRepo,
       onActivity: (summary) => options.onProgress?.({ type: "status", summary, kind: "step" }),
       ...(options.signal ? { signal: options.signal } : {}),
-      executeCustomTool: async (name, input) => {
-        if (name === "Subagent") {
-          const role = String(input["role"] || "Specialist Subagent").slice(0, 100);
-          const prompt = String(input["prompt"] || "").slice(0, 12_000);
-          if (!prompt.trim()) {
-            return { content: "Error: Subagent prompt cannot be empty.", isError: true };
-          }
-          const subRes = await generateMultiProviderChat({
-            modelId: model,
-            customModel,
-            customProvider,
-            effort,
-            messages: [{ role: "user", content: prompt }],
-            systemInstruction: `You are specialist subagent "${role}". Complete only this delegated subtask with precision and conciseness.`,
-            injectedApiKey: options.injectedApiKey,
-            injectedBaseUrl: options.injectedBaseUrl,
-            signal: options.signal,
-          });
-          return { content: subRes.text };
-        }
-        return executeSandboxTool(
-          name,
-          input,
-          payload.conversationId!,
-          sandboxPaths,
-          skillRepo,
-          options.userId,
-          options.orgId
-        );
-      },
+      executeCustomTool: buildAnthropicExecutor({
+        upstreamModelId: customModel?.trim() || meta.upstreamModelId,
+        conversationId: payload.conversationId,
+        sandboxPaths,
+        skillRepo,
+        options,
+      }),
     });
     const progressHandler = createChatProgressDeltaHandler(onDelta, options?.onProgress);
     if (loopResult.finalText) progressHandler.push(loopResult.finalText);

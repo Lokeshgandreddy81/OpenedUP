@@ -466,3 +466,98 @@ test("zero-tool-call specialist answer uses one turn without a redundant wrap-up
   assert.equal(result.text, envelope);
   assert.deepEqual(result.usage, { inputTokens: 10, outputTokens: 2, totalTokens: 12 });
 });
+
+test("session executes extraTools without adding workspace_files entries to evidenceLedger", async () => {
+  const seenToolNames: string[] = [];
+  const toolEvents: Array<{ toolName: string; status: string }> = [];
+  const ledger = new EvidenceLedger(0);
+  let turnIndex = 0;
+
+  const session = createSwarmToolSession({
+    adapter: adapter(async ({ tools, messages }) => {
+      turnIndex += 1;
+      if (turnIndex === 1) {
+        seenToolNames.push(...tools.map((t) => t.name));
+        return turn({
+          stopReason: "tool_use",
+          toolCalls: [
+            {
+              id: "extra-1",
+              name: "post_note",
+              input: { content: "Found schema mismatch", to: "All" },
+            },
+          ],
+        });
+      }
+      if (turnIndex === 2) {
+        const last = messages[messages.length - 1];
+        assert.equal(last?.role, "user");
+        assert.equal(JSON.stringify(last?.content).includes("posted"), true);
+        return turn({ text: envelope });
+      }
+      return turn({ text: envelope });
+    }),
+    tools: [readTool(async () => ({ status: "empty", sourceLabel: "workspace", excerpt: "" }))],
+  });
+
+  const result = await session.run({
+    ...request(),
+    evidenceLedger: ledger,
+    extraTools: [
+      {
+        name: "post_note",
+        description: "Post note",
+        inputSchema: { type: "object", properties: { content: { type: "string" } } },
+        execute: async (input) => ({ status: "posted", content: input.content }),
+      },
+    ],
+    onToolEvent: (event) => toolEvents.push({ toolName: event.toolName, status: event.status }),
+  });
+
+  assert.deepEqual(seenToolNames, ["read_file", "post_note"]);
+  assert.deepEqual(toolEvents, [
+    { toolName: "post_note", status: "running" },
+    { toolName: "post_note", status: "completed" },
+  ]);
+  assert.equal(ledger.forSlot(0).length, 0);
+  assert.equal(result.text, envelope);
+  assert.equal(turnIndex, 2);
+});
+
+test("session works without workspace_files capability and forwards extraTool notes on forced wrap-up", async () => {
+  let seenToolNames: string[] = [];
+  let wrapUpPromptText = "";
+  let turnIndex = 0;
+
+  const session = createSwarmToolSession({
+    adapter: adapter(async ({ tools, messages }) => {
+      turnIndex += 1;
+      if (tools.length === 0) {
+        wrapUpPromptText = String(messages[0]?.content ?? "");
+        return turn({ text: envelope });
+      }
+      seenToolNames = tools.map((t) => t.name);
+      return turn({
+        stopReason: "tool_use",
+        toolCalls: [{ id: `extra-${turnIndex}`, name: "read_board", input: {} }],
+      });
+    }),
+    tools: [readTool(async () => ({ status: "ok", sourceLabel: "plan.md", excerpt: "ignored" }))],
+  });
+
+  const result = await session.run({
+    ...request({ allowedCapabilities: [] }),
+    extraTools: [
+      {
+        name: "read_board",
+        description: "Read board",
+        inputSchema: { type: "object", properties: {} },
+        execute: async () => ({ messages: [{ from: "Lead", content: "Focus on latency." }] }),
+      },
+    ],
+  });
+
+  assert.deepEqual(seenToolNames, ["read_board"]);
+  assert.equal(wrapUpPromptText.includes("Focus on latency."), true);
+  assert.equal(result.text, envelope);
+});

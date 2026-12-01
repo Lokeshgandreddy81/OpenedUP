@@ -661,3 +661,229 @@ export class SwarmToolCoalescer {
     });
   }
 }
+
+const MAX_SCRATCH_FILE_BYTES = 64 * 1024;
+const MAX_SCRATCH_FILES_PER_AGENT = 8;
+
+function safeAgentSegment(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === "." || trimmed === ".." || !/^[a-zA-Z0-9._-]+$/.test(trimmed)) {
+    throw new Error("path_outside_sandbox");
+  }
+  return trimmed;
+}
+
+export interface AgentScratchToolDefinition {
+  name: "write_scratch" | "read_scratch" | "list_scratch";
+  description: string;
+  inputSchema: Record<string, unknown>;
+  execute: (
+    input: Record<string, unknown>,
+    ctx: { signal: AbortSignal; runId: string; slotIndex: number }
+  ) => Promise<Record<string, unknown>>;
+}
+
+export function createAgentScratchTools(params: {
+  conversationId: string;
+  agentId: string;
+  readableHandoffAgentIds?: string[] | (() => string[]);
+}): AgentScratchToolDefinition[] {
+  const baseDir = getSandboxBaseDir(params.conversationId);
+  const swarmAgentsRoot = path.join(baseDir, "swarm-agents");
+  const ownerSeg = safeAgentSegment(params.agentId);
+  const allowedReadIds = () => {
+    const extraIds =
+      typeof params.readableHandoffAgentIds === "function"
+        ? params.readableHandoffAgentIds()
+        : (params.readableHandoffAgentIds ?? []);
+    return new Set<string>([
+      ownerSeg,
+      ...extraIds.flatMap((id) => {
+        try {
+          return [safeAgentSegment(id)];
+        } catch {
+          return [];
+        }
+      }),
+    ]);
+  };
+
+  const scratchRootFor = (requestedFrom: unknown): string | null => {
+    const targetSeg =
+      typeof requestedFrom === "string" && requestedFrom.trim()
+        ? (() => {
+            try {
+              return safeAgentSegment(requestedFrom);
+            } catch {
+              return null;
+            }
+          })()
+        : ownerSeg;
+    if (!targetSeg || !allowedReadIds().has(targetSeg)) return null;
+    return path.join(swarmAgentsRoot, targetSeg);
+  };
+
+  const countFiles = async (dir: string, signal: AbortSignal): Promise<number> => {
+    let count = 0;
+    const walk = async (current: string): Promise<void> => {
+      if (signal.aborted) throw abortErrorOrDom(signal);
+      let entries;
+      try {
+        entries = await fs.readdir(current, { withFileTypes: true });
+      } catch (err) {
+        if (getFsErrorCode(err) === "ENOENT") return;
+        throw err;
+      }
+      for (const entry of entries) {
+        if (entry.isSymbolicLink() || isIgnoredName(entry.name)) continue;
+        if (entry.isDirectory()) await walk(path.join(current, entry.name));
+        else if (entry.isFile()) count += 1;
+      }
+    };
+    await walk(dir);
+    return count;
+  };
+  let writeQueue: Promise<void> = Promise.resolve();
+
+  return [
+    {
+      name: "write_scratch",
+      description:
+        "Write or update a text note or structured draft inside this agent's isolated scratch workspace without modifying shared workspace files.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          path: { type: "string" },
+          content: { type: "string" },
+        },
+        required: ["path", "content"],
+      },
+      execute: (input, ctx) => {
+        const run = async (): Promise<Record<string, unknown>> => {
+          if (ctx.signal.aborted) return { status: "aborted", errorCode: "tool_aborted" };
+          if (typeof input.content !== "string") {
+            return { status: "failed", errorCode: "invalid_arguments" };
+          }
+          const bytes = Buffer.byteLength(input.content, "utf8");
+          if (bytes > MAX_SCRATCH_FILE_BYTES) {
+            return { status: "failed", errorCode: "file_too_large" };
+          }
+          try {
+            const relative = cleanRelative(input.path);
+            if (!relative || relative === "." || relative.endsWith("/")) {
+              return { status: "failed", errorCode: "invalid_arguments" };
+            }
+            const ownerRoot = path.join(swarmAgentsRoot, ownerSeg);
+            await fs.mkdir(ownerRoot, { recursive: true });
+            const fsApi = createFsApi(ownerRoot);
+            const target = await assertInside(fsApi, relative, ctx.signal);
+            let exists = false;
+            try {
+              const existing = await fs.lstat(target);
+              if (existing.isSymbolicLink()) return { status: "failed", errorCode: "path_outside_sandbox" };
+              exists = existing.isFile();
+            } catch (err) {
+              if (getFsErrorCode(err) !== "ENOENT") throw err;
+            }
+            if (!exists) {
+              const totalFiles = await countFiles(ownerRoot, ctx.signal);
+              if (totalFiles >= MAX_SCRATCH_FILES_PER_AGENT) {
+                return { status: "failed", errorCode: "file_limit_reached" };
+              }
+            }
+            await fs.mkdir(path.dirname(target), { recursive: true });
+            await assertInside(fsApi, relative, ctx.signal);
+            await fs.writeFile(target, input.content, { encoding: "utf8", signal: ctx.signal });
+            return { status: "ok", agentId: ownerSeg, path: relative, bytes };
+          } catch (error) {
+            return { ...resultForError(error, String(input.path ?? "write_scratch")) };
+          }
+        };
+        const next = writeQueue.then(run, run);
+        writeQueue = next.then(
+          () => undefined,
+          () => undefined
+        );
+        return next;
+      },
+    },
+    {
+      name: "read_scratch",
+      description:
+        "Read a text artifact from this agent's scratch workspace, or pass fromAgentId for an authorized handoffFrom upstream specialist.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          path: { type: "string" },
+          fromAgentId: { type: "string" },
+          startLine: { type: "integer", minimum: 1 },
+          maxLines: { type: "integer", maximum: 200 },
+        },
+        required: ["path"],
+      },
+      execute: async (input, ctx) => {
+        if (ctx.signal.aborted) return { status: "aborted", errorCode: "tool_aborted" };
+        const requestedFrom =
+          typeof input.fromAgentId === "string" ? input.fromAgentId : input.agentId;
+        const targetRoot = scratchRootFor(requestedFrom);
+        if (!targetRoot) {
+          return { status: "rejected", reason: "handoff_access_denied" };
+        }
+        try {
+          await fs.stat(targetRoot);
+          const fsApi = createFsApi(targetRoot);
+          return (await readFileTool(fsApi, input, {
+            ...ctx,
+            maxOutputChars: MAX_FILE_OUTPUT_CHARS,
+          })) as unknown as Record<string, unknown>;
+        } catch (error) {
+          return { ...resultForError(error, String(input.path ?? "read_scratch")) };
+        }
+      },
+    },
+    {
+      name: "list_scratch",
+      description:
+        "List files in this agent's isolated scratch workspace, or pass fromAgentId for an authorized handoffFrom upstream specialist.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          fromAgentId: { type: "string" },
+        },
+      },
+      execute: async (input, ctx) => {
+        if (ctx.signal.aborted) return { status: "aborted", errorCode: "tool_aborted" };
+        const requestedFrom =
+          typeof input.fromAgentId === "string" ? input.fromAgentId : input.agentId;
+        const targetRoot = scratchRootFor(requestedFrom);
+        if (!targetRoot) {
+          return { status: "rejected", reason: "handoff_access_denied" };
+        }
+        try {
+          try {
+            await fs.stat(targetRoot);
+          } catch (err) {
+            if (getFsErrorCode(err) === "ENOENT") {
+              return { status: "empty", sourceLabel: ".", excerpt: "" };
+            }
+            throw err;
+          }
+          const fsApi = createFsApi(targetRoot);
+          return (await listFiles(fsApi, input, {
+            ...ctx,
+            maxOutputChars: MAX_FILE_OUTPUT_CHARS,
+          })) as unknown as Record<string, unknown>;
+        } catch (error) {
+          return { ...resultForError(error, "list_scratch") };
+        }
+      },
+    },
+  ];
+}
+
+function abortErrorOrDom(signal: AbortSignal): Error {
+  if (signal.reason instanceof Error) return signal.reason;
+  const err = new Error(typeof signal.reason === "string" ? signal.reason : "Aborted");
+  err.name = "AbortError";
+  return err;
+}

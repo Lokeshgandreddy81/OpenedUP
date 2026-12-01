@@ -530,17 +530,23 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
                 : {}),
           };
         });
-        const attachmentResponse = await authenticatedChatFetch(
-          `/api/conversations/${encodeURIComponent(targetId)}/messages/${encodeURIComponent(userMessage.id)}/attachments`,
-          {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ attachments: durableAttachments }),
-            signal: chatRunStore.getIdentitySignal(ownerUserId),
-          },
-          user.uid
-        );
-        if (!attachmentResponse.ok) {
+        let attachmentSaveOk = false;
+        try {
+          const attachmentResponse = await authenticatedChatFetch(
+            `/api/conversations/${encodeURIComponent(targetId)}/messages/${encodeURIComponent(userMessage.id)}/attachments`,
+            {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ attachments: durableAttachments }),
+              signal: chatRunStore.getIdentitySignal(ownerUserId),
+            },
+            user.uid
+          );
+          attachmentSaveOk = attachmentResponse.ok;
+        } catch {
+          attachmentSaveOk = false;
+        }
+        if (!attachmentSaveOk) {
           chatRunStore.updateRun(runKey, (run) => ({
             ...run,
             saveMessageWarning:
@@ -801,7 +807,11 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
           );
         }
         chatRunStore.updateRun(runKey, (run) => ({ ...run, isResponding: false }));
-        chatRunStore.completeRun(runKey, chatConversationStore.getSnapshot().activeConversationId);
+        const snapshot = chatConversationStore.getSnapshot();
+        const viewedRunKey = snapshot.isTemporaryChat
+          ? snapshot.temporaryRunKey
+          : snapshot.activeConversationId;
+        chatRunStore.completeRun(runKey, viewedRunKey);
         if (userMessageSavePromise) await userMessageSavePromise;
         return;
       }
@@ -817,7 +827,11 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
       });
       pendingStreamMessageId = null;
       chatRunStore.updateRun(runKey, (run) => ({ ...run, isResponding: false }));
-      chatRunStore.completeRun(runKey, chatConversationStore.getSnapshot().activeConversationId);
+      const snapshot = chatConversationStore.getSnapshot();
+      const viewedRunKey = snapshot.isTemporaryChat
+        ? snapshot.temporaryRunKey
+        : snapshot.activeConversationId;
+      chatRunStore.completeRun(runKey, viewedRunKey);
       if (userMessageSavePromise) {
         await userMessageSavePromise;
       }
@@ -902,6 +916,8 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
           );
         }
         pendingStreamMessageId = null;
+        const viewedRunKey = chatConversationStore.getSnapshot().activeConversationId;
+        chatRunStore.completeRun(runKey, viewedRunKey);
         return;
       }
       const validationDetails = Array.isArray(errData.details)

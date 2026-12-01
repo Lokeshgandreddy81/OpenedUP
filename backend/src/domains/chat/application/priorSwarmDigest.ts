@@ -3,7 +3,18 @@ import {
   type ChatAgentArchetype,
   type ChatSwarmDigest,
   type ConfidenceLevel,
+  type PlannedDecisionAxis,
 } from "@charan-interiors/contracts";
+
+export interface PriorSwarmThreadSnapshot {
+  priorAgentId: string;
+  title: string;
+  archetype: ChatAgentArchetype;
+  objective: string;
+  headline: string;
+  conclusion: string;
+  decisionAxis?: PlannedDecisionAxis | null;
+}
 
 interface StoredConversationReader {
   get(
@@ -14,6 +25,11 @@ interface StoredConversationReader {
   } | null>;
 }
 
+function sanitizeStoredText(value: unknown, maxChars: number): string {
+  if (typeof value !== "string") return "";
+  return value.replace(/[\x00-\x1f\x7f]+/g, " ").trim().slice(0, maxChars);
+}
+
 export function boundedStoredSwarmDigest(value: unknown): ChatSwarmDigest | undefined {
   if (!value || typeof value !== "object") return undefined;
   const raw = value as Record<string, unknown>;
@@ -22,9 +38,9 @@ export function boundedStoredSwarmDigest(value: unknown): ChatSwarmDigest | unde
         .flatMap((item) => {
           if (!item || typeof item !== "object") return [];
           const note = item as Record<string, unknown>;
-          return typeof note["topic"] === "string" && typeof note["decision"] === "string"
-            ? [{ topic: note["topic"].slice(0, 80), decision: note["decision"].slice(0, 240) }]
-            : [];
+          const topic = sanitizeStoredText(note["topic"], 80);
+          const decision = sanitizeStoredText(note["decision"], 240);
+          return topic && decision ? [{ topic, decision }] : [];
         })
         .slice(0, 6)
     : [];
@@ -33,7 +49,9 @@ export function boundedStoredSwarmDigest(value: unknown): ChatSwarmDigest | unde
         .flatMap((item) => {
           if (!item || typeof item !== "object") return [];
           const row = item as Record<string, unknown>;
-          if (typeof row["title"] !== "string" || typeof row["takeaway"] !== "string") return [];
+          const title = sanitizeStoredText(row["title"], 100);
+          const takeaway = sanitizeStoredText(row["takeaway"], 180);
+          if (!title || !takeaway) return [];
           const archetype = CHAT_AGENT_ARCHETYPES.includes(row["archetype"] as ChatAgentArchetype)
             ? (row["archetype"] as ChatAgentArchetype)
             : undefined;
@@ -43,15 +61,14 @@ export function boundedStoredSwarmDigest(value: unknown): ChatSwarmDigest | unde
             row["confidence"] === "low"
               ? row["confidence"]
               : undefined;
+          const decisionAxis = sanitizeStoredText(row["decisionAxis"], 80);
           return [
             {
-              title: row["title"].slice(0, 100),
+              title,
               ...(archetype ? { archetype } : {}),
-              ...(typeof row["decisionAxis"] === "string"
-                ? { decisionAxis: row["decisionAxis"].slice(0, 80) }
-                : {}),
+              ...(decisionAxis ? { decisionAxis } : {}),
               ...(confidence ? { confidence } : {}),
-              takeaway: row["takeaway"].slice(0, 180),
+              takeaway,
             },
           ];
         })
@@ -59,13 +76,93 @@ export function boundedStoredSwarmDigest(value: unknown): ChatSwarmDigest | unde
     : [];
   const unresolvedCaveats = Array.isArray(raw["unresolvedCaveats"])
     ? raw["unresolvedCaveats"]
-        .filter((item): item is string => typeof item === "string")
+        .map((item) => sanitizeStoredText(item, 160))
+        .filter(Boolean)
         .slice(0, 4)
-        .map((item) => item.slice(0, 160))
     : [];
   return agreedDecisions.length || agentTakeaways.length || unresolvedCaveats.length
     ? { agreedDecisions, agentTakeaways, unresolvedCaveats }
     : undefined;
+}
+
+const SETTLED_THREAD_STATUSES = new Set(["idle", "closed", "completed"]);
+
+export function boundedStoredSwarmThreads(swarmState: unknown): PriorSwarmThreadSnapshot[] {
+  if (!swarmState || typeof swarmState !== "object") return [];
+  const agents = (swarmState as Record<string, unknown>)["agents"];
+  if (!Array.isArray(agents)) return [];
+  return agents
+    .flatMap((item): PriorSwarmThreadSnapshot[] => {
+      if (!item || typeof item !== "object") return [];
+      const row = item as Record<string, unknown>;
+      const status = typeof row["status"] === "string" ? row["status"] : undefined;
+      if (status !== undefined && !SETTLED_THREAD_STATUSES.has(status)) return [];
+      const priorAgentId = sanitizeStoredText(row["id"], 80);
+      if (!/^[a-zA-Z0-9._:-]{1,80}$/.test(priorAgentId)) return [];
+      const title = sanitizeStoredText(row["name"], 100);
+      const objective = sanitizeStoredText(row["objective"], 240);
+      const result = row["specialistResult"];
+      if (!title || !result || typeof result !== "object") return [];
+      const resObj = result as Record<string, unknown>;
+      const headline = sanitizeStoredText(resObj["headline"], 160);
+      const conclusion = sanitizeStoredText(resObj["conclusion"], 400);
+      if (!headline && !conclusion) return [];
+      const archetype = CHAT_AGENT_ARCHETYPES.includes(row["archetype"] as ChatAgentArchetype)
+        ? (row["archetype"] as ChatAgentArchetype)
+        : "analyst";
+      const rawAxis = row["decisionAxis"];
+      let decisionAxis: PlannedDecisionAxis | null | undefined;
+      if (rawAxis && typeof rawAxis === "object") {
+        const ax = rawAxis as Record<string, unknown>;
+        const axisId = sanitizeStoredText(ax["axisId"], 48);
+        const question = sanitizeStoredText(ax["question"], 120);
+        if (/^[a-z][a-z0-9_]{1,47}$/.test(axisId) && question && Array.isArray(ax["allowedPositions"])) {
+          const allowedPositions = [
+            ...new Set(
+              ax["allowedPositions"]
+                .map((pos) => sanitizeStoredText(pos, 48))
+                .filter(Boolean)
+            ),
+          ].slice(0, 4);
+          if (allowedPositions.length >= 2) {
+            decisionAxis = {
+              axisId,
+              question,
+              allowedPositions,
+            };
+          }
+        }
+      }
+      return [
+        {
+          priorAgentId,
+          title,
+          archetype,
+          objective,
+          headline,
+          conclusion,
+          ...(decisionAxis ? { decisionAxis } : {}),
+        },
+      ];
+    })
+    .slice(0, 4);
+}
+
+export async function loadPriorSwarmContext(
+  reader: StoredConversationReader,
+  authenticatedUserId: string | undefined,
+  conversationId: string | undefined
+): Promise<{ digest?: ChatSwarmDigest; threads: PriorSwarmThreadSnapshot[] }> {
+  if (!authenticatedUserId || !conversationId) return { threads: [] };
+  const conversation = await reader.get(authenticatedUserId, conversationId);
+  const latestAssistant = [...(conversation?.messages ?? [])]
+    .reverse()
+    .find((message) => message.role === "assistant");
+  const swarmState = latestAssistant?.metadata["swarmState"];
+  if (!swarmState || typeof swarmState !== "object") return { threads: [] };
+  const digest = boundedStoredSwarmDigest((swarmState as Record<string, unknown>)["digest"]);
+  const threads = boundedStoredSwarmThreads(swarmState);
+  return { ...(digest ? { digest } : {}), threads };
 }
 
 export async function loadPriorSwarmDigest(
@@ -73,12 +170,6 @@ export async function loadPriorSwarmDigest(
   authenticatedUserId: string | undefined,
   conversationId: string | undefined
 ): Promise<ChatSwarmDigest | undefined> {
-  if (!authenticatedUserId || !conversationId) return undefined;
-  const conversation = await reader.get(authenticatedUserId, conversationId);
-  const latestAssistant = [...(conversation?.messages ?? [])]
-    .reverse()
-    .find((message) => message.role === "assistant");
-  const swarmState = latestAssistant?.metadata["swarmState"];
-  if (!swarmState || typeof swarmState !== "object") return undefined;
-  return boundedStoredSwarmDigest((swarmState as Record<string, unknown>)["digest"]);
+  const { digest } = await loadPriorSwarmContext(reader, authenticatedUserId, conversationId);
+  return digest;
 }

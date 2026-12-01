@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { PROVIDER_IDS } from "../types/models.js";
+import { CHAT_AGENT_ARCHETYPES } from "../types/chatProgress.js";
 export * from "./intelligentUi.js";
 export * from "./chapterExtraction.js";
 export * from "./chapterCorrections.js";
@@ -85,7 +86,14 @@ export const ChatMessageSchema = z.object({
 });
 
 export const ChatRequestSchema = z.object({
-  conversationId: z.string().trim().min(1).max(200).optional(),
+  conversationId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .regex(/^[a-zA-Z0-9._-]+$/, "Invalid conversationId format.")
+    .refine((val) => val !== "." && val !== ".." && !val.includes(".."), "Invalid conversationId.")
+    .optional(),
   messages: z.array(ChatMessageSchema).min(1, "At least one message is required").max(100),
   context: z
     .object({
@@ -317,6 +325,148 @@ export const UpdateConversationRequestSchema = z.object({
   isArchived: z.boolean().optional(),
 });
 
+const ChatSwarmDecisionAxisSchema = z.object({
+  axisId: z.string().min(1).max(60),
+  question: z.string().max(200),
+  allowedPositions: z.array(z.string().max(60)).max(6),
+});
+
+const ChatSwarmSpecialistResultSchema = z.object({
+  confidence: z.enum(["high", "medium", "low"]),
+  unverifiedAssumptionsCount: z.number().int().min(0).max(50),
+  ungroundedEvidenceClaimsDowngraded: z.number().int().min(0).max(50).optional(),
+  hasBlockingGap: z.boolean(),
+  axisPosition: z
+    .object({ axisId: z.string().max(60), position: z.string().max(60) })
+    .nullable(),
+  headline: z.string().max(400),
+  conclusion: z.string().max(1_600),
+  keyPoints: z
+    .array(
+      z.object({
+        claim: z.string().max(600),
+        basis: z.enum(["tool_evidence", "user_context", "reasoning", "assumption"]),
+        confidence: z.enum(["high", "medium", "low"]),
+        evidenceRefs: z.array(z.string().max(80)).max(8).optional(),
+      })
+    )
+    .max(8),
+  assumptions: z.array(z.string().max(400)).max(6),
+  gaps: z.array(z.string().max(400)).max(6),
+  parseStatus: z.enum(["strict_json", "repaired_json", "prose_fallback"]),
+  rawFallbackText: z.string().max(4_000).optional(),
+});
+
+const ChatSwarmStateSchema = z.object({
+  swarmId: z.string().min(1).max(120),
+  goal: z.string().max(1_200),
+  phase: z.enum([
+    "planning",
+    "spawning",
+    "deliberating",
+    "handoffs",
+    "verifying",
+    "synthesizing",
+    "completed",
+    "failed",
+    "cancelled",
+  ]),
+  planningFallback: z.boolean().optional(),
+  delegatedContext: z
+    .array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(40_000) }))
+    .max(6)
+    .optional(),
+  toolsAvailable: z.boolean().optional(),
+  agents: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(120),
+        name: z.string().max(120),
+        role: z.string().max(120),
+        objective: z.string().max(2_000),
+        doNotCover: z.array(z.string().max(200)).max(6).optional(),
+        handoffFrom: z.array(z.string().max(120)).max(4).optional(),
+        archetype: z.enum(CHAT_AGENT_ARCHETYPES).optional(),
+        allowedCapabilities: z.array(z.enum(["workspace_files"])).max(4).optional(),
+        decisionAxis: ChatSwarmDecisionAxisSchema.nullable().optional(),
+        delegatedInstruction: z.string().max(4_000).optional(),
+        status: z.enum([
+          "queued",
+          "running",
+          "idle",
+          "closed",
+          "aborted",
+          "completed",
+          "released",
+          "failed",
+          "timed_out",
+          "cancelled",
+        ]),
+        startedAt: z.number().nonnegative().finite().optional(),
+        specialistResult: ChatSwarmSpecialistResultSchema.optional(),
+        reviewStatus: z.enum(["pending", "completed", "failed", "not_required"]).optional(),
+        recoveryStatus: z.enum(["primary_model", "transient_retry"]).optional(),
+        toolSummary: z
+          .object({
+            calls: z.number().int().min(0).max(100),
+            grounded: z.number().int().min(0).max(100),
+            partialEvidence: z.boolean(),
+          })
+          .optional(),
+        summary: z.string().max(4_000).optional(),
+        releaseReason: z.string().max(400).optional(),
+        durationMs: z.number().nonnegative().finite().optional(),
+      })
+    )
+    .max(8),
+  messages: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(120),
+        from: z.string().max(120),
+        to: z.string().max(120),
+        round: z.number().int().min(1).max(50),
+        content: z.string().max(1_000),
+        kind: z
+          .enum(["update", "verification", "followup", "handoff", "reconciliation", "decision"])
+          .optional(),
+        status: z.enum(["sent", "completed", "failed"]).optional(),
+      })
+    )
+    .max(32),
+  toolEvents: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(140),
+        agentId: z.string().max(120),
+        toolName: z.string().max(80),
+        status: z.enum(["running", "completed", "failed"]),
+        summary: z.string().max(240),
+        durationMs: z.number().nonnegative().finite().optional(),
+      })
+    )
+    .max(64),
+  digest: z
+    .object({
+      agreedDecisions: z
+        .array(z.object({ topic: z.string().max(100), decision: z.string().max(300) }))
+        .max(6),
+      agentTakeaways: z
+        .array(
+          z.object({
+            title: z.string().max(120),
+            archetype: z.enum(CHAT_AGENT_ARCHETYPES).optional(),
+            decisionAxis: z.string().max(120).optional(),
+            confidence: z.enum(["high", "medium", "low"]).optional(),
+            takeaway: z.string().max(400),
+          })
+        )
+        .max(8),
+      unresolvedCaveats: z.array(z.string().max(300)).max(6),
+    })
+    .optional(),
+});
+
 export const ConversationMessageMetadataSchema = z.object({
   thinkingTime: z.string().max(100).optional(),
   thoughtDetails: z.array(z.string().max(2_000)).max(30).optional(),
@@ -349,6 +499,7 @@ export const ConversationMessageMetadataSchema = z.object({
     .optional(),
   modelUsed: z.string().max(200).optional(),
   providerUsed: z.string().max(100).optional(),
+  swarmState: ChatSwarmStateSchema.optional(),
 });
 
 export const AppendConversationMessageRequestSchema = z.object({

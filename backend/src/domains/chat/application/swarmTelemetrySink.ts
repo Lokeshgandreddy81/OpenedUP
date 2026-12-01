@@ -22,6 +22,10 @@ export function compactSwarmTelemetry(telemetry: SwarmRunTelemetry): Record<stri
     ...(telemetry.tierFallbacks ? { tierFallbacks: telemetry.tierFallbacks } : {}),
     ...(telemetry.followupCalls ? { followups: telemetry.followupCalls } : {}),
     ...(telemetry.handoffSpawns ? { handoffs: telemetry.handoffSpawns } : {}),
+    ...(telemetry.queuedHandoffs ? { queued: telemetry.queuedHandoffs } : {}),
+    ...(telemetry.resumedThreads ? { resumed: telemetry.resumedThreads } : {}),
+    ...(telemetry.peerBoardNotes ? { peerNotes: telemetry.peerBoardNotes } : {}),
+    ...(telemetry.scratchWrites ? { scratch: telemetry.scratchWrites } : {}),
     ...(telemetry.closedAgents ? { closed: telemetry.closedAgents } : {}),
     ...(telemetry.blackboardNotes ? { notes: telemetry.blackboardNotes } : {}),
     ...(telemetry.waitAnyResolutions ? { waitAny: telemetry.waitAnyResolutions } : {}),
@@ -122,7 +126,12 @@ export function compactSwarmTelemetry(telemetry: SwarmRunTelemetry): Record<stri
           ? nested
           : omitEmpty(nested)
       );
-    if (value === null || value === 0) return undefined;
+    if (typeof value === "number") {
+      const normalized =
+        Number.isFinite(value) && !Number.isInteger(value) ? Math.round(value * 100) / 100 : value;
+      return normalized === 0 ? undefined : normalized;
+    }
+    if (value === null) return undefined;
     if (typeof value !== "object") return value;
     const entries = Object.entries(value).flatMap(([key, nested]) => {
       if (nested === null || (nested === 0 && key !== "i" && key !== "t")) return [];

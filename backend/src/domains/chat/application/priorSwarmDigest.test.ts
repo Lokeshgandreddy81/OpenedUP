@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { loadPriorSwarmDigest } from "./priorSwarmDigest.js";
+import { loadPriorSwarmContext, loadPriorSwarmDigest } from "./priorSwarmDigest.js";
 
 test("prior digest reload is conversation-scoped and bounds every persisted field", async () => {
   let requestedUserId = "";
@@ -67,4 +67,121 @@ test("pre-C5 assistant messages and unauthenticated reads do not inject a digest
   assert.equal(await loadPriorSwarmDigest(reader, "user-1", "conversation-1"), undefined);
   assert.equal(await loadPriorSwarmDigest(reader, undefined, "conversation-1"), undefined);
   assert.equal(reads, 1);
+});
+
+test("loadPriorSwarmContext extracts bounded resumable specialist threads", async () => {
+  const ctx = await loadPriorSwarmContext(
+    {
+      async get() {
+        return {
+          messages: [
+            {
+              role: "assistant",
+              metadata: {
+                swarmState: {
+                  agents: Array.from({ length: 6 }, (_, i) => ({
+                    id: `swarm-prev-${i}`,
+                    name: `Specialist ${i} ${"n".repeat(120)}`,
+                    archetype: i % 2 === 0 ? "explorer" : "critic",
+                    objective: `Objective ${i} ${"o".repeat(260)}`,
+                    decisionAxis: {
+                      axisId: "rollout",
+                      question: "Ship phased?",
+                      allowedPositions: ["phased", "big_bang"],
+                    },
+                    specialistResult: {
+                      headline: `Headline ${i} ${"h".repeat(200)}`,
+                      conclusion: `Conclusion ${i} ${"c".repeat(500)}`,
+                    },
+                  })),
+                },
+              },
+            },
+          ],
+        };
+      },
+    },
+    "user-1",
+    "conv-1"
+  );
+  assert.equal(ctx.threads.length, 4);
+  assert.equal(ctx.threads[0]?.priorAgentId, "swarm-prev-0");
+  assert.equal(ctx.threads[0]?.title.length, 100);
+  assert.equal(ctx.threads[0]?.objective.length, 240);
+  assert.equal(ctx.threads[0]?.headline.length, 160);
+  assert.equal(ctx.threads[0]?.conclusion.length, 400);
+  assert.deepEqual(ctx.threads[0]?.decisionAxis?.allowedPositions, ["phased", "big_bang"]);
+});
+
+test("loadPriorSwarmContext excludes non-settled agents, invalid IDs/axes, and strips control characters", async () => {
+  const ctx = await loadPriorSwarmContext(
+    {
+      async get() {
+        return {
+          messages: [
+            {
+              role: "assistant",
+              metadata: {
+                swarmState: {
+                  digest: {
+                    agreedDecisions: [
+                      { topic: "Scope\nOverride", decision: "Keep strict\r\nbounds\0" },
+                    ],
+                    agentTakeaways: [
+                      { title: "Reviewer\t1", archetype: "critic", takeaway: "Found\nedge bug" },
+                    ],
+                    unresolvedCaveats: ["Retry\rtimeout"],
+                  },
+                  agents: [
+                    {
+                      id: "failed-agent",
+                      name: "Failed One",
+                      status: "failed",
+                      specialistResult: { headline: "Stale", conclusion: "Should not resume" },
+                    },
+                    {
+                      id: "bad<id>",
+                      name: "Unsafe Id",
+                      status: "idle",
+                      specialistResult: { headline: "Stale", conclusion: "Should not resume" },
+                    },
+                    {
+                      id: "settled-agent-1",
+                      name: "Settled\nReviewer",
+                      archetype: "critic",
+                      status: "idle",
+                      objective: "Audit\nauth",
+                      decisionAxis: {
+                        axisId: "BAD AXIS!!",
+                        question: "Bad?",
+                        allowedPositions: ["a", "b"],
+                      },
+                      specialistResult: {
+                        headline: "Passed\raudit",
+                        conclusion: "All\0checks clean.",
+                      },
+                    },
+                  ],
+                },
+              },
+            },
+          ],
+        };
+      },
+    },
+    "user-1",
+    "conv-1"
+  );
+
+  assert.equal(ctx.digest?.agreedDecisions[0]?.topic, "Scope Override");
+  assert.equal(ctx.digest?.agreedDecisions[0]?.decision, "Keep strict bounds");
+  assert.equal(ctx.digest?.agentTakeaways[0]?.title, "Reviewer 1");
+  assert.equal(ctx.digest?.unresolvedCaveats[0], "Retry timeout");
+  assert.equal(ctx.threads.length, 1);
+  assert.equal(ctx.threads[0]?.priorAgentId, "settled-agent-1");
+  assert.equal(ctx.threads[0]?.title, "Settled Reviewer");
+  assert.equal(ctx.threads[0]?.objective, "Audit auth");
+  assert.equal(ctx.threads[0]?.headline, "Passed audit");
+  assert.equal(ctx.threads[0]?.conclusion, "All checks clean.");
+  assert.equal(ctx.threads[0]?.decisionAxis, undefined);
 });

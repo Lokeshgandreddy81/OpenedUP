@@ -19,6 +19,7 @@ import {
   ProviderEndpointRequestSchema,
   ScheduledTaskInputSchema,
   FeedbackSubmissionRequestSchema,
+  AppendConversationMessageRequestSchema,
 } from "./index.js";
 
 test("PhotoInputSchema & ReadReceiptsRequestSchema: validates photo inputs and batch byte limits", () => {
@@ -356,4 +357,84 @@ test("FeedbackSubmissionRequestSchema: validates length bounds and email formats
     userEmail: "developer@tosara.in",
   });
   assert.equal(validFeedback.success, true);
+});
+
+test("AppendConversationMessageRequestSchema: retains persisted metadata.swarmState without stripping", () => {
+  const payload = {
+    role: "assistant",
+    content: "Synthesized answer.",
+    metadata: {
+      swarmState: {
+        swarmId: "swarm-persist-1",
+        goal: "Audit reliability",
+        phase: "completed",
+        toolsAvailable: true,
+        agents: [
+          {
+            id: "swarm-persist-1-dynamic-1",
+            name: "Auditor",
+            role: "Specialist",
+            objective: "Check reliability",
+            archetype: "critic",
+            status: "idle",
+            decisionAxis: {
+              axisId: "cache_mode",
+              question: "Which caching strategy should we prioritize across regions for low latency?",
+              allowedPositions: ["edge", "regional"],
+            },
+            specialistResult: {
+              confidence: "high",
+              unverifiedAssumptionsCount: 0,
+              hasBlockingGap: false,
+              axisPosition: { axisId: "cache_mode", position: "edge" },
+              headline: "Edge cache minimizes latency.",
+              conclusion: "Use edge caching with regional fallback.",
+              keyPoints: [
+                {
+                  claim: "Latency drops by 45%.",
+                  basis: "tool_evidence",
+                  confidence: "high",
+                  evidenceRefs: ["ev_s0_1"],
+                },
+              ],
+              assumptions: [],
+              gaps: [],
+              parseStatus: "strict_json",
+            },
+          },
+        ],
+        messages: [
+          {
+            id: "msg-1",
+            from: "Sara",
+            to: "Auditor",
+            round: 1,
+            content: "Check latency.",
+            kind: "update",
+            status: "completed",
+          },
+        ],
+        toolEvents: [],
+        digest: {
+          agreedDecisions: [{ topic: "Cache", decision: "Use edge cache" }],
+          agentTakeaways: [
+            {
+              title: "Auditor",
+              archetype: "critic",
+              takeaway: "Edge cache cuts latency.",
+            },
+          ],
+          unresolvedCaveats: [],
+        },
+      },
+    },
+  };
+
+  const parsed = AppendConversationMessageRequestSchema.safeParse(payload);
+  assert.equal(parsed.success, true);
+  if (parsed.success) {
+    assert.equal(parsed.data.metadata?.swarmState?.swarmId, "swarm-persist-1");
+    assert.equal(parsed.data.metadata?.swarmState?.agents[0]?.specialistResult?.headline, "Edge cache minimizes latency.");
+    assert.equal(parsed.data.metadata?.swarmState?.digest?.agreedDecisions[0]?.decision, "Use edge cache");
+  }
 });

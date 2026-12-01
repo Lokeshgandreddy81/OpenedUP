@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import type {
   ChatProgressEvent,
   ChatRequest,
@@ -13,7 +16,9 @@ import {
   shouldBypassDynamicLead,
   type DynamicLeadTelemetry,
   type DynamicLeadResult,
+  type PriorSwarmThreadSnapshot,
 } from "./dynamicLeadOrchestrator.js";
+import { loadPriorSwarmContext } from "./priorSwarmDigest.js";
 import type {
   SwarmToolTurnAdapter,
   SwarmToolTurnMessage,
@@ -73,6 +78,9 @@ function runEval(params: {
   telemetry?: DynamicLeadTelemetry;
   events?: ChatProgressEvent[];
   priorDigest?: ChatSwarmDigest;
+  priorThreads?: PriorSwarmThreadSnapshot[];
+  conversationId?: string;
+  runAgentSession?: Parameters<typeof runDynamicLeadOrchestrator>[0]["runAgentSession"];
   signal?: AbortSignal;
   userMessage?: string;
 }): Promise<{
@@ -92,12 +100,15 @@ function runEval(params: {
     systemInstruction: "You are Sara. Do not expose private reasoning.",
     goal: "Assess this decision.",
     ...(params.priorDigest ? { priorDigest: params.priorDigest } : {}),
+    ...(params.priorThreads ? { priorThreads: params.priorThreads } : {}),
     swarmId: "eval-run",
+    ...(params.conversationId ? { conversationId: params.conversationId } : {}),
     signal: params.signal ?? new AbortController().signal,
     budgetClock: new SwarmBudgetClock(Date.now, 90_000, 25_000),
     workspaceTools: [],
     workspaceToolsEnabled: false,
     coalescer: new SwarmToolCoalescer(),
+    ...(params.runAgentSession ? { runAgentSession: params.runAgentSession } : {}),
     generateChat:
       params.generateChat ??
       (async () => ({
@@ -639,4 +650,159 @@ test("scenario 6 — prior digest continuity, duplicate and stalled guards, and 
   assert.equal(secondTelemetry.stalledFollowupsDetected, 1);
   assert.equal(JSON.stringify(secondTelemetry).includes(sentinel), false);
   assert.equal(secondTurn.telemetry.priorDigestReused, true);
+});
+
+test("eval: end-to-end queued partial DAG, peer board, scratch artifact handoff, and cross-turn resume", async () => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), "eval-dag-scratch-"));
+  const previousBaseDir = process.env["SANDBOX_BASE_DIR"];
+  process.env["SANDBOX_BASE_DIR"] = base;
+  try {
+    let leadTurn = 0;
+    let analystScratchRead = "";
+    let analystSawGap = false;
+    const telemetry1 = makeTelemetry();
+
+    const firstTurn = await runEval({
+      conversationId: "eval-conv-1",
+      telemetry: telemetry1,
+      adapter: {
+        providerId: "google",
+        modelUsed: "gemini-3.8-flash",
+        async runToolTurn() {
+          leadTurn += 1;
+          if (leadTurn === 1) {
+            return toolTurn([
+              {
+                id: "sp-1",
+                name: "spawn_agent",
+                input: { title: "Tier Author", archetype: "explorer", objective: "Draft tiers." },
+              },
+              {
+                id: "sp-2",
+                name: "spawn_agent",
+                input: { title: "Quota Probe", archetype: "explorer", objective: "Probe quotas." },
+              },
+              {
+                id: "sp-3",
+                name: "spawn_agent",
+                input: {
+                  title: "Synthesis Critic",
+                  archetype: "critic",
+                  objective: "Audit tiers despite missing quota probe.",
+                  handoffFrom: ["eval-run-dynamic-1", "eval-run-dynamic-2"],
+                  allowPartialHandoff: true,
+                },
+              },
+            ]);
+          }
+          if (leadTurn === 2) {
+            return toolTurn([{ id: "wt-1", name: "wait_agent", input: { mode: "all" } }]);
+          }
+          return { text: "Turn 1 DAG complete.", toolCalls: [], stopReason: "end_turn", usage: null };
+        },
+      },
+      runAgentSession: async ({ agentId, params, extraTools }) => {
+        const ctx = { signal: params.signal ?? new AbortController().signal, runId: "eval", slotIndex: 0 };
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        if (agentId === "eval-run-dynamic-2") {
+          throw new Error("Quota API unavailable");
+        }
+        if (agentId === "eval-run-dynamic-1") {
+          await extraTools?.find((t) => t.name === "post_note")?.execute(
+            { topic: "Tiers", content: "Uploaded tiers.md", kind: "decision" },
+            ctx
+          );
+          await extraTools?.find((t) => t.name === "write_scratch")?.execute(
+            { path: "tiers.md", content: "| Plan | Price |\n| Pro | $29 |\n" },
+            ctx
+          );
+          return {
+            text: specialistEnvelope({ headline: "Tier Author saved tiers.md.", conclusion: "Pro plan is $29." }),
+            modelUsed: "gemini-3.8-flash",
+            providerUsed: "google",
+          };
+        }
+        analystSawGap = params.systemInstruction.includes("[Partial Handoff Coverage Gap]");
+        const readRes = (await extraTools?.find((t) => t.name === "read_scratch")?.execute(
+          { path: "tiers.md", fromAgentId: "eval-run-dynamic-1" },
+          ctx
+        )) as Record<string, unknown>;
+        analystScratchRead = String(readRes["excerpt"] ?? "");
+        return {
+          text: specialistEnvelope({ headline: "Critic audited tiers.md with quota caveat.", conclusion: "Verified $29 Pro plan; quota unverified." }),
+          modelUsed: "gemini-3.8-flash",
+          providerUsed: "google",
+        };
+      },
+    });
+
+    assert.equal(analystSawGap, true);
+    assert.equal(analystScratchRead.includes("| Pro | $29 |"), true);
+    assert.equal(telemetry1.queuedHandoffs, 1);
+    assert.equal(telemetry1.peerBoardNotes, 1);
+    assert.equal(telemetry1.scratchWrites, 1);
+
+    const priorContext = await loadPriorSwarmContext(
+      {
+        async get() {
+          return {
+            messages: [{ role: "assistant", metadata: { swarmState: firstTurn.result.swarmState } }],
+          };
+        },
+      },
+      "user-1",
+      "eval-conv-1"
+    );
+    assert.ok(priorContext.threads.some((t) => t.priorAgentId === "eval-run-dynamic-3"));
+
+    const telemetry2 = makeTelemetry();
+    let lead2Turn = 0;
+    let resumedSystemPrompt = "";
+    const secondTurn = await runEval({
+      conversationId: "eval-conv-1",
+      ...(priorContext.digest ? { priorDigest: priorContext.digest } : {}),
+      priorThreads: priorContext.threads,
+      telemetry: telemetry2,
+      adapter: {
+        providerId: "google",
+        modelUsed: "gemini-3.8-flash",
+        async runToolTurn() {
+          lead2Turn += 1;
+          if (lead2Turn === 1) {
+            return toolTurn([
+              {
+                id: "resume-3",
+                name: "spawn_agent",
+                input: {
+                  title: "Synthesis Critic Follow-up",
+                  objective: "Verify quota resolution now.",
+                  resumeFromAgentId: "eval-run-dynamic-3",
+                },
+              },
+            ]);
+          }
+          if (lead2Turn === 2) {
+            return toolTurn([{ id: "wt-2", name: "wait_agent", input: { mode: "all" } }]);
+          }
+          return { text: "Turn 2 resumed cleanly.", toolCalls: [], stopReason: "end_turn", usage: null };
+        },
+      },
+      runAgentSession: async ({ params }) => {
+        resumedSystemPrompt = params.systemInstruction;
+        return {
+          text: specialistEnvelope({ headline: "Follow-up complete.", conclusion: "Quota resolved cleanly." }),
+          modelUsed: "gemini-3.8-flash",
+          providerUsed: "google",
+        };
+      },
+    });
+
+    assert.equal(resumedSystemPrompt.includes("[Resumed Prior Turn Context"), true);
+    assert.equal(telemetry2.resumedThreads, 1);
+    assert.equal(secondTurn.result.text, "Turn 2 resumed cleanly.");
+  } finally {
+    await fs.rm(base, { recursive: true, force: true });
+    if (previousBaseDir === undefined) delete process.env["SANDBOX_BASE_DIR"];
+    else process.env["SANDBOX_BASE_DIR"] = previousBaseDir;
+  }
 });

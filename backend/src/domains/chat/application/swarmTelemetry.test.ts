@@ -57,6 +57,10 @@ function worstCaseTelemetry(): SwarmRunTelemetry {
     tierFallbacks: 2,
     followupCalls: 4,
     handoffSpawns: 3,
+    queuedHandoffs: 3,
+    resumedThreads: 2,
+    peerBoardNotes: 6,
+    scratchWrites: 4,
     closedAgents: 2,
     blackboardNotes: 6,
     waitAnyResolutions: 4,
@@ -264,6 +268,10 @@ test("unused dynamic telemetry counters are omitted", () => {
   telemetry.tierFallbacks = 0;
   telemetry.followupCalls = 0;
   telemetry.handoffSpawns = 0;
+  telemetry.queuedHandoffs = 0;
+  telemetry.resumedThreads = 0;
+  telemetry.peerBoardNotes = 0;
+  telemetry.scratchWrites = 0;
   telemetry.closedAgents = 0;
   telemetry.blackboardNotes = 0;
   telemetry.waitAnyResolutions = 0;
@@ -278,6 +286,10 @@ test("unused dynamic telemetry counters are omitted", () => {
   assert.equal("tierFallbacks" in compact, false);
   assert.equal("followups" in compact, false);
   assert.equal("handoffs" in compact, false);
+  assert.equal("queued" in compact, false);
+  assert.equal("resumed" in compact, false);
+  assert.equal("peerNotes" in compact, false);
+  assert.equal("scratch" in compact, false);
   assert.equal("closed" in compact, false);
   assert.equal("notes" in compact, false);
   assert.equal("waitAny" in compact, false);

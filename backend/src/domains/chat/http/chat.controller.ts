@@ -35,7 +35,7 @@ import { AppError } from "../../../platform/errors/errors.js";
 import { getRequestIdentity } from "../../../platform/auth/identity.js";
 import { checkAdminAccess } from "../../../platform/auth/adminAuth.js";
 import { CredentialDecryptionError } from "../../credentials/application/credentialVault.js";
-import { loadPriorSwarmDigest } from "../application/priorSwarmDigest.js";
+import { loadPriorSwarmContext } from "../application/priorSwarmDigest.js";
 import { cancelActiveSwarmAgent } from "../application/activeSwarmRegistry.js";
 import { generateMultiProviderChat } from "../providers/llm.service.js";
 import { messagesAfterCheckpoint, selectMessagesForCompaction } from "../application/contextProjection.js";
@@ -92,8 +92,14 @@ export async function compactConversation(req: Request, res: Response): Promise<
       res.status(500).json({ error: PROVIDER_CREDENTIAL_UNAVAILABLE, code: "PROVIDER_CREDENTIAL_UNAVAILABLE", requestId: req.id });
       return;
     }
-    if (req.aborted) return;
-    res.status(502).json({ error: error instanceof Error ? error.message : "Could not compact conversation.", requestId: req.id });
+    if (abortController.signal.aborted || res.writableEnded) return;
+    const rawMessage = error instanceof Error ? error.message : "Could not compact conversation.";
+    logEvent("ERROR /api/chat/compact", {
+      requestId: req.id,
+      errorType: error instanceof Error ? error.name : "UnknownError",
+      failureCategory: classifyProviderFailure(error),
+    });
+    res.status(502).json({ error: publicProviderError(rawMessage), requestId: req.id });
   }
 }
 
@@ -219,7 +225,14 @@ async function resolveStoredChapterImages(
 
 export async function handleChat(req: Request, res: Response, _next: NextFunction): Promise<void> {
   const startTime = Date.now();
+  const abortController = new AbortController();
   const timeoutSignal = AbortSignal.timeout(CHAT_GENERATION_TIMEOUT_MS);
+  const requestSignal = AbortSignal.any([abortController.signal, timeoutSignal]);
+  const onDisconnect = () => {
+    if (!res.writableEnded) abortController.abort();
+  };
+  req.on("aborted", onDisconnect);
+  res.on("close", onDisconnect);
   const identity = getRequestIdentity(req);
   let payload = req.body as ChatRequest;
   if (payload.images?.length && !modelSupportsInput(payload.model, "image")) {
@@ -231,9 +244,16 @@ export async function handleChat(req: Request, res: Response, _next: NextFunctio
   }
   try {
     payload = await resolveStoredChatImages(req, res, payload);
+    if (req.principal?.uid && payload.conversationId) {
+      const owned = await new ConversationRepository().get(req.principal.uid, payload.conversationId);
+      if (!owned) {
+        res.status(404).json({ error: "Conversation not found.", requestId: req.id });
+        return;
+      }
+    }
     const credential = await resolveRequestProviderCredential(req, payload);
     if (!requireUserCredential(req, res, payload, credential.apiKey)) return;
-    const priorSwarmDigest = await loadPriorSwarmDigest(
+    const priorSwarmContext = await loadPriorSwarmContext(
       new ConversationRepository(),
       req.principal?.uid,
       payload.conversationId
@@ -242,13 +262,18 @@ export async function handleChat(req: Request, res: Response, _next: NextFunctio
     const result = await processChat(payload, {
       injectedApiKey: credential.apiKey,
       injectedBaseUrl: credential.baseUrl,
-      signal: timeoutSignal,
+      signal: requestSignal,
       userId: identity.userId,
       orgId: identity.orgId,
-      ...(priorSwarmDigest ? { priorSwarmDigest } : {}),
+      ...(priorSwarmContext.digest ? { priorSwarmDigest: priorSwarmContext.digest } : {}),
+      ...(priorSwarmContext.threads.length
+        ? { priorSwarmThreads: priorSwarmContext.threads }
+        : {}),
     });
+    if (abortController.signal.aborted || res.writableEnded) return;
     res.json(result);
   } catch (error: unknown) {
+    if (abortController.signal.aborted || res.writableEnded) return;
     const elapsedMs = Date.now() - startTime;
     const message = error instanceof Error ? error.message : "Failed to process chat";
     logEvent("ERROR /api/chat", {
@@ -306,11 +331,18 @@ export async function handleChatStream(
   }
 
   let credential: Awaited<ReturnType<typeof resolveRequestProviderCredential>>;
-  let priorSwarmDigest: ChatSwarmDigest | undefined;
+  let priorSwarmContext: Awaited<ReturnType<typeof loadPriorSwarmContext>> = { threads: [] };
   try {
     payload = await resolveStoredChatImages(req, res, payload);
+    if (req.principal?.uid && payload.conversationId) {
+      const owned = await new ConversationRepository().get(req.principal.uid, payload.conversationId);
+      if (!owned) {
+        res.status(404).json({ error: "Conversation not found.", requestId: req.id });
+        return;
+      }
+    }
     credential = await resolveRequestProviderCredential(req, payload);
-    priorSwarmDigest = await loadPriorSwarmDigest(
+    priorSwarmContext = await loadPriorSwarmContext(
       new ConversationRepository(),
       req.principal?.uid,
       payload.conversationId
@@ -323,6 +355,13 @@ export async function handleChatStream(
       model: payload.model,
       failureCategory: classifyProviderFailure(error),
     });
+    if (error instanceof AppError) {
+      res.status(error.statusCode).json({
+        error: redactSecretsString(error.message),
+        requestId: req.id,
+      });
+      return;
+    }
     const credentialUnavailable = isCredentialDecryptionFailure(error);
     res.status(500).json({
       error: credentialUnavailable
@@ -381,7 +420,10 @@ export async function handleChatStream(
         signal: requestSignal,
         userId: identity.userId,
         orgId: identity.orgId,
-        ...(priorSwarmDigest ? { priorSwarmDigest } : {}),
+        ...(priorSwarmContext.digest ? { priorSwarmDigest: priorSwarmContext.digest } : {}),
+        ...(priorSwarmContext.threads.length
+          ? { priorSwarmThreads: priorSwarmContext.threads }
+          : {}),
         onProgress: (progress) => {
           if (progress.type === "plan") {
             progress.tasks.forEach((task) => progressTaskTitles.set(task.id, task.title));
@@ -449,10 +491,6 @@ export async function handleChatStream(
     if (abortController.signal.aborted) return;
     const elapsedMs = Date.now() - startTime;
     const message = error instanceof Error ? error.message : "Failed to stream chat";
-    console.error(
-      `[Chat Stream Error] Request ${req.id} (${providerForModelRequest(payload)}/${payload.model}):`,
-      error
-    );
     logEvent("ERROR /api/chat/stream", {
       requestId: req.id,
       errorType: error instanceof Error ? error.name : "UnknownError",
@@ -521,9 +559,9 @@ export async function handleChapterChat(
     res.status(status).json({
       error: isCredentialDecryptionFailure(error)
         ? PROVIDER_CREDENTIAL_UNAVAILABLE
-        : error instanceof Error
-          ? error.message
-          : "The selected model is unavailable.",
+        : redactSecretsString(
+            error instanceof Error ? error.message : "The selected model is unavailable."
+          ),
       ...(isCredentialDecryptionFailure(error) ? { code: "PROVIDER_CREDENTIAL_UNAVAILABLE" } : {}),
       requestId: req.id,
     });
@@ -588,9 +626,9 @@ export async function handleChapterChatStream(
     res.status(status).json({
       error: isCredentialDecryptionFailure(error)
         ? PROVIDER_CREDENTIAL_UNAVAILABLE
-        : error instanceof Error
-          ? error.message
-          : "The selected model is unavailable.",
+        : redactSecretsString(
+            error instanceof Error ? error.message : "The selected model is unavailable."
+          ),
       ...(isCredentialDecryptionFailure(error) ? { code: "PROVIDER_CREDENTIAL_UNAVAILABLE" } : {}),
       requestId: req.id,
     });
@@ -636,10 +674,6 @@ export async function handleChapterChatStream(
   } catch (error: unknown) {
     if (abortController.signal.aborted) return;
     const message = error instanceof Error ? error.message : "Chapter chat failed.";
-    console.error(
-      `[Chapter Chat Stream Error] ${req.id} [${providerForModelRequest(request)}/${request.model}]:`,
-      error instanceof Error ? error.stack || error.message : error
-    );
     logEvent("ERROR /api/chat/chapter/stream", {
       requestId: req.id,
       errorType: error instanceof Error ? error.name : "UnknownError",
@@ -681,7 +715,11 @@ export function handleSaveRules(req: Request, res: Response): void {
   try {
     const updated = saveWorkspaceRules({ scope, content });
     res.json(updated);
-  } catch {
+  } catch (error: unknown) {
+    logEvent("ERROR /api/chat/rules", {
+      requestId: req.id,
+      errorType: error instanceof Error ? error.name : "UnknownError",
+    });
     res.status(500).json({ error: "Failed to save workspace rules." });
   }
 }

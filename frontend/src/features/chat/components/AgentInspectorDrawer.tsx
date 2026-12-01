@@ -20,6 +20,7 @@ function statusLabel(agent: ChatSubagentNode) {
   if (agent.reviewStatus === "pending") return "Reviewing";
   if (agent.reviewStatus === "failed") return "Review failed";
   if (agent.status === "running") return "Thinking";
+  if (agent.status === "queued") return "Queued";
   if (agent.status === "idle") return "Ready for follow-up";
   if (agent.status === "cancelled") return "Stopped";
   if (agent.status === "timed_out") return "Timed out";
@@ -54,8 +55,20 @@ export function AgentInspectorDrawer({
   const activeToolEvent = swarm.toolEvents.find(
     (event) => event.agentId === agent.id && event.status === "running"
   );
+  const agentArchetypeCount = agent.archetype
+    ? swarm.agents.filter((candidate) => candidate.archetype === agent.archetype).length
+    : 0;
   const takeaways = swarm.digest?.agentTakeaways
-    .filter((item) => item.title === agent.name || item.archetype === agent.archetype)
+    .filter(
+      (item) =>
+        item.title === agent.name ||
+        (Boolean(agent.archetype) &&
+          agentArchetypeCount === 1 &&
+          item.archetype === agent.archetype &&
+          !swarm.agents.some(
+            (candidate) => candidate.id !== agent.id && candidate.name === item.title
+          ))
+    )
     .slice(0, 3) ?? [];
   const elapsedMs =
     agent.status === "running"
@@ -149,8 +162,9 @@ export function AgentInspectorDrawer({
     return () => window.clearInterval(timer);
   }, [agent.id, agent.startedAt, agent.status]);
 
+  const canCancel = agent.status === "running" || agent.status === "queued";
   const cancelAgent = async () => {
-    if (!onCancelAgent || agent.status !== "running" || isCancelling) return;
+    if (!onCancelAgent || !canCancel || isCancelling) return;
     setIsCancelling(true);
     try {
       await onCancelAgent(swarm.swarmId, agent.id);
@@ -323,7 +337,7 @@ export function AgentInspectorDrawer({
           </div>
         </div>
 
-        {agent.status === "running" && (
+        {canCancel && (
           <footer className="shrink-0 border-t border-neutral-200 bg-white px-5 py-4 dark:border-neutral-200 dark:bg-white sm:px-7">
             {onCancelAgent && (
               <button
@@ -345,7 +359,7 @@ export function AgentInspectorDrawer({
             />
           </footer>
         )}
-        {agent.status !== "running" && (
+        {!canCancel && (
           <footer className="shrink-0 border-t border-neutral-200 bg-white px-5 py-4 dark:border-neutral-200 dark:bg-white sm:px-7">
             <p className="mx-auto max-w-3xl text-xs text-neutral-500">This agent&apos;s preview is read-only.</p>
           </footer>
