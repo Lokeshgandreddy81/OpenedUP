@@ -19,7 +19,7 @@ In the calculator preview, browse saved scenarios, rename one, duplicate another
 
 - Extend `RippleCalculatorSurface.test.ts` for rename/duplicate bounds, persistence, input preservation, name collisions, and capacity.
 - Exercise the visible actions through the calculator surface at desktop and 375px mobile widths; verify scenario names and actions wrap without horizontal overflow.
-- Run `screenshot-critique` as the final visual check.
+- Run `screenshot-critique` as the final visual check. Final captures are in `../assets/`; mobile rows align totals consistently and present the four actions as large two-column buttons.
 
 ## Firewalls
 

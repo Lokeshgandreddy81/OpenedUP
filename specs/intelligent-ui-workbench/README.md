@@ -2,11 +2,11 @@
 
 ## Next Agent Prompt
 
-Status: planning complete, implementation not started. Last updated 2026-12-01. Start with Slice 01, scenario library actions, in the existing per-message calculator state. Keep all new records chat-scoped and preserve legacy payloads and state records. Update this handoff before ending each implementation pass.
+Status: Slice 01 implementation complete on `codex/chat-intelligence-workbench`. Rename and duplicate use the existing per-message calculator state. Focused unit tests (8/8), workspace typecheck, and the saved-scenario Playwright flow (1/1) pass. Desktop and 375px mobile captures are saved under `assets/`; fresh screenshot critique passed after fixing mobile result alignment and action affordance. Next: proceed to Slice 02. Last updated 2026-12-01.
 
 ### Checklist
 
-- [ ] [Slice 01 — Saved scenario actions](slices/01-saved-scenario-actions.md)
+- [x] [Slice 01 — Saved scenario actions](slices/01-saved-scenario-actions.md)
 - [ ] [Slice 02 — Project health overview and risk ordering](slices/02-health-risk-overview.md)
 - [ ] [Slice 03 — Decision history](slices/03-decision-history.md)
 - [ ] [Slice 04 — Evidence and confidence](slices/04-evidence-confidence.md)

@@ -4,10 +4,13 @@ import type { RippleCalculatorPayload } from "@charan-interiors/contracts";
 import {
   compareBudgetScenario,
   calculateCalculatorResult,
+  duplicateSavedCalculatorScenario,
   MAX_SAVED_CALCULATOR_SCENARIOS,
   MAX_SCENARIO_NAME_LENGTH,
   nextScenarioName,
+  nextDuplicateScenarioName,
   normalizeScenarioName,
+  renameSavedCalculatorScenario,
   readCalculatorValues,
   readSavedCalculatorScenarios,
   snapshotCalculatorValues,
@@ -46,6 +49,56 @@ test("scenario names are trimmed, bounded, and generated without collisions", ()
     ]),
     "Scenario 2"
   );
+});
+
+test("rename and duplicate keep saved inputs, enforce unique bounded names, and honor capacity", () => {
+  const scenarios: SavedCalculatorScenario[] = [
+    { name: "Baseline", values: { effort: "50", capacity: "10" } },
+    { name: "Baseline copy", values: { effort: "60", capacity: "12" } },
+  ];
+  assert.equal(nextDuplicateScenarioName(scenarios, "Baseline"), "Baseline copy 2");
+  const renamed = renameSavedCalculatorScenario(scenarios, "Baseline", "  Current plan  ");
+  assert.deepEqual(renamed?.[0], { name: "Current plan", values: { effort: "50", capacity: "10" } });
+  assert.equal(renameSavedCalculatorScenario(scenarios, "Baseline", "baseline copy"), null);
+  assert.equal(renameSavedCalculatorScenario(scenarios, "Baseline", "x".repeat(MAX_SCENARIO_NAME_LENGTH + 1)), null);
+
+  const duplicated = duplicateSavedCalculatorScenario(scenarios, "Baseline", "Alternative");
+  assert.deepEqual(duplicated?.[2], { name: "Alternative", values: { effort: "50", capacity: "10" } });
+  assert.notEqual(duplicated?.[2]?.values, scenarios[0]?.values);
+  assert.equal(duplicateSavedCalculatorScenario(scenarios, "Baseline", "BASELINE COPY"), null);
+  assert.equal(duplicateSavedCalculatorScenario(scenarios, "Baseline", "x".repeat(MAX_SCENARIO_NAME_LENGTH + 1)), null);
+  assert.equal(
+    duplicateSavedCalculatorScenario(
+      Array.from({ length: MAX_SAVED_CALCULATOR_SCENARIOS }, (_, index) => ({
+        name: `Plan ${index + 1}`,
+        values: { effort: "40", capacity: "10" },
+      })),
+      "Plan 1",
+      "One more"
+    ),
+    null
+  );
+});
+
+test("scenario actions persist under the existing chat-local state key", () => {
+  const storage = memoryStorage();
+  const stateKey = "message-a-calculator";
+  const otherMessageKey = "message-b-calculator";
+  writeInteractiveUiState(stateKey, {
+    values: { effort: "40", capacity: "10" },
+    savedScenarios: [{ name: "Before", values: { effort: "70", capacity: "7" } }],
+  }, storage);
+  const saved = readSavedCalculatorScenarios(data, stateKey, storage);
+  const renamed = renameSavedCalculatorScenario(saved, "Before", "After");
+  const duplicated = duplicateSavedCalculatorScenario(renamed ?? [], "After", "After copy");
+  writeInteractiveUiState(stateKey, { values: { effort: "40", capacity: "10" }, savedScenarios: duplicated }, storage);
+
+  assert.deepEqual(readSavedCalculatorScenarios(data, stateKey, storage), [
+    { name: "After", values: { effort: "70", capacity: "7" } },
+    { name: "After copy", values: { effort: "70", capacity: "7" } },
+  ]);
+  assert.deepEqual(readSavedCalculatorScenarios(data, otherMessageKey, storage), []);
+  assert.deepEqual(readCalculatorValues(data, stateKey, storage), { effort: "40", capacity: "10" });
 });
 
 test("snapshots include only bounded current inputs and results use the calculator expression", () => {
