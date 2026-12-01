@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
+import type { ComparisonTablePayload } from "@charan-interiors/contracts";
 import { ChevronDown, Trash2, Files, FileText, X, Edit2, Check, Plus } from "lucide-react";
 import {
   getKeyForModel,
@@ -31,6 +32,8 @@ import {
   type ProjectSession,
   type ProjectSessionMessage,
 } from "./projectTypes";
+import { toLocalCalendarDate } from "./projectTaskProjection";
+import { RecommendationTaskEditor } from "./RecommendationTaskEditor";
 
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -80,6 +83,9 @@ export const ProjectSessionView: React.FC<ProjectSessionViewProps> = ({
   const [isRenamingSession, setIsRenamingSession] = useState(false);
   const [sessionTitleDraft, setSessionTitleDraft] = useState(session.title || "");
   const [drawerFileError, setDrawerFileError] = useState("");
+  const [recommendation, setRecommendation] = useState<
+    NonNullable<ComparisonTablePayload["recommendation"]> | null
+  >(null);
   const drawerFileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -445,15 +451,15 @@ export const ProjectSessionView: React.FC<ProjectSessionViewProps> = ({
     <div className="flex-1 w-full h-full bg-white flex flex-col font-sans select-none overflow-hidden animate-in fade-in duration-150">
       {/* Session navigation */}
       <header className="w-full shrink-0 bg-white border-b border-neutral-200/60">
-        <div className="flex h-14 w-full items-center justify-between gap-4 px-4 sm:px-6">
+        <div className="flex h-14 w-full items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6">
           {/* Left: Breadcrumbs */}
-          <div className="flex items-center gap-2 text-[14px] min-w-0">
+          <div className="flex min-w-0 max-w-[calc(100%-90px)] items-center gap-1 text-[14px] sm:gap-2">
             <button
               type="button"
               onClick={onBackToWorkspace}
-              className="text-neutral-500 hover:text-neutral-950 font-normal transition-colors cursor-pointer shrink-0 rounded-full px-2 py-0.5 hover:bg-neutral-100"
+              className="min-w-0 max-w-[24vw] truncate rounded-full px-1 py-0.5 font-normal text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-950 sm:max-w-none sm:px-2"
             >
-              {project.name}
+              <span className="block truncate">{project.name}</span>
             </button>
             <span className="text-neutral-300 font-light">/</span>
             {isRenamingSession ? (
@@ -503,7 +509,7 @@ export const ProjectSessionView: React.FC<ProjectSessionViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsHeaderMenuOpen((v) => !v)}
-                  className="flex items-center gap-1.5 text-neutral-900 font-medium hover:text-neutral-700 transition-colors cursor-pointer max-w-[min(42vw,520px)] rounded-full px-2 py-0.5 hover:bg-neutral-100"
+                  className="flex max-w-[min(30vw,520px)] items-center gap-1.5 rounded-full px-1 py-0.5 font-medium text-neutral-900 transition-colors hover:bg-neutral-100 hover:text-neutral-700 sm:max-w-[min(42vw,520px)] sm:px-2"
                 >
                   <span className="truncate">{session.title || "New session"}</span>
                   <ChevronDown size={14} className="text-neutral-400 mt-0.5" />
@@ -546,31 +552,35 @@ export const ProjectSessionView: React.FC<ProjectSessionViewProps> = ({
           </div>
 
           {/* Right: Actions */}
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <button
               type="button"
               onClick={onBackToWorkspace}
               title={`Start a new chat in ${project.name}`}
               aria-label="New chat"
-              className="inline-flex items-center gap-1.5 rounded-full bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-neutral-800 transition-colors cursor-pointer border border-transparent shadow-2xs shrink-0"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-transparent bg-neutral-900 px-2 py-1.5 text-xs font-medium text-white shadow-2xs transition-colors hover:bg-neutral-800 sm:min-h-0 sm:px-3"
             >
               <Plus size={13} strokeWidth={2} />
-              <span>New chat</span>
+              <span className="hidden sm:inline">New chat</span>
             </button>
 
             {/* Project Knowledge Drawer Toggle (Claude Projects Standard) */}
             <button
               type="button"
               onClick={() => setIsKnowledgeDrawerOpen((v) => !v)}
+              aria-label="Project knowledge"
               aria-expanded={isKnowledgeDrawerOpen}
-              className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer border shadow-2xs ${
+              className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-2 py-1.5 text-xs font-medium shadow-2xs transition-colors sm:min-h-0 sm:px-3 ${
                 isKnowledgeDrawerOpen
                   ? "bg-neutral-900 text-white border-neutral-900"
                   : "bg-white text-neutral-700 border-neutral-200/60 hover:bg-neutral-50 hover:text-neutral-950"
               }`}
             >
-              <Files size={13} className={isKnowledgeDrawerOpen ? "text-white" : "text-neutral-500"} />
-              <span>Project knowledge</span>
+              <Files
+                size={13}
+                className={isKnowledgeDrawerOpen ? "text-white" : "text-neutral-500"}
+              />
+              <span className="hidden sm:inline">Project knowledge</span>
               {project.files && project.files.length > 0 && (
                 <span
                   className={`rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold tabular-nums ${
@@ -620,6 +630,13 @@ export const ProjectSessionView: React.FC<ProjectSessionViewProps> = ({
             );
           }}
           onSaveArtifact={handleSaveArtifact}
+          onSaveRecommendationAsTask={
+            onUpdateProject && (project.tasks?.length ?? 0) < 200
+              ? (recommendation: NonNullable<ComparisonTablePayload["recommendation"]>) => {
+                  setRecommendation(recommendation);
+                }
+              : undefined
+          }
           onSelectActionChip={(chip, messageId) => {
             if (chip === "Connect API Key" || chip === "Check provider connection") onOpenProviders();
             if (chip === "Export findings" || chip === "Export sequence") {
@@ -632,6 +649,22 @@ export const ProjectSessionView: React.FC<ProjectSessionViewProps> = ({
             }
           }}
         />
+        {recommendation && onUpdateProject && (
+          <RecommendationTaskEditor
+            recommendation={recommendation}
+            projectName={project.name}
+            onCancel={() => setRecommendation(null)}
+            onSave={(task) => {
+              onUpdateProject({
+                ...project,
+                ...(project.startDate ? {} : { startDate: toLocalCalendarDate(new Date()) }),
+                tasks: [...(project.tasks || []), task],
+                updatedAt: Date.now(),
+              });
+              setRecommendation(null);
+            }}
+          />
+        )}
         <footer className="w-full shrink-0 bg-white pb-3 pt-2 sm:pb-5">
           <ChatInput
             onSendMessage={(message, model, effort, files) => {
@@ -679,9 +712,7 @@ export const ProjectSessionView: React.FC<ProjectSessionViewProps> = ({
                 <h2 className="text-[17px] font-serif text-neutral-900 tracking-tight font-normal">
                   Project knowledge
                 </h2>
-                <p className="text-[11.5px] text-neutral-500">
-                  Active in this session
-                </p>
+                <p className="text-[11.5px] text-neutral-500">Active in this session</p>
               </div>
               <button
                 type="button"
@@ -699,9 +730,7 @@ export const ProjectSessionView: React.FC<ProjectSessionViewProps> = ({
               <div className="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200/60 shadow-2xs">
                 <div className="flex items-center justify-between text-xs mb-1.5">
                   <span className="font-medium text-neutral-800">Project knowledge capacity</span>
-                  <span className="text-neutral-500 tabular-nums">
-                    {capacityPercentage}% used
-                  </span>
+                  <span className="text-neutral-500 tabular-nums">{capacityPercentage}% used</span>
                 </div>
                 <div className="h-1.5 w-full bg-neutral-200/70 rounded-full overflow-hidden">
                   <div
@@ -709,10 +738,12 @@ export const ProjectSessionView: React.FC<ProjectSessionViewProps> = ({
                       capacityPercentage > 95
                         ? "bg-rose-500"
                         : capacityPercentage > 80
-                        ? "bg-amber-500"
-                        : "bg-neutral-900"
+                          ? "bg-amber-500"
+                          : "bg-neutral-900"
                     }`}
-                    style={{ width: `${Math.max(capacityPercentage, estimatedTokens > 0 ? 3 : 0)}%` }}
+                    style={{
+                      width: `${Math.max(capacityPercentage, estimatedTokens > 0 ? 3 : 0)}%`,
+                    }}
                   />
                 </div>
                 <div className="mt-2 flex items-center justify-between text-[11px] text-neutral-400">
@@ -720,135 +751,141 @@ export const ProjectSessionView: React.FC<ProjectSessionViewProps> = ({
                   <span className="tabular-nums">200k max</span>
                 </div>
               </div>
-            {/* Custom Instructions */}
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-neutral-900 font-medium text-xs uppercase tracking-wider">
-                  <FileText size={14} className="text-neutral-500" />
-                  <span>Custom instructions</span>
-                </div>
-                {onUpdateProject && !isEditingDrawerInstructions && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDrawerInstructionsDraft(project.customInstructions || "");
-                      setIsEditingDrawerInstructions(true);
-                    }}
-                    className="inline-flex items-center gap-1 text-[11px] font-medium text-neutral-600 hover:text-neutral-950 px-2 py-0.5 rounded-full border border-neutral-200/60 bg-white hover:bg-neutral-50 transition-colors shadow-2xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
-                  >
-                    <Edit2 size={11} />
-                    <span>{project.customInstructions ? "Edit" : "Add"}</span>
-                  </button>
-                )}
-              </div>
-
-              {isEditingDrawerInstructions ? (
-                <div className="flex flex-col gap-2">
-                  <textarea
-                    rows={4}
-                    value={drawerInstructionsDraft}
-                    onChange={(e) => setDrawerInstructionsDraft(e.target.value)}
-                    placeholder="Provide specific instructions, tone, or domain guidance for this project..."
-                    className="w-full p-3 rounded-xl border border-neutral-200/60 bg-white text-[13px] text-neutral-900 placeholder:text-neutral-400 outline-none focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900/10 transition-all resize-y"
-                  />
-                  <div className="flex items-center justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setIsEditingDrawerInstructions(false)}
-                      className="px-3 py-1 rounded-full border border-neutral-200/60 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-700 transition-colors cursor-pointer shadow-2xs"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleSaveDrawerInstructions}
-                      className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-neutral-900 text-white hover:bg-neutral-800 text-xs font-medium transition-colors cursor-pointer shadow-2xs"
-                    >
-                      <Check size={12} />
-                      <span>Save</span>
-                    </button>
+              {/* Custom Instructions */}
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-neutral-900 font-medium text-xs uppercase tracking-wider">
+                    <FileText size={14} className="text-neutral-500" />
+                    <span>Custom instructions</span>
                   </div>
+                  {onUpdateProject && !isEditingDrawerInstructions && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDrawerInstructionsDraft(project.customInstructions || "");
+                        setIsEditingDrawerInstructions(true);
+                      }}
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-neutral-600 hover:text-neutral-950 px-2 py-0.5 rounded-full border border-neutral-200/60 bg-white hover:bg-neutral-50 transition-colors shadow-2xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
+                    >
+                      <Edit2 size={11} />
+                      <span>{project.customInstructions ? "Edit" : "Add"}</span>
+                    </button>
+                  )}
                 </div>
-              ) : project.customInstructions ? (
-                <div className="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200/60 text-[13px] text-neutral-700 leading-relaxed whitespace-pre-wrap">
-                  {project.customInstructions}
-                </div>
-              ) : (
-                <p className="text-xs text-neutral-400 italic">No instructions set for this project.</p>
-              )}
-            </div>
 
-            {/* Knowledge Files */}
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between text-neutral-900 font-medium text-xs uppercase tracking-wider">
-                <div className="flex items-center gap-2">
-                  <Files size={14} className="text-neutral-500" />
-                  <span className="tabular-nums">Files ({project.files?.length || 0})</span>
-                </div>
-                {onUpdateProject && (
-                  <button
-                    type="button"
-                    onClick={() => drawerFileInputRef.current?.click()}
-                    className="inline-flex items-center gap-1 text-[11px] font-medium text-neutral-600 hover:text-neutral-950 px-2.5 py-0.5 rounded-full border border-neutral-200/60 bg-white hover:bg-neutral-50 transition-colors shadow-2xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
-                  >
-                    <Plus size={11} strokeWidth={2} />
-                    <span>Add</span>
-                  </button>
+                {isEditingDrawerInstructions ? (
+                  <div className="flex flex-col gap-2">
+                    <textarea
+                      rows={4}
+                      value={drawerInstructionsDraft}
+                      onChange={(e) => setDrawerInstructionsDraft(e.target.value)}
+                      placeholder="Provide specific instructions, tone, or domain guidance for this project..."
+                      className="w-full p-3 rounded-xl border border-neutral-200/60 bg-white text-[13px] text-neutral-900 placeholder:text-neutral-400 outline-none focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900/10 transition-all resize-y"
+                    />
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setIsEditingDrawerInstructions(false)}
+                        className="px-3 py-1 rounded-full border border-neutral-200/60 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-700 transition-colors cursor-pointer shadow-2xs"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleSaveDrawerInstructions}
+                        className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-neutral-900 text-white hover:bg-neutral-800 text-xs font-medium transition-colors cursor-pointer shadow-2xs"
+                      >
+                        <Check size={12} />
+                        <span>Save</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : project.customInstructions ? (
+                  <div className="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200/60 text-[13px] text-neutral-700 leading-relaxed whitespace-pre-wrap">
+                    {project.customInstructions}
+                  </div>
+                ) : (
+                  <p className="text-xs text-neutral-400 italic">
+                    No instructions set for this project.
+                  </p>
                 )}
               </div>
 
-              {/* Hidden Drawer File Input */}
-              <input
-                ref={drawerFileInputRef}
-                type="file"
-                multiple
-                className="hidden"
-                onChange={handleDrawerFileUpload}
-              />
-              {drawerFileError && (
-                <p role="alert" className="text-xs text-rose-600">
-                  {drawerFileError}
-                </p>
-              )}
-
-              {project.files && project.files.length > 0 ? (
-                <div className="flex flex-col gap-2">
-                  {project.files.map((file) => (
-                    <div
-                      key={file.id}
-                      className="flex items-center justify-between p-3 rounded-xl bg-neutral-50 border border-neutral-200/60 text-xs text-neutral-800"
+              {/* Knowledge Files */}
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between text-neutral-900 font-medium text-xs uppercase tracking-wider">
+                  <div className="flex items-center gap-2">
+                    <Files size={14} className="text-neutral-500" />
+                    <span className="tabular-nums">Files ({project.files?.length || 0})</span>
+                  </div>
+                  {onUpdateProject && (
+                    <button
+                      type="button"
+                      onClick={() => drawerFileInputRef.current?.click()}
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-neutral-600 hover:text-neutral-950 px-2.5 py-0.5 rounded-full border border-neutral-200/60 bg-white hover:bg-neutral-50 transition-colors shadow-2xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40"
                     >
-                      <div className="flex items-center gap-2 min-w-0 pr-2">
-                        <FileText size={14} className="text-neutral-400 shrink-0" />
-                        <span className="truncate font-medium" title={file.name}>{file.name}</span>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        {file.size ? (
-                          <span className="text-neutral-400 text-[11px] tabular-nums">
-                            {formatFileSize(file.size)}
-                          </span>
-                        ) : null}
-                        {onUpdateProject && file.id && (
-                          <button
-                            type="button"
-                            onClick={() => handleDrawerRemoveFile(file.id!)}
-                            aria-label={`Remove file ${file.name}`}
-                            className="text-neutral-400 hover:text-neutral-700 rounded-full p-0.5 transition-colors cursor-pointer"
-                          >
-                            <X size={12} />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
+                      <Plus size={11} strokeWidth={2} />
+                      <span>Add</span>
+                    </button>
+                  )}
                 </div>
-              ) : (
-                <p className="text-xs text-neutral-400 italic">No files uploaded to this project.</p>
-              )}
+
+                {/* Hidden Drawer File Input */}
+                <input
+                  ref={drawerFileInputRef}
+                  type="file"
+                  multiple
+                  className="hidden"
+                  onChange={handleDrawerFileUpload}
+                />
+                {drawerFileError && (
+                  <p role="alert" className="text-xs text-rose-600">
+                    {drawerFileError}
+                  </p>
+                )}
+
+                {project.files && project.files.length > 0 ? (
+                  <div className="flex flex-col gap-2">
+                    {project.files.map((file) => (
+                      <div
+                        key={file.id}
+                        className="flex items-center justify-between p-3 rounded-xl bg-neutral-50 border border-neutral-200/60 text-xs text-neutral-800"
+                      >
+                        <div className="flex items-center gap-2 min-w-0 pr-2">
+                          <FileText size={14} className="text-neutral-400 shrink-0" />
+                          <span className="truncate font-medium" title={file.name}>
+                            {file.name}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          {file.size ? (
+                            <span className="text-neutral-400 text-[11px] tabular-nums">
+                              {formatFileSize(file.size)}
+                            </span>
+                          ) : null}
+                          {onUpdateProject && file.id && (
+                            <button
+                              type="button"
+                              onClick={() => handleDrawerRemoveFile(file.id!)}
+                              aria-label={`Remove file ${file.name}`}
+                              className="text-neutral-400 hover:text-neutral-700 rounded-full p-0.5 transition-colors cursor-pointer"
+                            >
+                              <X size={12} />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-neutral-400 italic">
+                    No files uploaded to this project.
+                  </p>
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      </>
+        </>
       )}
     </div>
   );

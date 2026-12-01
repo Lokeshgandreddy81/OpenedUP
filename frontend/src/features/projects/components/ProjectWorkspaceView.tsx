@@ -10,6 +10,7 @@ import {
 import { readChatAttachments } from "../../../app/files/chatAttachments";
 import { ChatInput, type AiModelId, type EffortLevel } from "../../chat";
 import type { ChatAttachmentFile } from "../../../app/files/chatAttachments";
+import { ProjectProgressTimeline } from "./ProjectProgressTimeline";
 
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -95,7 +96,6 @@ export const ProjectWorkspaceView: React.FC<ProjectWorkspaceViewProps> = ({
     window.addEventListener("mousedown", handleClickOutside);
     return () => window.removeEventListener("mousedown", handleClickOutside);
   }, [isHeaderMenuOpen]);
-
 
   const filteredSessions = useMemo(() => {
     return [...(project.sessions || [])]
@@ -287,6 +287,8 @@ export const ProjectWorkspaceView: React.FC<ProjectWorkspaceViewProps> = ({
               </p>
             )}
             {!project.description && <div className="mb-6" />}
+
+            <ProjectProgressTimeline project={project} onUpdateProject={onUpdateProject} />
 
             <div className="mb-5 w-full">
               <ChatInput

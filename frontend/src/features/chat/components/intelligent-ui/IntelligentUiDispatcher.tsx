@@ -1,5 +1,5 @@
 import React from "react";
-import type { IntelligentUiPayload } from "@charan-interiors/contracts";
+import type { ComparisonTablePayload, IntelligentUiPayload } from "@charan-interiors/contracts";
 import { ArrayVisualizerRenderer } from "./ArrayVisualizerRenderer";
 import { ChartVisualRenderer } from "./ChartVisualRenderer";
 import { CompositePresentationRenderer } from "./CompositePresentationRenderer";
@@ -10,10 +10,7 @@ import { ProcessLifecycleRenderer } from "./ProcessLifecycleRenderer";
 import { RippleCalculatorSurface } from "./RippleCalculatorSurface";
 import { ComparisonTableSurface } from "../../comparison-workspace/ComparisonTableSurface";
 import { resolveIntelligentUi, type VisualIssue } from "./intelligentUiResolution";
-import {
-  createInteractiveUiStateKey,
-  type InteractiveUiMessageScope,
-} from "./interactiveUiState";
+import { createInteractiveUiStateKey, type InteractiveUiMessageScope } from "./interactiveUiState";
 
 interface IntelligentUiDispatcherProps {
   payload: unknown;
@@ -22,6 +19,9 @@ interface IntelligentUiDispatcherProps {
   isStreaming?: boolean;
   fenceType?: string;
   onSelectSuggestion?: (prompt: string) => void;
+  onSaveRecommendationAsTask?: (
+    recommendation: NonNullable<ComparisonTablePayload["recommendation"]>
+  ) => void;
   interactiveUiStateScope?: InteractiveUiMessageScope;
   interactiveUiBlockId?: string;
 }
@@ -33,12 +33,15 @@ const IntelligentUiDispatcherContent: React.FC<IntelligentUiDispatcherProps> = (
   isStreaming = false,
   fenceType,
   onSelectSuggestion,
+  onSaveRecommendationAsTask,
   interactiveUiStateScope,
   interactiveUiBlockId,
 }) => {
   if (isStreaming && !payload) {
     return (
-      <p className="my-3 text-center text-sm text-slate-500 animate-pulse motion-reduce:animate-none">Building visual…</p>
+      <p className="my-3 text-center text-sm text-slate-500 animate-pulse motion-reduce:animate-none">
+        Building visual…
+      </p>
     );
   }
 
@@ -58,6 +61,7 @@ const IntelligentUiDispatcherContent: React.FC<IntelligentUiDispatcherProps> = (
     answerContext,
     resolution.schedule,
     onSelectSuggestion,
+    onSaveRecommendationAsTask,
     interactiveUiStateScope,
     interactiveUiBlockId
   );
@@ -77,6 +81,9 @@ function renderVisual(
   answerContext: string,
   schedule?: import("@charan-interiors/contracts").GanttSchedule,
   onSelectSuggestion?: (prompt: string) => void,
+  onSaveRecommendationAsTask?: (
+    recommendation: NonNullable<ComparisonTablePayload["recommendation"]>
+  ) => void,
   interactiveUiStateScope?: InteractiveUiMessageScope,
   interactiveUiBlockId?: string
 ): React.ReactNode {
@@ -127,6 +134,7 @@ function renderVisual(
           data={payload}
           userId={interactiveUiStateScope?.userId ?? null}
           onSelectSuggestion={onSelectSuggestion}
+          onSaveRecommendationAsTask={onSaveRecommendationAsTask}
         />
       );
     case "chart":

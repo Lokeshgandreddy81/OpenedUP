@@ -1,6 +1,10 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronUp, Copy } from "lucide-react";
-import { classifyVisualFence, normalizeVisualFences } from "@charan-interiors/contracts";
+import {
+  classifyVisualFence,
+  normalizeVisualFences,
+  type ComparisonTablePayload,
+} from "@charan-interiors/contracts";
 import { renderToString as renderKatexToString } from "katex";
 import "katex/dist/katex.min.css";
 import Prism from "prismjs";
@@ -19,6 +23,9 @@ interface AssistantResponseProps {
   isLatestResponse?: boolean;
   repairStatus?: string | null;
   onSelectSuggestion?: (prompt: string) => void;
+  onSaveRecommendationAsTask?: (
+    recommendation: NonNullable<ComparisonTablePayload["recommendation"]>
+  ) => void;
   interactiveUiStateScope?: InteractiveUiMessageScope;
   showSpeechPlayback?: boolean;
 }
@@ -29,6 +36,7 @@ export const AssistantResponse = React.memo(function AssistantResponse({
   isLatestResponse = false,
   repairStatus = null,
   onSelectSuggestion,
+  onSaveRecommendationAsTask,
   interactiveUiStateScope,
   showSpeechPlayback = true,
 }: AssistantResponseProps) {
@@ -94,6 +102,7 @@ export const AssistantResponse = React.memo(function AssistantResponse({
           isStreaming={isStreaming}
           repairStatus={repairStatus}
           onSelectSuggestion={onSelectSuggestion}
+          onSaveRecommendationAsTask={onSaveRecommendationAsTask}
           interactiveUiStateScope={interactiveUiStateScope}
         />
       </div>
@@ -107,12 +116,16 @@ function MarkdownBlocks({
   isStreaming,
   repairStatus = null,
   onSelectSuggestion,
+  onSaveRecommendationAsTask,
   interactiveUiStateScope,
 }: {
   content: string;
   isStreaming: boolean;
   repairStatus?: string | null;
   onSelectSuggestion?: (prompt: string) => void;
+  onSaveRecommendationAsTask?: (
+    recommendation: NonNullable<ComparisonTablePayload["recommendation"]>
+  ) => void;
   interactiveUiStateScope?: InteractiveUiMessageScope;
 }) {
   const navigationId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
@@ -172,6 +185,7 @@ function MarkdownBlocks({
         lineReference,
         answerContext,
         onSelectSuggestion,
+        onSaveRecommendationAsTask,
         interactiveUiStateScope,
       });
       allBlocks.push(blockNode);
@@ -773,6 +787,7 @@ function renderVisualOrCodeBlock({
   lineReference,
   answerContext,
   onSelectSuggestion,
+  onSaveRecommendationAsTask,
   interactiveUiStateScope,
 }: {
   startIndex: number;
@@ -785,6 +800,9 @@ function renderVisualOrCodeBlock({
   lineReference: CodeLineReference | null;
   answerContext: string;
   onSelectSuggestion?: (prompt: string) => void;
+  onSaveRecommendationAsTask?: (
+    recommendation: NonNullable<ComparisonTablePayload["recommendation"]>
+  ) => void;
   interactiveUiStateScope?: InteractiveUiMessageScope;
 }): React.ReactNode {
   const classification = classifyVisualFence(rawLanguage, code, isFenceClosed);
@@ -879,6 +897,7 @@ function renderVisualOrCodeBlock({
         answerContext={answerContext}
         isStreaming={false}
         onSelectSuggestion={onSelectSuggestion}
+        onSaveRecommendationAsTask={onSaveRecommendationAsTask}
         interactiveUiStateScope={interactiveUiStateScope}
         interactiveUiBlockId={`fence-${startIndex}`}
       />

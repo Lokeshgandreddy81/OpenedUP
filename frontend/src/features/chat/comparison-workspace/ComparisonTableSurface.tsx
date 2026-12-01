@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ArrowLeftRight } from "lucide-react";
+import { ArrowLeftRight, ListPlus } from "lucide-react";
 import type { ComparisonTablePayload } from "@charan-interiors/contracts";
 import { isIntelligentUiV1Enabled } from "../intelligentUiFeatureFlag.js";
 import { EducationalTableRenderer } from "../components/intelligent-ui/EducationalTableRenderer.js";
@@ -20,22 +20,69 @@ export const ComparisonTableSurface: React.FC<{
   data: ComparisonTablePayload;
   userId?: string | null;
   onSelectSuggestion?: (prompt: string) => void;
-}> = ({ data, userId = null, onSelectSuggestion }) => {
+  onSaveRecommendationAsTask?: (
+    recommendation: NonNullable<ComparisonTablePayload["recommendation"]>
+  ) => void;
+}> = ({ data, userId = null, onSelectSuggestion, onSaveRecommendationAsTask }) => {
   if (resolveComparisonTableSurface(data, isIntelligentUiV1Enabled()) === "legacy") {
-    return <EducationalTableRenderer data={data} />;
+    return (
+      <div className="space-y-3">
+        <EducationalTableRenderer data={data} />
+        <RecommendationTaskAction
+          recommendation={data.recommendation}
+          onSaveRecommendationAsTask={onSaveRecommendationAsTask}
+        />
+      </div>
+    );
   }
 
   const initialData = comparisonPayloadToWorkspace(data);
-  if (!initialData) return <EducationalTableRenderer data={data} />;
+  if (!initialData) {
+    return (
+      <div className="space-y-3">
+        <EducationalTableRenderer data={data} />
+        <RecommendationTaskAction
+          recommendation={data.recommendation}
+          onSaveRecommendationAsTask={onSaveRecommendationAsTask}
+        />
+      </div>
+    );
+  }
 
   return (
-    <ComparisonWorkspaceProvider initialData={initialData}>
-      <WorkspaceWithTextSwitch
-        data={initialData}
-        userId={userId}
-        onSelectSuggestion={onSelectSuggestion}
+    <div className="space-y-3">
+      <ComparisonWorkspaceProvider initialData={initialData}>
+        <WorkspaceWithTextSwitch
+          data={initialData}
+          userId={userId}
+          onSelectSuggestion={onSelectSuggestion}
+        />
+      </ComparisonWorkspaceProvider>
+      <RecommendationTaskAction
+        recommendation={data.recommendation}
+        onSaveRecommendationAsTask={onSaveRecommendationAsTask}
       />
-    </ComparisonWorkspaceProvider>
+    </div>
+  );
+};
+
+const RecommendationTaskAction: React.FC<{
+  recommendation?: ComparisonTablePayload["recommendation"];
+  onSaveRecommendationAsTask?: (
+    recommendation: NonNullable<ComparisonTablePayload["recommendation"]>
+  ) => void;
+}> = ({ recommendation, onSaveRecommendationAsTask }) => {
+  if (!recommendation || !onSaveRecommendationAsTask) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => onSaveRecommendationAsTask(recommendation)}
+      className="inline-flex min-h-11 items-center gap-2 rounded-full border border-neutral-200 bg-white px-4 py-2 text-xs font-medium text-neutral-800 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2"
+      aria-label={`Draft a task from the recommendation for ${recommendation.optionId}`}
+    >
+      <ListPlus size={14} aria-hidden="true" />
+      Add recommendation as task
+    </button>
   );
 };
 

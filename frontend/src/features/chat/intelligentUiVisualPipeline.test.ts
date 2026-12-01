@@ -122,13 +122,22 @@ test("AssistantResponse renders a static assumption test and preserves adjacent 
     timebox: "One week or 20 users",
     observation: "Record eligible visits, setup completion, elapsed time, and support requests.",
     steps: [
-      { id: "define", title: "Define the group", body: "Use one eligibility rule for each participant." },
-      { id: "review", title: "Review the results", body: "Compare completion with the prior baseline." },
+      {
+        id: "define",
+        title: "Define the group",
+        body: "Use one eligibility rule for each participant.",
+      },
+      {
+        id: "review",
+        title: "Review the results",
+        body: "Compare completion with the prior baseline.",
+      },
     ],
     successCriteria: ["At least 16 of 20 users complete setup."],
     contraryEvidence: ["Fewer than 12 of 20 users complete setup."],
     guardrails: ["Keep required consent and security steps."],
-    nextDecision: "Consider a broader pilot only if the success criterion is met without a guardrail breach.",
+    nextDecision:
+      "Consider a broader pilot only if the success criterion is met without a guardrail breach.",
   };
   const markup = renderToStaticMarkup(
     createElement(AssistantResponse, {
@@ -143,7 +152,10 @@ test("AssistantResponse renders a static assumption test and preserves adjacent 
     })
   );
   assert.match(markup, /data-presentation-block="assumption_test"/);
-  assert.match(markup, /Basis: The chat reports that some users leave during setup, without a known cause\./);
+  assert.match(
+    markup,
+    /Basis: The chat reports that some users leave during setup, without a known cause\./
+  );
   assert.match(markup, /Define the group/);
   assert.match(markup, /Proposed before the experiment/);
   assert.match(markup, /Success criteria/);
@@ -1475,6 +1487,57 @@ test("extractSpeakableAssistantProse speaks only final user-visible prose", asyn
     extractSpeakableAssistantProse(tableReply),
     "Here is a quick comparison. Recommended option: Alpha. Lower total cost."
   );
+});
+
+test("comparison recommendations expose the project-task action only with a project callback", async () => {
+  registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith("katex/dist/katex.min.css")) {
+        return { format: "module", source: "export default {};", shortCircuit: true };
+      }
+      return nextLoad(url, context);
+    },
+  });
+  const { AssistantResponse } = await import("./components/AssistantResponse.js");
+  const payload = {
+    type: "comparison_table",
+    title: "Vendor comparison",
+    columns: [{ key: "cost", header: "Cost" }],
+    rows: [
+      { criterion: "Option Alpha", cost: "$20" },
+      { criterion: "Option Beta", cost: "$25" },
+    ],
+    criteria: [{ id: "cost", name: "Cost", weight: 5, direction: "lower" }],
+    cells: [
+      { optionId: "Option Alpha", criterionId: "cost", value: "$20", score: 8 },
+      { optionId: "Option Beta", criterionId: "cost", value: "$25", score: 6 },
+    ],
+    recommendation: { optionId: "Option Alpha", rationale: "It fits the approved budget." },
+  };
+  const content = `Recommendation follows.\n\n\`\`\`sara-ui:table\n${JSON.stringify(payload)}\n\`\`\``;
+  const chatMarkup = renderToStaticMarkup(
+    createElement(AssistantResponse, { isStreaming: false, content })
+  );
+  assert.doesNotMatch(chatMarkup, /Add recommendation as task/);
+
+  const projectMarkup = renderToStaticMarkup(
+    createElement(AssistantResponse, {
+      isStreaming: false,
+      content,
+      onSaveRecommendationAsTask: () => undefined,
+    })
+  );
+  assert.match(projectMarkup, /Add recommendation as task/);
+  assert.match(projectMarkup, /Draft a task from the recommendation for Option Alpha/);
+
+  const noRecommendationMarkup = renderToStaticMarkup(
+    createElement(AssistantResponse, {
+      isStreaming: false,
+      content: `\`\`\`sara-ui:table\n${JSON.stringify({ ...payload, recommendation: undefined })}\n\`\`\``,
+      onSaveRecommendationAsTask: () => undefined,
+    })
+  );
+  assert.doesNotMatch(noRecommendationMarkup, /Add recommendation as task/);
 });
 
 test("speech playback controller handles start/stop, repeated activation, handoff, and error states", async () => {

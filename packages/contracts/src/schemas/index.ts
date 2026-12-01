@@ -462,6 +462,29 @@ const ProjectSessionSchema = z.object({
   messages: z.array(ProjectSessionMessageSchema).max(500),
 });
 
+const CalendarDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date must use YYYY-MM-DD format.")
+  .refine((value) => {
+    const [year, month, day] = value.split("-").map(Number);
+    if (year === undefined || month === undefined || day === undefined) return false;
+    const date = new Date(Date.UTC(year, month - 1, day));
+    return (
+      date.getUTCFullYear() === year &&
+      date.getUTCMonth() === month - 1 &&
+      date.getUTCDate() === day
+    );
+  }, "Date must be a real calendar date.");
+
+export const ProjectTaskSchema = z.object({
+  id: z.string().trim().min(1).max(200),
+  title: z.string().trim().min(1).max(200),
+  description: z.string().max(2_000).optional(),
+  status: z.enum(["planned", "in_progress", "complete", "delayed"]),
+  estimatedDays: z.number().int().min(1).max(365),
+  delayDays: z.number().int().min(0).max(365).default(0),
+});
+
 export const ProjectSnapshotSchema = z
   .object({
     id: z.string().min(1).max(200),
@@ -470,6 +493,8 @@ export const ProjectSnapshotSchema = z
     customInstructions: z.string().max(20_000).optional(),
     files: z.array(ProjectFileSchema).max(100).optional(),
     sessions: z.array(ProjectSessionSchema).max(1_000).optional(),
+    startDate: CalendarDateSchema.optional(),
+    tasks: z.array(ProjectTaskSchema).max(200).optional(),
     colorTag: z.enum(["stone", "terracotta", "indigo", "emerald", "amber", "rose"]),
     createdAt: z.number().int().nonnegative(),
     updatedAt: z.number().int().nonnegative(),
@@ -505,6 +530,14 @@ export const ProjectSnapshotSchema = z
         code: z.ZodIssueCode.custom,
         message: "Every session must belong to this project.",
         path: ["sessions"],
+      });
+    }
+    const taskIds = (project.tasks || []).map((task) => task.id);
+    if (new Set(taskIds).size !== taskIds.length) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Project task IDs must be unique within a project.",
+        path: ["tasks"],
       });
     }
     (project.files || []).forEach((file, index) => {
@@ -726,6 +759,7 @@ export type ArtifactRequest = z.infer<typeof ArtifactRequestSchema>;
 export type ArtifactOrganizationRequest = z.infer<typeof ArtifactOrganizationRequestSchema>;
 export type ImportArtifactsRequest = z.infer<typeof ImportArtifactsRequestSchema>;
 export type ProjectSnapshot = z.infer<typeof ProjectSnapshotSchema>;
+export type ProjectTask = z.infer<typeof ProjectTaskSchema>;
 export type ReplaceProjectsRequest = z.infer<typeof ReplaceProjectsRequestSchema>;
 export type ImportProjectsRequest = z.infer<typeof ImportProjectsRequestSchema>;
 export type ProviderCredentialRequest = z.infer<typeof ProviderCredentialRequestSchema>;

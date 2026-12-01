@@ -38,6 +38,53 @@ test("ProjectSnapshotSchema: validates a well-formed project snapshot", () => {
   assert.equal(parsed.success, true);
 });
 
+test("ProjectSnapshotSchema: keeps legacy projects valid and accepts bounded task timelines", () => {
+  assert.equal(ProjectSnapshotSchema.safeParse(validProject).success, true);
+  const parsed = ProjectSnapshotSchema.safeParse({
+    ...validProject,
+    startDate: "2024-02-29",
+    tasks: [
+      {
+        id: "task-1",
+        title: "Confirm scope",
+        status: "delayed",
+        estimatedDays: 3,
+        delayDays: 2,
+      },
+    ],
+  });
+  assert.equal(parsed.success, true);
+  if (parsed.success) assert.equal(parsed.data.tasks?.[0]?.delayDays, 2);
+});
+
+test("ProjectSnapshotSchema: rejects invalid calendar dates, duplicate tasks, and task bounds", () => {
+  assert.equal(
+    ProjectSnapshotSchema.safeParse({ ...validProject, startDate: "2026-02-29" }).success,
+    false
+  );
+  const repeated = {
+    id: "task-1",
+    title: "Same task",
+    status: "planned",
+    estimatedDays: 1,
+  };
+  assert.equal(
+    ProjectSnapshotSchema.safeParse({ ...validProject, tasks: [repeated, repeated] }).success,
+    false
+  );
+  assert.equal(
+    ProjectSnapshotSchema.safeParse({
+      ...validProject,
+      tasks: [{ ...repeated, title: " ", estimatedDays: 366 }],
+    }).success,
+    false
+  );
+  assert.equal(
+    ProjectSnapshotSchema.safeParse({ ...validProject, tasks: Array(201).fill(repeated) }).success,
+    false
+  );
+});
+
 test("ProjectSnapshotSchema: rejects sessions with mismatched projectId", () => {
   const invalidProject = {
     ...validProject,
@@ -129,7 +176,8 @@ test("ProjectSnapshotSchema: accepts valid image base64 files", () => {
         type: "image/png",
         mimeType: "image/png",
         uploadedAt: 1700000000000,
-        base64Data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+        base64Data:
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
       },
     ],
   };
@@ -213,7 +261,8 @@ test("ProjectSnapshotSchema: rejects project images exceeding 10 MB limit", () =
         type: "image/png",
         mimeType: "image/png",
         uploadedAt: 1700000000000,
-        base64Data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+        base64Data:
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
       },
     ],
   };
@@ -255,4 +304,3 @@ test("ProjectSnapshotSchema: rejects session message history exceeding 8 MB stor
     );
   }
 });
-

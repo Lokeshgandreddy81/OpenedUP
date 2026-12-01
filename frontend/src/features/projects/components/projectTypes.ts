@@ -1,5 +1,8 @@
 import type { ChatAttachmentFile } from "../../../app/files/chatAttachments";
 import type { EffortLevel } from "../../chat";
+import type { ProjectTask as ContractProjectTask } from "@charan-interiors/contracts";
+
+export type ProjectTask = ContractProjectTask;
 
 export type ProjectFile = ChatAttachmentFile;
 
@@ -38,6 +41,8 @@ export interface ProjectItem {
   customInstructions?: string;
   files?: ProjectFile[];
   sessions?: ProjectSession[];
+  startDate?: string;
+  tasks?: ProjectTask[];
   colorTag: "stone" | "terracotta" | "indigo" | "emerald" | "amber" | "rose";
   createdAt: number;
   updatedAt: number;
@@ -64,4 +69,3 @@ export function formatTokens(num: number): string {
   if (num < 1_000_000) return `${(num / 1000).toFixed(1)}k`;
   return `${(num / 1_000_000).toFixed(1)}M`;
 }
-

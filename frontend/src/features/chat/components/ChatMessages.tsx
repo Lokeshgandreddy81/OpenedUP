@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import type { ComparisonTablePayload } from "@charan-interiors/contracts";
 import {
   ArrowDown,
   BookmarkPlus,
@@ -52,7 +53,11 @@ const MIN_SCROLL_ANCHOR_VISIBLE_PX = 16;
 const MESSAGE_COLLAPSE_HEIGHT_PX = 320;
 
 const CheckpointDivider: React.FC = () => (
-  <div data-testid="conversation-checkpoint-divider" role="separator" className="flex items-center gap-3 py-1 text-[11px] text-neutral-400">
+  <div
+    data-testid="conversation-checkpoint-divider"
+    role="separator"
+    className="flex items-center gap-3 py-1 text-[11px] text-neutral-400"
+  >
     <span aria-hidden="true" className="h-px flex-1 bg-neutral-200" />
     <span>Context checkpoint</span>
     <span aria-hidden="true" className="h-px flex-1 bg-neutral-200" />
@@ -223,6 +228,9 @@ interface ChatMessagesProps {
   thinkingLabel?: string;
   imageUploadProgress?: MessageUploadProgress | null;
   onSelectActionChip?: (chipText: string, messageId: string) => void;
+  onSaveRecommendationAsTask?: (
+    recommendation: NonNullable<ComparisonTablePayload["recommendation"]>
+  ) => void;
   onContinueFromSelection?: (text: string, messageId: string) => void;
   onEditMessage?: (messageId: string, currentContent: string) => void;
   onRetryMessage?: (messageId: string, payload: NonNullable<ChatMessage["retryPayload"]>) => void;
@@ -257,6 +265,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
   thinkingLabel = "Thinking",
   imageUploadProgress,
   onSelectActionChip,
+  onSaveRecommendationAsTask,
   onContinueFromSelection,
   onEditMessage,
   onRetryMessage,
@@ -509,7 +518,9 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                   <div
                     data-message-id={message.id}
                     data-message-role={message.role}
-                    data-navigation-highlight={navigationHighlightId === message.id ? "true" : undefined}
+                    data-navigation-highlight={
+                      navigationHighlightId === message.id ? "true" : undefined
+                    }
                     className={`relative flex justify-end w-full group/user-msg ${navigationHighlightId === message.id ? "rounded-2xl ring-2 ring-neutral-300 ring-offset-4 ring-offset-white" : ""}`}
                   >
                     <div className="relative flex flex-col items-end max-w-[min(82%,680px)] w-full">
@@ -739,7 +750,9 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                 <div
                   data-message-id={message.id}
                   data-message-role={message.role}
-                  data-navigation-highlight={navigationHighlightId === message.id ? "true" : undefined}
+                  data-navigation-highlight={
+                    navigationHighlightId === message.id ? "true" : undefined
+                  }
                   className={`group/assistant flex items-start w-full max-w-full ${navigationHighlightId === message.id ? "rounded-xl ring-2 ring-neutral-300 ring-offset-4 ring-offset-white" : ""}`}
                 >
                   <div className="min-w-0 flex-1">
@@ -854,6 +867,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                             message.id === lastAssistantMessageId ? visualRepairStatus : null
                           }
                           onSelectSuggestion={(prompt) => onSelectActionChip?.(prompt, message.id)}
+                          onSaveRecommendationAsTask={onSaveRecommendationAsTask}
                           interactiveUiStateScope={
                             interactiveUiStateUserId &&
                             interactiveUiStateConversationId &&
