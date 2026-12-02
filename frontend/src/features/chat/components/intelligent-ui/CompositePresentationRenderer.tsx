@@ -472,7 +472,7 @@ const InteractivePlanBlock: React.FC<{
                 // Ignore clipboard errors in restricted contexts.
               }
             }}
-            className="inline-flex min-h-7 items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-brand-blue-light hover:text-brand-purple focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple"
+            className="inline-flex min-h-7 items-center gap-1 rounded-full border-0 bg-neutral-100 px-2.5 py-0.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-[#e7e7e7] hover:text-[#161616] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
           >
             {copiedPlan ? (
               <Check size={12} strokeWidth={2} aria-hidden="true" />
@@ -497,7 +497,7 @@ const InteractivePlanBlock: React.FC<{
                   checked={isComplete}
                   onChange={() => toggleStep(index)}
                   aria-label={`Complete: ${step.title}`}
-                  className="mt-1 size-4 shrink-0 accent-brand-purple focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-purple"
+                  className="mt-1 size-4 shrink-0 accent-[#3b5cf6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7698fd]"
                 />
                 <span className="min-w-0">
                   <span
@@ -516,7 +516,7 @@ const InteractivePlanBlock: React.FC<{
                     type="button"
                     onClick={() => onSelectSuggestion(`Help me with this step: ${step.title}`)}
                     aria-label={`Ask Sara to break down ${step.title}`}
-                    className="rounded-full bg-white px-2.5 py-0.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-brand-blue-light hover:text-brand-purple focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple"
+                    className="rounded-full border-0 bg-white px-2.5 py-0.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-[#f2f2f2] hover:text-[#161616] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
                   >
                     Break down
                   </button>

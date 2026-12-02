@@ -89,7 +89,7 @@ export const RippleCalculatorSurface: React.FC<{
       data-ripple-calculator
     >
       <header className="space-y-1">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-purple">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#5c5c5c]">
           Interactive tool
         </p>
         <h2 className="font-serif text-[22px] leading-tight tracking-[-0.02em] text-neutral-950 sm:text-[26px]">
@@ -100,7 +100,7 @@ export const RippleCalculatorSurface: React.FC<{
         )}
       </header>
       {data.assumptions && data.assumptions.length > 0 && (
-        <section aria-label="Planning assumptions" className="space-y-1 border-l-2 border-brand-purple pl-3">
+        <section aria-label="Planning assumptions" className="space-y-1 border-l-2 border-[#3b5cf6] pl-3">
           <h3 className="text-[13px] font-medium text-neutral-800">Assumptions</h3>
           <ul className="list-disc space-y-1 pl-4 text-[13px] leading-5 text-neutral-600">
             {data.assumptions.map((assumption, index) => (
@@ -131,7 +131,7 @@ export const RippleCalculatorSurface: React.FC<{
                     max={input.max}
                     step={input.step ?? "any"}
                     onChange={(event) => updateValue(event.target.value)}
-                    className="w-full accent-brand-purple"
+                    className="w-full accent-[#3b5cf6]"
                   />
                   <label htmlFor={`${inputId}-number`} className="sr-only">
                     {input.label} value
@@ -145,7 +145,7 @@ export const RippleCalculatorSurface: React.FC<{
                     max={input.max}
                     step={input.step ?? "any"}
                     onChange={(event) => updateValue(event.target.value)}
-                    className="ripple-calculator-input w-full border-0 border-b border-neutral-300 bg-transparent px-0 py-2 text-[16px] tabular-nums text-neutral-900 outline-none transition-colors focus:border-brand-purple focus:ring-0"
+                    className="ripple-calculator-input w-full border-0 border-b border-neutral-300 bg-transparent px-0 py-2 text-[16px] tabular-nums text-neutral-900 outline-none transition-colors focus:border-[#3b5cf6] focus:ring-0"
                   />
                 </>
               ) : (
@@ -159,7 +159,7 @@ export const RippleCalculatorSurface: React.FC<{
                     max={input.max}
                     step={input.step ?? "any"}
                     onChange={(event) => updateValue(event.target.value)}
-                    className="ripple-calculator-input w-full border-0 border-b border-neutral-300 bg-transparent px-0 py-2 text-[16px] tabular-nums text-neutral-900 outline-none transition-colors focus:border-brand-purple focus:ring-0"
+                    className="ripple-calculator-input w-full border-0 border-b border-neutral-300 bg-transparent px-0 py-2 text-[16px] tabular-nums text-neutral-900 outline-none transition-colors focus:border-[#3b5cf6] focus:ring-0"
                   />
                   <span className="sr-only">Range {input.min} to {input.max}</span>
                 </label>
@@ -180,7 +180,7 @@ export const RippleCalculatorSurface: React.FC<{
             Enter values within the shown ranges.
           </span>
         ) : (
-          <output className="font-serif text-[26px] tabular-nums tracking-tight text-brand-purple">
+          <output className="font-serif text-[26px] tabular-nums tracking-tight text-[#161616]">
             {formatCalculatorResult(result)}
           </output>
         )}
@@ -194,7 +194,7 @@ export const RippleCalculatorSurface: React.FC<{
             setStatusMessage("Calculator reset to defaults.");
           }}
           aria-label="Reset calculator inputs"
-          className="inline-flex min-h-8 items-center gap-1 rounded-full bg-transparent px-3 py-1 text-[12px] font-medium text-neutral-700 transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple"
+          className="inline-flex min-h-8 items-center gap-1 rounded-full bg-transparent px-3 py-1 text-[12px] font-medium text-neutral-700 transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
         >
           <RotateCcw size={12} strokeWidth={2} aria-hidden="true" />
           <span>Reset</span>
@@ -221,7 +221,7 @@ export const RippleCalculatorSurface: React.FC<{
                 setStatusMessage("Couldn't copy calculation result.");
               }
             }}
-            className="inline-flex min-h-8 items-center gap-1 rounded-full bg-transparent px-3 py-1 text-[12px] font-medium text-neutral-700 transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple"
+            className="inline-flex min-h-8 items-center gap-1 rounded-full bg-transparent px-3 py-1 text-[12px] font-medium text-neutral-700 transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
           >
             {copied ? (
               <Check size={12} strokeWidth={2} aria-hidden="true" />
@@ -237,7 +237,7 @@ export const RippleCalculatorSurface: React.FC<{
           onClick={() => {
             openScenarioEditor({ kind: "save" }, nextScenarioName(savedScenarios));
           }}
-          className="inline-flex min-h-8 items-center rounded-full bg-brand-blue-light px-3 py-1 text-[12px] font-medium text-brand-purple transition-colors hover:bg-brand-purple hover:text-white disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple"
+          className="inline-flex min-h-8 items-center rounded-full bg-[#f2f2f2] px-3 py-1 text-[12px] font-medium text-[#161616] transition-colors hover:bg-[#242424] hover:text-white disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
         >
           Save scenario
         </button>
@@ -256,7 +256,7 @@ export const RippleCalculatorSurface: React.FC<{
               onChange={(event) => setScenarioName(event.target.value)}
               aria-invalid={scenarioNameIsInvalid}
               aria-describedby={scenarioNameHintId}
-              className="w-full border-0 border-b border-neutral-300 bg-transparent px-0 py-2 text-[15px] text-neutral-900 outline-none transition-colors focus:border-brand-purple focus:ring-0"
+              className="w-full border-0 border-b border-neutral-300 bg-transparent px-0 py-2 text-[15px] text-neutral-900 outline-none transition-colors focus:border-[#3b5cf6] focus:ring-0"
             />
             <span id={scenarioNameHintId} className="block text-xs text-neutral-500">
               {scenarioNameIsBlank
@@ -270,14 +270,14 @@ export const RippleCalculatorSurface: React.FC<{
           <button
             type="submit"
             disabled={!canSubmitScenario}
-            className="min-h-8 rounded-full bg-neutral-900 px-3.5 py-1 text-[12px] font-medium text-white transition-colors hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple focus-visible:ring-offset-2"
+            className="min-h-8 rounded-full bg-[#242424] px-3.5 py-1 text-[12px] font-medium text-white transition-colors hover:bg-[#161616] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd] focus-visible:ring-offset-2"
           >
             {editorSubmitLabel}
           </button>
           <button
             type="button"
             onClick={() => setScenarioEditor(null)}
-            className="min-h-8 rounded-full px-3 py-1 text-[12px] font-medium text-neutral-700 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple"
+            className="min-h-8 rounded-full px-3 py-1 text-[12px] font-medium text-neutral-700 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
           >
             Cancel
           </button>
@@ -307,7 +307,7 @@ export const RippleCalculatorSurface: React.FC<{
                           <span className="text-[13px] text-neutral-600">{data.resultLabel}</span>
                           <output
                             aria-label={`${data.resultLabel} for ${scenario.name}`}
-                            className="font-serif text-[20px] tabular-nums text-brand-purple"
+                            className="font-serif text-[20px] tabular-nums text-[#161616]"
                           >
                             {formatCalculatorResult(scenarioResult)}
                           </output>
@@ -323,7 +323,7 @@ export const RippleCalculatorSurface: React.FC<{
                       ))}
                     </div>
                     {comparison && (
-                      <div className="mt-2 space-y-1.5 border-l-2 border-brand-purple pl-3 text-[12px] leading-5 text-neutral-600">
+                      <div className="mt-2 space-y-1.5 border-l-2 border-[#3b5cf6] pl-3 text-[12px] leading-5 text-neutral-600">
                         <p>
                           <span className="font-medium text-neutral-800">Total change vs current option (+ means higher):</span>{" "}
                           <span className="tabular-nums">{comparison.totalDelta > 0 ? "+" : ""}{formatCalculatorResult(comparison.totalDelta)}</span>{" "}
@@ -352,7 +352,7 @@ export const RippleCalculatorSurface: React.FC<{
                       type="button"
                       onClick={() => openScenarioEditor({ kind: "rename", sourceName: scenario.name }, scenario.name)}
                       aria-label={`Rename scenario ${scenario.name}`}
-                      className="min-h-11 rounded-full bg-neutral-100 px-3 py-2 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple sm:min-h-8 sm:px-2.5 sm:py-1"
+                      className="min-h-11 rounded-full bg-neutral-100 px-3 py-2 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd] sm:min-h-8 sm:px-2.5 sm:py-1"
                     >
                       Rename
                     </button>
@@ -364,7 +364,7 @@ export const RippleCalculatorSurface: React.FC<{
                         nextDuplicateScenarioName(savedScenarios, scenario.name)
                       )}
                       aria-label={`Duplicate scenario ${scenario.name}`}
-                      className="min-h-11 rounded-full bg-neutral-100 px-3 py-2 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-200 disabled:cursor-not-allowed disabled:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple sm:min-h-8 sm:px-2.5 sm:py-1"
+                      className="min-h-11 rounded-full bg-neutral-100 px-3 py-2 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-200 disabled:cursor-not-allowed disabled:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd] sm:min-h-8 sm:px-2.5 sm:py-1"
                     >
                       Duplicate
                     </button>
@@ -374,7 +374,7 @@ export const RippleCalculatorSurface: React.FC<{
                         setValues({ ...scenario.values });
                         setStatusMessage(`Restored scenario ${scenario.name}.`);
                       }}
-                      className="min-h-11 rounded-full bg-brand-blue-light px-3 py-2 text-xs font-medium text-brand-purple transition-colors hover:bg-brand-purple hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple sm:min-h-8 sm:px-2.5 sm:py-1"
+                      className="min-h-11 rounded-full bg-[#f2f2f2] px-3 py-2 text-xs font-medium text-[#161616] transition-colors hover:bg-[#242424] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd] sm:min-h-8 sm:px-2.5 sm:py-1"
                     >
                       Restore
                     </button>
@@ -385,7 +385,7 @@ export const RippleCalculatorSurface: React.FC<{
                         setStatusMessage(`Deleted scenario ${scenario.name}.`);
                       }}
                       aria-label={`Delete scenario ${scenario.name}`}
-                      className="min-h-11 rounded-full bg-neutral-100 px-3 py-2 text-xs font-medium text-rose-700 transition-colors hover:bg-rose-50 hover:text-rose-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple sm:min-h-8 sm:px-2.5 sm:py-1"
+                      className="min-h-11 rounded-full bg-neutral-100 px-3 py-2 text-xs font-medium text-rose-700 transition-colors hover:bg-rose-50 hover:text-rose-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd] sm:min-h-8 sm:px-2.5 sm:py-1"
                     >
                       Delete
                     </button>

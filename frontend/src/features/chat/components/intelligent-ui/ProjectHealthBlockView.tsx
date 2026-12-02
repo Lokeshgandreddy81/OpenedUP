@@ -90,7 +90,7 @@ export const ProjectHealthBlockView: React.FC<{
             <span>Sort by</span>
             <select
               aria-label="Sort risks by"
-              className="min-h-9 rounded-none border-0 border-b border-neutral-300 bg-transparent px-1 text-[12px] text-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple"
+              className="min-h-9 rounded-none border-0 border-b border-neutral-300 bg-transparent px-1 text-[12px] text-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
               value={riskSort}
               onChange={(event) => setRiskSort(event.target.value as typeof riskSort)}
             >

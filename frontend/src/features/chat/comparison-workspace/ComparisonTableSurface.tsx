@@ -78,7 +78,7 @@ const RecommendationTaskAction: React.FC<{
     <button
       type="button"
       onClick={() => onSaveRecommendationAsTask(recommendation)}
-      className="inline-flex min-h-11 items-center gap-2 rounded-full border border-neutral-200 bg-white px-4 py-2 text-xs font-medium text-neutral-800 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2"
+      className="inline-flex min-h-11 items-center gap-2 rounded-full border-0 bg-[#f5f5f5] px-4 py-2 text-xs font-medium text-[#161616] transition-colors hover:bg-[#e7e7e7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
       aria-label={`Draft a task from the recommendation for ${recommendation.optionId}`}
     >
       <ListPlus size={14} aria-hidden="true" />

@@ -584,11 +584,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     const availableHeight = Math.max(1, viewport.clientHeight - 40);
     const diagramHeightAtFullWidth = (availableWidth * values[3]) / values[2];
     const heightFitScale = availableHeight / diagramHeightAtFullWidth;
-    const readableScale =
-      diagramHeightAtFullWidth < 260
-        ? Math.min(1.6, Math.max(1, 260 / diagramHeightAtFullWidth))
-        : 1;
-    const fitScale = Math.max(0.4, Math.min(readableScale, heightFitScale));
+    // Zoom > 1 overflows availableWidth horizontally because the unzoomed SVG fills availableWidth.
+    const fitScale = Math.max(0.4, Math.min(1, heightFitScale));
     setDiagramPreviewZoom(Number(fitScale.toFixed(2)));
     setDiagramPreviewIsFit(true);
     viewport.scrollTo({ top: 0, left: 0, behavior: "smooth" });

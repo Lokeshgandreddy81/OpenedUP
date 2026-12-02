@@ -77,6 +77,20 @@ mermaid.initialize({
     height: 40,
     boxMargin: 6,
   },
+  state: {
+    padding: 14,
+    nodeSpacing: 56,
+    rankSpacing: 72,
+  },
+  class: {
+    nodeSpacing: 56,
+    rankSpacing: 72,
+  },
+  er: {
+    entityPadding: 18,
+    minEntityWidth: 110,
+    minEntityHeight: 75,
+  },
 });
 
 function formatMermaidSource(source: string): string {
@@ -97,12 +111,14 @@ function normalizeMermaidLayerOrder(svg: string): string {
     const rootSvg = doc.documentElement;
     if (!rootSvg || rootSvg.nodeName.toLowerCase() !== "svg") return svg;
 
-    // Paint clusters -> edges -> nodes -> edgeLabels so lines never draw across node cards.
+    // Paint clusters -> edges/relations -> nodes -> edgeLabels so lines never draw across node cards.
     const groups = rootSvg.querySelectorAll("g");
     groups.forEach((group) => {
       const children = Array.from(group.children);
       const clusters = children.find((el) => el.classList.contains("clusters"));
-      const edgePaths = children.find((el) => el.classList.contains("edgePaths"));
+      const edgePaths = children.find(
+        (el) => el.classList.contains("edgePaths") || el.classList.contains("relations")
+      );
       const nodes = children.find((el) => el.classList.contains("nodes"));
       const edgeLabels = children.find((el) => el.classList.contains("edgeLabels"));
       if (!edgePaths || !nodes) return;

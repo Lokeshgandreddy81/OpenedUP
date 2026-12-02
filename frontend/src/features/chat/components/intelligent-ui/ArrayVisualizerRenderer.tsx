@@ -339,7 +339,7 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
             of{" "}
             <span className="font-mono text-neutral-700 tabular-nums">{effectiveSteps.length}</span>
           </span>
-          <div className="h-1.5 w-16 overflow-hidden rounded-full bg-neutral-100 border border-neutral-200/60">
+          <div className="h-1.5 w-16 overflow-hidden rounded-full border-0 bg-neutral-100">
             <div
               className="h-full bg-neutral-900 transition-all duration-200"
               style={{

@@ -184,7 +184,7 @@ export const DiagramMiniMap: React.FC<DiagramMiniMapProps> = ({
       aria-roledescription="diagram overview"
       aria-label="Diagram overview. Use arrow keys or drag to pan the preview."
       tabIndex={0}
-      className="chat-diagram-minimap absolute bottom-4 right-4 z-10 h-[82px] w-[150px] touch-none overflow-hidden rounded-xl bg-white/95 border border-neutral-200/80 shadow-lg outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+      className="chat-diagram-minimap absolute bottom-4 right-4 z-10 h-[82px] w-[150px] touch-none overflow-hidden rounded-xl border-0 bg-white/95 shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_4px_12px_rgba(0,0,0,0.08)] outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
       onPointerDown={(event) => {
         event.stopPropagation();
         draggingRef.current = true;
@@ -222,8 +222,8 @@ export const DiagramMiniMap: React.FC<DiagramMiniMapProps> = ({
     >
       <g
         fill="none"
-        stroke="#64748b"
-        strokeOpacity="0.42"
+        stroke="#808080"
+        strokeOpacity="0.45"
         strokeWidth={Math.max(width, height) / 260}
       >
         {geometry.edges.map((path, index) => (
@@ -231,10 +231,10 @@ export const DiagramMiniMap: React.FC<DiagramMiniMapProps> = ({
         ))}
       </g>
       <g
-        fill="#e2e8f0"
-        fillOpacity="0.8"
-        stroke="#64748b"
-        strokeOpacity="0.75"
+        fill="#f2f2f2"
+        fillOpacity="1"
+        stroke="#aeaeae"
+        strokeOpacity="0.85"
         strokeWidth={Math.max(width, height) / 220}
       >
         {geometry.nodes.map((node, index) => (
@@ -246,10 +246,10 @@ export const DiagramMiniMap: React.FC<DiagramMiniMapProps> = ({
         y={markerY}
         width={markerWidth}
         height={markerHeight}
-        fill="#0f172a"
+        fill="#3b5cf6"
         fillOpacity="0.08"
-        stroke="#1e293b"
-        strokeWidth={Math.max(width, height) / 120}
+        stroke="#3b5cf6"
+        strokeWidth={Math.max(width, height) / 140}
         vectorEffect="non-scaling-stroke"
       />
     </svg>
