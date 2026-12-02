@@ -9,6 +9,7 @@ import React, {
 } from "react";
 import { ChatSidebar, type ActiveRunSidebarItem } from "./ChatSidebar";
 import { ChatMessages } from "./ChatMessages";
+import { ConversationScrubber } from "./ConversationScrubber";
 import { AgentInspectorDrawer } from "./AgentInspectorDrawer";
 import { ChatInput } from "./ChatInput";
 import { ContextCompactionControls } from "./ContextCompactionControls";
@@ -214,10 +215,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const attachmentPreviewCacheRef = useRef(new Map<string, string>());
   const chatPreviewMainRef = useRef<HTMLDivElement | null>(null);
   const messageNavigationTimerRef = useRef<number | null>(null);
-  const [messageMarkers, setMessageMarkers] = useState<
-    Array<{ id: string; role: ChatMessage["role"]; content: string; top: number; visible: boolean }>
-  >([]);
-  const [hoveredMessageMarkerId, setHoveredMessageMarkerId] = useState<string | null>(null);
   const [activeMessageMarkerId, setActiveMessageMarkerId] = useState<string | null>(null);
   const [navigationHighlightId, setNavigationHighlightId] = useState<string | null>(null);
 
@@ -1342,72 +1339,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     void compactActiveConversation();
   }, [activeConversationId, compactActiveConversation, contextEstimate, contextLimit, contextMessages.length, isCompacting, isTemporaryChat, isThinking]);
 
-  useLayoutEffect(() => {
-    if (activeView !== "chat") {
-      setMessageMarkers([]);
-      return;
-    }
-    const main = chatPreviewMainRef.current;
-    const scroll = main?.querySelector<HTMLElement>("[data-testid='chat-message-scroll-container']");
-    const content = main?.querySelector<HTMLElement>("[data-testid='chat-message-content']");
-    if (!main || !scroll || !content) return;
-
-    const updateMarkers = () => {
-      const mainTop = main.getBoundingClientRect().top;
-      const viewport = scroll.getBoundingClientRect();
-      const messageRows = new Map(
-        [...content.querySelectorAll<HTMLElement>("[data-message-id]")].map((row) => [
-          row.dataset.messageId,
-          row,
-        ])
-      );
-      const nextMarkers = currentMessages.flatMap((message) => {
-        const row = messageRows.get(message.id);
-        if (!row) return [];
-        const bounds = row.getBoundingClientRect();
-        return [{
-          id: message.id,
-          role: message.role,
-          content: message.content,
-          top: bounds.top - mainTop,
-          visible: bounds.top >= viewport.top - 1 && bounds.top <= viewport.bottom + 1,
-        }];
-      });
-      setMessageMarkers((current) => {
-        if (
-          current.length === nextMarkers.length &&
-          current.every((marker, index) => {
-            const next = nextMarkers[index];
-            return (
-              next &&
-              marker.id === next.id &&
-              marker.role === next.role &&
-              marker.content === next.content &&
-              marker.visible === next.visible &&
-              Math.abs(marker.top - next.top) < 0.5
-            );
-          })
-        ) {
-          return current;
-        }
-        return nextMarkers;
-      });
-    };
-
-    updateMarkers();
-    const resizeObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateMarkers);
-    resizeObserver?.observe(main);
-    resizeObserver?.observe(scroll);
-    resizeObserver?.observe(content);
-    scroll.addEventListener("scroll", updateMarkers, { passive: true });
-    window.addEventListener("resize", updateMarkers);
-    return () => {
-      resizeObserver?.disconnect();
-      scroll.removeEventListener("scroll", updateMarkers);
-      window.removeEventListener("resize", updateMarkers);
-    };
-  }, [activeView, currentMessages]);
-
   const jumpToMessage = (messageId: string) => {
     const main = chatPreviewMainRef.current;
     const content = main?.querySelector<HTMLElement>("[data-testid='chat-message-content']");
@@ -1417,7 +1348,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     if (!target) return;
     target.scrollIntoView({
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-      block: "center",
+      block: "start",
     });
     setActiveMessageMarkerId(messageId);
     setNavigationHighlightId(messageId);
@@ -1970,81 +1901,14 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       }}
                     />
                   </DiagramPreviewContext.Provider>
-                  {messageMarkers.length > 0 && (
-                    <nav
-                      aria-label="Conversation messages"
-                      data-testid="message-navigation-rail"
-                      className="pointer-events-none absolute inset-y-0 left-0 z-30 w-9"
-                    >
-                      <span
-                        aria-hidden="true"
-                        data-testid="message-navigation-guide"
-                        className="absolute bottom-3 left-[17px] top-3 border-l border-black/[0.06]"
-                      />
-                      {messageMarkers.map((marker) => {
-                        const isActive =
-                          activeMessageMarkerId === marker.id ||
-                          hoveredMessageMarkerId === marker.id;
-                        const speaker = marker.role === "assistant" ? "Sara" : "You";
-                        return (
-                            <button
-                              key={marker.id}
-                              type="button"
-                              data-testid="message-navigation-marker"
-                              data-message-id={marker.id}
-                              data-message-role={marker.role}
-                              aria-label={`Jump to message: ${marker.content.slice(0, 120)}`}
-                              aria-current={activeMessageMarkerId === marker.id ? "location" : undefined}
-                              aria-hidden={!marker.visible}
-                              disabled={!marker.visible}
-                              tabIndex={marker.visible ? 0 : -1}
-                              aria-describedby={
-                                hoveredMessageMarkerId === marker.id
-                                  ? `message-preview-${marker.id}`
-                                  : undefined
-                              }
-                              onMouseEnter={() => setHoveredMessageMarkerId(marker.id)}
-                              onMouseLeave={() =>
-                                setHoveredMessageMarkerId((current) =>
-                                  current === marker.id ? null : current
-                                )
-                              }
-                              onFocus={() => setHoveredMessageMarkerId(marker.id)}
-                              onBlur={() =>
-                                setHoveredMessageMarkerId((current) =>
-                                  current === marker.id ? null : current
-                                )
-                              }
-                              onClick={() => jumpToMessage(marker.id)}
-                              style={{ top: marker.top }}
-                              className={`pointer-events-auto absolute left-[5px] flex h-5 w-6 -translate-y-1/2 items-center justify-center rounded-full border-0 bg-transparent p-0 text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${marker.visible ? "" : "invisible"}`}
-                            >
-                              <span
-                                data-testid="message-navigation-dash"
-                                aria-hidden="true"
-                                className={`rounded-full transition-[width] duration-150 ${isActive ? "h-[2px] w-5 bg-[#171717]" : "h-px w-3 bg-[#8f8f8f]"}`}
-                              />
-                              {hoveredMessageMarkerId === marker.id && (
-                                <span
-                                  id={`message-preview-${marker.id}`}
-                                  role="tooltip"
-                                  className="pointer-events-auto absolute left-full top-1/2 z-50 ml-1.5 max-h-[min(40vh,10rem)] w-max max-w-[min(20rem,calc(100vw-4rem))] -translate-y-1/2 overflow-y-auto rounded-xl border border-neutral-200 bg-white px-3 py-2 text-left text-xs leading-5 text-neutral-800 shadow-lg"
-                                >
-                                  <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-neutral-500">
-                                    {speaker}
-                                  </span>
-                                  <span
-                                    data-testid="message-preview-text"
-                                    className="block whitespace-pre-wrap break-words"
-                                  >
-                                    {marker.content}
-                                  </span>
-                                </span>
-                              )}
-                            </button>
-                          );
-                      })}
-                    </nav>
+                  {activeView === "chat" && currentMessages.length > 0 && (
+                    <ConversationScrubber
+                      messages={currentMessages}
+                      containerRef={chatPreviewMainRef}
+                      activeMessageId={activeMessageMarkerId}
+                      onActiveMessageChange={setActiveMessageMarkerId}
+                      onJumpToMessage={jumpToMessage}
+                    />
                   )}
                   {artifactActionError && (
                     <p

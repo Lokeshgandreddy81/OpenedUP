@@ -521,7 +521,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                     data-navigation-highlight={
                       navigationHighlightId === message.id ? "true" : undefined
                     }
-                    className={`relative flex justify-end w-full group/user-msg ${navigationHighlightId === message.id ? "rounded-2xl ring-2 ring-neutral-300 ring-offset-4 ring-offset-white" : ""}`}
+                    className={`scroll-mt-16 relative flex justify-end w-full group/user-msg ${navigationHighlightId === message.id ? "rounded-2xl ring-2 ring-neutral-300 ring-offset-4 ring-offset-white" : ""}`}
                   >
                     <div className="relative flex flex-col items-end max-w-[min(82%,64ch)] w-full">
                       {isEditing ? (
@@ -753,7 +753,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                   data-navigation-highlight={
                     navigationHighlightId === message.id ? "true" : undefined
                   }
-                  className={`group/assistant flex items-start w-full max-w-full ${navigationHighlightId === message.id ? "rounded-xl ring-2 ring-neutral-300 ring-offset-4 ring-offset-white" : ""}`}
+                  className={`scroll-mt-16 group/assistant flex items-start w-full max-w-full ${navigationHighlightId === message.id ? "rounded-xl ring-2 ring-neutral-300 ring-offset-4 ring-offset-white" : ""}`}
                 >
                   <div className="min-w-0 flex-1">
                     {((isThinkingOnThisResponse &&

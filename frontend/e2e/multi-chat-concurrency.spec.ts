@@ -181,69 +181,47 @@ test("message rail previews and targets every user message and assistant reply",
 
   const railItems = page.getByTestId("message-navigation-marker");
   const rail = page.getByTestId("message-navigation-rail");
-  await expect(page.getByTestId("message-navigation-guide")).toBeVisible();
+  await expect(rail).toBeVisible();
   const messageLog = page.getByRole("log", { name: "Chat messages" });
-  const messageRoots = messageLog.locator("[data-message-id][data-message-role]");
-  const messageCount = await messageRoots.count();
+  const userMessageRoots = messageLog.locator('[data-message-id][data-message-role="user"]');
+  const turnCount = await userMessageRoots.count();
   const markerCount = await railItems.count();
   test.info().annotations.push({
     type: "message-navigation-counts",
-    description: `${messageCount} messages / ${markerCount} markers`,
+    description: `${turnCount} turns / ${markerCount} markers`,
   });
-  console.log(`[message-navigation] ${messageCount} messages / ${markerCount} markers`);
-  expect(messageCount).toBe(prompts.length * 2);
-  expect(markerCount).toBe(messageCount);
+  console.log(`[message-navigation] ${turnCount} turns / ${markerCount} markers`);
+  expect(turnCount).toBe(prompts.length);
+  expect(markerCount).toBe(prompts.length);
   const railBounds = await rail.boundingBox();
   const mainBounds = await page.locator(".chat-preview-main").boundingBox();
   const composerBounds = await page.getByTestId("chat-composer").boundingBox();
   expect(railBounds).not.toBeNull();
   expect(mainBounds).not.toBeNull();
   expect(composerBounds).not.toBeNull();
-  expect(Math.abs(railBounds!.y - mainBounds!.y)).toBeLessThanOrEqual(1);
-  expect(railBounds!.y + railBounds!.height).toBeGreaterThanOrEqual(composerBounds!.y + composerBounds!.height - 1);
-  expect(composerBounds!.x).toBeGreaterThan(railBounds!.x + 32);
+  expect(railBounds!.x).toBeGreaterThanOrEqual(mainBounds!.x - 1);
+  expect(railBounds!.y).toBeGreaterThanOrEqual(mainBounds!.y);
+  expect(railBounds!.y + railBounds!.height).toBeLessThanOrEqual(composerBounds!.y + 8);
   const messageContent = await page.getByTestId("chat-message-content").boundingBox();
   expect(messageContent).not.toBeNull();
-  expect(railBounds!.x + 36).toBeLessThanOrEqual(messageContent!.x + 1);
+  expect(railBounds!.x + railBounds!.width).toBeLessThanOrEqual(messageContent!.x + 4);
 
-  const expectedMessages = prompts.flatMap((prompt, index) => [
-    { role: "user", text: prompt },
-    { role: "assistant", text: assistantReplies[index]! },
-  ]);
-  for (const [index, expected] of expectedMessages.entries()) {
-    const messageRoot = messageRoots.nth(index);
+  for (const [index, prompt] of prompts.entries()) {
+    const messageRoot = userMessageRoots.nth(index);
     const marker = railItems.nth(index);
     const messageId = await messageRoot.getAttribute("data-message-id");
-    await expect(messageRoot).toHaveAttribute("data-message-role", expected.role);
     await expect(marker).toHaveAttribute("data-message-id", messageId!);
-    await expect(marker).toHaveAttribute("data-message-role", expected.role);
-
-    await messageLog.evaluate((log, id) => {
-      const target = [...log.querySelectorAll<HTMLElement>("[data-message-id]")].find(
-        (element) => element.dataset.messageId === id
-      );
-      if (!target) return;
-      log.scrollTop += target.getBoundingClientRect().top - log.getBoundingClientRect().top;
-    }, messageId);
+    await expect(marker).toHaveAttribute("data-message-role", "user");
     await expect(marker).toBeVisible();
-    await expect
-      .poll(async () => {
-        const messageBounds = await messageRoot.boundingBox();
-        const markerBounds = await marker.boundingBox();
-        if (!messageBounds || !markerBounds) return Number.POSITIVE_INFINITY;
-        return Math.abs(markerBounds.y + markerBounds.height / 2 - messageBounds.y);
-      })
-      .toBeLessThanOrEqual(1);
 
     const preview = page.getByTestId("message-preview-text");
     await marker.focus();
     await expect(preview).toBeVisible();
-    expect(await preview.textContent()).toBe(expected.text);
+    expect(await preview.textContent()).toContain(prompt);
     await marker.hover();
     await expect(preview).toBeVisible();
-    expect(await preview.textContent()).toBe(expected.text);
+    expect(await preview.textContent()).toContain(prompt);
     const dash = marker.getByTestId("message-navigation-dash");
-    const dashBeforeClick = await dash.boundingBox();
     await marker.click();
     await expect(messageRoot).toHaveAttribute("data-navigation-highlight", "true");
     await expect(marker).toHaveAttribute("aria-current", "location");
@@ -252,24 +230,20 @@ test("message rail previews and targets every user message and assistant reply",
     await page.mouse.move(railBounds!.x + railBounds!.width + 80, railBounds!.y + railBounds!.height / 2);
     await expect
       .poll(async () => (await dash.boundingBox())?.width ?? 0)
-      .toBeGreaterThan(dashBeforeClick?.width ?? 0);
+      .toBeGreaterThanOrEqual(16);
   }
 
   await page.setViewportSize({ width: 375, height: 812 });
-  await expect(railItems).toHaveCount(messageCount);
+  await expect(railItems).toHaveCount(prompts.length);
   const mobileRailBounds = await rail.boundingBox();
   const mobileMainBounds = await page.locator(".chat-preview-main").boundingBox();
-  const mobileComposerBounds = await page.getByTestId("chat-composer").boundingBox();
   const mobileContentBounds = await page.getByTestId("chat-message-content").boundingBox();
   expect(mobileRailBounds).not.toBeNull();
   expect(mobileMainBounds).not.toBeNull();
-  expect(mobileComposerBounds).not.toBeNull();
   expect(mobileContentBounds).not.toBeNull();
-  expect(Math.abs(mobileRailBounds!.y - mobileMainBounds!.y)).toBeLessThanOrEqual(1);
-  expect(mobileRailBounds!.y + mobileRailBounds!.height).toBeGreaterThanOrEqual(mobileComposerBounds!.y + mobileComposerBounds!.height - 1);
-  expect(mobileRailBounds!.x + 36).toBeLessThanOrEqual(mobileContentBounds!.x + 1);
-  expect(mobileComposerBounds!.x).toBeGreaterThan(mobileRailBounds!.x + 32);
-  await expect(railItems).toHaveCount(messageCount);
+  expect(mobileRailBounds!.x).toBeGreaterThanOrEqual(mobileMainBounds!.x - 1);
+  expect(mobileRailBounds!.x + mobileRailBounds!.width).toBeLessThanOrEqual(mobileContentBounds!.x + 4);
+  await expect(railItems).toHaveCount(prompts.length);
 });
 
 test("an unmounted ChatWindow keeps its stream and auto-dispatches its queued follow-up", async ({
