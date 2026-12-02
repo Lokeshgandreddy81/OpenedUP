@@ -367,3 +367,270 @@ test("real ChatWindow keeps the split composer in Sara's column and resizes the 
     page.getByText("Your reply is visible here, but could not be saved to chat history.")
   ).toBeVisible();
 });
+
+test("deterministic multi-specialist swarm proves handoff, partial failure, mobile layout, and archive reopen", async ({
+  page,
+}) => {
+  const savedMessages: Array<{
+    id: string;
+    role: "user" | "assistant";
+    content: string;
+    createdAt: number;
+    sequence: number;
+    metadata: Record<string, unknown>;
+  }> = [];
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.addInitScript(() => {
+    localStorage.setItem("sara-e2e-signed-out", "false");
+    localStorage.setItem("sara_welcome_screen_intro_v7_e2e-sara-mobile-user", "true");
+    for (const key of ["projects", "artifacts", "customize", "benchmarks", "roadmaps", "chapters", "scheduled_tasks"]) {
+      localStorage.setItem(`sara_${key}_intro_v7_e2e-sara-mobile-user`, "true");
+    }
+  });
+  await page.route((url) => new URL(url).pathname.startsWith("/api/"), async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname === "/api/conversations" && request.method() === "GET") {
+      await route.fulfill({
+        json: {
+          conversations: savedMessages.length
+            ? [{ id: "slice-05-e2e", title: "Queue cutover audit", updatedAt: Date.now() }]
+            : [],
+        },
+      });
+    } else if (url.pathname === "/api/conversations" && request.method() === "POST") {
+      await route.fulfill({ json: { conversation: { id: "slice-05-e2e" } } });
+    } else if (url.pathname === "/api/conversations/slice-05-e2e") {
+      await route.fulfill({ json: { conversation: { messages: savedMessages, checkpoint: null } } });
+    } else if (url.pathname.endsWith("/messages") && request.method() === "POST") {
+      const body = request.postDataJSON() as {
+        role: "user" | "assistant";
+        content: string;
+        metadata?: Record<string, unknown>;
+      };
+      const entry = {
+        id: `msg-${savedMessages.length + 1}`,
+        role: body.role,
+        content: body.content,
+        createdAt: Date.now(),
+        sequence: savedMessages.length + 1,
+        metadata: body.metadata ?? {},
+      };
+      savedMessages.push(entry);
+      await route.fulfill({ json: { message: { id: entry.id } } });
+    } else {
+      await route.fulfill({ json: {} });
+    }
+  });
+
+  await page.goto("/chat", { waitUntil: "domcontentloaded" });
+
+  await page.evaluate(() => {
+    const originalFetch = window.fetch.bind(window);
+    window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const requestUrl = typeof input === "string" || input instanceof URL ? String(input) : input.url;
+      if (!new URL(requestUrl, window.location.href).pathname.endsWith("/api/chat/stream")) {
+        return originalFetch(input, init);
+      }
+      const encoder = new TextEncoder();
+      const swarmStateFinal = {
+        swarmId: "slice-05-swarm",
+        goal: "Audit queue cutover safety",
+        phase: "completed",
+        toolsAvailable: true,
+        agents: [
+          {
+            id: "worker-alpha",
+            name: "Queue Reliability",
+            role: "Reliability",
+            archetype: "analyst",
+            objective: "Verify DLQ drain and backpressure bounds.",
+            status: "completed",
+            handoffFrom: ["worker-beta"],
+            scratchFiles: ["queue-metrics.json"],
+            specialistResult: {
+              confidence: "high",
+              hasBlockingGap: false,
+              headline: "Queue drain stays bounded under 1,200 req/s.",
+              conclusion: "DLQ replay cleared within SLA after enforcing 1,200 req/s throttle.",
+              keyPoints: [
+                {
+                  claim: "Backpressure throttle prevents saturation.",
+                  basis: "tool_evidence",
+                  confidence: "high",
+                },
+              ],
+              assumptions: ["Replica count remains >= 3"],
+              gaps: [],
+            },
+          },
+          {
+            id: "worker-beta",
+            name: "Latency Audit",
+            role: "Performance",
+            archetype: "critic",
+            objective: "Measure regional tail latency during cutover.",
+            status: "failed",
+            summary: "Timed out querying EU edge metrics.",
+          },
+        ],
+        messages: [
+          {
+            id: "msg-handoff-1",
+            from: "worker-beta",
+            to: "worker-alpha",
+            round: 1,
+            kind: "handoff",
+            content: "Passed canary baseline metrics before regional telemetry timeout.",
+          },
+          {
+            id: "msg-dec-1",
+            from: "Sara",
+            to: "Shared constraints",
+            round: 1,
+            kind: "decision",
+            content: "Drain cap: Enforce 1,200 req/s throttle",
+          },
+        ],
+        toolEvents: [],
+        digest: {
+          agreedDecisions: [{ topic: "Drain cap", decision: "Enforce 1,200 req/s throttle" }],
+          agentTakeaways: [],
+          unresolvedCaveats: ["Latency Audit (failed) ended before completion."],
+        },
+      };
+
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(
+            encoder.encode(
+              [
+                `event: progress\ndata: ${JSON.stringify({
+                  type: "swarm_started",
+                  swarmId: "slice-05-swarm",
+                  goal: "Audit queue cutover safety",
+                  agents: [
+                    {
+                      id: "worker-alpha",
+                      name: "Queue Reliability",
+                      role: "Reliability",
+                      archetype: "analyst",
+                      objective: "Verify DLQ drain and backpressure bounds.",
+                      status: "running",
+                      startedAt: Date.now(),
+                    },
+                    {
+                      id: "worker-beta",
+                      name: "Latency Audit",
+                      role: "Performance",
+                      archetype: "critic",
+                      objective: "Measure regional tail latency during cutover.",
+                      status: "running",
+                      startedAt: Date.now(),
+                    },
+                  ],
+                })}\n\n`,
+                `event: progress\ndata: ${JSON.stringify({
+                  type: "swarm_message",
+                  swarmId: "slice-05-swarm",
+                  message: swarmStateFinal.messages[1],
+                })}\n\n`,
+              ].join("")
+            )
+          );
+          window.addEventListener(
+            "e2e-finish-slice05",
+            () => {
+              controller.enqueue(
+                encoder.encode(
+                  [
+                    `event: progress\ndata: ${JSON.stringify({
+                      type: "swarm_agent_update",
+                      swarmId: "slice-05-swarm",
+                      agent: swarmStateFinal.agents[0],
+                    })}\n\n`,
+                    `event: progress\ndata: ${JSON.stringify({
+                      type: "swarm_agent_update",
+                      swarmId: "slice-05-swarm",
+                      agent: swarmStateFinal.agents[1],
+                    })}\n\n`,
+                    `event: progress\ndata: ${JSON.stringify({
+                      type: "swarm_message",
+                      swarmId: "slice-05-swarm",
+                      message: swarmStateFinal.messages[0],
+                    })}\n\n`,
+                    `event: token\ndata: ${JSON.stringify({
+                      delta: "Partial swarm answer: Queue Reliability passed; Latency Audit failed.",
+                    })}\n\n`,
+                    `event: done\ndata: ${JSON.stringify({
+                      content: "Partial swarm answer: Queue Reliability passed; Latency Audit failed.",
+                      swarmState: swarmStateFinal,
+                      usage: { inputTokens: 900, outputTokens: 120, totalTokens: 1020 },
+                    })}\n\n`,
+                  ].join("")
+                )
+              );
+              controller.close();
+            },
+            { once: true }
+          );
+        },
+      });
+      return new Response(stream, {
+        status: 200,
+        headers: { "content-type": "text/event-stream" },
+      });
+    }) as typeof window.fetch;
+  });
+
+  await page.getByTestId("chat-composer").fill("Audit queue cutover safety");
+  await page.getByRole("button", { name: "Send message" }).click();
+
+  const alphaRow = page.locator('[data-testid="chat-agent-row"][data-agent-id="worker-alpha"]');
+  const betaRow = page.locator('[data-testid="chat-agent-row"][data-agent-id="worker-beta"]');
+  await expect(alphaRow).toBeVisible();
+  await expect(betaRow).toBeVisible();
+
+  await page.evaluate(() => window.dispatchEvent(new Event("e2e-finish-slice05")));
+  await expect(
+    page.getByText("Partial swarm answer: Queue Reliability passed; Latency Audit failed.", {
+      exact: true,
+    })
+  ).toBeVisible();
+
+  // Settled runs collapse into a compact pill; expand to inspect specialists & partial caveats.
+  await page.getByRole("button", { name: "Show 2 subagents" }).click();
+  await expect(page.getByText("1 handoff · 1 failed")).toBeVisible();
+  await expect(page.getByText("Latency Audit (failed) ended before completion.")).toBeVisible();
+  await expect(betaRow).toHaveAttribute("aria-label", /Failed/i);
+
+  await alphaRow.click();
+  const drawer = page.getByTestId("agent-inspector-drawer");
+  await expect(drawer).toBeVisible();
+  await expect(drawer).toContainText("Handoff lineage");
+  await expect(drawer).toContainText("Latency Audit");
+  await expect(drawer).toContainText("Scratch artifacts");
+  await expect(drawer).toContainText("queue-metrics.json");
+  await expect(drawer).toContainText("Peer & coordination notes");
+  await expect(drawer).toContainText("Agreed constraints");
+  await expect(drawer).toContainText("Enforce 1,200 req/s throttle");
+  await drawer.getByRole("button", { name: "Back to chat" }).click();
+
+  // Verify 375px mobile width does not overflow horizontally.
+  await page.setViewportSize({ width: 375, height: 812 });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
+  ).toBe(true);
+
+  // Verify archived reload retains both failed and completed swarm state.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Show 2 subagents" }).click();
+  const reloadedAlpha = page.locator('[data-testid="chat-agent-row"][data-agent-id="worker-alpha"]');
+  const reloadedBeta = page.locator('[data-testid="chat-agent-row"][data-agent-id="worker-beta"]');
+  await expect(reloadedAlpha).toBeVisible();
+  await expect(reloadedBeta).toHaveAttribute("aria-label", /Failed/i);
+  await reloadedAlpha.click();
+  await expect(page.getByTestId("agent-inspector-drawer")).toContainText("queue-metrics.json");
+});
