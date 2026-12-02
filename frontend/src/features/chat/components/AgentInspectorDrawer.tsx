@@ -321,7 +321,7 @@ export function AgentInspectorDrawer({
                     type="button"
                     onClick={() => onSelectAgent(sibling.id)}
                     aria-current={isCurrent ? "page" : undefined}
-                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors border ${
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
                       isCurrent
                         ? "border-neutral-900 bg-neutral-900 text-white"
                         : "border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"

@@ -102,7 +102,7 @@ export function ActivityTimeline({ activities }: { activities?: LiveChatActivity
                 setOpenGroups((prev) => ({ ...prev, [entry.id]: !prev[entry.id] }))
               }
               aria-expanded={isOpen}
-              className="flex w-full min-w-0 items-center gap-2 rounded-lg px-1 py-0.5 text-left hover:bg-neutral-100/80 border-0 bg-transparent"
+              className="flex w-full min-w-0 items-center gap-2 rounded-lg px-1 py-0.5 text-left hover:bg-neutral-100/80 border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
             >
               <span
                 className={`shrink-0 ${hasFailed ? "text-red-600" : hasActive ? "text-blue-600" : "text-emerald-600"}`}

@@ -33,15 +33,15 @@ export const SessionRetryCard: React.FC<SessionRetryCardProps> = ({ retry, onCan
     <div
       role="status"
       aria-live="polite"
-      className="mt-2 flex items-start justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-950"
+      className="mt-2 flex items-start justify-between gap-3 rounded-2xl border border-neutral-200 bg-neutral-50/90 px-3.5 py-2.5 text-xs text-neutral-900"
     >
       <div className="flex min-w-0 flex-1 items-start gap-2.5">
-        <AlertTriangle size={15} className="mt-0.5 shrink-0 text-amber-600" strokeWidth={2} />
+        <AlertTriangle size={15} className="mt-0.5 shrink-0 text-neutral-700" strokeWidth={2} />
         <div className="min-w-0 flex-1 space-y-0.5">
-          <p className="truncate font-medium text-amber-950" title={retry.message}>
+          <p className="truncate font-medium text-neutral-900" title={retry.message}>
             {truncatedMessage}
           </p>
-          <p className="animate-pulse text-[11px] font-medium text-amber-700 tabular-nums">
+          <p className="animate-pulse text-[11px] font-medium text-neutral-500 tabular-nums">
             {countdownLabel}
           </p>
         </div>
@@ -50,7 +50,7 @@ export const SessionRetryCard: React.FC<SessionRetryCardProps> = ({ retry, onCan
         <button
           type="button"
           onClick={onCancel}
-          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-medium text-amber-900 transition-colors hover:bg-amber-100"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-2.5 py-1 text-[11px] font-medium text-neutral-800 transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
           aria-label="Cancel retry"
         >
           <Square size={10} className="fill-current" />

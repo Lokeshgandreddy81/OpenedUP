@@ -1109,7 +1109,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                         }
                         return (
                           <div
-                            className="inline-flex items-center gap-0.5 rounded-lg border border-neutral-200 bg-neutral-50/80 px-1 py-0.5 text-[11px] font-medium text-neutral-600 tabular-nums"
+                            className="inline-flex items-center gap-0.5 rounded-full border border-neutral-200 bg-neutral-50/80 px-1 py-0.5 text-[11px] font-medium text-neutral-600 tabular-nums"
                             role="group"
                             aria-label="Response versions"
                           >
@@ -1121,7 +1121,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                               disabled={!versionMeta.canPrev}
                               aria-label="Previous response version"
                               title="Previous version"
-                              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-neutral-600 transition-colors hover:bg-neutral-200/70 hover:text-neutral-900 disabled:cursor-not-allowed disabled:opacity-35"
+                              className="inline-flex h-6 w-6 items-center justify-center rounded-full text-neutral-600 transition-colors hover:bg-neutral-200/70 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-not-allowed disabled:opacity-35"
                             >
                               <ChevronLeft size={12} strokeWidth={2} />
                             </button>
@@ -1136,7 +1136,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                               disabled={!versionMeta.canNext}
                               aria-label="Next response version"
                               title="Next version"
-                              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-neutral-600 transition-colors hover:bg-neutral-200/70 hover:text-neutral-900 disabled:cursor-not-allowed disabled:opacity-35"
+                              className="inline-flex h-6 w-6 items-center justify-center rounded-full text-neutral-600 transition-colors hover:bg-neutral-200/70 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-not-allowed disabled:opacity-35"
                             >
                               <ChevronRight size={12} strokeWidth={2} />
                             </button>
