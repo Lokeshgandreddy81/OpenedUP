@@ -40,6 +40,7 @@ import {
   runDynamicLeadOrchestrator,
   type PriorSwarmThreadSnapshot,
 } from "./dynamicLeadOrchestrator.js";
+import { buildSwarmDigest } from "./priorSwarmDigest.js";
 import { registerActiveSwarm } from "./activeSwarmRegistry.js";
 import {
   isUnsupportedSwarmTierModelError,
@@ -830,7 +831,7 @@ async function runAgentSwarmOrchestrationInternal(
   telemetry.orchestrationMode = "fixed";
   const latestUserMessage =
     [...params.payload.messages].reverse().find((m) => m.role === "user")?.content ?? "";
-  const recentHistory: ChatMessage[] = params.payload.messages.slice(-6);
+  const recentHistory: ChatMessage[] = params.payload.messages.slice(-10);
   const delegatedContext = recentHistory.map(({ role, content }) => ({ role, content }));
   const toolsAvailable = deps.toolsAvailable ?? false;
   const thoughtDetails: string[] = [];
@@ -1717,6 +1718,8 @@ ${dossier.replace(/</g, "&lt;").replace(/>/g, "&gt;")}
     `Swarm [${swarmId}]: Coordinator synthesized final answer via ${finalGeneration.providerUsed.toUpperCase()} (${finalGeneration.modelUsed}).`
   );
 
+  const verificationCaveats =
+    verificationAudit?.issues.map((issue) => issue.summary.slice(0, 160)) ?? [];
   const swarmState: ChatSwarmState = {
     swarmId,
     goal: planResult.goal,
@@ -1727,6 +1730,7 @@ ${dossier.replace(/</g, "&lt;").replace(/>/g, "&gt;")}
     agents,
     messages,
     toolEvents: [],
+    digest: buildSwarmDigest(agents, [], verificationCaveats),
   };
 
   return {

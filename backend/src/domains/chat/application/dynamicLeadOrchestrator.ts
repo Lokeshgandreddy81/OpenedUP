@@ -31,7 +31,10 @@ import {
   type SwarmToolDefinition,
 } from "./swarmWorkspaceTools.js";
 import type { SwarmSessionExtraTool } from "./swarmToolSession.js";
-import type { PriorSwarmThreadSnapshot } from "./priorSwarmDigest.js";
+import {
+  buildSwarmDigest,
+  type PriorSwarmThreadSnapshot,
+} from "./priorSwarmDigest.js";
 
 export type { PriorSwarmThreadSnapshot };
 
@@ -674,43 +677,6 @@ function deriveUnresolvedCaveats(
   return [...new Set(caveats.map((item) => item.slice(0, 160)))].slice(0, 4);
 }
 
-function buildSwarmDigest(
-  agents: ChatSubagentNode[],
-  blackboard: Array<{ topic: string; decision: string }>,
-  conflictEvents: ConvergenceConflictEvent[]
-): ChatSwarmDigest {
-  return {
-    agreedDecisions: blackboard.slice(0, 6).map((item) => ({
-      topic: item.topic.slice(0, 80),
-      decision: item.decision.slice(0, 240),
-    })),
-    agentTakeaways: agents
-      .filter((agent) => ["idle", "closed", "completed"].includes(agent.status))
-      .slice(0, 4)
-      .map((agent) => ({
-        title: agent.name.slice(0, 100),
-        ...(agent.archetype ? { archetype: agent.archetype } : {}),
-        ...(agent.specialistResult?.axisPosition
-          ? {
-              decisionAxis: (
-                agent.specialistResult.axisPosition.axisId +
-                "=" +
-                agent.specialistResult.axisPosition.position
-              ).slice(0, 80),
-            }
-          : {}),
-        ...(agent.specialistResult ? { confidence: agent.specialistResult.confidence } : {}),
-        takeaway: (
-          agent.specialistResult?.conclusion ??
-          agent.specialistResult?.headline ??
-          agent.summary ??
-          "No finding available."
-        ).slice(0, 180),
-      })),
-    unresolvedCaveats: deriveUnresolvedCaveats(agents, conflictEvents).slice(0, 4),
-  };
-}
-
 interface DynamicBudgetSnapshot {
   preSynthesisRemainingMs: number;
   spawnsRemaining: number;
@@ -984,10 +950,18 @@ export async function runDynamicLeadOrchestrator(
       reconciliationAllowed: params.budgetClock.remainingPreSynthesisMs() >= MIN_SPAWN_BUDGET_MS,
     };
   };
+  const delegatedContext = params.payload.messages
+    .filter(
+      (message): message is ChatMessage & { role: "user" | "assistant" } =>
+        message.role === "user" || message.role === "assistant"
+    )
+    .slice(-10)
+    .map(({ role, content }) => ({ role, content: content.slice(0, 4_000) }));
   const state: ChatSwarmState = {
     swarmId: params.swarmId,
     goal: params.goal,
     phase: "planning",
+    ...(delegatedContext.length ? { delegatedContext } : {}),
     toolsAvailable: params.workspaceToolsEnabled || Boolean(params.runAgentSession),
     agents,
     messages: [],
@@ -1054,7 +1028,7 @@ export async function runDynamicLeadOrchestrator(
     targetId?: string,
     allowPartial = false
   ): string | null => {
-    if (agentIds.length > 3) return null;
+    if (agentIds.length > 4) return null;
     const selected: StatefulAgentThread[] = [];
     const unavailable: string[] = [];
     for (const id of [...new Set(agentIds)]) {
@@ -1081,7 +1055,7 @@ export async function runDynamicLeadOrchestrator(
         `[Partial Handoff Coverage Gap]\nUnavailable upstream specialists: ${unavailable.join(", ")}. Treat these areas as unverified gaps.`
       );
     }
-    return sections.join("\n\n").slice(0, 1_800);
+    return sections.join("\n\n").slice(0, 4_000);
   };
 
   const hasHandoffCycle = (candidateId: string, handoffIds: string[]): boolean => {
@@ -1307,6 +1281,8 @@ export async function runDynamicLeadOrchestrator(
                         thread.scratchFiles.length < 8
                       ) {
                         thread.scratchFiles.push(out.path);
+                        thread.node.scratchFiles = [...thread.scratchFiles];
+                        updateAgent(thread.node);
                       }
                       return out;
                     },
@@ -1491,7 +1467,7 @@ export async function runDynamicLeadOrchestrator(
       return upstream && (upstream.node.status === "running" || upstream.node.status === "queued");
     });
     const hasInvalidHandoff =
-      requestedHandoffs.length > 3 ||
+      requestedHandoffs.length > 4 ||
       requestedHandoffs.some((id) => {
         const upstream = threads.get(id);
         if (!upstream) return true;
@@ -1628,7 +1604,11 @@ export async function runDynamicLeadOrchestrator(
       messages: [
         ...priorSeedMessages,
         ...params.payload.messages
-          .slice(-6)
+          .filter(
+            (message): message is ChatMessage & { role: "user" | "assistant" } =>
+              message.role === "user" || message.role === "assistant"
+          )
+          .slice(-10)
           .map(({ role, content }) => ({ role, content: content.slice(0, 4_000) })),
       ],
       latestEnvelope: null,
@@ -1895,7 +1875,7 @@ export async function runDynamicLeadOrchestrator(
       ? input.includeHandoffFrom.filter((id): id is string => typeof id === "string")
       : [];
     const handoff = handoffContext(requestedHandoffs, agentId);
-    if (requestedHandoffs.length > 3 || (requestedHandoffs.length > 0 && handoff === null))
+    if (requestedHandoffs.length > 4 || (requestedHandoffs.length > 0 && handoff === null))
       return { agentId, status: "rejected", reason: "invalid_handoff_source" };
 
     followupCount += 1;
@@ -2066,6 +2046,7 @@ export async function runDynamicLeadOrchestrator(
       swarmId: state.swarmId,
       goal: state.goal,
       agents: [],
+      ...(state.delegatedContext ? { delegatedContext: state.delegatedContext } : {}),
       ...(state.toolsAvailable !== undefined ? { toolsAvailable: state.toolsAvailable } : {}),
     });
     params.onProgress?.({ type: "status", summary: "Mapping out the approach", kind: "approach" });
@@ -2302,7 +2283,11 @@ export async function runDynamicLeadOrchestrator(
     } else {
       params.onDelta?.(latestText);
     }
-    state.digest = buildSwarmDigest(agents, blackboard, conflictEvents);
+    state.digest = buildSwarmDigest(
+      agents,
+      blackboard,
+      deriveUnresolvedCaveats(agents, conflictEvents)
+    );
     state.phase = "completed";
     params.onProgress?.({ type: "swarm_phase", swarmId: state.swarmId, phase: "completed" });
     return {
@@ -2356,7 +2341,7 @@ function formatFindings(agents: ChatSubagentNode[], ledger: EvidenceLedger): str
     })
     .filter(Boolean)
     .join("\n\n");
-  return text.slice(0, 16_000);
+  return text.slice(0, 24_000);
 }
 
 function formatStructuredEnvelope(

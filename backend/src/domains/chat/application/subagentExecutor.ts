@@ -120,7 +120,7 @@ export function createAnthropicCustomToolExecutor(
         )
       : [];
     const handoffContextRaw =
-      typeof input["handoffContext"] === "string" ? input["handoffContext"].trim().slice(0, 2_400) : "";
+      typeof input["handoffContext"] === "string" ? input["handoffContext"].trim().slice(0, 4_000) : "";
     const promptWithHandoff = handoffContextRaw
       ? `${rawPrompt}\n\n<handoff_context>\n${handoffContextRaw.replace(/</g, "&lt;").replace(/>/g, "&gt;")}\n</handoff_context>`
       : rawPrompt;

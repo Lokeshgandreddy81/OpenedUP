@@ -374,7 +374,7 @@ const ChatSwarmStateSchema = z.object({
   planningFallback: z.boolean().optional(),
   delegatedContext: z
     .array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(40_000) }))
-    .max(6)
+    .max(10)
     .optional(),
   toolsAvailable: z.boolean().optional(),
   agents: z
@@ -386,6 +386,7 @@ const ChatSwarmStateSchema = z.object({
         objective: z.string().max(2_000),
         doNotCover: z.array(z.string().max(200)).max(6).optional(),
         handoffFrom: z.array(z.string().max(120)).max(4).optional(),
+        scratchFiles: z.array(z.string().max(160)).max(8).optional(),
         archetype: z.enum(CHAT_AGENT_ARCHETYPES).optional(),
         allowedCapabilities: z.array(z.enum(["workspace_files"])).max(4).optional(),
         decisionAxis: ChatSwarmDecisionAxisSchema.nullable().optional(),

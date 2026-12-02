@@ -1,6 +1,7 @@
 import {
   CHAT_AGENT_ARCHETYPES,
   type ChatAgentArchetype,
+  type ChatSubagentNode,
   type ChatSwarmDigest,
   type ConfidenceLevel,
   type PlannedDecisionAxis,
@@ -87,6 +88,44 @@ export function boundedStoredSwarmDigest(value: unknown): ChatSwarmDigest | unde
 
 const SETTLED_THREAD_STATUSES = new Set(["idle", "closed", "completed"]);
 
+/** Builds a compact, bounded digest across settled specialist outcomes and shared decisions. */
+export function buildSwarmDigest(
+  agents: ChatSubagentNode[],
+  agreedDecisions: Array<{ topic: string; decision: string }> = [],
+  unresolvedCaveats: string[] = []
+): ChatSwarmDigest {
+  return {
+    agreedDecisions: agreedDecisions.slice(0, 6).map((item) => ({
+      topic: item.topic.slice(0, 80),
+      decision: item.decision.slice(0, 240),
+    })),
+    agentTakeaways: agents
+      .filter((agent) => SETTLED_THREAD_STATUSES.has(agent.status))
+      .slice(0, 4)
+      .map((agent) => ({
+        title: agent.name.slice(0, 100),
+        ...(agent.archetype ? { archetype: agent.archetype } : {}),
+        ...(agent.specialistResult?.axisPosition
+          ? {
+              decisionAxis: (
+                agent.specialistResult.axisPosition.axisId +
+                "=" +
+                agent.specialistResult.axisPosition.position
+              ).slice(0, 80),
+            }
+          : {}),
+        ...(agent.specialistResult ? { confidence: agent.specialistResult.confidence } : {}),
+        takeaway: (
+          agent.specialistResult?.conclusion ??
+          agent.specialistResult?.headline ??
+          agent.summary ??
+          "No finding available."
+        ).slice(0, 180),
+      })),
+    unresolvedCaveats: unresolvedCaveats.slice(0, 4),
+  };
+}
+
 export function boundedStoredSwarmThreads(swarmState: unknown): PriorSwarmThreadSnapshot[] {
   if (!swarmState || typeof swarmState !== "object") return [];
   const agents = (swarmState as Record<string, unknown>)["agents"];
@@ -155,10 +194,15 @@ export async function loadPriorSwarmContext(
 ): Promise<{ digest?: ChatSwarmDigest; threads: PriorSwarmThreadSnapshot[] }> {
   if (!authenticatedUserId || !conversationId) return { threads: [] };
   const conversation = await reader.get(authenticatedUserId, conversationId);
-  const latestAssistant = [...(conversation?.messages ?? [])]
+  const latestSwarmMessage = [...(conversation?.messages ?? [])]
     .reverse()
-    .find((message) => message.role === "assistant");
-  const swarmState = latestAssistant?.metadata["swarmState"];
+    .find(
+      (message) =>
+        message.role === "assistant" &&
+        message.metadata["swarmState"] &&
+        typeof message.metadata["swarmState"] === "object"
+    );
+  const swarmState = latestSwarmMessage?.metadata["swarmState"];
   if (!swarmState || typeof swarmState !== "object") return { threads: [] };
   const digest = boundedStoredSwarmDigest((swarmState as Record<string, unknown>)["digest"]);
   const threads = boundedStoredSwarmThreads(swarmState);

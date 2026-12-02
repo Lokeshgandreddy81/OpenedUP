@@ -265,6 +265,15 @@ export function normalizeChatSwarmState(value: unknown): ChatSwarmState | null {
               .filter(Boolean),
           }
         : {}),
+      ...(Array.isArray(agent.scratchFiles)
+        ? {
+            scratchFiles: agent.scratchFiles
+              .filter((item): item is string => typeof item === "string")
+              .slice(0, 8)
+              .map((item) => item.trim().slice(0, 160))
+              .filter(Boolean),
+          }
+        : {}),
       ...(typeof agent.archetype === "string" &&
       AGENT_ARCHETYPES.has(agent.archetype as ChatAgentArchetype)
         ? { archetype: agent.archetype as ChatAgentArchetype }
@@ -305,7 +314,7 @@ export function normalizeChatSwarmState(value: unknown): ChatSwarmState | null {
 
   const delegatedContext: NonNullable<ChatSwarmState["delegatedContext"]> = [];
   if (candidate.delegatedContext !== undefined) {
-    if (!Array.isArray(candidate.delegatedContext) || candidate.delegatedContext.length > 6)
+    if (!Array.isArray(candidate.delegatedContext) || candidate.delegatedContext.length > 10)
       return null;
     for (const rawMessage of candidate.delegatedContext) {
       if (!rawMessage || typeof rawMessage !== "object" || Array.isArray(rawMessage)) return null;

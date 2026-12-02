@@ -78,6 +78,7 @@ export interface ChatSubagentNode {
   objective: string;
   doNotCover?: string[];
   handoffFrom?: string[];
+  scratchFiles?: string[];
   archetype?: ChatAgentArchetype;
   allowedCapabilities?: CapabilityId[];
   decisionAxis?: PlannedDecisionAxis | null;

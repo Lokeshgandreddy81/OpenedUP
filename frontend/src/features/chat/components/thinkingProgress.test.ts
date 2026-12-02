@@ -639,3 +639,42 @@ test("live swarm_message and swarm_tool_update streams enforce array bounds, scr
     assert.equal(progress.swarm.toolEvents[63]?.id, "tool-74");
   }
 });
+
+test("swarm updates normalize scratchFiles and preserve up to 10 delegatedContext turns", () => {
+  const delegatedContext = Array.from({ length: 10 }, (_, idx) => ({
+    role: (idx % 2 === 0 ? "user" : "assistant") as "user" | "assistant",
+    content: `Turn ${idx}`,
+  }));
+  let progress = applyChatProgressEvent(null, {
+    type: "swarm_started",
+    swarmId: "swarm-scratch",
+    goal: "Audit scratch artifacts",
+    delegatedContext,
+    agents: [
+      {
+        id: "agent-1",
+        name: "Verifier",
+        role: "Audit",
+        objective: "Verify outputs",
+        status: "running",
+      },
+    ],
+  });
+  progress = applyChatProgressEvent(progress, {
+    type: "swarm_agent_update",
+    swarmId: "swarm-scratch",
+    agent: {
+      id: "agent-1",
+      name: "Verifier",
+      role: "Audit",
+      objective: "Verify outputs",
+      status: "completed",
+      scratchFiles: ["notes.md", "", "metrics.json"],
+    },
+  });
+  assert.equal(progress?.mode, "swarm");
+  if (progress?.mode === "swarm") {
+    assert.equal(progress.swarm.delegatedContext?.length, 10);
+    assert.deepEqual(progress.swarm.agents[0]?.scratchFiles, ["notes.md", "metrics.json"]);
+  }
+});

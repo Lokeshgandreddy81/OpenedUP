@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { loadPriorSwarmContext, loadPriorSwarmDigest } from "./priorSwarmDigest.js";
+import { buildSwarmDigest, loadPriorSwarmContext, loadPriorSwarmDigest } from "./priorSwarmDigest.js";
 
 test("prior digest reload is conversation-scoped and bounds every persisted field", async () => {
   let requestedUserId = "";
@@ -184,4 +184,64 @@ test("loadPriorSwarmContext excludes non-settled agents, invalid IDs/axes, and s
   assert.equal(ctx.threads[0]?.headline, "Passed audit");
   assert.equal(ctx.threads[0]?.conclusion, "All checks clean.");
   assert.equal(ctx.threads[0]?.decisionAxis, undefined);
+});
+
+test("loadPriorSwarmContext scans backward past non-swarm turns and buildSwarmDigest summarizes settled agents", async () => {
+  const ctx = await loadPriorSwarmContext(
+    {
+      async get() {
+        return {
+          messages: [
+            {
+              role: "assistant",
+              metadata: {
+                swarmState: {
+                  digest: {
+                    agreedDecisions: [{ topic: "API", decision: "Use REST" }],
+                    agentTakeaways: [{ title: "Explorer", takeaway: "REST fits clients." }],
+                    unresolvedCaveats: [],
+                  },
+                  agents: [
+                    {
+                      id: "explorer-1",
+                      name: "Explorer",
+                      archetype: "explorer",
+                      status: "completed",
+                      objective: "Inspect clients",
+                      specialistResult: { headline: "REST fits clients.", conclusion: "Confirmed." },
+                    },
+                  ],
+                },
+              },
+            },
+            { role: "user", metadata: {} },
+            { role: "assistant", metadata: {} },
+          ],
+        };
+      },
+    },
+    "user-1",
+    "conv-1"
+  );
+  assert.equal(ctx.digest?.agreedDecisions[0]?.topic, "API");
+  assert.equal(ctx.threads[0]?.priorAgentId, "explorer-1");
+
+  const digest = buildSwarmDigest(
+    [
+      {
+        id: "a1",
+        name: "Architect",
+        role: "Design",
+        objective: "Audit topology",
+        archetype: "analyst",
+        status: "completed",
+        summary: "Edge workers reduce tail latency.",
+      },
+    ],
+    [{ topic: "Queue", decision: "Enable DLQ" }],
+    ["Needs load test"]
+  );
+  assert.equal(digest.agreedDecisions[0]?.decision, "Enable DLQ");
+  assert.equal(digest.agentTakeaways[0]?.takeaway, "Edge workers reduce tail latency.");
+  assert.equal(digest.unresolvedCaveats[0], "Needs load test");
 });
