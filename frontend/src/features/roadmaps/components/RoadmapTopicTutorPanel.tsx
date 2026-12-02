@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpRight, Check, ChevronRight, SendHorizontal, Square, X } from "lucide-react";
+import { ArrowUpRight, Check, ChevronRight, Square, X } from "lucide-react";
 import { useChatAuth } from "../../../app/auth/useChatAuth";
 import { AssistantResponse } from "../../chat/components/AssistantResponse";
 import { SubagentProgressIndicator } from "../../chat/components/SubagentProgressIndicator";
@@ -8,7 +8,6 @@ import type {
   RoadmapTopicStatus,
 } from "../services/roadmapProgressStore";
 import {
-  buildCustomTopicPrompt,
   buildExplainPrompt,
   buildFullChatHandoffPrompt,
   buildMasteryCheckPrompt,
@@ -17,7 +16,7 @@ import {
 } from "../services/roadmapTutorService";
 import { useRoadmapChatNavigation } from "./RoadmapIdContext";
 
-type TutorMode = "explain" | "quiz" | "custom";
+type TutorMode = "explain" | "quiz";
 
 interface CachedTutorState {
   mode: TutorMode;
@@ -66,7 +65,6 @@ export const RoadmapTopicTutorPanel: React.FC<RoadmapTopicTutorPanelProps> = ({
   const [answers, setAnswers] = useState<Record<string, number>>(
     () => tutorCache.get(key)?.answers ?? {}
   );
-  const [customQuestion, setCustomQuestion] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
@@ -80,7 +78,6 @@ export const RoadmapTopicTutorPanel: React.FC<RoadmapTopicTutorPanelProps> = ({
     setMode(cached?.mode ?? "explain");
     setReply(cached?.reply ?? "");
     setAnswers(cached?.answers ?? {});
-    setCustomQuestion("");
     setIsStreaming(false);
     setError(null);
     setSavedNotice(false);
@@ -244,35 +241,6 @@ export const RoadmapTopicTutorPanel: React.FC<RoadmapTopicTutorPanelProps> = ({
           </div>
         </button>
       </div>
-
-      {/* Custom topic question */}
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!customQuestion.trim() || isStreaming) return;
-          const question = customQuestion.trim();
-          setCustomQuestion("");
-          void runPrompt("custom", buildCustomTopicPrompt(roadmapTitle, topic, question, note));
-        }}
-        className="flex items-center gap-1.5 rounded-[8px] border border-neutral-200/90 bg-[#fafafa] px-2.5 py-1.5 transition-colors focus-within:border-neutral-400 focus-within:bg-white"
-      >
-        <input
-          type="text"
-          value={customQuestion}
-          onChange={(event) => setCustomQuestion(event.target.value)}
-          placeholder="Ask Sara a question…"
-          aria-label={`Ask Sara about ${topic.title}`}
-          className="min-w-0 flex-1 bg-transparent text-[13px] leading-5 text-neutral-900 placeholder:text-neutral-400 focus:outline-none"
-        />
-        <button
-          type="submit"
-          disabled={!customQuestion.trim() || isStreaming}
-          aria-label="Send question to Sara"
-          className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-[6px] bg-neutral-900 text-white transition-colors hover:bg-black disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400"
-        >
-          <SendHorizontal size={13} aria-hidden="true" />
-        </button>
-      </form>
 
       {/* OpenCode 36px live streaming row */}
       {isStreaming && (
