@@ -18,10 +18,34 @@ import {
   LogOut,
   Search,
   CircleStop,
+  Download,
   X,
 } from "lucide-react";
+import type { ConversationSearchHit } from "@charan-interiors/contracts";
 import type { ChatConversation } from "./chatTypes";
 import { useChatAuth } from "../../../app/auth/useChatAuth";
+import type { ConversationExportFormat } from "../state/conversationExport";
+import {
+  mergeConversationSearchResults,
+  splitHighlightedText,
+  type SidebarSearchEntry,
+} from "../state/conversationSearch";
+
+function renderHighlightedSegments(
+  text: string,
+  query: string,
+  matchClassName: string
+): React.ReactNode {
+  return splitHighlightedText(text, query).map((segment, index) =>
+    segment.matched ? (
+      <span key={index} className={matchClassName}>
+        {segment.text}
+      </span>
+    ) : (
+      <React.Fragment key={index}>{segment.text}</React.Fragment>
+    )
+  );
+}
 
 const ProjectsIcon: React.FC<{ size?: number; strokeWidth?: number; className?: string }> = ({
   size = 14,
@@ -57,11 +81,16 @@ interface ChatSidebarProps {
   onPinConversation?: (id: string) => void;
   onRenameConversation?: (id: string, newTitle: string) => void;
   onArchiveConversation?: (id: string) => void;
+  onExportConversation?: (id: string, format: ConversationExportFormat) => void;
   activeRuns?: ActiveRunSidebarItem[];
   activeRunKey?: string | null;
   onSelectRun?: (runKey: string) => void;
   onStopRun?: (runKey: string) => void;
   onOpenScheduledTasks?: () => void;
+  remoteSearchResults?: readonly ConversationSearchHit[];
+  isSearchingRemote?: boolean;
+  onSearchQueryChange?: (query: string) => void;
+  onSelectSearchResult?: (conversationId: string, messageId?: string) => void;
   activeView?:
     | "chat"
     | "projects"
@@ -180,11 +209,16 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
     onPinConversation,
     onRenameConversation,
     onArchiveConversation,
+    onExportConversation,
     activeRuns = [],
     activeRunKey,
     onSelectRun,
     onStopRun,
     onOpenScheduledTasks,
+    remoteSearchResults,
+    isSearchingRemote = false,
+    onSearchQueryChange,
+    onSelectSearchResult,
     activeView = "chat",
     onSelectView,
   }) {
@@ -198,25 +232,32 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
     const accountTriggerRefs = useRef<(HTMLButtonElement | null)[]>([null, null]);
     const [isSearchOpen, setIsSearchOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
-    const searchableConversationText = useMemo(
+    const onSearchQueryChangeRef = useRef(onSearchQueryChange);
+    onSearchQueryChangeRef.current = onSearchQueryChange;
+
+    useEffect(() => {
+      onSearchQueryChangeRef.current?.(isSearchOpen ? searchQuery : "");
+    }, [isSearchOpen, searchQuery]);
+
+    const trimmedSearchQuery = isSearchOpen ? searchQuery.trim() : "";
+    const searchEntries = useMemo<SidebarSearchEntry[]>(
       () =>
-        new Map(
-          conversations.map((conversation) => [
-            conversation.id,
-            `${conversation.title} ${conversation.messages.map((message) => message.content).join(" ")}`.toLowerCase(),
-          ])
-        ),
+        trimmedSearchQuery
+          ? mergeConversationSearchResults({
+              query: trimmedSearchQuery,
+              conversations,
+              remoteResults: remoteSearchResults,
+            })
+          : [],
+      [conversations, remoteSearchResults, trimmedSearchQuery]
+    );
+    const visibleConversations = useMemo(
+      () =>
+        conversations
+          .filter((conversation) => !conversation.isArchived)
+          .sort((a, b) => Number(Boolean(b.isPinned)) - Number(Boolean(a.isPinned))),
       [conversations]
     );
-    const visibleConversations = conversations
-      .filter((conversation) => {
-        if (conversation.isArchived) return false;
-        const query = searchQuery.trim().toLowerCase();
-        return (
-          !query || (searchableConversationText.get(conversation.id)?.includes(query) ?? false)
-        );
-      })
-      .sort((a, b) => Number(Boolean(b.isPinned)) - Number(Boolean(a.isPinned)));
     const menuRef = useRef<HTMLDivElement>(null);
     const sidebarRef = useRef<HTMLElement>(null);
     const { user, signOut } = useChatAuth();
@@ -547,6 +588,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                         setSearchQuery("");
                       } else {
                         setIsSearchOpen(false);
+                        setSearchQuery("");
                       }
                     }}
                     aria-label={searchQuery ? "Clear search" : "Close search"}
@@ -609,21 +651,93 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                 onSelectRun={onSelectRun}
                 onStopRun={onStopRun}
               />
-              <div className="px-2 pb-1 text-[11px] font-medium text-[#a3a3a3] select-none">
-                Recents
+              <div className="flex items-center justify-between px-2 pb-1 text-[11px] font-medium text-[#a3a3a3] select-none">
+                <span>{trimmedSearchQuery ? "Search results" : "Recents"}</span>
+                {trimmedSearchQuery && isSearchingRemote && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-normal text-[#8c8c8c]">
+                    <Loader2
+                      size={11}
+                      className="animate-spin motion-reduce:animate-none text-neutral-400 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>Searching…</span>
+                  </span>
+                )}
               </div>
 
               <div className="flex flex-col gap-0.5">
-                {conversations.every((conversation) => conversation.isArchived) ? (
+                {trimmedSearchQuery ? (
+                  searchEntries.length === 0 ? (
+                    <div
+                      className="px-2 py-2.5 text-[12.5px] text-[#737373] font-normal select-none"
+                      role="status"
+                    >
+                      {isSearchingRemote
+                        ? "Searching chats…"
+                        : `No chats match “${trimmedSearchQuery}”`}
+                    </div>
+                  ) : (
+                    searchEntries.map((entry) => {
+                      const isActive =
+                        activeView === "chat" && entry.conversationId === activeConversationId;
+                      return (
+                        <button
+                          key={entry.conversationId}
+                          type="button"
+                          data-testid="sidebar-search-result"
+                          aria-current={isActive ? "true" : undefined}
+                          onClick={() => {
+                            onSelectView?.("chat");
+                            if (onSelectSearchResult) {
+                              onSelectSearchResult(entry.conversationId, entry.messageId);
+                            } else {
+                              onSelectConversation(entry.conversationId);
+                            }
+                          }}
+                          className={`group w-full flex flex-col items-start gap-0.5 rounded-[7px] px-2 py-1.5 text-left transition-colors cursor-pointer border-0 outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-1 ${
+                            isActive
+                              ? "bg-[#e7e7e7] text-[#171717]"
+                              : "text-[#525252] hover:bg-[#f0f0f0] hover:text-[#171717]"
+                          }`}
+                        >
+                          <div className="flex w-full min-w-0 items-center justify-between gap-1.5">
+                            <span className="min-w-0 flex-1 truncate text-[13px] font-medium leading-[18px] text-[#171717]">
+                              {renderHighlightedSegments(
+                                entry.title,
+                                trimmedSearchQuery,
+                                "rounded-[2px] bg-black/[0.07] font-semibold text-[#171717]"
+                              )}
+                            </span>
+                            {entry.isPinned && (
+                              <Pin
+                                size={11}
+                                strokeWidth={1.7}
+                                className="shrink-0 text-[#737373] fill-[#a3a3a3]/60"
+                                aria-hidden="true"
+                              />
+                            )}
+                          </div>
+                          {entry.matchType === "message" && entry.snippet && (
+                            <p className="line-clamp-2 w-full break-words text-[11.5px] leading-[15px] text-[#737373]">
+                              {entry.messageRole && (
+                                <span className="text-[#8c8c8c]">
+                                  {entry.messageRole === "user" ? "You: " : "Sara: "}
+                                </span>
+                              )}
+                              {renderHighlightedSegments(
+                                entry.snippet,
+                                trimmedSearchQuery,
+                                "font-medium text-[#171717]"
+                              )}
+                            </p>
+                          )}
+                        </button>
+                      );
+                    })
+                  )
+                ) : conversations.every((conversation) => conversation.isArchived) ? (
                   <div className="px-2 py-2.5 text-[12.5px] text-[#8c8c8c] font-normal select-none">
                     No recent chats
-                  </div>
-                ) : visibleConversations.length === 0 ? (
-                  <div
-                    className="px-2 py-2.5 text-[12.5px] text-[#737373] font-normal select-none"
-                    role="status"
-                  >
-                    No chats match “{searchQuery.trim()}”
                   </div>
                 ) : (
                   visibleConversations.map((conv) => {
@@ -758,7 +872,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                                       : rawLeft;
                                   const top = Math.max(
                                     16,
-                                    Math.min(rect.top - 4, window.innerHeight - 280)
+                                    Math.min(rect.top - 4, window.innerHeight - 340)
                                   );
                                   setMenuPosition({ top, left });
                                   setMenuOpenId(conv.id);
@@ -846,6 +960,38 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
 
                 <div className="my-1 border-t border-neutral-100" />
 
+                {onExportConversation && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onExportConversation(menuConv.id, "markdown");
+                        setMenuOpenId(null);
+                        setMenuPosition(null);
+                      }}
+                      className="w-full h-8 text-left px-2.5 flex items-center gap-2.5 hover:bg-neutral-100/80 hover:text-neutral-950 transition-colors cursor-pointer border-0"
+                    >
+                      <Download size={13.5} strokeWidth={1.7} className="text-neutral-500 shrink-0" />
+                      <span>Export Markdown</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onExportConversation(menuConv.id, "json");
+                        setMenuOpenId(null);
+                        setMenuPosition(null);
+                      }}
+                      className="w-full h-8 text-left px-2.5 flex items-center gap-2.5 hover:bg-neutral-100/80 hover:text-neutral-950 transition-colors cursor-pointer border-0"
+                    >
+                      <Download size={13.5} strokeWidth={1.7} className="text-neutral-500 shrink-0" />
+                      <span>Export JSON</span>
+                    </button>
+
+                    <div className="my-1 border-t border-neutral-100" />
+                  </>
+                )}
+
                 <button
                   type="button"
                   onClick={() => {
@@ -885,6 +1031,15 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
     if (prev.activeConversationId !== next.activeConversationId) return false;
     if (prev.activeRunKey !== next.activeRunKey) return false;
     if (prev.activeView !== next.activeView) return false;
+    if (prev.isSearchingRemote !== next.isSearchingRemote) return false;
+    const prevRemote = prev.remoteSearchResults ?? [];
+    const nextRemote = next.remoteSearchResults ?? [];
+    if (
+      prevRemote.length !== nextRemote.length ||
+      (prevRemote.length > 0 && prevRemote !== nextRemote)
+    ) {
+      return false;
+    }
     if (previousRuns.length !== nextRuns.length) return false;
     for (let index = 0; index < previousRuns.length; index += 1) {
       const previousRun = previousRuns[index]!;
@@ -909,7 +1064,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
         p.title !== n.title ||
         p.isPinned !== n.isPinned ||
         p.isArchived !== n.isArchived ||
-        p.lastUpdated !== n.lastUpdated
+        p.lastUpdated !== n.lastUpdated ||
+        p.messages.length !== n.messages.length
       ) {
         return false;
       }

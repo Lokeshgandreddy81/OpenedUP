@@ -35,6 +35,7 @@ export interface ChatMessage {
     model: AiModelId;
     effort: EffortLevel;
     attachments: ChatAttachmentFile[];
+    swarmMode?: SwarmMode;
   };
 }
 
@@ -77,6 +78,8 @@ export type AiModelId =
   | (string & {});
 
 export type EffortLevel = "Low" | "Medium" | "High" | "Extra" | "Max";
+
+export type SwarmMode = "auto" | "swarm" | "off";
 
 export interface AiModelOption {
   id: AiModelId;

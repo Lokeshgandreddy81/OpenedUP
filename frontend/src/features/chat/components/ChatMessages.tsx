@@ -9,6 +9,7 @@ import {
   Check,
   Copy,
   FileText,
+  GitBranch,
   ImageIcon,
   KeyRound,
   Loader2,
@@ -66,15 +67,30 @@ const CheckpointDivider: React.FC = () => (
 
 const hasStructuredMarkdown = (content: string) => /```/.test(content);
 
+function getMessageHighlightClass(
+  activeRoundedClass: "rounded-2xl" | "rounded-xl",
+  isActiveHighlight: boolean,
+  isFindMatch: boolean
+): string {
+  if (isActiveHighlight) {
+    return `${activeRoundedClass} ring-2 ring-neutral-400/80 ring-offset-4 ring-offset-white`;
+  }
+  if (isFindMatch) {
+    return "rounded-xl ring-1 ring-neutral-200 ring-offset-2 ring-offset-white";
+  }
+  return "";
+}
+
 const CollapsibleMessageContent: React.FC<{
   children: React.ReactNode;
   enabled: boolean;
-}> = ({ children, enabled }) => {
+  forceExpanded?: boolean;
+}> = ({ children, enabled, forceExpanded = false }) => {
   const contentRef = React.useRef<HTMLDivElement>(null);
   const contentId = React.useId();
   const [isLong, setIsLong] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
-  const isCollapsed = enabled && isLong && !isExpanded;
+  const isCollapsed = !forceExpanded && enabled && isLong && !isExpanded;
 
   React.useEffect(() => {
     const content = contentRef.current;
@@ -224,6 +240,8 @@ interface ChatMessagesProps {
   thinkingElapsedSeconds: number;
   thinkingProgress?: LiveChatProgress | null;
   navigationHighlightId?: string | null;
+  findMatchedMessageIds?: ReadonlySet<string>;
+  activeFindMessageId?: string | null;
   visualRepairStatus?: string | null;
   thinkingLabel?: string;
   imageUploadProgress?: MessageUploadProgress | null;
@@ -234,6 +252,8 @@ interface ChatMessagesProps {
   onContinueFromSelection?: (text: string, messageId: string) => void;
   onEditMessage?: (messageId: string, currentContent: string) => void;
   onRetryMessage?: (messageId: string, payload: NonNullable<ChatMessage["retryPayload"]>) => void;
+  onForkFromMessage?: (messageId: string) => void;
+  forkingMessageId?: string | null;
   onLoadAttachmentPreview?: (
     messageId: string,
     attachmentIndex: number,
@@ -261,6 +281,8 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
   thinkingElapsedSeconds,
   thinkingProgress = null,
   navigationHighlightId = null,
+  findMatchedMessageIds,
+  activeFindMessageId = null,
   visualRepairStatus = null,
   thinkingLabel = "Thinking",
   imageUploadProgress,
@@ -269,6 +291,8 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
   onContinueFromSelection,
   onEditMessage,
   onRetryMessage,
+  onForkFromMessage,
+  forkingMessageId = null,
   onLoadAttachmentPreview,
   onSaveArtifact,
   onInspectAgent,
@@ -499,18 +523,26 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
         role="log"
         aria-live="off"
         aria-label="Chat messages"
-        className="absolute inset-0 overflow-y-auto pl-10 pr-4 sm:pl-14 sm:pr-8 lg:pr-10 pt-10 pb-8 md:pt-14 select-text flex flex-col justify-start no-native-scrollbar no-scrollbar"
+        className="absolute inset-0 overflow-y-auto pt-10 pb-8 md:pt-14 select-text flex flex-col justify-start no-native-scrollbar no-scrollbar"
       >
         <div
           ref={contentColumnRef}
           data-testid="chat-message-content"
-          className="chat-content-column flex flex-1 flex-col gap-6 pb-10 pr-0"
+          className="chat-content-column flex flex-1 flex-col gap-6 pb-10"
         >
           {messages.map((message) => {
             if (message.role === "user") {
               // Keep user prompts visually distinct while preserving a compact conversation rhythm.
               const isCopied = copiedId === message.id;
               const isEditing = editingMessageId === message.id;
+              const isFindMatch = findMatchedMessageIds?.has(message.id) ?? false;
+              const isActiveFind = activeFindMessageId === message.id;
+              const isNavigationHighlight = navigationHighlightId === message.id;
+              const highlightClass = getMessageHighlightClass(
+                "rounded-2xl",
+                isActiveFind || isNavigationHighlight,
+                isFindMatch
+              );
 
               return (
                 <React.Fragment key={message.id}>
@@ -519,9 +551,11 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                     data-message-id={message.id}
                     data-message-role={message.role}
                     data-navigation-highlight={
-                      navigationHighlightId === message.id ? "true" : undefined
+                      isNavigationHighlight ? "true" : undefined
                     }
-                    className={`scroll-mt-16 relative flex justify-end w-full group/user-msg ${navigationHighlightId === message.id ? "rounded-2xl ring-2 ring-neutral-300 ring-offset-4 ring-offset-white" : ""}`}
+                    data-find-match={isFindMatch ? "true" : undefined}
+                    data-find-active={isActiveFind ? "true" : undefined}
+                    className={`scroll-mt-16 relative flex justify-end w-full group/user-msg ${highlightClass}`}
                   >
                     <div className="relative flex flex-col items-end max-w-[min(82%,64ch)] w-full">
                       {isEditing ? (
@@ -584,7 +618,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                       ) : (
                         /* ─── Normal display mode ─── */
                         <>
-                          <CollapsibleMessageContent enabled>
+                          <CollapsibleMessageContent enabled forceExpanded={isActiveFind}>
                             <div className="max-w-full rounded-[10px] border-0 bg-[#f2f2f2] px-3 py-2 text-[14px] font-[440] leading-[1.5] text-[#161616] shadow-none select-text break-words whitespace-pre-wrap">
                               {message.attachments && message.attachments.length > 0 && (
                                 <div className="mb-2.5 flex flex-wrap gap-2.5">
@@ -744,6 +778,14 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
               isComparisonWorkspaceStage(thinkingProgress);
             const isStopped = message.generationStatus === "stopped";
             const isError = message.generationStatus === "error";
+            const isFindMatch = findMatchedMessageIds?.has(message.id) ?? false;
+            const isActiveFind = activeFindMessageId === message.id;
+            const isNavigationHighlight = navigationHighlightId === message.id;
+            const highlightClass = getMessageHighlightClass(
+              "rounded-xl",
+              isActiveFind || isNavigationHighlight,
+              isFindMatch
+            );
             return (
               <React.Fragment key={message.id}>
                 {checkpointBoundaryMessageId === message.id && <CheckpointDivider />}
@@ -751,9 +793,11 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                   data-message-id={message.id}
                   data-message-role={message.role}
                   data-navigation-highlight={
-                    navigationHighlightId === message.id ? "true" : undefined
+                    isNavigationHighlight ? "true" : undefined
                   }
-                  className={`scroll-mt-16 group/assistant flex items-start w-full max-w-full ${navigationHighlightId === message.id ? "rounded-xl ring-2 ring-neutral-300 ring-offset-4 ring-offset-white" : ""}`}
+                  data-find-match={isFindMatch ? "true" : undefined}
+                  data-find-active={isActiveFind ? "true" : undefined}
+                  className={`scroll-mt-16 group/assistant flex items-start w-full max-w-full ${highlightClass}`}
                 >
                   <div className="min-w-0 flex-1">
                     {((isThinkingOnThisResponse &&
@@ -858,6 +902,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                     >
                       <CollapsibleMessageContent
                         enabled={!message.isStreaming && !hasStructuredMarkdown(message.content)}
+                        forceExpanded={isActiveFind}
                       >
                         <AssistantResponse
                           content={message.content}
@@ -946,6 +991,21 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                         >
                           <RotateCcw size={13} strokeWidth={1.75} />
                           <span className="text-xs">Retry</span>
+                        </button>
+                      )}
+                      {hasCompletedResponse && !isError && onForkFromMessage && (
+                        <button
+                          type="button"
+                          onClick={() => onForkFromMessage(message.id)}
+                          disabled={isThinking || Boolean(forkingMessageId)}
+                          title="Branch conversation from here"
+                          aria-label="Branch conversation from here"
+                          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          <GitBranch size={13} strokeWidth={1.75} />
+                          <span className="text-xs">
+                            {forkingMessageId === message.id ? "Branching…" : "Branch"}
+                          </span>
                         </button>
                       )}
                       <button

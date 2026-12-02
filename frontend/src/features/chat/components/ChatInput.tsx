@@ -1,4 +1,12 @@
-import React, { useState, useRef, useEffect, useLayoutEffect, useMemo } from "react";
+import React, {
+  useState,
+  useRef,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useId,
+  useCallback,
+} from "react";
 import { createPortal } from "react-dom";
 import {
   Plus,
@@ -19,6 +27,10 @@ import {
   CornerDownRight,
   Trash2,
   MoreHorizontal,
+  GitBranch,
+  Sparkles,
+  Zap,
+  Minimize2,
 } from "lucide-react";
 import {
   getChatModels,
@@ -35,8 +47,23 @@ import {
   revokeChatAttachmentPreviewUrls,
   type ChatAttachmentFile,
 } from "../../../app/files/chatAttachments";
-import type { AiModelId, AiModelOption, EffortLevel } from "./chatTypes";
+import type { AiModelId, AiModelOption, EffortLevel, SwarmMode } from "./chatTypes";
 import { ImageLightboxModal } from "./ImageLightboxModal";
+import {
+  buildMentionItems,
+  buildSlashCommands,
+  detectComposerTrigger,
+  filterMentionItems,
+  filterSlashCommands,
+  replaceTriggerToken,
+  type ComposerMentionItem,
+  type ComposerSlashCommand,
+} from "./composerAutocomplete";
+import { ComposerAutocompleteMenu } from "./ComposerAutocompleteMenu";
+import { formatContextMeterSummary } from "../state/contextCompaction";
+import type { ArtifactItem } from "../../artifacts/services/artifactStore";
+import type { ProjectItem } from "../../projects/components/projectTypes";
+import type { SkillItem } from "../../skills";
 
 const ProjectsIcon: React.FC<{ size?: number; className?: string }> = ({
   size = 15,
@@ -58,6 +85,18 @@ const ProjectsIcon: React.FC<{ size?: number; className?: string }> = ({
     <path d="M4 12h16l-1 7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2l-1-7Z" />
   </svg>
 );
+
+export interface ChatInputContextUsage {
+  usedTokens: number;
+  limitTokens: number;
+  messageCount: number;
+  hasCheckpoint: boolean;
+  canCompact: boolean;
+  isCompacting: boolean;
+  disabledReason?: string;
+  onCompact: () => void;
+  onCancelCompact?: () => void;
+}
 
 interface ChatInputProps {
   onSendMessage: (
@@ -85,6 +124,10 @@ interface ChatInputProps {
   placeholder?: string;
   selectedModel: AiModelId;
   onChangeModel: (model: AiModelId) => void;
+  selectedEffort?: EffortLevel;
+  onChangeEffort?: (effort: EffortLevel) => void;
+  swarmMode?: SwarmMode;
+  onChangeSwarmMode?: (mode: SwarmMode) => void;
   onOpenProjects?: () => void;
   onOpenPlugins?: () => void;
   onOpenSkills?: () => void;
@@ -98,6 +141,18 @@ interface ChatInputProps {
   isTemporaryChat?: boolean;
   draftScopeId?: string;
   onOpenSkillsModal?: () => void;
+  onNewChat?: () => void;
+  onToggleTemporaryChat?: () => void;
+  onExportChat?: () => void;
+  onOpenFind?: () => void;
+  onCompactContext?: () => void;
+  canCompactContext?: boolean;
+  isCompactingContext?: boolean;
+  compactDisabledReason?: string;
+  contextUsage?: ChatInputContextUsage;
+  enabledSkills?: readonly SkillItem[];
+  projects?: readonly ProjectItem[];
+  artifacts?: readonly ArtifactItem[];
 }
 
 const AVAILABLE_MODELS: AiModelOption[] = getChatModels().map((model) => ({
@@ -141,6 +196,40 @@ const OPENROUTER_NEMOTRON_ULTRA_OPTIONS = EFFORT_OPTIONS.filter((option) =>
 );
 const NO_EFFORT_OPTIONS: EffortOption[] = [];
 
+const SWARM_MODE_OPTIONS: ReadonlyArray<{
+  mode: SwarmMode;
+  label: string;
+  description: string;
+}> = [
+  {
+    mode: "auto",
+    label: "Auto",
+    description: "Sara decides direct vs swarm",
+  },
+  {
+    mode: "swarm",
+    label: "Swarm",
+    description: "Parallel specialist agents",
+  },
+  {
+    mode: "off",
+    label: "Direct",
+    description: "Single direct response",
+  },
+];
+
+function renderSwarmModeIcon(mode: SwarmMode, size = 13, className = "shrink-0") {
+  const props = { size, strokeWidth: 1.85, className, "aria-hidden": true as const };
+  switch (mode) {
+    case "auto":
+      return <Sparkles {...props} />;
+    case "swarm":
+      return <GitBranch {...props} />;
+    case "off":
+      return <Zap {...props} />;
+  }
+}
+
 function getEffortOptions(provider: string, modelId: AiModelId): EffortOption[] {
   if (provider === "google") return GOOGLE_EFFORT_OPTIONS;
   if (provider === "openai" || provider === "anthropic") return EFFORT_OPTIONS;
@@ -169,17 +258,35 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   placeholder = "Ask anything…",
   selectedModel,
   onChangeModel,
+  selectedEffort: controlledEffort,
+  onChangeEffort,
+  swarmMode = "auto",
+  onChangeSwarmMode,
   onOpenProjects,
   onOpenPlugins,
   onOpenSkills,
+  onOpenBenchmarks,
   onOpenProviders,
   initialText = "",
   initialTextNonce = 0,
   chapterContextLabel,
   stableFrame = false,
   landingMode = false,
+  isTemporaryChat = false,
   draftScopeId = "default",
   onOpenSkillsModal,
+  onNewChat,
+  onToggleTemporaryChat,
+  onExportChat,
+  onOpenFind,
+  onCompactContext,
+  canCompactContext = false,
+  isCompactingContext = false,
+  compactDisabledReason,
+  contextUsage,
+  enabledSkills,
+  projects,
+  artifacts,
 }) => {
   const { user } = useChatAuth();
   const userId = user?.uid ?? null;
@@ -353,6 +460,9 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     )
       return;
     setText(initialText);
+    setCursorPosition(initialText.length);
+    setDismissedTriggerKey(null);
+    setMenuActiveIndex(0);
     textareaRef.current?.focus();
   }, [initialText, initialTextNonce, userId, userGeneration]);
 
@@ -361,11 +471,27 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const [effortFlyoutBottomOffset, setEffortFlyoutBottomOffset] = useState(56);
   const [dropdownMaxHeight, setDropdownMaxHeight] = useState<number>(460);
   const [hasFlyoutRoom, setHasFlyoutRoom] = useState<boolean>(true);
-  const [selectedEffort, setSelectedEffort] = useState<EffortLevel>("Medium");
+  const [localEffort, setLocalEffort] = useState<EffortLevel>("Medium");
+  const selectedEffort = controlledEffort ?? localEffort;
+  const updateEffort = useCallback(
+    (next: EffortLevel) => {
+      setLocalEffort(next);
+      onChangeEffort?.(next);
+    },
+    [onChangeEffort]
+  );
   const [activeSubmenu, setActiveSubmenu] = useState<"effort" | null>(null);
   const [isPlusMenuOpen, setIsPlusMenuOpen] = useState(false);
   const [plusMenuDirection, setPlusMenuDirection] = useState<"up" | "down">("down");
   const [plusMenuMaxHeight, setPlusMenuMaxHeight] = useState<number>(360);
+  const [isSwarmMenuOpen, setIsSwarmMenuOpen] = useState(false);
+  const [swarmMenuDirection, setSwarmMenuDirection] = useState<"up" | "down">("up");
+  const [isContextMenuOpen, setIsContextMenuOpen] = useState(false);
+  const [contextMenuDirection, setContextMenuDirection] = useState<"up" | "down">("up");
+  const autocompleteListId = useId();
+  const [cursorPosition, setCursorPosition] = useState(initialText.length);
+  const [dismissedTriggerKey, setDismissedTriggerKey] = useState<string | null>(null);
+  const [menuActiveIndex, setMenuActiveIndex] = useState(0);
 
   useEffect(() => {
     if (!openQueuedMenuId) return;
@@ -387,12 +513,15 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       document.removeEventListener("keydown", handleEscape);
     };
   }, [openQueuedMenuId]);
+  const composerShellRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const modelMenuRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const plusMenuRef = useRef<HTMLDivElement>(null);
   const plusButtonRef = useRef<HTMLButtonElement>(null);
+  const swarmMenuRef = useRef<HTMLDivElement>(null);
+  const contextMenuRef = useRef<HTMLDivElement>(null);
   const modelHoverTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const setTextForCurrentDraft = (nextText: string) => {
@@ -410,6 +539,9 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     setDraftUserId(userId);
     setDraftScope(draftScopeId);
     setText("");
+    setCursorPosition(0);
+    setDismissedTriggerKey(null);
+    setMenuActiveIndex(0);
     setAttachments((previous) => {
       revokeChatAttachmentPreviewUrls(previous);
       return [];
@@ -420,6 +552,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     setFileError("");
     setIsFileDragActive(false);
     setActiveLightboxImage(null);
+    setIsContextMenuOpen(false);
   }, [draftScope, draftScopeId, draftUserId, isDictating, toggleDictation, userId]);
 
   useEffect(
@@ -483,14 +616,14 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
   useEffect(() => {
     if (supportsEffort && !effortOptions.some((option) => option.level === selectedEffort)) {
-      setSelectedEffort(
+      updateEffort(
         effortOptions.some((option) => option.level === "Medium")
           ? "Medium"
           : (effortOptions[0]?.level ?? "Medium")
       );
     }
     if (!supportsEffort && activeSubmenu === "effort") setActiveSubmenu(null);
-  }, [supportsEffort, effortOptions, selectedEffort, activeSubmenu]);
+  }, [supportsEffort, effortOptions, selectedEffort, activeSubmenu, updateEffort]);
 
   useEffect(() => {
     if (!isModelCatalogOpen) return;
@@ -540,7 +673,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
   // Clean Escape key handler for popovers and dropdowns without event listener leaks
   useEffect(() => {
-    if (!isModelDropdownOpen && !isPlusMenuOpen && !modelHoverCard) return;
+    if (!isModelDropdownOpen && !isPlusMenuOpen && !isSwarmMenuOpen && !isContextMenuOpen && !modelHoverCard) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         if (modelHoverCard) {
@@ -551,12 +684,16 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           setIsModelDropdownOpen(false);
         } else if (isPlusMenuOpen) {
           setIsPlusMenuOpen(false);
+        } else if (isSwarmMenuOpen) {
+          setIsSwarmMenuOpen(false);
+        } else if (isContextMenuOpen) {
+          setIsContextMenuOpen(false);
         }
       }
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [isModelDropdownOpen, isPlusMenuOpen, modelHoverCard, activeSubmenu]);
+  }, [isModelDropdownOpen, isPlusMenuOpen, isSwarmMenuOpen, isContextMenuOpen, modelHoverCard, activeSubmenu]);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -604,6 +741,30 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     }
   }, [isPlusMenuOpen]);
 
+  // Close swarm routing menu on outside click
+  useEffect(() => {
+    if (!isSwarmMenuOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (swarmMenuRef.current && !swarmMenuRef.current.contains(e.target as Node)) {
+        setIsSwarmMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [isSwarmMenuOpen]);
+
+  // Close context usage menu on outside click
+  useEffect(() => {
+    if (!isContextMenuOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (contextMenuRef.current && !contextMenuRef.current.contains(e.target as Node)) {
+        setIsContextMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [isContextMenuOpen]);
+
   // Support Cmd+U / Ctrl+U keyboard shortcut to attach files
   useEffect(() => {
     const handleShortcut = (e: KeyboardEvent) => {
@@ -617,7 +778,372 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     return () => window.removeEventListener("keydown", handleShortcut);
   }, [chapterContextLabel]);
 
+  const rawTrigger = useMemo(
+    () => (chapterContextLabel ? null : detectComposerTrigger(visibleText, cursorPosition)),
+    [chapterContextLabel, visibleText, cursorPosition]
+  );
+
+  const rawTriggerKey = rawTrigger
+    ? `${rawTrigger.kind}:${rawTrigger.replaceStart}`
+    : null;
+
+  const activeTrigger =
+    rawTrigger && rawTriggerKey !== dismissedTriggerKey ? rawTrigger : null;
+
+  const isAutocompleteOpen = activeTrigger !== null;
+
+  const allSlashCommands = useMemo(
+    () =>
+      buildSlashCommands({
+        hasNewChat: Boolean(onNewChat),
+        hasToggleTemp: Boolean(onToggleTemporaryChat),
+        isTemporaryChat: Boolean(isTemporaryChat),
+        hasCompact: Boolean(onCompactContext),
+        canCompact: Boolean(canCompactContext) && !isCompactingContext,
+        compactDisabledReason: isCompactingContext
+          ? "Compacting context…"
+          : compactDisabledReason,
+        hasSwarmMode: Boolean(onChangeSwarmMode),
+        swarmMode,
+        hasOpenFiles: true,
+        hasOpenSkills: Boolean(onOpenSkillsModal || onOpenSkills),
+        hasOpenProjects: Boolean(onOpenProjects),
+        hasOpenProviders: Boolean(onOpenProviders),
+        hasOpenPlugins: Boolean(onOpenPlugins),
+        hasOpenBenchmarks: Boolean(onOpenBenchmarks),
+        hasExport: Boolean(onExportChat),
+        hasFind: Boolean(onOpenFind),
+        hasDraftContent:
+          visibleText.trim().length > 0 || visibleAttachments.length > 0,
+      }),
+    [
+      onNewChat,
+      onToggleTemporaryChat,
+      isTemporaryChat,
+      onCompactContext,
+      canCompactContext,
+      isCompactingContext,
+      compactDisabledReason,
+      onChangeSwarmMode,
+      swarmMode,
+      onOpenSkillsModal,
+      onOpenSkills,
+      onOpenProjects,
+      onOpenProviders,
+      onOpenPlugins,
+      onOpenBenchmarks,
+      onExportChat,
+      onOpenFind,
+      visibleText,
+      visibleAttachments.length,
+    ]
+  );
+
+  const allMentionItems = useMemo(
+    () =>
+      buildMentionItems({
+        attachments: visibleAttachments,
+        enabledSkills,
+        projects,
+        artifacts,
+      }),
+    [visibleAttachments, enabledSkills, projects, artifacts]
+  );
+
+  const slashCommands = useMemo(() => {
+    if (!activeTrigger || activeTrigger.kind !== "slash") return [];
+    return filterSlashCommands(allSlashCommands, activeTrigger.query);
+  }, [activeTrigger, allSlashCommands]);
+
+  const mentionItems = useMemo(() => {
+    if (!activeTrigger || activeTrigger.kind !== "mention") return [];
+    return filterMentionItems(allMentionItems, activeTrigger.query);
+  }, [activeTrigger, allMentionItems]);
+
+  const currentAutocompleteCount =
+    activeTrigger?.kind === "slash"
+      ? slashCommands.length
+      : activeTrigger?.kind === "mention"
+        ? mentionItems.length
+        : 0;
+
+  const clampedActiveIndex =
+    currentAutocompleteCount > 0
+      ? Math.min(Math.max(0, menuActiveIndex), currentAutocompleteCount - 1)
+      : 0;
+
+  useEffect(() => {
+    if (!isAutocompleteOpen || !rawTriggerKey) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        composerShellRef.current &&
+        !composerShellRef.current.contains(event.target as Node)
+      ) {
+        setDismissedTriggerKey(rawTriggerKey);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [isAutocompleteOpen, rawTriggerKey]);
+
+  const syncCursorFromTextarea = (
+    target: HTMLTextAreaElement,
+    textChanged: boolean,
+    nextText = visibleText
+  ) => {
+    const nextCursor = target.selectionStart ?? nextText.length;
+    setCursorPosition(nextCursor);
+    const nextTrigger = chapterContextLabel
+      ? null
+      : detectComposerTrigger(nextText, nextCursor);
+    const nextTriggerKey = nextTrigger
+      ? `${nextTrigger.kind}:${nextTrigger.replaceStart}`
+      : null;
+    if (dismissedTriggerKey !== null && nextTriggerKey !== dismissedTriggerKey) {
+      setDismissedTriggerKey(null);
+    }
+    if (textChanged || nextTriggerKey !== rawTriggerKey) {
+      setMenuActiveIndex(0);
+    }
+  };
+
+  const focusComposerAt = (nextCursor: number, allowFocus = true) => {
+    requestAnimationFrame(() => {
+      const textarea = textareaRef.current;
+      if (!textarea) return;
+      if (allowFocus) {
+        textarea.focus();
+      }
+      if (document.activeElement === textarea) {
+        textarea.setSelectionRange(nextCursor, nextCursor);
+      }
+    });
+  };
+
+  const executeSlashCommand = (command: ComposerSlashCommand) => {
+    if (
+      command.disabled ||
+      !activeTrigger ||
+      activeTrigger.kind !== "slash" ||
+      !draftBelongsToCurrentIdentity ||
+      !isCurrentDraftIdentity(userId, userGeneration) ||
+      currentUserIdRef.current !== userId
+    ) {
+      return;
+    }
+
+    if (command.id === "clear") {
+      setText("");
+      setAttachments((previous) => {
+        revokeChatAttachmentPreviewUrls(previous);
+        return [];
+      });
+      attachmentsRef.current = [];
+      setFileError("");
+      setFileReadProgress(null);
+      setCursorPosition(0);
+      setDismissedTriggerKey(null);
+      setMenuActiveIndex(0);
+      if (textareaRef.current) {
+        textareaRef.current.style.height = "auto";
+      }
+      focusComposerAt(0, true);
+      return;
+    }
+
+    const { nextText, nextCursor } = replaceTriggerToken(
+      visibleText,
+      activeTrigger,
+      ""
+    );
+    setTextForCurrentDraft(nextText);
+    setCursorPosition(nextCursor);
+    setDismissedTriggerKey(null);
+    setMenuActiveIndex(0);
+
+    let opensExternalUi = false;
+    switch (command.id) {
+      case "new":
+        onNewChat?.();
+        break;
+      case "temp":
+        onToggleTemporaryChat?.();
+        break;
+      case "compact":
+        onCompactContext?.();
+        break;
+      case "auto":
+        onChangeSwarmMode?.("auto");
+        break;
+      case "swarm":
+        onChangeSwarmMode?.("swarm");
+        break;
+      case "direct":
+        onChangeSwarmMode?.("off");
+        break;
+      case "files":
+        opensExternalUi = true;
+        fileInputRef.current?.click();
+        break;
+      case "skills":
+        opensExternalUi = true;
+        if (onOpenSkillsModal) {
+          onOpenSkillsModal();
+        } else {
+          onOpenSkills?.();
+        }
+        break;
+      case "projects":
+        opensExternalUi = true;
+        onOpenProjects?.();
+        break;
+      case "providers":
+        opensExternalUi = true;
+        onOpenProviders?.();
+        break;
+      case "plugins":
+        opensExternalUi = true;
+        onOpenPlugins?.();
+        break;
+      case "benchmarks":
+        opensExternalUi = true;
+        onOpenBenchmarks?.();
+        break;
+      case "export":
+        onExportChat?.();
+        break;
+      case "find":
+        opensExternalUi = true;
+        onOpenFind?.();
+        break;
+    }
+
+    focusComposerAt(nextCursor, !opensExternalUi);
+  };
+
+  const selectMentionItem = (item: ComposerMentionItem) => {
+    if (
+      !activeTrigger ||
+      activeTrigger.kind !== "mention" ||
+      !draftBelongsToCurrentIdentity ||
+      !isCurrentDraftIdentity(userId, userGeneration) ||
+      currentUserIdRef.current !== userId
+    ) {
+      return;
+    }
+
+    if (item.action === "attach_file") {
+      const { nextText, nextCursor } = replaceTriggerToken(
+        visibleText,
+        activeTrigger,
+        ""
+      );
+      setTextForCurrentDraft(nextText);
+      setCursorPosition(nextCursor);
+      setDismissedTriggerKey(null);
+      setMenuActiveIndex(0);
+      fileInputRef.current?.click();
+      focusComposerAt(nextCursor, false);
+      return;
+    }
+
+    if (item.action === "open_skills") {
+      const { nextText, nextCursor } = replaceTriggerToken(
+        visibleText,
+        activeTrigger,
+        ""
+      );
+      setTextForCurrentDraft(nextText);
+      setCursorPosition(nextCursor);
+      setDismissedTriggerKey(null);
+      setMenuActiveIndex(0);
+      if (onOpenSkillsModal) {
+        onOpenSkillsModal();
+      } else {
+        onOpenSkills?.();
+      }
+      focusComposerAt(nextCursor, false);
+      return;
+    }
+
+    if (item.attachment) {
+      const nextAttachment = item.attachment;
+      if (!attachmentsRef.current.some((att) => att.id === nextAttachment.id)) {
+        setAttachments((current) =>
+          current.some((att) => att.id === nextAttachment.id)
+            ? current
+            : [...current, nextAttachment]
+        );
+      }
+    }
+
+    const { nextText, nextCursor } = replaceTriggerToken(
+      visibleText,
+      activeTrigger,
+      item.insertText
+    );
+    setTextForCurrentDraft(nextText);
+    setCursorPosition(nextCursor);
+    setDismissedTriggerKey(null);
+    setMenuActiveIndex(0);
+    focusComposerAt(nextCursor, true);
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (isAutocompleteOpen && activeTrigger) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        if (rawTriggerKey) {
+          setDismissedTriggerKey(rawTriggerKey);
+        }
+        return;
+      }
+
+      if (currentAutocompleteCount > 0) {
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          setMenuActiveIndex(
+            (prev) =>
+              (Math.min(prev, currentAutocompleteCount - 1) + 1) %
+              currentAutocompleteCount
+          );
+          return;
+        }
+
+        if (e.key === "ArrowUp") {
+          e.preventDefault();
+          setMenuActiveIndex(
+            (prev) =>
+              (Math.min(prev, currentAutocompleteCount - 1) -
+                1 +
+                currentAutocompleteCount) %
+              currentAutocompleteCount
+          );
+          return;
+        }
+
+        if (
+          e.key === "Tab" ||
+          (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing)
+        ) {
+          e.preventDefault();
+          if (activeTrigger.kind === "slash") {
+            const activeCommand = slashCommands[clampedActiveIndex];
+            if (activeCommand && !activeCommand.disabled) {
+              executeSlashCommand(activeCommand);
+            }
+          } else {
+            const activeMention = mentionItems[clampedActiveIndex];
+            if (activeMention) {
+              selectMentionItem(activeMention);
+            }
+          }
+          return;
+        }
+      }
+    }
+
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       if (!isThinking || onQueueMessage) handleSubmit();
@@ -666,6 +1192,9 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     );
     if (didSend === false) return;
     setText("");
+    setCursorPosition(0);
+    setDismissedTriggerKey(null);
+    setMenuActiveIndex(0);
     setAttachments([]);
     setFileError("");
     if (textareaRef.current) {
@@ -766,6 +1295,30 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     setModelHoverCard(null);
   };
 
+  const showSwarmSelector = !chapterContextLabel && Boolean(onChangeSwarmMode);
+  const activeSwarmOption =
+    SWARM_MODE_OPTIONS.find((option) => option.mode === swarmMode) ?? SWARM_MODE_OPTIONS[0];
+  const showContextMeter = Boolean(
+    !chapterContextLabel &&
+      !isTemporaryChat &&
+      contextUsage &&
+      (contextUsage.messageCount > 0 || contextUsage.hasCheckpoint)
+  );
+  const contextMeter = useMemo(
+    () =>
+      contextUsage
+        ? formatContextMeterSummary({
+            usedTokens: contextUsage.usedTokens,
+            limitTokens: contextUsage.limitTokens,
+          })
+        : null,
+    [contextUsage]
+  );
+
+  useEffect(() => {
+    if (!showContextMeter) setIsContextMenuOpen(false);
+  }, [showContextMeter]);
+
   return (
     <>
       <div
@@ -855,6 +1408,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           </section>
         )}
         <div
+          ref={composerShellRef}
           onDragEnter={(event) => {
             if (chapterContextLabel) return;
             if (!Array.from(event.dataTransfer.types).includes("Files")) return;
@@ -1026,14 +1580,44 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             </div>
           )}
 
+          {isAutocompleteOpen && activeTrigger && (
+            <ComposerAutocompleteMenu
+              id={autocompleteListId}
+              kind={activeTrigger.kind}
+              query={activeTrigger.query}
+              commands={slashCommands}
+              mentions={mentionItems}
+              activeIndex={clampedActiveIndex}
+              placement={landingMode ? "down" : "up"}
+              onHoverIndex={setMenuActiveIndex}
+              onSelectCommand={executeSlashCommand}
+              onSelectMention={selectMentionItem}
+            />
+          )}
+
           {/* Text input area */}
           <textarea
             data-chat-initial-focus
             data-testid="chat-composer"
             aria-label="Message"
+            aria-autocomplete={chapterContextLabel ? undefined : "list"}
+            aria-expanded={chapterContextLabel ? undefined : isAutocompleteOpen}
+            aria-controls={isAutocompleteOpen ? autocompleteListId : undefined}
+            aria-activedescendant={
+              isAutocompleteOpen && currentAutocompleteCount > 0
+                ? `${autocompleteListId}-option-${clampedActiveIndex}`
+                : undefined
+            }
             ref={textareaRef}
             value={visibleText}
-            onChange={(e) => setTextForCurrentDraft(e.target.value)}
+            onChange={(e) => {
+              const nextValue = e.target.value;
+              setTextForCurrentDraft(nextValue);
+              syncCursorFromTextarea(e.target, true, nextValue);
+            }}
+            onClick={(e) => syncCursorFromTextarea(e.currentTarget, false)}
+            onKeyUp={(e) => syncCursorFromTextarea(e.currentTarget, false)}
+            onFocus={(e) => syncCursorFromTextarea(e.currentTarget, false)}
             onKeyDown={handleKeyDown}
             placeholder={
               isDictating
@@ -1075,6 +1659,12 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                       setPlusMenuDirection(isUp ? "up" : "down");
                       const availableHeight = Math.max(180, (isUp ? spaceAbove : spaceBelow) - 16);
                       setPlusMenuMaxHeight(Math.min(360, availableHeight));
+                      setIsModelDropdownOpen(false);
+                      setActiveSubmenu(null);
+                      setModelHoverCard(null);
+                      setIsSwarmMenuOpen(false);
+                      setIsContextMenuOpen(false);
+                      if (rawTriggerKey) setDismissedTriggerKey(rawTriggerKey);
                       setIsPlusMenuOpen(true);
                     }
                   }}
@@ -1236,6 +1826,59 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                       </div>
                       <ChevronRight size={13} className="text-neutral-400 shrink-0" />
                     </button>
+
+                    {showContextMeter && contextUsage && (
+                      <>
+                        <div className="my-1 border-t border-neutral-100" />
+                        <button
+                          type="button"
+                          disabled={!contextUsage.isCompacting && !contextUsage.canCompact}
+                          title={
+                            !contextUsage.isCompacting && !contextUsage.canCompact
+                              ? contextUsage.disabledReason
+                              : undefined
+                          }
+                          onClick={() => {
+                            setIsPlusMenuOpen(false);
+                            if (contextUsage.isCompacting) {
+                              contextUsage.onCancelCompact?.();
+                            } else {
+                              contextUsage.onCompact();
+                            }
+                          }}
+                          className="w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between hover:bg-neutral-50 transition-colors cursor-pointer border-0 group disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            {contextUsage.isCompacting ? (
+                              <LoaderCircle
+                                size={15}
+                                className="animate-spin text-neutral-600 shrink-0"
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <Minimize2
+                                size={15}
+                                strokeWidth={1.75}
+                                className="text-neutral-600 group-hover:text-neutral-900 shrink-0"
+                                aria-hidden="true"
+                              />
+                            )}
+                            <div className="min-w-0">
+                              <span className="block text-[12px] text-neutral-800 font-normal">
+                                {contextUsage.isCompacting ? "Cancel compaction" : "Compact context"}
+                              </span>
+                              {!contextUsage.isCompacting &&
+                                !contextUsage.canCompact &&
+                                contextUsage.disabledReason && (
+                                  <span className="block truncate text-[10px] text-neutral-400">
+                                    {contextUsage.disabledReason}
+                                  </span>
+                                )}
+                            </div>
+                          </div>
+                        </button>
+                      </>
+                    )}
                       </div>
                     );
                     return window.innerWidth < 768 ? createPortal(menu, document.body) : menu;
@@ -1248,7 +1891,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             <div className="-ms-1.5 flex min-w-0 flex-1 items-center gap-1 sm:ms-0 sm:gap-2">
 
               {/* Model selector dropdown */}
-              <div className="relative mr-auto" ref={dropdownRef}>
+              <div className={showSwarmSelector ? "relative" : "relative mr-auto"} ref={dropdownRef}>
                 <button
                   type="button"
                   onClick={(e) => {
@@ -1286,6 +1929,10 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                           : 8
                       );
                       setHasFlyoutRoom(spaceRight >= 304 && window.innerWidth >= 768);
+                      setIsPlusMenuOpen(false);
+                      setIsSwarmMenuOpen(false);
+                      setIsContextMenuOpen(false);
+                      if (rawTriggerKey) setDismissedTriggerKey(rawTriggerKey);
                       setIsModelDropdownOpen(true);
                       setActiveSubmenu(null);
                     }
@@ -1347,7 +1994,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                                 type="button"
                                 aria-pressed={isEffortActive}
                                 onClick={() => {
-                                  setSelectedEffort(opt.level);
+                                  updateEffort(opt.level);
                                   setActiveSubmenu(null);
                                 }}
                                 className={`w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between transition-colors cursor-pointer border-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
@@ -1414,7 +2061,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                                   type="button"
                                   aria-pressed={isEffortActive}
                                   onClick={() => {
-                                    setSelectedEffort(opt.level);
+                                    updateEffort(opt.level);
                                     setActiveSubmenu(null);
                                   }}
                                   className={`w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between transition-colors cursor-pointer border-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
@@ -1680,6 +2327,273 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   })()
                 )}
               </div>
+
+              {showSwarmSelector && (
+                <div className="relative mr-auto" ref={swarmMenuRef}>
+                  <button
+                    type="button"
+                    data-testid="chat-swarm-mode-trigger"
+                    aria-haspopup="menu"
+                    aria-expanded={isSwarmMenuOpen}
+                    aria-label={`Routing mode: ${activeSwarmOption.label}. ${activeSwarmOption.description}`}
+                    title={`${activeSwarmOption.label} — ${activeSwarmOption.description}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (isSwarmMenuOpen) {
+                        setIsSwarmMenuOpen(false);
+                      } else {
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        const spaceBelow = window.innerHeight - rect.bottom;
+                        const spaceAbove = rect.top;
+                        setSwarmMenuDirection(
+                          spaceBelow < 220 && spaceAbove > spaceBelow ? "up" : "down"
+                        );
+                        setIsModelDropdownOpen(false);
+                        setActiveSubmenu(null);
+                        setModelHoverCard(null);
+                        setIsPlusMenuOpen(false);
+                        setIsContextMenuOpen(false);
+                        if (rawTriggerKey) setDismissedTriggerKey(rawTriggerKey);
+                        setIsSwarmMenuOpen(true);
+                      }
+                    }}
+                    className={`h-[28px] shrink-0 flex items-center gap-1 rounded-md px-2 py-1 text-[12px] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                      swarmMode !== "auto"
+                        ? "bg-neutral-100 text-neutral-900 font-medium"
+                        : isSwarmMenuOpen
+                          ? "bg-neutral-100 text-neutral-950 font-[440]"
+                          : "font-[440] text-neutral-600 hover:bg-neutral-100/80 hover:text-neutral-950"
+                    }`}
+                  >
+                    {renderSwarmModeIcon(swarmMode, 13)}
+                    <span className={swarmMode === "auto" ? "hidden sm:inline" : ""}>
+                      {activeSwarmOption.label}
+                    </span>
+                  </button>
+
+                  {isSwarmMenuOpen && (
+                    <div
+                      role="menu"
+                      aria-label="Routing mode"
+                      onClick={(e) => e.stopPropagation()}
+                      className={`absolute left-0 w-64 rounded-2xl bg-white border-0 shadow-2xl ring-1 ring-black/5 p-1.5 z-50 text-[12px] animate-in fade-in zoom-in-95 duration-100 select-none max-md:fixed max-md:left-2 max-md:right-2 max-md:top-auto max-md:w-auto max-md:bottom-[calc(5rem+env(safe-area-inset-bottom))] max-md:mb-0 ${
+                        swarmMenuDirection === "up" ? "bottom-full mb-2" : "top-full mt-2"
+                      }`}
+                    >
+                      {SWARM_MODE_OPTIONS.map((option) => {
+                        const isActive = option.mode === swarmMode;
+                        return (
+                          <button
+                            key={option.mode}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              onChangeSwarmMode?.(option.mode);
+                              setIsSwarmMenuOpen(false);
+                            }}
+                            className={`w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between gap-2.5 transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                              isActive
+                                ? "bg-neutral-100 text-neutral-950 font-medium"
+                                : "text-neutral-700 hover:bg-neutral-50"
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              {renderSwarmModeIcon(
+                                option.mode,
+                                15,
+                                isActive
+                                  ? "shrink-0 text-neutral-900"
+                                  : "shrink-0 text-neutral-500"
+                              )}
+                              <div className="min-w-0">
+                                <div className="truncate text-[12px] font-medium text-neutral-900">
+                                  {option.label}
+                                </div>
+                                <div className="truncate text-[11px] font-normal text-neutral-500">
+                                  {option.description}
+                                </div>
+                              </div>
+                            </div>
+                            {isActive && (
+                              <Check size={14} className="shrink-0 text-neutral-900 stroke-[2.25]" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {showContextMeter && contextUsage && contextMeter && (
+                <div className="relative shrink-0" ref={contextMenuRef}>
+                  <button
+                    type="button"
+                    data-testid="chat-context-meter-trigger"
+                    aria-haspopup="dialog"
+                    aria-expanded={isContextMenuOpen}
+                    aria-label={`Context window ${contextMeter.formattedPercent} used (~${contextMeter.formattedUsed} of ${contextMeter.formattedLimit} tokens)`}
+                    title={`Context: ~${contextMeter.formattedUsed} / ${contextMeter.formattedLimit} (${contextMeter.formattedPercent})`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (isContextMenuOpen) {
+                        setIsContextMenuOpen(false);
+                      } else {
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        const spaceBelow = window.innerHeight - rect.bottom;
+                        const spaceAbove = rect.top;
+                        setContextMenuDirection(
+                          spaceBelow < 220 && spaceAbove > spaceBelow ? "up" : "down"
+                        );
+                        setIsModelDropdownOpen(false);
+                        setActiveSubmenu(null);
+                        setModelHoverCard(null);
+                        setIsPlusMenuOpen(false);
+                        setIsSwarmMenuOpen(false);
+                        if (rawTriggerKey) setDismissedTriggerKey(rawTriggerKey);
+                        setIsContextMenuOpen(true);
+                      }
+                    }}
+                    className={`h-[28px] shrink-0 flex items-center gap-1.5 rounded-md px-2 py-1 text-[12px] tabular-nums transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                      isContextMenuOpen ||
+                      contextMeter.tone !== "normal" ||
+                      contextUsage.isCompacting
+                        ? "bg-neutral-100 text-neutral-900 font-medium"
+                        : "font-[440] text-neutral-500 hover:bg-neutral-100/80 hover:text-neutral-900"
+                    }`}
+                  >
+                    {contextUsage.isCompacting ? (
+                      <LoaderCircle
+                        size={13}
+                        className="animate-spin text-neutral-700"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      (() => {
+                        const ringCircumference = 2 * Math.PI * 5.5;
+                        const ringOffset =
+                          ringCircumference * (1 - contextMeter.percent / 100);
+                        return (
+                          <svg
+                            width={14}
+                            height={14}
+                            viewBox="0 0 16 16"
+                            fill="none"
+                            aria-hidden="true"
+                            className="shrink-0 -rotate-90"
+                          >
+                            <circle
+                              cx={8}
+                              cy={8}
+                              r={5.5}
+                              stroke="#e5e5e5"
+                              strokeWidth={1.75}
+                            />
+                            <circle
+                              cx={8}
+                              cy={8}
+                              r={5.5}
+                              stroke="currentColor"
+                              strokeWidth={1.75}
+                              strokeLinecap="round"
+                              strokeDasharray={ringCircumference}
+                              strokeDashoffset={ringOffset}
+                            />
+                          </svg>
+                        );
+                      })()
+                    )}
+                    <span className="font-mono text-[11px] leading-none">
+                      {contextMeter.formattedPercent}
+                    </span>
+                  </button>
+
+                  {isContextMenuOpen && (
+                    <div
+                      role="dialog"
+                      aria-label="Context window usage"
+                      onClick={(e) => e.stopPropagation()}
+                      className={`absolute right-0 w-64 rounded-2xl bg-white border-0 shadow-2xl ring-1 ring-black/5 p-3 z-50 text-[12px] text-neutral-700 select-none max-md:fixed max-md:left-2 max-md:right-2 max-md:top-auto max-md:w-auto max-md:bottom-[calc(5rem+env(safe-area-inset-bottom))] max-md:mb-0 ${
+                        contextMenuDirection === "up" ? "bottom-full mb-2" : "top-full mt-2"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-medium text-neutral-900">Context window</span>
+                        <span className="font-mono text-[11px] font-medium text-neutral-900 tabular-nums">
+                          {contextMeter.formattedPercent}
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-neutral-100 mt-2">
+                        <div
+                          className={`h-full rounded-full transition-all ${
+                            contextMeter.tone === "warning"
+                              ? "bg-neutral-700"
+                              : "bg-neutral-900"
+                          }`}
+                          style={{ width: `${contextMeter.percent}%` }}
+                        />
+                      </div>
+                      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5">
+                        <span className="tabular-nums font-mono text-[11px] text-neutral-500">
+                          ~{contextMeter.formattedUsed} / {contextMeter.formattedLimit} tokens
+                        </span>
+                        {contextUsage.hasCheckpoint && (
+                          <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-medium text-neutral-600">
+                            Checkpoint active
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-neutral-400 mt-1.5 leading-4">
+                        Auto-compacts at 80% to preserve long-chat speed.
+                      </p>
+                      <div className="mt-2.5 pt-2 border-t border-neutral-100">
+                        {contextUsage.isCompacting ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              contextUsage.onCancelCompact?.();
+                              setIsContextMenuOpen(false);
+                            }}
+                            className="w-full text-left px-2.5 py-2 rounded-xl flex items-center gap-2 text-[12px] font-medium text-neutral-800 hover:bg-neutral-50 transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                          >
+                            <LoaderCircle
+                              size={14}
+                              className="animate-spin text-neutral-600 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span>Cancel compaction</span>
+                          </button>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              disabled={!contextUsage.canCompact}
+                              onClick={() => {
+                                contextUsage.onCompact();
+                                setIsContextMenuOpen(false);
+                              }}
+                              className="w-full text-left px-2.5 py-2 rounded-xl flex items-center gap-2 text-[12px] font-medium text-neutral-800 hover:bg-neutral-50 transition-colors cursor-pointer border-0 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                            >
+                              <Minimize2
+                                size={14}
+                                strokeWidth={1.75}
+                                className="text-neutral-600 shrink-0"
+                                aria-hidden="true"
+                              />
+                              <span>Compact context</span>
+                            </button>
+                            {!contextUsage.canCompact && contextUsage.disabledReason && (
+                              <p className="mt-1 text-[11px] text-neutral-400">
+                                {contextUsage.disabledReason}
+                              </p>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Send action stays available for follow-ups while generation can be stopped separately. */}
               {isThinking ? (

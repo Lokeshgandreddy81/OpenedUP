@@ -2,7 +2,7 @@ import { getProviderChatRequestConfig } from "../../customize/publicApi";
 import { authenticatedChatFetch, consumeChatStream, formatChatRequestError } from "../../../app/api/chatApi";
 import { chatAttachmentsForContext, chatImageAttachments, type ChatAttachmentFile } from "../../../app/files/chatAttachments";
 import { base64ToBlob, uploadBlobForProcessing } from "../../../app/files/storageUploads";
-import type { ChatConversation, ChatMessage, AiModelId, EffortLevel } from "../components/chatTypes";
+import type { ChatConversation, ChatMessage, AiModelId, EffortLevel, SwarmMode } from "../components/chatTypes";
 import type { ComputedRow } from "@charan-interiors/contracts";
 import type { SkillItem } from "../../skills";
 import { chatRunStore } from "../state/chatRunStore";
@@ -30,6 +30,7 @@ export interface ChatRunExecutionRequest extends ChatRunExecutionContext {
   text: string;
   model: AiModelId;
   effort?: EffortLevel;
+  swarmMode?: SwarmMode;
   priorMessagesOverride?: ChatMessage[];
   attachments?: ChatAttachmentFile[];
   /** Explicit target used by background queue dispatch; selection must not retarget it. */
@@ -63,6 +64,7 @@ export function createQueuedRunRequest(
     text: queued.text,
     model: queued.model,
     effort: queued.effort,
+    ...(queued.swarmMode ? { swarmMode: queued.swarmMode } : {}),
     attachments: [...queued.attachments],
     priorMessagesOverride: messages,
     dispatchRunKey: run.runKey,
@@ -106,6 +108,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
     text,
     model,
     effort = "Medium",
+    swarmMode,
     priorMessagesOverride,
     attachments = [],
     ...context
@@ -600,6 +603,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
       model,
       ...providerConfig.customModelFields,
       effort,
+      ...(swarmMode ? { swarmMode } : {}),
       packageSkillIds: enabledSkills.map((skill) => skill.id),
     });
     const requestInit = {
@@ -874,6 +878,34 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
               runKey,
               "Your reply is visible here, but could not be saved to chat history."
             );
+          } else if (chatRunStore.isCurrentIdentity(ownerUserId)) {
+            const savedData = (await saveResponse.json().catch(() => null)) as {
+              message?: { id?: string; sequence?: number };
+            } | null;
+            const savedId = savedData?.message?.id;
+            const savedSequence = savedData?.message?.sequence;
+            if (savedId && chatRunStore.isCurrentIdentity(ownerUserId)) {
+              chatConversationStore.setConversations((prev) =>
+                prev.map((conv) =>
+                  conv.id === targetId
+                    ? {
+                        ...conv,
+                        messages: conv.messages.map((m) =>
+                          m.id === msgId
+                            ? {
+                                ...m,
+                                id: savedId,
+                                ...(typeof savedSequence === "number"
+                                  ? { sequence: savedSequence }
+                                  : {}),
+                              }
+                            : m
+                        ),
+                      }
+                    : conv
+                )
+              );
+            }
           }
         } catch (error: unknown) {
           chatRunStore.setSaveMessageWarning(
@@ -898,7 +930,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
           timestamp: new Date().toISOString(),
           isStreaming: false,
           actionChips: ["Check provider connection"],
-          retryPayload: { prompt: text, model, effort, attachments },
+          retryPayload: { prompt: text, model, effort, attachments, ...(swarmMode ? { swarmMode } : {}) },
         };
 
         if (isTemporaryChat) {
@@ -978,7 +1010,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
           ...(requestProgress.mode === "swarm"
             ? { swarmState: { ...requestProgress.swarm, phase: "cancelled" as const } }
             : {}),
-          retryPayload: { prompt: text, model, effort, attachments },
+          retryPayload: { prompt: text, model, effort, attachments, ...(swarmMode ? { swarmMode } : {}) },
         };
         if (isTemporaryChat) {
           chatConversationStore.setTemporaryMessages((prev) =>
@@ -1059,7 +1091,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
             },
           }
         : {}),
-      retryPayload: { prompt: text, model, effort, attachments },
+      retryPayload: { prompt: text, model, effort, attachments, ...(swarmMode ? { swarmMode } : {}) },
     };
 
     if (pendingStreamMessageId) {

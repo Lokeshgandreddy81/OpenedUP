@@ -2,7 +2,7 @@ import type { LiveChatProgress } from "../components/thinkingProgress";
 import type { ChatClarificationRequest } from "@charan-interiors/contracts";
 import type { ChatRunExecutionRequest } from "./chatRunExecutor";
 import type { ChatAttachmentFile } from "../../../app/files/chatAttachments";
-import type { AiModelId, EffortLevel } from "../components/chatTypes";
+import type { AiModelId, EffortLevel, SwarmMode } from "../components/chatTypes";
 
 export type ChatRunStatus = "streaming" | "completed" | "stopped" | "error";
 
@@ -34,6 +34,7 @@ export interface QueuedChatMessage {
   text: string;
   model: AiModelId;
   effort?: EffortLevel;
+  swarmMode?: SwarmMode;
   attachments: ChatAttachmentFile[];
   queuedAt: number;
 }

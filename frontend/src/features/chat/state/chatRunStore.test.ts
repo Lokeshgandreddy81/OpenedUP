@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ChatRunStore, MAX_CONCURRENT_CLIENT_STREAMS } from "./chatRunStore";
+import { chatRunStore, ChatRunStore, MAX_CONCURRENT_CLIENT_STREAMS } from "./chatRunStore";
 import type { QueuedChatMessage } from "./chatRunStore";
+import { createQueuedRunRequest } from "./chatRunExecutor";
+import type { SwarmMode } from "../components/chatTypes";
 
 function start(store: ChatRunStore, runKey: string, ownerUserId: string | null = "user-a") {
   const result = store.startRun({ runKey, ownerUserId });
@@ -242,4 +244,54 @@ test("settled errors and stops retain queued items without automatic dispatch", 
   store.settleRun("conversation-stop");
   assert.equal(store.takeNextCompletedMessage("conversation-stop"), null);
   assert.equal(store.removeQueuedMessage("conversation-stop", "keep-stop")?.id, "keep-stop");
+});
+
+test("enqueueMessage and createQueuedRunRequest preserve swarmMode", () => {
+  chatRunStore.setIdentity("user-swarm");
+  try {
+    const startResult = chatRunStore.startRun({
+      runKey: "conversation-swarm",
+      conversationId: "conversation-swarm",
+      ownerUserId: "user-swarm",
+    });
+    assert.equal(startResult.ok, true);
+
+    const modes: SwarmMode[] = ["swarm", "off", "auto"];
+    for (const mode of modes) {
+      assert.equal(
+        chatRunStore.enqueueMessage("conversation-swarm", {
+          ...queued(`msg-${mode}`, `prompt-${mode}`),
+          swarmMode: mode,
+        }),
+        "queued"
+      );
+    }
+
+    assert.equal(chatRunStore.completeRun("conversation-swarm", "conversation-swarm"), true);
+    assert.equal(chatRunStore.settleRun("conversation-swarm"), true);
+
+    const baseContext = {
+      activeConversation: null,
+      activeConversationId: "conversation-swarm",
+      conversations: [],
+      docTitle: "Test",
+      enabledSkills: [],
+      isTemporaryChat: false,
+      temporaryMessages: [],
+      temporaryRunKey: "temporary:test",
+      user: { uid: "user-swarm" },
+      chapters: [],
+    };
+
+    for (const mode of modes) {
+      const nextQueued = chatRunStore.takeNextCompletedMessage("conversation-swarm");
+      assert.ok(nextQueued);
+      assert.equal(nextQueued.swarmMode, mode);
+      const nextRequest = createQueuedRunRequest(baseContext, "conversation-swarm", nextQueued);
+      assert.ok(nextRequest);
+      assert.equal(nextRequest.swarmMode, mode);
+    }
+  } finally {
+    chatRunStore.setIdentity(null);
+  }
 });
