@@ -836,7 +836,7 @@ test.describe("comparison workspace integration", () => {
     await expect(desktopSubmission).toContainText("A: Capacity is constrained");
 
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto("/intelligent-ui-chat-preview.html?case=decision-guide");
+    await page.goto("/intelligent-ui-chat-preview.html?case=decision-guide&conversation=decision-guide-mobile");
     guide = page.getByRole("region", { name: "Choose a delivery approach" });
     await expect(guide).toBeVisible();
     await expect(guide.getByRole("button", { name: "Next" })).toBeDisabled();
