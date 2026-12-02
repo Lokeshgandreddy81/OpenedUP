@@ -51,12 +51,14 @@ import {
 import type {
   ChatConversation,
   ChatMessage,
+  ChatQuote,
   AiModelId,
   EffortLevel,
   ResponseVersion,
   SwarmMode,
 } from "./chatTypes";
 import { extractPriorVersions, selectMessageVersion } from "../state/responseVersions";
+import { addUniqueQuote } from "../state/chatQuotes";
 import {
   getModelMeta,
   type ChatClarificationRequest,
@@ -239,6 +241,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const [swarmMode, setSwarmMode] = useState<SwarmMode>("auto");
   const [composerDraftPrompt, setComposerDraftPrompt] = useState("");
   const [composerDraftNonce, setComposerDraftNonce] = useState(0);
+  const [composerQuotes, setComposerQuotes] = useState<ChatQuote[]>([]);
   const [inspectedSubagent, setInspectedSubagent] = useState<{
     runKey: string;
     swarmId: string;
@@ -723,6 +726,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const [isCustomInstructionsOpen, setIsCustomInstructionsOpen] = useState(false);
   useEffect(() => {
     setComposerDraftPrompt("");
+    setComposerQuotes([]);
     setAvailableDiagramPreviews([]);
     setArtifactActionError("");
     setRetryActionError("");
@@ -1106,7 +1110,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       priorMessagesOverride?: ChatMessage[],
       attachments: ChatAttachmentFile[] = [],
       swarmModeOverride?: SwarmMode,
-      priorVersions?: ResponseVersion[]
+      priorVersions?: ResponseVersion[],
+      quotes?: ChatQuote[]
     ) =>
       chatRunStore.executeRun({
         text,
@@ -1114,6 +1119,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         effort,
         priorMessagesOverride,
         priorVersions,
+        quotes,
         attachments,
         swarmMode: swarmModeOverride ?? swarmMode,
         activeConversation, activeConversationId, conversations, docTitle, enabledSkills,
@@ -2015,10 +2021,16 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     draftScopeId={composerDraftScopeId}
                     initialText={composerDraftPrompt}
                     initialTextNonce={composerDraftNonce}
+                    quotes={composerQuotes}
+                    onRemoveQuote={(quoteId) =>
+                      setComposerQuotes((prev) => prev.filter((item) => item.id !== quoteId))
+                    }
                     isTemporaryChat={isTemporaryChat}
                     onSendMessage={(msg, m, eff, files) => {
+                      const pendingQuotes = composerQuotes;
                       setComposerDraftPrompt("");
-                      void handleSendMessage(msg, m, eff, undefined, files);
+                      setComposerQuotes([]);
+                      void handleSendMessage(msg, m, eff, undefined, files, undefined, undefined, pendingQuotes);
                     }}
                     queuedMessages={queuedMessages}
                     onQueueMessage={handleQueueMessage}
@@ -2108,11 +2120,15 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       visualRepairStatus={visualRepairStatus}
                       imageUploadProgress={imageUploadProgress}
                       onLoadAttachmentPreview={loadAttachmentPreview}
-                      onContinueFromSelection={(selection) => {
-                        setComposerDraftPrompt(
-                          "Continue from this passage:\n\n“" + selection + "”\n\n"
+                      onContinueFromSelection={(selection, messageId) => {
+                        setComposerQuotes((prev) =>
+                          addUniqueQuote(prev, {
+                            id: `quote-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                            text: selection,
+                            sourceMessageId: messageId,
+                            sourceLabel: "Assistant",
+                          })
                         );
-                        setComposerDraftNonce((n) => n + 1);
                       }}
                       onSaveArtifact={handleSaveAssistantArtifact}
                       onSelectActionChip={(chip, messageId) => {
@@ -2420,10 +2436,16 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       draftScopeId={composerDraftScopeId}
                       initialText={composerDraftPrompt}
                       initialTextNonce={composerDraftNonce}
+                      quotes={composerQuotes}
+                      onRemoveQuote={(quoteId) =>
+                        setComposerQuotes((prev) => prev.filter((item) => item.id !== quoteId))
+                      }
                       isTemporaryChat={isTemporaryChat}
                       onSendMessage={(msg, m, eff, files) => {
+                        const pendingQuotes = composerQuotes;
                         setComposerDraftPrompt("");
-                        handleSendMessage(msg, m, eff, undefined, files);
+                        setComposerQuotes([]);
+                        handleSendMessage(msg, m, eff, undefined, files, undefined, undefined, pendingQuotes);
                       }}
                       queuedMessages={queuedMessages}
                       onQueueMessage={handleQueueMessage}

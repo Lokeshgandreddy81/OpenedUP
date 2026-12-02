@@ -47,7 +47,7 @@ import {
   revokeChatAttachmentPreviewUrls,
   type ChatAttachmentFile,
 } from "../../../app/files/chatAttachments";
-import type { AiModelId, AiModelOption, EffortLevel, SwarmMode } from "./chatTypes";
+import type { AiModelId, AiModelOption, ChatQuote, EffortLevel, SwarmMode } from "./chatTypes";
 import { ImageLightboxModal } from "./ImageLightboxModal";
 import {
   buildMentionItems,
@@ -154,6 +154,8 @@ interface ChatInputProps {
   enabledSkills?: readonly SkillItem[];
   projects?: readonly ProjectItem[];
   artifacts?: readonly ArtifactItem[];
+  quotes?: readonly ChatQuote[];
+  onRemoveQuote?: (quoteId: string) => void;
 }
 
 const AVAILABLE_MODELS: AiModelOption[] = getChatModels().map((model) => ({
@@ -289,6 +291,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   enabledSkills,
   projects,
   artifacts,
+  quotes = [],
+  onRemoveQuote,
 }) => {
   const { user } = useChatAuth();
   const userId = user?.uid ?? null;
@@ -1177,14 +1181,16 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       return;
     }
     const trimmed = text.trim();
-    if (!trimmed && attachments.length === 0) return;
+    if (!trimmed && attachments.length === 0 && quotes.length === 0) return;
     const imageCount = attachments.filter((a) => Boolean(a.base64Data)).length;
     const fallbackText =
-      imageCount > 1
-        ? "Please analyze these images."
-        : imageCount === 1
-          ? "Please analyze this image."
-          : "Please review the attached file(s).";
+      quotes.length > 0 && attachments.length === 0
+        ? "Please respond to the quoted passage."
+        : imageCount > 1
+          ? "Please analyze these images."
+          : imageCount === 1
+            ? "Please analyze this image."
+            : "Please review the attached file(s).";
     for (const attachment of attachments) {
       if (attachment.previewUrl?.startsWith("blob:")) {
         transferredPreviewUrlsRef.current.add(attachment.previewUrl);
@@ -1461,6 +1467,40 @@ export const ChatInput: React.FC<ChatInputProps> = ({
               e.target.value = "";
             }}
           />
+
+          {quotes.length > 0 && (
+            <div
+              className="flex flex-wrap items-center gap-1.5 px-1 pt-1"
+              aria-label="Quoted passages"
+            >
+              {quotes.map((quote) => {
+                const snippet =
+                  quote.text.length > 90 ? `${quote.text.slice(0, 90)}…` : quote.text;
+                return (
+                  <div
+                    key={quote.id}
+                    className="inline-flex max-w-full items-center gap-2 rounded-xl border border-neutral-200 bg-neutral-50 px-2.5 py-1.5 text-xs text-neutral-700"
+                  >
+                    <span className="h-3.5 w-0.5 shrink-0 rounded-full bg-neutral-400" aria-hidden="true" />
+                    <span className="truncate max-w-[260px] sm:max-w-[360px]" title={quote.text}>
+                      {snippet}
+                    </span>
+                    {onRemoveQuote && (
+                      <button
+                        type="button"
+                        onClick={() => onRemoveQuote(quote.id)}
+                        className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-neutral-400 hover:bg-neutral-200 hover:text-neutral-700 border-0 bg-transparent p-0"
+                        aria-label="Remove quote"
+                        title="Remove quote"
+                      >
+                        <X size={11} strokeWidth={2.2} />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
           {(visibleAttachments.length > 0 || visibleIsReadingFiles) && (
             <div
@@ -2636,7 +2676,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                         isSendDisabled ||
                         visibleIsReadingFiles ||
                         isImageCapabilityBlocked ||
-                        (!visibleText.trim() && visibleAttachments.length === 0)
+                        (!visibleText.trim() && visibleAttachments.length === 0 && quotes.length === 0)
                       }
                       aria-busy={visibleIsReadingFiles}
                       title={
@@ -2655,7 +2695,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                           !isSendDisabled &&
                           !visibleIsReadingFiles &&
                           !isImageCapabilityBlocked &&
-                          (Boolean(visibleText.trim()) || visibleAttachments.length > 0)
+                          (Boolean(visibleText.trim()) || visibleAttachments.length > 0 || quotes.length > 0)
                             ? "bg-neutral-900 text-white hover:bg-neutral-800 active:scale-95 cursor-pointer"
                             : "bg-[#b4b4b4] text-white opacity-100 cursor-not-allowed"
                         }`}
@@ -2688,7 +2728,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                     isSendDisabled ||
                     visibleIsReadingFiles ||
                     isImageCapabilityBlocked ||
-                    (!visibleText.trim() && visibleAttachments.length === 0)
+                    (!visibleText.trim() && visibleAttachments.length === 0 && quotes.length === 0)
                   }
                   aria-busy={visibleIsReadingFiles}
                   title={
@@ -2696,13 +2736,13 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                       ? "Reading files…"
                       : isImageCapabilityBlocked
                         ? "Choose a model that accepts images to send this attachment"
-                        : !visibleText.trim() && visibleAttachments.length === 0
+                        : !visibleText.trim() && visibleAttachments.length === 0 && quotes.length === 0
                           ? "Type a message to send"
                           : "Send message"
                   }
                   aria-label={visibleIsReadingFiles ? "Reading files…" : "Send message"}
                   className={`group h-11 w-11 rounded-md sm:h-[28px] sm:w-[28px] flex items-center justify-center border-0 bg-transparent p-0 shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
-                    (Boolean(visibleText.trim()) || visibleAttachments.length > 0) &&
+                    (Boolean(visibleText.trim()) || visibleAttachments.length > 0 || quotes.length > 0) &&
                     !isImageCapabilityBlocked
                       ? "cursor-pointer"
                       : "cursor-not-allowed"
@@ -2724,7 +2764,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                         strokeWidth={2.5}
                         className={`transition-transform duration-150 ${
                           !chapterContextLabel &&
-                          (Boolean(visibleText.trim()) || visibleAttachments.length > 0)
+                          (Boolean(visibleText.trim()) || visibleAttachments.length > 0 || quotes.length > 0)
                             ? "group-hover:-translate-y-0.5"
                             : ""
                         }`}

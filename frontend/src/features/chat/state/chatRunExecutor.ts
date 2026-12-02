@@ -2,8 +2,9 @@ import { getProviderChatRequestConfig } from "../../customize/publicApi";
 import { authenticatedChatFetch, consumeChatStream, formatChatRequestError } from "../../../app/api/chatApi";
 import { chatAttachmentsForContext, chatImageAttachments, type ChatAttachmentFile } from "../../../app/files/chatAttachments";
 import { base64ToBlob, uploadBlobForProcessing } from "../../../app/files/storageUploads";
-import type { ChatConversation, ChatMessage, AiModelId, EffortLevel, SwarmMode, ResponseVersion } from "../components/chatTypes";
+import type { ChatConversation, ChatMessage, ChatQuote, AiModelId, EffortLevel, SwarmMode, ResponseVersion } from "../components/chatTypes";
 import { attachRegeneratedVersions } from "./responseVersions";
+import { buildPromptWithQuotes } from "./chatQuotes";
 import type { ComputedRow } from "@charan-interiors/contracts";
 import type { SkillItem } from "../../skills";
 import { chatRunStore, createQueuedRunRequest, pendingUserMessageSaves } from "../state/chatRunStore";
@@ -36,6 +37,7 @@ export interface ChatRunExecutionRequest extends ChatRunExecutionContext {
   priorMessagesOverride?: ChatMessage[];
   priorVersions?: ResponseVersion[];
   attachments?: ChatAttachmentFile[];
+  quotes?: ChatQuote[];
   /** Explicit target used by background queue dispatch; selection must not retarget it. */
   dispatchRunKey?: string;
 }
@@ -76,6 +78,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
     priorMessagesOverride,
     priorVersions,
     attachments = [],
+    quotes = [],
     ...context
   } = request;
   const { activeConversation, activeConversationId, conversations, docTitle, enabledSkills, isTemporaryChat, temporaryMessages, temporaryRunKey, user, chapters } = context;
@@ -157,6 +160,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
       role: "user",
       content: text,
       timestamp: new Date().toISOString(),
+      ...(quotes.length > 0 ? { quotes } : {}),
       ...(attachments.length > 0
         ? {
             attachments: attachments.map(
@@ -558,7 +562,9 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
       ...(targetId ? { conversationId: targetId } : {}),
       messages: [...priorMessages, userMessage].map((message) => ({
         role: message.role,
-        content: message.content,
+        content: message.quotes?.length
+          ? buildPromptWithQuotes(message.content, message.quotes)
+          : message.content,
         ...(message.sequence !== undefined ? { sequence: message.sequence } : {}),
       })),
       context: {

@@ -700,6 +700,19 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                                   })}
                                 </div>
                               )}
+                              {message.quotes && message.quotes.length > 0 && (
+                                <div className="mb-2 space-y-1.5" aria-label="Quoted passages">
+                                  {message.quotes.map((quote) => (
+                                    <div
+                                      key={quote.id}
+                                      className="flex items-start gap-2 rounded-lg border border-neutral-200/80 bg-white/80 px-2.5 py-1.5 text-xs text-neutral-600"
+                                    >
+                                      <span className="mt-0.5 h-3.5 w-0.5 shrink-0 rounded-full bg-neutral-400" aria-hidden="true" />
+                                      <span className="line-clamp-3 whitespace-pre-wrap">{quote.text}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
                               {message.content}
                             </div>
                           </CollapsibleMessageContent>

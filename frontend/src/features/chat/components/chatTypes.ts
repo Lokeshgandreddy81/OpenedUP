@@ -14,6 +14,13 @@ export type ChatMessageAttachment = {
   storagePath?: string;
 };
 
+export interface ChatQuote {
+  id: string;
+  text: string;
+  sourceMessageId?: string;
+  sourceLabel?: string;
+}
+
 export interface ResponseVersion {
   id: string;
   content: string;
@@ -37,6 +44,7 @@ export interface ChatMessage {
   isThinking?: boolean;
   isStreaming?: boolean;
   attachments?: ChatMessageAttachment[];
+  quotes?: ChatQuote[];
   canSaveArtifact?: boolean;
   generationStatus?: "stopped" | "error";
   versions?: ResponseVersion[];
