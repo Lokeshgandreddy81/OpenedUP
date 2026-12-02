@@ -14,6 +14,12 @@ export type ChatMessageAttachment = {
   storagePath?: string;
 };
 
+export interface ChatSource {
+  title: string;
+  url?: string;
+  snippet?: string;
+}
+
 export interface ChatQuote {
   id: string;
   text: string;
@@ -37,6 +43,9 @@ export interface ChatMessage {
   sequence?: number;
   timestamp?: string;
   thinkingTime?: string; // elapsed generation time, e.g. "7s"
+  model?: AiModelId;
+  tokensPerSecond?: number;
+  sources?: ChatSource[];
   usage?: TokenUsage;
   taskPlan?: ChatProgressTask[];
   swarmState?: ChatSwarmState;

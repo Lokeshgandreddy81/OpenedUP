@@ -866,10 +866,18 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
       const elapsedThinking = firstTokenAt
         ? Math.max(1, Math.ceil((firstTokenAt - generationStartMs) / 1000))
         : Math.max(1, Math.ceil((Date.now() - generationStartMs) / 1000));
+      const totalElapsedSec = Math.max(0.25, (Date.now() - generationStartMs) / 1000);
+      const outputTokens = streamUsage?.outputTokens;
+      const tokensPerSecond =
+        typeof outputTokens === "number" && outputTokens > 0
+          ? Math.round(outputTokens / totalElapsedSec)
+          : undefined;
       const completedMeta: Partial<ChatMessage> = {
         isStreaming: false,
         timestamp: new Date().toISOString(),
         thinkingTime: `${elapsedThinking}s`,
+        model,
+        ...(tokensPerSecond ? { tokensPerSecond } : {}),
         ...(streamUsage ? { usage: streamUsage } : {}),
         ...(requestProgress.mode === "tasks" ? { taskPlan: requestProgress.tasks } : {}),
         ...(requestProgress.mode === "swarm" ? { swarmState: requestProgress.swarm } : {}),

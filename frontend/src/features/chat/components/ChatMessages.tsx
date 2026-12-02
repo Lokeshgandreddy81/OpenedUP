@@ -337,6 +337,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
     : undefined;
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copyFailedId, setCopyFailedId] = useState<string | null>(null);
+  const [expandedSourcesId, setExpandedSourcesId] = useState<string | null>(null);
   const [selectionCopied, setSelectionCopied] = useState(false);
   const [selectionCopyFailed, setSelectionCopyFailed] = useState(false);
   const [selectedResponse, setSelectedResponse] = useState<{
@@ -1211,8 +1212,54 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                           Copy failed
                         </span>
                       )}
+                      {message.sources && message.sources.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedSourcesId((prev) =>
+                              prev === message.id ? null : message.id
+                            )
+                          }
+                          aria-expanded={expandedSourcesId === message.id}
+                          className="inline-flex h-7 items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-50 px-2.5 text-[11px] font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-900 tabular-nums"
+                        >
+                          <span>Sources ({message.sources.length})</span>
+                        </button>
+                      )}
+                      <div className="hidden sm:inline-flex items-center gap-2 text-[11px] text-neutral-400 tabular-nums">
+                        {message.model && <span>{message.model}</span>}
+                        {typeof message.tokensPerSecond === "number" && message.tokensPerSecond > 0 && (
+                          <span>{message.tokensPerSecond} tok/s</span>
+                        )}
+                      </div>
                       <MessageTimestamp timestamp={message.timestamp} />
                     </div>
+                    {expandedSourcesId === message.id && message.sources && message.sources.length > 0 && (
+                      <div
+                        className="mt-2 rounded-xl border border-neutral-200 bg-neutral-50/70 p-2.5 text-xs text-neutral-700 space-y-1.5"
+                        aria-label="Turn sources"
+                      >
+                        {message.sources.map((src, idx) => (
+                          <div key={`${src.url ?? src.title}-${idx}`} className="flex flex-col gap-0.5">
+                            {src.url ? (
+                              <a
+                                href={src.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="font-medium text-neutral-900 underline decoration-neutral-300 hover:decoration-neutral-700 truncate"
+                              >
+                                {src.title}
+                              </a>
+                            ) : (
+                              <span className="font-medium text-neutral-900 truncate">{src.title}</span>
+                            )}
+                            {src.snippet && (
+                              <p className="text-[11px] text-neutral-500 line-clamp-2">{src.snippet}</p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
                     {artifactSaveErrorId === message.id && (
                       <p className="text-xs text-neutral-900 font-medium" role="alert">
                         Could not save this response. Your chat is still here; retry when your
