@@ -14,6 +14,15 @@ export type ChatMessageAttachment = {
   storagePath?: string;
 };
 
+export interface ResponseVersion {
+  id: string;
+  content: string;
+  model?: AiModelId;
+  thinkingTime?: string;
+  usage?: TokenUsage;
+  createdAt: number;
+}
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
@@ -30,6 +39,9 @@ export interface ChatMessage {
   attachments?: ChatMessageAttachment[];
   canSaveArtifact?: boolean;
   generationStatus?: "stopped" | "error";
+  versions?: ResponseVersion[];
+  activeVersionIndex?: number;
+  feedback?: "up" | "down" | null;
   retryPayload?: {
     prompt: string;
     model: AiModelId;

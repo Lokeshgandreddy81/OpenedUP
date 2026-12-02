@@ -2,10 +2,12 @@ import { getProviderChatRequestConfig } from "../../customize/publicApi";
 import { authenticatedChatFetch, consumeChatStream, formatChatRequestError } from "../../../app/api/chatApi";
 import { chatAttachmentsForContext, chatImageAttachments, type ChatAttachmentFile } from "../../../app/files/chatAttachments";
 import { base64ToBlob, uploadBlobForProcessing } from "../../../app/files/storageUploads";
-import type { ChatConversation, ChatMessage, AiModelId, EffortLevel, SwarmMode } from "../components/chatTypes";
+import type { ChatConversation, ChatMessage, AiModelId, EffortLevel, SwarmMode, ResponseVersion } from "../components/chatTypes";
+import { attachRegeneratedVersions } from "./responseVersions";
 import type { ComputedRow } from "@charan-interiors/contracts";
 import type { SkillItem } from "../../skills";
-import { chatRunStore } from "../state/chatRunStore";
+import { chatRunStore, createQueuedRunRequest, pendingUserMessageSaves } from "../state/chatRunStore";
+export { createQueuedRunRequest, pendingUserMessageSaves };
 import type { QueuedChatMessage } from "../state/chatRunStore";
 import { chatConversationStore } from "../state/chatConversationStore";
 import { chatRunUiStore } from "../state/chatRunUiStore";
@@ -32,49 +34,11 @@ export interface ChatRunExecutionRequest extends ChatRunExecutionContext {
   effort?: EffortLevel;
   swarmMode?: SwarmMode;
   priorMessagesOverride?: ChatMessage[];
+  priorVersions?: ResponseVersion[];
   attachments?: ChatAttachmentFile[];
   /** Explicit target used by background queue dispatch; selection must not retarget it. */
   dispatchRunKey?: string;
 }
-
-export function createQueuedRunRequest(
-  base: ChatRunExecutionContext,
-  runKey: string,
-  queued: QueuedChatMessage
-): ChatRunExecutionRequest | null {
-  const run = chatRunStore.getRun(runKey);
-  if (!run || !chatRunStore.isCurrentIdentity(run.ownerUserId)) return null;
-  const snapshot = chatConversationStore.getSnapshot();
-  const conversation = snapshot.conversations.find(
-    (item) => item.id === run.conversationId || item.id === run.runKey
-  ) ?? null;
-  const temporary = run.isTemporaryChat;
-  const messages = temporary
-    ? [...snapshot.temporaryMessages]
-    : [...(conversation?.messages ?? [])];
-  return {
-    ...base,
-    activeConversation: conversation,
-    activeConversationId: temporary ? "" : run.conversationId ?? run.runKey,
-    conversations: [...snapshot.conversations],
-    isTemporaryChat: temporary,
-    temporaryMessages: [...snapshot.temporaryMessages],
-    temporaryRunKey: temporary ? run.runKey : base.temporaryRunKey,
-    user: run.ownerUserId ? { uid: run.ownerUserId } : null,
-    text: queued.text,
-    model: queued.model,
-    effort: queued.effort,
-    ...(queued.swarmMode ? { swarmMode: queued.swarmMode } : {}),
-    attachments: [...queued.attachments],
-    priorMessagesOverride: messages,
-    dispatchRunKey: run.runKey,
-  };
-}
-
-export const pendingUserMessageSaves = new Map<
-  string,
-  { conversationId: string; persistedId: Promise<string | null> }
->();
 
 function isDraftConversationId(id: string): boolean {
   return id.startsWith("draft:") || id.startsWith("chat-");
@@ -110,6 +74,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
     effort = "Medium",
     swarmMode,
     priorMessagesOverride,
+    priorVersions,
     attachments = [],
     ...context
   } = request;
@@ -218,6 +183,12 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
       content: "",
       timestamp: new Date().toISOString(),
       isStreaming: true,
+      ...(priorVersions && priorVersions.length > 0
+        ? {
+            versions: priorVersions,
+            activeVersionIndex: priorVersions.length - 1,
+          }
+        : {}),
     };
     pendingStreamMessageId = optimisticAssistantMessage.id;
     streamedAssistantMessage = optimisticAssistantMessage;
@@ -826,13 +797,25 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
       const elapsedThinking = firstTokenAt
         ? Math.max(1, Math.ceil((firstTokenAt - generationStartMs) / 1000))
         : Math.max(1, Math.ceil((Date.now() - generationStartMs) / 1000));
-      updateAssistant({
+      const completedMeta: Partial<ChatMessage> = {
         isStreaming: false,
         timestamp: new Date().toISOString(),
         thinkingTime: `${elapsedThinking}s`,
         ...(streamUsage ? { usage: streamUsage } : {}),
         ...(requestProgress.mode === "tasks" ? { taskPlan: requestProgress.tasks } : {}),
         ...(requestProgress.mode === "swarm" ? { swarmState: requestProgress.swarm } : {}),
+      };
+      const withVersions = attachRegeneratedVersions(
+        { ...assistantMessage, ...completedMeta },
+        priorVersions,
+        model
+      );
+      updateAssistant({
+        ...completedMeta,
+        ...(withVersions.versions ? { versions: withVersions.versions } : {}),
+        ...(typeof withVersions.activeVersionIndex === "number"
+          ? { activeVersionIndex: withVersions.activeVersionIndex }
+          : {}),
       });
       pendingStreamMessageId = null;
       chatRunStore.updateRun(runKey, (run) => ({ ...run, isResponding: false }));

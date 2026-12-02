@@ -295,3 +295,57 @@ test("enqueueMessage and createQueuedRunRequest preserve swarmMode", () => {
     chatRunStore.setIdentity(null);
   }
 });
+
+test("chatRunStore preserves active streaming and completion across subscriber unmount/remount", () => {
+  chatRunStore.setIdentity("user-route");
+  try {
+    let snapshotsSeen = 0;
+    const unsubscribeOnRouteLeave = chatRunStore.subscribe(() => {
+      snapshotsSeen += 1;
+    });
+
+    const start = chatRunStore.startRun({
+      runKey: "conversation-route",
+      conversationId: "conversation-route",
+      isTemporaryChat: false,
+      ownerUserId: "user-route",
+    });
+    assert.equal(start.ok, true);
+    assert.equal(
+      chatRunStore.updateRun("conversation-route", (run) => ({
+        ...run,
+        streamingContent: "First chunk ",
+      })),
+      true
+    );
+    assert.ok(snapshotsSeen >= 2);
+
+    // Simulate ChatWindow unmounting during route navigation while SSE keeps running.
+    unsubscribeOnRouteLeave();
+    const countAtUnmount = snapshotsSeen;
+
+    assert.equal(
+      chatRunStore.updateRun("conversation-route", (run) => ({
+        ...run,
+        streamingContent: "First chunk + second chunk",
+      })),
+      true
+    );
+    assert.equal(chatRunStore.completeRun("conversation-route", "conversation-route"), true);
+    assert.equal(chatRunStore.settleRun("conversation-route"), true);
+    assert.equal(snapshotsSeen, countAtUnmount);
+
+    // Simulate ChatWindow remounting and re-subscribing to the store.
+    const unsubscribeOnReturn = chatRunStore.subscribe(() => {
+      snapshotsSeen += 1;
+    });
+    const restoredRun = chatRunStore.getRun("conversation-route");
+    assert.ok(restoredRun);
+    assert.equal(restoredRun.status, "completed");
+    assert.equal(restoredRun.streamSettled, true);
+    assert.equal(restoredRun.streamingContent, "First chunk + second chunk");
+    unsubscribeOnReturn();
+  } finally {
+    chatRunStore.setIdentity(null);
+  }
+});

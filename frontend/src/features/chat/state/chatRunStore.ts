@@ -1,8 +1,9 @@
 import type { LiveChatProgress } from "../components/thinkingProgress";
 import type { ChatClarificationRequest } from "@charan-interiors/contracts";
-import type { ChatRunExecutionRequest } from "./chatRunExecutor";
+import type { ChatRunExecutionContext, ChatRunExecutionRequest } from "./chatRunExecutor";
 import type { ChatAttachmentFile } from "../../../app/files/chatAttachments";
 import type { AiModelId, EffortLevel, SwarmMode } from "../components/chatTypes";
+import { chatConversationStore } from "./chatConversationStore";
 
 export type ChatRunStatus = "streaming" | "completed" | "stopped" | "error";
 
@@ -372,3 +373,41 @@ export class ChatRunStore {
 }
 
 export const chatRunStore = new ChatRunStore();
+
+export const pendingUserMessageSaves = new Map<
+  string,
+  { conversationId: string; persistedId: Promise<string | null> }
+>();
+
+export function createQueuedRunRequest(
+  base: ChatRunExecutionContext,
+  runKey: string,
+  queued: QueuedChatMessage
+): ChatRunExecutionRequest | null {
+  const run = chatRunStore.getRun(runKey);
+  if (!run || !chatRunStore.isCurrentIdentity(run.ownerUserId)) return null;
+  const snapshot = chatConversationStore.getSnapshot();
+  const conversation =
+    snapshot.conversations.find(
+      (item) => item.id === run.conversationId || item.id === run.runKey
+    ) ?? null;
+  const temporary = run.isTemporaryChat;
+  const messages = temporary ? [...snapshot.temporaryMessages] : [...(conversation?.messages ?? [])];
+  return {
+    ...base,
+    activeConversation: conversation,
+    activeConversationId: temporary ? "" : (run.conversationId ?? run.runKey),
+    conversations: [...snapshot.conversations],
+    isTemporaryChat: temporary,
+    temporaryMessages: [...snapshot.temporaryMessages],
+    temporaryRunKey: temporary ? run.runKey : base.temporaryRunKey,
+    user: run.ownerUserId ? { uid: run.ownerUserId } : null,
+    text: queued.text,
+    model: queued.model,
+    effort: queued.effort,
+    ...(queued.swarmMode ? { swarmMode: queued.swarmMode } : {}),
+    attachments: [...queued.attachments],
+    priorMessagesOverride: messages,
+    dispatchRunKey: run.runKey,
+  };
+}

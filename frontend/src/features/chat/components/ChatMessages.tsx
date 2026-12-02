@@ -4,6 +4,8 @@ import {
   ArrowDown,
   BookmarkPlus,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   CircleAlert,
   Check,
@@ -16,13 +18,22 @@ import {
   Pencil,
   RotateCcw,
   Square,
+  ThumbsDown,
+  ThumbsUp,
   ZoomIn,
 } from "lucide-react";
 import type { ChatMessage } from "./chatTypes";
+import { getMessageVersionMeta } from "../state/responseVersions";
 import { isComparisonWorkspaceStage, type LiveChatProgress } from "./thinkingProgress";
 import { AgentSwarmPanel } from "./AgentSwarmPanel";
 import { AssistantResponse } from "./AssistantResponse";
-import { isNearLatest, preserveScrollAnchor, type ScrollAnchor } from "./chatScrollBehavior";
+import {
+  applyManualScrollFollow,
+  preserveScrollAnchor,
+  rearmFollowForNewUserTurn,
+  type FollowLatestState,
+  type ScrollAnchor,
+} from "./chatScrollBehavior";
 import { ImageLightboxModal } from "./ImageLightboxModal";
 import { ThinkingProgressIndicator } from "./ThinkingProgressIndicator";
 import { ComparisonWorkspaceSkeleton } from "../comparison-workspace/ComparisonWorkspace";
@@ -252,6 +263,9 @@ interface ChatMessagesProps {
   onContinueFromSelection?: (text: string, messageId: string) => void;
   onEditMessage?: (messageId: string, currentContent: string) => void;
   onRetryMessage?: (messageId: string, payload: NonNullable<ChatMessage["retryPayload"]>) => void;
+  onRegenerateMessage?: (messageId: string) => void;
+  onSelectResponseVersion?: (messageId: string, versionIndex: number) => void;
+  onMessageFeedback?: (messageId: string, rating: "up" | "down" | null) => void;
   onForkFromMessage?: (messageId: string) => void;
   forkingMessageId?: string | null;
   onLoadAttachmentPreview?: (
@@ -291,6 +305,9 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
   onContinueFromSelection,
   onEditMessage,
   onRetryMessage,
+  onRegenerateMessage,
+  onSelectResponseVersion,
+  onMessageFeedback,
   onForkFromMessage,
   forkingMessageId = null,
   onLoadAttachmentPreview,
@@ -325,7 +342,6 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
   const editTextareaRef = React.useRef<HTMLTextAreaElement>(null);
   const scrollContainerRef = React.useRef<HTMLDivElement>(null);
   const contentColumnRef = React.useRef<HTMLDivElement>(null);
-  const shouldFollowLatestRef = React.useRef(true);
   const manualScrollAnchorRef = React.useRef<ScrollAnchor | null>(null);
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
   const [savingArtifactId, setSavingArtifactId] = useState<string | null>(null);
@@ -346,17 +362,23 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
     .find((message) => message.role === "user")?.id;
   const latestMessage = messages[messages.length - 1];
   const isGeneratingLatest = isThinking || Boolean(latestMessage?.isStreaming);
-  const lastObservedUserMessageIdRef = React.useRef(latestUserMessageId);
+  const followLatestRef = React.useRef<FollowLatestState>({
+    shouldFollow: true,
+    observedUserMessageId: latestUserMessageId,
+  });
 
   React.useEffect(() => {
     const scrollContainer = scrollContainerRef.current;
     if (!scrollContainer) return;
-    if (latestUserMessageId !== lastObservedUserMessageIdRef.current) {
-      lastObservedUserMessageIdRef.current = latestUserMessageId;
-      shouldFollowLatestRef.current = true;
+    const nextFollow = rearmFollowForNewUserTurn(
+      followLatestRef.current,
+      latestUserMessageId
+    );
+    if (nextFollow !== followLatestRef.current) {
+      followLatestRef.current = nextFollow;
       manualScrollAnchorRef.current = null;
     }
-    if (shouldFollowLatestRef.current) {
+    if (followLatestRef.current.shouldFollow) {
       if (isThinking || latestMessage?.isStreaming) {
         scrollContainer.scrollTop = scrollContainer.scrollHeight;
       } else {
@@ -382,7 +404,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
     if (!contentColumn || !scrollContainer || typeof ResizeObserver === "undefined") return;
 
     const resizeObserver = new ResizeObserver(() => {
-      if (shouldFollowLatestRef.current) {
+      if (followLatestRef.current.shouldFollow) {
         scrollContainer.scrollTop = scrollContainer.scrollHeight;
         setShowJumpToLatest(false);
         return;
@@ -403,19 +425,22 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
     const scrollContainer = scrollContainerRef.current;
     const contentColumn = contentColumnRef.current;
     if (!scrollContainer || !contentColumn) return;
-    const nearLatest = isNearLatest(scrollContainer);
-    shouldFollowLatestRef.current = nearLatest;
-    manualScrollAnchorRef.current = nearLatest
+    followLatestRef.current = applyManualScrollFollow(
+      followLatestRef.current,
+      scrollContainer
+    );
+    const isFollowing = followLatestRef.current.shouldFollow;
+    manualScrollAnchorRef.current = isFollowing
       ? null
       : captureVisibleScrollAnchor(scrollContainer, contentColumn);
-    setShowJumpToLatest(!nearLatest);
+    setShowJumpToLatest(!isFollowing);
     updateSelectedResponse();
   };
 
   const jumpToLatest = () => {
     const scrollContainer = scrollContainerRef.current;
     if (!scrollContainer) return;
-    shouldFollowLatestRef.current = true;
+    followLatestRef.current = { ...followLatestRef.current, shouldFollow: true };
     manualScrollAnchorRef.current = null;
     scrollContainer.scrollTo({ top: scrollContainer.scrollHeight, behavior: "smooth" });
     setShowJumpToLatest(false);
@@ -980,7 +1005,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                             </span>
                           </button>
                         )}
-                      {message.retryPayload && (
+                      {message.retryPayload ? (
                         <button
                           type="button"
                           onClick={() => onRetryMessage?.(message.id, message.retryPayload!)}
@@ -992,6 +1017,105 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                           <RotateCcw size={13} strokeWidth={1.75} />
                           <span className="text-xs">Retry</span>
                         </button>
+                      ) : (
+                        hasCompletedResponse &&
+                        !isError &&
+                        onRegenerateMessage && (
+                          <button
+                            type="button"
+                            onClick={() => onRegenerateMessage(message.id)}
+                            disabled={isThinking}
+                            title="Regenerate response"
+                            aria-label="Regenerate response"
+                            className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            <RotateCcw size={13} strokeWidth={1.75} />
+                            <span className="text-xs">Regenerate</span>
+                          </button>
+                        )
+                      )}
+                      {(() => {
+                        const versionMeta = getMessageVersionMeta(message);
+                        if (!versionMeta.hasMultiple || Boolean(message.isStreaming) || !onSelectResponseVersion) {
+                          return null;
+                        }
+                        return (
+                          <div
+                            className="inline-flex items-center gap-0.5 rounded-lg border border-neutral-200 bg-neutral-50/80 px-1 py-0.5 text-[11px] font-medium text-neutral-600 tabular-nums"
+                            role="group"
+                            aria-label="Response versions"
+                          >
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onSelectResponseVersion(message.id, versionMeta.currentIndex - 1)
+                              }
+                              disabled={!versionMeta.canPrev}
+                              aria-label="Previous response version"
+                              title="Previous version"
+                              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-neutral-600 transition-colors hover:bg-neutral-200/70 hover:text-neutral-900 disabled:cursor-not-allowed disabled:opacity-35"
+                            >
+                              <ChevronLeft size={12} strokeWidth={2} />
+                            </button>
+                            <span className="px-1 select-none">
+                              {versionMeta.currentIndex + 1}/{versionMeta.total}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onSelectResponseVersion(message.id, versionMeta.currentIndex + 1)
+                              }
+                              disabled={!versionMeta.canNext}
+                              aria-label="Next response version"
+                              title="Next version"
+                              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-neutral-600 transition-colors hover:bg-neutral-200/70 hover:text-neutral-900 disabled:cursor-not-allowed disabled:opacity-35"
+                            >
+                              <ChevronRight size={12} strokeWidth={2} />
+                            </button>
+                          </div>
+                        );
+                      })()}
+                      {hasCompletedResponse && !isError && onMessageFeedback && (
+                        <div className="inline-flex items-center gap-0.5" role="group" aria-label="Response feedback">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onMessageFeedback(
+                                message.id,
+                                message.feedback === "up" ? null : "up"
+                              )
+                            }
+                            aria-pressed={message.feedback === "up"}
+                            aria-label="Thumbs up"
+                            title="Helpful response"
+                            className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                              message.feedback === "up"
+                                ? "bg-neutral-900 text-white"
+                                : "text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
+                            }`}
+                          >
+                            <ThumbsUp size={13} strokeWidth={1.75} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onMessageFeedback(
+                                message.id,
+                                message.feedback === "down" ? null : "down"
+                              )
+                            }
+                            aria-pressed={message.feedback === "down"}
+                            aria-label="Thumbs down"
+                            title="Needs improvement"
+                            className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                              message.feedback === "down"
+                                ? "bg-neutral-900 text-white"
+                                : "text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
+                            }`}
+                          >
+                            <ThumbsDown size={13} strokeWidth={1.75} />
+                          </button>
+                        </div>
                       )}
                       {hasCompletedResponse && !isError && onForkFromMessage && (
                         <button

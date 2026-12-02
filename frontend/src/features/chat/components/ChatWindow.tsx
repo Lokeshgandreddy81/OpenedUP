@@ -48,7 +48,15 @@ import {
   type ChatAttachmentFile,
   revokeChatAttachmentPreviewUrls,
 } from "../../../app/files/chatAttachments";
-import type { ChatConversation, ChatMessage, AiModelId, EffortLevel, SwarmMode } from "./chatTypes";
+import type {
+  ChatConversation,
+  ChatMessage,
+  AiModelId,
+  EffortLevel,
+  ResponseVersion,
+  SwarmMode,
+} from "./chatTypes";
+import { extractPriorVersions, selectMessageVersion } from "../state/responseVersions";
 import {
   getModelMeta,
   type ChatClarificationRequest,
@@ -60,14 +68,21 @@ import { getStoredArtifacts, type ArtifactItem } from "../../artifacts/services/
 import { getLocalProjects } from "../../projects/components/projectStore";
 import type { ProjectItem } from "../../projects/components/projectTypes";
 import { WelcomeCinematicModal } from "./WelcomeCinematicModal";
+import { CustomInstructionsModal } from "./CustomInstructionsModal";
 import { SubagentLifecycleDock } from "./SubagentLifecycleDock";
 import { chatRunStore, MAX_QUEUED_FOLLOW_UPS } from "../state/chatRunStore";
 import { chatConversationStore } from "../state/chatConversationStore";
 import { chatRunUiStore } from "../state/chatRunUiStore";
-import { createQueuedRunRequest, pendingUserMessageSaves } from "../state/chatRunExecutor";
+import { createQueuedRunRequest, pendingUserMessageSaves } from "../state/chatRunStore";
 import { useFeatureIntroModal } from "../../../app/hooks/useFeatureIntroModal";
 import { estimateConversationContextTokens, shouldAutoCompactContext } from "../state/contextCompaction";
-import { findMatchesInMessages, stepFindMatchIndex } from "../state/inThreadFind";
+import { useInThreadFind } from "../hooks/useInThreadFind";
+import { useConversationExport } from "../hooks/useConversationExport";
+import {
+  useConversationHydration,
+  usePendingSearchJump,
+  mergeHydratedMessages,
+} from "../hooks/useConversationHydration";
 import {
   buildClientForkConversation,
   mapStoredConversationToChatConversation,
@@ -101,23 +116,6 @@ function calculateAgentPreviewWidthBounds(containerWidth: number) {
 
 function isDraftConversationId(id: string): boolean {
   return id.startsWith("draft:") || id.startsWith("chat-");
-}
-
-function mergeHydratedMessages(
-  serverMessages: ChatMessage[],
-  cachedMessages: readonly ChatMessage[]
-): ChatMessage[] {
-  const unmatched = [...cachedMessages];
-  const merged = serverMessages.map((serverMessage) => {
-    const matchIndex = unmatched.findIndex(
-      (cachedMessage) =>
-        cachedMessage.role === serverMessage.role && cachedMessage.content === serverMessage.content
-    );
-    if (matchIndex < 0) return serverMessage;
-    const [cachedMessage] = unmatched.splice(matchIndex, 1);
-    return { ...cachedMessage, ...serverMessage, id: serverMessage.id };
-  });
-  return [...merged, ...unmatched];
 }
 
 async function readSettledJsonArray<T>(
@@ -253,18 +251,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const attachmentPreviewRequestsRef = useRef(new Map<string, Promise<string | undefined>>());
   const attachmentPreviewCacheRef = useRef(new Map<string, string>());
   const chatPreviewMainRef = useRef<HTMLDivElement | null>(null);
-  const messageNavigationTimerRef = useRef<number | null>(null);
-  const [activeMessageMarkerId, setActiveMessageMarkerId] = useState<string | null>(null);
-  const [navigationHighlightId, setNavigationHighlightId] = useState<string | null>(null);
-
-  useEffect(
-    () => () => {
-      if (messageNavigationTimerRef.current !== null) {
-        window.clearTimeout(messageNavigationTimerRef.current);
-      }
-    },
-    []
-  );
 
   useLayoutEffect(() => {
     if (!isOpen) return;
@@ -343,15 +329,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const [retryActionError, setRetryActionError] = useState("");
   const [forkingMessageId, setForkingMessageId] = useState<string | null>(null);
   const [forkActionError, setForkActionError] = useState("");
-  const [isHeaderExportMenuOpen, setIsHeaderExportMenuOpen] = useState(false);
-  const [copiedTranscript, setCopiedTranscript] = useState(false);
-  const [exportActionError, setExportActionError] = useState("");
-  const headerExportMenuRef = useRef<HTMLDivElement>(null);
-  const copiedTranscriptTimeoutRef = useRef<number | null>(null);
-  const [isFindOpen, setIsFindOpen] = useState(false);
-  const [findQuery, setFindQuery] = useState("");
-  const [findActiveIndex, setFindActiveIndex] = useState(0);
-  const inThreadFindInputRef = useRef<HTMLInputElement | null>(null);
   const [isCompacting, setIsCompacting] = useState(false);
   const [checkpointStatus, setCheckpointStatus] = useState("");
   const autoCompactedConversationRef = useRef<{ conversationId: string; messageCount: number } | null>(null);
@@ -671,10 +648,26 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   }, [currentRunKey, isThinking]);
 
   // Cleared all dummy chats: Start fresh with an empty list
+  const [sidebarSearchQuery, setSidebarSearchQuery] = useState("");
   const conversations = conversationSnapshot.conversations as ChatConversation[];
   const setConversations = chatConversationStore.setConversations;
-  const [loadedConversationsUserId, setLoadedConversationsUserId] = useState<string | null>(null);
-  const conversationsReady = loadedConversationsUserId === currentUserId;
+  const {
+    conversationsReady,
+    remoteSearchResults,
+    isSearchingRemote,
+    pendingSearchJump,
+    setPendingSearchJump,
+  } = useConversationHydration({
+    currentUserId,
+    currentUserIdRef,
+    sidebarSearchQuery,
+    isDraftConversationId,
+    mapStoredConversationToChatConversation,
+    getSelectableChatModel,
+    setConversations,
+    setActiveConversationId,
+    setSelectedModel,
+  });
   const visibleConversations = useMemo(
     () => (conversationsReady ? conversations : []),
     [conversationsReady, conversations]
@@ -727,14 +720,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const [mentionProjects, setMentionProjects] = useState<ProjectItem[]>([]);
   const [mentionArtifacts, setMentionArtifacts] = useState<ArtifactItem[]>([]);
   const [isSkillsModalOpen, setIsSkillsModalOpen] = useState(false);
-  const [sidebarSearchQuery, setSidebarSearchQuery] = useState("");
-  const [remoteSearchResults, setRemoteSearchResults] = useState<ConversationSearchHit[]>([]);
-  const [isSearchingRemote, setIsSearchingRemote] = useState(false);
-  const [pendingSearchJump, setPendingSearchJump] = useState<{
-    conversationId: string;
-    messageId: string;
-  } | null>(null);
-
+  const [isCustomInstructionsOpen, setIsCustomInstructionsOpen] = useState(false);
   useEffect(() => {
     setComposerDraftPrompt("");
     setAvailableDiagramPreviews([]);
@@ -746,62 +732,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     setMentionProjects([]);
     setMentionArtifacts([]);
     setSidebarSearchQuery("");
-    setRemoteSearchResults((prev) => (prev.length === 0 ? prev : []));
-    setIsSearchingRemote(false);
     setPendingSearchJump(null);
-  }, [currentUserId]);
-
-  useEffect(() => {
-    const trimmed = sidebarSearchQuery.trim();
-    if (!trimmed || !currentUserId) {
-      setRemoteSearchResults((prev) => (prev.length === 0 ? prev : []));
-      setIsSearchingRemote(false);
-      return;
-    }
-
-    let cancelled = false;
-    const controller = new AbortController();
-    const isActiveRequest = () =>
-      !cancelled && !controller.signal.aborted && currentUserIdRef.current === currentUserId;
-    setRemoteSearchResults((prev) => (prev.length === 0 ? prev : []));
-    setIsSearchingRemote(true);
-
-    const timer = window.setTimeout(() => {
-      void (async () => {
-        try {
-          const response = await authenticatedChatFetch(
-            `/api/conversations/search?q=${encodeURIComponent(trimmed)}&limit=25`,
-            { signal: controller.signal },
-            currentUserId
-          );
-          if (!response.ok) {
-            if (isActiveRequest()) {
-              setRemoteSearchResults((prev) => (prev.length === 0 ? prev : []));
-            }
-            return;
-          }
-          const data = (await response.json()) as { results?: ConversationSearchHit[] };
-          if (isActiveRequest()) {
-            setRemoteSearchResults(Array.isArray(data.results) ? data.results : []);
-          }
-        } catch {
-          if (isActiveRequest()) {
-            setRemoteSearchResults((prev) => (prev.length === 0 ? prev : []));
-          }
-        } finally {
-          if (isActiveRequest()) {
-            setIsSearchingRemote(false);
-          }
-        }
-      })();
-    }, 220);
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [sidebarSearchQuery, currentUserId]);
+  }, [currentUserId, setPendingSearchJump]);
 
   useEffect(() => {
     if (activeView !== "chat") return;
@@ -850,19 +782,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     setForkActionError("");
   }, [activeConversationId, isTemporaryChat]);
 
-  useEffect(() => {
-    setIsHeaderExportMenuOpen(false);
-    setCopiedTranscript(false);
-    setExportActionError("");
-    setIsFindOpen(false);
-    setFindQuery("");
-    setFindActiveIndex(0);
-    if (copiedTranscriptTimeoutRef.current !== null) {
-      window.clearTimeout(copiedTranscriptTimeoutRef.current);
-      copiedTranscriptTimeoutRef.current = null;
-    }
-  }, [activeConversationId, isTemporaryChat, currentUserId]);
-
   useEffect(
     () => () => {
       if (copiedTranscriptTimeoutRef.current !== null) {
@@ -872,20 +791,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     },
     []
   );
-
-  useEffect(() => {
-    if (!isHeaderExportMenuOpen) return;
-    const handleOutsideMouseDown = (event: MouseEvent) => {
-      if (
-        headerExportMenuRef.current &&
-        !headerExportMenuRef.current.contains(event.target as Node)
-      ) {
-        setIsHeaderExportMenuOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleOutsideMouseDown);
-    return () => document.removeEventListener("mousedown", handleOutsideMouseDown);
-  }, [isHeaderExportMenuOpen]);
 
   useEffect(() => {
     if (!diagramPreview) return;
@@ -955,107 +860,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   }, [activeConversationId, currentUserId, user?.uid]);
 
   useEffect(() => {
-    setLoadedConversationsUserId(null);
     setEnabledSkills([]);
-    if (!currentUserId) {
-      setLoadedConversationsUserId(null);
-      return;
-    }
-    const userId = currentUserId;
-    let cancelled = false;
-    setLoadedConversationsUserId(userId);
-    void (async () => {
-      try {
-        const response = await authenticatedChatFetch("/api/conversations", {}, userId);
-        if (!response.ok) return;
-        const data = (await response.json()) as {
-          conversations: Array<{
-            id: string;
-            title: string;
-            model: string;
-            isPinned: boolean;
-            isArchived: boolean;
-            updatedAt: number;
-          }>;
-        };
-        const settledDetails = await Promise.allSettled(
-          data.conversations.map(async (summary) => {
-            const detailResponse = await authenticatedChatFetch(
-              `/api/conversations/${encodeURIComponent(summary.id)}`,
-              {},
-              userId
-            );
-            if (!detailResponse.ok) {
-              return mapStoredConversationToChatConversation(summary, getSelectableChatModel);
-            }
-            const detail = (await detailResponse.json()) as {
-              conversation: Partial<StoredConversationInput> &
-                Pick<StoredConversationInput, "checkpoint" | "messages">;
-            };
-            return mapStoredConversationToChatConversation(
-              { ...summary, ...detail.conversation },
-              getSelectableChatModel
-            );
-          })
-        );
-        const loaded = settledDetails.map((result, index) =>
-          result.status === "fulfilled"
-            ? result.value
-            : mapStoredConversationToChatConversation(
-                data.conversations[index]!,
-                getSelectableChatModel
-              )
-        );
-        if (!cancelled) {
-          const cached = chatConversationStore.getSnapshot();
-          const loadedIds = new Set(loaded.map((conversation) => conversation.id));
-          const merged = loaded.map((conversation) => {
-            const cachedConversation = cached.conversations.find(
-              (item) => item.id === conversation.id
-            );
-            if (!cachedConversation) return conversation;
-            const run = chatRunStore.getRun(conversation.id);
-            return {
-              ...cachedConversation,
-              ...conversation,
-              messages:
-                run && !run.streamSettled
-                  ? [...cachedConversation.messages]
-                  : mergeHydratedMessages(conversation.messages, cachedConversation.messages),
-            };
-          });
-          const retainedLocal = cached.conversations.filter((conversation) => {
-            if (loadedIds.has(conversation.id)) return false;
-            const run = chatRunStore.getRun(conversation.id);
-            return (
-              isDraftConversationId(conversation.id) ||
-              Boolean(run && (!run.streamSettled || run.queuedMessages.length > 0))
-            );
-          });
-          const nextConversations = [...merged, ...retainedLocal];
-          setConversations(nextConversations);
-          const preservedActiveId = nextConversations.some(
-            (conversation) => conversation.id === cached.activeConversationId
-          )
-            ? cached.activeConversationId
-            : nextConversations[0]?.id || "";
-          if (preservedActiveId !== cached.activeConversationId) {
-            setActiveConversationId(preservedActiveId);
-          }
-          const selectedConversation = nextConversations.find(
-            (conversation) => conversation.id === preservedActiveId
-          );
-          if (selectedConversation?.model) {
-            setSelectedModel(getSelectableChatModel(selectedConversation.model));
-          }
-        }
-      } catch {
-        /* offline state remains usable as temporary local chat */
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
   }, [currentUserId]);
 
   const activeConversation = useMemo(() => {
@@ -1300,13 +1105,15 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       effort: EffortLevel = "Medium",
       priorMessagesOverride?: ChatMessage[],
       attachments: ChatAttachmentFile[] = [],
-      swarmModeOverride?: SwarmMode
+      swarmModeOverride?: SwarmMode,
+      priorVersions?: ResponseVersion[]
     ) =>
       chatRunStore.executeRun({
         text,
         model,
         effort,
         priorMessagesOverride,
+        priorVersions,
         attachments,
         swarmMode: swarmModeOverride ?? swarmMode,
         activeConversation, activeConversationId, conversations, docTitle, enabledSkills,
@@ -1461,78 +1268,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     [isTemporaryChat, temporaryMessages, activeConversation?.messages]
   );
 
-  const openInThreadFind = useCallback(() => {
-    if (currentMessages.length === 0) return;
-    setIsHeaderExportMenuOpen(false);
-    setIsFindOpen(true);
-    window.requestAnimationFrame(() => {
-      inThreadFindInputRef.current?.focus();
-      inThreadFindInputRef.current?.select();
-    });
-  }, [currentMessages.length]);
-
-  const closeInThreadFind = useCallback(() => {
-    setIsFindOpen(false);
-    setFindQuery("");
-    setFindActiveIndex(0);
-  }, []);
-
-  // Keyboard navigation: Escape key closes layered elements cleanly, Cmd/Ctrl+F opens in-thread find
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (
-        (e.metaKey || e.ctrlKey) &&
-        !e.shiftKey &&
-        !e.altKey &&
-        e.key.toLowerCase() === "f" &&
-        activeView === "chat" &&
-        currentMessages.length > 0
-      ) {
-        e.preventDefault();
-        openInThreadFind();
-        return;
-      }
-      if (e.key === "Escape") {
-        if (isFindOpen) {
-          e.stopPropagation();
-          closeInThreadFind();
-          return;
-        }
-        if (isHeaderExportMenuOpen) {
-          e.stopPropagation();
-          setIsHeaderExportMenuOpen(false);
-          return;
-        }
-        if (document.querySelector('[data-benchmark-modal="open"]')) return;
-        if (isSidebarOpen && window.matchMedia("(max-width: 639px)").matches) {
-          e.stopPropagation();
-          setIsSidebarOpen(false);
-          return;
-        }
-        if (document.querySelector('[data-roadmap-detail-open="true"]')) return;
-        if (activeView !== "chat") {
-          e.stopPropagation();
-          handleSidebarBack();
-          return;
-        }
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [
-    isOpen,
-    onClose,
-    isSidebarOpen,
-    activeView,
-    handleSidebarBack,
-    isHeaderExportMenuOpen,
-    isFindOpen,
-    currentMessages.length,
-    openInThreadFind,
-    closeInThreadFind,
-  ]);
 
   useEffect(() => {
     if (!checkpointStatus || checkpointStatus === "Compacting conversation…") return;
@@ -1596,6 +1331,72 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     }
   }, [activeConversationId, currentUserId, currentMessages, customModelId, customModelProvider, isCompacting, isTemporaryChat, isThinking, selectedModel]);
   const checkpoint = isTemporaryChat ? null : activeConversation?.checkpoint ?? null;
+  const {
+    isHeaderExportMenuOpen,
+    setIsHeaderExportMenuOpen,
+    copiedTranscript,
+    exportActionError,
+    headerExportMenuRef,
+    copiedTranscriptTimeoutRef,
+    activeExportTarget,
+    handleExportConversation,
+    handleExportActiveChat,
+    handleCopyActiveTranscript,
+  } = useConversationExport({
+    conversations,
+    currentMessages,
+    isTemporaryChat,
+    activeConversation,
+    checkpoint,
+    user,
+    currentUserId,
+    selectedModel,
+    activeConversationId,
+    currentUserIdRef,
+    isDraftConversationId,
+    mapStoredConversationToChatConversation,
+    getSelectableChatModel,
+  });
+
+  const {
+    isFindOpen,
+    openInThreadFind,
+    closeInThreadFind,
+    findQuery,
+    setFindQuery,
+    findActiveIndex,
+    setFindActiveIndex,
+    stepFindMatch,
+    inThreadFindResult,
+    safeFindActiveIndex,
+    activeFindMessageId,
+    inThreadFindInputRef,
+    navigationHighlightId,
+    activeMessageMarkerId,
+    setActiveMessageMarkerId,
+    jumpToMessage,
+  } = useInThreadFind({
+    isOpen,
+    onClose,
+    messages: currentMessages,
+    isTemporaryChat,
+    activeConversationId,
+    activeView,
+    isSidebarOpen,
+    isHeaderExportMenuOpen,
+    setIsHeaderExportMenuOpen,
+    onSidebarBack: handleSidebarBack,
+    mainRef: chatPreviewMainRef,
+  });
+  usePendingSearchJump({
+    pendingSearchJump,
+    setPendingSearchJump,
+    activeView,
+    isTemporaryChat,
+    activeConversationId,
+    currentMessages,
+    jumpToMessage,
+  });
   const contextMessages = checkpoint
     ? currentMessages.filter((message) => message.sequence === undefined || message.sequence > checkpoint.coveredThroughSequence)
     : currentMessages;
@@ -1655,87 +1456,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     void compactActiveConversation();
   }, [activeConversationId, compactActiveConversation, contextEstimate, contextLimit, contextMessages.length, isCompacting, isTemporaryChat, isThinking]);
 
-  const jumpToMessage = useCallback(
-    (
-      messageId: string,
-      options?: { transientHighlight?: boolean; block?: ScrollLogicalPosition }
-    ): boolean => {
-      const main = chatPreviewMainRef.current;
-      const content = main?.querySelector<HTMLElement>("[data-testid='chat-message-content']");
-      const target = [...(content?.querySelectorAll<HTMLElement>("[data-message-id]") ?? [])].find(
-        (element) => element.dataset.messageId === messageId
-      );
-      if (!target) return false;
-      target.scrollIntoView({
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-        block: options?.block ?? "start",
-      });
-      setActiveMessageMarkerId(messageId);
-      if (options?.transientHighlight !== false) {
-        setNavigationHighlightId(messageId);
-        if (messageNavigationTimerRef.current !== null) {
-          window.clearTimeout(messageNavigationTimerRef.current);
-        }
-        messageNavigationTimerRef.current = window.setTimeout(() => {
-          setNavigationHighlightId(null);
-          messageNavigationTimerRef.current = null;
-        }, 1400);
-      }
-      return true;
-    },
-    []
-  );
-
-  const inThreadFindResult = useMemo(
-    () =>
-      isFindOpen
-        ? findMatchesInMessages(currentMessages, findQuery)
-        : { matchedMessageIds: new Set<string>(), matches: [], totalOccurrences: 0 },
-    [currentMessages, findQuery, isFindOpen]
-  );
-  const safeFindActiveIndex =
-    inThreadFindResult.matches.length > 0
-      ? Math.min(Math.max(0, findActiveIndex), inThreadFindResult.matches.length - 1)
-      : -1;
-  const activeFindMessageId =
-    safeFindActiveIndex >= 0
-      ? (inThreadFindResult.matches[safeFindActiveIndex]?.messageId ?? null)
-      : null;
-
-  useEffect(() => {
-    if (!isFindOpen || !activeFindMessageId) return;
-    const frame = window.requestAnimationFrame(() => {
-      jumpToMessage(activeFindMessageId, { transientHighlight: false, block: "center" });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [isFindOpen, activeFindMessageId, jumpToMessage]);
-
-  useEffect(() => {
-    if (!pendingSearchJump) return;
-    if (
-      activeView !== "chat" ||
-      isTemporaryChat ||
-      activeConversationId !== pendingSearchJump.conversationId
-    ) {
-      return;
-    }
-    if (!currentMessages.some((message) => message.id === pendingSearchJump.messageId)) {
-      return;
-    }
-    const frame = window.requestAnimationFrame(() => {
-      if (jumpToMessage(pendingSearchJump.messageId)) {
-        setPendingSearchJump(null);
-      }
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [
-    pendingSearchJump,
-    activeView,
-    isTemporaryChat,
-    activeConversationId,
-    currentMessages,
-    jumpToMessage,
-  ]);
   const inspectedSwarm = inspectedSubagent?.runKey === currentRunKey
     ? thinkingProgress?.mode === "swarm" && thinkingProgress.swarm.swarmId === inspectedSubagent.swarmId
       ? thinkingProgress.swarm
@@ -1938,155 +1658,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       user,
     ]
   );
-
-  const activeExportTarget = useMemo(
-    () =>
-      isTemporaryChat
-        ? {
-            title: "Temporary chat",
-            model: selectedModel,
-            checkpoint: null,
-            messages: currentMessages,
-          }
-        : {
-            id: activeConversation?.id,
-            title: activeConversation?.title || "New chat",
-            model: activeConversation?.model ?? selectedModel,
-            checkpoint,
-            messages: currentMessages,
-          },
-    [
-      activeConversation?.id,
-      activeConversation?.model,
-      activeConversation?.title,
-      checkpoint,
-      currentMessages,
-      isTemporaryChat,
-      selectedModel,
-    ]
-  );
-
-  const resolveExportPayload = useCallback(
-    async (id: string) => {
-      const conv = conversations.find((item) => item.id === id) ?? null;
-      if (!conv) {
-        throw new Error("Could not export this conversation. Please try again.");
-      }
-      if (user && !isDraftConversationId(id) && conv.messages.length === 0) {
-        const requestUserId = currentUserId ?? null;
-        const response = await authenticatedChatFetch(
-          `/api/conversations/${encodeURIComponent(id)}`,
-          {},
-          user.uid
-        );
-        if (!response.ok) {
-          throw new Error("Could not export this conversation. Please try again.");
-        }
-        const detail = (await response.json()) as {
-          conversation?: StoredConversationInput;
-        };
-        if (!detail.conversation) {
-          throw new Error("Could not export this conversation. Please try again.");
-        }
-        if (currentUserIdRef.current !== requestUserId) {
-          return null;
-        }
-        const hydrated = mapStoredConversationToChatConversation(
-          detail.conversation,
-          getSelectableChatModel
-        );
-        return {
-          id: hydrated.id,
-          title: hydrated.title || "New chat",
-          model: hydrated.model,
-          checkpoint: hydrated.checkpoint ?? null,
-          messages: hydrated.messages,
-        };
-      }
-      return {
-        id: conv.id,
-        title: conv.title || "New chat",
-        model: conv.model,
-        checkpoint: conv.checkpoint ?? null,
-        messages: conv.messages,
-      };
-    },
-    [conversations, currentUserId, user]
-  );
-
-  const exportConversationSnapshot = useCallback(
-    (
-      target: {
-        id?: string;
-        title: string;
-        model?: string;
-        checkpoint?: ChatConversation["checkpoint"];
-        messages: readonly ChatMessage[];
-      },
-      format: ConversationExportFormat
-    ) => {
-      const filename = buildExportFilename(target.title, format);
-      const content =
-        format === "markdown"
-          ? formatConversationAsMarkdown(target)
-          : formatConversationAsJson(target);
-      const mimeType =
-        format === "markdown"
-          ? "text/markdown;charset=utf-8"
-          : "application/json;charset=utf-8";
-      triggerTextDownload(filename, content, mimeType);
-    },
-    []
-  );
-
-  const handleExportConversation = useCallback(
-    async (id: string, format: ConversationExportFormat) => {
-      setExportActionError("");
-      try {
-        const payload = await resolveExportPayload(id);
-        if (!payload) return;
-        exportConversationSnapshot(payload, format);
-      } catch {
-        setExportActionError("Could not export this conversation. Please try again.");
-      }
-    },
-    [exportConversationSnapshot, resolveExportPayload]
-  );
-
-  const handleExportActiveChat = useCallback(
-    (format: ConversationExportFormat) => {
-      if (currentMessages.length === 0) return;
-      setExportActionError("");
-      try {
-        exportConversationSnapshot(activeExportTarget, format);
-      } catch {
-        setExportActionError("Could not export this conversation. Please try again.");
-      }
-    },
-    [activeExportTarget, currentMessages.length, exportConversationSnapshot]
-  );
-
-  const handleCopyActiveTranscript = useCallback(async () => {
-    if (currentMessages.length === 0) return;
-    setExportActionError("");
-    try {
-      const markdown = formatConversationAsMarkdown(activeExportTarget);
-      if (!navigator.clipboard?.writeText) {
-        throw new Error("Clipboard API unavailable");
-      }
-      await navigator.clipboard.writeText(markdown);
-      setCopiedTranscript(true);
-      if (copiedTranscriptTimeoutRef.current !== null) {
-        window.clearTimeout(copiedTranscriptTimeoutRef.current);
-      }
-      copiedTranscriptTimeoutRef.current = window.setTimeout(() => {
-        copiedTranscriptTimeoutRef.current = null;
-        setCopiedTranscript(false);
-      }, 2000);
-    } catch {
-      setExportActionError("Could not copy this conversation. Please try again.");
-    }
-  }, [activeExportTarget, currentMessages.length]);
 
   const handleSaveAssistantArtifact = useCallback(
     async (message: ChatMessage) => {
@@ -2379,20 +1950,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               matchCount={inThreadFindResult.matches.length}
               totalOccurrences={inThreadFindResult.totalOccurrences}
               inputRef={inThreadFindInputRef}
-              onQueryChange={(nextQuery) => {
-                setFindQuery(nextQuery);
-                setFindActiveIndex(0);
-              }}
-              onNext={() =>
-                setFindActiveIndex((idx) =>
-                  stepFindMatchIndex(idx, inThreadFindResult.matches.length, "next")
-                )
-              }
-              onPrevious={() =>
-                setFindActiveIndex((idx) =>
-                  stepFindMatchIndex(idx, inThreadFindResult.matches.length, "prev")
-                )
-              }
+              onQueryChange={setFindQuery}
+              onNext={() => stepFindMatch("next")}
+              onPrevious={() => stepFindMatch("prev")}
               onClose={closeInThreadFind}
             />
           )}
@@ -2488,6 +2048,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     onOpenBenchmarks={() => handleSelectView("benchmarks")}
                     onOpenProviders={handleOpenProvidersTab}
                     onOpenSkillsModal={() => setIsSkillsModalOpen(true)}
+                    onOpenCustomInstructions={() => setIsCustomInstructionsOpen(true)}
                     onNewChat={handleNewChat}
                     onToggleTemporaryChat={() => setIsTemporaryChat((prev) => !prev)}
                     onCompactContext={() => void compactActiveConversation()}
@@ -2662,6 +2223,121 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                         );
                       }}
                       onForkFromMessage={(messageId) => void handleForkFromMessage(messageId)}
+                      onSelectResponseVersion={(messageId, versionIndex) => {
+                        const applyVersion = (list: readonly ChatMessage[]) =>
+                          list.map((msg) =>
+                            msg.id === messageId ? selectMessageVersion(msg, versionIndex) : msg
+                          );
+                        if (isTemporaryChat) {
+                          setTemporaryMessages((prev) => applyVersion(prev));
+                        } else if (activeConversation) {
+                          setConversations((prev) =>
+                            prev.map((conversation) =>
+                              conversation.id === activeConversation.id
+                                ? { ...conversation, messages: applyVersion(conversation.messages) }
+                                : conversation
+                            )
+                          );
+                        }
+                      }}
+                      onMessageFeedback={(messageId, rating) => {
+                        const applyFeedback = (list: readonly ChatMessage[]) =>
+                          list.map((msg) =>
+                            msg.id === messageId ? { ...msg, feedback: rating } : msg
+                          );
+                        if (isTemporaryChat) {
+                          setTemporaryMessages((prev) => applyFeedback(prev));
+                        } else if (activeConversation) {
+                          setConversations((prev) =>
+                            prev.map((conversation) =>
+                              conversation.id === activeConversation.id
+                                ? { ...conversation, messages: applyFeedback(conversation.messages) }
+                                : conversation
+                            )
+                          );
+                        }
+                      }}
+                      onRegenerateMessage={async (messageId) => {
+                        if (isThinking) return;
+                        setRetryActionError("");
+                        const targetIndex = currentMessages.findIndex((m) => m.id === messageId);
+                        if (targetIndex < 0) return;
+                        const targetMessage = currentMessages[targetIndex];
+                        if (!targetMessage || targetMessage.role !== "assistant") return;
+
+                        let previousUserIndex = -1;
+                        for (let index = targetIndex - 1; index >= 0; index -= 1) {
+                          if (currentMessages[index]?.role === "user") {
+                            previousUserIndex = index;
+                            break;
+                          }
+                        }
+                        if (previousUserIndex < 0) return;
+                        const previousUserMessage = currentMessages[previousUserIndex];
+                        if (!previousUserMessage) return;
+
+                        const priorMessages = currentMessages.slice(0, previousUserIndex);
+                        const priorVersions = extractPriorVersions(targetMessage, selectedModel);
+
+                        let persistedUserMessageId: string | undefined = previousUserMessage.id;
+                        if (persistedUserMessageId.startsWith("msg-u-")) {
+                          const pendingSave = pendingUserMessageSaves.get(persistedUserMessageId);
+                          if (pendingSave && pendingSave.conversationId === activeConversation?.id) {
+                            persistedUserMessageId = (await pendingSave.persistedId) ?? undefined;
+                          } else {
+                            persistedUserMessageId = undefined;
+                          }
+                        }
+                        try {
+                          if (
+                            user &&
+                            !isTemporaryChat &&
+                            activeConversation &&
+                            !isDraftConversationId(activeConversation.id) &&
+                            persistedUserMessageId
+                          ) {
+                            const response = await authenticatedChatFetch(
+                              `/api/conversations/${encodeURIComponent(activeConversation.id)}/messages/${encodeURIComponent(persistedUserMessageId)}`,
+                              { method: "DELETE" },
+                              user.uid
+                            );
+                            if (!response.ok && response.status !== 404) {
+                              setRetryActionError(
+                                "Could not prepare regeneration because the saved conversation could not be updated. Please try again."
+                              );
+                              return;
+                            }
+                          }
+                        } catch {
+                          setRetryActionError(
+                            "Could not prepare regeneration because the saved conversation could not be updated. Please try again."
+                          );
+                          return;
+                        }
+
+                        if (isTemporaryChat) setTemporaryMessages(priorMessages);
+                        else if (activeConversation) {
+                          setConversations((prev) =>
+                            prev.map((conversation) =>
+                              conversation.id === activeConversation.id
+                                ? { ...conversation, messages: priorMessages }
+                                : conversation
+                            )
+                          );
+                        }
+                        if (previousUserMessage.id.startsWith("msg-u-")) {
+                          pendingUserMessageSaves.delete(previousUserMessage.id);
+                        }
+                        void handleSendMessage(
+                          previousUserMessage.content,
+                          selectedModel,
+                          selectedEffort,
+                          priorMessages,
+                          [],
+                          undefined,
+                          priorVersions
+                        );
+                      }}
                       forkingMessageId={forkingMessageId}
                       findMatchedMessageIds={inThreadFindResult.matchedMessageIds}
                       activeFindMessageId={activeFindMessageId}
@@ -2771,6 +2447,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       onOpenBenchmarks={() => handleSelectView("benchmarks")}
                       onOpenProviders={handleOpenProvidersTab}
                       onOpenSkillsModal={() => setIsSkillsModalOpen(true)}
+                      onOpenCustomInstructions={() => setIsCustomInstructionsOpen(true)}
                       onNewChat={handleNewChat}
                       onToggleTemporaryChat={() => setIsTemporaryChat((prev) => !prev)}
                       onExportChat={
@@ -2991,6 +2668,12 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         userId={user?.uid}
         enabledSkills={enabledSkills}
         onSkillsChange={setEnabledSkills}
+      />
+
+      <CustomInstructionsModal
+        isOpen={isCustomInstructionsOpen}
+        onClose={() => setIsCustomInstructionsOpen(false)}
+        userId={user?.uid}
       />
 
       <WelcomeCinematicModal
