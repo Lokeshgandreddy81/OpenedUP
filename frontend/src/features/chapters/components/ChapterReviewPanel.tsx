@@ -9,20 +9,25 @@ import {
   Eye,
   GitMerge,
   MoreHorizontal,
+  Plus,
   Scissors,
   Save,
+  Trash2,
   X,
 } from "lucide-react";
 import type { SegmentCorrectionMetadata, UncertainBoundary } from "@charan-interiors/contracts";
 import { SegmentTypePicker } from "./SegmentTypePicker";
 import {
+  addSegmentAfter,
   changeSegmentType,
+  deleteSegment,
   getSavedChapterCorrection,
   mergeAdjacentSegments,
   renameSegment,
   setSegmentPageRange,
   splitSegment,
   submitChapterCorrection,
+  validateSegmentsForReview,
 } from "../services/chapterReviewOps";
 
 function compactUncertaintyReason(reason: string): string {
@@ -31,14 +36,100 @@ function compactUncertaintyReason(reason: string): string {
     .replace(/\s+\(p\d+\)/gi, "");
 }
 
+interface PageNumberInputProps {
+  value: number;
+  min: number;
+  max?: number;
+  disabled?: boolean;
+  ariaLabel: string;
+  onCommit: (nextValue: number) => void;
+}
+
+/**
+ * Buffered numeric input so users can clear or type multi-digit page numbers smoothly.
+ */
+const PageNumberInput: React.FC<PageNumberInputProps> = ({
+  value,
+  min,
+  max,
+  disabled,
+  ariaLabel,
+  onCommit,
+}) => {
+  const [draft, setDraft] = useState(String(value));
+  const [isFocused, setIsFocused] = useState(false);
+
+  useEffect(() => {
+    if (!isFocused) {
+      setDraft(String(value));
+    }
+  }, [value, isFocused]);
+
+  const commitDraft = (raw: string) => {
+    const parsed = Number.parseInt(raw, 10);
+    if (!Number.isInteger(parsed) || parsed < 1) {
+      setDraft(String(value));
+      return;
+    }
+    const clampedMin = Math.max(min, parsed);
+    const bounded = max && max >= min ? Math.min(max, clampedMin) : clampedMin;
+    if (bounded !== value) {
+      onCommit(bounded);
+    }
+    setDraft(String(bounded));
+  };
+
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      pattern="[0-9]*"
+      value={isFocused ? draft : String(value)}
+      disabled={disabled}
+      onFocus={(e) => {
+        setDraft(String(value));
+        setIsFocused(true);
+        e.currentTarget.select();
+      }}
+      onChange={(e) => {
+        const cleaned = e.target.value.replace(/[^\d]/g, "");
+        setDraft(cleaned);
+        if (cleaned) {
+          const parsed = Number.parseInt(cleaned, 10);
+          if (Number.isInteger(parsed) && parsed >= min && (!max || parsed <= max)) {
+            onCommit(parsed);
+          }
+        }
+      }}
+      onBlur={() => {
+        setIsFocused(false);
+        commitDraft(draft);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.currentTarget.blur();
+        } else if (e.key === "Escape") {
+          setDraft(String(value));
+          setIsFocused(false);
+        }
+      }}
+      aria-label={ariaLabel}
+      className="chapter-review-page-input h-7 w-9 appearance-none border-0 bg-transparent px-0 py-1 text-center font-mono text-xs font-medium text-neutral-900 outline-none focus-visible:ring-2 focus-visible:ring-brand-purple/50 focus-visible:ring-offset-2 tabular-nums"
+    />
+  );
+};
+
 export interface ChapterReviewPanelProps {
   documentHash: string;
   pipelineVersion: string;
   uncertainBoundaries: UncertainBoundary[];
   initialSegments: SegmentCorrectionMetadata[];
+  machineSegments?: SegmentCorrectionMetadata[];
+  wasAutoAccepted?: boolean;
   totalPages?: number;
   onPageSelect?: (pageNumber: number) => void;
   onPreviewRangeChange?: (startPage: number, endPage: number) => void;
+  onSegmentsChange?: (updatedSegments: SegmentCorrectionMetadata[]) => void;
   onDismissReview: () => void;
   onSavedCorrection?: (updatedSegments: SegmentCorrectionMetadata[]) => void;
 }
@@ -48,9 +139,12 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
   pipelineVersion,
   uncertainBoundaries,
   initialSegments,
+  machineSegments,
+  wasAutoAccepted = false,
   totalPages,
   onPageSelect,
   onPreviewRangeChange,
+  onSegmentsChange,
   onDismissReview,
   onSavedCorrection,
 }) => {
@@ -62,21 +156,47 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
   const [showUncertainties, setShowUncertainties] = useState(false);
   const [showAllUncertainties, setShowAllUncertainties] = useState(false);
   const [openActionsId, setOpenActionsId] = useState<string | null>(null);
+  const [customSplitPage, setCustomSplitPage] = useState("");
+  const [customSplitTitle, setCustomSplitTitle] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionError, setSubmissionError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const actionsMenuRef = useRef<HTMLDivElement | null>(null);
   const actionTriggerRef = useRef<HTMLButtonElement | null>(null);
   const contentScrollRef = useRef<HTMLDivElement | null>(null);
+  const dismissTimerRef = useRef<number | null>(null);
+  const initialSegmentsRef = useRef(initialSegments);
+  initialSegmentsRef.current = initialSegments;
+  const machineSegmentsRef = useRef(machineSegments ?? initialSegments);
+  machineSegmentsRef.current = machineSegments ?? initialSegments;
+  const onSegmentsChangeRef = useRef(onSegmentsChange);
+  onSegmentsChangeRef.current = onSegmentsChange;
   const hasEdits = JSON.stringify(segments) !== JSON.stringify(baselineSegments);
 
   useEffect(() => {
+    return () => {
+      if (dismissTimerRef.current !== null) {
+        window.clearTimeout(dismissTimerRef.current);
+        dismissTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     let active = true;
-    setSegments(initialSegments);
-    setBaselineSegments(initialSegments);
+    const currentInitial = initialSegmentsRef.current;
+    setSegments(currentInitial);
+    setBaselineSegments(currentInitial);
     setCorrectionVersion(0);
     setIsLoadingSavedCorrection(true);
     setSubmissionError(null);
+
+    if (!/^[a-f0-9]{64}$/i.test(documentHash)) {
+      setIsLoadingSavedCorrection(false);
+      return () => {
+        active = false;
+      };
+    }
 
     void getSavedChapterCorrection(documentHash, pipelineVersion)
       .then((saved) => {
@@ -84,6 +204,9 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
         setSegments(saved.userSegments);
         setBaselineSegments(saved.userSegments);
         setCorrectionVersion(saved.version);
+        if (JSON.stringify(saved.userSegments) !== JSON.stringify(initialSegmentsRef.current)) {
+          onSegmentsChangeRef.current?.(saved.userSegments);
+        }
       })
       .catch((err: unknown) => {
         if (active) {
@@ -101,7 +224,7 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
     return () => {
       active = false;
     };
-  }, [documentHash, initialSegments, pipelineVersion]);
+  }, [documentHash, pipelineVersion]);
 
   useEffect(() => {
     if (!openActionsId) return;
@@ -135,10 +258,7 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
     if (!/^[a-f0-9]{64}$/i.test(documentHash)) {
       return "This document is missing its review ID. Reload the chapter extraction before saving.";
     }
-    if (segments.some((segment) => !segment.title.trim())) {
-      return "Add a title to each segment before saving.";
-    }
-    return null;
+    return validateSegmentsForReview(segments, totalPages);
   };
 
   const handleLooksRight = async () => {
@@ -149,23 +269,27 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
     }
     setIsSubmitting(true);
     setSubmissionError(null);
+    const machineBaseline = machineSegmentsRef.current;
     try {
       const saved = await submitChapterCorrection({
         documentHash,
         pipelineVersion,
         version: correctionVersion + 1,
-        machineSegments: initialSegments,
+        machineSegments: machineBaseline,
         userSegments: segments,
-        wasAutoAccepted: false,
-        approvedAsIs: !hasEdits && JSON.stringify(segments) === JSON.stringify(initialSegments),
+        wasAutoAccepted,
+        approvedAsIs: !hasEdits && JSON.stringify(segments) === JSON.stringify(machineBaseline),
       });
       setCorrectionVersion(saved.version);
       setBaselineSegments(segments);
+      onSegmentsChangeRef.current?.(segments);
       onSavedCorrection?.(segments);
       setSuccessMessage(
         hasEdits ? "Your edits were saved and approved." : "Chapters approved as extracted."
       );
-      setTimeout(() => {
+      if (dismissTimerRef.current !== null) window.clearTimeout(dismissTimerRef.current);
+      dismissTimerRef.current = window.setTimeout(() => {
+        dismissTimerRef.current = null;
         onDismissReview();
       }, 1000);
     } catch (err) {
@@ -183,23 +307,27 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
     }
     setIsSubmitting(true);
     setSubmissionError(null);
+    const machineBaseline = machineSegmentsRef.current;
     try {
       const saved = await submitChapterCorrection({
         documentHash,
         pipelineVersion,
         version: correctionVersion + 1,
-        machineSegments: initialSegments,
+        machineSegments: machineBaseline,
         userSegments: segments,
-        wasAutoAccepted: false,
+        wasAutoAccepted,
         approvedAsIs: false,
       });
       setCorrectionVersion(saved.version);
       setBaselineSegments(segments);
       setSuccessMessage("Corrections saved successfully.");
+      onSegmentsChangeRef.current?.(segments);
       if (onSavedCorrection) {
         onSavedCorrection(segments);
       }
-      setTimeout(() => {
+      if (dismissTimerRef.current !== null) window.clearTimeout(dismissTimerRef.current);
+      dismissTimerRef.current = window.setTimeout(() => {
+        dismissTimerRef.current = null;
         onDismissReview();
       }, 1200);
     } catch (err) {
@@ -212,14 +340,17 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
   const visibleUncertainties = showAllUncertainties
     ? uncertainBoundaries
     : uncertainBoundaries.slice(0, 2);
-  const updateSegmentsAndPreview = (
+  const commitSegments = (
     updatedSegments: SegmentCorrectionMetadata[],
-    previewSegmentId: string
+    previewSegmentId?: string
   ) => {
     setSegments(updatedSegments);
-    const previewSegment = updatedSegments.find((segment) => segment.id === previewSegmentId);
-    if (previewSegment) {
-      onPreviewRangeChange?.(previewSegment.start_page, previewSegment.end_page);
+    onSegmentsChangeRef.current?.(updatedSegments);
+    if (previewSegmentId) {
+      const previewSegment = updatedSegments.find((segment) => segment.id === previewSegmentId);
+      if (previewSegment) {
+        onPreviewRangeChange?.(previewSegment.start_page, previewSegment.end_page);
+      }
     }
   };
 
@@ -384,7 +515,9 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
                       type="text"
                       value={seg.title}
                       disabled={isLoadingSavedCorrection}
-                      onChange={(e) => setSegments(renameSegment(segments, seg.id, e.target.value))}
+                      onChange={(e) =>
+                        commitSegments(renameSegment(segments, seg.id, e.target.value))
+                      }
                       className="h-8 min-w-0 flex-1 truncate border-0 bg-transparent px-0.5 py-1 text-[13px] font-medium text-neutral-900 outline-none placeholder:text-neutral-400 focus-visible:ring-2 focus-visible:ring-brand-purple/50 focus-visible:ring-offset-2"
                       placeholder="Segment title"
                       aria-label={`Chapter title ${idx + 1}`}
@@ -396,52 +529,42 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
                     <span aria-hidden="true" className="font-mono text-[10px] text-neutral-400">
                       p.
                     </span>
-                    <input
-                      type="number"
+                    <PageNumberInput
+                      value={seg.start_page}
                       min={1}
                       max={totalPages}
-                      value={seg.start_page}
                       disabled={isLoadingSavedCorrection}
-                      onChange={(e) => {
-                        const nextPage = Number(e.target.value);
-                        if (Number.isFinite(nextPage) && nextPage > 0) {
-                          const updatedSegments = setSegmentPageRange(
-                            segments,
-                            seg.id,
-                            nextPage,
-                            seg.end_page,
-                            totalPages
-                          );
-                          updateSegmentsAndPreview(updatedSegments, seg.id);
-                        }
+                      ariaLabel={`Start page for ${seg.title}`}
+                      onCommit={(nextPage) => {
+                        const updatedSegments = setSegmentPageRange(
+                          segments,
+                          seg.id,
+                          nextPage,
+                          seg.end_page,
+                          totalPages
+                        );
+                        commitSegments(updatedSegments, seg.id);
                       }}
-                      aria-label={`Start page for ${seg.title}`}
-                      className="chapter-review-page-input h-7 w-7 appearance-none border-0 bg-transparent px-0 py-1 text-center font-mono text-xs font-medium text-neutral-900 outline-none focus-visible:ring-2 focus-visible:ring-brand-purple/50 focus-visible:ring-offset-2 tabular-nums"
                     />
                     <span aria-hidden="true" className="px-0.5 text-neutral-500">
                       –
                     </span>
-                    <input
-                      type="number"
+                    <PageNumberInput
+                      value={seg.end_page}
                       min={seg.start_page}
                       max={totalPages}
-                      value={seg.end_page}
                       disabled={isLoadingSavedCorrection}
-                      onChange={(e) => {
-                        const nextPage = Number(e.target.value);
-                        if (Number.isFinite(nextPage) && nextPage > 0) {
-                          const updatedSegments = setSegmentPageRange(
-                            segments,
-                            seg.id,
-                            seg.start_page,
-                            nextPage,
-                            totalPages
-                          );
-                          updateSegmentsAndPreview(updatedSegments, seg.id);
-                        }
+                      ariaLabel={`End page for ${seg.title}`}
+                      onCommit={(nextPage) => {
+                        const updatedSegments = setSegmentPageRange(
+                          segments,
+                          seg.id,
+                          seg.start_page,
+                          nextPage,
+                          totalPages
+                        );
+                        commitSegments(updatedSegments, seg.id);
                       }}
-                      aria-label={`End page for ${seg.title}`}
-                      className="chapter-review-page-input h-7 w-7 appearance-none border-0 bg-transparent px-0 py-1 text-center font-mono text-xs font-medium text-neutral-900 outline-none focus-visible:ring-2 focus-visible:ring-brand-purple/50 focus-visible:ring-offset-2 tabular-nums"
                     />
                   </div>
 
@@ -459,7 +582,17 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
                     <button
                       ref={isActionsOpen ? actionTriggerRef : undefined}
                       type="button"
-                      onClick={() => setOpenActionsId(isActionsOpen ? null : seg.id)}
+                      onClick={() => {
+                        if (isActionsOpen) {
+                          setOpenActionsId(null);
+                          return;
+                        }
+                        const defaultSplit =
+                          seg.start_page + Math.ceil((seg.end_page - seg.start_page) / 2);
+                        setCustomSplitPage(String(defaultSplit));
+                        setCustomSplitTitle("");
+                        setOpenActionsId(seg.id);
+                      }}
                       disabled={isLoadingSavedCorrection}
                       aria-expanded={isActionsOpen}
                       aria-haspopup="true"
@@ -474,36 +607,36 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
                       <div
                         ref={actionsMenuRef}
                         id={`chapter-actions-${seg.id}`}
-                        className="absolute right-0 top-full z-20 mt-1 w-48 rounded-xl bg-white p-2 shadow-lg shadow-black/10"
+                        className="absolute right-0 top-full z-20 mt-1 w-56 rounded-xl bg-white p-2.5 shadow-lg shadow-black/10 ring-1 ring-neutral-200"
                       >
                         <SegmentTypePicker
                           id={`chapter-type-${seg.id}`}
                           value={seg.segment_type}
                           disabled={isLoadingSavedCorrection}
                           onChange={(type) =>
-                            setSegments(changeSegmentType(segments, seg.id, type))
+                            commitSegments(changeSegmentType(segments, seg.id, type))
                           }
                         />
-                        {(canMergeWithNext || canSplit) && (
-                          <div className="mt-2 space-y-0.5 border-t border-neutral-100 pt-1.5">
-                            {canMergeWithNext && (
-                              <button
-                                type="button"
-                                disabled={isLoadingSavedCorrection}
-                                onClick={() => {
-                                  updateSegmentsAndPreview(
-                                    mergeAdjacentSegments(segments, seg.id),
-                                    seg.id
-                                  );
-                                  setOpenActionsId(null);
-                                }}
-                                className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-xs text-neutral-700 hover:bg-neutral-50 hover:text-neutral-950 disabled:opacity-50 cursor-pointer"
-                              >
-                                <GitMerge className="h-3.5 w-3.5" aria-hidden="true" />
-                                Merge with next
-                              </button>
-                            )}
-                            {canSplit && (
+                        <div className="mt-2 space-y-1 border-t border-neutral-100 pt-1.5">
+                          {canMergeWithNext && (
+                            <button
+                              type="button"
+                              disabled={isLoadingSavedCorrection}
+                              onClick={() => {
+                                commitSegments(
+                                  mergeAdjacentSegments(segments, seg.id),
+                                  seg.id
+                                );
+                                setOpenActionsId(null);
+                              }}
+                              className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-xs text-neutral-700 hover:bg-neutral-50 hover:text-neutral-950 disabled:opacity-50 cursor-pointer"
+                            >
+                              <GitMerge className="h-3.5 w-3.5" aria-hidden="true" />
+                              Merge with next
+                            </button>
+                          )}
+                          {canSplit && (
+                            <div className="space-y-1.5 rounded-lg bg-neutral-50 p-2">
                               <button
                                 type="button"
                                 disabled={isLoadingSavedCorrection}
@@ -511,18 +644,104 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
                                   const splitAt =
                                     seg.start_page + Math.ceil((seg.end_page - seg.start_page) / 2);
                                   const updatedSegments = splitSegment(segments, seg.id, splitAt);
-                                  setSegments(updatedSegments);
-                                  onPreviewRangeChange?.(seg.start_page, seg.end_page);
+                                  commitSegments(updatedSegments, seg.id);
                                   setOpenActionsId(null);
                                 }}
-                                className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-xs text-neutral-700 hover:bg-neutral-50 hover:text-neutral-950 disabled:opacity-50 cursor-pointer"
+                                className="flex h-7 w-full items-center gap-2 rounded-md px-1.5 text-left text-xs font-medium text-neutral-700 hover:bg-white hover:text-neutral-950 disabled:opacity-50 cursor-pointer"
                               >
                                 <Scissors className="h-3.5 w-3.5" aria-hidden="true" />
-                                Split at midpoint
+                                Split at midpoint (p.{seg.start_page + Math.ceil((seg.end_page - seg.start_page) / 2)})
                               </button>
-                            )}
-                          </div>
-                        )}
+                              <div className="flex items-center gap-1.5">
+                                <input
+                                  type="text"
+                                  inputMode="numeric"
+                                  pattern="[0-9]*"
+                                  value={customSplitPage}
+                                  disabled={isLoadingSavedCorrection}
+                                  onChange={(e) =>
+                                    setCustomSplitPage(e.target.value.replace(/[^\d]/g, ""))
+                                  }
+                                  placeholder={`p.${seg.start_page + 1}–${seg.end_page}`}
+                                  aria-label={`Custom split page for ${seg.title}`}
+                                  className="h-7 w-16 rounded-md border border-neutral-200 bg-white px-2 font-mono text-[11px] text-neutral-900 outline-none focus:border-neutral-400 tabular-nums"
+                                />
+                                <input
+                                  type="text"
+                                  value={customSplitTitle}
+                                  disabled={isLoadingSavedCorrection}
+                                  onChange={(e) => setCustomSplitTitle(e.target.value)}
+                                  placeholder="New title (optional)"
+                                  aria-label={`New chapter title when splitting ${seg.title}`}
+                                  className="h-7 min-w-0 flex-1 rounded-md border border-neutral-200 bg-white px-2 text-[11px] text-neutral-900 outline-none focus:border-neutral-400"
+                                />
+                              </div>
+                              <button
+                                type="button"
+                                disabled={
+                                  isLoadingSavedCorrection ||
+                                  !(() => {
+                                    const p = Number.parseInt(customSplitPage, 10);
+                                    return (
+                                      Number.isInteger(p) &&
+                                      p > seg.start_page &&
+                                      p <= seg.end_page
+                                    );
+                                  })()
+                                }
+                                onClick={() => {
+                                  const splitAt = Number.parseInt(customSplitPage, 10);
+                                  if (
+                                    Number.isInteger(splitAt) &&
+                                    splitAt > seg.start_page &&
+                                    splitAt <= seg.end_page
+                                  ) {
+                                    const updatedSegments = splitSegment(
+                                      segments,
+                                      seg.id,
+                                      splitAt,
+                                      customSplitTitle || undefined
+                                    );
+                                    commitSegments(updatedSegments, seg.id);
+                                    setOpenActionsId(null);
+                                  }
+                                }}
+                                className="flex h-7 w-full items-center justify-center rounded-md bg-neutral-900 px-2 text-[11px] font-medium text-white hover:bg-neutral-800 disabled:opacity-40 cursor-pointer"
+                              >
+                                Split at page
+                              </button>
+                            </div>
+                          )}
+                          <button
+                            type="button"
+                            disabled={isLoadingSavedCorrection}
+                            onClick={() => {
+                              const updatedSegments = addSegmentAfter(segments, seg.id, totalPages);
+                              const addedSegment = updatedSegments[idx + 1];
+                              commitSegments(updatedSegments, addedSegment?.id);
+                              setOpenActionsId(null);
+                            }}
+                            className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-xs text-neutral-700 hover:bg-neutral-50 hover:text-neutral-950 disabled:opacity-50 cursor-pointer"
+                          >
+                            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                            Add chapter below
+                          </button>
+                          {segments.length > 1 && (
+                            <button
+                              type="button"
+                              disabled={isLoadingSavedCorrection}
+                              onClick={() => {
+                                const updatedSegments = deleteSegment(segments, seg.id);
+                                commitSegments(updatedSegments);
+                                setOpenActionsId(null);
+                              }}
+                              className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-xs text-red-700 hover:bg-red-50 hover:text-red-800 disabled:opacity-50 cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              Delete chapter
+                            </button>
+                          )}
+                        </div>
                       </div>
                     )}
                   </div>

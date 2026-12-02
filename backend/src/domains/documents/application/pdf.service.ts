@@ -9,6 +9,8 @@ import { z } from "zod";
 import { PDFDocument } from "pdf-lib";
 import {
   ExtractionResultSchema,
+  getUnsupportedInputMessage,
+  modelSupportsInput,
   type ParsedPdfResult,
   type ProviderId,
 } from "@charan-interiors/contracts";
@@ -25,6 +27,7 @@ function resolvePythonBinary(): string {
   const candidates = [
     path.join(process.cwd(), ".venv", "bin", "python"),
     path.join(process.cwd(), "..", ".venv", "bin", "python"),
+    path.join(os.homedir(), "Desktop", "PEERS", "journal", ".venv", "bin", "python"),
     path.join(os.homedir(), "Desktop", "journal", ".venv", "bin", "python"),
   ];
   return candidates.find((candidate) => fs.existsSync(candidate)) || "python3";
@@ -63,6 +66,7 @@ export interface ParsePdfModelOptions {
   customProvider?: ProviderId;
   apiKey?: string;
   baseUrl?: string;
+  userId?: string;
 }
 
 interface RenderedPdfPage {
@@ -125,6 +129,7 @@ export async function renderPdfPagesForOcr(pdfBuffer: Buffer): Promise<RenderedP
       path.join(process.cwd(), "python", "src", "pdf_page_renderer.py"),
       path.join(process.cwd(), "..", "python", "src", "pdf_page_renderer.py"),
       fileURLToPath(new URL("../../../../../python/src/pdf_page_renderer.py", import.meta.url)),
+      path.join(os.homedir(), "Desktop", "PEERS", "journal", "python", "src", "pdf_page_renderer.py"),
       path.join(os.homedir(), "Desktop", "journal", "python", "src", "pdf_page_renderer.py"),
     ];
     const rendererPath = scriptCandidates.find((candidate) => fs.existsSync(candidate));
@@ -424,6 +429,7 @@ export async function parsePdfChapters(
       path.join(process.cwd(), "chapter_engine", "cli.py"),
       path.join(process.cwd(), "..", "chapter_engine", "cli.py"),
       fileURLToPath(new URL("../../../../../chapter_engine/cli.py", import.meta.url)),
+      path.join(os.homedir(), "Desktop", "PEERS", "journal", "chapter_engine", "cli.py"),
       path.join(os.homedir(), "Desktop", "journal", "chapter_engine", "cli.py"),
     ];
     const v2CliPath = v2CliCandidates.find((cand) => fs.existsSync(cand));
@@ -509,75 +515,94 @@ export async function parsePdfChapters(
           }
 
           const rawChapters = Array.isArray(v2Output["chapters"]) ? v2Output["chapters"] : [];
-          const reportedPages = Math.max(accuratePageCount, Number(v2Output["total_pages"]) || 1);
-          const { chapters: normalizedChapters, totalPages: calculatedTotal } = validateAndRepairChapters(
-            rawChapters,
-            reportedPages,
-            accurateTitle || fileName || "Document"
-          );
+          const v2ScannedNeedsOcr =
+            Boolean(v2Output["is_scanned_pdf"]) &&
+            Boolean(v2Output["ocr_recommended"]) &&
+            rawChapters.length === 0;
 
-          const v2Result: ParsedPdfResult = {
-            document_title:
-              (v2Output["document_title"] as string) || accurateTitle || fileName || "Untitled Document",
-            total_pages: calculatedTotal,
-            total_chapters: normalizedChapters.length,
-            has_explicit_structure: Boolean(v2Output["has_explicit_structure"] ?? true),
-            is_scanned_pdf: Boolean(v2Output["is_scanned_pdf"]),
-            ocr_recommended: Boolean(v2Output["ocr_recommended"]),
-            total_words: typeof v2Output["total_words"] === "number" ? v2Output["total_words"] : undefined,
-            chapters: normalizedChapters,
-            document_hash: documentHash,
-            pipeline_version: (v2Output["pipeline_version"] as string) || "5a.3.0",
-            status: v2Output["status"] as ParsedPdfResult["status"],
-            confidence: typeof v2Output["confidence"] === "number" ? v2Output["confidence"] : undefined,
-            uncertain_boundaries: v2Output["uncertain_boundaries"] as ParsedPdfResult["uncertain_boundaries"],
-            flags: Array.isArray(v2Output["flags"]) ? (v2Output["flags"] as string[]) : undefined,
-            extraction_result: validatedExtraction,
-          };
+          if (v2ScannedNeedsOcr && params.apiKey) {
+            logEvent("INFO chapter_engine_v2 scanned PDF without local OCR, falling through to vision OCR", {
+              documentHash,
+              totalPages: Math.max(accuratePageCount, Number(v2Output["total_pages"]) || 1),
+            });
+          } else {
+            const reportedPages = Math.max(accuratePageCount, Number(v2Output["total_pages"]) || 1);
+            const { chapters: normalizedChapters, totalPages: calculatedTotal } =
+              validateAndRepairChapters(
+                rawChapters,
+                reportedPages,
+                accurateTitle || fileName || "Document"
+              );
 
-          const elapsedMs = Date.now() - startTime;
-          logEvent("TELEMETRY chapter_extraction", {
-            document_hash: documentHash,
-            pipeline_version: v2Result.pipeline_version,
-            status: v2Result.status,
-            confidence: v2Result.confidence,
-            latency_ms: elapsedMs,
-            llm_usage: validatedExtraction?.llm_usage ?? null,
-          });
+            const v2Result: ParsedPdfResult = {
+              document_title:
+                (v2Output["document_title"] as string) ||
+                accurateTitle ||
+                fileName ||
+                "Untitled Document",
+              total_pages: calculatedTotal,
+              total_chapters: normalizedChapters.length,
+              has_explicit_structure: Boolean(v2Output["has_explicit_structure"] ?? true),
+              is_scanned_pdf: Boolean(v2Output["is_scanned_pdf"]),
+              ocr_recommended: Boolean(v2Output["ocr_recommended"]),
+              total_words:
+                typeof v2Output["total_words"] === "number" ? v2Output["total_words"] : undefined,
+              chapters: normalizedChapters,
+              document_hash: documentHash,
+              pipeline_version: (v2Output["pipeline_version"] as string) || "5a.3.0",
+              status: v2Output["status"] as ParsedPdfResult["status"],
+              confidence:
+                typeof v2Output["confidence"] === "number" ? v2Output["confidence"] : undefined,
+              uncertain_boundaries:
+                v2Output["uncertain_boundaries"] as ParsedPdfResult["uncertain_boundaries"],
+              flags: Array.isArray(v2Output["flags"]) ? (v2Output["flags"] as string[]) : undefined,
+              extraction_result: validatedExtraction,
+            };
 
-          if (v2Result.status === "auto_accepted") {
-            recordAutoAcceptedRun(documentHash);
-          }
+            const elapsedMs = Date.now() - startTime;
+            logEvent("TELEMETRY chapter_extraction", {
+              document_hash: documentHash,
+              pipeline_version: v2Result.pipeline_version,
+              status: v2Result.status,
+              confidence: v2Result.confidence,
+              latency_ms: elapsedMs,
+              llm_usage: validatedExtraction?.llm_usage ?? null,
+            });
 
-          // Best-effort run persistence
-          try {
-            const db = getDatabaseClient();
-            await db
-              .prepare(
-                `INSERT INTO chapter_extraction_runs (
+            if (v2Result.status === "auto_accepted") {
+              recordAutoAcceptedRun(documentHash);
+            }
+
+            // Best-effort run persistence
+            try {
+              const db = getDatabaseClient();
+              await db
+                .prepare(
+                  `INSERT INTO chapter_extraction_runs (
                   id, user_id, document_hash, pipeline_version, schema_version, status, confidence, uncertain_boundaries, flags, signals_used, timings, llm_usage, created_at
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-              )
-              .run(
-                `run_${Date.now()}_${documentHash.substring(0, 8)}`,
-                "system",
-                documentHash,
-                v2Result.pipeline_version,
-                (v2Output["schema_version"] as string) || "1.0.0",
-                v2Result.status || "no_structure",
-                v2Result.confidence ?? 0.0,
-                JSON.stringify(v2Result.uncertain_boundaries || []),
-                JSON.stringify(v2Result.flags || []),
-                JSON.stringify(validatedExtraction?.signals_used || []),
-                JSON.stringify(validatedExtraction?.timings || {}),
-                validatedExtraction?.llm_usage ? JSON.stringify(validatedExtraction.llm_usage) : null,
-                Date.now()
-              );
-          } catch {
-            // Ignore persistence errors in test environments
-          }
+                )
+                .run(
+                  `run_${Date.now()}_${documentHash.substring(0, 8)}`,
+                  params.userId || "system",
+                  documentHash,
+                  v2Result.pipeline_version,
+                  (v2Output["schema_version"] as string) || "1.0.0",
+                  v2Result.status || "no_structure",
+                  v2Result.confidence ?? 0.0,
+                  JSON.stringify(v2Result.uncertain_boundaries || []),
+                  JSON.stringify(v2Result.flags || []),
+                  JSON.stringify(validatedExtraction?.signals_used || []),
+                  JSON.stringify(validatedExtraction?.timings || {}),
+                  validatedExtraction?.llm_usage ? JSON.stringify(validatedExtraction.llm_usage) : null,
+                  Date.now()
+                );
+            } catch {
+              // Ignore persistence errors in test environments
+            }
 
-          return v2Result;
+            return v2Result;
+          }
         }
       }
     }
@@ -588,6 +613,7 @@ export async function parsePdfChapters(
     path.join(process.cwd(), "python", "src", "pdf_chapter_extractor.py"),
     path.join(process.cwd(), "..", "python", "src", "pdf_chapter_extractor.py"),
     fileURLToPath(new URL("../../../../../python/src/pdf_chapter_extractor.py", import.meta.url)),
+    path.join(os.homedir(), "Desktop", "PEERS", "journal", "python", "src", "pdf_chapter_extractor.py"),
     path.join(os.homedir(), "Desktop", "journal", "python", "src", "pdf_chapter_extractor.py"),
   ];
   let scriptPath = scriptCandidates[0]!;
@@ -615,7 +641,7 @@ export async function parsePdfChapters(
   try {
     await fs.promises.writeFile(tempFilePath, pdfBuffer);
     const { stdout } = await execFileAsync(
-      "python3",
+      pythonBinary,
       [scriptPath, tempFilePath, accurateTitle || fileName || "Document"],
       { maxBuffer: 64 * 1024 * 1024, timeout: 60_000 }
     );
@@ -649,15 +675,20 @@ export async function parsePdfChapters(
       accurateTitle || fileName || "Document"
     );
 
+    const hasExplicit = Boolean(pyResult.has_explicit_structure ?? true);
     const result: ParsedPdfResult = {
       document_title: pyResult.document_title || accurateTitle || fileName || "Untitled Document",
       total_pages: calculatedTotal,
       total_chapters: normalizedChapters.length,
-      has_explicit_structure: Boolean(pyResult.has_explicit_structure ?? true),
+      has_explicit_structure: hasExplicit,
       is_scanned_pdf: false,
       ocr_recommended: false,
       total_words: pyResult.total_words,
       chapters: normalizedChapters,
+      document_hash: documentHash,
+      pipeline_version: "legacy-1.0.0",
+      status: hasExplicit ? "auto_accepted" : "no_structure",
+      uncertain_boundaries: [],
     };
 
     const elapsedMs = Date.now() - startTime;
@@ -673,6 +704,7 @@ export async function parsePdfChapters(
         path.join(process.cwd(), "chapter_engine", "cli.py"),
         path.join(process.cwd(), "..", "chapter_engine", "cli.py"),
         fileURLToPath(new URL("../../../../../chapter_engine/cli.py", import.meta.url)),
+        path.join(os.homedir(), "Desktop", "PEERS", "journal", "chapter_engine", "cli.py"),
         path.join(os.homedir(), "Desktop", "journal", "chapter_engine", "cli.py"),
       ];
       const v2CliPath = v2CliCandidates.find((cand) => fs.existsSync(cand));
@@ -693,6 +725,9 @@ export async function parsePdfChapters(
     return result;
   }
 
+  if (!modelSupportsInput(params.modelId, "image")) {
+    throw new AppError(getUnsupportedInputMessage(params.modelId, "image"), 400);
+  }
   if (!params.apiKey) {
     throw new AppError(
       "MISSING_API_KEY:Connect your selected provider API key to analyze this PDF.",
@@ -741,15 +776,20 @@ export async function parsePdfChapters(
     totalPages,
     accurateTitle || fileName || "Document"
   );
+  const hasExplicit = Boolean(parsedResult.data.has_explicit_structure ?? true);
   const result: ParsedPdfResult = {
     document_title:
       parsedResult.data.document_title || accurateTitle || fileName || "Untitled Document",
     total_pages: calculatedTotal,
     total_chapters: normalizedChapters.length,
-    has_explicit_structure: Boolean(parsedResult.data.has_explicit_structure ?? true),
+    has_explicit_structure: hasExplicit,
     is_scanned_pdf: isScannedPdf,
     ocr_recommended: false,
     chapters: normalizedChapters,
+    document_hash: documentHash,
+    pipeline_version: "vision-1.0.0",
+    status: isScannedPdf ? "needs_review" : hasExplicit ? "auto_accepted" : "no_structure",
+    uncertain_boundaries: [],
   };
 
   logEvent("DONE /api/parse-pdf-chapters (Selected Provider)", {

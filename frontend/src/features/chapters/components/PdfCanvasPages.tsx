@@ -171,6 +171,8 @@ const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
   const textLayerRef = useRef<HTMLDivElement | null>(null);
   const [visible, setVisible] = useState<boolean>(false);
   const [aspect, setAspect] = useState<number>(aspectHint);
+  const [renderError, setRenderError] = useState<string | null>(null);
+  const [retryNonce, setRetryNonce] = useState<number>(0);
 
   useEffect(() => {
     const el = wrapRef.current;
@@ -206,6 +208,7 @@ const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
     let cancelled = false;
     let renderTask: { cancel: () => void; promise: Promise<void> } | null = null;
     let textLayerTask: { cancel: () => void; render: () => Promise<void> } | null = null;
+    setRenderError(null);
 
     (async () => {
       const page = await doc.getPage(pageNumber);
@@ -251,8 +254,10 @@ const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
       }
 
       page.cleanup();
-    })().catch(() => {
-      // aborted or failed render; the sheet stays blank
+    })().catch((err: unknown) => {
+      if (cancelled) return;
+      if ((err as { name?: string })?.name === "RenderingCancelledException") return;
+      setRenderError(err instanceof Error && err.message ? err.message : "Failed to render page.");
     });
 
     return () => {
@@ -264,7 +269,7 @@ const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
         // already finished
       }
     };
-  }, [doc, pageNumber, visible, zoom]);
+  }, [doc, pageNumber, visible, zoom, retryNonce]);
 
   return (
     <div
@@ -275,6 +280,24 @@ const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
     >
       <canvas ref={canvasRef} className="block w-full h-full" />
       <div ref={textLayerRef} className="pdf-text-layer absolute inset-0 select-text" />
+      {renderError && (
+        <div
+          role="alert"
+          className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-neutral-50/95 p-4 text-center"
+        >
+          <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-neutral-600">
+            Page {originalPageNumber} failed to render
+          </span>
+          <p className="m-0 max-w-xs text-xs text-neutral-500">{renderError}</p>
+          <button
+            type="button"
+            onClick={() => setRetryNonce((n) => n + 1)}
+            className="inline-flex h-8 items-center justify-center rounded-full bg-neutral-900 px-3.5 text-xs font-medium text-white hover:bg-neutral-800 cursor-pointer border-0"
+          >
+            Retry page
+          </button>
+        </div>
+      )}
       <div
         aria-hidden="true"
         className={`pointer-events-none absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-full backdrop-blur-xs text-white text-[10px] font-mono tabular-nums transition-opacity duration-200 ${highlighted ? "bg-slate-700/80 opacity-100" : "bg-neutral-900/65 opacity-0 group-hover:opacity-100"}`}

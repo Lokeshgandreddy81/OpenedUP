@@ -122,25 +122,99 @@ export const SaveChapterCorrectionRequestSchema = z
     approved_as_is: z.boolean().optional().default(false),
   })
   .superRefine((data, ctx) => {
-    // Privacy invariant: forbid long body content strings in machine_output or user_output
-    const inspectForBodyLeak = (
+    const checkLeak = (
       target: Record<string, unknown>,
-      path: "machine_output" | "user_output"
+      issuePath: Array<string | number>
     ) => {
       for (const [k, v] of Object.entries(target)) {
-        if (k === "content" || k === "extracted_text" || k === "body_text") {
-          if (typeof v === "string" && v.length > 500) {
-            ctx.addIssue({
-              code: z.ZodIssueCode.custom,
-              message: `Privacy leak: ${path}.${k} exceeds 500 characters. Body text must be stripped before saving corrections.`,
-              path: [path, k],
-            });
-          }
+        if (
+          (k === "content" || k === "extracted_text" || k === "body_text") &&
+          typeof v === "string" &&
+          v.length > 500
+        ) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `Privacy leak: ${issuePath.concat(k).join(".")} exceeds 500 characters. Body text must be stripped before saving corrections.`,
+            path: [...issuePath, k],
+          });
         }
       }
     };
-    inspectForBodyLeak(data.machine_output, "machine_output");
-    inspectForBodyLeak(data.user_output, "user_output");
+
+    const inspectOutput = (
+      target: Record<string, unknown>,
+      rootKey: "machine_output" | "user_output",
+      validateSegments: boolean
+    ) => {
+      checkLeak(target, [rootKey]);
+      const segments = target.segments;
+      if (segments === undefined) return;
+      if (!Array.isArray(segments)) {
+        if (validateSegments) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `${rootKey}.segments must be an array.`,
+            path: [rootKey, "segments"],
+          });
+        }
+        return;
+      }
+      if (validateSegments && segments.length === 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `${rootKey}.segments must include at least one segment.`,
+          path: [rootKey, "segments"],
+        });
+        return;
+      }
+      segments.forEach((seg, index) => {
+        if (!seg || typeof seg !== "object" || Array.isArray(seg)) {
+          if (validateSegments) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: `${rootKey}.segments[${index}] must be an object.`,
+              path: [rootKey, "segments", index],
+            });
+          }
+          return;
+        }
+        const record = seg as Record<string, unknown>;
+        checkLeak(record, [rootKey, "segments", index]);
+        if (!validateSegments) return;
+        const title = record.title;
+        if (typeof title !== "string" || title.trim().length === 0) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `${rootKey}.segments[${index}].title must be a non-empty string.`,
+            path: [rootKey, "segments", index, "title"],
+          });
+        }
+        const startPage = record.start_page;
+        const endPage = record.end_page;
+        if (typeof startPage !== "number" || !Number.isInteger(startPage) || startPage < 1) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `${rootKey}.segments[${index}].start_page must be an integer >= 1.`,
+            path: [rootKey, "segments", index, "start_page"],
+          });
+        }
+        if (
+          typeof endPage !== "number" ||
+          !Number.isInteger(endPage) ||
+          endPage < 1 ||
+          (typeof startPage === "number" && endPage < startPage)
+        ) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `${rootKey}.segments[${index}].end_page must be an integer >= start_page.`,
+            path: [rootKey, "segments", index, "end_page"],
+          });
+        }
+      });
+    };
+
+    inspectOutput(data.machine_output, "machine_output", false);
+    inspectOutput(data.user_output, "user_output", true);
   });
 
 export type SaveChapterCorrectionRequest = z.infer<typeof SaveChapterCorrectionRequestSchema>;

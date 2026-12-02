@@ -29,7 +29,14 @@ from typing import Any, Dict, Optional, Tuple, Union
 import pypdfium2 as pdfium
 from pydantic import ValidationError
 
+from chapter_engine.doc_model import DocModel
 from chapter_engine.reconciliation import extract_chapters, load_reconciliation_config
+from chapter_engine.witness.adapter import (
+    WitnessCache,
+    WitnessClient,
+    load_witness_config,
+    run_witness_resolution,
+)
 
 try:
     from python.src.chapter_schemas import (
@@ -268,10 +275,10 @@ class VersionedResultCache:
         )
         self._mem[key] = result
         if self._dir is not None:
-            self._dir.mkdir(parents=True, exist_ok=True)
-            fp = self._dir / f"{key}.json"
             temp_path: Optional[Path] = None
             try:
+                self._dir.mkdir(parents=True, exist_ok=True)
+                fp = self._dir / f"{key}.json"
                 with tempfile.NamedTemporaryFile(
                     mode="w",
                     encoding="utf-8",
@@ -290,7 +297,42 @@ class VersionedResultCache:
                 pass
             finally:
                 if temp_path is not None:
-                    temp_path.unlink(missing_ok=True)
+                    try:
+                        temp_path.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+
+
+def _maybe_apply_witness(
+    res: ExtractionResult,
+    pdf_source: Union[str, Path, bytes],
+    witness_client: Optional[WitnessClient],
+    witness_cfg: Optional[Dict[str, Any]],
+    witness_cache: Optional[WitnessCache],
+) -> ExtractionResult:
+    """Runs witness resolution on needs_review documents when enabled and configured."""
+    if (
+        witness_client is None
+        or not witness_cfg
+        or not witness_cfg.get("enabled", False)
+        or res.status != "needs_review"
+        or not res.uncertain_boundaries
+    ):
+        return res
+    try:
+        dm = DocModel.from_pdf(pdf_source)
+        summary = run_witness_resolution(
+            extraction_result=res,
+            doc_model=dm,
+            client=witness_client,
+            config=witness_cfg,
+            cache=witness_cache,
+            pdf_source=pdf_source,
+        )
+        return summary.result
+    except Exception:
+        # Witness resolution is strictly an accuracy aid; keep reconciliation output intact on failure.
+        return res
 
 
 def extract_chapters_hardened(
@@ -300,13 +342,17 @@ def extract_chapters_hardened(
     isolate_process: bool = False,
     timeout_sec: Optional[float] = None,
     cache: Optional[VersionedResultCache] = None,
+    witness_client: Optional[WitnessClient] = None,
+    witness_config: Optional[Dict[str, Any]] = None,
+    witness_cache: Optional[WitnessCache] = None,
 ) -> ExtractionResult:
     """
     Production-hardened entry point:
     1. Preflight validates size, encryption, page cap, and hostile page boxes.
     2. Checks VersionedResultCache using the effective pipeline configuration.
     3. Executes extract_chapters() either in-process or in an isolated subprocess with hard timeout.
-    4. Always returns a valid Pydantic ExtractionResult (status='failed' with error on any failure).
+    4. Optionally runs witness resolution when enabled and configured for needs_review boundaries.
+    5. Always returns a valid Pydantic ExtractionResult (status='failed' with error on any failure).
     """
     t0 = time.perf_counter()
     recon_cfg = dict(config) if config is not None else dict(load_reconciliation_config())
@@ -317,6 +363,14 @@ def extract_chapters_hardened(
         recon_cfg["ocr"] = ocr_c
     elif os.environ.get("CHAPTER_ENGINE_OCR_ENABLED", "").lower() in ("true", "1", "yes"):
         recon_cfg["ocr"]["enabled"] = True
+
+    effective_witness_cfg: Optional[Dict[str, Any]] = None
+    if witness_config is not None or witness_client is not None:
+        effective_witness_cfg = dict(witness_config) if witness_config is not None else load_witness_config()
+        if os.environ.get("CHAPTER_ENGINE_WITNESS_ENABLED", "").lower() in ("true", "1", "yes"):
+            effective_witness_cfg["enabled"] = True
+        if effective_witness_cfg.get("enabled", False) and witness_client is not None:
+            recon_cfg["witness"] = effective_witness_cfg
 
     bcfg = budgets if budgets is not None else load_budgets_config()
     recon_cfg["hardening_limits"] = dict(bcfg.get("limits", {}))
@@ -345,6 +399,7 @@ def extract_chapters_hardened(
                 (time.perf_counter() - t0) * 1000.0,
                 recon_cfg,
             )
+        res = _maybe_apply_witness(res, pdf_source, witness_client, effective_witness_cfg, witness_cache)
         if cache is not None and sha and res.status != "failed":
             cache.set(sha, res, cfg_fingerprint)
         return res
@@ -460,6 +515,7 @@ def extract_chapters_hardened(
         return _failed_result(title, str(payload), (time.perf_counter() - t0) * 1000.0, recon_cfg)
 
     res = ExtractionResult.model_validate(payload)
+    res = _maybe_apply_witness(res, pdf_source, witness_client, effective_witness_cfg, witness_cache)
     if cache is not None and sha and res.status != "failed":
         cache.set(sha, res, cfg_fingerprint)
     return res

@@ -5,7 +5,10 @@ import type {
   SaveChapterCorrectionResponse,
 } from "@charan-interiors/contracts";
 import { sanitizeCorrectionSegments } from "@charan-interiors/contracts";
-import { getDatabaseClient } from "../../../platform/database/databaseClient.js";
+import {
+  getDatabaseClient,
+  getDatabaseDriverName,
+} from "../../../platform/database/databaseClient.js";
 import { logEvent } from "../../../platform/observability/logger.js";
 
 export interface StoredChapterCorrectionRecord {
@@ -60,6 +63,50 @@ export function checkAndEmitSilentWrongAlert(pipelineVersion: string = "5a.3.0")
   return false;
 }
 
+async function checkSilentWrongAlertFromDb(pipelineVersion: string): Promise<void> {
+  const threshold = process.env["CHAPTER_SILENT_WRONG_ALERT_THRESHOLD"]
+    ? parseFloat(process.env["CHAPTER_SILENT_WRONG_ALERT_THRESHOLD"])
+    : 0.01;
+  const minSamples = process.env["CHAPTER_SILENT_WRONG_MIN_SAMPLES"]
+    ? parseInt(process.env["CHAPTER_SILENT_WRONG_MIN_SAMPLES"], 10)
+    : 50;
+
+  try {
+    const db = getDatabaseClient();
+    const runsRow = await db
+      .prepare(
+        `SELECT COUNT(*) AS total
+         FROM chapter_extraction_runs
+         WHERE status = 'auto_accepted' AND pipeline_version = ?`
+      )
+      .get<{ total: number | string }>(pipelineVersion);
+    const corrRow = await db
+      .prepare(
+        `SELECT COUNT(DISTINCT document_hash) AS corrections
+         FROM chapter_corrections
+         WHERE was_auto_accepted = ? AND pipeline_version = ?`
+      )
+      .get<{ corrections: number | string }>(
+        getDatabaseDriverName() === "postgres" ? true : 1,
+        pipelineVersion
+      );
+    const total = Number(runsRow?.total ?? 0);
+    const corrections = Number(corrRow?.corrections ?? 0);
+    if (total >= minSamples && corrections / total > threshold) {
+      logEvent("ALERT chapter_silent_wrong_threshold_exceeded", {
+        observed_rate: corrections / total,
+        threshold,
+        auto_accepted_corrections: corrections,
+        auto_accepted_total: total,
+        pipeline_version: pipelineVersion,
+        source: "database",
+      });
+    }
+  } catch {
+    // Database unavailable in isolated unit tests; in-memory alert remains active above
+  }
+}
+
 /**
  * Strips raw body text from segment objects to guarantee zero privacy leaks.
  */
@@ -90,7 +137,7 @@ export async function saveChapterCorrection(params: {
   const { userId, request } = params;
   const compositeKey = `${userId}:${request.idempotency_key}`;
 
-  // 1. Check in-memory cache for idempotency
+  // 1. Check in-memory cache (and database when available) for idempotency
   const existingMem = inMemoryCorrectionsStore.get(compositeKey);
   if (existingMem) {
     return {
@@ -99,6 +146,31 @@ export async function saveChapterCorrection(params: {
       version: existingMem.version,
       created_at: existingMem.created_at,
     };
+  }
+
+  try {
+    const db = getDatabaseClient();
+    const existingDb = await db
+      .prepare(
+        `SELECT id, version, created_at
+         FROM chapter_corrections
+         WHERE user_id = ? AND idempotency_key = ?
+         LIMIT 1`
+      )
+      .get<{ id: string; version: number | string; created_at: number | string }>(
+        userId,
+        request.idempotency_key
+      );
+    if (existingDb) {
+      return {
+        success: true,
+        correction_id: existingDb.id,
+        version: Number(existingDb.version),
+        created_at: Number(existingDb.created_at),
+      };
+    }
+  } catch {
+    // Database unavailable in isolated test runs; continue with write fallback below
   }
 
   // 2. Strip sensitive document body text
@@ -132,11 +204,14 @@ export async function saveChapterCorrection(params: {
   if (request.was_auto_accepted) {
     autoAcceptedCorrectionsCount += 1;
     checkAndEmitSilentWrongAlert(request.pipeline_version);
+    void checkSilentWrongAlertFromDb(request.pipeline_version);
   }
 
   // 4. Best-effort DB persistence (non-fatal if database is unconfigured or in isolated tests)
   try {
     const db = getDatabaseClient();
+    const autoAcceptedDbVal =
+      getDatabaseDriverName() === "postgres" ? record.was_auto_accepted : record.was_auto_accepted ? 1 : 0;
     await db
       .prepare(
         `INSERT INTO chapter_corrections (
@@ -150,7 +225,7 @@ export async function saveChapterCorrection(params: {
         record.pipeline_version,
         record.version,
         record.idempotency_key,
-        record.was_auto_accepted ? 1 : 0,
+        autoAcceptedDbVal,
         JSON.stringify(record.machine_output),
         JSON.stringify(record.user_output),
         record.created_at

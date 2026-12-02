@@ -30,6 +30,10 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from python.src.chapter_schemas import ExtractionResult, Segment
+from python.src.pdf_chapter_extractor import parse_with_raw_bytes
+from chapter_engine.cli import _resolve_cli_witness
+from chapter_engine.hardening import extract_chapters_hardened
+from chapter_engine.witness.adapter import CallableWitnessClient
 from tools.export_corrections import (
     convert_correction_to_candidate_label,
     export_corrections,
@@ -119,6 +123,51 @@ class TestPhase8Cli(unittest.TestCase):
         data = json.loads(proc.stdout)
         self.assertEqual(data["status"], "failed")
         self.assertIn("not found", data["error"])
+
+    def test_witness_wiring_and_raw_bytes_fallback(self) -> None:
+        pdf_bytes = _build_test_pdf(5)
+        witness_calls = 0
+
+        def fake_witness(prompt: str, packet: object, model: str, temp: float) -> dict:
+            nonlocal witness_calls
+            witness_calls += 1
+            return {
+                "decision": "cannot_tell",
+                "page": None,
+                "title_line_id": None,
+                "reason": "Synthetic test ambiguity",
+            }
+
+        client = CallableWitnessClient(fake_witness)
+        res = extract_chapters_hardened(
+            pdf_bytes,
+            isolate_process=False,
+            witness_client=client,
+            witness_config={"enabled": True, "require_order_swap_agreement": False},
+        )
+        if res.status == "needs_review" and res.uncertain_boundaries:
+            self.assertGreaterEqual(witness_calls, 1)
+            self.assertIsNotNone(res.llm_usage)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            replay = Path(tmp) / "replay.json"
+            replay.write_text("{}", encoding="utf-8")
+            resolved_client, resolved_cfg = _resolve_cli_witness(["--witness"], str(replay))
+            self.assertIsNotNone(resolved_client)
+            self.assertTrue((resolved_cfg or {}).get("enabled"))
+
+            fake_pdf = Path(tmp) / "unreadable.pdf"
+            fake_pdf.write_bytes(b"%PDF-1.4\n/Count 4\n%%EOF")
+            raw_res = parse_with_raw_bytes(str(fake_pdf), "unreadable.pdf")
+            self.assertEqual(raw_res["chapters"], [])
+            self.assertEqual(raw_res["total_chapters"], 0)
+            self.assertEqual(raw_res["ocr_recommended"], True)
+            self.assertEqual(raw_res["status"], "failed")
+
+            not_pdf = Path(tmp) / "corrupt.bin"
+            not_pdf.write_bytes(b"not a pdf")
+            with self.assertRaises(ValueError):
+                parse_with_raw_bytes(str(not_pdf), "corrupt.bin")
 
 
 class TestPhase8ExportCorrections(unittest.TestCase):

@@ -904,7 +904,8 @@ export function generateRoadmapFromChapters(
       lowerTitle.includes("glossary") ||
       lowerTitle.includes("references") ||
       lowerTitle.includes("index") ||
-      (ch.is_tax_invoice === false && ratio > 0.85);
+      ch.section_type === "back_matter" ||
+      ch.segment_type === "back_matter";
 
     if (isReference) {
       phaseCategory = "reference";

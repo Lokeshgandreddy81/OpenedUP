@@ -1,6 +1,7 @@
 import type {
   ExtractionResult,
   ExtractionStatus,
+  SegmentType,
   UncertainBoundary,
 } from "../schemas/chapterExtraction.js";
 
@@ -80,6 +81,9 @@ export interface RawReceiptFromModel {
   doc_index?: number;
   doc_name?: string;
   // PDF Chapter metadata
+  segment_id?: string;
+  segment_type?: SegmentType;
+  section_type?: PdfChapter["section_type"];
   chapter_number?: number;
   chapter_title?: string;
   start_page?: number;
@@ -136,6 +140,9 @@ export interface ReceiptRow {
   doc_index?: number;
   doc_name?: string;
   // PDF Chapter metadata
+  segment_id?: string;
+  segment_type?: SegmentType;
+  section_type?: PdfChapter["section_type"];
   chapter_number?: number;
   chapter_title?: string;
   start_page?: number;
@@ -257,6 +264,10 @@ export interface FailedBatchInfo {
 
 /** A single chapter (or logical section) extracted from a PDF document. */
 export interface PdfChapter {
+  /** Stable segment identifier from extraction or user correction. */
+  id?: string | undefined;
+  /** Structural segment type when produced by V2 extraction or human review. */
+  segment_type?: SegmentType | undefined;
   /** 1-based chapter/section number in document order. */
   chapter_number: number;
   /** Title of the chapter or section as found in the document. */

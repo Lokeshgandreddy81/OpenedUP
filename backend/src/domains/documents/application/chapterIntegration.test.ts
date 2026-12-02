@@ -11,6 +11,8 @@ import {
 import { parsePdfChapters, shouldUseChapterEngineV2 } from "./pdf.service.js";
 import { handleGetChapterCorrection, handleSaveChapterCorrection } from "../http/pdf.controller.js";
 import { validateAndRepairChapters } from "../../receipts/application/chapterRepair.js";
+import { closeChatDatabase } from "../../../platform/database/chatDatabase.js";
+import { resetDatabaseClientForTests } from "../../../platform/database/databaseClient.js";
 import {
   checkAndEmitSilentWrongAlert,
   clearInMemoryCorrectionsForTesting,
@@ -20,6 +22,22 @@ import {
   resetCorrectionStatsForTesting,
   saveChapterCorrection,
 } from "./chapterCorrections.service.js";
+
+const origChatDbPath = process.env["CHAT_DB_PATH"];
+
+test.beforeEach(() => {
+  process.env["CHAT_DB_PATH"] = ":memory:";
+  closeChatDatabase();
+  resetDatabaseClientForTests();
+  clearInMemoryCorrectionsForTesting();
+});
+
+test.after(() => {
+  closeChatDatabase();
+  resetDatabaseClientForTests();
+  if (origChatDbPath === undefined) delete process.env["CHAT_DB_PATH"];
+  else process.env["CHAT_DB_PATH"] = origChatDbPath;
+});
 
 const FIXTURE_PDF_PATH =
   "/Users/lokeshgandreddy/chapter-corpus/pdfs/99a0e42d98b2ff30c59509065e61c5ea10e1bc92293b6913954aa9e5bac422d9.pdf";

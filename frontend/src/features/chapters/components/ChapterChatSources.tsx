@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import dagre from "@dagrejs/dagre";
 import {
@@ -37,61 +37,67 @@ export function ChapterChatSources({ message, onOpenCitation }: ChapterChatSourc
   }, []);
   const evidencePanelId = `chapter-evidence-panel-${encodeURIComponent(message.id)}`;
   const citations = message.citations ?? [];
-  const graph = new dagre.graphlib.Graph();
-  const mapNodeWidth = isNarrowMap ? 164 : 180;
-  const mapNodeHeight = isNarrowMap ? 64 : 68;
-  graph.setGraph({
-    rankdir: isNarrowMap ? "TB" : "LR",
-    nodesep: isNarrowMap ? 20 : 40,
-    ranksep: isNarrowMap ? 28 : 64,
-    marginx: 24,
-    marginy: 24,
-  });
-  graph.setDefaultEdgeLabel(() => ({}));
-  (message.knowledgeMap?.nodes ?? []).forEach((node) =>
-    graph.setNode(node.id, { width: mapNodeWidth, height: mapNodeHeight })
-  );
-  (message.knowledgeMap?.edges ?? []).forEach((edge) =>
-    graph.setEdge(edge.from, edge.to, {
-      width: Math.min(160, edge.relation.length * 7 + 20),
-      height: 22,
-    })
-  );
-  dagre.layout(graph);
-  const mapNodes: Node[] = (message.knowledgeMap?.nodes ?? []).map((node, index) => ({
-    id: node.id,
-    position: {
-      x: (graph.node(node.id)?.x ?? (index % 3) * 200 + 90) - mapNodeWidth / 2,
-      y: (graph.node(node.id)?.y ?? Math.floor(index / 3) * 104 + 34) - mapNodeHeight / 2,
-    },
-    data: { label: `${node.label}\n${node.kind}` },
-    style: {
-      width: mapNodeWidth,
-      minHeight: mapNodeHeight,
-      border: "1px solid #d4d4d8",
-      borderRadius: 10,
-      padding: "10px 12px",
-      color: "#27272a",
-      background: "#fff",
-      fontSize: 13,
-      whiteSpace: "pre-line",
-      textAlign: "center",
-    },
-  }));
-  const mapEdges: Edge[] = (message.knowledgeMap?.edges ?? []).map((edge, index) => ({
-    id: `map-edge-${index}`,
-    source: edge.from,
-    target: edge.to,
-    label: edge.relation,
-    type: "smoothstep",
-    data: { sourceIds: edge.sourceIds },
-    markerEnd: { type: MarkerType.ArrowClosed, color: "#737b87" },
-    style: { stroke: "#737b87", strokeWidth: 1.5 },
-    labelStyle: { fill: "#404652", fontSize: 13, fontWeight: 500 },
-    labelBgStyle: { fill: "#fff", fillOpacity: 0.95 },
-    labelBgPadding: [5, 3],
-    labelBgBorderRadius: 4,
-  }));
+  const { mapNodes, mapEdges } = useMemo(() => {
+    const nodes = message.knowledgeMap?.nodes ?? [];
+    const edges = message.knowledgeMap?.edges ?? [];
+    if (nodes.length === 0) {
+      return { mapNodes: [] as Node[], mapEdges: [] as Edge[] };
+    }
+    const graph = new dagre.graphlib.Graph();
+    const mapNodeWidth = isNarrowMap ? 164 : 180;
+    const mapNodeHeight = isNarrowMap ? 64 : 68;
+    graph.setGraph({
+      rankdir: isNarrowMap ? "TB" : "LR",
+      nodesep: isNarrowMap ? 20 : 40,
+      ranksep: isNarrowMap ? 28 : 64,
+      marginx: 24,
+      marginy: 24,
+    });
+    graph.setDefaultEdgeLabel(() => ({}));
+    nodes.forEach((node) => graph.setNode(node.id, { width: mapNodeWidth, height: mapNodeHeight }));
+    edges.forEach((edge) =>
+      graph.setEdge(edge.from, edge.to, {
+        width: Math.min(160, edge.relation.length * 7 + 20),
+        height: 22,
+      })
+    );
+    dagre.layout(graph);
+    const computedNodes: Node[] = nodes.map((node, index) => ({
+      id: node.id,
+      position: {
+        x: (graph.node(node.id)?.x ?? (index % 3) * 200 + 90) - mapNodeWidth / 2,
+        y: (graph.node(node.id)?.y ?? Math.floor(index / 3) * 104 + 34) - mapNodeHeight / 2,
+      },
+      data: { label: `${node.label}\n${node.kind}` },
+      style: {
+        width: mapNodeWidth,
+        minHeight: mapNodeHeight,
+        border: "1px solid #d4d4d8",
+        borderRadius: 10,
+        padding: "10px 12px",
+        color: "#27272a",
+        background: "#fff",
+        fontSize: 13,
+        whiteSpace: "pre-line",
+        textAlign: "center",
+      },
+    }));
+    const computedEdges: Edge[] = edges.map((edge, index) => ({
+      id: `map-edge-${index}`,
+      source: edge.from,
+      target: edge.to,
+      label: edge.relation,
+      type: "smoothstep",
+      data: { sourceIds: edge.sourceIds },
+      markerEnd: { type: MarkerType.ArrowClosed, color: "#737b87" },
+      style: { stroke: "#737b87", strokeWidth: 1.5 },
+      labelStyle: { fill: "#404652", fontSize: 13, fontWeight: 500 },
+      labelBgStyle: { fill: "#fff", fillOpacity: 0.95 },
+      labelBgPadding: [5, 3],
+      labelBgBorderRadius: 4,
+    }));
+    return { mapNodes: computedNodes, mapEdges: computedEdges };
+  }, [message.knowledgeMap, isNarrowMap]);
 
   const inspectEvidence = (sourceId: string) => {
     if (!evidencePanelRef.current) return;

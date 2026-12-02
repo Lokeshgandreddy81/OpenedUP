@@ -113,3 +113,17 @@ test("validateAndRepairChapters: expands last chapter when gap at end is under 4
   assert.equal(result.chapters.length, 1);
   assert.equal(result.chapters[0]?.end_page, 12);
 });
+
+test("validateAndRepairChapters: preserves single-page shared boundaries between consecutive chapters", () => {
+  const sharedBoundary = [
+    { title: "Chapter 1", start_page: 1, end_page: 5 },
+    { title: "Chapter 2", start_page: 5, end_page: 10 },
+  ];
+
+  const result = validateAndRepairChapters(sharedBoundary, 10, "Shared Boundary Test");
+  assert.equal(result.chapters.length, 2);
+  assert.equal(result.chapters[0]?.start_page, 1);
+  assert.equal(result.chapters[0]?.end_page, 5);
+  assert.equal(result.chapters[1]?.start_page, 5);
+  assert.equal(result.chapters[1]?.end_page, 10);
+});

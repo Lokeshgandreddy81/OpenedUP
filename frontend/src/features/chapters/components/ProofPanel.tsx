@@ -26,7 +26,11 @@ import { usePrefersReducedMotion } from "../../../app/hooks/usePrefersReducedMot
 import { PdfCanvasPages } from "./PdfCanvasPages";
 import { ChapterChatPanel, type ChapterChatMessage } from "./ChapterChatPanel";
 import { ChapterReviewPanel } from "./ChapterReviewPanel";
-import { shouldShowChapterReview } from "../services/chapterReviewOps";
+import {
+  segmentsFromChapterRows,
+  segmentsFromParsedPdf,
+  shouldShowChapterReview,
+} from "../services/chapterReviewOps";
 import { COST_CENTER_OPTIONS } from "./WorkspaceSyncModal";
 import {
   getCachedPdfDocument,
@@ -48,6 +52,7 @@ interface ProofPanelProps {
   onOpenProviders?: () => void;
   onSelectRow: (rowNumber: number) => void;
   onUpdateRow: (rowNumber: number, updater: (prev: ReceiptRow) => ReceiptRow) => void;
+  onReplaceDocumentChapters?: (segments: readonly SegmentCorrectionMetadata[]) => void;
   onClose: () => void;
   onAddFiles?: () => void;
   onExportCsv?: () => void;
@@ -62,7 +67,12 @@ interface ProofPanelProps {
 
 const CATEGORIES: ReceiptCategory[] = ["Meals", "Travel", "Lodging", "Office", "Other"];
 
-async function createDocumentChatStorageId(photo: UploadedPhoto | undefined): Promise<string> {
+async function createDocumentChatStorageId(
+  photo: UploadedPhoto | undefined,
+  documentHash?: string
+): Promise<string> {
+  const hash = documentHash || photo?.documentHash;
+  if (hash) return hash;
   const file = photo?.file;
   if (!file) return photo?.id ?? "document";
   const sampleSize = 64 * 1024;
@@ -70,11 +80,11 @@ async function createDocumentChatStorageId(photo: UploadedPhoto | undefined): Pr
     file.slice(0, sampleSize).arrayBuffer(),
     file.slice(Math.max(0, file.size - sampleSize)).arrayBuffer(),
   ]);
-  const metadata = new TextEncoder().encode(`${file.name}\n${file.size}\n${file.lastModified}\n`);
-  const data = new Uint8Array(metadata.length + head.byteLength + tail.byteLength);
-  data.set(metadata);
-  data.set(new Uint8Array(head), metadata.length);
-  data.set(new Uint8Array(tail), metadata.length + head.byteLength);
+  const sizeHeader = new TextEncoder().encode(`size:${file.size}\n`);
+  const data = new Uint8Array(sizeHeader.length + head.byteLength + tail.byteLength);
+  data.set(sizeHeader);
+  data.set(new Uint8Array(head), sizeHeader.length);
+  data.set(new Uint8Array(tail), sizeHeader.length + head.byteLength);
   const digest = await crypto.subtle.digest("SHA-256", data);
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
@@ -113,6 +123,7 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
   onOpenProviders,
   onSelectRow,
   onUpdateRow,
+  onReplaceDocumentChapters,
   onClose,
   onAddFiles,
   onExportCsv,
@@ -125,33 +136,44 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
   confidence,
 }) => {
   const reducedMotion = usePrefersReducedMotion();
-  const reviewDocumentIdentity = documentHash || photo?.id || "document";
+  const reviewDocumentIdentity = `${photo?.id ?? "document"}:${documentHash || ""}`;
+  const autoOpenReview = shouldShowChapterReview(extractionStatus);
   const [reviewVisibility, setReviewVisibility] = useState({
     documentIdentity: reviewDocumentIdentity,
-    isOpen: true,
+    isOpen: autoOpenReview,
   });
   useEffect(() => {
-    setReviewVisibility({ documentIdentity: reviewDocumentIdentity, isOpen: true });
-  }, [reviewDocumentIdentity]);
+    setReviewVisibility({ documentIdentity: reviewDocumentIdentity, isOpen: autoOpenReview });
+  }, [reviewDocumentIdentity, autoOpenReview]);
+
+  const reviewInitialSegments: SegmentCorrectionMetadata[] = useMemo(
+    () => segmentsFromChapterRows(allRowsInPhoto),
+    [allRowsInPhoto]
+  );
+
+  const reviewMachineSegments: SegmentCorrectionMetadata[] = useMemo(() => {
+    const parsedSegments = segmentsFromParsedPdf(photo?.extractionResult);
+    return parsedSegments.length > 0 ? parsedSegments : reviewInitialSegments;
+  }, [photo?.extractionResult, reviewInitialSegments]);
+
   const isReviewOpen =
-    reviewVisibility.documentIdentity !== reviewDocumentIdentity || reviewVisibility.isOpen;
-  const canReviewChapters = shouldShowChapterReview(extractionStatus);
+    reviewVisibility.documentIdentity !== reviewDocumentIdentity
+      ? autoOpenReview
+      : reviewVisibility.isOpen;
+  const isChapter =
+    row.chapter_number !== undefined ||
+    row.start_page !== undefined ||
+    Boolean(row.content) ||
+    Boolean(row.extracted_text) ||
+    Boolean(row.chapter_title) ||
+    isChapterItem(row);
+  const canReviewChapters =
+    (isChapter || Boolean(photo?.mimeType === "application/pdf") || Boolean(photo?.name?.toLowerCase().endsWith(".pdf"))) &&
+    reviewInitialSegments.length > 0;
   const showReview = canReviewChapters && isReviewOpen;
   const toggleChapterReview = () => {
     setReviewVisibility({ documentIdentity: reviewDocumentIdentity, isOpen: !isReviewOpen });
   };
-
-  const reviewInitialSegments: SegmentCorrectionMetadata[] = useMemo(() => {
-    const rows = navigableRows && navigableRows.length > 0 ? navigableRows : allRowsInPhoto;
-    return rows.map((r, idx) => ({
-      id: `seg_${idx + 1}`,
-      title: r.chapter_title || r.merchant || `Section ${idx + 1}`,
-      segment_type: "chapter" as const,
-      start_page: r.start_page ?? 1,
-      end_page: r.end_page ?? r.start_page ?? 1,
-      display_number: r.chapter_number ? String(r.chapter_number) : null,
-    }));
-  }, [navigableRows, allRowsInPhoto]);
 
   const [stage, setStage] = useState<number>(reducedMotion ? 5 : 0);
   const [zoomToBox, setZoomToBox] = useState<boolean>(true);
@@ -162,14 +184,6 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
     panX: number;
     panY: number;
   } | null>(null);
-
-  const isChapter =
-    row.chapter_number !== undefined ||
-    row.start_page !== undefined ||
-    Boolean(row.content) ||
-    Boolean(row.extracted_text) ||
-    Boolean(row.chapter_title) ||
-    isChapterItem(row);
   const [chapterPdfUrl, setChapterPdfUrl] = useState<string | null>(null);
   const [chapterAspect, setChapterAspect] = useState<number | null>(null);
   const [chapterZoom, setChapterZoom] = useState(() =>
@@ -188,12 +202,13 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
   } | null>(null);
   const [citationPage, setCitationPage] = useState<number | undefined>();
   const [citationRequestId, setCitationRequestId] = useState(0);
-  const chapterChatKey = `${photo?.id ?? "document"}:${row.row}`;
+  const stableChapterIdentity = row.segment_id || row.id || String(row.row);
+  const chapterChatKey = `${photo?.id ?? "document"}:${stableChapterIdentity}`;
 
   useEffect(() => {
     let cancelled = false;
     setDocumentChatStorageId("");
-    void createDocumentChatStorageId(photo)
+    void createDocumentChatStorageId(photo, documentHash)
       .then((id) => {
         if (!cancelled) setDocumentChatStorageId(id);
       })
@@ -203,7 +218,7 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [photo?.id, photo?.file]);
+  }, [photo?.id, photo?.file, photo?.documentHash, documentHash]);
 
   useEffect(() => {
     const compactViewport = window.matchMedia("(max-width: 1023px)");
@@ -965,10 +980,13 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
             <div className="flex min-h-0 min-w-0 flex-1 basis-[54%] lg:basis-[39.5%]">
               {showReview ? (
                 <ChapterReviewPanel
+                  key={reviewDocumentIdentity}
                   documentHash={documentHash || ""}
                   pipelineVersion={pipelineVersion || "5a.1.0"}
                   uncertainBoundaries={uncertainBoundaries || []}
                   initialSegments={reviewInitialSegments}
+                  machineSegments={reviewMachineSegments}
+                  wasAutoAccepted={extractionStatus === "auto_accepted"}
                   totalPages={totalDocPages}
                   onPageSelect={(pageNumber) => {
                     setReviewPreviewRange({ startPage: pageNumber, endPage: pageNumber });
@@ -980,6 +998,8 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                     setCitationPage(startPage);
                     setCitationRequestId((current) => current + 1);
                   }}
+                  onSegmentsChange={onReplaceDocumentChapters}
+                  onSavedCorrection={onReplaceDocumentChapters}
                   onDismissReview={() => {
                     setReviewPreviewRange(null);
                     setCitationPage(undefined);
@@ -997,6 +1017,7 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                   pdfUrl={photo?.objectUrl}
                   documentId={photo?.id ?? "missing-document"}
                   chapterId={chapterChatKey}
+                  segmentId={row.segment_id || row.id}
                   title={breadcrumbChapter}
                   startPage={row.start_page ?? 1}
                   endPage={row.end_page ?? row.start_page ?? 1}

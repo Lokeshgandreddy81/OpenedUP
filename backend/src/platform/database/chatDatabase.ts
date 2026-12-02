@@ -59,12 +59,31 @@ CREATE TABLE IF NOT EXISTS chapter_corrections (
   machine_output TEXT NOT NULL DEFAULT '{}',
   user_output TEXT NOT NULL DEFAULT '{}',
   created_at INTEGER NOT NULL,
-  UNIQUE(user_id, idempotency_key)
+  UNIQUE(user_id, idempotency_key),
+  UNIQUE(user_id, document_hash, pipeline_version, version)
 );
 CREATE INDEX IF NOT EXISTS idx_chapter_corrections_user_created
   ON chapter_corrections(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_chapter_corrections_doc_version
   ON chapter_corrections(document_hash, version DESC);
+
+CREATE TABLE IF NOT EXISTS chapter_extraction_runs (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  document_hash TEXT NOT NULL,
+  pipeline_version TEXT NOT NULL,
+  schema_version TEXT NOT NULL,
+  status TEXT NOT NULL,
+  confidence REAL NOT NULL DEFAULT 0.0,
+  uncertain_boundaries TEXT NOT NULL DEFAULT '[]',
+  flags TEXT NOT NULL DEFAULT '[]',
+  signals_used TEXT NOT NULL DEFAULT '[]',
+  timings TEXT NOT NULL DEFAULT '{}',
+  llm_usage TEXT,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_chapter_extraction_runs_doc_created
+  ON chapter_extraction_runs(document_hash, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS chat_artifacts (
   id TEXT PRIMARY KEY,

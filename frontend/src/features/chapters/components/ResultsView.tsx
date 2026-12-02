@@ -36,9 +36,15 @@ import type {
   ReceiptCategory,
   ReceiptRow,
   ReconciliationResult,
+  SegmentCorrectionMetadata,
   TileColorToken,
   UploadedPhoto,
 } from "@charan-interiors/contracts";
+import {
+  resolveActiveRowAfterSegmentUpdate,
+  rowMatchesDocument,
+  type DocumentChapterTarget,
+} from "../services/chapterReviewOps";
 import {
   formatCurrencyAmount,
   formatDisplayDate,
@@ -88,6 +94,10 @@ interface ResultsViewProps {
   duplicateReviewError: string | null;
   onRetryFailedBatches?: () => void;
   onUpdateRow: (rowNumber: number, updater: (prev: ReceiptRow) => ReceiptRow) => void;
+  onReplaceDocumentChapters?: (
+    target: DocumentChapterTarget,
+    segments: readonly SegmentCorrectionMetadata[]
+  ) => ReceiptRow[];
   onChangeCostCenter?: (rowId: string, newCostCenter: string) => void;
   onAddFiles?: (files: FileList | File[]) => void;
   onNewPile: () => void;
@@ -227,6 +237,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
   duplicateReviewError,
   onRetryFailedBatches,
   onUpdateRow,
+  onReplaceDocumentChapters,
   onChangeCostCenter,
   onAddFiles,
   onNewPile,
@@ -479,17 +490,29 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
 
   // PDF / Study Mode detection
   const isPdfDocument = useMemo(() => {
-    const hasOnlyImageReceipts =
-      photos.length > 0 &&
-      photos.every(
-        (p) => p.mimeType !== "application/pdf" && !p.name?.toLowerCase().endsWith(".pdf")
-      ) &&
-      computedRows.length > 0 &&
-      computedRows.every((r) => r.start_page === undefined && r.chapter_number === undefined);
+    const hasAnyPdf = photos.some(
+      (p) => p.mimeType === "application/pdf" || p.name?.toLowerCase().endsWith(".pdf")
+    );
+    const hasChapterRows = computedRows.some(
+      (r) => r.start_page !== undefined || r.chapter_number !== undefined
+    );
+    const hasReceiptRows = computedRows.some(
+      (r) =>
+        r.start_page === undefined &&
+        r.chapter_number === undefined &&
+        (r.printed_total !== null || r.final_total !== null || Boolean(r.date))
+    );
 
-    if (hasOnlyImageReceipts) return false;
-    return true;
+    if (hasReceiptRows) return false;
+    if (photos.length > 0 && !hasAnyPdf && !hasChapterRows) return false;
+    return hasAnyPdf || hasChapterRows || photos.length === 0;
   }, [computedRows, photos]);
+
+  const [suppressAutoProof, setSuppressAutoProof] = useState(false);
+  const photoIdentityKey = photos.map((p) => p.id).join(",");
+  useEffect(() => {
+    setSuppressAutoProof(false);
+  }, [photoIdentityKey]);
 
   const failedPdf = photos.find(
     (photo) => isPdfFile(photo.file, photo.name) && photo.status === "error"
@@ -937,6 +960,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
 
   const handleSelectReceiptRow = useCallback(
     (rowNum: number) => {
+      setSuppressAutoProof(false);
       clearProofTimers();
       if (!isSidebarOpen && merchantTiles.length > 0) {
         const ownerTile =
@@ -1002,11 +1026,20 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
     proofTimersRef.current.push(t1);
   };
 
+  const handleResetProofFromError = useCallback(() => {
+    setSuppressAutoProof(true);
+    clearProofTimers();
+    setProofPhase("hidden");
+    setSelectedProofRow(null);
+  }, [clearProofTimers]);
+
   // Study mode lands inside the document: the reader opens on the first chapter by default.
   useEffect(() => {
-    if (!isPdfDocument || proofPhase !== "hidden" || computedRows.length === 0) return;
+    if (!isPdfDocument || proofPhase !== "hidden" || computedRows.length === 0 || suppressAutoProof) {
+      return;
+    }
     handleSelectReceiptRow(computedRows[0].row);
-  }, [isPdfDocument, proofPhase, computedRows, handleSelectReceiptRow]);
+  }, [isPdfDocument, proofPhase, computedRows, suppressAutoProof, handleSelectReceiptRow]);
 
   const handleUpdateRowWithFlip = (
     rowNumber: number,
@@ -1078,12 +1111,42 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
     [activeProofRowObj, photos]
   );
 
-  const allRowsInActivePhoto = useMemo(
-    () =>
-      activeProofRowObj
-        ? computedRows.filter((r) => r.photo_index === activeProofRowObj.photo_index)
-        : [],
-    [activeProofRowObj, computedRows]
+  const allRowsInActivePhoto = useMemo(() => {
+    if (!activeProofRowObj) return [];
+    const target: DocumentChapterTarget = {
+      photoId: activeProofRowObj.source_photo_id ?? activeProofPhoto?.id,
+      docIndex: activeProofRowObj.doc_index ?? activeProofPhoto?.docIndex,
+      photoIndex: activeProofRowObj.photo_index,
+    };
+    return computedRows.filter((r) => rowMatchesDocument(r, target));
+  }, [activeProofRowObj, activeProofPhoto?.id, activeProofPhoto?.docIndex, computedRows]);
+
+  const handleReplaceActiveDocumentChapters = useCallback(
+    (segments: readonly SegmentCorrectionMetadata[]) => {
+      if (!onReplaceDocumentChapters || !activeProofRowObj) return;
+      const target: DocumentChapterTarget = {
+        photoId: activeProofRowObj.source_photo_id ?? activeProofPhoto?.id,
+        docIndex: activeProofRowObj.doc_index ?? activeProofPhoto?.docIndex,
+        photoIndex: activeProofRowObj.photo_index,
+      };
+      captureFlipSnapshot(380, "cubic-bezier(0.25, 1, 0.5, 1)");
+      const updatedRows = onReplaceDocumentChapters(target, segments);
+      const nextActiveRow = resolveActiveRowAfterSegmentUpdate(updatedRows, target, {
+        segmentId: activeProofRowObj.segment_id,
+        startPage: activeProofRowObj.start_page,
+        row: selectedProofRow,
+      });
+      if (nextActiveRow !== null && nextActiveRow !== selectedProofRow) {
+        setSelectedProofRow(nextActiveRow);
+      }
+    },
+    [
+      onReplaceDocumentChapters,
+      activeProofRowObj,
+      activeProofPhoto?.id,
+      activeProofPhoto?.docIndex,
+      selectedProofRow,
+    ]
   );
 
   const navigableRows = useMemo(() => {
@@ -2166,7 +2229,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
             activeProofRowObj ? (
             <ErrorBoundary
               fallbackTitle="Document Reader Encountered an Issue"
-              onReset={handleCloseProof}
+              onReset={handleResetProofFromError}
             >
               <ProofPanel
                 row={activeProofRowObj}
@@ -2198,6 +2261,9 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                 }
                 onSelectRow={(rNum) => setSelectedProofRow(rNum)}
                 onUpdateRow={handleUpdateRowWithFlip}
+                onReplaceDocumentChapters={
+                  onReplaceDocumentChapters ? handleReplaceActiveDocumentChapters : undefined
+                }
                 onClose={handleCloseProof}
                 onAddFiles={onAddFiles ? () => addFilesInputRef.current?.click() : undefined}
                 onExportCsv={handleExportCsv}
@@ -2261,6 +2327,25 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                     )}
                   </div>
                 </div>
+              ) : computedRows.length > 0 ? (
+                <>
+                  <div className="w-12 h-12 flex items-center justify-center mb-4 text-neutral-800 rounded-full bg-neutral-100">
+                    <BookOpen size={24} strokeWidth={1.75} />
+                  </div>
+                  <h3 className="font-serif text-[22px] sm:text-[24px] font-medium text-neutral-900 m-0 mb-2 tracking-tight">
+                    Select a chapter to read
+                  </h3>
+                  <p className="text-[13px] text-neutral-500 m-0 mb-4 max-w-xs">
+                    Pick a chapter from the outline, or reopen the first chapter below.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectReceiptRow(computedRows[0].row)}
+                    className="inline-flex min-h-10 items-center gap-2 rounded-full bg-neutral-900 px-5 text-[13px] font-medium tracking-tight text-white transition-colors hover:bg-neutral-800 cursor-pointer select-none border-0 active:scale-[0.98]"
+                  >
+                    <span>Open first chapter</span>
+                  </button>
+                </>
               ) : (
                 <>
                   <div className="w-12 h-12 flex items-center justify-center mb-4 text-neutral-800 rounded-full bg-neutral-100">

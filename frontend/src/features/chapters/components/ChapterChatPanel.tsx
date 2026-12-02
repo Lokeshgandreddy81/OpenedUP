@@ -62,6 +62,7 @@ interface ChapterChatPanelProps {
   documentStorageId: string;
   sourceChapters: Array<{ title: string; startPage: number; endPage: number }>;
   chapterId: string;
+  segmentId?: string;
   title: string;
   startPage: number;
   endPage: number;
@@ -194,6 +195,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
   documentStorageId,
   sourceChapters,
   chapterId,
+  segmentId,
   title,
   startPage,
   endPage,
@@ -251,10 +253,14 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
     ? (onDocumentHistoryChange ?? onHistoryChange)
     : onHistoryChange;
 
-  const chapterHistorySlot = `chapter:${startPage}-${endPage}`;
+  const chapterHistorySlot = segmentId
+    ? `segment:${segmentId}`
+    : `chapter:${startPage}-${endPage}:${chapterId}`;
+  const legacyRangeSlot = `chapter:${startPage}-${endPage}`;
   const historyStorageKey = documentStorageId
     ? `sara:chapter-chat:v1:${encodeURIComponent(userId ?? "guest")}:${documentStorageId}`
     : "";
+  const loadedDocStorageKeyRef = useRef(historyStorageKey);
   const historyStorageReady =
     Boolean(historyStorageKey) && loadedHistoryStorageKey === historyStorageKey;
   const activeThreadSlot = isDocumentScope ? "all-chapters" : chapterHistorySlot;
@@ -420,21 +426,31 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
 
   useEffect(() => {
     setLoadedHistoryStorageKey("");
-    if (!historyStorageKey) return;
+    const storageKeyChanged = loadedDocStorageKeyRef.current !== historyStorageKey;
+    loadedDocStorageKeyRef.current = historyStorageKey;
+    if (!historyStorageKey) {
+      if (storageKeyChanged) setThreadCollections({});
+      return;
+    }
     try {
       const raw = window.localStorage.getItem(historyStorageKey);
       const saved = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+      const chapterSaved = saved[chapterHistorySlot] ?? saved[legacyRangeSlot];
       const chapterCollection = restoreChapterChatThreadCollection(
-        saved[chapterHistorySlot],
+        chapterSaved,
         historyUserId === userId ? historiesRef.current.history : []
       );
       const documentCollection = restoreChapterChatThreadCollection(
         saved["all-chapters"],
         historyUserId === userId ? historiesRef.current.documentHistory ?? [] : []
       );
-      setThreadCollections({
-        [chapterHistorySlot]: chapterCollection,
-        "all-chapters": documentCollection,
+      setThreadCollections((current) => {
+        const base = storageKeyChanged ? {} : current;
+        return {
+          ...base,
+          [chapterHistorySlot]: base[chapterHistorySlot] ?? chapterCollection,
+          "all-chapters": base["all-chapters"] ?? documentCollection,
+        };
       });
       historyCallbacksRef.current.onHistoryChange(
         activeChapterChatThread(chapterCollection)?.messages ?? []
@@ -443,10 +459,11 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
         activeChapterChatThread(documentCollection)?.messages ?? []
       );
     } catch {
-      // Ignore unavailable storage or a malformed saved history.
+      // Ignore unavailable storage or a malformed saved history; keep in-memory threads for this document.
+      if (storageKeyChanged) setThreadCollections({});
     }
     setLoadedHistoryStorageKey(historyStorageKey);
-  }, [historyStorageKey, chapterHistorySlot, historyUserId, userId]);
+  }, [historyStorageKey, chapterHistorySlot, legacyRangeSlot, historyUserId, userId]);
 
   useEffect(() => {
     if (!historyStorageReady || !historyStorageKey) return;
@@ -632,19 +649,21 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
       const hasSearchableText = source.pages.some((page) => page.text.trim().length > 0);
       let imagePages: Awaited<ReturnType<typeof renderChapterPageImages>> = [];
       if (requestSupportsVision && pdfUrl) {
-        const chapterPageCount = endPage - startPage + 1;
+        const activePageCount = Math.max(1, activeEndPage - activeStartPage + 1);
         if (
           !hasSearchableText &&
-          chapterPageCount > 8 &&
+          activePageCount > 8 &&
           textAttachments.length === 0 &&
           imageAttachments.length === 0
         ) {
           throw new Error(
-            "This scanned chapter is longer than the 8-page vision limit. Select a shorter chapter or use a text-searchable PDF."
+            isDocumentScope
+              ? "This scanned document is longer than the 8-page vision limit. Use a text-searchable PDF or switch to Chapter scope."
+              : "This scanned chapter is longer than the 8-page vision limit. Select a shorter chapter or use a text-searchable PDF."
           );
         }
         const pageNumbers =
-          chapterPageCount <= 8
+          activePageCount <= 8
             ? source.pages.map((page) => page.pageNumber)
             : [
                 ...new Set([
@@ -656,7 +675,12 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
               ].slice(0, 8);
         imagePages = await renderChapterPageImages(pdfUrl, pageNumbers, controller.signal);
       }
-      if (!hasSearchableText && !supportsVision && textAttachments.length === 0 && imageAttachments.length === 0) {
+      if (
+        !hasSearchableText &&
+        !requestSupportsVision &&
+        textAttachments.length === 0 &&
+        imageAttachments.length === 0
+      ) {
         throw new Error(
           "This scanned chapter needs a vision-capable model or an attached text/PDF source before it can be searched."
         );

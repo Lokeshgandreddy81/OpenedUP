@@ -11,8 +11,16 @@ import type {
   ParsedPdfResult,
   RawReceiptFromModel,
   ReceiptRow,
+  SegmentCorrectionMetadata,
   UploadedPhoto,
 } from "@charan-interiors/contracts";
+import {
+  applySegmentsToDocumentRows,
+  getSavedChapterCorrection,
+  removeDocumentRows,
+  rowMatchesDocument,
+  type DocumentChapterTarget,
+} from "../services/chapterReviewOps";
 import {
   applyCodeVerifiedDuplicates,
   computeShoeboxEngine,
@@ -85,6 +93,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
         clearDocumentCache();
         clearPdfDocumentCache();
         receiptsByPhotoIdRef.current.clear();
+        savedSegmentsByPhotoIdRef.current.clear();
         photosRef.current = [];
         rowsRef.current = [];
         setPhotos([]);
@@ -117,6 +126,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
 
   const pipelineRunIdRef = useRef<number>(0);
   const receiptsByPhotoIdRef = useRef<Map<string, RawReceiptFromModel[]>>(new Map());
+  const savedSegmentsByPhotoIdRef = useRef<Map<string, SegmentCorrectionMetadata[]>>(new Map());
 
   const requestReadBatch = async (
     batch: UploadedPhoto[],
@@ -292,7 +302,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
       }
     }
 
-    const initialRows: ReceiptRow[] = orderedRaw.map((entry, idx) => {
+    let initialRows: ReceiptRow[] = orderedRaw.map((entry, idx) => {
       const rowNumber = idx + 1;
       const existing = existingRowsByPhotoKey.get(
         `${entry.photo.id}__${entry.receiptIndexInPhoto}`
@@ -319,10 +329,28 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
       );
     });
 
+    for (const photo of orderedPhotos) {
+      const savedSegments = savedSegmentsByPhotoIdRef.current.get(photo.id);
+      if (!savedSegments || savedSegments.length === 0) continue;
+      const hasExistingRows = rowsRef.current.some((r) => r.source_photo_id === photo.id);
+      if (hasExistingRows) continue;
+      initialRows = applySegmentsToDocumentRows(
+        initialRows,
+        {
+          photoId: photo.id,
+          docIndex: photo.docIndex ?? photo.globalIndex,
+          photoIndex: photo.globalIndex,
+        },
+        savedSegments,
+        photo
+      );
+    }
+
     const isPurePdfDocument =
       orderedPhotos.length > 0 &&
       orderedPhotos.every((p) => isPdfFile(p.file, p.name) || p.mimeType === "application/pdf");
-    const isDocChapters = isPurePdfDocument || initialRows.some((r) => isChapterItem(r));
+    const isDocChapters =
+      isPurePdfDocument || (initialRows.length > 0 && initialRows.every((r) => isChapterItem(r)));
 
     const sortedInitialRows = isDocChapters
       ? sortChapterItems(initialRows).map((r, i) => ({ ...r, row: i + 1 }))
@@ -538,18 +566,38 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
               (isPdfFile(batch[0].file, batch[0].name) || batch[0].mimeType === "application/pdf");
 
             let batchReceipts: RawReceiptFromModel[] = [];
+            let parsedPdfPhotoMeta: Partial<UploadedPhoto> | undefined;
 
             if (isSinglePdf) {
               const pdfPhoto = batch[0];
               const parsedPdf = await requestParsePdf(pdfPhoto, accountUserId);
               if (!isCurrentIdentity()) return;
 
-              pdfPhoto.extractionResult = parsedPdf;
-              pdfPhoto.documentHash = parsedPdf.document_hash;
-              pdfPhoto.pipelineVersion = parsedPdf.pipeline_version;
-              pdfPhoto.extractionStatus = parsedPdf.status;
-              pdfPhoto.extractionConfidence = parsedPdf.confidence;
-              pdfPhoto.uncertainBoundaries = parsedPdf.uncertain_boundaries;
+              parsedPdfPhotoMeta = {
+                extractionResult: parsedPdf,
+                documentHash: parsedPdf.document_hash,
+                pipelineVersion: parsedPdf.pipeline_version,
+                extractionStatus: parsedPdf.status,
+                extractionConfidence: parsedPdf.confidence,
+                uncertainBoundaries: parsedPdf.uncertain_boundaries,
+              };
+              Object.assign(pdfPhoto, parsedPdfPhotoMeta);
+
+              if (parsedPdf.document_hash) {
+                const savedCorrection = await getSavedChapterCorrection(
+                  parsedPdf.document_hash,
+                  parsedPdf.pipeline_version || "5a.3.0"
+                ).catch(() => null);
+                if (!isCurrentIdentity()) return;
+                if (savedCorrection && savedCorrection.userSegments.length > 0) {
+                  savedSegmentsByPhotoIdRef.current.set(
+                    pdfPhoto.id,
+                    savedCorrection.userSegments
+                  );
+                } else {
+                  savedSegmentsByPhotoIdRef.current.delete(pdfPhoto.id);
+                }
+              }
 
               const rawChapters = parsedPdf.chapters || [];
               const chaptersWithDoc = rawChapters.map((ch) => ({
@@ -568,6 +616,9 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
                   photo_index: pdfPhoto.globalIndex,
                   doc_index: pdfPhoto.docIndex ?? pdfPhoto.globalIndex,
                   doc_name: pdfPhoto.displayName || pdfPhoto.name,
+                  segment_id: ch.id,
+                  segment_type: ch.segment_type,
+                  section_type: ch.section_type,
                   box_2d: [100, 100, 900, 900],
                   merchant: ch.title || `Chapter ${normChNum}`,
                   date: null,
@@ -684,6 +735,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
                 const foundForPhoto = byPhotoId.get(p.id)?.length ?? 0;
                 return {
                   ...p,
+                  ...(parsedPdfPhotoMeta ?? {}),
                   status: "done" as const,
                   receiptsCount: foundForPhoto,
                 };
@@ -837,7 +889,11 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
   }, []);
 
   const handleRemovePhoto = useCallback((id: string) => {
+    const currentPhotos = photosRef.current;
+    const target = currentPhotos.find((p) => p.id === id);
+
     receiptsByPhotoIdRef.current.delete(id);
+    savedSegmentsByPhotoIdRef.current.delete(id);
     let runningTotal = 0;
     receiptsByPhotoIdRef.current.forEach((list) => {
       runningTotal += list.length;
@@ -856,27 +912,46 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
         .filter((b) => b.photoIds.length > 0)
     );
 
-    setPhotos((prev) => {
-      const target = prev.find((p) => p.id === id);
-      if (target?.objectUrl.startsWith("blob:")) {
+    if (target) {
+      if (target.objectUrl.startsWith("blob:")) {
         URL.revokeObjectURL(target.objectUrl);
       }
-      if (target) {
-        clearDocumentCache(target.id);
-        if (target.objectUrl) {
-          clearPdfDocumentCache(target.objectUrl);
-        }
+      clearDocumentCache(target.id);
+      if (target.objectUrl) {
+        clearPdfDocumentCache(target.objectUrl);
       }
-      const next = prev
-        .filter((p) => p.id !== id)
-        .map((p, i) => ({
-          ...p,
-          globalIndex: i + 1,
-          docIndex: i + 1,
-        }));
-      photosRef.current = next;
-      return next;
-    });
+    }
+
+    const survivingPhotos = currentPhotos.filter((p) => p.id !== id);
+    const nextPhotos = survivingPhotos.map((p, i) => ({
+      ...p,
+      globalIndex: i + 1,
+      docIndex: i + 1,
+    }));
+    const photoDescriptors = survivingPhotos.map((p, i) => ({
+      id: p.id,
+      globalIndex: i + 1,
+      docIndex: i + 1,
+      previousGlobalIndex: p.globalIndex,
+      previousDocIndex: p.docIndex ?? p.globalIndex,
+    }));
+
+    photosRef.current = nextPhotos;
+    setPhotos(nextPhotos);
+
+    const nextRows = removeDocumentRows(
+      rowsRef.current,
+      target
+        ? {
+            photoId: target.id,
+            photoIndex: target.globalIndex,
+            docIndex: target.docIndex ?? target.globalIndex,
+          }
+        : { photoId: id },
+      photoDescriptors
+    );
+    rowsRef.current = nextRows;
+    setRows(nextRows);
   }, []);
 
   const handleStartVisualise = () => {
@@ -922,6 +997,43 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     []
   );
 
+  const handleReplaceDocumentChapters = useCallback(
+    (
+      target: DocumentChapterTarget,
+      segments: readonly SegmentCorrectionMetadata[]
+    ): ReceiptRow[] => {
+      const targetPhoto = photosRef.current.find((p) =>
+        target.photoId
+          ? p.id === target.photoId
+          : target.docIndex !== undefined
+            ? (p.docIndex ?? p.globalIndex) === target.docIndex
+            : target.photoIndex !== undefined
+              ? p.globalIndex === target.photoIndex
+              : false
+      );
+      const next = applySegmentsToDocumentRows(
+        rowsRef.current,
+        target,
+        segments,
+        targetPhoto
+      );
+      rowsRef.current = next;
+      setRows(next);
+      if (targetPhoto) {
+        const docRowCount = next.filter((r) => rowMatchesDocument(r, target)).length;
+        setPhotos((prev) => {
+          const updatedPhotos = prev.map((p) =>
+            p.id === targetPhoto.id ? { ...p, receiptsCount: docRowCount } : p
+          );
+          photosRef.current = updatedPhotos;
+          return updatedPhotos;
+        });
+      }
+      return next;
+    },
+    []
+  );
+
   const handleChangeCostCenter = useCallback((rowId: string, newCostCenter: string) => {
     setRows((prevRows) => {
       const next = prevRows.map((r) => (r.id === rowId ? { ...r, cost_center: newCostCenter } : r));
@@ -940,6 +1052,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     clearDocumentCache();
     clearPdfDocumentCache();
     receiptsByPhotoIdRef.current.clear();
+    savedSegmentsByPhotoIdRef.current.clear();
     photosRef.current = [];
     rowsRef.current = [];
     setPhotos([]);
@@ -985,6 +1098,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     handleStartVisualise,
     handleRetryFailedBatches,
     handleUpdateRow,
+    handleReplaceDocumentChapters,
     handleChangeCostCenter,
     handleNewPile,
   };

@@ -1480,12 +1480,19 @@ def parse_with_pypdf(pdf_path: str, fallback_file_name: str = ""):
 # ---------------------------------------------------------------------------
 
 def parse_with_raw_bytes(pdf_path: str, fallback_file_name: str = ""):
-    """Zero-dependency pure Python fallback using raw byte regex analysis."""
+    """
+    Zero-dependency metadata fallback when PyMuPDF and pypdf cannot parse the PDF.
+    Never invents synthetic chapters: returns empty chapters with ocr_recommended=True
+    so callers route to OCR or report an extraction error cleanly.
+    """
     try:
         with open(pdf_path, "rb") as f:
             data = f.read(5 * 1024 * 1024)
     except Exception as e:
         raise ValueError(f"Could not read PDF file bytes: {e}")
+
+    if b"%PDF-" not in data[:1024]:
+        raise ValueError("Invalid PDF file (missing %PDF header).")
 
     total_pages = 1
     count_matches = re.findall(rb'/Count\s+(\d+)', data)
@@ -1516,59 +1523,17 @@ def parse_with_raw_bytes(pdf_path: str, fallback_file_name: str = ""):
     if not doc_title:
         doc_title = "Untitled Document"
 
-    num_sections = (
-        1 if total_pages <= 1
-        else (total_pages if total_pages <= 4
-        else min(8, max(3, round(total_pages / 6))))
-    )
-    pages_per_sec = max(1, total_pages // num_sections)
-    chapters = []
-
-    for i in range(num_sections):
-        sp = 1 if i == 0 else i * pages_per_sec + 1
-        ep = total_pages if i == num_sections - 1 else min(total_pages, (i + 1) * pages_per_sec)
-        ch_num = i + 1
-
-        sec_type = "chapter"
-        if num_sections > 2:
-            if i == 0 and sp == 1:
-                title = f"Part 1: Preliminary & Overview (Pages {sp}–{ep})"
-                sec_type = "front_matter"
-            elif i == num_sections - 1 and ep == total_pages:
-                title = f"Part {ch_num}: Concluding Synthesis (Pages {sp}–{ep})"
-                sec_type = "back_matter"
-            else:
-                title = f"Part {ch_num}: Core Topic Progression (Pages {sp}–{ep})"
-        elif num_sections == 1:
-            title = f"{doc_title} (Complete Document, Pages 1–{total_pages})"
-        else:
-            title = f"Section {ch_num}: Pages {sp}–{ep}"
-
-        chapters.append({
-            "chapter_number": ch_num,
-            "title": title,
-            "chapter_title": title,
-            "start_page": sp,
-            "end_page": ep,
-            "content": f"Logical section {ch_num} of {doc_title}, spanning pages {sp} to {ep}.",
-            "extracted_text": f"Logical section {ch_num} of {doc_title}, spanning pages {sp} to {ep}.",
-            "summary": f"Logical section {ch_num} covering document progression from page {sp} through page {ep}.",
-            "key_topics": [doc_title, f"Pages {sp}–{ep}"],
-            "word_count": 0,
-            "is_explicit_chapter": False,
-            "section_type": sec_type,
-            "is_scanned": True
-        })
-
     return {
         "document_title": doc_title,
         "total_pages": total_pages,
-        "total_chapters": len(chapters),
+        "total_chapters": 0,
         "has_explicit_structure": False,
         "is_scanned_pdf": True,
         "ocr_recommended": True,
         "total_words": 0,
-        "chapters": chapters
+        "chapters": [],
+        "status": "failed",
+        "error": "Unable to extract text or outline locally; OCR or vision extraction required.",
     }
 
 # ---------------------------------------------------------------------------

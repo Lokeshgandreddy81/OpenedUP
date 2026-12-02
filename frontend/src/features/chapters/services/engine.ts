@@ -379,55 +379,61 @@ export function applyCodeVerifiedDuplicates(
           .trim()
           .toLowerCase();
 
-        const sameTitle =
-          titleEarlier.length > 2 &&
-          titleLater.length > 2 &&
-          (titleEarlier === titleLater || areMerchantsSimilar(titleEarlier, titleLater));
+        const normalizeBody = (r: ReceiptRow): string => {
+          const raw = (r.extracted_text || r.content || "").replace(/\s+/g, " ").trim().toLowerCase();
+          if (!raw || /^section \d+\s*:/i.test(raw)) return "";
+          return raw;
+        };
 
-        const textEarlier = (earlier.extracted_text || earlier.summary || earlier.content || "")
-          .trim()
-          .toLowerCase();
-        const textLater = (later.extracted_text || later.summary || later.content || "")
-          .trim()
-          .toLowerCase();
-        const sameContent =
-          textEarlier.length > 30 &&
-          textLater.length > 30 &&
-          (textEarlier === textLater || textEarlier.slice(0, 200) === textLater.slice(0, 200));
+        const textEarlier = normalizeBody(earlier);
+        const textLater = normalizeBody(later);
+        const exactSameTitle =
+          titleEarlier.length > 0 && titleLater.length > 0 && titleEarlier === titleLater;
+        const substantialSameContent =
+          textEarlier.length >= 120 &&
+          textLater.length >= 120 &&
+          (textEarlier === textLater || textEarlier.slice(0, 300) === textLater.slice(0, 300));
 
         const isCrossDoc = isCrossDocumentPair(earlier, later);
 
-        if (sameTitle || sameContent) {
-          const reason = isCrossDoc
-            ? `Duplicate chapter of #${earlier.row} from ${earlier.doc_name || `Document ${earlier.doc_index ?? earlier.photo_index}`}`
-            : `Duplicate chapter of #${earlier.row}`;
-          markDuplicatePair(earlier, later, reason);
+        if (isCrossDoc) {
+          // Different PDFs commonly share titles like "Introduction", "Preface", or "References".
+          // Only flag cross-document duplicates when both title AND non-placeholder text match.
+          if (exactSameTitle && substantialSameContent) {
+            const reason = `Duplicate chapter of #${earlier.row} from ${earlier.doc_name || `Document ${earlier.doc_index ?? earlier.photo_index}`}`;
+            markDuplicatePair(earlier, later, reason);
+          }
           continue;
         }
 
-        // Overlapping physical page ranges within same document
-        if (
-          !isCrossDoc &&
+        const overlap =
           typeof earlier.start_page === "number" &&
           typeof later.start_page === "number" &&
           typeof earlier.end_page === "number" &&
-          typeof later.end_page === "number"
-        ) {
-          const overlap =
-            earlier.start_page <= later.end_page && later.start_page <= earlier.end_page;
-          if (
-            overlap &&
-            earlier.start_page === later.start_page &&
-            earlier.end_page === later.end_page
-          ) {
-            markDuplicatePair(
-              earlier,
-              later,
-              `Identical page span (${earlier.start_page}–${earlier.end_page}) as chapter #${earlier.row}`
-            );
-            continue;
-          }
+          typeof later.end_page === "number" &&
+          earlier.start_page <= later.end_page &&
+          later.start_page <= earlier.end_page;
+
+        const sameMultiPageSpan =
+          overlap &&
+          typeof earlier.start_page === "number" &&
+          typeof earlier.end_page === "number" &&
+          earlier.end_page > earlier.start_page &&
+          earlier.start_page === later.start_page &&
+          earlier.end_page === later.end_page;
+
+        const sameShortContent =
+          textEarlier.length >= 80 &&
+          textLater.length >= 80 &&
+          (textEarlier === textLater || textEarlier.slice(0, 200) === textLater.slice(0, 200));
+
+        if (substantialSameContent || (exactSameTitle && (overlap || sameShortContent)) || sameMultiPageSpan) {
+          const reason = sameMultiPageSpan
+            ? `Identical page span (${earlier.start_page}–${earlier.end_page}) as chapter #${earlier.row}`
+            : `Duplicate chapter of #${earlier.row}`;
+          markDuplicatePair(earlier, later, reason);
         }
+        continue;
       }
 
       // Check Standard Receipts
@@ -599,8 +605,9 @@ export function computeShoeboxEngine(
   const totalDocuments = docIndicesSet.size > 0 ? docIndicesSet.size : undefined;
 
   const computedRows: ComputedRow[] = rows.map((row) => {
+    const rowIsChapter = isChapterItem(row);
     const effectiveCurrency = (row.currency || mainCurrency).toUpperCase().trim() || mainCurrency;
-    const isForeign = effectiveCurrency !== mainCurrency;
+    const isForeign = !rowIsChapter && effectiveCurrency !== mainCurrency;
 
     const conf = row.confidence || {
       merchant: 1,
@@ -614,6 +621,7 @@ export function computeShoeboxEngine(
     const codeFlags: ReceiptFlag[] = [];
     const modelFlags: ReceiptFlag[] = (row.flags || [])
       .filter((f) => {
+        if (rowIsChapter) return true;
         const note = (f.note || "").toLowerCase();
         // Ignore model flags complaining about optional fields simply not being printed
         if (
@@ -670,144 +678,168 @@ export function computeShoeboxEngine(
         source: "model" as const,
       }));
 
-    // 1. Tip arithmetic check in code (B5)
+    // 1. Tip arithmetic & receipt-field checks (skip for chapter rows)
     let codeCalculatedTotal = 0;
     let tipMismatch = false;
+    let hasInvalidChapterRange = false;
+    const chapterTitle = (row.chapter_title || row.merchant || "").trim();
 
-    const hasTip = row.handwritten_tip !== null && row.handwritten_tip > 0;
-    if (hasTip && row.printed_total !== null) {
-      const minorPrinted = toMinorUnits(row.printed_total, effectiveCurrency);
-      const minorTip = toMinorUnits(row.handwritten_tip!, effectiveCurrency);
-      const minorSum = minorPrinted + minorTip;
-      codeCalculatedTotal = fromMinorUnits(minorSum, effectiveCurrency);
-
-      if (row.final_total !== null) {
-        const minorFinal = toMinorUnits(row.final_total, effectiveCurrency);
-        if (Math.abs(minorSum - minorFinal) >= 1) {
-          tipMismatch = true;
-          codeFlags.push({
-            type: "tip_changes_total",
-            note: `printed + tip (${formatCurrencyAmount(
-              codeCalculatedTotal,
-              effectiveCurrency
-            )}) ≠ final (${formatCurrencyAmount(row.final_total, effectiveCurrency)})`,
-            source: "code",
-          });
-        }
-      }
-
-      if (
-        !modelFlags.some((f) => f.type === "tip_changes_total") &&
-        !codeFlags.some((f) => f.type === "tip_changes_total")
-      ) {
-        codeFlags.push({
-          type: "tip_changes_total",
-          note: "tip changes total",
-          source: "code",
-        });
-      }
-    } else if (row.final_total !== null) {
-      codeCalculatedTotal = row.final_total;
-      if (row.printed_total !== null) {
-        const minorPrinted = toMinorUnits(row.printed_total, effectiveCurrency);
-        const minorFinal = toMinorUnits(row.final_total, effectiveCurrency);
-        if (Math.abs(minorPrinted - minorFinal) >= 1) {
-          tipMismatch = true;
-          codeFlags.push({
-            type: "tip_changes_total",
-            note: `printed (${formatCurrencyAmount(
-              row.printed_total,
-              effectiveCurrency
-            )}) ≠ final (${formatCurrencyAmount(row.final_total, effectiveCurrency)})`,
-            source: "code",
-          });
-        }
-      }
-    } else if (row.printed_total !== null) {
-      codeCalculatedTotal = row.printed_total;
-    } else {
-      codeCalculatedTotal = 0;
-      codeFlags.push({
-        type: "unreadable_field",
-        note: "check: total unreadable",
-        source: "code",
-      });
-    }
-
-    // 2. Unsure fields & confidence checks (< 0.85 or null required fields per B5)
-    if (!row.merchant || !row.merchant.trim()) {
-      codeFlags.push({
-        type: "unreadable_field",
-        note: "check: merchant unreadable",
-        source: "code",
-      });
-    } else if (conf.merchant < CONFIDENCE_THRESHOLD) {
-      codeFlags.push({
-        type: "low_confidence",
-        note: `check: merchant (${Math.round(conf.merchant * 100)}%)`,
-        source: "code",
-      });
-    }
-
-    if (!row.date || !row.date.trim()) {
-      codeFlags.push({
-        type: "unreadable_field",
-        note: "check: date unreadable",
-        source: "code",
-      });
-    } else if (conf.date < CONFIDENCE_THRESHOLD) {
-      codeFlags.push({
-        type: "low_confidence",
-        note: `check: date (${Math.round(conf.date * 100)}%)`,
-        source: "code",
-      });
-    }
-
-    if (conf.printed_total < CONFIDENCE_THRESHOLD) {
-      codeFlags.push({
-        type: "low_confidence",
-        note: `check: total (${Math.round(conf.printed_total * 100)}%)`,
-        source: "code",
-      });
-    }
-
-    if (hasTip && conf.handwritten_tip < CONFIDENCE_THRESHOLD) {
-      codeFlags.push({
-        type: "low_confidence",
-        note: `check: tip (${Math.round(conf.handwritten_tip * 100)}%)`,
-        source: "code",
-      });
-    }
-
-    if (!row.currency || !row.currency.trim()) {
-      codeFlags.push({
-        type: "unreadable_field",
-        note: "check: currency unreadable",
-        source: "code",
-      });
-    } else if (conf.currency < CONFIDENCE_THRESHOLD) {
-      codeFlags.push({
-        type: "low_confidence",
-        note: `check: currency (${Math.round(conf.currency * 100)}%)`,
-        source: "code",
-      });
-    }
-
-    if (row.tax === null && row.tax_label !== null && row.tax_label.trim() !== "") {
-      if (!modelFlags.some((f) => f.note.toLowerCase().includes("tax"))) {
+    if (rowIsChapter) {
+      if (!chapterTitle) {
         codeFlags.push({
           type: "unreadable_field",
-          note: "check: tax unreadable",
+          note: "check: chapter title missing",
           source: "code",
         });
       }
-    } else if (row.tax !== null && conf.tax > 0 && conf.tax < CONFIDENCE_THRESHOLD) {
-      if (!modelFlags.some((f) => f.note.toLowerCase().includes("tax"))) {
+      if (
+        typeof row.start_page === "number" &&
+        typeof row.end_page === "number" &&
+        row.end_page < row.start_page
+      ) {
+        hasInvalidChapterRange = true;
         codeFlags.push({
           type: "low_confidence",
-          note: `check: tax (${Math.round(conf.tax * 100)}%)`,
+          note: `check: invalid page range (${row.start_page}–${row.end_page})`,
           source: "code",
         });
+      }
+    } else {
+      const hasTip = row.handwritten_tip !== null && row.handwritten_tip > 0;
+      if (hasTip && row.printed_total !== null) {
+        const minorPrinted = toMinorUnits(row.printed_total, effectiveCurrency);
+        const minorTip = toMinorUnits(row.handwritten_tip!, effectiveCurrency);
+        const minorSum = minorPrinted + minorTip;
+        codeCalculatedTotal = fromMinorUnits(minorSum, effectiveCurrency);
+
+        if (row.final_total !== null) {
+          const minorFinal = toMinorUnits(row.final_total, effectiveCurrency);
+          if (Math.abs(minorSum - minorFinal) >= 1) {
+            tipMismatch = true;
+            codeFlags.push({
+              type: "tip_changes_total",
+              note: `printed + tip (${formatCurrencyAmount(
+                codeCalculatedTotal,
+                effectiveCurrency
+              )}) ≠ final (${formatCurrencyAmount(row.final_total, effectiveCurrency)})`,
+              source: "code",
+            });
+          }
+        }
+
+        if (
+          !modelFlags.some((f) => f.type === "tip_changes_total") &&
+          !codeFlags.some((f) => f.type === "tip_changes_total")
+        ) {
+          codeFlags.push({
+            type: "tip_changes_total",
+            note: "tip changes total",
+            source: "code",
+          });
+        }
+      } else if (row.final_total !== null) {
+        codeCalculatedTotal = row.final_total;
+        if (row.printed_total !== null) {
+          const minorPrinted = toMinorUnits(row.printed_total, effectiveCurrency);
+          const minorFinal = toMinorUnits(row.final_total, effectiveCurrency);
+          if (Math.abs(minorPrinted - minorFinal) >= 1) {
+            tipMismatch = true;
+            codeFlags.push({
+              type: "tip_changes_total",
+              note: `printed (${formatCurrencyAmount(
+                row.printed_total,
+                effectiveCurrency
+              )}) ≠ final (${formatCurrencyAmount(row.final_total, effectiveCurrency)})`,
+              source: "code",
+            });
+          }
+        }
+      } else if (row.printed_total !== null) {
+        codeCalculatedTotal = row.printed_total;
+      } else {
+        codeCalculatedTotal = 0;
+        codeFlags.push({
+          type: "unreadable_field",
+          note: "check: total unreadable",
+          source: "code",
+        });
+      }
+
+      // 2. Unsure fields & confidence checks (< 0.85 or null required fields per B5)
+      if (!row.merchant || !row.merchant.trim()) {
+        codeFlags.push({
+          type: "unreadable_field",
+          note: "check: merchant unreadable",
+          source: "code",
+        });
+      } else if (conf.merchant < CONFIDENCE_THRESHOLD) {
+        codeFlags.push({
+          type: "low_confidence",
+          note: `check: merchant (${Math.round(conf.merchant * 100)}%)`,
+          source: "code",
+        });
+      }
+
+      if (!row.date || !row.date.trim()) {
+        codeFlags.push({
+          type: "unreadable_field",
+          note: "check: date unreadable",
+          source: "code",
+        });
+      } else if (conf.date < CONFIDENCE_THRESHOLD) {
+        codeFlags.push({
+          type: "low_confidence",
+          note: `check: date (${Math.round(conf.date * 100)}%)`,
+          source: "code",
+        });
+      }
+
+      if (conf.printed_total < CONFIDENCE_THRESHOLD) {
+        codeFlags.push({
+          type: "low_confidence",
+          note: `check: total (${Math.round(conf.printed_total * 100)}%)`,
+          source: "code",
+        });
+      }
+
+      if (hasTip && conf.handwritten_tip < CONFIDENCE_THRESHOLD) {
+        codeFlags.push({
+          type: "low_confidence",
+          note: `check: tip (${Math.round(conf.handwritten_tip * 100)}%)`,
+          source: "code",
+        });
+      }
+
+      if (!row.currency || !row.currency.trim()) {
+        codeFlags.push({
+          type: "unreadable_field",
+          note: "check: currency unreadable",
+          source: "code",
+        });
+      } else if (conf.currency < CONFIDENCE_THRESHOLD) {
+        codeFlags.push({
+          type: "low_confidence",
+          note: `check: currency (${Math.round(conf.currency * 100)}%)`,
+          source: "code",
+        });
+      }
+
+      if (row.tax === null && row.tax_label !== null && row.tax_label.trim() !== "") {
+        if (!modelFlags.some((f) => f.note.toLowerCase().includes("tax"))) {
+          codeFlags.push({
+            type: "unreadable_field",
+            note: "check: tax unreadable",
+            source: "code",
+          });
+        }
+      } else if (row.tax !== null && conf.tax > 0 && conf.tax < CONFIDENCE_THRESHOLD) {
+        if (!modelFlags.some((f) => f.note.toLowerCase().includes("tax"))) {
+          codeFlags.push({
+            type: "low_confidence",
+            note: `check: tax (${Math.round(conf.tax * 100)}%)`,
+            source: "code",
+          });
+        }
       }
     }
 
@@ -820,7 +852,7 @@ export function computeShoeboxEngine(
       });
     }
 
-    if (!isBoxValid(row.box_2d)) {
+    if (!rowIsChapter && !isBoxValid(row.box_2d)) {
       codeFlags.push({
         type: "low_confidence",
         note: "check: receipt box out of bounds",
@@ -931,11 +963,12 @@ export function computeShoeboxEngine(
     }
 
     // Determine if this row counts towards "N to check"
-    // If the user explicitly marked the row checked in ProofPanel (and it has a valid total & box), clear its check status
-    const hasBlockingUnresolvedError =
-      tipMismatch ||
-      (row.printed_total === null && row.final_total === null) ||
-      !isBoxValid(row.box_2d);
+    // If the user explicitly marked the row checked in ProofPanel (and it has valid required fields), clear its check status
+    const hasBlockingUnresolvedError = rowIsChapter
+      ? !chapterTitle || hasInvalidChapterRange
+      : tipMismatch ||
+        (row.printed_total === null && row.final_total === null) ||
+        !isBoxValid(row.box_2d);
 
     const rawNeedsCheck =
       tipMismatch ||
@@ -1267,7 +1300,8 @@ export function computeShoeboxEngine(
   // "Totals reconcile ✓ only when: sum of rows = sum of category totals = grand total, and row count = receipt boxes found."
   const sumOfCategoriesCents = Object.values(categoryTotalsCents).reduce((acc, v) => acc + v, 0);
   const sumOfMainTilesCents = finalMainTiles.reduce((acc, t) => acc + t.totalCents, 0);
-  const validBoxesCount = computedRows.filter((r) => isBoxValid(r.box_2d)).length;
+  const receiptOnlyRows = computedRows.filter((r) => !isChapterItem(r));
+  const validBoxesCount = receiptOnlyRows.filter((r) => isBoxValid(r.box_2d)).length;
 
   let reconciles = true;
   let failureReason: string | null = null;
@@ -1278,11 +1312,11 @@ export function computeShoeboxEngine(
   } else if (sumOfRowsCents !== sumOfMainTilesCents) {
     reconciles = false;
     failureReason = "Row sum does not match merchant totals";
-  } else if (computedRows.length !== validBoxesCount) {
+  } else if (receiptOnlyRows.length !== validBoxesCount) {
     reconciles = false;
-    failureReason = `${computedRows.length - validBoxesCount} receipt box(es) out of bounds`;
+    failureReason = `${receiptOnlyRows.length - validBoxesCount} receipt box(es) out of bounds`;
   } else if (
-    computedRows.some((r) => !r.excluded && r.printed_total === null && r.final_total === null)
+    receiptOnlyRows.some((r) => !r.excluded && r.printed_total === null && r.final_total === null)
   ) {
     reconciles = false;
     failureReason = "Unreadable total on 1 or more receipts";

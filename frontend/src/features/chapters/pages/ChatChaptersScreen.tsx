@@ -22,6 +22,7 @@ export const ChatChaptersScreen: React.FC<ChatChaptersScreenProps> = ({ onClose 
     setDuplicateReviewError,
     handleRetryFailedBatches,
     handleUpdateRow,
+    handleReplaceDocumentChapters,
     handleChangeCostCenter,
     handleAddFiles,
     handleNewPile,
@@ -44,6 +45,7 @@ export const ChatChaptersScreen: React.FC<ChatChaptersScreenProps> = ({ onClose 
         duplicateReviewError={duplicateReviewError}
         onRetryFailedBatches={handleRetryFailedBatches}
         onUpdateRow={handleUpdateRow}
+        onReplaceDocumentChapters={handleReplaceDocumentChapters}
         onChangeCostCenter={handleChangeCostCenter}
         onAddFiles={handleAddFiles}
         onNewPile={handleNewPile}

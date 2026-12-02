@@ -7,8 +7,10 @@ import type {
   ReconciliationResult,
   MerchantTileData,
   ComputedRow,
+  SegmentCorrectionMetadata,
 } from "@charan-interiors/contracts";
 import type { IngestedWorkspaceFile } from "../../../app/integrations/workspaceLiveSync";
+import type { DocumentChapterTarget } from "../services/chapterReviewOps";
 import { computeShoeboxEngine } from "../services/engine";
 
 export interface AppContextType {
@@ -43,6 +45,10 @@ export interface AppContextType {
   handleStartVisualise: () => void;
   handleRetryFailedBatches: () => void;
   handleUpdateRow: (rowNumber: number, updater: (prev: ReceiptRow) => ReceiptRow) => void;
+  handleReplaceDocumentChapters: (
+    target: DocumentChapterTarget,
+    segments: readonly SegmentCorrectionMetadata[]
+  ) => ReceiptRow[];
   handleChangeCostCenter: (rowId: string, newCostCenter: string) => void;
   handleNewPile: () => void;
 }
@@ -90,6 +96,7 @@ export const DEFAULT_APP_CONTEXT: AppContextType = {
   handleStartVisualise: () => {},
   handleRetryFailedBatches: () => {},
   handleUpdateRow: () => {},
+  handleReplaceDocumentChapters: () => [],
   handleChangeCostCenter: () => {},
   handleNewPile: () => {},
 };

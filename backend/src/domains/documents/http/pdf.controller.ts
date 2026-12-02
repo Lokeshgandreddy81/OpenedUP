@@ -1,8 +1,6 @@
 import type { Request, Response } from "express";
 import {
   getChatModels,
-  getUnsupportedInputMessage,
-  modelSupportsInput,
   GetChapterCorrectionQuerySchema,
   GetChapterCorrectionResponseSchema,
   type ParsePdfChaptersRequest,
@@ -44,15 +42,12 @@ export async function handleParsePdfChapters(req: Request, res: Response): Promi
       }
       downloadedBuffer = await downloadUserUpload(req.principal.uid, uploadedPath, "pdf");
     }
-    const selectableImageModel = getChatModels().some(
-      (model) =>
-        model.id === payload.model &&
-        model.catalogStatus === "verified" &&
-        modelSupportsInput(model.id, "image")
+    const selectableModel = getChatModels().some(
+      (model) => model.id === payload.model && model.catalogStatus === "verified"
     );
-    if (!selectableImageModel) {
+    if (!selectableModel) {
       res.status(400).json({
-        error: getUnsupportedInputMessage(payload.model, "image"),
+        error: `Model "${payload.model}" is not a verified catalog model.`,
         requestId: req.id,
       });
       return;
@@ -68,6 +63,7 @@ export async function handleParsePdfChapters(req: Request, res: Response): Promi
       ...(payload.customProvider ? { customProvider: payload.customProvider } : {}),
       ...(isValidApiKey(apiKey) ? { apiKey } : {}),
       ...(baseUrl ? { baseUrl } : {}),
+      ...(req.principal?.uid ? { userId: req.principal.uid } : {}),
     });
     res.json(result);
   } catch (error: unknown) {

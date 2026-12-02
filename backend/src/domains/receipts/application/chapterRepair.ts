@@ -2,11 +2,13 @@ import {
   normalizeChapterNumber,
   sortChapterItems,
   type PdfChapter,
+  type SegmentType,
 } from "@charan-interiors/contracts";
 
 export type NormalizedChapter = PdfChapter;
 
 interface RawChapterInput {
+  id?: string | undefined;
   title?: string | undefined;
   chapter_title?: string | undefined;
   start_page?: number | string | undefined;
@@ -17,7 +19,8 @@ interface RawChapterInput {
   key_topics?: unknown[] | undefined;
   word_count?: number | undefined;
   is_explicit_chapter?: boolean | undefined;
-  section_type?: "front_matter" | "chapter" | "back_matter" | undefined;
+  section_type?: "front_matter" | "chapter" | "back_matter" | SegmentType | undefined;
+  segment_type?: SegmentType | undefined;
   is_scanned?: boolean | undefined;
   chapter_number?: number | string | undefined;
 }
@@ -88,7 +91,23 @@ export function validateAndRepairChapters(
         : text.split(/\s+/).filter(Boolean).length;
 
     const is_explicit_chapter = Boolean(ch.is_explicit_chapter ?? true);
-    const section_type = ch.section_type;
+    const rawSegType = ch.segment_type ?? ch.section_type;
+    const segment_type: SegmentType | undefined =
+      rawSegType === "front_matter" ||
+      rawSegType === "part" ||
+      rawSegType === "chapter" ||
+      rawSegType === "back_matter" ||
+      rawSegType === "other"
+        ? rawSegType
+        : undefined;
+    const section_type =
+      ch.section_type === "front_matter" ||
+      ch.section_type === "chapter" ||
+      ch.section_type === "back_matter"
+        ? ch.section_type
+        : segment_type === "front_matter" || segment_type === "back_matter"
+          ? segment_type
+          : undefined;
     const is_scanned = Boolean(ch.is_scanned);
 
     const extractedNum =
@@ -106,6 +125,8 @@ export function validateAndRepairChapters(
       is_explicit_chapter,
     };
 
+    if (typeof ch.id === "string" && ch.id.trim()) result.id = ch.id.trim();
+    if (segment_type !== undefined) result.segment_type = segment_type;
     if (title) result.chapter_title = title;
     if (text) result.extracted_text = text;
     if (section_type !== undefined) result.section_type = section_type;
@@ -121,8 +142,10 @@ export function validateAndRepairChapters(
   const firstChapter = sorted[0];
   if (firstChapter && firstChapter.start_page > 1) {
     const frontEnd = firstChapter.start_page - 1;
+    const hasExplicitChapterOne =
+      firstChapter.is_explicit_chapter && firstChapter.chapter_number === 1;
     const frontMatterChapter: NormalizedChapter = {
-      chapter_number: 1,
+      chapter_number: hasExplicitChapterOne ? 0 : 1,
       title: "Front Matter & Preface",
       chapter_title: "Front Matter & Preface",
       start_page: 1,
@@ -137,10 +160,12 @@ export function validateAndRepairChapters(
       is_scanned: firstChapter.is_scanned,
     };
     sorted.unshift(frontMatterChapter);
-    for (let i = 0; i < sorted.length; i++) {
-      const ch = sorted[i];
-      if (ch && (!ch.is_explicit_chapter || ch.section_type === "front_matter")) {
-        ch.chapter_number = i + 1;
+    if (!hasExplicitChapterOne) {
+      for (let i = 0; i < sorted.length; i++) {
+        const ch = sorted[i];
+        if (ch && (!ch.is_explicit_chapter || ch.section_type === "front_matter")) {
+          ch.chapter_number = i + 1;
+        }
       }
     }
   }
@@ -158,7 +183,9 @@ export function validateAndRepairChapters(
     if (next) {
       const nextStart = next.start_page;
 
-      if (current.end_page >= nextStart) {
+      // Preserve legitimate single-page shared boundaries (end_page === nextStart),
+      // while repairing multi-page overlaps.
+      if (current.end_page > nextStart) {
         current.end_page = nextStart > current.start_page ? nextStart - 1 : current.start_page;
       }
 

@@ -1,10 +1,396 @@
 import type {
+  ParsedPdfResult,
+  PdfChapter,
+  ReceiptRow,
   SaveChapterCorrectionRequest,
   SaveChapterCorrectionResponse,
   SegmentCorrectionMetadata,
+  SegmentType,
+  UploadedPhoto,
 } from "@charan-interiors/contracts";
-import { GetChapterCorrectionResponseSchema } from "@charan-interiors/contracts";
+import {
+  GetChapterCorrectionResponseSchema,
+  normalizeChapterNumber,
+  sortChapterItems,
+} from "@charan-interiors/contracts";
 import { getSupabaseAccessToken } from "../../../app/integrations/supabaseAuth";
+
+export interface DocumentChapterTarget {
+  photoId?: string;
+  docIndex?: number;
+  photoIndex?: number;
+}
+
+const VALID_SEGMENT_TYPES = new Set<SegmentType>([
+  "front_matter",
+  "part",
+  "chapter",
+  "back_matter",
+  "other",
+]);
+
+function toSegmentType(rawType?: string | null): SegmentType {
+  return rawType && VALID_SEGMENT_TYPES.has(rawType as SegmentType)
+    ? (rawType as SegmentType)
+    : "chapter";
+}
+
+function toSectionType(segType: SegmentType): PdfChapter["section_type"] {
+  if (segType === "front_matter") return "front_matter";
+  if (segType === "back_matter") return "back_matter";
+  return "chapter";
+}
+
+export interface RemainingPhotoDescriptor {
+  id: string;
+  globalIndex: number;
+  docIndex: number;
+  previousGlobalIndex?: number;
+  previousDocIndex?: number;
+}
+
+/**
+ * Removes rows belonging to a removed file and reindexes remaining rows/photo references cleanly.
+ */
+export function removeDocumentRows(
+  rows: ReceiptRow[],
+  removed: DocumentChapterTarget,
+  remainingPhotos: RemainingPhotoDescriptor[]
+): ReceiptRow[] {
+  if (remainingPhotos.length === 0) return [];
+
+  const surviving = rows.filter((r) => !rowMatchesDocument(r, removed));
+  const byPhotoId = new Map<string, RemainingPhotoDescriptor>();
+  const byPrevDocIndex = new Map<number, RemainingPhotoDescriptor>();
+  const byPrevGlobalIndex = new Map<number, RemainingPhotoDescriptor>();
+
+  for (const photo of remainingPhotos) {
+    byPhotoId.set(photo.id, photo);
+    if (photo.previousDocIndex !== undefined) {
+      byPrevDocIndex.set(photo.previousDocIndex, photo);
+    }
+    if (photo.previousGlobalIndex !== undefined) {
+      byPrevGlobalIndex.set(photo.previousGlobalIndex, photo);
+    }
+  }
+
+  const oldRowToNewRow = new Map<number, number>();
+  const reindexed = surviving.map((r, idx) => {
+    const newRowNum = idx + 1;
+    oldRowToNewRow.set(r.row, newRowNum);
+    const matchedPhoto =
+      (r.source_photo_id ? byPhotoId.get(r.source_photo_id) : undefined) ??
+      (r.doc_index !== undefined ? byPrevDocIndex.get(r.doc_index) : undefined) ??
+      byPrevGlobalIndex.get(r.photo_index);
+
+    return {
+      ...r,
+      row: newRowNum,
+      ...(matchedPhoto
+        ? {
+            photo_index: matchedPhoto.globalIndex,
+            doc_index: matchedPhoto.docIndex,
+          }
+        : {}),
+    };
+  });
+
+  return reindexed.map((r) => ({
+    ...r,
+    duplicate_of:
+      r.duplicate_of != null ? (oldRowToNewRow.get(r.duplicate_of) ?? null) : r.duplicate_of,
+  }));
+}
+
+/**
+ * Matches a row against a specific uploaded document without leaking across multi-PDF sessions.
+ */
+export function rowMatchesDocument(
+  row: Pick<ReceiptRow, "source_photo_id" | "doc_index" | "photo_index">,
+  target: DocumentChapterTarget
+): boolean {
+  if (target.photoId && row.source_photo_id) {
+    return row.source_photo_id === target.photoId;
+  }
+  if (target.docIndex !== undefined && row.doc_index !== undefined) {
+    return row.doc_index === target.docIndex;
+  }
+  if (target.photoIndex !== undefined) {
+    return row.photo_index === target.photoIndex;
+  }
+  return false;
+}
+
+/**
+ * Converts a single document's chapter rows into SegmentCorrectionMetadata,
+ * preserving existing segment IDs and structural segment types.
+ */
+export function segmentsFromChapterRows(
+  rows: readonly ReceiptRow[]
+): SegmentCorrectionMetadata[] {
+  return rows.map((r, idx) => ({
+    id: r.segment_id?.trim() || `seg_${idx + 1}`,
+    title: r.chapter_title || r.merchant || `Section ${idx + 1}`,
+    segment_type: toSegmentType(r.segment_type ?? r.section_type),
+    start_page: r.start_page ?? 1,
+    end_page: r.end_page ?? r.start_page ?? 1,
+    display_number:
+      r.chapter_number !== undefined && r.chapter_number !== null
+        ? String(r.chapter_number)
+        : null,
+  }));
+}
+
+/**
+ * Extracts the immutable machine baseline segments from a ParsedPdfResult.
+ */
+export function segmentsFromParsedPdf(
+  parsedPdf?: ParsedPdfResult | null
+): SegmentCorrectionMetadata[] {
+  if (!parsedPdf) return [];
+  const extractedById = new Map(
+    (parsedPdf.extraction_result?.segments ?? []).map((seg) => [seg.id, seg])
+  );
+  if (parsedPdf.chapters?.length) {
+    return parsedPdf.chapters.map((ch, idx) => {
+      const id = ch.id?.trim() || `seg_${idx + 1}`;
+      const matched = extractedById.get(id);
+      return {
+        id,
+        title: ch.chapter_title || ch.title || `Section ${idx + 1}`,
+        segment_type: toSegmentType(ch.segment_type ?? ch.section_type ?? matched?.segment_type),
+        start_page: ch.start_page ?? 1,
+        end_page: ch.end_page ?? ch.start_page ?? 1,
+        display_number:
+          matched?.display_number ??
+          (ch.chapter_number !== undefined && ch.chapter_number !== null
+            ? String(ch.chapter_number)
+            : null),
+        ...(matched?.start_boundary ? { start_boundary: matched.start_boundary } : {}),
+        ...(matched?.end_boundary ? { end_boundary: matched.end_boundary } : {}),
+      };
+    });
+  }
+  return (parsedPdf.extraction_result?.segments ?? []).map((seg) => ({
+    id: seg.id,
+    title: seg.title,
+    segment_type: seg.segment_type,
+    start_page: seg.start_page,
+    end_page: seg.end_page,
+    display_number: seg.display_number ?? null,
+    start_boundary: seg.start_boundary,
+    end_boundary: seg.end_boundary,
+  }));
+}
+
+/**
+ * Applies edited/merged/split/saved segments back to the target document's rows
+ * inside AppContext without disturbing any other uploaded documents.
+ */
+export function applySegmentsToDocumentRows(
+  allRows: readonly ReceiptRow[],
+  target: DocumentChapterTarget,
+  segments: readonly SegmentCorrectionMetadata[],
+  fallbackPhoto?: Pick<
+    UploadedPhoto,
+    | "id"
+    | "globalIndex"
+    | "docIndex"
+    | "name"
+    | "displayName"
+    | "sourceMeta"
+    | "documentHash"
+    | "pipelineVersion"
+    | "extractionStatus"
+    | "extractionConfidence"
+    | "uncertainBoundaries"
+  >
+): ReceiptRow[] {
+  if (segments.length === 0) return [...allRows];
+
+  const docRows: ReceiptRow[] = [];
+  const otherRows: ReceiptRow[] = [];
+  for (const row of allRows) {
+    if (rowMatchesDocument(row, target)) {
+      docRows.push(row);
+    } else {
+      otherRows.push(row);
+    }
+  }
+
+  const template = docRows[0];
+  const photoId = template?.source_photo_id ?? target.photoId ?? fallbackPhoto?.id;
+  const photoIndex = template?.photo_index ?? target.photoIndex ?? fallbackPhoto?.globalIndex ?? 1;
+  const docIndex =
+    template?.doc_index ?? target.docIndex ?? fallbackPhoto?.docIndex ?? photoIndex;
+  const docName = template?.doc_name ?? fallbackPhoto?.displayName ?? fallbackPhoto?.name;
+  const docTotalPages =
+    template?.doc_total_pages ??
+    segments.reduce((max, seg) => Math.max(max, seg.end_page), 1);
+
+  const rebuiltDocRows: ReceiptRow[] = segments.map((seg, idx) => {
+    const exactMatch = docRows.find((r) => r.segment_id === seg.id);
+    const overlappingRows = docRows.filter((r) => {
+      if (typeof r.start_page !== "number") return false;
+      const rEnd = r.end_page ?? r.start_page;
+      return rEnd >= seg.start_page && r.start_page <= seg.end_page;
+    });
+    const sourceRows =
+      overlappingRows.length > 0
+        ? overlappingRows
+        : exactMatch
+          ? [exactMatch]
+          : docRows[idx]
+            ? [docRows[idx]!]
+            : template
+              ? [template]
+              : [];
+    const primarySource = exactMatch ?? sourceRows[0] ?? template;
+
+    const mergedTextParts = Array.from(
+      new Set(
+        sourceRows
+          .map((r) => (r.extracted_text || r.content || "").trim())
+          .filter(Boolean)
+      )
+    );
+    const mergedContent =
+      sourceRows.length > 1 && mergedTextParts.length > 0
+        ? mergedTextParts.join("\n\n")
+        : (primarySource?.content ?? primarySource?.extracted_text ?? "");
+    const mergedExtractedText =
+      sourceRows.length > 1 && mergedTextParts.length > 0
+        ? mergedTextParts.join("\n\n")
+        : (primarySource?.extracted_text ?? primarySource?.content ?? "");
+
+    const mergedSummaryParts = Array.from(
+      new Set(sourceRows.map((r) => (r.summary || "").trim()).filter(Boolean))
+    );
+    const mergedSummary =
+      sourceRows.length > 1 && mergedSummaryParts.length > 0
+        ? mergedSummaryParts.join(" ")
+        : primarySource?.summary;
+
+    const mergedTopics = Array.from(
+      new Set(sourceRows.flatMap((r) => r.key_topics ?? []).filter(Boolean))
+    );
+    const mergedWordCount =
+      sourceRows.length > 1
+        ? sourceRows.reduce((sum, r) => sum + (r.word_count ?? 0), 0)
+        : primarySource?.word_count;
+
+    const chapterNum =
+      normalizeChapterNumber(seg.display_number) ??
+      normalizeChapterNumber(seg.title) ??
+      (seg.segment_type === "front_matter" ? 0 : idx + 1);
+
+    const isScanned = sourceRows.some((r) => Boolean(r.is_scanned));
+
+    return {
+      id: `chapter-${photoId || docIndex}-${seg.id}`,
+      row: idx + 1,
+      photo_index: photoIndex,
+      box_2d: primarySource?.box_2d ?? [100, 100, 900, 900],
+      merchant: seg.title,
+      date: primarySource?.date ?? null,
+      time: primarySource?.time ?? null,
+      item_count: mergedWordCount ?? primarySource?.item_count ?? null,
+      printed_total: primarySource?.printed_total ?? null,
+      handwritten_tip: primarySource?.handwritten_tip ?? null,
+      final_total: primarySource?.final_total ?? null,
+      currency: primarySource?.currency ?? "USD",
+      tax: primarySource?.tax ?? null,
+      tax_label: primarySource?.tax_label ?? null,
+      tax_id_or_vat: primarySource?.tax_id_or_vat ?? null,
+      is_tax_invoice: primarySource?.is_tax_invoice ?? null,
+      category: primarySource?.category ?? "Other",
+      card_last4: primarySource?.card_last4 ?? null,
+      confidence: primarySource?.confidence ?? {
+        merchant: 0.98,
+        date: 1.0,
+        printed_total: 1.0,
+        handwritten_tip: 1.0,
+        currency: 1.0,
+        tax: 1.0,
+      },
+      flags: isScanned
+        ? [
+            {
+              type: "unreadable_field" as const,
+              note: "Scanned image-only PDF: plain text unavailable; OCR recommended",
+              source: "model" as const,
+            },
+          ]
+        : [],
+      duplicate_of: null,
+      duplicate_reason: null,
+      excluded: false,
+      checked: primarySource?.checked ?? false,
+      source_meta: primarySource?.source_meta ?? fallbackPhoto?.sourceMeta,
+      cost_center: primarySource?.cost_center ?? fallbackPhoto?.sourceMeta?.costCenter ?? "Unassigned",
+      source_photo_id: photoId,
+      receipt_index_in_photo: idx,
+      doc_index: docIndex,
+      doc_name: docName,
+      segment_id: seg.id,
+      segment_type: seg.segment_type,
+      section_type: toSectionType(seg.segment_type),
+      chapter_number: chapterNum,
+      chapter_title: seg.title,
+      start_page: seg.start_page,
+      end_page: seg.end_page,
+      doc_total_pages: docTotalPages,
+      content: mergedContent,
+      extracted_text: mergedExtractedText,
+      summary: mergedSummary,
+      key_topics: mergedTopics.length > 0 ? mergedTopics : [seg.title],
+      word_count: mergedWordCount,
+      is_explicit_chapter: seg.segment_type === "chapter" || seg.segment_type === "part",
+      is_scanned: isScanned,
+      extraction_status: primarySource?.extraction_status ?? fallbackPhoto?.extractionStatus,
+      uncertain_boundaries: primarySource?.uncertain_boundaries ?? fallbackPhoto?.uncertainBoundaries,
+      pipeline_version: primarySource?.pipeline_version ?? fallbackPhoto?.pipelineVersion,
+      document_hash: primarySource?.document_hash ?? fallbackPhoto?.documentHash,
+      extraction_confidence:
+        primarySource?.extraction_confidence ?? fallbackPhoto?.extractionConfidence,
+    };
+  });
+
+  const combined = [...otherRows, ...rebuiltDocRows];
+  return sortChapterItems(combined).map((r, i) => ({ ...r, row: i + 1 }));
+}
+
+/**
+ * Resolves which row should stay active in ProofPanel after segments are merged/split/reordered.
+ */
+export function resolveActiveRowAfterSegmentUpdate(
+  updatedRows: readonly ReceiptRow[],
+  target: DocumentChapterTarget,
+  previous?: { segmentId?: string; startPage?: number; row?: number | null } | null
+): number | null {
+  const docRows = updatedRows.filter((r) => rowMatchesDocument(r, target));
+  const pool = docRows.length > 0 ? docRows : updatedRows;
+  if (pool.length === 0) return null;
+
+  if (previous?.segmentId) {
+    const byId = pool.find((r) => r.segment_id === previous.segmentId);
+    if (byId) return byId.row;
+  }
+  if (typeof previous?.startPage === "number") {
+    const byPage = pool.find(
+      (r) =>
+        typeof r.start_page === "number" &&
+        r.start_page <= previous.startPage! &&
+        (r.end_page ?? r.start_page) >= previous.startPage!
+    );
+    if (byPage) return byPage.row;
+  }
+  if (typeof previous?.row === "number") {
+    const exactRow = pool.find((r) => r.row === previous.row);
+    if (exactRow) return exactRow.row;
+  }
+  return pool[0]?.row ?? null;
+}
 
 /**
  * Pure predicate: Review chapters state must only be shown for needs_review documents.
@@ -189,6 +575,137 @@ export function splitSegment(
   return [...segments.slice(0, index), part1, part2, ...segments.slice(index + 1)];
 }
 
+/**
+ * Adds a new segment immediately after `afterSegmentId` (or at the end).
+ */
+export function addSegmentAfter(
+  segments: SegmentCorrectionMetadata[],
+  afterSegmentId?: string,
+  totalPages?: number | null
+): SegmentCorrectionMetadata[] {
+  const index = afterSegmentId ? segments.findIndex((s) => s.id === afterSegmentId) : -1;
+  const insertAt = index === -1 ? segments.length : index + 1;
+  const anchor = insertAt > 0 ? segments[insertAt - 1] : undefined;
+  const nextSeg = segments[insertAt];
+
+  let startPage = anchor ? anchor.end_page + 1 : 1;
+  if (totalPages && startPage > totalPages) {
+    startPage = Math.max(1, totalPages);
+  }
+  if (nextSeg && startPage > nextSeg.start_page) {
+    startPage = anchor ? anchor.end_page : 1;
+  }
+
+  let endPage = startPage;
+  if (nextSeg && nextSeg.start_page > startPage) {
+    endPage = nextSeg.start_page - 1;
+  } else if (!nextSeg && totalPages && totalPages >= startPage) {
+    endPage = startPage;
+  }
+
+  const existingIds = new Set(segments.map((segment) => segment.id));
+  let candidateId = `seg_custom_${segments.length + 1}`;
+  let suffix = segments.length + 2;
+  while (existingIds.has(candidateId)) {
+    candidateId = `seg_custom_${suffix}`;
+    suffix += 1;
+  }
+
+  const created: SegmentCorrectionMetadata = {
+    id: candidateId,
+    title: `Chapter ${segments.length + 1}`,
+    segment_type: anchor?.segment_type || "chapter",
+    start_page: startPage,
+    end_page: Math.max(startPage, endPage),
+    display_number: null,
+  };
+
+  return [...segments.slice(0, insertAt), created, ...segments.slice(insertAt)];
+}
+
+/**
+ * Removes a segment when more than one segment exists.
+ */
+export function deleteSegment(
+  segments: SegmentCorrectionMetadata[],
+  segmentId: string
+): SegmentCorrectionMetadata[] {
+  if (segments.length <= 1) return segments;
+  return segments.filter((segment) => segment.id !== segmentId);
+}
+
+/**
+ * Validates segment titles, page bounds, and ascending non-overlapping ranges.
+ */
+export function validateSegmentsForReview(
+  segments: SegmentCorrectionMetadata[],
+  totalPages?: number | null
+): string | null {
+  if (segments.length === 0) {
+    return "At least one chapter segment is required.";
+  }
+
+  for (let i = 0; i < segments.length; i++) {
+    const seg = segments[i]!;
+    if (!seg.title.trim()) {
+      return `Chapter ${i + 1} cannot have an empty title.`;
+    }
+    if (!Number.isInteger(seg.start_page) || seg.start_page < 1) {
+      return `"${seg.title.trim()}" must start on page 1 or higher.`;
+    }
+    if (!Number.isInteger(seg.end_page) || seg.end_page < seg.start_page) {
+      return `"${seg.title.trim()}" has an invalid page range (${seg.start_page}–${seg.end_page}).`;
+    }
+    if (totalPages && totalPages > 0 && seg.end_page > totalPages) {
+      return `"${seg.title.trim()}" ends on page ${seg.end_page}, which exceeds the document length (${totalPages} pages).`;
+    }
+    if (i > 0) {
+      const prev = segments[i - 1]!;
+      if (seg.start_page < prev.start_page) {
+        return `"${seg.title.trim()}" starts on page ${seg.start_page}, before "${prev.title.trim()}" (page ${prev.start_page}).`;
+      }
+      if (seg.start_page < prev.end_page) {
+        return `"${prev.title.trim()}" (pages ${prev.start_page}–${prev.end_page}) overlaps "${seg.title.trim()}" (starts page ${seg.start_page}).`;
+      }
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Computes a deterministic idempotency key so retries/double-clicks reuse the same key.
+ */
+export function computeCorrectionIdempotencyKey(params: {
+  documentHash: string;
+  pipelineVersion: string;
+  version: number;
+  userSegments: SegmentCorrectionMetadata[];
+  approvedAsIs?: boolean;
+}): string {
+  const canonical = JSON.stringify({
+    d: params.documentHash,
+    p: params.pipelineVersion,
+    v: params.version,
+    a: Boolean(params.approvedAsIs),
+    s: params.userSegments.map((s) => [
+      s.id,
+      s.title.trim(),
+      s.segment_type,
+      s.start_page,
+      s.end_page,
+      s.display_number ?? null,
+    ]),
+  });
+  let hash = 2166136261;
+  for (let i = 0; i < canonical.length; i++) {
+    hash ^= canonical.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const digest = (hash >>> 0).toString(16).padStart(8, "0");
+  return `corr_${params.documentHash.slice(0, 16)}_v${params.version}_${digest}`;
+}
+
 export interface SubmitChapterCorrectionParams {
   documentHash: string;
   pipelineVersion: string;
@@ -247,7 +764,13 @@ export async function submitChapterCorrection(
     throw new Error("Sign in to save chapter corrections.");
   }
 
-  const idempotencyKey = `corr_${params.documentHash}_v${params.version}_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+  const idempotencyKey = computeCorrectionIdempotencyKey({
+    documentHash: params.documentHash,
+    pipelineVersion: params.pipelineVersion,
+    version: params.version,
+    userSegments: params.userSegments,
+    approvedAsIs: params.approvedAsIs,
+  });
 
   const payload: SaveChapterCorrectionRequest = {
     document_hash: params.documentHash,
