@@ -27,6 +27,8 @@ import { getMessageVersionMeta } from "../state/responseVersions";
 import { isComparisonWorkspaceStage, type LiveChatProgress } from "./thinkingProgress";
 import { AgentSwarmPanel } from "./AgentSwarmPanel";
 import { AssistantResponse } from "./AssistantResponse";
+import { SessionRetryCard } from "./SessionRetryCard";
+import { deriveTurnPhase, viewTurnPhase, type TurnRetryState } from "../state/turnPhase";
 import {
   applyManualScrollFollow,
   preserveScrollAnchor,
@@ -266,6 +268,8 @@ interface ChatMessagesProps {
   onRegenerateMessage?: (messageId: string) => void;
   onSelectResponseVersion?: (messageId: string, versionIndex: number) => void;
   onMessageFeedback?: (messageId: string, rating: "up" | "down" | null) => void;
+  retryState?: TurnRetryState | null;
+  onStopRetry?: () => void;
   onForkFromMessage?: (messageId: string) => void;
   forkingMessageId?: string | null;
   onLoadAttachmentPreview?: (
@@ -308,6 +312,8 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
   onRegenerateMessage,
   onSelectResponseVersion,
   onMessageFeedback,
+  retryState = null,
+  onStopRetry,
   onForkFromMessage,
   forkingMessageId = null,
   onLoadAttachmentPreview,
@@ -1132,33 +1138,46 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                           </span>
                         </button>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => handleCopy(message.id, message.content)}
-                        title={
-                          copiedId === message.id
-                            ? "Copied!"
-                            : copyFailedId === message.id
-                              ? "Copy failed"
-                              : "Copy response"
-                        }
-                        aria-label={
-                          copiedId === message.id
-                            ? "Copied response"
-                            : copyFailedId === message.id
-                              ? "Copy failed"
-                              : "Copy response"
-                        }
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-                      >
-                        {copiedId === message.id ? (
-                          <Check size={14} className="text-neutral-900" strokeWidth={2} />
-                        ) : copyFailedId === message.id ? (
-                          <CircleAlert size={14} className="text-neutral-900" strokeWidth={1.75} />
-                        ) : (
-                          <Copy size={14} strokeWidth={1.75} />
-                        )}
-                      </button>
+                      {!viewTurnPhase(
+                        deriveTurnPhase({
+                          isStreaming: Boolean(message.isStreaming),
+                          isThinking: Boolean(message.isThinking),
+                          hasVisibleText: Boolean(message.content.trim()),
+                          retry: message.id === lastAssistantMessageId ? retryState : null,
+                          generationStatus: message.generationStatus,
+                        })
+                      ).hideCopy && (
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(message.id, message.content)}
+                          title={
+                            copiedId === message.id
+                              ? "Copied!"
+                              : copyFailedId === message.id
+                                ? "Copy failed"
+                                : "Copy response"
+                          }
+                          aria-label={
+                            copiedId === message.id
+                              ? "Copied response"
+                              : copyFailedId === message.id
+                                ? "Copy failed"
+                                : "Copy response"
+                          }
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                        >
+                          {copiedId === message.id ? (
+                            <Check size={14} className="text-neutral-900" strokeWidth={2} />
+                          ) : copyFailedId === message.id ? (
+                            <CircleAlert size={14} className="text-neutral-900" strokeWidth={1.75} />
+                          ) : (
+                            <Copy size={14} strokeWidth={1.75} />
+                          )}
+                        </button>
+                      )}
+                      {message.id === lastAssistantMessageId && retryState && (
+                        <SessionRetryCard retry={retryState} onCancel={onStopRetry} />
+                      )}
                       {copyFailedId === message.id && (
                         <span role="status" className="text-[11px] text-neutral-900 font-medium">
                           Copy failed

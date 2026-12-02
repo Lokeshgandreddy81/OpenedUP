@@ -1,4 +1,5 @@
 import type { LiveChatProgress } from "../components/thinkingProgress";
+import type { TurnRetryState } from "./turnPhase";
 import type { ChatClarificationRequest } from "@charan-interiors/contracts";
 import type { ChatRunExecutionContext, ChatRunExecutionRequest } from "./chatRunExecutor";
 import type { ChatAttachmentFile } from "../../../app/files/chatAttachments";
@@ -24,6 +25,7 @@ export interface ActiveConversationRun {
   isResponding: boolean;
   elapsedSeconds: number;
   error: string | null;
+  retry: TurnRetryState | null;
   startedAt: number;
   hasUnreadCompletion: boolean;
   queuedMessages: QueuedChatMessage[];
@@ -133,6 +135,7 @@ export class ChatRunStore {
       isResponding: false,
       elapsedSeconds: 0,
       error: null,
+      retry: null,
       startedAt: input.startedAt ?? Date.now(),
       hasUnreadCompletion: false,
       queuedMessages: existingRun?.queuedMessages ?? [],
@@ -198,6 +201,15 @@ export class ChatRunStore {
     return true;
   }
 
+  setRetry(runKey: string, retry: TurnRetryState | null): boolean {
+    const resolvedRunKey = this.resolveKey(runKey);
+    const run = this.runs.get(resolvedRunKey);
+    if (!run || run.status !== "streaming") return false;
+    this.runs.set(resolvedRunKey, { ...run, retry });
+    this.publish();
+    return true;
+  }
+
   failRun(runKey: string, error: string): boolean {
     const resolvedRunKey = this.resolveKey(runKey);
     const run = this.runs.get(resolvedRunKey);
@@ -206,6 +218,7 @@ export class ChatRunStore {
       ...run,
       status: "error",
       error,
+      retry: null,
       hasUnreadCompletion: false,
     });
     this.publish();
@@ -217,7 +230,7 @@ export class ChatRunStore {
     const run = this.runs.get(resolvedRunKey);
     if (!run || run.status !== "streaming") return false;
     run.abortController.abort();
-    this.runs.set(resolvedRunKey, { ...run, status: "stopped" });
+    this.runs.set(resolvedRunKey, { ...run, status: "stopped", retry: null });
     this.publish();
     return true;
   }

@@ -583,9 +583,72 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
       signal: controller.signal,
       body,
     };
-    const response = user
-      ? await authenticatedChatFetch("/api/chat/stream", requestInit, user.uid)
-      : await fetch("/api/chat/stream", requestInit);
+    const TRANSIENT_STATUSES = new Set([429, 502, 503, 504]);
+    const MAX_STREAM_RETRIES = 2;
+    const sleepWithAbort = (ms: number, signal: AbortSignal) =>
+      new Promise<void>((resolve, reject) => {
+        if (signal.aborted) {
+          reject(new DOMException("Aborted", "AbortError"));
+          return;
+        }
+        const onAbort = () => {
+          window.clearTimeout(timer);
+          reject(new DOMException("Aborted", "AbortError"));
+        };
+        const timer = window.setTimeout(() => {
+          signal.removeEventListener("abort", onAbort);
+          resolve();
+        }, ms);
+        signal.addEventListener("abort", onAbort, { once: true });
+      });
+
+    let response!: Response;
+    for (let attempt = 0; attempt <= MAX_STREAM_RETRIES; attempt += 1) {
+      try {
+        response = user
+          ? await authenticatedChatFetch("/api/chat/stream", requestInit, user.uid)
+          : await fetch("/api/chat/stream", requestInit);
+        if (
+          TRANSIENT_STATUSES.has(response.status) &&
+          attempt < MAX_STREAM_RETRIES &&
+          !controller.signal.aborted
+        ) {
+          const delayMs = 2000 * (attempt + 1);
+          const statusMsg = `Upstream temporarily unavailable (${response.status}).`;
+          chatRunStore.setRetry(runKey, {
+            attempt: attempt + 1,
+            message: statusMsg,
+            nextAt: Date.now() + delayMs,
+          });
+          await sleepWithAbort(delayMs, controller.signal);
+          chatRunStore.setRetry(runKey, null);
+          continue;
+        }
+        break;
+      } catch (fetchErr: unknown) {
+        if (
+          fetchErr instanceof Error &&
+          fetchErr.name === "AbortError"
+        ) {
+          throw fetchErr;
+        }
+        if (attempt < MAX_STREAM_RETRIES && !controller.signal.aborted) {
+          const delayMs = 2000 * (attempt + 1);
+          const errMsg =
+            fetchErr instanceof Error ? fetchErr.message : "Network connection interrupted.";
+          chatRunStore.setRetry(runKey, {
+            attempt: attempt + 1,
+            message: errMsg,
+            nextAt: Date.now() + delayMs,
+          });
+          await sleepWithAbort(delayMs, controller.signal);
+          chatRunStore.setRetry(runKey, null);
+          continue;
+        }
+        throw fetchErr;
+      }
+    }
+    chatRunStore.setRetry(runKey, null);
     if (import.meta.env.DEV) {
       performance.mark("chat:stream-headers-received");
     }

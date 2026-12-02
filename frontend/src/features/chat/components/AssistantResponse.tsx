@@ -16,6 +16,7 @@ import { completeStreamingInlineMarkdown } from "./streamingMarkdown";
 import type { InteractiveUiMessageScope } from "./intelligent-ui/interactiveUiState";
 import { SpeechPlaybackControl } from "./SpeechPlaybackControl";
 import { ComparisonWorkspaceSkeleton } from "../comparison-workspace/ComparisonWorkspace";
+import { usePacedText } from "./pacedText";
 
 interface AssistantResponseProps {
   content: string;
@@ -44,6 +45,7 @@ export const AssistantResponse = React.memo(function AssistantResponse({
   const [streamAnnouncement, setStreamAnnouncement] = useState("");
   const previousStreamState = useRef({ isLatestResponse: false, isStreaming: false });
   const hasContent = Boolean(content.trim());
+  const pacedContent = usePacedText(content, isStreaming);
 
   useEffect(() => {
     if (!isLatestResponse || isStreaming || !content.trim()) {
@@ -98,7 +100,7 @@ export const AssistantResponse = React.memo(function AssistantResponse({
       )}
       <div className="assistant-response-content" aria-busy={isStreaming}>
         <MarkdownBlocks
-          content={content}
+          content={pacedContent}
           isStreaming={isStreaming}
           repairStatus={repairStatus}
           onSelectSuggestion={onSelectSuggestion}

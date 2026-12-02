@@ -2223,6 +2223,12 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                         );
                       }}
                       onForkFromMessage={(messageId) => void handleForkFromMessage(messageId)}
+                      retryState={currentRun?.retry ?? null}
+                      onStopRetry={() => {
+                        if (currentRunKey) {
+                          chatRunStore.stopRun(currentRunKey);
+                        }
+                      }}
                       onSelectResponseVersion={(messageId, versionIndex) => {
                         const applyVersion = (list: readonly ChatMessage[]) =>
                           list.map((msg) =>
