@@ -2158,6 +2158,68 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                         handleSendMessage(chip, selectedModel);
                       }}
                       onEditMessage={handleEditMessage}
+                      onRevertMessage={async (messageId) => {
+                        if (isThinking) return;
+                        setRetryActionError("");
+                        const targetIndex = currentMessages.findIndex((m) => m.id === messageId);
+                        if (targetIndex < 0) return;
+                        const targetMessage = currentMessages[targetIndex];
+                        if (!targetMessage || targetMessage.role !== "user") return;
+
+                        const priorMessages = currentMessages.slice(0, targetIndex);
+                        let persistedUserMessageId: string | undefined = targetMessage.id;
+                        if (persistedUserMessageId.startsWith("msg-u-")) {
+                          const pendingSave = pendingUserMessageSaves.get(persistedUserMessageId);
+                          if (pendingSave && pendingSave.conversationId === activeConversation?.id) {
+                            persistedUserMessageId = (await pendingSave.persistedId) ?? undefined;
+                          } else {
+                            persistedUserMessageId = undefined;
+                          }
+                        }
+                        try {
+                          if (
+                            user &&
+                            !isTemporaryChat &&
+                            activeConversation &&
+                            !isDraftConversationId(activeConversation.id) &&
+                            persistedUserMessageId
+                          ) {
+                            const response = await authenticatedChatFetch(
+                              `/api/conversations/${encodeURIComponent(activeConversation.id)}/messages/${encodeURIComponent(persistedUserMessageId)}`,
+                              { method: "DELETE" },
+                              user.uid
+                            );
+                            if (!response.ok && response.status !== 404) {
+                              setRetryActionError(
+                                "Could not revert this turn because the saved conversation could not be updated."
+                              );
+                              return;
+                            }
+                          }
+                        } catch {
+                          setRetryActionError(
+                            "Could not revert this turn because the saved conversation could not be updated."
+                          );
+                          return;
+                        }
+
+                        if (isTemporaryChat) setTemporaryMessages(priorMessages);
+                        else if (activeConversation) {
+                          setConversations((prev) =>
+                            prev.map((conversation) =>
+                              conversation.id === activeConversation.id
+                                ? { ...conversation, messages: priorMessages }
+                                : conversation
+                            )
+                          );
+                        }
+                        if (targetMessage.id.startsWith("msg-u-")) {
+                          pendingUserMessageSaves.delete(targetMessage.id);
+                        }
+                        setComposerDraftPrompt(targetMessage.content);
+                        setComposerDraftNonce((n) => n + 1);
+                        setComposerQuotes(targetMessage.quotes ?? []);
+                      }}
                       onRetryMessage={async (messageId, retryPayload) => {
                         setRetryActionError("");
                         const failedIndex = currentMessages.findIndex(

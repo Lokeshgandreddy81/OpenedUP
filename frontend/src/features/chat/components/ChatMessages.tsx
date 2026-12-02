@@ -20,6 +20,7 @@ import {
   Square,
   ThumbsDown,
   ThumbsUp,
+  Undo2,
   ZoomIn,
 } from "lucide-react";
 import type { ChatMessage } from "./chatTypes";
@@ -264,6 +265,7 @@ interface ChatMessagesProps {
   ) => void;
   onContinueFromSelection?: (text: string, messageId: string) => void;
   onEditMessage?: (messageId: string, currentContent: string) => void;
+  onRevertMessage?: (messageId: string) => void;
   onRetryMessage?: (messageId: string, payload: NonNullable<ChatMessage["retryPayload"]>) => void;
   onRegenerateMessage?: (messageId: string) => void;
   onSelectResponseVersion?: (messageId: string, versionIndex: number) => void;
@@ -308,6 +310,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
   onSaveRecommendationAsTask,
   onContinueFromSelection,
   onEditMessage,
+  onRevertMessage,
   onRetryMessage,
   onRegenerateMessage,
   onSelectResponseVersion,
@@ -741,6 +744,18 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                             >
                               <Pencil size={13} strokeWidth={1.75} />
                             </button>
+                            {onRevertMessage && (
+                              <button
+                                type="button"
+                                onClick={() => onRevertMessage(message.id)}
+                                disabled={isThinking}
+                                title="Revert turn into composer"
+                                aria-label="Revert turn into composer"
+                                className="p-1 rounded-full hover:bg-neutral-200/60 hover:text-neutral-900 transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-not-allowed disabled:opacity-40"
+                              >
+                                <Undo2 size={13} strokeWidth={1.75} />
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => handleCopy(message.id, message.content)}
