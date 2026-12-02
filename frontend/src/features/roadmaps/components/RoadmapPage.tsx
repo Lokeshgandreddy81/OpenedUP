@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
 import { ArrowLeft } from "lucide-react";
 import { RoadmapCanvas } from "./RoadmapCanvas";
+import { useRoadmapEmbedded } from "./RoadmapIdContext";
 import { getCatalogRoadmapChapters } from "../data/catalogRoadmaps";
 
 export interface RoadmapPageRoadmap {
@@ -19,18 +20,24 @@ export const RoadmapPage: React.FC<RoadmapPageProps> = ({
   onBack,
   backLabel = "Back to roadmaps",
 }) => {
+  const isEmbedded = useRoadmapEmbedded();
   const chapters = useMemo(
     () => getCatalogRoadmapChapters(roadmap.id, roadmap.title),
     [roadmap.id, roadmap.title]
   );
 
   return (
-    <div className="explore-screen fixed inset-0 z-[60] bg-white font-sans text-neutral-900 animate-in fade-in duration-150 flex flex-col">
+    <div
+      className={`${
+        isEmbedded ? "relative h-full w-full flex-1" : "fixed inset-0 z-[60]"
+      } explore-screen bg-white font-sans text-neutral-900 animate-in fade-in duration-150 flex flex-col`}
+    >
       {/* Top Navigation Bar with Breadcrumb */}
       <div className="sticky top-0 z-50 flex items-center justify-between px-6 py-2.5 bg-white/95 backdrop-blur-xs select-none border-b border-neutral-100">
         <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
+            data-roadmap-inline-back="true"
             onClick={onBack}
             aria-label={backLabel}
             title={backLabel}
@@ -53,7 +60,6 @@ export const RoadmapPage: React.FC<RoadmapPageProps> = ({
           docTitle={`${roadmap.title} Roadmap`}
           mode="docked"
           showExploreButton={false}
-          onSelectChapter={() => {}}
         />
       </div>
     </div>

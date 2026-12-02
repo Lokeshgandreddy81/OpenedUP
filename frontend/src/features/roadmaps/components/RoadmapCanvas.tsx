@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useEffect, useCallback, useRef } from "react";
-import { X, Check, ArrowRight, BookOpen } from "lucide-react";
+import { Check, ArrowRight } from "lucide-react";
 
 import type { ComputedRow } from "@charan-interiors/contracts";
 import {
@@ -13,11 +13,18 @@ import {
   type RoadmapSubTopic,
   type RoadmapGraph,
 } from "../services/roadmapEngine";
+import {
+  loadCatalogRoadmapProgress,
+  setCatalogTopicNote,
+  type RoadmapTopicDescriptor,
+  type RoadmapTopicStatus,
+} from "../services/roadmapProgressStore";
 import { RoadmapHeaderNode } from "./RoadmapHeaderNode";
 import { SpineMilestoneNode } from "./SpineMilestoneNode";
 import { RoadmapTopicNode } from "./RoadmapTopicNode";
 import { RoadmapCheckpointNode } from "./RoadmapCheckpointNode";
 import { RoadmapExplorer } from "./RoadmapExplorer";
+import { RoadmapSplitLayout } from "./RoadmapSplitLayout";
 
 export { RoadmapHeaderNode, SpineMilestoneNode, RoadmapTopicNode, RoadmapCheckpointNode };
 
@@ -26,7 +33,7 @@ export interface RoadmapCanvasProps {
   onClose: () => void;
   chapters: ComputedRow[];
   selectedRow?: number | null;
-  onSelectChapter: (rowNumber: number) => void;
+  onSelectChapter?: (rowNumber: number) => void;
   docTitle?: string;
   mode?: "modal" | "docked";
   showExploreButton?: boolean;
@@ -350,6 +357,12 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
   const [filterStatus, setFilterStatus] = useState<"all" | NodeStatus>("all");
   const [selectedTopic, setSelectedTopic] = useState<LayoutTopic | null>(null);
   const [isExploreOpen, setIsExploreOpen] = useState(false);
+  const noteKey = `canvas:${docKey}`;
+  const [topicNotes, setTopicNotes] = useState(() => loadCatalogRoadmapProgress(noteKey));
+
+  useEffect(() => {
+    setTopicNotes(loadCatalogRoadmapProgress(noteKey));
+  }, [noteKey]);
 
   useEffect(() => {
     setProgress(getStoredRoadmapProgress(docKey));
@@ -434,11 +447,88 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
 
   if (!isOpen) return null;
 
+  const activeTopicIndex = selectedTopic
+    ? layout.topics.findIndex((t) => t.id === selectedTopic.id)
+    : -1;
+  const activeTopic =
+    activeTopicIndex >= 0 ? (layout.topics[activeTopicIndex] ?? selectedTopic) : null;
+
+  const inspectorProps = activeTopic
+    ? (() => {
+        const rawTitle = activeTopic.cleanTitle || activeTopic.title || "";
+        const displayTitle =
+          rawTitle
+            .replace(/\s*[-—–]+\s*CHAPTERS?\s*\d+[-–\d\s]*/gi, "")
+            .replace(/^PART\s+[IVXLCDM\d]+:\s*/i, "")
+            .trim() || rawTitle;
+
+        const cleanSummary = (activeTopic.summary || "")
+          .replace(/^CHAPTER\s+\d+\s*[-—–]\s*[^:\n]+:\s*/i, "")
+          .replace(/^PART\s+[IVXLCDM\d]+:\s*[^:\n]+:\s*/i, "")
+          .trim();
+
+        const descriptor: RoadmapTopicDescriptor = {
+          id: activeTopic.id,
+          title: displayTitle,
+          kind: "chapter",
+          summary: cleanSummary || undefined,
+          subTopics: activeTopic.subTopics,
+          estimatedMinutes: activeTopic.estimatedMinutes || 10,
+          chapterNumber: activeTopic.chapterNumber || activeTopic.row,
+          startPage: activeTopic.startPage || 1,
+          endPage: activeTopic.endPage || activeTopic.startPage || 1,
+          difficulty: activeTopic.difficulty || "Core",
+          row: activeTopic.row,
+        };
+
+        return {
+          topic: descriptor,
+          roadmapTitle: docTitle,
+          status: (progress[activeTopic.id] || activeTopic.status) as RoadmapTopicStatus,
+          availableStatuses: ["todo", "in_progress", "completed"] as const,
+          note: topicNotes[activeTopic.id]?.note ?? "",
+          topicIndex: activeTopicIndex >= 0 ? activeTopicIndex : undefined,
+          totalTopics: layout.topics.length,
+          hasPrevious: activeTopicIndex > 0,
+          hasNext: activeTopicIndex >= 0 && activeTopicIndex < layout.topics.length - 1,
+          onSelectPrevious: () => {
+            if (activeTopicIndex > 0) {
+              const prev = layout.topics[activeTopicIndex - 1];
+              if (prev) setSelectedTopic(prev);
+            }
+          },
+          onSelectNext: () => {
+            if (activeTopicIndex >= 0 && activeTopicIndex < layout.topics.length - 1) {
+              const next = layout.topics[activeTopicIndex + 1];
+              if (next) setSelectedTopic(next);
+            }
+          },
+          onChangeStatus: (nextStatus: RoadmapTopicStatus) => {
+            const mapped: NodeStatus =
+              nextStatus === "completed" || nextStatus === "in_progress" ? nextStatus : "todo";
+            handleUpdateStatus(activeTopic.id, mapped);
+          },
+          onChangeNote: (nextNote: string) => {
+            const updated = setCatalogTopicNote(noteKey, activeTopic.id, nextNote);
+            setTopicNotes(updated);
+          },
+          onOpenChapter: onSelectChapter
+            ? (row: number) => {
+                onSelectChapter(row);
+                onClose();
+              }
+            : undefined,
+          onClose: () => setSelectedTopic(null),
+        };
+      })()
+    : null;
+
   return (
-    <div
-      className={`relative w-full h-full flex flex-col font-sans select-none overflow-hidden text-slate-900 bg-[#FFFFFF] ${
-        mode === "modal" ? "fixed inset-0 z-50 animate-in fade-in duration-150" : "relative"
-      }`}
+    <RoadmapSplitLayout
+      positioning={mode === "modal" ? "fixed" : "relative"}
+      mainClassName="overflow-hidden select-none"
+      className={`text-neutral-900 ${mode === "modal" ? "z-50" : ""}`}
+      inspector={inspectorProps}
     >
       {/* Pure Native Scrollable Roadmap Viewport */}
       <div
@@ -659,7 +749,7 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
                     <Check size={11} strokeWidth={3} />
                   </span>
                 ) : (
-                  <span className="w-5 h-5 rounded-full border-2 border-slate-300 bg-white hover:border-black" />
+                  <span className="w-5 h-5 rounded-full border-2 border-neutral-300 bg-white hover:border-black" />
                 )}
               </button>
             );
@@ -690,7 +780,7 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
                         ? "bg-neutral-100 text-neutral-600"
                         : t.status === "in_progress"
                           ? "bg-neutral-50 text-black ring-1 ring-black/10"
-                          : "bg-white text-slate-800"
+                          : "bg-white text-neutral-800"
                   }`}
                 >
                   {t.side === "left" ? (
@@ -699,8 +789,8 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
                       <span
                         className={`flex-1 text-center font-semibold text-[12.5px] truncate px-2 ${
                           t.status === "completed"
-                            ? "line-through text-slate-500"
-                            : "text-slate-900"
+                            ? "line-through text-neutral-500"
+                            : "text-neutral-900"
                         }`}
                       >
                         {t.cleanTitle}
@@ -713,8 +803,8 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
                       <span
                         className={`flex-1 text-center font-semibold text-[12.5px] truncate px-2 ${
                           t.status === "completed"
-                            ? "line-through text-slate-500"
-                            : "text-slate-900"
+                            ? "line-through text-neutral-500"
+                            : "text-neutral-900"
                         }`}
                       >
                         {t.cleanTitle}
@@ -754,7 +844,7 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
 
       {/* Floating Zoom Control Pill */}
       <div
-        className="fixed bottom-5 right-5 z-20 flex items-center gap-0.5 p-1 rounded-full bg-neutral-100/90 hover:bg-neutral-100 shadow-none backdrop-blur-xs select-none border-0"
+        className={`absolute bottom-5 right-5 z-20 flex items-center gap-0.5 p-1 rounded-full bg-neutral-100/90 hover:bg-neutral-100 shadow-none backdrop-blur-xs select-none border-0`}
         role="group"
         aria-label="Canvas zoom"
       >
@@ -794,173 +884,6 @@ export const RoadmapCanvas: React.FC<RoadmapCanvasProps> = ({
           +
         </button>
       </div>
-
-      {/* Sleek Floating Topic Inspector (Neat, Cool, Compact & Short) */}
-      {selectedTopic &&
-        (() => {
-          const rawTitle = selectedTopic.cleanTitle || selectedTopic.title || "";
-          const displayTitle =
-            rawTitle
-              .replace(/\s*[-—–]+\s*CHAPTERS?\s*\d+[-–\d\s]*/gi, "")
-              .replace(/^PART\s+[IVXLCDM\d]+:\s*/i, "")
-              .trim() || rawTitle;
-
-          const cleanSummary = (selectedTopic.summary || "")
-            .replace(/^CHAPTER\s+\d+\s*[-—–]\s*[^:\n]+:\s*/i, "")
-            .replace(/^PART\s+[IVXLCDM\d]+:\s*[^:\n]+:\s*/i, "")
-            .trim();
-
-          return (
-            <div className="fixed inset-0 z-50 pointer-events-none transition-all select-none">
-              {/* Subtle backdrop click-away dismiss */}
-              <div
-                className="fixed inset-0 bg-black/20 backdrop-blur-[1px] pointer-events-auto transition-opacity animate-in fade-in duration-150"
-                onClick={() => setSelectedTopic(null)}
-              />
-
-              <aside
-                aria-label="Topic details"
-                onClick={(e) => e.stopPropagation()}
-                className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-48px)] sm:max-w-[560px] sm:w-full max-h-[90vh] bg-white border-0 rounded-3xl shadow-[0_30px_90px_-20px_rgba(0,0,0,0.3)] pointer-events-auto flex flex-col animate-in fade-in zoom-in-95 duration-150 overflow-hidden z-50"
-              >
-                {/* Compact Header */}
-                <div className="flex items-center justify-between px-5 py-3.5 border-b border-neutral-100 shrink-0">
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10.5px] font-mono font-semibold uppercase tracking-wider bg-neutral-100 text-neutral-800 border-0">
-                      Chapter {selectedTopic.chapterNumber || selectedTopic.row}
-                    </span>
-                    <span className="text-neutral-300 text-xs">/</span>
-                    <span className="text-[11.5px] font-medium text-neutral-500">
-                      p. {selectedTopic.startPage || 1}–
-                      {selectedTopic.endPage || selectedTopic.startPage || 1}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedTopic(null)}
-                    title="Close (Esc)"
-                    className="w-7 h-7 rounded-full flex items-center justify-center text-neutral-400 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0"
-                    aria-label="Close"
-                  >
-                    <X size={15} />
-                  </button>
-                </div>
-
-                {/* Scrollable Content Body (Shrink-wrapped, Neat & Short) */}
-                <div className="flex-1 min-h-0 overflow-y-auto no-native-scrollbar no-scrollbar">
-                  {/* Title & Metadata */}
-                  <div className="px-5 pt-4 pb-3">
-                    <h2 className="text-[16px] font-serif font-semibold text-neutral-900 tracking-tight leading-snug">
-                      {displayTitle}
-                    </h2>
-                    <div className="flex items-center gap-2 mt-2 text-[11.5px] text-neutral-500 font-medium">
-                      <span className="flex items-center gap-1.5 text-neutral-700 tabular-nums">
-                        <BookOpen size={12} className="text-neutral-400" />~
-                        {selectedTopic.estimatedMinutes || 10} min read
-                      </span>
-                      <span className="text-neutral-300">·</span>
-                      <span className="px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-700 text-[10.5px] font-semibold border border-neutral-200/60">
-                        {selectedTopic.difficulty || "Core"}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Status Switcher Strip */}
-                  <div className="px-5 py-2.5 border-y border-neutral-100 bg-neutral-50/50">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-medium text-neutral-500">Status</span>
-                      <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-neutral-100 text-[11px] border-0">
-                        {(["todo", "in_progress", "completed"] as const).map((st) => {
-                          const active =
-                            (progress[selectedTopic.id] || selectedTopic.status) === st;
-                          return (
-                            <button
-                              key={st}
-                              type="button"
-                              onClick={() => handleUpdateStatus(selectedTopic.id, st)}
-                              className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-all duration-150 cursor-pointer border-0 ${
-                                active
-                                  ? "bg-neutral-900 text-white font-medium shadow-none"
-                                  : "text-neutral-500 hover:text-neutral-900 font-normal"
-                              }`}
-                            >
-                              {st === "todo"
-                                ? "To do"
-                                : st === "in_progress"
-                                  ? "In progress"
-                                  : "Done"}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Overview */}
-                  {cleanSummary && (
-                    <div className="px-5 py-3 border-b border-neutral-100">
-                      <p className="text-[12px] text-neutral-600 leading-relaxed font-normal">
-                        {cleanSummary}
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Node information */}
-                  <div className="px-5 py-3">
-                    <div className="text-[10.5px] font-semibold text-neutral-400 uppercase tracking-wider mb-2">
-                      Node Info
-                    </div>
-                    <div className="space-y-1.5 text-[11.5px] text-neutral-700">
-                      <div className="flex items-center justify-between">
-                        <span className="font-medium text-neutral-500">Chapter</span>
-                        <span className="text-neutral-900 font-medium">
-                          {selectedTopic.chapterNumber || selectedTopic.row}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="font-medium text-neutral-500">Pages</span>
-                        <span className="text-neutral-900 font-medium">
-                          p. {selectedTopic.startPage || 1}–
-                          {selectedTopic.endPage || selectedTopic.startPage || 1}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="font-medium text-neutral-500">Read time</span>
-                        <span className="text-neutral-900 font-medium">
-                          ~{selectedTopic.estimatedMinutes || 10} min
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="font-medium text-neutral-500">Difficulty</span>
-                        <span className="text-neutral-900 font-medium">
-                          {selectedTopic.difficulty || "Core"}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Directly Pinned Compact Action Footer */}
-                <div className="p-3.5 px-5 border-t border-neutral-100 bg-neutral-50/50 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSelectChapter(selectedTopic.row);
-                      onClose();
-                    }}
-                    className="w-full h-10 rounded-2xl bg-neutral-900 hover:bg-black active:scale-[0.99] text-white font-medium text-[12.5px] flex items-center justify-center gap-2 transition-all cursor-pointer border-0"
-                  >
-                    <span>
-                      Read Chapter {selectedTopic.chapterNumber || selectedTopic.row} (p.{" "}
-                      {selectedTopic.startPage || 1})
-                    </span>
-                    <ArrowRight size={13} />
-                  </button>
-                </div>
-              </aside>
-            </div>
-          );
-        })()}
-    </div>
+    </RoadmapSplitLayout>
   );
 };

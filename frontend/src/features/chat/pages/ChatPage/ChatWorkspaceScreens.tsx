@@ -176,7 +176,10 @@ export const ChatWorkspaceScreens: React.FC<ChatWorkspaceScreensProps> = ({
           name="Roadmaps"
           fallback={<ChatScreenLoading name="Roadmaps" />}
         >
-          <RoadmapsScreen onBack={() => onSelectView("chat")} />
+          <RoadmapsScreen
+            onBack={() => onSelectView("chat")}
+            onNavigateToChat={onNavigateToChat}
+          />
         </PageRoute>
       );
       break;

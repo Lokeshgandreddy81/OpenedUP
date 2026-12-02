@@ -4,12 +4,15 @@ import {
   ArrowRight,
   BookOpen,
   Check,
+  ChevronRight,
   ExternalLink,
   Pencil,
   Search,
   X,
 } from "lucide-react";
 import type { RoadmapCatalogEntry } from "../data/roadmapCatalog";
+import type { LearningPlanProgressOverview } from "../services/learningPlanProgress";
+import { formatRoadmapPercent } from "./RoadmapStickyHeader";
 import {
   addBestPractice,
   addSkill,
@@ -22,8 +25,9 @@ import {
 export interface LearningPlanBuilderProps {
   catalog: RoadmapCatalogEntry[];
   selection: LearningPlanSelection;
+  overview?: LearningPlanProgressOverview | null;
   onChange: (selection: LearningPlanSelection) => void;
-  onOpenRoadmap: (roadmapId: string) => void;
+  onOpenRoadmap: (roadmapId: string, topicId?: string) => void;
   onBack: () => void;
 }
 
@@ -49,6 +53,7 @@ function roadmapTitle(catalog: RoadmapCatalogEntry[], id: string | null): string
 export const LearningPlanBuilder: React.FC<LearningPlanBuilderProps> = ({
   catalog,
   selection,
+  overview,
   onChange,
   onOpenRoadmap,
   onBack,
@@ -257,38 +262,90 @@ export const LearningPlanBuilder: React.FC<LearningPlanBuilderProps> = ({
         <ul
           className={`grid grid-cols-1 gap-2 ${category === "best-practice" ? "sm:grid-cols-2" : ""}`}
         >
-          {entries.map((entry) => (
-            <li
-              key={entry.id}
-              className="flex min-h-11 min-w-0 items-center justify-between gap-2 rounded-xl border border-neutral-200 px-3 py-2 transition-colors hover:border-neutral-300"
-            >
-              <span className="min-w-0 flex-1 text-sm font-medium leading-5 text-neutral-900">
-                {entry.title}
-              </span>
-              <div className="flex shrink-0 items-center gap-1">
-                <button
-                  type="button"
-                  aria-label={`Open ${entry.title} roadmap`}
-                  onClick={() => onOpenRoadmap(entry.id)}
-                  className="inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-                >
-                  Open <ExternalLink size={12} aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Remove ${entry.title} from your learning plan`}
-                  onClick={() =>
-                    category === "role"
-                      ? onChange(setPrimaryRole(selection, null))
-                      : toggleTrack(category, entry.id)
-                  }
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-                >
-                  <X size={15} aria-hidden="true" />
-                </button>
-              </div>
-            </li>
-          ))}
+          {entries.map((entry) => {
+            const trackSummary = overview?.tracksById[entry.id];
+            const effectiveTotal = trackSummary
+              ? Math.max(0, trackSummary.total - trackSummary.skipped)
+              : 0;
+
+            return (
+              <li
+                key={entry.id}
+                className="flex min-h-11 min-w-0 flex-col justify-center gap-2 rounded-xl border border-neutral-200 px-3 py-2.5 transition-colors hover:border-neutral-300"
+              >
+                <div className="flex min-w-0 items-center justify-between gap-2">
+                  <span className="min-w-0 flex-1 text-sm font-medium leading-5 text-neutral-900">
+                    {entry.title}
+                  </span>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      aria-label={`Open ${entry.title} roadmap`}
+                      onClick={() => onOpenRoadmap(entry.id)}
+                      className="inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                    >
+                      Open <ExternalLink size={12} aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${entry.title} from your learning plan`}
+                      onClick={() =>
+                        category === "role"
+                          ? onChange(setPrimaryRole(selection, null))
+                          : toggleTrack(category, entry.id)
+                      }
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-full text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                    >
+                      <X size={15} aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+
+                {trackSummary && effectiveTotal > 0 && (
+                  <div className="space-y-2" data-testid={`plan-track-progress-${entry.id}`}>
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2 text-[11.5px] leading-4 text-neutral-500 tabular-nums">
+                        <span>
+                          {trackSummary.completed}/{effectiveTotal} ·{" "}
+                          {formatRoadmapPercent(trackSummary.completed, trackSummary.percent)}
+                        </span>
+                      </div>
+                      <div className="h-[2px] w-full overflow-hidden rounded-full bg-neutral-100">
+                        <div
+                          className="h-full bg-neutral-900 transition-[width] duration-200"
+                          style={{
+                            width:
+                              trackSummary.completed > 0
+                                ? `${Math.max(2, trackSummary.percent)}%`
+                                : "0%",
+                          }}
+                        />
+                      </div>
+                    </div>
+                    {trackSummary.nextTopic && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenRoadmap(entry.id, trackSummary.nextTopic!.nodeId)}
+                        className="group flex min-h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] bg-[#f2f2f2] px-2.5 py-1.5 text-left transition-colors hover:bg-[#eaeaea] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500"
+                      >
+                        <span className="flex min-w-0 flex-1 items-baseline gap-1.5 text-[12.5px] leading-4 tracking-[-0.04px]">
+                          <span className="shrink-0 font-[440] text-[#5c5c5c]">Next</span>
+                          <span className="truncate font-[530] text-[#161616]">
+                            {trackSummary.nextTopic.title}
+                          </span>
+                        </span>
+                        <ChevronRight
+                          size={13}
+                          aria-hidden="true"
+                          className="shrink-0 text-[#808080] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[#161616]"
+                        />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </section>
     );
@@ -300,6 +357,7 @@ export const LearningPlanBuilder: React.FC<LearningPlanBuilderProps> = ({
         <div className="mb-8 flex items-center justify-between gap-3">
           <button
             type="button"
+            data-roadmap-inline-back="true"
             onClick={onBack}
             aria-label="Back to roadmaps"
             title="Back to roadmaps"
@@ -439,7 +497,35 @@ export const LearningPlanBuilder: React.FC<LearningPlanBuilderProps> = ({
                     <h2 className="font-serif text-2xl font-medium tracking-tight text-neutral-950">
                       {primaryRole ? `${primaryRole} path` : "A path of your own"}
                     </h2>
+                    {overview && overview.totalTopics > 0 && (
+                      <p
+                        data-testid="plan-overall-progress"
+                        className="mt-1.5 text-[12.5px] text-neutral-500 tabular-nums"
+                      >
+                        {overview.completedTopics} of{" "}
+                        {Math.max(0, overview.totalTopics - overview.skippedTopics)} topics done ·{" "}
+                        {formatRoadmapPercent(overview.completedTopics, overview.percent)}
+                      </p>
+                    )}
                   </div>
+                  {overview?.nextUpQueue[0] && (
+                    <button
+                      type="button"
+                      data-testid="plan-resume-next-btn"
+                      onClick={() =>
+                        onOpenRoadmap(
+                          overview.nextUpQueue[0]!.roadmapId,
+                          overview.nextUpQueue[0]!.nodeId
+                        )
+                      }
+                      className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-neutral-900 px-4 text-[13px] font-medium text-white transition-colors hover:bg-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500 focus-visible:ring-offset-2"
+                    >
+                      <span className="max-w-[240px] truncate">
+                        Resume: {overview.nextUpQueue[0].title}
+                      </span>
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </button>
+                  )}
                 </section>
                 <div className="grid grid-cols-1 gap-x-6 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
                   {renderSelectedGroup(
