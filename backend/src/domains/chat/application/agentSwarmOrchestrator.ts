@@ -40,7 +40,7 @@ import {
   runDynamicLeadOrchestrator,
   type PriorSwarmThreadSnapshot,
 } from "./dynamicLeadOrchestrator.js";
-import { buildSwarmDigest } from "./priorSwarmDigest.js";
+import { buildSwarmDigest, formatSpecialistProjectFiles } from "./priorSwarmDigest.js";
 import { registerActiveSwarm } from "./activeSwarmRegistry.js";
 import {
   isUnsupportedSwarmTierModelError,
@@ -831,6 +831,7 @@ async function runAgentSwarmOrchestrationInternal(
   telemetry.orchestrationMode = "fixed";
   const latestUserMessage =
     [...params.payload.messages].reverse().find((m) => m.role === "user")?.content ?? "";
+  const specialistFilesBlock = formatSpecialistProjectFiles(params.payload.context?.projectFiles);
   const recentHistory: ChatMessage[] = params.payload.messages.slice(-10);
   const delegatedContext = recentHistory.map(({ role, content }) => ({ role, content }));
   const toolsAvailable = deps.toolsAvailable ?? false;
@@ -1213,7 +1214,7 @@ async function runAgentSwarmOrchestrationInternal(
               ...params.baseParams,
               signal: agentControllers.get(agent.id)?.controller.signal,
               messages: recentHistory,
-              systemInstruction: agent.delegatedInstruction ?? "",
+              systemInstruction: `${agent.delegatedInstruction ?? ""}${specialistFilesBlock}`,
             };
             let partialReport = "";
             const onAgentDelta = (delta: string) => {

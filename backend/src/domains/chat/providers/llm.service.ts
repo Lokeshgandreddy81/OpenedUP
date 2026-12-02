@@ -1263,10 +1263,6 @@ function openAiCompatibleEffortPayload(
   };
 }
 
-function maxOutputTokensForEffort(effort: "low" | "medium" | "high" | "xhigh" | "max") {
-  return effort === "low" ? 1024 : effort === "medium" ? 2048 : effort === "high" ? 4096 : 8192;
-}
-
 function normalizeUsage(input: unknown, output: unknown, total: unknown) {
   const usage = {
     ...(typeof input === "number" && Number.isSafeInteger(input) && input >= 0
