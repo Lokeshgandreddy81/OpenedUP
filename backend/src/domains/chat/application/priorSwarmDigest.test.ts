@@ -245,3 +245,37 @@ test("loadPriorSwarmContext scans backward past non-swarm turns and buildSwarmDi
   assert.equal(digest.agentTakeaways[0]?.takeaway, "Edge workers reduce tail latency.");
   assert.equal(digest.unresolvedCaveats[0], "Needs load test");
 });
+
+test("buildSwarmDigest retains labeled partial findings and caveats for interrupted specialists", () => {
+  const digest = buildSwarmDigest([
+    {
+      id: "done-1",
+      name: "Queue Lead",
+      role: "Reliability",
+      objective: "Audit queues",
+      status: "completed",
+      summary: "DLQ drain verified.",
+    },
+    {
+      id: "timed-1",
+      name: "Edge Auditor",
+      role: "Latency",
+      objective: "Check pops",
+      status: "timed_out",
+      summary: "West coast POP stayed below 40ms before timeout.",
+    },
+    {
+      id: "empty-failed",
+      name: "Empty Failed",
+      role: "Cost",
+      objective: "Check spend",
+      status: "failed",
+      summary: "   ",
+    },
+  ]);
+
+  assert.equal(digest.agentTakeaways.length, 2);
+  assert.equal(digest.agentTakeaways[0]?.takeaway, "DLQ drain verified.");
+  assert.match(digest.agentTakeaways[1]?.takeaway ?? "", /^\[partial — timed_out\] West coast POP/);
+  assert.deepEqual(digest.unresolvedCaveats, ["Edge Auditor (timed_out) ended before completion."]);
+});

@@ -88,41 +88,62 @@ export function boundedStoredSwarmDigest(value: unknown): ChatSwarmDigest | unde
 
 const SETTLED_THREAD_STATUSES = new Set(["idle", "closed", "completed"]);
 
-/** Builds a compact, bounded digest across settled specialist outcomes and shared decisions. */
+function agentFindingText(agent: ChatSubagentNode): string {
+  return (
+    agent.specialistResult?.conclusion ??
+    agent.specialistResult?.headline ??
+    agent.summary ??
+    ""
+  ).trim();
+}
+
+/** Builds a compact, bounded digest across settled and partial specialist outcomes plus shared decisions. */
 export function buildSwarmDigest(
   agents: ChatSubagentNode[],
   agreedDecisions: Array<{ topic: string; decision: string }> = [],
   unresolvedCaveats: string[] = []
 ): ChatSwarmDigest {
+  const settledAgents = agents.filter((agent) => SETTLED_THREAD_STATUSES.has(agent.status));
+  const partialAgents = agents.filter(
+    (agent) => !SETTLED_THREAD_STATUSES.has(agent.status) && agentFindingText(agent).length > 0
+  );
+  const partialCaveats = partialAgents.map(
+    (agent) => `${agent.name.slice(0, 60)} (${agent.status}) ended before completion.`
+  );
+  const combinedCaveats = [...new Set([...unresolvedCaveats, ...partialCaveats])]
+    .map((item) => item.slice(0, 160))
+    .slice(0, 4);
+
   return {
     agreedDecisions: agreedDecisions.slice(0, 6).map((item) => ({
       topic: item.topic.slice(0, 80),
       decision: item.decision.slice(0, 240),
     })),
-    agentTakeaways: agents
-      .filter((agent) => SETTLED_THREAD_STATUSES.has(agent.status))
+    agentTakeaways: [...settledAgents, ...partialAgents]
       .slice(0, 4)
-      .map((agent) => ({
-        title: agent.name.slice(0, 100),
-        ...(agent.archetype ? { archetype: agent.archetype } : {}),
-        ...(agent.specialistResult?.axisPosition
-          ? {
-              decisionAxis: (
-                agent.specialistResult.axisPosition.axisId +
-                "=" +
-                agent.specialistResult.axisPosition.position
-              ).slice(0, 80),
-            }
-          : {}),
-        ...(agent.specialistResult ? { confidence: agent.specialistResult.confidence } : {}),
-        takeaway: (
-          agent.specialistResult?.conclusion ??
-          agent.specialistResult?.headline ??
-          agent.summary ??
-          "No finding available."
-        ).slice(0, 180),
-      })),
-    unresolvedCaveats: unresolvedCaveats.slice(0, 4),
+      .map((agent) => {
+        const rawFinding = agentFindingText(agent);
+        const isSettled = SETTLED_THREAD_STATUSES.has(agent.status);
+        const takeaway = isSettled
+          ? rawFinding || "No finding available."
+          : `[partial — ${agent.status}] ${rawFinding}`;
+        return {
+          title: agent.name.slice(0, 100),
+          ...(agent.archetype ? { archetype: agent.archetype } : {}),
+          ...(agent.specialistResult?.axisPosition
+            ? {
+                decisionAxis: (
+                  agent.specialistResult.axisPosition.axisId +
+                  "=" +
+                  agent.specialistResult.axisPosition.position
+                ).slice(0, 80),
+              }
+            : {}),
+          ...(agent.specialistResult ? { confidence: agent.specialistResult.confidence } : {}),
+          takeaway: takeaway.slice(0, 180),
+        };
+      }),
+    unresolvedCaveats: combinedCaveats,
   };
 }
 
