@@ -298,6 +298,7 @@ export const ComparisonWorkspace: React.FC<ComparisonWorkspaceProps> = ({
   const addCriterionPanelId = useId();
   const addOptionInputId = useId();
   const addCriterionInputId = useId();
+  const tableScrollHintId = useId();
   const addCriterionUnitId = useId();
   const addOptionTriggerRef = useRef<HTMLButtonElement>(null);
   const addCriterionTriggerRef = useRef<HTMLButtonElement>(null);
@@ -414,10 +415,12 @@ export const ComparisonWorkspace: React.FC<ComparisonWorkspaceProps> = ({
       <ChartVisualRenderer data={chartPayload} compactLabels />
     </section>
   ) : (
+    <>
     <div
       className={`comparison-workspace-table-frame ${focusRingNeutral}`}
       role="region"
       aria-label="Options by criteria"
+      aria-describedby={tableScrollHintId}
       tabIndex={0}
     >
       <table className="comparison-workspace-table">
@@ -520,6 +523,10 @@ export const ComparisonWorkspace: React.FC<ComparisonWorkspaceProps> = ({
         </tbody>
       </table>
     </div>
+    <p id={tableScrollHintId} className="mt-1 text-[11px] leading-4 text-neutral-500 sm:hidden">
+      Swipe sideways to see every criterion. Option names and weighted scores stay pinned.
+    </p>
+    </>
   );
 
   const handleAddOptionSubmit = (event: React.FormEvent) => {

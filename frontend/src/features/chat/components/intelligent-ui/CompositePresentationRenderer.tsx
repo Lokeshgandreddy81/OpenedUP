@@ -588,10 +588,10 @@ function layoutDiagram(data: PresentationDiagramBlock): {
   const graph = new dagre.graphlib.Graph();
   graph.setGraph({
     rankdir: data.direction,
-    nodesep: 40,
-    ranksep: data.direction === "TB" ? 54 : 62,
-    marginx: 20,
-    marginy: 20,
+    nodesep: 44,
+    ranksep: data.direction === "TB" ? 58 : 68,
+    marginx: 24,
+    marginy: 24,
   });
   graph.setDefaultEdgeLabel(() => ({}));
 
@@ -695,8 +695,26 @@ const SaraDiagramNode = ({ data }: NodeProps<Node<SaraDiagramNodeData>>) => {
 
 const saraDiagramNodeTypes = { saraDiagram: SaraDiagramNode };
 const diagramFitOptions = {
-  padding: { top: "16px", right: "16px", bottom: "56px", left: "16px" },
+  // The bottom padding keeps connector labels clear of the canvas edge and the
+  // React Flow attribution, which sits in the lower-right corner.
+  padding: { top: "20px", right: "20px", bottom: "64px", left: "20px" },
 } as const;
+
+/**
+ * React Flow's `fitView` prop only runs when the canvas mounts. The composite
+ * canvas re-lays out from LR to TB on narrow screens, so refit whenever the
+ * layout signature changes instead of leaving a desktop-scale viewport behind.
+ */
+const FitDiagramOnLayoutChange: React.FC<{ signature: string }> = ({ signature }) => {
+  const { fitView } = useReactFlow();
+  React.useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      void fitView(diagramFitOptions);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [fitView, signature]);
+  return null;
+};
 
 const DiagramCanvasControls = () => {
   const { fitView, zoomIn, zoomOut } = useReactFlow();
@@ -760,8 +778,8 @@ const PresentationDiagram: React.FC<{ data: PresentationDiagramBlock }> = ({ dat
         style: { stroke: "#737b87", strokeWidth: 1.5 },
         labelStyle: { fill: "#525a66", fontSize: direction === "TB" ? 14 : 12, fontWeight: 500 },
         labelBgStyle: { fill: "#fff", fillOpacity: 0.94 },
-        labelBgPadding: [5, 3],
-        labelBgBorderRadius: 4,
+        labelBgPadding: [7, 4],
+        labelBgBorderRadius: 6,
       })),
     [direction, layout.edges]
   );
@@ -804,6 +822,9 @@ const PresentationDiagram: React.FC<{ data: PresentationDiagramBlock }> = ({ dat
             aria-label={data.title || "Concept relationship diagram"}
             className="!bg-transparent"
           >
+            <FitDiagramOnLayoutChange
+              signature={`${direction}:${Math.round(layout.width)}x${Math.round(layout.height)}`}
+            />
             <Background variant={BackgroundVariant.Dots} gap={22} size={1} color="#d8dde5" />
           </ReactFlow>
         </div>

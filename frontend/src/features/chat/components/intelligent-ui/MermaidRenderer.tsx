@@ -10,6 +10,7 @@ import {
   isRenderedSvgCollapsed,
   validateRenderedMermaidSvg,
 } from "./mermaidTheme";
+import { computeMermaidMinWidth, parseMermaidViewBox } from "./mermaidSizing";
 
 export { validateRenderedMermaidSvg };
 
@@ -136,13 +137,18 @@ function normalizeMermaidLayerOrder(svg: string): string {
 
 function makeResponsiveSvg(svg: string, maxHeight: number | null): string {
   const ordered = normalizeMermaidLayerOrder(svg);
+  // Inline chat renders get a legibility floor so very wide diagrams scroll
+  // locally instead of shrinking their labels into illegibility.
+  const inlineMinWidth =
+    maxHeight === null ? 0 : computeMermaidMinWidth(parseMermaidViewBox(ordered)?.width ?? 0);
+  const minWidthRule = inlineMinWidth > 0 ? `min-width:${inlineMinWidth}px;` : "";
   const cleaned = ordered.replace(/<svg\b([^>]*)>/i, (_tag, attributes: string) => {
     const responsiveAttributes = attributes
       .replace(/\swidth="[^"]*"/i, "")
       .replace(/\sheight="[^"]*"/i, "")
       .replace(/\sstyle="[^"]*"/i, "");
     const heightRule = maxHeight ? `max-height:${maxHeight}px;` : "";
-    return `<svg${responsiveAttributes} width="100%" preserveAspectRatio="xMidYMid meet" style="display:block;width:100%;height:auto;max-width:100%;${heightRule}overflow:visible;">`;
+    return `<svg${responsiveAttributes} width="100%" preserveAspectRatio="xMidYMid meet" style="display:block;width:100%;height:auto;max-width:100%;${minWidthRule}${heightRule}overflow:visible;">`;
   });
 
   return sanitizeSvgMarkup(cleaned);
@@ -415,7 +421,10 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
         <div className="diagram-render-reveal w-full min-w-0 flex justify-center">
           <div
             ref={svgContainerRef}
-            className="w-full min-w-0 overflow-x-auto overflow-y-hidden"
+            role="region"
+            aria-label={title ? `Diagram: ${title}` : "Diagram"}
+            tabIndex={0}
+            className="w-full min-w-0 overflow-x-auto overflow-y-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
             dangerouslySetInnerHTML={{ __html: svgHtml }}
           />
         </div>
