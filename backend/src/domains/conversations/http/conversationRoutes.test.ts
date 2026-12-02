@@ -1,0 +1,357 @@
+import assert from "node:assert/strict";
+import { createServer, type Server } from "node:http";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test, { after, type TestContext } from "node:test";
+import { resetDatabaseClientForTests } from "../../../platform/database/databaseClient.js";
+
+const origChatDbPath = process.env["CHAT_DB_PATH"];
+const origSupabaseUrl = process.env["SUPABASE_URL"];
+const origSupabasePubKey = process.env["SUPABASE_PUBLISHABLE_KEY"];
+const origSupabaseSecKey = process.env["SUPABASE_SECRET_KEY"];
+
+const testDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "openedup-conversation-routes-"));
+process.env["CHAT_DB_PATH"] = path.join(testDirectory, "conversations.sqlite");
+process.env["SUPABASE_URL"] = "https://openedup-conversation-routes-test.supabase.co";
+process.env["SUPABASE_PUBLISHABLE_KEY"] = "test-supabase-publishable-key";
+process.env["SUPABASE_SECRET_KEY"] = "test-supabase-secret-key";
+
+resetDatabaseClientForTests();
+const [{ createApp }, { closeChatDatabase }] = await Promise.all([
+  import("../../../app.js"),
+  import("../../../platform/database/chatDatabase.js"),
+]);
+
+const supabaseUserUrl = `${process.env["SUPABASE_URL"]}/auth/v1/user`;
+const nativeFetch = globalThis.fetch.bind(globalThis);
+
+after(() => {
+  closeChatDatabase();
+  resetDatabaseClientForTests();
+  fs.rmSync(testDirectory, { recursive: true, force: true });
+  if (origChatDbPath === undefined) delete process.env["CHAT_DB_PATH"];
+  else process.env["CHAT_DB_PATH"] = origChatDbPath;
+  if (origSupabaseUrl === undefined) delete process.env["SUPABASE_URL"];
+  else process.env["SUPABASE_URL"] = origSupabaseUrl;
+  if (origSupabasePubKey === undefined) delete process.env["SUPABASE_PUBLISHABLE_KEY"];
+  else process.env["SUPABASE_PUBLISHABLE_KEY"] = origSupabasePubKey;
+  if (origSupabaseSecKey === undefined) delete process.env["SUPABASE_SECRET_KEY"];
+  else process.env["SUPABASE_SECRET_KEY"] = origSupabaseSecKey;
+});
+
+function tokenFor(uid: string): string {
+  return `test-access-token:${uid}`;
+}
+
+function mockSupabaseUserLookup(t: TestContext): void {
+  t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (url === supabaseUserUrl) {
+      const authorization = new Headers(init?.headers).get("Authorization") ?? "";
+      const uid = authorization.match(/^Bearer test-access-token:(.+)$/)?.[1];
+      if (!uid) return new Response(JSON.stringify({ message: "Invalid token" }), { status: 401 });
+      return new Response(
+        JSON.stringify({
+          id: uid,
+          email: `${uid}@example.test`,
+          email_confirmed_at: "2026-01-01T00:00:00Z",
+          app_metadata: {},
+        }),
+        { headers: { "Content-Type": "application/json" } }
+      );
+    }
+
+    return nativeFetch(input, init);
+  });
+}
+
+test("POST /api/conversations/:id/fork enforces auth, validates body, isolates owners, and forks prefix messages", async (t) => {
+  const app = createApp();
+  const server: Server = createServer(app);
+  mockSupabaseUserLookup(t);
+
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  t.after(async () => {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve()))
+    );
+  });
+
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const baseUrl = `http://127.0.0.1:${address.port}/api/conversations`;
+  const ownerHeaders = {
+    Authorization: `Bearer ${tokenFor("conv-fork-owner")}`,
+    "Content-Type": "application/json",
+  };
+  const otherHeaders = {
+    Authorization: `Bearer ${tokenFor("conv-fork-other")}`,
+    "Content-Type": "application/json",
+  };
+
+  // Create source conversation and two messages via API
+  const createRes = await nativeFetch(baseUrl, {
+    method: "POST",
+    headers: ownerHeaders,
+    body: JSON.stringify({ title: "Roadmap Planning", model: "gemini-3.8-flash" }),
+  });
+  assert.equal(createRes.status, 201);
+  const createdBody = (await createRes.json()) as { conversation: { id: string } };
+  const sourceId = createdBody.conversation.id;
+
+  const msg1Res = await nativeFetch(`${baseUrl}/${sourceId}/messages`, {
+    method: "POST",
+    headers: ownerHeaders,
+    body: JSON.stringify({
+      role: "user",
+      content: "Initial prompt",
+      status: "complete",
+      metadata: {
+        modelUsed: "gemini-3.8-flash",
+        usage: { inputTokens: 10, outputTokens: 20, totalTokens: 30 },
+      },
+    }),
+  });
+  assert.equal(msg1Res.status, 201);
+  const msg1 = ((await msg1Res.json()) as { message: { id: string } }).message;
+
+  const msg2Res = await nativeFetch(`${baseUrl}/${sourceId}/messages`, {
+    method: "POST",
+    headers: ownerHeaders,
+    body: JSON.stringify({
+      role: "assistant",
+      content: "Follow-up response",
+      status: "complete",
+      metadata: {},
+    }),
+  });
+  assert.equal(msg2Res.status, 201);
+
+  // 1. Unauthenticated caller gets 401
+  const unauthRes = await nativeFetch(`${baseUrl}/${sourceId}/fork`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ throughMessageId: msg1.id }),
+  });
+  assert.equal(unauthRes.status, 401);
+
+  // 2. Invalid request body gets 400
+  const invalidBodyRes = await nativeFetch(`${baseUrl}/${sourceId}/fork`, {
+    method: "POST",
+    headers: ownerHeaders,
+    body: JSON.stringify({ throughMessageId: "   " }),
+  });
+  assert.equal(invalidBodyRes.status, 400);
+
+  // 3. Other user cannot fork owner's conversation (404)
+  const crossUserRes = await nativeFetch(`${baseUrl}/${sourceId}/fork`, {
+    method: "POST",
+    headers: otherHeaders,
+    body: JSON.stringify({ throughMessageId: msg1.id }),
+  });
+  assert.equal(crossUserRes.status, 404);
+  const crossUserBody = (await crossUserRes.json()) as { error: string; requestId?: string };
+  assert.equal(crossUserBody.error, "Conversation or message not found.");
+  assert.ok(crossUserBody.requestId);
+
+  // 4. Non-existent message returns 404
+  const missingMsgRes = await nativeFetch(`${baseUrl}/${sourceId}/fork`, {
+    method: "POST",
+    headers: ownerHeaders,
+    body: JSON.stringify({ throughMessageId: "non-existent-msg" }),
+  });
+  assert.equal(missingMsgRes.status, 404);
+
+  // 5. Valid fork with default title returns 201 and copies prefix only
+  const defaultForkRes = await nativeFetch(`${baseUrl}/${sourceId}/fork`, {
+    method: "POST",
+    headers: ownerHeaders,
+    body: JSON.stringify({ throughMessageId: msg1.id }),
+  });
+  assert.equal(defaultForkRes.status, 201);
+  const defaultForkBody = (await defaultForkRes.json()) as {
+    conversation: {
+      id: string;
+      title: string;
+      messages: Array<{ id: string; content: string; metadata: Record<string, unknown> }>;
+    };
+  };
+  assert.notEqual(defaultForkBody.conversation.id, sourceId);
+  assert.equal(defaultForkBody.conversation.title, "Initial prompt (Fork)");
+  assert.equal(defaultForkBody.conversation.messages.length, 1);
+  assert.notEqual(defaultForkBody.conversation.messages[0]!.id, msg1.id);
+  assert.equal(defaultForkBody.conversation.messages[0]!.content, "Initial prompt");
+  assert.deepEqual(defaultForkBody.conversation.messages[0]!.metadata, {
+    modelUsed: "gemini-3.8-flash",
+    usage: { inputTokens: 10, outputTokens: 20, totalTokens: 30 },
+  });
+
+  // 6. Valid fork with custom title returns 201 and applies trimmed title
+  const customForkRes = await nativeFetch(`${baseUrl}/${sourceId}/fork`, {
+    method: "POST",
+    headers: ownerHeaders,
+    body: JSON.stringify({ throughMessageId: msg1.id, title: "  Custom Fork Title  " }),
+  });
+  assert.equal(customForkRes.status, 201);
+  const customForkBody = (await customForkRes.json()) as {
+    conversation: { title: string };
+  };
+  assert.equal(customForkBody.conversation.title, "Custom Fork Title");
+});
+
+test("GET /api/conversations/search enforces auth, validates query params, searches titles/messages, and isolates users", async (t) => {
+  const app = createApp();
+  const server: Server = createServer(app);
+  mockSupabaseUserLookup(t);
+
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  t.after(async () => {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve()))
+    );
+  });
+
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const baseUrl = `http://127.0.0.1:${address.port}/api/conversations`;
+  const ownerHeaders = {
+    Authorization: `Bearer ${tokenFor("conv-search-owner")}`,
+    "Content-Type": "application/json",
+  };
+  const otherHeaders = {
+    Authorization: `Bearer ${tokenFor("conv-search-other")}`,
+    "Content-Type": "application/json",
+  };
+
+  // Seed owner conversations: one message hit, one title-only hit, one archived hit
+  const msgConvRes = await nativeFetch(baseUrl, {
+    method: "POST",
+    headers: ownerHeaders,
+    body: JSON.stringify({ title: "General Notes", model: "gemini-3.8-flash" }),
+  });
+  assert.equal(msgConvRes.status, 201);
+  const msgConvId = ((await msgConvRes.json()) as { conversation: { id: string } }).conversation.id;
+
+  const seededMsgRes = await nativeFetch(`${baseUrl}/${msgConvId}/messages`, {
+    method: "POST",
+    headers: ownerHeaders,
+    body: JSON.stringify({
+      role: "assistant",
+      content: "We finalized the Nimbus telemetry rollout plan for Q4.",
+      status: "complete",
+      metadata: {},
+    }),
+  });
+  assert.equal(seededMsgRes.status, 201);
+  const seededMsgId = ((await seededMsgRes.json()) as { message: { id: string } }).message.id;
+
+  const titleConvRes = await nativeFetch(baseUrl, {
+    method: "POST",
+    headers: ownerHeaders,
+    body: JSON.stringify({ title: "Nimbus Design Review", model: "gemini-3.8-flash" }),
+  });
+  assert.equal(titleConvRes.status, 201);
+  const titleConvId = ((await titleConvRes.json()) as { conversation: { id: string } }).conversation
+    .id;
+
+  const archivedConvRes = await nativeFetch(baseUrl, {
+    method: "POST",
+    headers: ownerHeaders,
+    body: JSON.stringify({ title: "Archived Nimbus Notes", model: "gemini-3.8-flash" }),
+  });
+  assert.equal(archivedConvRes.status, 201);
+  const archivedConvId = (
+    (await archivedConvRes.json()) as { conversation: { id: string } }
+  ).conversation.id;
+  await nativeFetch(`${baseUrl}/${archivedConvId}`, {
+    method: "PATCH",
+    headers: ownerHeaders,
+    body: JSON.stringify({ isArchived: true }),
+  });
+
+  // Seed other user conversation with matching keyword
+  const otherConvRes = await nativeFetch(baseUrl, {
+    method: "POST",
+    headers: otherHeaders,
+    body: JSON.stringify({ title: "Other Tenant Nimbus", model: "gemini-3.8-flash" }),
+  });
+  assert.equal(otherConvRes.status, 201);
+  const otherConvId = ((await otherConvRes.json()) as { conversation: { id: string } }).conversation
+    .id;
+
+  // 1. Unauthenticated request gets 401
+  const unauthRes = await nativeFetch(`${baseUrl}/search?q=nimbus`);
+  assert.equal(unauthRes.status, 401);
+
+  // 2. Missing or empty q gets 400
+  const missingQRes = await nativeFetch(`${baseUrl}/search`, { headers: ownerHeaders });
+  assert.equal(missingQRes.status, 400);
+  const missingQBody = (await missingQRes.json()) as { error: string; requestId?: string };
+  assert.equal(missingQBody.error, "Search query must be between 1 and 200 characters.");
+  assert.ok(missingQBody.requestId);
+
+  const emptyQRes = await nativeFetch(`${baseUrl}/search?q=%20%20%20`, { headers: ownerHeaders });
+  assert.equal(emptyQRes.status, 400);
+
+  const invalidLimitRes = await nativeFetch(`${baseUrl}/search?q=nimbus&limit=100`, {
+    headers: ownerHeaders,
+  });
+  assert.equal(invalidLimitRes.status, 400);
+
+  // 3. Valid search returns message hit + title hit, excludes archived & other user's conversations
+  const searchRes = await nativeFetch(`${baseUrl}/search?q=nimbus`, { headers: ownerHeaders });
+  assert.equal(searchRes.status, 200);
+  const searchBody = (await searchRes.json()) as {
+    results: Array<{
+      conversationId: string;
+      title: string;
+      matchType: "title" | "message";
+      messageId?: string;
+      messageRole?: "user" | "assistant";
+      snippet: string;
+      isArchived: boolean;
+    }>;
+  };
+  assert.equal(searchBody.results.length, 2);
+
+  const msgHit = searchBody.results.find((hit) => hit.conversationId === msgConvId);
+  assert.ok(msgHit);
+  assert.equal(msgHit.matchType, "message");
+  assert.equal(msgHit.messageId, seededMsgId);
+  assert.equal(msgHit.messageRole, "assistant");
+  assert.equal(msgHit.snippet.includes("Nimbus telemetry rollout"), true);
+  assert.equal(msgHit.isArchived, false);
+
+  const titleHit = searchBody.results.find((hit) => hit.conversationId === titleConvId);
+  assert.ok(titleHit);
+  assert.equal(titleHit.matchType, "title");
+  assert.equal(titleHit.messageId, undefined);
+  assert.equal(titleHit.title, "Nimbus Design Review");
+  assert.equal(titleHit.snippet, "Nimbus Design Review");
+
+  // 4. Cross-user isolation: other user only sees their own conversation
+  const otherSearchRes = await nativeFetch(`${baseUrl}/search?q=nimbus`, { headers: otherHeaders });
+  assert.equal(otherSearchRes.status, 200);
+  const otherSearchBody = (await otherSearchRes.json()) as {
+    results: Array<{ conversationId: string }>;
+  };
+  assert.deepEqual(
+    otherSearchBody.results.map((hit) => hit.conversationId),
+    [otherConvId]
+  );
+
+  // 5. Limit parameter works
+  const limitedRes = await nativeFetch(`${baseUrl}/search?q=nimbus&limit=1`, {
+    headers: ownerHeaders,
+  });
+  assert.equal(limitedRes.status, 200);
+  const limitedBody = (await limitedRes.json()) as { results: unknown[] };
+  assert.equal(limitedBody.results.length, 1);
+});

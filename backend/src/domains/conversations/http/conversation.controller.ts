@@ -1,9 +1,11 @@
 import type { Request, Response } from "express";
-import type {
-  AppendConversationMessageRequest,
-  CreateConversationRequest,
-  UpdateConversationMessageAttachmentsRequest,
-  UpdateConversationRequest,
+import {
+  ConversationSearchQuerySchema,
+  type AppendConversationMessageRequest,
+  type CreateConversationRequest,
+  type ForkConversationRequest,
+  type UpdateConversationMessageAttachmentsRequest,
+  type UpdateConversationRequest,
 } from "@charan-interiors/contracts";
 import { createConversationRepository } from "../../../composition/conversationRepository.js";
 import { getRequestIdentity } from "../../../platform/auth/identity.js";
@@ -57,6 +59,24 @@ export async function listConversations(req: Request, res: Response): Promise<vo
   res.json({ conversations: await conversations.list(req.principal!.uid) });
 }
 
+export async function searchConversations(req: Request, res: Response): Promise<void> {
+  const parsed = ConversationSearchQuerySchema.safeParse({
+    q: req.query["q"],
+    limit: req.query["limit"],
+  });
+  if (!parsed.success) {
+    res.status(400).json({
+      error: "Search query must be between 1 and 200 characters.",
+      requestId: req.id,
+    });
+    return;
+  }
+  const results = await conversations.search(req.principal!.uid, parsed.data.q, {
+    ...(parsed.data.limit ? { limit: parsed.data.limit } : {}),
+  });
+  res.json({ results });
+}
+
 export async function getConversation(req: Request, res: Response): Promise<void> {
   const conversation = await conversations.get(req.principal!.uid, req.params["id"]!);
   if (!conversation) {
@@ -93,6 +113,21 @@ export async function updateConversation(req: Request, res: Response): Promise<v
     return;
   }
   res.json({ conversation: await conversations.get(req.principal!.uid, req.params["id"]!) });
+}
+
+export async function forkConversation(req: Request, res: Response): Promise<void> {
+  const body = req.body as ForkConversationRequest;
+  const conversation = await conversations.fork(
+    req.principal!.uid,
+    req.params["id"]!,
+    body.throughMessageId,
+    body.title
+  );
+  if (!conversation) {
+    res.status(404).json({ error: "Conversation or message not found.", requestId: req.id });
+    return;
+  }
+  res.status(201).json({ conversation });
 }
 
 export async function deleteConversation(req: Request, res: Response): Promise<void> {

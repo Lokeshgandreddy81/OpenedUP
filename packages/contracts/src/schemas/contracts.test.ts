@@ -12,6 +12,8 @@ import {
   WorkspaceRulesRequestSchema,
   CreateConversationRequestSchema,
   UpdateConversationRequestSchema,
+  ForkConversationRequestSchema,
+  ConversationSearchQuerySchema,
   ArtifactRequestSchema,
   ArtifactOrganizationRequestSchema,
   ProjectSnapshotSchema,
@@ -443,4 +445,81 @@ test("AppendConversationMessageRequestSchema: retains persisted metadata.swarmSt
     assert.equal(parsed.data.metadata?.swarmState?.agents[0]?.specialistResult?.headline, "Edge cache minimizes latency.");
     assert.equal(parsed.data.metadata?.swarmState?.digest?.agreedDecisions[0]?.decision, "Use edge cache");
   }
+});
+
+test("ForkConversationRequestSchema: trims and validates throughMessageId and optional title", () => {
+  const validMinimal = ForkConversationRequestSchema.safeParse({
+    throughMessageId: "  msg-123  ",
+  });
+  assert.equal(validMinimal.success, true);
+  if (validMinimal.success) {
+    assert.equal(validMinimal.data.throughMessageId, "msg-123");
+    assert.equal(validMinimal.data.title, undefined);
+  }
+
+  const validWithTitle = ForkConversationRequestSchema.safeParse({
+    throughMessageId: "msg-456",
+    title: "  Branch exploration  ",
+  });
+  assert.equal(validWithTitle.success, true);
+  if (validWithTitle.success) {
+    assert.equal(validWithTitle.data.title, "Branch exploration");
+  }
+
+  assert.equal(
+    ForkConversationRequestSchema.safeParse({ throughMessageId: "   " }).success,
+    false
+  );
+  assert.equal(
+    ForkConversationRequestSchema.safeParse({ throughMessageId: "msg-1", title: "   " }).success,
+    false
+  );
+  assert.equal(
+    ForkConversationRequestSchema.safeParse({
+      throughMessageId: "msg-1",
+      title: "a".repeat(121),
+    }).success,
+    false
+  );
+  assert.equal(
+    ForkConversationRequestSchema.safeParse({
+      throughMessageId: "m".repeat(201),
+    }).success,
+    false
+  );
+});
+
+test("ConversationSearchQuerySchema: trims query, coerces limit, and rejects invalid inputs", () => {
+  const validMinimal = ConversationSearchQuerySchema.safeParse({
+    q: "  budget review  ",
+  });
+  assert.equal(validMinimal.success, true);
+  if (validMinimal.success) {
+    assert.equal(validMinimal.data.q, "budget review");
+    assert.equal(validMinimal.data.limit, undefined);
+  }
+
+  const validWithLimit = ConversationSearchQuerySchema.safeParse({
+    q: "architecture",
+    limit: "25",
+  });
+  assert.equal(validWithLimit.success, true);
+  if (validWithLimit.success) {
+    assert.equal(validWithLimit.data.q, "architecture");
+    assert.equal(validWithLimit.data.limit, 25);
+  }
+
+  // Empty / whitespace-only query rejected
+  assert.equal(ConversationSearchQuerySchema.safeParse({ q: "" }).success, false);
+  assert.equal(ConversationSearchQuerySchema.safeParse({ q: "   " }).success, false);
+  assert.equal(ConversationSearchQuerySchema.safeParse({}).success, false);
+
+  // Over-length query rejected
+  assert.equal(ConversationSearchQuerySchema.safeParse({ q: "a".repeat(201) }).success, false);
+
+  // Out-of-range or non-integer limit rejected
+  assert.equal(ConversationSearchQuerySchema.safeParse({ q: "ok", limit: "0" }).success, false);
+  assert.equal(ConversationSearchQuerySchema.safeParse({ q: "ok", limit: "51" }).success, false);
+  assert.equal(ConversationSearchQuerySchema.safeParse({ q: "ok", limit: "1.5" }).success, false);
+  assert.equal(ConversationSearchQuerySchema.safeParse({ q: "ok", limit: "abc" }).success, false);
 });

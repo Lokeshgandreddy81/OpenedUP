@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { ConversationSearchHit } from "@charan-interiors/contracts";
 import type { Database as BetterSqliteDatabase } from "better-sqlite3";
 import {
   asDatabaseClient,
@@ -45,6 +46,63 @@ export interface ConversationCheckpoint {
   createdAt: number;
 }
 
+const FORK_TITLE_SUFFIX = " (Fork)";
+const MAX_FORK_TITLE_LENGTH = 120;
+
+export function buildForkTitle(sourceTitle: string, customTitle?: string): string {
+  const trimmedCustom = customTitle?.trim();
+  if (trimmedCustom) {
+    return trimmedCustom.slice(0, MAX_FORK_TITLE_LENGTH);
+  }
+  const base = sourceTitle.trim() || "New chat";
+  if (base.endsWith(FORK_TITLE_SUFFIX)) {
+    return base.length <= MAX_FORK_TITLE_LENGTH
+      ? base
+      : `${base.slice(0, MAX_FORK_TITLE_LENGTH - FORK_TITLE_SUFFIX.length)}${FORK_TITLE_SUFFIX}`;
+  }
+  return `${base.slice(0, MAX_FORK_TITLE_LENGTH - FORK_TITLE_SUFFIX.length)}${FORK_TITLE_SUFFIX}`;
+}
+
+export function escapeLikePattern(input: string): string {
+  return input.replace(/[!%_]/g, (char) => `!${char}`);
+}
+
+export function extractSearchSnippet(text: string, query: string, maxLength = 120): string {
+  const normalized = text.replace(/\s+/g, " ").trim();
+  if (!normalized) return "";
+
+  const effectiveMaxLength = Math.max(1, Math.trunc(maxLength));
+  const needle = query.trim().toLowerCase();
+  if (!needle) {
+    return normalized.length <= effectiveMaxLength
+      ? normalized
+      : `${normalized.slice(0, effectiveMaxLength).trimEnd()}…`;
+  }
+
+  const matchIndex = normalized.toLowerCase().indexOf(needle);
+  if (matchIndex === -1) {
+    return normalized.length <= effectiveMaxLength
+      ? normalized
+      : `${normalized.slice(0, effectiveMaxLength).trimEnd()}…`;
+  }
+
+  if (normalized.length <= effectiveMaxLength) {
+    return normalized;
+  }
+
+  const halfContext = Math.max(0, Math.floor((effectiveMaxLength - needle.length) / 2));
+  let start = Math.max(0, matchIndex - halfContext);
+  let end = start + effectiveMaxLength;
+  if (end > normalized.length) {
+    end = normalized.length;
+    start = Math.max(0, end - effectiveMaxLength);
+  }
+
+  const prefix = start > 0 ? "…" : "";
+  const suffix = end < normalized.length ? "…" : "";
+  return `${prefix}${normalized.slice(start, end).trim()}${suffix}`;
+}
+
 export class ConversationRepository {
   private readonly db: DatabaseClient;
 
@@ -62,6 +120,83 @@ export class ConversationRepository {
       [userId]
     );
     return rows.map((row) => this.mapConversation(row));
+  }
+
+  async search(
+    userId: string,
+    query: string,
+    options?: { limit?: number | undefined; includeArchived?: boolean | undefined }
+  ): Promise<ConversationSearchHit[]> {
+    const trimmed = query.trim();
+    if (!trimmed) return [];
+
+    const rawLimit =
+      typeof options?.limit === "number" && Number.isFinite(options.limit)
+        ? Math.trunc(options.limit)
+        : 20;
+    const limit = Math.min(50, Math.max(1, rawLimit));
+
+    const escaped = escapeLikePattern(trimmed.toLowerCase());
+    const pattern = `%${escaped}%`;
+    const archiveFilter = options?.includeArchived ? "" : "AND c.is_archived = 0";
+    const titleArchiveFilter = options?.includeArchived ? "" : "AND is_archived = 0";
+
+    const [messageRows, titleRows] = await Promise.all([
+      this.db.all(
+        `SELECT c.id AS conversation_id, c.title, c.is_pinned, c.is_archived, c.updated_at,
+                m.id AS message_id, m.role AS message_role, m.content AS message_content
+         FROM chat_messages m
+         INNER JOIN conversations c ON c.id = m.conversation_id AND c.user_id = m.user_id
+         WHERE m.user_id = ? AND c.user_id = ? ${archiveFilter} AND LOWER(m.content) LIKE ? ESCAPE '!'
+         ORDER BY c.is_pinned DESC, c.updated_at DESC, m.sequence DESC
+         LIMIT ?`,
+        [userId, userId, pattern, limit * 3]
+      ),
+      this.db.all(
+        `SELECT id AS conversation_id, title, is_pinned, is_archived, updated_at
+         FROM conversations
+         WHERE user_id = ? ${titleArchiveFilter} AND LOWER(title) LIKE ? ESCAPE '!'
+         ORDER BY is_pinned DESC, updated_at DESC
+         LIMIT ?`,
+        [userId, pattern, limit]
+      ),
+    ]);
+
+    const hitsByConversation = new Map<string, ConversationSearchHit>();
+
+    for (const row of messageRows) {
+      const conversationId = String(row["conversation_id"]);
+      if (hitsByConversation.has(conversationId)) continue;
+      hitsByConversation.set(conversationId, {
+        conversationId,
+        title: String(row["title"]),
+        isPinned: Boolean(row["is_pinned"]),
+        isArchived: Boolean(row["is_archived"]),
+        updatedAt: Number(row["updated_at"]),
+        matchType: "message",
+        messageId: String(row["message_id"]),
+        messageRole: row["message_role"] as "user" | "assistant",
+        snippet: extractSearchSnippet(String(row["message_content"]), trimmed),
+      });
+    }
+
+    for (const row of titleRows) {
+      const conversationId = String(row["conversation_id"]);
+      if (hitsByConversation.has(conversationId)) continue;
+      hitsByConversation.set(conversationId, {
+        conversationId,
+        title: String(row["title"]),
+        isPinned: Boolean(row["is_pinned"]),
+        isArchived: Boolean(row["is_archived"]),
+        updatedAt: Number(row["updated_at"]),
+        matchType: "title",
+        snippet: extractSearchSnippet(String(row["title"]), trimmed),
+      });
+    }
+
+    return Array.from(hitsByConversation.values())
+      .sort((a, b) => Number(b.isPinned) - Number(a.isPinned) || b.updatedAt - a.updatedAt)
+      .slice(0, limit);
   }
 
   async get(userId: string, id: string): Promise<StoredConversation | null> {
@@ -365,6 +500,142 @@ export class ConversationRepository {
         metadata: message.metadata,
         createdAt: now,
         sequence: nextSequence,
+      };
+    })();
+  }
+
+  async fork(
+    userId: string,
+    sourceConversationId: string,
+    throughMessageId: string,
+    customTitle?: string
+  ): Promise<StoredConversation | null> {
+    return this.db.transaction(async (tx) => {
+      const sourceRow = await tx.get(
+        `SELECT id, title, model FROM conversations WHERE user_id = ? AND id = ?`,
+        [userId, sourceConversationId]
+      );
+      if (!sourceRow) return null;
+
+      const targetRow = await tx.get(
+        `SELECT sequence FROM chat_messages WHERE user_id = ? AND conversation_id = ? AND id = ?`,
+        [userId, sourceConversationId, throughMessageId]
+      );
+      if (!targetRow) return null;
+
+      const targetSequence = Number(targetRow["sequence"]);
+
+      const messageRows = await tx.all(
+        `SELECT role, content, status, metadata_json, created_at, sequence
+         FROM chat_messages
+         WHERE user_id = ? AND conversation_id = ? AND sequence <= ?
+         ORDER BY sequence ASC`,
+        [userId, sourceConversationId, targetSequence]
+      );
+
+      const checkpointRow = await tx.get(
+        `SELECT summary, covered_through_sequence, created_at
+         FROM conversation_checkpoints
+         WHERE user_id = ? AND conversation_id = ? AND covered_through_sequence <= ?`,
+        [userId, sourceConversationId, targetSequence]
+      );
+
+      const skillRows = await tx.all(
+        `SELECT skill_id, enabled_at, enabled_by, explicitly_selected, preloaded_at, source
+         FROM conversation_skills
+         WHERE conversation_id = ?`,
+        [sourceConversationId]
+      );
+
+      const newId = randomUUID();
+      const now = Date.now();
+      const forkTitle = buildForkTitle(String(sourceRow["title"]), customTitle);
+      const model = String(sourceRow["model"]);
+
+      await tx.run(
+        `INSERT INTO conversations(id, user_id, title, model, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [newId, userId, forkTitle, model, now, now]
+      );
+
+      const messages: StoredMessage[] = [];
+      for (const messageRow of messageRows) {
+        const copiedId = randomUUID();
+        const role = messageRow["role"] as StoredMessage["role"];
+        const content = String(messageRow["content"]);
+        const status = messageRow["status"] as StoredMessage["status"];
+        const metadata = JSON.parse(String(messageRow["metadata_json"])) as Record<string, unknown>;
+        const metadataJson = JSON.stringify(metadata);
+        const sequence = Number(messageRow["sequence"]);
+        const createdAt = Number(messageRow["created_at"]);
+
+        await tx.run(
+          `INSERT INTO chat_messages(id, conversation_id, user_id, role, content, status, metadata_json, sequence, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [copiedId, newId, userId, role, content, status, metadataJson, sequence, createdAt]
+        );
+
+        messages.push({
+          id: copiedId,
+          role,
+          content,
+          status,
+          metadata,
+          createdAt,
+          sequence,
+        });
+      }
+
+      let checkpoint: ConversationCheckpoint | null = null;
+      if (checkpointRow) {
+        const summary = String(checkpointRow["summary"]);
+        const coveredThroughSequence = Number(checkpointRow["covered_through_sequence"]);
+        const checkpointCreatedAt = Number(checkpointRow["created_at"]);
+
+        await tx.run(
+          `INSERT INTO conversation_checkpoints(user_id, conversation_id, summary, covered_through_sequence, created_at)
+           VALUES (?, ?, ?, ?, ?)`,
+          [userId, newId, summary, coveredThroughSequence, checkpointCreatedAt]
+        );
+
+        checkpoint = {
+          summary,
+          coveredThroughSequence,
+          createdAt: checkpointCreatedAt,
+        };
+      }
+
+      for (const skillRow of skillRows) {
+        const preloadedAt =
+          skillRow["preloaded_at"] === null || skillRow["preloaded_at"] === undefined
+            ? null
+            : Number(skillRow["preloaded_at"]);
+
+        await tx.run(
+          `INSERT INTO conversation_skills(conversation_id, skill_id, enabled_at, enabled_by, explicitly_selected, preloaded_at, source)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [
+            newId,
+            String(skillRow["skill_id"]),
+            Number(skillRow["enabled_at"]),
+            String(skillRow["enabled_by"]),
+            Number(skillRow["explicitly_selected"]),
+            preloadedAt,
+            String(skillRow["source"]),
+          ]
+        );
+      }
+
+      return {
+        id: newId,
+        title: forkTitle,
+        model,
+        isPinned: false,
+        isArchived: false,
+        createdAt: now,
+        updatedAt: now,
+        messages,
+        checkpoint,
       };
     })();
   }

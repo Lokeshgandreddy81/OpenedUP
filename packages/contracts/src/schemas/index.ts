@@ -325,6 +325,16 @@ export const UpdateConversationRequestSchema = z.object({
   isArchived: z.boolean().optional(),
 });
 
+export const ForkConversationRequestSchema = z.object({
+  throughMessageId: z.string().trim().min(1).max(200),
+  title: z.string().trim().min(1).max(120).optional(),
+});
+
+export const ConversationSearchQuerySchema = z.object({
+  q: z.string().trim().min(1, "Search query is required.").max(200),
+  limit: z.coerce.number().int().min(1).max(50).optional(),
+});
+
 const ChatSwarmDecisionAxisSchema = z.object({
   axisId: z.string().min(1).max(60),
   question: z.string().max(200),
@@ -910,6 +920,20 @@ export type ChapterChatRequest = z.infer<typeof ChapterChatRequestSchema>;
 export type WorkspaceRulesRequest = z.infer<typeof WorkspaceRulesRequestSchema>;
 export type CreateConversationRequest = z.infer<typeof CreateConversationRequestSchema>;
 export type UpdateConversationRequest = z.infer<typeof UpdateConversationRequestSchema>;
+export type ForkConversationRequest = z.infer<typeof ForkConversationRequestSchema>;
+export type ConversationSearchQuery = z.infer<typeof ConversationSearchQuerySchema>;
+
+export interface ConversationSearchHit {
+  conversationId: string;
+  title: string;
+  isPinned: boolean;
+  isArchived: boolean;
+  updatedAt: number;
+  matchType: "title" | "message";
+  messageId?: string;
+  messageRole?: "user" | "assistant";
+  snippet: string;
+}
 export type AppendConversationMessageRequest = z.infer<
   typeof AppendConversationMessageRequestSchema
 >;

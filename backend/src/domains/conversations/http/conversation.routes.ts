@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
   AppendConversationMessageRequestSchema,
   CreateConversationRequestSchema,
+  ForkConversationRequestSchema,
   UpdateConversationMessageAttachmentsRequestSchema,
   UpdateConversationRequestSchema,
 } from "@charan-interiors/contracts";
@@ -13,9 +14,11 @@ import {
   createConversation,
   deleteConversation,
   deleteMessagesFrom,
+  forkConversation,
   getConversationMessageAttachment,
   getConversation,
   listConversations,
+  searchConversations,
   updateConversation,
   updateConversationMessageAttachments,
 } from "./conversation.controller.js";
@@ -23,6 +26,7 @@ import { compactConversation } from "../../chat/http/chat.controller.js";
 
 export const conversationRouter = Router();
 conversationRouter.get("/", asyncHandler(listConversations));
+conversationRouter.get("/search", asyncHandler(searchConversations));
 conversationRouter.post(
   "/",
   validateBody(CreateConversationRequestSchema),
@@ -30,6 +34,11 @@ conversationRouter.post(
 );
 conversationRouter.get("/:id", asyncHandler(getConversation));
 conversationRouter.post("/:id/compact", validateBody(ChatRequestSchema), asyncHandler(compactConversation));
+conversationRouter.post(
+  "/:id/fork",
+  validateBody(ForkConversationRequestSchema),
+  asyncHandler(forkConversation)
+);
 conversationRouter.patch(
   "/:id",
   validateBody(UpdateConversationRequestSchema),
