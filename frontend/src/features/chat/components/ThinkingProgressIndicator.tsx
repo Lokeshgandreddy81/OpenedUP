@@ -113,16 +113,16 @@ export function ThinkingProgressIndicator({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <span className="inline-flex items-center gap-1 rounded-full border border-neutral-200 bg-white px-2.5 py-1 text-[11px] font-medium text-neutral-700 tabular-nums">
-            <span className="font-semibold text-neutral-950">{completedCount}</span>
-            <span className="text-neutral-400">of</span>
+          <span className="inline-flex items-center gap-1 rounded-full border-0 bg-[#f2f2f2] px-2.5 py-1 text-[11px] font-medium text-[#5c5c5c] tabular-nums">
+            <span className="font-semibold text-[#161616]">{completedCount}</span>
+            <span className="text-[#808080]">of</span>
             <span>{totalCount} steps</span>
           </span>
           {!isArchived && (
             <span
               role="timer"
               aria-label={`Elapsed time ${Math.floor(displaySeconds / 60)} minutes ${displaySeconds % 60} seconds`}
-              className="font-mono text-[11px] tabular-nums text-neutral-400"
+              className="font-mono text-[11px] tabular-nums text-[#808080]"
             >
               {elapsed}
             </span>
@@ -130,7 +130,7 @@ export function ThinkingProgressIndicator({
           <button
             type="button"
             onClick={() => setIsExpanded((prev) => !prev)}
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600 transition-colors hover:border-neutral-400 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700 cursor-pointer"
+            className="flex h-8 w-8 items-center justify-center rounded-full border-0 bg-[#f2f2f2] text-[#5c5c5c] transition-colors hover:bg-[#e8e8e8] hover:text-[#161616] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer"
             aria-expanded={isExpanded}
             aria-label={isExpanded ? "Collapse tasks" : "Expand tasks"}
             title={isExpanded ? "Collapse tasks" : "Expand tasks"}
@@ -185,13 +185,13 @@ export function ThinkingProgressIndicator({
                   {/* Status Indicator Icon */}
                   <div className="flex h-4 w-4 shrink-0 items-center justify-center">
                     {isDone ? (
-                      <span className="flex h-5 w-5 items-center justify-center rounded-full border border-neutral-900 bg-white text-neutral-950">
+                      <span className="flex h-5 w-5 items-center justify-center rounded-full border-0 bg-[#f2f2f2] text-[#161616]">
                         <Check size={11} strokeWidth={2.5} />
                       </span>
                     ) : isCurrent ? (
                       <span className="h-2 w-2 rounded-full bg-blue-600" aria-label="In progress" />
                     ) : (
-                      <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full border border-neutral-300 text-[9px] font-mono text-neutral-400 tabular-nums">
+                      <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full border-0 bg-[#f2f2f2] text-[9px] font-mono text-[#808080] tabular-nums">
                         {index + 1}
                       </span>
                     )}
@@ -206,7 +206,7 @@ export function ThinkingProgressIndicator({
                   </span>
 
                   {isCurrent && (
-                    <span className="shrink-0 rounded-full border border-neutral-200 bg-white px-2 py-1 text-[11px] font-medium text-neutral-700">
+                    <span className="shrink-0 rounded-full border-0 bg-[#f2f2f2] px-2 py-1 text-[11px] font-medium text-[#5c5c5c]">
                       In progress
                     </span>
                   )}

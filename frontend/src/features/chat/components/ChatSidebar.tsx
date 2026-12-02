@@ -18,13 +18,15 @@ import {
   LogOut,
   Search,
   CircleStop,
+  X,
 } from "lucide-react";
 import type { ChatConversation } from "./chatTypes";
 import { useChatAuth } from "../../../app/auth/useChatAuth";
 
-const ProjectsIcon: React.FC<{ size?: number; className?: string }> = ({
+const ProjectsIcon: React.FC<{ size?: number; strokeWidth?: number; className?: string }> = ({
   size = 14,
-  className = "text-neutral-500 shrink-0",
+  strokeWidth = 1.6,
+  className = "text-[#737373] shrink-0",
 }) => (
   <svg
     width={size}
@@ -32,7 +34,7 @@ const ProjectsIcon: React.FC<{ size?: number; className?: string }> = ({
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
-    strokeWidth="1.75"
+    strokeWidth={strokeWidth}
     strokeLinecap="round"
     strokeLinejoin="round"
     className={className}
@@ -106,8 +108,8 @@ export const ActiveRunsTray: React.FC<{
   if (runs.length === 0) return null;
 
   return (
-    <section aria-label="Active runs" className="mb-2">
-      <h2 className="px-2 pt-1 pb-1 text-[11px] font-medium text-neutral-400 uppercase tracking-wider">
+    <section aria-label="Active runs" className="mb-2.5">
+      <h2 className="px-2.5 pt-0.5 pb-1 text-[11px] font-medium uppercase tracking-[0.04em] text-neutral-400">
         Active runs
       </h2>
       <div className="flex flex-col gap-0.5" aria-live="polite">
@@ -123,10 +125,10 @@ export const ActiveRunsTray: React.FC<{
           return (
             <div
               key={run.runKey}
-              className={`group relative flex min-w-0 items-center justify-between rounded-lg px-2 py-1.5 text-[14px] leading-5 transition-colors duration-150 ${
+              className={`group relative flex min-h-11 md:min-h-0 md:h-[30px] min-w-0 items-center justify-between rounded-[7px] px-2 text-[13px] leading-[18px] transition-colors duration-150 ${
                 run.runKey === activeRunKey
-                  ? "bg-neutral-100 dark:bg-neutral-100"
-                  : "hover:bg-neutral-50/90 dark:hover:bg-neutral-50"
+                  ? "bg-[#e7e7e7] text-[#171717] font-medium"
+                  : "text-[#737373] hover:bg-[#f0f0f0] hover:text-[#171717]"
               }`}
             >
               <button
@@ -134,16 +136,16 @@ export const ActiveRunsTray: React.FC<{
                 onClick={() => onSelectRun?.(run.runKey)}
                 aria-current={run.runKey === activeRunKey ? "true" : undefined}
                 title={run.title}
-                className="flex min-w-0 flex-1 items-center gap-2 rounded-sm border-0 bg-transparent p-0 text-left outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-neutral-950"
+                className="flex min-w-0 flex-1 items-center gap-2 rounded-sm border-0 bg-transparent p-0 text-left outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-1"
               >
-                <span className="min-w-0 flex-1 truncate text-[13px] font-medium leading-5 text-neutral-800 dark:text-neutral-800">
-                    {run.title}
+                <span className="min-w-0 flex-1 truncate text-[13px] font-medium leading-[18px] text-inherit">
+                  {run.title}
                 </span>
-                <span className="max-w-[40%] shrink-0 truncate text-[11px] leading-4 text-neutral-500 dark:text-neutral-500">
-                    {statusLabel}
+                <span className="max-w-[42%] shrink-0 truncate text-[11px] leading-4 text-neutral-500">
+                  {statusLabel}
                 </span>
                 {run.isUnread && (
-                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-neutral-900 dark:bg-neutral-100" aria-label="Unread completion" />
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-neutral-900" aria-label="Unread completion" />
                 )}
               </button>
               {isStreaming && onStopRun && (
@@ -152,9 +154,9 @@ export const ActiveRunsTray: React.FC<{
                   onClick={() => onStopRun(run.runKey)}
                   aria-label={`Stop ${run.title}`}
                   title="Stop run"
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border-0 bg-transparent text-neutral-400 transition-colors hover:bg-neutral-200/70 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500 dark:hover:bg-neutral-700 dark:hover:text-neutral-100"
+                  className="ml-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-0 bg-transparent text-neutral-400 transition-colors hover:bg-black/[0.06] hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500"
                 >
-                  <CircleStop size={15} aria-hidden="true" />
+                  <CircleStop size={14} aria-hidden="true" />
                 </button>
               )}
             </div>
@@ -236,6 +238,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
       };
       const handleKeyDown = (e: KeyboardEvent) => {
         if (e.key === "Escape") {
+          e.stopPropagation();
           setMenuOpenId(null);
           setMenuPosition(null);
         }
@@ -331,11 +334,18 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
           aria-haspopup="menu"
           aria-expanded={accountMenuOpen}
           aria-label={`Account menu for ${accountLabel}`}
-          className="flex h-9 w-9 items-center justify-center rounded-xl border-0 bg-transparent p-0 transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+          className={`flex items-center border-0 bg-transparent transition-colors hover:bg-[#f0f0f0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer ${
+            placement === "rail"
+              ? "h-[30px] w-[30px] justify-center rounded-[7px] p-0"
+              : "h-10 w-full justify-start gap-2.5 rounded-[7px] px-2 text-left"
+          }`}
         >
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#E03E3E] text-[12px] font-bold tracking-wide text-white">
+          <span className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-[#e7e7e7] text-[11px] font-medium tracking-wide text-[#262626] ring-1 ring-black/[0.06]">
             {accountInitial}
           </span>
+          {placement === "mobile" && (
+            <span className="truncate text-[13px] font-normal text-[#737373]">Account</span>
+          )}
         </button>
         {accountMenuOpen && (
           <div
@@ -343,14 +353,14 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
             aria-label="Account menu"
             onMouseEnter={keepAccountMenuOpen}
             onMouseLeave={closeAccountMenuSoon}
-            className={`absolute z-[130] max-h-[calc(100dvh-1.5rem)] w-[240px] overflow-y-auto rounded-xl border border-neutral-200 bg-white p-1.5 text-[13px] text-neutral-700 shadow-xl ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-100 ${
+            className={`absolute z-[130] max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-xl border border-black/[0.08] bg-white p-1.5 text-[13px] text-neutral-700 shadow-[0_8px_24px_-6px_rgba(0,0,0,0.12)] animate-in fade-in zoom-in-95 duration-100 ${
               placement === "rail"
-                ? "bottom-2 left-[calc(100%+0.625rem)]"
-                : "left-0 top-full mt-2"
+                ? "bottom-1.5 left-[calc(100%+0.625rem)] w-[236px]"
+                : "bottom-full left-0 mb-2 w-full"
             }`}
           >
             <div className="flex items-center gap-2.5 px-2.5 py-2">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#E03E3E] text-[12px] font-bold text-white">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#e7e7e7] text-[12px] font-medium text-[#262626] ring-1 ring-black/[0.06]">
                 {accountInitial}
               </span>
               <div className="min-w-0 flex-1 leading-tight">
@@ -366,9 +376,9 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                 setAccountMenuOpen(false);
                 onSelectView?.("archived");
               }}
-              className="flex w-full items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 py-2 text-left font-medium text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+              className="flex h-8 w-full items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 text-left font-medium text-neutral-700 transition-colors hover:bg-neutral-100/80 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
             >
-              <Archive size={15} strokeWidth={1.8} className="shrink-0 text-neutral-500" />
+              <Archive size={15} strokeWidth={1.7} className="shrink-0 text-neutral-500" />
               <span className="flex-1">Archive</span>
               {archivedCount > 0 && (
                 <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] tabular-nums text-neutral-500">
@@ -383,9 +393,9 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                 setAccountMenuOpen(false);
                 onSelectView?.("feedback");
               }}
-              className="flex w-full items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 py-2 text-left font-medium text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+              className="flex h-8 w-full items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 text-left font-medium text-neutral-700 transition-colors hover:bg-neutral-100/80 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
             >
-              <MessageSquareQuote size={15} strokeWidth={1.8} className="shrink-0 text-neutral-500" />
+              <MessageSquareQuote size={15} strokeWidth={1.7} className="shrink-0 text-neutral-500" />
               <span className="flex-1">Feedback</span>
             </button>
             {user && (
@@ -398,9 +408,9 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                     setAccountMenuOpen(false);
                     void signOut();
                   }}
-                  className="flex w-full items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 py-2 text-left font-medium text-red-600 transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
+                  className="flex h-8 w-full items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 text-left font-medium text-red-600 transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
                 >
-                  <LogOut size={15} strokeWidth={1.8} className="shrink-0 text-red-500" />
+                  <LogOut size={15} strokeWidth={1.7} className="shrink-0 text-red-500" />
                   <span className="flex-1">Log out</span>
                 </button>
               </>
@@ -410,241 +420,214 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
       </div>
     );
 
+    const railItems = [
+      {
+        key: "scheduled" as const,
+        label: "Scheduled tasks",
+        icon: Clock,
+        onClick: onOpenScheduledTasks,
+      },
+      {
+        key: "benchmarks" as const,
+        label: "Benchmarks",
+        icon: BarChart3,
+        onClick: () => onSelectView?.("benchmarks"),
+      },
+      {
+        key: "roadmaps" as const,
+        label: "Roadmaps",
+        icon: GitFork,
+        onClick: () => onSelectView?.("roadmaps"),
+      },
+    ];
+
+    const workspaceNavItems = [
+      { key: "projects" as const, label: "Projects", icon: ProjectsIcon },
+      { key: "artifacts" as const, label: "Artifacts", icon: Shapes },
+      { key: "chapters" as const, label: "Chapters", icon: BookOpen },
+      { key: "customize" as const, label: "Customize", icon: Briefcase },
+    ];
+
     return (
       <>
-        {/* ─── PERMANENT PRIMARY RAIL (56px) — Always visible on desktop across all views ─── */}
+        {/* ─── PERMANENT PRIMARY RAIL (46px) — Unified #fafafa OpenCode surface ─── */}
         <div
           data-testid="primary-navigation-rail"
-          className="hidden md:flex h-full w-14 shrink-0 flex-col items-center gap-2 border-r border-neutral-200/80 bg-neutral-50 py-3 select-none z-[100]"
+          className="hidden md:flex h-full w-[46px] shrink-0 flex-col items-center gap-1 border-r border-[#efefef] bg-[#fafafa] py-3 select-none z-[100]"
         >
-          {/* Scheduled */}
-          <button
-            type="button"
-            onClick={onOpenScheduledTasks}
-            aria-label="Scheduled tasks"
-            data-tooltip="Scheduled tasks"
-            className={`group relative w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
-              activeView === "scheduled"
-                ? "bg-neutral-100 text-neutral-950 font-medium"
-                : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
-            }`}
-          >
-            <Clock size={16} strokeWidth={1.75} />
-            <span
-              role="tooltip"
-              className="pointer-events-none absolute left-full top-1/2 z-[110] ml-2 -translate-y-1/2 whitespace-nowrap border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-900 shadow-sm opacity-0 invisible transition-opacity group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
-            >
-              Scheduled tasks
-            </span>
-          </button>
-
-          {/* Benchmarks */}
-          <button
-            type="button"
-            onClick={() => onSelectView?.("benchmarks")}
-            aria-label="Benchmarks"
-            data-tooltip="Benchmarks"
-            className={`group relative w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
-              activeView === "benchmarks"
-                ? "bg-neutral-100 text-neutral-950 font-medium"
-                : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
-            }`}
-          >
-            <BarChart3 size={16} strokeWidth={1.75} />
-            <span
-              role="tooltip"
-              className="pointer-events-none absolute left-full top-1/2 z-[110] ml-2 -translate-y-1/2 whitespace-nowrap border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-900 shadow-sm opacity-0 invisible transition-opacity group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
-            >
-              Benchmarks
-            </span>
-          </button>
-
-          {/* Roadmaps */}
-          <button
-            type="button"
-            onClick={() => onSelectView?.("roadmaps")}
-            aria-label="Roadmaps"
-            data-tooltip="Roadmaps"
-            className={`group relative w-9 h-9 sm:w-8 sm:h-8 min-h-[36px] min-w-[36px] rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
-              activeView === "roadmaps"
-                ? "bg-neutral-100 text-neutral-950 font-medium"
-                : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
-            }`}
-          >
-            <GitFork size={16} strokeWidth={1.75} />
-            <span
-              role="tooltip"
-              className="pointer-events-none absolute left-full top-1/2 z-[110] ml-2 -translate-y-1/2 whitespace-nowrap border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-900 shadow-sm opacity-0 invisible transition-opacity group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
-            >
-              Roadmaps
-            </span>
-          </button>
+          {railItems.map((item) => {
+            const Icon = item.icon;
+            const isActiveRail = activeView === item.key;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={item.onClick}
+                aria-label={item.label}
+                data-tooltip={item.label}
+                className={`group relative flex h-[30px] w-[30px] items-center justify-center rounded-[7px] border-0 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
+                  isActiveRail
+                    ? "bg-[#e7e7e7] text-[#171717]"
+                    : "text-[#737373] hover:bg-[#f0f0f0] hover:text-[#171717]"
+                }`}
+              >
+                <Icon size={15} strokeWidth={1.6} />
+                <span
+                  role="tooltip"
+                  className="pointer-events-none invisible absolute left-full top-1/2 z-[110] ml-2 -translate-y-1/2 whitespace-nowrap rounded-md bg-neutral-900 px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-md transition-opacity group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
+                >
+                  {item.label}
+                </span>
+              </button>
+            );
+          })}
           {renderAccountMenu("rail")}
         </div>
 
-        {/* ─── DEDICATED SARA SIDEBAR (272px) — Opens across all views ─── */}
+        {/* ─── DEDICATED SARA SIDEBAR (248px) — OpenCode flat minimal #fafafa drawer ─── */}
         {isOpen && (
           <aside
             ref={sidebarRef}
             aria-label="Chat history"
-            className="absolute inset-y-0 left-0 z-40 flex h-full w-[272px] min-w-[272px] max-w-[272px] shrink-0 flex-col border-r border-neutral-200/80 bg-neutral-50 py-3 select-none shadow-[12px_0_36px_-28px_rgba(0,0,0,0.12)] transition-all duration-150 md:static md:w-[272px] md:shadow-none"
+            className="absolute inset-y-0 left-0 z-40 flex h-full w-[248px] min-w-[248px] max-w-[248px] shrink-0 flex-col border-r border-[#ebebeb] bg-[#fafafa] py-3 select-none shadow-[12px_0_36px_-28px_rgba(0,0,0,0.12)] transition-all duration-150 md:static md:w-[248px] md:border-r-0 md:bg-[#fafafa] md:shadow-none"
           >
-            {/* Top action row: Sara brand + Search + Collapse sidebar matching screenshot */}
-            <div className="flex items-center justify-between px-3.5 pb-2.5 mb-1">
-              <span className="font-semibold text-[16px] tracking-tight text-neutral-900 select-none">
-                Sara
-              </span>
-
+            {/* Workspace navigation matching OpenCode flat icon+label stack with Collapse aligned on row 1 */}
+            <nav aria-label="Workspace navigation" className="px-2 flex flex-col gap-0.5 shrink-0">
               <div className="flex items-center gap-1">
-                {renderAccountMenu("mobile")}
                 <button
                   type="button"
                   onClick={() => {
-                    setIsSearchOpen((prev) => !prev);
-                    if (isSearchOpen) setSearchQuery("");
+                    onSelectView?.("chat");
+                    onNewChat();
                   }}
-                  title="Search chats"
-                  aria-label="Search chats"
-                  className={`min-h-11 min-w-11 md:min-h-7 md:min-w-7 rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 ${
-                    isSearchOpen
-                      ? "bg-neutral-100 text-neutral-900"
-                      : "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
-                  }`}
+                  className="group min-w-0 flex-1 min-h-11 md:min-h-0 md:h-[30px] flex items-center gap-2.5 px-2 rounded-[7px] text-[13px] leading-[18px] font-normal text-[#737373] hover:text-[#171717] hover:bg-[#f0f0f0] transition-colors cursor-pointer border-0 text-left"
                 >
-                  <Search size={16} strokeWidth={1.75} />
+                  <SquarePen
+                    size={14.5}
+                    strokeWidth={1.6}
+                    className="text-[#737373] group-hover:text-[#171717] transition-colors shrink-0"
+                  />
+                  <span className="truncate">New chat</span>
                 </button>
+
                 <button
                   type="button"
                   onClick={onToggleOpen}
                   title="Collapse sidebar"
                   aria-label="Collapse sidebar"
-                  className="min-h-11 min-w-11 md:min-h-7 md:min-w-7 rounded-md flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0"
+                  className="flex min-h-11 min-w-11 md:min-h-0 md:min-w-0 md:h-[30px] md:w-[30px] shrink-0 items-center justify-center rounded-[7px] border-0 text-[#737373] transition-colors hover:bg-[#f0f0f0] hover:text-[#171717] cursor-pointer"
                 >
-                  <PanelLeft size={16} strokeWidth={1.75} />
+                  <PanelLeft size={15} strokeWidth={1.6} />
                 </button>
               </div>
-            </div>
 
-            {/* Search input when open */}
-            {isSearchOpen && (
-              <div className="px-3.5 mb-2">
-                <div className="flex items-center gap-2 bg-neutral-100/90 rounded-lg px-2.5 py-1.5 ring-1 ring-neutral-200/60">
-                  <Search size={14} className="text-neutral-400 shrink-0" />
+              {isSearchOpen ? (
+                <div className="flex min-h-11 md:min-h-0 md:h-[30px] items-center gap-2 rounded-[7px] border border-[#e5e5e5] bg-white px-2 shadow-[0_1px_2px_rgba(0,0,0,0.03)] focus-within:border-[#d4d4d4]">
+                  <Search size={14} strokeWidth={1.6} className="text-[#8c8c8c] shrink-0" />
                   <input
                     type="text"
                     autoFocus
                     placeholder="Search chats..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full bg-transparent text-[13px] text-neutral-900 placeholder:text-neutral-400 outline-none border-0 p-0"
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") {
+                        e.stopPropagation();
+                        e.nativeEvent.stopPropagation();
+                        setIsSearchOpen(false);
+                        setSearchQuery("");
+                      }
+                    }}
+                    className="w-full border-0 bg-transparent p-0 text-[13px] text-[#171717] placeholder:text-[#8c8c8c] outline-none"
                   />
-                  {searchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => setSearchQuery("")}
-                      className="text-neutral-400 hover:text-neutral-600 text-[11px] cursor-pointer border-0 bg-transparent"
-                    >
-                      ✕
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (searchQuery) {
+                        setSearchQuery("");
+                      } else {
+                        setIsSearchOpen(false);
+                      }
+                    }}
+                    aria-label={searchQuery ? "Clear search" : "Close search"}
+                    className="flex h-5 w-5 items-center justify-center rounded text-[#8c8c8c] hover:text-[#171717] cursor-pointer border-0 bg-transparent p-0"
+                  >
+                    <X size={13} strokeWidth={1.7} />
+                  </button>
                 </div>
-              </div>
-            )}
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setIsSearchOpen(true)}
+                  title="Search chats"
+                  aria-label="Search chats"
+                  className="group w-full min-h-11 md:min-h-0 md:h-[30px] flex items-center gap-2.5 px-2 rounded-[7px] text-[13px] leading-[18px] font-normal text-[#737373] hover:text-[#171717] hover:bg-[#f0f0f0] transition-colors cursor-pointer border-0 text-left"
+                >
+                  <Search
+                    size={14.5}
+                    strokeWidth={1.6}
+                    className="text-[#737373] group-hover:text-[#171717] transition-colors shrink-0"
+                  />
+                  <span>Search chats</span>
+                </button>
+              )}
 
-            {/* Navigation action list matching ChatGPT sidebar */}
-            <div className="px-1.5 mb-2 flex flex-col gap-0.5">
-              <button
-                type="button"
-                onClick={() => {
-                  onSelectView?.("chat");
-                  onNewChat();
-                }}
-                className="w-full min-h-11 flex items-center gap-2.5 px-2 py-2.5 md:py-1.5 rounded-lg text-[14px] leading-5 font-normal text-neutral-800 hover:text-neutral-950 hover:bg-neutral-100/70 transition-colors cursor-pointer border-0 text-left"
-              >
-                <SquarePen size={16} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
-                <span>New chat</span>
-              </button>
+              {workspaceNavItems.map((item) => {
+                const Icon = item.icon;
+                const isNavActive = activeView === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => onSelectView?.(item.key)}
+                    className={`group w-full min-h-11 md:min-h-0 md:h-[30px] flex items-center gap-2.5 px-2 rounded-[7px] text-[13px] leading-[18px] transition-colors cursor-pointer border-0 text-left ${
+                      isNavActive
+                        ? "bg-[#e7e7e7] text-[#171717] font-medium"
+                        : "text-[#737373] hover:text-[#171717] hover:bg-[#f0f0f0] font-normal"
+                    }`}
+                  >
+                    <Icon
+                      size={14.5}
+                      strokeWidth={1.6}
+                      className={`transition-colors shrink-0 ${
+                        isNavActive
+                          ? "text-[#171717]"
+                          : "text-[#737373] group-hover:text-[#171717]"
+                      }`}
+                    />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
 
-              <button
-                type="button"
-                onClick={() => onSelectView?.("projects")}
-                className={`w-full min-h-11 flex items-center gap-2.5 px-2 py-2.5 md:py-1.5 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
-                  activeView === "projects"
-                    ? "bg-neutral-100 text-neutral-950 font-medium"
-                    : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100/70 font-normal"
-                }`}
-              >
-                <ProjectsIcon size={16} className="text-neutral-600 shrink-0" />
-                <span>Projects</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onSelectView?.("artifacts")}
-                className={`w-full min-h-11 flex items-center gap-2.5 px-2 py-2.5 md:py-1.5 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
-                  activeView === "artifacts"
-                    ? "bg-neutral-100 text-neutral-950 font-medium"
-                    : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100/70 font-normal"
-                }`}
-              >
-                <Shapes size={16} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
-                <span>Artifacts</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onSelectView?.("chapters")}
-                className={`w-full min-h-11 flex items-center gap-2.5 px-2 py-2.5 md:py-1.5 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
-                  activeView === "chapters"
-                    ? "bg-neutral-100 text-neutral-950 font-medium"
-                    : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100/70 font-normal"
-                }`}
-              >
-                <BookOpen size={16} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
-                <span>Chapters</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onSelectView?.("customize")}
-                className={`w-full min-h-11 flex items-center gap-2.5 px-2 py-2.5 md:py-1.5 rounded-lg text-[14px] leading-5 transition-colors cursor-pointer border-0 text-left ${
-                  activeView === "customize"
-                    ? "bg-neutral-100 text-neutral-950 font-medium"
-                    : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100/70 font-normal"
-                }`}
-              >
-                <Briefcase size={16} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
-                <span>Customize</span>
-              </button>
-            </div>
-
-            {/* Recents section */}
-            <div className="mt-1 flex-1 min-h-0 flex flex-col overflow-y-auto px-1.5 pt-1 pb-3 no-native-scrollbar no-scrollbar">
+            {/* Recents section separated cleanly by whitespace (no horizontal border rule) */}
+            <div className="mt-4 flex-1 min-h-0 flex flex-col overflow-y-auto px-2 pb-3 no-native-scrollbar no-scrollbar">
               <ActiveRunsTray
                 runs={activeRuns}
                 activeRunKey={activeRunKey}
                 onSelectRun={onSelectRun}
                 onStopRun={onStopRun}
               />
-              <div className="px-2 pt-1 pb-1 text-[11px] font-medium text-neutral-400 uppercase tracking-wider select-none">
+              <div className="px-2 pb-1 text-[11px] font-medium text-[#a3a3a3] select-none">
                 Recents
               </div>
 
-              <div className="flex flex-col gap-0.5 mt-0.5">
+              <div className="flex flex-col gap-0.5">
                 {conversations.every((conversation) => conversation.isArchived) ? (
-                  <div className="px-2 py-4 text-[12px] text-neutral-400 font-normal select-none">
+                  <div className="px-2 py-2.5 text-[12.5px] text-[#8c8c8c] font-normal select-none">
                     No recent chats
                   </div>
                 ) : visibleConversations.length === 0 ? (
                   <div
-                    className="px-2 py-4 text-[12px] text-neutral-400 font-normal select-none"
+                    className="px-2 py-2.5 text-[12.5px] text-[#737373] font-normal select-none"
                     role="status"
                   >
                     No chats match “{searchQuery.trim()}”
                   </div>
                 ) : (
                   visibleConversations.map((conv) => {
-                    const isActive = conv.id === activeConversationId;
+                    const isActive = activeView === "chat" && conv.id === activeConversationId;
                     const isMenuOpen = menuOpenId === conv.id;
 
                     return (
@@ -652,10 +635,10 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                         key={conv.id}
                         role="group"
                         aria-label={`Conversation: ${conv.title}`}
-                        className={`group relative flex items-center justify-between rounded-lg px-2 py-1.5 text-[14px] leading-5 transition-colors select-none ${
+                        className={`group relative flex min-h-11 md:min-h-0 md:h-[30px] items-center justify-between rounded-[7px] px-2 text-[13px] leading-[18px] transition-colors select-none ${
                           isActive
-                            ? "bg-neutral-100 text-neutral-950 font-medium"
-                            : "text-neutral-700 hover:text-neutral-950 hover:bg-neutral-50/90 font-normal"
+                            ? "bg-[#e7e7e7] text-[#171717] font-medium"
+                            : "text-[#737373] hover:text-[#171717] hover:bg-[#f0f0f0] font-normal"
                         }`}
                       >
                         <div className="flex items-center gap-2 min-w-0 flex-1 pr-1">
@@ -694,7 +677,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                                 }
                                 setEditingId(null);
                               }}
-                              className="w-full bg-white border-0 ring-1 ring-neutral-300 rounded px-1.5 py-0.5 text-[12px] text-neutral-900 outline-none"
+                              className="w-full bg-white border-0 ring-1 ring-neutral-300 rounded px-1.5 py-0.5 text-[12.5px] text-neutral-900 outline-none"
                             />
                           ) : (
                             <button
@@ -704,7 +687,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                                 onSelectConversation(conv.id);
                               }}
                               aria-current={isActive ? "true" : undefined}
-                              className="min-w-0 flex-1 truncate rounded-sm text-left text-[13px] outline-none border-0 focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-1"
+                              className="min-w-0 flex-1 truncate rounded-sm text-left text-[13px] leading-[18px] outline-none border-0 focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-1"
                             >
                               {conv.title}
                             </button>
@@ -729,15 +712,33 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                             </span>
                           )}
 
+                          {conv.isPinned && !isMenuOpen && (
+                            <Pin
+                              size={11}
+                              strokeWidth={1.7}
+                              className="hidden sm:block text-[#737373] fill-[#a3a3a3]/60 shrink-0 sm:group-hover:hidden sm:group-focus-within:hidden"
+                              aria-hidden="true"
+                            />
+                          )}
+
                           {/* Three dots (...) and Pin actions */}
                           <div
-                            className={`chat-sidebar-conversation-actions flex items-center gap-0.5 ${
-                              isActive || isMenuOpen || conv.isPinned
-                                ? "opacity-100"
-                                : "opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
-                            } transition-opacity`}
+                            className={`chat-sidebar-conversation-actions flex items-center gap-0.5 transition-opacity sm:absolute sm:inset-y-0 sm:right-1 sm:rounded-r-[7px] sm:pr-0.5 sm:flex sm:items-center ${
+                              isActive ? "sm:bg-[#e7e7e7]" : "sm:bg-[#f0f0f0]"
+                            } ${
+                              isMenuOpen
+                                ? "opacity-100 sm:pointer-events-auto"
+                                : "opacity-100 sm:pointer-events-none sm:opacity-0 sm:group-hover:pointer-events-auto sm:group-hover:opacity-100 sm:group-focus-within:pointer-events-auto sm:group-focus-within:opacity-100"
+                            }`}
                           >
-                            {/* Three dots button */}
+                            <span
+                              aria-hidden="true"
+                              className={`pointer-events-none hidden sm:block absolute right-full inset-y-0 w-5 ${
+                                isActive
+                                  ? "bg-gradient-to-r from-transparent to-[#e7e7e7]"
+                                  : "bg-gradient-to-r from-transparent to-[#f0f0f0]"
+                              }`}
+                            />
                             <button
                               type="button"
                               onClick={(e) => {
@@ -750,7 +751,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                                   const sidebarRect = sidebarRef.current?.getBoundingClientRect();
                                   const rawLeft =
                                     (sidebarRect ? sidebarRect.right : rect.right) + 8;
-                                  const menuWidth = 192;
+                                  const menuWidth = 176;
                                   const left =
                                     rawLeft + menuWidth > window.innerWidth - 8
                                       ? Math.max(8, window.innerWidth - menuWidth - 8)
@@ -765,12 +766,11 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                               }}
                               title="More options"
                               aria-label="More options"
-                              className="w-7 h-7 sm:w-6 sm:h-6 rounded-md flex items-center justify-center text-neutral-400 hover:text-neutral-800 hover:bg-neutral-200/60 transition-colors cursor-pointer border-0"
+                              className="w-7 h-7 sm:w-6 sm:h-6 rounded-md flex items-center justify-center text-[#737373] hover:text-[#171717] hover:bg-black/[0.06] transition-colors cursor-pointer border-0"
                             >
                               <MoreHorizontal size={14} />
                             </button>
 
-                            {/* Pin button */}
                             <button
                               type="button"
                               onClick={(e) => {
@@ -779,16 +779,16 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                               }}
                               title={conv.isPinned ? "Unpin chat" : "Pin chat"}
                               aria-label={conv.isPinned ? "Unpin chat" : "Pin chat"}
-                              className={`w-7 h-7 sm:w-6 sm:h-6 rounded-md flex items-center justify-center transition-colors cursor-pointer border-0 ${
+                              className={`w-7 h-7 sm:w-6 sm:h-6 rounded-md items-center justify-center transition-colors cursor-pointer border-0 ${
                                 conv.isPinned
-                                  ? "text-neutral-900 bg-neutral-200/70"
-                                  : "text-neutral-400 hover:text-neutral-800 hover:bg-neutral-200/60"
+                                  ? "flex text-[#171717] hover:bg-black/[0.06]"
+                                  : "hidden sm:flex text-[#737373] hover:text-[#171717] hover:bg-black/[0.06]"
                               }`}
                             >
                               <Pin
-                                size={14}
-                                strokeWidth={1.75}
-                                className={conv.isPinned ? "fill-neutral-900" : ""}
+                                size={13}
+                                strokeWidth={1.7}
+                                className={conv.isPinned ? "fill-[#171717]" : ""}
                               />
                             </button>
                           </div>
@@ -798,6 +798,11 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                   })
                 )}
               </div>
+            </div>
+
+            {/* Mobile bottom account footer */}
+            <div className="mt-auto shrink-0 border-t border-[#efefef] px-2 pt-2 md:hidden">
+              {renderAccountMenu("mobile")}
             </div>
 
             {/* Floating Options Menu on the Right Side of the Sidebar */}
@@ -810,9 +815,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                   top: `${menuPosition.top}px`,
                   left: `${menuPosition.left}px`,
                 }}
-                className="w-48 rounded-2xl bg-white border-0 shadow-2xl ring-1 ring-black/5 py-1.5 z-50 text-[12px] animate-in fade-in zoom-in-95 duration-100 select-none text-neutral-700"
+                className="w-44 rounded-xl border border-black/[0.08] bg-white py-1 shadow-[0_8px_24px_-6px_rgba(0,0,0,0.12)] z-50 text-[12.5px] animate-in fade-in zoom-in-95 duration-100 select-none text-neutral-700"
               >
-                {/* Rename */}
                 <button
                   type="button"
                   onClick={() => {
@@ -821,13 +825,12 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                     setMenuOpenId(null);
                     setMenuPosition(null);
                   }}
-                  className="w-full text-left px-3 py-1.5 flex items-center gap-2.5 hover:bg-neutral-50 transition-colors cursor-pointer border-0"
+                  className="w-full h-8 text-left px-2.5 flex items-center gap-2.5 hover:bg-neutral-100/80 hover:text-neutral-950 transition-colors cursor-pointer border-0"
                 >
-                  <Pencil size={14} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
+                  <Pencil size={13.5} strokeWidth={1.7} className="text-neutral-500 shrink-0" />
                   <span>Rename</span>
                 </button>
 
-                {/* Pin */}
                 <button
                   type="button"
                   onClick={() => {
@@ -835,15 +838,14 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                     setMenuOpenId(null);
                     setMenuPosition(null);
                   }}
-                  className="w-full text-left px-3 py-1.5 flex items-center gap-2.5 hover:bg-neutral-50 transition-colors cursor-pointer border-0"
+                  className="w-full h-8 text-left px-2.5 flex items-center gap-2.5 hover:bg-neutral-100/80 hover:text-neutral-950 transition-colors cursor-pointer border-0"
                 >
-                  <Pin size={14} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
+                  <Pin size={13.5} strokeWidth={1.7} className="text-neutral-500 shrink-0" />
                   <span>{menuConv.isPinned ? "Unpin" : "Pin"}</span>
                 </button>
 
                 <div className="my-1 border-t border-neutral-100" />
 
-                {/* Archive */}
                 <button
                   type="button"
                   onClick={() => {
@@ -851,13 +853,12 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                     setMenuOpenId(null);
                     setMenuPosition(null);
                   }}
-                  className="w-full text-left px-3 py-1.5 flex items-center gap-2.5 hover:bg-neutral-50 transition-colors cursor-pointer border-0"
+                  className="w-full h-8 text-left px-2.5 flex items-center gap-2.5 hover:bg-neutral-100/80 hover:text-neutral-950 transition-colors cursor-pointer border-0"
                 >
-                  <Archive size={14} strokeWidth={1.75} className="text-neutral-600 shrink-0" />
+                  <Archive size={13.5} strokeWidth={1.7} className="text-neutral-500 shrink-0" />
                   <span>Archive</span>
                 </button>
 
-                {/* Delete */}
                 <button
                   type="button"
                   onClick={(e) => {
@@ -865,9 +866,9 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                     setMenuOpenId(null);
                     setMenuPosition(null);
                   }}
-                  className="w-full text-left px-3 py-1.5 flex items-center gap-2.5 hover:bg-neutral-100 text-neutral-900 transition-colors cursor-pointer border-0"
+                  className="w-full h-8 text-left px-2.5 flex items-center gap-2.5 text-red-600 hover:bg-red-50 transition-colors cursor-pointer border-0"
                 >
-                  <Trash2 size={14} strokeWidth={1.75} className="text-neutral-900 shrink-0" />
+                  <Trash2 size={13.5} strokeWidth={1.7} className="text-red-500 shrink-0" />
                   <span>Delete</span>
                 </button>
               </div>

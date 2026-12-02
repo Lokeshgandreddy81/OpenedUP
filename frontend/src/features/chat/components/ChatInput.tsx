@@ -884,7 +884,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           className={`relative flex flex-col gap-0 rounded-xl bg-white transition-colors duration-150 sm:min-h-[88px] ${
             chapterContextLabel
               ? "border-0 bg-neutral-50/70 shadow-none"
-              : "border border-[#dbdbdb] bg-white shadow-none"
+              : "border border-[#e7e7e7] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)] focus-within:border-[#dcdcdc]"
           } ${isFileDragActive ? "bg-blue-50 ring-2 ring-blue-500/40 border-blue-400" : ""}`}
         >
           {/* Hidden file input for plus/attachment */}
@@ -1043,11 +1043,11 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   : placeholder
             }
             rows={1}
-            className="chat-composer-input w-full resize-none select-text bg-transparent ps-4 pe-[12px] pt-4 pb-2 text-[13px] font-[440] leading-[20px] tracking-normal text-[#161616] text-left outline-none placeholder:font-[440] placeholder:text-[#808080] placeholder:text-[13px] min-h-11 max-h-[180px] overflow-y-auto"
+            className="chat-composer-input w-full resize-none select-text bg-transparent ps-4 pe-[12px] pt-4 pb-2 text-[13px] font-[440] leading-[20px] tracking-normal text-[#161616] text-left outline-none placeholder:font-[440] placeholder:text-[#8c8c8c] placeholder:text-[13px] min-h-11 max-h-[180px] overflow-y-auto"
           />
 
           {/* Bottom action row: Plus on left, Model selector + Stop/Send on right */}
-          <div className="chat-composer-actions mt-auto flex h-11 shrink-0 items-center justify-between select-none px-2 pt-0">
+          <div className="chat-composer-actions mt-auto flex min-h-11 sm:h-11 shrink-0 items-center justify-between select-none px-0.5 sm:px-2 pb-1 sm:pb-0">
             {/* Left: Add context / file plus icon with popover menu */}
             {chapterContextLabel ? (
               <div
@@ -1245,7 +1245,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             )}
 
             {/* Model selection stays beside Add; send remains anchored at the far edge. */}
-            <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2">
+            <div className="-ms-1.5 flex min-w-0 flex-1 items-center gap-1 sm:ms-0 sm:gap-2">
 
               {/* Model selector dropdown */}
               <div className="relative mr-auto" ref={dropdownRef}>
@@ -1307,9 +1307,9 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   <span className="chat-model-label hidden text-[12px] min-[361px]:inline lg:hidden">Model</span>
                   <span className="chat-model-label-short text-[12px] min-[361px]:hidden lg:hidden">AI</span>
                   <ChevronDown
-                    size={11}
+                    size={12}
                     strokeWidth={2}
-                    className={`text-neutral-400 transition-transform duration-150 ${
+                    className={`text-neutral-500 transition-transform duration-150 ${
                       isModelDropdownOpen ? "rotate-180" : ""
                     }`}
                   />
@@ -1704,21 +1704,25 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                             : "Queue follow-up"
                       }
                       aria-label={visibleIsReadingFiles ? "Reading files…" : "Queue follow-up"}
-                      className={`group h-11 w-11 sm:h-[28px] sm:w-[28px] flex items-center justify-center rounded-md border-0 bg-[#dbdbdb] text-white shadow-none transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
-                        !isQueueFull &&
-                        !isSendDisabled &&
-                        !visibleIsReadingFiles &&
-                        !isImageCapabilityBlocked &&
-                        (Boolean(visibleText.trim()) || visibleAttachments.length > 0)
-                          ? "bg-[#dbdbdb] text-white hover:bg-[#c4c4c4] active:scale-95 cursor-pointer"
-                          : "bg-[#dbdbdb] text-white opacity-40 cursor-not-allowed"
-                      }`}
+                      className="group h-11 w-11 sm:h-[28px] sm:w-[28px] flex items-center justify-center rounded-md border-0 bg-transparent p-0 shadow-none transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                     >
-                      {visibleIsReadingFiles ? (
-                        <LoaderCircle size={15} className="animate-spin text-neutral-500" />
-                      ) : (
-                        <ArrowUp size={16} strokeWidth={2.5} />
-                      )}
+                      <span
+                        className={`flex h-8 w-8 sm:h-[28px] sm:w-[28px] items-center justify-center rounded-md transition-all duration-150 ${
+                          !isQueueFull &&
+                          !isSendDisabled &&
+                          !visibleIsReadingFiles &&
+                          !isImageCapabilityBlocked &&
+                          (Boolean(visibleText.trim()) || visibleAttachments.length > 0)
+                            ? "bg-neutral-900 text-white hover:bg-neutral-800 active:scale-95 cursor-pointer"
+                            : "bg-[#b4b4b4] text-white opacity-100 cursor-not-allowed"
+                        }`}
+                      >
+                        {visibleIsReadingFiles ? (
+                          <LoaderCircle size={15} className="animate-spin text-neutral-500" />
+                        ) : (
+                          <ArrowUp size={16} strokeWidth={2.5} />
+                        )}
+                      </span>
                     </button>
                   )}
                 <button
@@ -1726,9 +1730,11 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   onClick={() => onStopThinking?.()}
                   title="Stop generation"
                   aria-label="Stop generation"
-                  className="inline-flex h-11 w-11 sm:h-[28px] sm:w-[28px] items-center justify-center rounded-md border-0 bg-[#dbdbdb] text-white shadow-none transition-all hover:bg-[#c4c4c4] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer"
+                  className="inline-flex h-11 w-11 sm:h-[28px] sm:w-[28px] items-center justify-center rounded-md border-0 bg-transparent p-0 shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer"
                 >
-                  <Square size={12} fill="currentColor" strokeWidth={0} />
+                  <span className="flex h-8 w-8 sm:h-[28px] sm:w-[28px] items-center justify-center rounded-md bg-neutral-900 text-white transition-all hover:bg-neutral-800 active:scale-95">
+                    <Square size={12} fill="currentColor" strokeWidth={0} />
+                  </span>
                 </button>
                 </div>
               ) : (
@@ -1752,29 +1758,36 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                           : "Send message"
                   }
                   aria-label={visibleIsReadingFiles ? "Reading files…" : "Send message"}
-                  className={`group h-11 w-11 rounded-md sm:h-[28px] sm:w-[28px] flex items-center justify-center transition-all duration-150 border-0 bg-[#dbdbdb] text-white shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                  className={`group h-11 w-11 rounded-md sm:h-[28px] sm:w-[28px] flex items-center justify-center border-0 bg-transparent p-0 shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
                     (Boolean(visibleText.trim()) || visibleAttachments.length > 0) &&
                     !isImageCapabilityBlocked
-                      ? chapterContextLabel
-                        ? "bg-[#dbdbdb] text-white active:scale-95 cursor-pointer"
-                        : "bg-[#dbdbdb] text-white hover:bg-[#c4c4c4] active:scale-95 cursor-pointer"
-                      : "bg-[#dbdbdb] text-white opacity-40 cursor-not-allowed scale-100"
+                      ? "cursor-pointer"
+                      : "cursor-not-allowed"
                   }`}
                 >
-                  {visibleIsReadingFiles ? (
-                    <LoaderCircle size={15} className="animate-spin text-neutral-500" />
-                  ) : (
-                    <ArrowUp
-                      size={16}
-                      strokeWidth={2.5}
-                      className={`transition-transform duration-150 ${
-                        !chapterContextLabel &&
-                        (Boolean(visibleText.trim()) || visibleAttachments.length > 0)
-                          ? "group-hover:-translate-y-0.5"
-                          : ""
-                      }`}
-                    />
-                  )}
+                  <span
+                    className={`flex h-8 w-8 sm:h-[28px] sm:w-[28px] items-center justify-center rounded-md transition-all duration-150 ${
+                      (Boolean(visibleText.trim()) || visibleAttachments.length > 0) &&
+                      !isImageCapabilityBlocked
+                        ? "bg-neutral-900 text-white hover:bg-neutral-800 active:scale-95"
+                        : "bg-[#b4b4b4] text-white opacity-100"
+                    }`}
+                  >
+                    {visibleIsReadingFiles ? (
+                      <LoaderCircle size={15} className="animate-spin text-neutral-500" />
+                    ) : (
+                      <ArrowUp
+                        size={16}
+                        strokeWidth={2.5}
+                        className={`transition-transform duration-150 ${
+                          !chapterContextLabel &&
+                          (Boolean(visibleText.trim()) || visibleAttachments.length > 0)
+                            ? "group-hover:-translate-y-0.5"
+                            : ""
+                        }`}
+                      />
+                    )}
+                  </span>
                 </button>
               )}
             </div>

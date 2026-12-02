@@ -59,7 +59,7 @@ function CoordinationSummary({ swarm }: { swarm: ChatSwarmState }) {
   const caveats = swarm.digest?.unresolvedCaveats.slice(0, 4) ?? [];
   if (!decisions.length && !resolved.length && !caveats.length) return null;
   return (
-    <section aria-label="Coordination summary" className="mt-3 max-w-2xl space-y-2 rounded-lg border border-neutral-200 bg-white px-3 py-2.5 text-xs text-neutral-700 dark:border-neutral-200 dark:bg-white dark:text-neutral-700">
+    <section aria-label="Coordination summary" className="mt-3 w-full space-y-2 rounded-lg border border-black/[0.07] bg-white px-3 py-2.5 text-[12px] font-[440] text-[#5c5c5c]">
       {decisions.length > 0 && <div><h3 className="font-medium text-neutral-900">Agreed constraints</h3><ul className="mt-1 list-disc space-y-1 pl-4">{decisions.map((decision) => <li key={decision}>{decision}</li>)}</ul></div>}
       {resolved.length > 0 && <div><h3 className="font-medium text-neutral-900">Resolved coordination</h3><ul className="mt-1 list-disc space-y-1 pl-4">{resolved.map((item) => <li key={item}>{item}</li>)}</ul></div>}
       {caveats.length > 0 && <div><h3 className="font-medium text-neutral-900">Caveats</h3><ul className="mt-1 list-disc space-y-1 pl-4">{caveats.map((item) => <li key={item}>{item}</li>)}</ul></div>}
@@ -162,27 +162,24 @@ export function AgentSwarmPanel({
     <section aria-label="Agent activity" data-testid="chat-agent-swarm" className="w-full bg-transparent select-text">
       {totalCount === 0 ? (
         <>
-          <p
-            className="mb-2 inline-flex h-9 w-fit max-w-full items-center gap-2 rounded-[8px] bg-neutral-100 px-3 text-[13px] font-[530] text-neutral-800 dark:bg-neutral-100 dark:text-neutral-800"
+          <div
+            className="mb-2 inline-flex h-9 w-fit max-w-full items-center gap-2 rounded-[8px] border-0 bg-[#f2f2f2] px-3 text-[13px] font-[530] leading-5 tracking-[-0.04px] text-[#161616]"
             role="status"
             aria-live="polite"
             data-testid={isDelegating ? "chat-agent-delegating" : undefined}
             data-component={isDelegating ? "task-tool-delegating" : undefined}
           >
-            {isDelegating && (
-              <span
-                aria-hidden="true"
-                className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-neutral-300 border-t-neutral-700 motion-reduce:animate-none"
-              />
-            )}
-            {isDelegating ? "Delegating subagents…" : completionLabel}
-          </p>
+            {isDelegating && <SubagentProgressIndicator />}
+            <span className={isDelegating ? "opencode-shimmer-text min-w-0 truncate" : "min-w-0 truncate"}>
+              {isDelegating ? "Delegating subagents…" : completionLabel}
+            </span>
+          </div>
           <ActivityTimeline activities={activities} />
         </>
       ) : (
         <>
           {swarm.planningFallback && (
-            <p className="mb-2 text-xs text-neutral-500 dark:text-neutral-600" role="status">
+            <p className="mb-2 text-[12px] font-[440] text-[#808080]" role="status">
               Built-in assignments · planner unavailable
             </p>
           )}
@@ -191,23 +188,26 @@ export function AgentSwarmPanel({
             aria-expanded={isExpanded}
             aria-label={`${isExpanded ? "Hide" : "Show"} ${countLabel}`}
             onClick={() => setIsExpanded((previous) => !previous)}
-            className="mb-2 inline-flex h-9 min-w-0 items-center gap-2 rounded-[8px] bg-neutral-100 px-3 text-[13px] font-medium text-neutral-800 shadow-2xs transition-colors hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 dark:bg-neutral-100 dark:text-neutral-800 dark:hover:bg-neutral-200 dark:focus-visible:ring-neutral-300"
+            className="mb-2 inline-flex h-8 min-w-0 items-center gap-2 rounded-[8px] border-0 bg-[#f2f2f2] px-2.5 text-[13px] font-[530] tracking-[-0.04px] text-[#161616] transition-colors hover:bg-[#eaeaea]"
           >
-            <span className="truncate">{completionLabel}</span>
+            {(hasRunningAgents || isDelegating) && <SubagentProgressIndicator />}
+            <span className={`truncate ${hasRunningAgents || isDelegating ? "opencode-shimmer-text" : ""}`}>
+              {completionLabel}
+            </span>
             {!hasRunningAgents && (
-              <span className="shrink-0 rounded-full bg-neutral-100 px-2 py-0.5 text-xs tabular-nums text-neutral-700 dark:bg-neutral-50 dark:text-neutral-700">
+              <span className="shrink-0 rounded-full border-0 bg-white px-2 py-0.5 text-[12px] font-[440] tabular-nums text-[#5c5c5c]">
                 {countLabel}
               </span>
             )}
             <ChevronDown
-              size={14}
+              size={13}
               aria-hidden="true"
-              className={`transition-transform ${isExpanded ? "rotate-180" : ""}`}
+              className={`text-[#5c5c5c] transition-transform ${isExpanded ? "rotate-180" : ""}`}
             />
           </button>
           <div className="chat-activity-collapse" data-open={isExpanded} aria-hidden={!isExpanded}>
             <div>
-              <ul className="space-y-1.5 pt-2" aria-label="Subagents">
+              <ul className="space-y-1.5 pt-1.5" aria-label="Subagents">
                 {swarm.agents.map((agent) => {
                   const stateLabel = statusLabel(agent.status, agent.reviewStatus);
                   const activeToolEvent = swarm.toolEvents.find(
@@ -229,25 +229,25 @@ export function AgentSwarmPanel({
                         data-agent-status={agent.status}
                         data-review-status={agent.reviewStatus ?? "none"}
                         data-component="task-tool-card"
-                        className="group flex w-full min-w-0 items-center gap-2 rounded-none border-0 bg-transparent p-0 text-left text-[13px] text-neutral-900 shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 dark:text-neutral-900 dark:focus-visible:ring-neutral-300"
+                        className="group flex w-full min-w-0 items-center gap-2 rounded-none border-0 bg-transparent p-0 text-left text-[13px] text-neutral-900 shadow-none dark:text-neutral-900"
                       >
                         <div data-component="task-tool-surface" className="flex min-w-0 flex-1 items-center gap-2 rounded-[8px] bg-neutral-100 px-3 py-2">
                           {agent.status === "running" && <SubagentProgressIndicator testId="subagent-progress-indicator" />}
-                          <span data-component="task-tool-title" className="h-5 shrink-0 text-[13px] font-[530] leading-5 tracking-[-0.04px] text-neutral-900">
+                          <span data-component="task-tool-title" className="h-5 shrink-0 text-[13px] font-[530] leading-5 tracking-[-0.04px] text-[#161616]">
                             {agent.name}
                           </span>
                           {activeToolEvent ? (
-                            <span data-slot="basic-tool-tool-subtitle" className="min-w-0 flex-1 truncate text-[13px] font-[440] leading-5 tracking-[-0.04px] text-neutral-900">
+                            <span data-slot="basic-tool-tool-subtitle" className="min-w-0 flex-1 truncate text-[13px] font-[440] leading-5 tracking-[-0.04px] text-[#5c5c5c]">
                               {activeToolEvent.summary}
                             </span>
                           ) : toolSummary ? (
-                            <span data-slot="basic-tool-tool-subtitle" className="min-w-0 flex-1 truncate text-[13px] font-[440] leading-5 tracking-[-0.04px] text-neutral-900" data-testid="chat-agent-tool-summary">
+                            <span data-slot="basic-tool-tool-subtitle" className="min-w-0 flex-1 truncate text-[13px] font-[440] leading-5 tracking-[-0.04px] text-[#5c5c5c]" data-testid="chat-agent-tool-summary">
                               {toolSummary.calls} {toolSummary.calls === 1 ? "check" : "checks"} · {toolSummary.partialEvidence ? "partial evidence" : `${toolSummary.grounded} grounded`}
                             </span>
                           ) : null}
                         </div>
-                        <div data-component="task-tool-action" className="-translate-x-1 flex w-0 shrink-0 items-center justify-center overflow-hidden text-neutral-400 opacity-0 transition-[width,margin,opacity,transform] duration-150 group-hover:ml-0.5 group-hover:w-4 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:ml-0.5 group-focus-visible:w-4 group-focus-visible:translate-x-0 group-focus-visible:opacity-100 [@media(hover:none)]:ml-0.5 [@media(hover:none)]:w-4 [@media(hover:none)]:translate-x-0 [@media(hover:none)]:opacity-100">
-                          <ChevronRight size={14} aria-hidden="true" />
+                        <div data-component="task-tool-action" className="-translate-x-1 flex w-0 shrink-0 items-center justify-center overflow-hidden text-[#808080] opacity-0 transition-[width,margin,opacity,transform] duration-150 group-hover:ml-0.5 group-hover:w-4 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:ml-0.5 group-focus-visible:w-4 group-focus-visible:translate-x-0 group-focus-visible:opacity-100 [@media(hover:none)]:ml-0.5 [@media(hover:none)]:w-4 [@media(hover:none)]:translate-x-0 [@media(hover:none)]:opacity-100">
+                          <ChevronRight size={13} aria-hidden="true" />
                         </div>
                       </button>
                     </li>
@@ -256,15 +256,15 @@ export function AgentSwarmPanel({
               </ul>
               <ActivityTimeline activities={activities} />
               {coordinationMessages.length > 0 && (
-                <section aria-label="Agent coordination" className="mt-3 border-t border-neutral-200 pt-3">
-                  <h3 className="mb-2 font-serif text-sm text-neutral-800">Coordination history</h3>
+                <section aria-label="Agent coordination" className="mt-3 border-t border-black/[0.06] pt-3">
+                  <h3 className="mb-2 text-[13px] font-[530] tracking-[-0.04px] text-[#161616]">Coordination history</h3>
                   <ol className="space-y-1.5">
                     {coordinationMessages.map((message) => {
                       const from = message.from === "coordinator" ? "Coordinator" : message.from === "Sara" ? "Sara" : swarm.agents.find((agent) => agent.id === message.from || agent.name === message.from)?.name ?? message.from;
                       const to = message.to === "coordinator" ? "Coordinator" : message.to === "Sara" ? "Sara" : swarm.agents.find((agent) => agent.id === message.to || agent.name === message.to)?.name ?? message.to;
                       const kind = message.kind === "reconciliation" ? "Conflict resolution" : message.kind === "followup" ? "Follow-up" : message.kind === "verification" ? "Verification" : message.kind === "update" ? "Update" : message.kind === "decision" ? "Decision" : "Handoff";
                       const status = message.status === "failed" ? "Reply unavailable" : message.status === "sent" ? "Awaiting reply" : message.status === "completed" ? "Reply received" : "In progress";
-                      return <li key={message.id} className="flex min-w-0 flex-wrap items-center gap-x-2 text-xs text-neutral-600"><span className="font-medium">{kind}</span><span>{from} → {to}</span><span className="text-neutral-400">{status}</span></li>;
+                      return <li key={message.id} className="flex min-w-0 flex-wrap items-center gap-x-2 text-[12px] font-[440] text-[#5c5c5c]"><span className="font-[530] text-[#161616]">{kind}</span><span>{from} → {to}</span><span className="rounded-full bg-[#f5f5f5] px-2 py-0.5 text-[11px] font-[500] text-[#5c5c5c]">{status}</span></li>;
                     })}
                   </ol>
                 </section>

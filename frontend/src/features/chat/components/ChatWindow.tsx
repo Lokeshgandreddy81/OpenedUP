@@ -1561,8 +1561,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Chat"
+      data-chat-surface="opencode"
       tabIndex={-1}
-      className="fixed inset-0 z-50 bg-white flex font-sans select-none overflow-hidden text-neutral-900 animate-in fade-in duration-150 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
+      className="fixed inset-0 z-50 bg-white md:bg-[#fafafa] flex font-sans select-none overflow-hidden text-[#161616] animate-in fade-in duration-150 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
     >
       {/* Left history and navigation drawer */}
       <ChatSidebar
@@ -1649,7 +1650,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           onClick={() => setIsSidebarOpen(true)}
           title="Open sidebar"
           aria-label="Open sidebar"
-          className="fixed top-2.5 left-3 sm:left-[64px] z-30 h-11 w-11 md:h-8 md:w-8 rounded-full flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0 bg-transparent shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+          className="fixed top-2.5 left-3 sm:left-[54px] z-30 h-11 w-11 md:h-7 md:w-7 rounded-[7px] flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-[#ededed] transition-colors cursor-pointer border-0 bg-transparent shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
         >
           <PanelLeft size={16} strokeWidth={1.75} />
         </button>
@@ -1658,10 +1659,16 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       {activeView === "chat" ? (
         <main
           aria-label="Chat canvas"
-          className="relative flex h-full min-w-0 flex-1 flex-col justify-between overflow-hidden bg-white"
+          className={`relative flex h-full min-w-0 flex-1 flex-col justify-between bg-white md:my-2 md:mr-2 md:h-[calc(100%-1rem)] md:rounded-xl md:border md:border-[#ededed] ${
+            !isSidebarOpen ? "md:ml-2" : ""
+          } ${diagramPreviewFullscreen ? "!z-[150] !overflow-visible" : "overflow-hidden"}`}
         >
           {/* Top Header Bar: Responsive Navigation, Brand, Temporary Chat Indicator & Profile */}
-          <header className="w-full flex items-center justify-between gap-3 px-4 sm:px-6 py-3 z-30 shrink-0 relative bg-white border-b-0">
+          <header
+            className={`w-full min-h-[48px] flex items-center justify-between gap-3 px-4 sm:px-5 py-2 z-30 shrink-0 relative bg-white ${
+              currentMessages.length > 0 ? "border-b border-black/[0.06]" : "border-b-0"
+            }`}
+          >
             {/* Left: Sidebar toggle (when sidebar closed) + Conversation Title with subtle dropdown chevron */}
             <div className="flex items-center gap-2 min-w-0">
               {!isSidebarOpen && (
@@ -1670,7 +1677,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                   onClick={() => setIsSidebarOpen(true)}
                   title="Open sidebar"
                   aria-label="Open sidebar"
-                  className="h-11 w-11 md:h-8 md:w-8 rounded-full flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                  className="h-11 w-11 md:h-7 md:w-7 rounded-[7px] flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-[#ededed] transition-colors cursor-pointer border-0 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                 >
                   <PanelLeft size={16} strokeWidth={1.75} />
                 </button>
@@ -1678,12 +1685,12 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               {currentMessages.length > 0 && (isTemporaryChat || activeConversation?.title) && (
                 <div className="flex items-center gap-1.5 min-w-0 group cursor-default">
                   <p
-                    className="truncate text-[14px] font-semibold text-neutral-800 max-w-[240px] sm:max-w-[400px] md:max-w-[560px]"
+                    className="truncate text-[13px] font-[530] tracking-[-0.04px] text-[#161616] max-w-[240px] sm:max-w-[400px] md:max-w-[560px]"
                     title={isTemporaryChat ? "Temporary chat" : activeConversation?.title || ""}
                   >
                     {isTemporaryChat ? "Temporary chat" : activeConversation?.title}
                   </p>
-                  <ChevronDown size={14} className="text-neutral-400 shrink-0" />
+                  <ChevronDown size={13} className="text-[#808080] shrink-0" />
                 </div>
               )}
             </div>
@@ -1703,11 +1710,13 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       : "Turn on temporary chat (history not saved)"
                   }
                   aria-label="Temporary chat"
-                  className="inline-flex h-11 w-11 items-center justify-center border-0 bg-transparent p-0 text-neutral-500 transition-colors hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                  className={`inline-flex h-11 w-11 md:h-8 md:w-8 items-center justify-center rounded-md border-0 p-0 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer ${
+                    isTemporaryChat ? "bg-neutral-100 text-neutral-900" : "bg-transparent text-neutral-500"
+                  }`}
                 >
                   <GhostIcon
-                    size={14}
-                    className={isTemporaryChat ? "text-neutral-600" : "text-neutral-500"}
+                    size={15}
+                    className={isTemporaryChat ? "text-neutral-800" : "text-neutral-500"}
                   />
                 </button>
               )}
@@ -1715,8 +1724,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           </header>
 
           {isEmptyChat ? (
-            <div className="relative flex w-full flex-1 flex-col items-center justify-center overflow-hidden bg-white px-4 select-none animate-in fade-in duration-200">
-              <div className="relative z-10 flex w-full max-w-[72.5rem] -translate-y-10 flex-col items-center px-4 sm:px-6">
+            <div className="relative flex w-full flex-1 flex-col items-center justify-center overflow-hidden bg-white px-2 sm:px-4 select-none animate-in fade-in duration-200">
+              <div className="relative z-10 flex w-full max-w-[72.5rem] -translate-y-10 flex-col items-center px-2 sm:px-6">
                 {/* Hero Heading */}
                 {isTemporaryChat ? (
                   <div className="mb-6 text-center animate-landing-hero">
@@ -1738,11 +1747,23 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       className="m-0 flex w-full justify-center leading-none"
                       data-testid="chat-home-wordmark"
                     >
-                      <img
-                        src="/logos/sara-wordmark.svg"
-                        alt=""
-                        className="h-auto w-[clamp(16rem,30vw,23rem)] opacity-[0.08]"
-                      />
+                      <span className="relative block w-[clamp(16rem,30vw,23rem)]">
+                        <svg
+                          viewBox="0 0 1083 288"
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 h-full w-full"
+                        >
+                          <path
+                            fill="#f7f7f7"
+                            d="M 62 179 L 190 179 L 186 206 L 62 206 Z M 340 114 L 427 114 L 483 219 L 285 219 Z M 582 114 L 685 114 L 722 219 L 582 219 Z M 870 114 L 957 114 L 1012 219 L 814 219 Z"
+                          />
+                        </svg>
+                        <img
+                          src="/logos/sara-wordmark.svg"
+                          alt=""
+                          className="relative z-10 block h-auto w-full [filter:invert(93%)]"
+                        />
+                      </span>
                     </h1>
                   </div>
                 )}
@@ -1797,7 +1818,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             <>
               <div
                 ref={previewSplitRef}
-                className={`chat-preview-split relative flex min-h-0 flex-1 overflow-hidden ${diagramPreview ? "has-diagram-preview" : ""} ${inspectedAgent ? "has-agent-preview" : ""}`}
+                className={`chat-preview-split relative flex min-h-0 flex-1 ${diagramPreviewFullscreen ? "overflow-visible" : "overflow-hidden"} ${diagramPreview ? "has-diagram-preview" : ""} ${inspectedAgent ? "has-agent-preview" : ""}`}
                 style={
                   {
                     "--diagram-preview-width": `${diagramPreviewWidth ?? getDefaultPreviewWidth()}px`,
@@ -1961,7 +1982,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       <span
                         aria-hidden="true"
                         data-testid="message-navigation-guide"
-                        className="absolute bottom-3 left-[17px] top-3 border-l border-dashed border-neutral-300"
+                        className="absolute bottom-3 left-[17px] top-3 border-l border-black/[0.06]"
                       />
                       {messageMarkers.map((marker) => {
                         const isActive =
@@ -2004,7 +2025,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                               <span
                                 data-testid="message-navigation-dash"
                                 aria-hidden="true"
-                                className={`h-0.5 rounded-full bg-current transition-[width] duration-150 ${isActive ? "w-5" : "w-3"}`}
+                                className={`rounded-full transition-[width] duration-150 ${isActive ? "h-[2px] w-5 bg-[#171717]" : "h-px w-3 bg-[#8f8f8f]"}`}
                               />
                               {hoveredMessageMarkerId === marker.id && (
                                 <span
@@ -2052,7 +2073,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       {saveMessageWarning}
                     </p>
                   )}
-                  <div className="chat-preview-composer relative z-10 w-full min-w-0 shrink-0 animate-in fade-in duration-150 pl-10 sm:pl-12 pt-1 pb-2 sm:pb-2.5 bg-gradient-to-t from-white via-white/95 to-transparent">
+                  <div className="chat-preview-composer relative z-10 w-full min-w-0 shrink-0 animate-in fade-in duration-150 px-3 sm:pl-14 sm:pr-8 lg:pr-10 pt-3 pb-2 sm:pb-2.5 bg-gradient-to-t from-white from-70% via-white/95 to-transparent">
                     {activeConversationId && <ContextCompactionControls temporary={isTemporaryChat} status={checkpointStatus} nearLimit={contextNearLimit} canCompact={!isThinking && contextMessages.length >= 10} compacting={isCompacting} onCompact={() => void compactActiveConversation()} onCancel={() => compactAbortControllerRef.current?.abort()} />}
                     {showClientLimitNotice && (
                       <p className="mb-2 text-center text-xs text-neutral-500" role="status">
@@ -2151,7 +2172,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     </div>
                     <aside
                       aria-label="Diagram preview panel"
-                      className={`chat-diagram-preview absolute inset-0 z-30 flex min-h-0 min-w-0 flex-col bg-white border-l border-neutral-200/80 animate-in slide-in-from-right-2 duration-200 xl:relative xl:inset-auto xl:z-10 xl:h-full xl:min-w-0 xl:max-w-[min(68%,884px)] xl:shrink-0 ${diagramPreviewFullscreen ? "chat-diagram-preview-fullscreen" : ""}`}
+                      className={`chat-diagram-preview absolute inset-0 z-30 flex min-h-0 min-w-0 flex-col bg-white border-l border-neutral-200/80 xl:relative xl:inset-auto xl:z-10 xl:h-full xl:min-w-0 xl:max-w-[min(68%,884px)] xl:shrink-0 ${
+                        diagramPreviewFullscreen
+                          ? "chat-diagram-preview-fullscreen"
+                          : "animate-in slide-in-from-right-2 duration-200"
+                      }`}
                     >
                       <header className="flex min-h-16 shrink-0 items-center gap-4 px-5 sm:px-6">
                         <div className="min-w-0 flex-1">

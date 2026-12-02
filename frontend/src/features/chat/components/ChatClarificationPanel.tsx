@@ -1,6 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
-import { Check } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import type { ChatClarificationRequest } from "@charan-interiors/contracts";
+import {
+  OpenCodeQuestionCard,
+  OpenCodeQuestionMark,
+  OpenCodeQuestionOption,
+  OpenCodeQuestionProgress,
+  OPENCODE_QUESTION_CONTRAST_BTN,
+  OPENCODE_QUESTION_GHOST_BTN,
+  OPENCODE_QUESTION_NEUTRAL_BTN,
+} from "./intelligent-ui/OpenCodeQuestionCard";
 
 interface ChatClarificationPanelProps {
   request: ChatClarificationRequest;
@@ -21,8 +30,15 @@ export function ChatClarificationPanel({
   onSubmit,
   onDismiss,
 }: ChatClarificationPanelProps) {
+  const questions = request.questions;
+  const total = questions.length;
+  const [stepIndex, setStepIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
-  const question = request.questions[0];
+  const [minimized, setMinimized] = useState(false);
+  const customInputRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const safeIndex = Math.min(stepIndex, Math.max(0, total - 1));
+  const question = questions[safeIndex];
   const answer = question ? answers[question.id] : undefined;
   const selectedOption = useMemo(
     () => question?.options.find((option) => option.id === answer?.optionId),
@@ -32,13 +48,42 @@ export function ChatClarificationPanel({
     answer?.optionId === "custom" ||
       (selectedOption && isCustomOption(selectedOption.id, selectedOption.label))
   );
-  const canContinue = Boolean(answer && (!isCustom || answer.custom?.trim()));
+
+  const isQuestionAnswered = (qIndex: number) => {
+    const q = questions[qIndex];
+    if (!q) return false;
+    const item = answers[q.id];
+    if (!item) return false;
+    const matchedOpt = q.options.find((opt) => opt.id === item.optionId);
+    const customSelected =
+      item.optionId === "custom" || (matchedOpt && isCustomOption(matchedOpt.id, matchedOpt.label));
+    return customSelected ? Boolean(item.custom?.trim()) : true;
+  };
+
+  const canAdvanceCurrent = isQuestionAnswered(safeIndex);
+  const canSubmitAll = total > 0 && questions.every((_, idx) => isQuestionAnswered(idx));
+  const isLastStep = safeIndex >= total - 1;
 
   useEffect(() => {
     setAnswers({});
+    setStepIndex(0);
+    setMinimized(false);
   }, [request]);
 
+  // Auto-resize custom textarea smoothly like OpenCode fitCustomAnswer (up to ~6 lines).
+  useEffect(() => {
+    const el = customInputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(118, Math.max(28, el.scrollHeight))}px`;
+  }, [answer?.custom, safeIndex]);
+
   if (!question) return null;
+
+  const normalOptions = question.options.filter(
+    (option) => !isCustomOption(option.id, option.label)
+  );
+  const customShortcutNumber = normalOptions.length + 1;
 
   const chooseOption = (optionId: string) => {
     const option = question.options.find((item) => item.id === optionId);
@@ -49,126 +94,225 @@ export function ChatClarificationPanel({
     }));
   };
 
-  const chooseCustom = () => {
-    setAnswers((current) => ({
-      ...current,
-      [question.id]: { optionId: "custom", label: "Type your own answer" },
-    }));
+  const chooseCustom = (focusField = false) => {
+    setAnswers((current) => {
+      const prev = current[question.id];
+      return {
+        ...current,
+        [question.id]: {
+          optionId: "custom",
+          label: "Type your own answer",
+          custom: prev?.optionId === "custom" ? prev.custom : "",
+        },
+      };
+    });
+    if (focusField) {
+      requestAnimationFrame(() => customInputRef.current?.focus());
+    }
   };
 
   const continueFlow = () => {
-    if (!canContinue || !answer) return;
-    const formattedAnswers = `- ${question.prompt}: ${
-      isCustom ? answer.custom?.trim() || "Type your own answer" : answer.label
-    }`;
+    if (!isLastStep) {
+      if (!canAdvanceCurrent) return;
+      setStepIndex((idx) => Math.min(total - 1, idx + 1));
+      return;
+    }
+    if (!canSubmitAll) return;
+    const formattedAnswers = questions
+      .map((q) => {
+        const item = answers[q.id];
+        if (!item) return null;
+        const matchedOpt = q.options.find((opt) => opt.id === item.optionId);
+        const customSelected =
+          item.optionId === "custom" ||
+          (matchedOpt && isCustomOption(matchedOpt.id, matchedOpt.label));
+        const text = customSelected
+          ? item.custom?.trim() || "Type your own answer"
+          : item.label;
+        return `- ${q.prompt}: ${text}`;
+      })
+      .filter((entry): entry is string => entry !== null)
+      .join("\n");
     onSubmit(`Here are my answers to your clarifying questions:\n${formattedAnswers}`);
   };
 
-  const normalOptions = question.options.filter(
-    (option) => !isCustomOption(option.id, option.label)
-  );
+  const summaryTitle =
+    total === 1 ? "Question" : `Question ${safeIndex + 1} of ${total}`;
 
   return (
     <section
       aria-label="Clarify your request"
-      className="pointer-events-auto mx-auto flex w-full max-w-[44rem] flex-col overflow-hidden rounded-2xl border border-[#dadada] bg-white shadow-[0_12px_40px_rgba(15,23,42,0.10)]"
+      onKeyDown={(event) => {
+        if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+        const inField =
+          event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement;
+        if (event.key === "Escape") {
+          event.preventDefault();
+          if (inField) {
+            (event.target as HTMLElement).blur();
+          } else {
+            onDismiss();
+          }
+          return;
+        }
+        if (inField || minimized) return;
+        if (/^[1-9]$/.test(event.key)) {
+          const pickedIdx = Number(event.key) - 1;
+          if (pickedIdx < normalOptions.length) {
+            event.preventDefault();
+            chooseOption(normalOptions[pickedIdx]!.id);
+          } else if (pickedIdx === normalOptions.length) {
+            event.preventDefault();
+            chooseCustom(true);
+          }
+        }
+      }}
+      className="pointer-events-auto mx-auto w-full max-w-[44rem]"
     >
-      <div className="px-3 pt-2 pb-2">
-        <div className="text-sm font-medium text-[#b2b2b2]">Question</div>
-        <h2 className="mt-1 text-[17px] font-medium leading-6 tracking-tight text-neutral-950">
-          {question.prompt}
-        </h2>
-        <div className="mt-1 text-xs text-[#808080]">Select one answer</div>
-      </div>
-
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
-        <div className="space-y-6">
-          {normalOptions.map((option, index) => {
-            const selected = answer?.optionId === option.id;
-            return (
-              <button
-                key={option.id}
-                type="button"
-                onClick={() => chooseOption(option.id)}
-                aria-pressed={selected}
-                className={`flex min-h-11 w-full items-start gap-3 rounded-xl px-3.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
-                  selected ? "bg-neutral-100 text-[#161616]" : "text-[#161616] hover:bg-neutral-50"
-                }`}
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] font-semibold leading-5">
-                    {option.label}
-                  </span>
-                  {option.description && (
-                    <span className="mt-0.5 block text-xs leading-5 text-[#5c5c5c]">
-                      {option.description}
-                    </span>
-                  )}
-                </span>
-                <span
-                  className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border text-xs font-semibold tabular-nums ${
-                    selected
-                      ? "border-[#d4d4d4] bg-neutral-100 text-[#404040]"
-                      : "border-[#d4d4d4] bg-[#eeeeee] text-[#5c5c5c]"
-                  }`}
+      <OpenCodeQuestionCard
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={onDismiss}
+              aria-keyshortcuts="Escape"
+              className={OPENCODE_QUESTION_GHOST_BTN}
+            >
+              Dismiss
+            </button>
+            <div className="flex items-center gap-2">
+              {safeIndex > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setStepIndex((idx) => Math.max(0, idx - 1))}
+                  className={OPENCODE_QUESTION_NEUTRAL_BTN}
                 >
-                  {selected ? <Check size={13} strokeWidth={2.5} /> : index + 1}
-                </span>
+                  Back
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={continueFlow}
+                disabled={isLastStep ? !canSubmitAll : !canAdvanceCurrent}
+                className={
+                  isLastStep ? OPENCODE_QUESTION_CONTRAST_BTN : OPENCODE_QUESTION_NEUTRAL_BTN
+                }
+              >
+                {isLastStep ? "Submit" : "Next"}
               </button>
-            );
-          })}
+            </div>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-1">
+          <div className="flex min-h-[28px] items-center justify-between gap-3">
+            <span className="text-[13px] font-[440] text-[#5c5c5c]">{summaryTitle}</span>
+            <div className="flex items-center gap-2">
+              <OpenCodeQuestionProgress
+                total={total}
+                currentIndex={safeIndex}
+                isAnswered={isQuestionAnswered}
+                onSelectStep={setStepIndex}
+              />
+              <button
+                type="button"
+                onClick={() => setMinimized((curr) => !curr)}
+                aria-label={minimized ? "Expand question" : "Minimize question"}
+                aria-expanded={!minimized}
+                className="inline-flex size-7 items-center justify-center rounded-[6px] border-0 bg-transparent text-[#808080] transition-colors hover:bg-black/[0.04] hover:text-[#161616] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
+              >
+                <ChevronDown
+                  size={15}
+                  className={`transition-transform duration-150 ${minimized ? "rotate-180" : ""}`}
+                />
+              </button>
+            </div>
+          </div>
 
-          <button
-            type="button"
-            onClick={chooseCustom}
-            aria-pressed={isCustom}
-            className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-3.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
-              isCustom ? "bg-neutral-100 text-[#161616]" : "text-[#808080] hover:bg-neutral-50"
+          <h2
+            className={`text-[13px] font-[530] leading-[1.4] tracking-[-0.04px] text-[#161616] ${
+              minimized ? "line-clamp-2" : ""
             }`}
           >
-            <span className="text-base leading-none">•</span>
-            <span className="text-[13px] font-medium">Type your own answer…</span>
-          </button>
-
-          {isCustom && (
-            <textarea
-              autoFocus
-              value={answer?.custom ?? ""}
-              onChange={(event) =>
-                setAnswers((current) => ({
-                  ...current,
-                  [question.id]: {
-                    optionId: "custom",
-                    label: "Type your own answer",
-                    custom: event.target.value,
-                  },
-                }))
-              }
-              rows={2}
-              placeholder="Type your answer…"
-              className="mt-2 w-full resize-y rounded-xl border border-neutral-200/80 bg-neutral-50 px-3 py-2.5 text-sm leading-5 text-neutral-900 outline-none placeholder:text-neutral-400 focus:border-neutral-400 focus:ring-2 focus:ring-neutral-200"
-            />
+            {question.prompt}
+          </h2>
+          {!minimized && (
+            <p className="text-[13px] font-[440] leading-[1.5] text-[#808080]">
+              Select one answer
+            </p>
           )}
         </div>
-      </div>
 
-      <footer className="flex shrink-0 items-center justify-between border-t border-neutral-100 px-3 py-3">
-        <button
-          type="button"
-          onClick={onDismiss}
-          className="rounded-full px-3 py-1.5 text-sm font-medium text-[#5c5c5c] transition hover:bg-neutral-100 hover:text-[#161616] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-        >
-          Dismiss
-        </button>
-        <button
-          type="button"
-          onClick={continueFlow}
-          disabled={!canContinue}
-          className="rounded-full px-3 py-1.5 text-sm font-semibold text-neutral-800 transition hover:bg-neutral-100 disabled:cursor-not-allowed disabled:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-        >
-          Submit
-        </button>
-      </footer>
+        {!minimized && (
+          <div className="flex max-h-[min(42vh,320px)] flex-col gap-[6px] overflow-y-auto px-[2px] py-[2px]">
+            {normalOptions.map((option, index) => (
+              <OpenCodeQuestionOption
+                key={option.id}
+                label={option.label}
+                description={option.description}
+                picked={answer?.optionId === option.id}
+                shortcutNumber={index + 1}
+                onClick={() => chooseOption(option.id)}
+              />
+            ))}
+
+            {/* Inline custom answer row matching OpenCode `[data-slot="question-option"][data-custom="true"]` */}
+            <div
+              data-custom="true"
+              onClick={() => chooseCustom(true)}
+              className={`flex min-h-[40px] w-full cursor-text items-start gap-2 rounded-[6px] px-[10px] py-[6px] transition-all ${
+                isCustom
+                  ? "bg-[#f2f2f2] shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_1px_2px_-1px_rgba(0,0,0,0.08),0_2px_4px_0_rgba(0,0,0,0.04)]"
+                  : "bg-white shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.10)] hover:bg-[#fafafa]"
+              }`}
+            >
+              <button
+                type="button"
+                aria-label="Type your own answer"
+                aria-pressed={isCustom}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  chooseCustom(true);
+                }}
+                className="mt-[4px] inline-flex size-[16px] shrink-0 items-center justify-center rounded-full border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
+              >
+                <OpenCodeQuestionMark picked={isCustom} />
+              </button>
+              <textarea
+                ref={customInputRef}
+                rows={1}
+                value={answer?.custom ?? ""}
+                aria-label="Type your own answer input"
+                onFocus={() => chooseCustom(false)}
+                onChange={(event) =>
+                  setAnswers((current) => ({
+                    ...current,
+                    [question.id]: {
+                      optionId: "custom",
+                      label: "Type your own answer",
+                      custom: event.target.value,
+                    },
+                  }))
+                }
+                placeholder="Type your own answer"
+                className="max-h-[118px] min-h-[28px] w-full min-w-0 flex-1 resize-none border-0 bg-transparent py-[5px] text-[13px] font-[440] leading-[18px] text-[#161616] outline-none placeholder:text-[#161616] focus:placeholder:text-[#808080]"
+              />
+              {customShortcutNumber <= 9 ? (
+                <span
+                  aria-hidden="true"
+                  className={`inline-flex h-[20px] min-w-[20px] shrink-0 items-center justify-center self-center rounded-[5px] px-1.5 text-[10px] font-[440] tabular-nums transition-colors ${
+                    isCustom
+                      ? "bg-white text-[#5c5c5c] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.12)]"
+                      : "bg-[#fafafa] text-[#808080] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]"
+                  }`}
+                >
+                  {customShortcutNumber}
+                </span>
+              ) : null}
+            </div>
+          </div>
+        )}
+      </OpenCodeQuestionCard>
     </section>
   );
 }

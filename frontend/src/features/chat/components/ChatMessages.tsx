@@ -499,12 +499,12 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
         role="log"
         aria-live="off"
         aria-label="Chat messages"
-        className="absolute inset-0 overflow-y-auto pl-12 pr-5 sm:pl-14 sm:pr-8 lg:pr-10 pt-10 pb-8 md:pt-14 select-text flex flex-col justify-start no-native-scrollbar no-scrollbar"
+        className="absolute inset-0 overflow-y-auto pl-10 pr-4 sm:pl-14 sm:pr-8 lg:pr-10 pt-10 pb-8 md:pt-14 select-text flex flex-col justify-start no-native-scrollbar no-scrollbar"
       >
         <div
           ref={contentColumnRef}
           data-testid="chat-message-content"
-          className="chat-content-column flex flex-1 flex-col gap-6 pb-10 pr-12 sm:pr-0"
+          className="chat-content-column flex flex-1 flex-col gap-6 pb-10 pr-0"
         >
           {messages.map((message) => {
             if (message.role === "user") {
@@ -523,10 +523,10 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                     }
                     className={`relative flex justify-end w-full group/user-msg ${navigationHighlightId === message.id ? "rounded-2xl ring-2 ring-neutral-300 ring-offset-4 ring-offset-white" : ""}`}
                   >
-                    <div className="relative flex flex-col items-end max-w-[min(82%,680px)] w-full">
+                    <div className="relative flex flex-col items-end max-w-[min(82%,64ch)] w-full">
                       {isEditing ? (
                         /* ─── Inline edit mode: textarea with Cancel / Send ─── */
-                        <div className="w-full rounded-2xl border-0 bg-neutral-100 shadow-sm overflow-hidden">
+                        <div className="w-full rounded-[10px] border-0 bg-[#f2f2f2] shadow-none overflow-hidden">
                           <textarea
                             ref={editTextareaRef}
                             value={editingText}
@@ -550,7 +550,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                                 setEditingText("");
                               }
                             }}
-                            className="w-full bg-transparent text-[16px] text-neutral-900 leading-[1.65] font-normal resize-none outline-none px-5 py-3.5 min-h-[44px] max-h-[220px]"
+                            className="w-full bg-transparent text-[14px] text-[#161616] leading-[1.5] font-[440] resize-none outline-none px-3 py-2 min-h-[44px] max-h-[220px]"
                             autoFocus
                           />
                           <div className="flex items-center justify-end gap-2 px-4 pb-3 pt-1">
@@ -585,7 +585,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                         /* ─── Normal display mode ─── */
                         <>
                           <CollapsibleMessageContent enabled>
-                            <div className="max-w-full rounded-[22px] rounded-br-[6px] border-0 bg-neutral-100 px-5 py-3.5 text-[16px] font-normal leading-[1.65] text-neutral-900 shadow-xs select-text break-words whitespace-pre-wrap">
+                            <div className="max-w-full rounded-[10px] border-0 bg-[#f2f2f2] px-3 py-2 text-[14px] font-[440] leading-[1.5] text-[#161616] shadow-none select-text break-words whitespace-pre-wrap">
                               {message.attachments && message.attachments.length > 0 && (
                                 <div className="mb-2.5 flex flex-wrap gap-2.5">
                                   {message.attachments.map((file, index) => {
@@ -771,7 +771,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                               collapseAfterResponse={isResponding}
                             />
                           ) : (
-                            <div className="chat-thinking-status inline-flex items-center gap-2 py-1 text-[13px] font-medium leading-5 text-neutral-600">
+                            <div className="chat-thinking-status inline-flex items-center gap-2 py-1 text-[13px] font-[530] leading-5 tracking-[-0.04px] text-[#5c5c5c]">
                               <span>{responsePhaseLabel}</span>
                             </div>
                           )
@@ -784,15 +784,15 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                             <span>Couldn’t complete this response</span>
                           </div>
                         ) : isStopped ? (
-                          <div className="chat-thinking-status inline-flex items-center gap-1.5 text-[12px] text-neutral-500">
+                          <div className="chat-thinking-status inline-flex items-center gap-1.5 text-[13px] font-[440] text-[#808080]">
                             <Square size={12} aria-hidden="true" />
                             <span>Response stopped</span>
                           </div>
                         ) : (
                           <div
-                            className={`${message.id === lastAssistantMessageId ? "chat-thinking-status" : ""} chat-thinking-complete inline-flex items-center gap-1.5 py-0.5 text-[12px] font-medium text-neutral-600 select-none leading-none`}
+                            className={`${message.id === lastAssistantMessageId ? "chat-thinking-status" : ""} chat-thinking-complete inline-flex items-center gap-1.5 py-0.5 text-[13px] font-[440] text-[#808080] select-none leading-5`}
                           >
-                            <span className="leading-none">Thought for {thinkingDuration}</span>
+                            <span className="leading-5">Thought for {thinkingDuration}</span>
                           </div>
                         )}
                       </div>
@@ -1021,7 +1021,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
       </div>
       {selectedResponse && (
         <div
-          className="fixed z-40 inline-flex items-center gap-1.5 rounded-full border border-neutral-200/80 bg-white/95 p-1 shadow-md backdrop-blur-sm animate-in fade-in zoom-in-95 duration-100"
+          className="fixed z-40 inline-flex items-center gap-1.5 rounded-full border-0 bg-white/95 p-1 shadow-[0_6px_20px_rgba(0,0,0,0.10),0_1px_3px_rgba(0,0,0,0.06)] backdrop-blur-sm animate-in fade-in zoom-in-95 duration-100"
           style={{ left: selectedResponse.left, top: selectedResponse.top }}
           role="toolbar"
           aria-label="Selected response actions"
@@ -1039,7 +1039,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
             type="button"
             onMouseDown={(event) => event.preventDefault()}
             onClick={handleContinueFromSelection}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-neutral-200/60 bg-neutral-50 px-3 text-[12px] font-medium text-neutral-800 transition-colors hover:bg-neutral-100 hover:border-neutral-300 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full border-0 bg-[#f5f5f5] px-3 text-[12px] font-medium text-neutral-800 transition-colors hover:bg-[#eaeaea] hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
           >
             Continue from this
           </button>

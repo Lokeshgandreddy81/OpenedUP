@@ -9,7 +9,7 @@ import { renderToString as renderKatexToString } from "katex";
 import "katex/dist/katex.min.css";
 import Prism from "prismjs";
 import "../../../app/rendering/registerPrismLanguages";
-import { MermaidRenderer, IntelligentUiDispatcher } from "./intelligent-ui";
+import { MermaidRenderer, IntelligentUiDispatcher, DiagramRenderingState } from "./intelligent-ui";
 import { parseMixedMarkdownList, type MarkdownListItem } from "./markdownList";
 import { splitUnclosedInlineMath } from "./inlineMath";
 import { completeStreamingInlineMarkdown } from "./streamingMarkdown";
@@ -402,11 +402,7 @@ function MarkdownBlocks({
         <Tag
           key={`heading-${index}`}
           id={sectionId}
-          className={
-            sectionId
-              ? "assistant-section font-serif tracking-tight font-medium"
-              : "font-serif tracking-tight font-medium"
-          }
+          className={sectionId ? "assistant-section" : undefined}
         >
           <InlineMarkdown
             text={heading[2] ?? ""}
@@ -759,29 +755,20 @@ function StreamingVisualSkeleton({
       ripple: "Preparing interactive calculator",
     };
     return (
-      <section
-        data-testid="intelligent-ui-skeleton"
-        role="status"
-        aria-live="polite"
-        aria-label={labelByKind[normalizedLang] ?? "Preparing visual"}
-        className="my-4 w-full space-y-3 rounded-xl bg-neutral-50/80 p-4 text-neutral-900"
-      >
-        <div className="h-4 w-48 animate-pulse rounded bg-neutral-200 motion-reduce:animate-none" />
-        <div className="space-y-2">
-          <div className="h-3 w-full animate-pulse rounded bg-neutral-100 motion-reduce:animate-none" />
-          <div className="h-3 w-5/6 animate-pulse rounded bg-neutral-100 motion-reduce:animate-none" />
-        </div>
-      </section>
+      <DiagramRenderingState
+        testId="intelligent-ui-skeleton"
+        ariaLabel={labelByKind[normalizedLang] ?? "Preparing visual"}
+        statusText={labelByKind[normalizedLang] ?? "Preparing visual…"}
+        badgeLabel={normalizedLang === "sara-ui:diagram" ? "Diagram" : "Visual"}
+      />
     );
   }
 
   return (
-    <div className="my-4 flex items-center justify-center py-2" role="status" aria-live="polite">
-      <span className="inline-flex items-center gap-2 text-[13px] font-medium text-neutral-600">
-        <span className="h-1.5 w-1.5 rounded-full bg-blue-500 animate-pulse motion-reduce:animate-none" />
-        {repairStatus || "Preparing visual…"}
-      </span>
-    </div>
+    <DiagramRenderingState
+      statusText={repairStatus || "Preparing visual…"}
+      badgeLabel={normalizedLang === "mermaid" ? "Diagram" : "Visual"}
+    />
   );
 }
 
@@ -841,17 +828,11 @@ function renderVisualOrCodeBlock({
     }
     if (!isFenceClosed && isStreaming && repairStatus) {
       return (
-        <div
+        <DiagramRenderingState
           key={`mermaid-repairing-${startIndex}`}
-          className="my-4 flex items-center justify-center py-2"
-          role="status"
-          aria-live="polite"
-        >
-          <span className="inline-flex items-center gap-2 text-[13px] font-medium text-neutral-600">
-            <span className="h-1.5 w-1.5 rounded-full bg-blue-500 animate-pulse motion-reduce:animate-none" />
-            {repairStatus}
-          </span>
-        </div>
+          statusText={repairStatus}
+          badgeLabel="Diagram"
+        />
       );
     }
     return (
