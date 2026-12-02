@@ -1392,7 +1392,7 @@ test("Google models without reasoning metadata omit thinkingConfig and keep the 
 
   const generationConfig = requestBody?.generationConfig as Record<string, unknown>;
   assert.equal("thinkingConfig" in generationConfig!, false);
-  assert.equal(generationConfig?.maxOutputTokens, 2048);
+  assert.equal(generationConfig?.maxOutputTokens, 4096);
 });
 
 test("OpenAI generation forwards all advertised effort levels for every catalog model", async (t) => {
@@ -1621,7 +1621,7 @@ test("custom models without declared native effort support do not imply it was a
   });
 
   assert.equal(requests[0]?.reasoning_effort, undefined);
-  assert.equal(requests[0]?.max_tokens, 2048);
+  assert.equal(requests[0]?.max_tokens, 4096);
 });
 
 test("Google generation does not retry a cancelled request with a fallback model", async (t) => {

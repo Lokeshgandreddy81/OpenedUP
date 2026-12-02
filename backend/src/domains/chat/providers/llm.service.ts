@@ -619,24 +619,26 @@ export async function generateMultiProviderChatStream(
   if (!text.trim() && !params.signal?.aborted) {
     const recoveryTokens = Math.max(maxTokens, 16384);
     try {
-      if (provider === "google" && !googleBlockReason) {
-        const fallback = await callGoogleGemini({
-          apiKey,
-          baseUrl,
-          model: upstreamModelId,
-          messages: params.messages,
-          systemInstruction: params.systemInstruction,
-          effort: effectiveEffort,
-          supportsNativeEffort,
-          maxTokens: recoveryTokens,
-          images: allImages,
-          signal: params.signal,
-        });
-        if (fallback.text?.trim()) {
-          text = fallback.text;
-          googleFinishReason ??= fallback.finishReason;
-          usage ??= fallback.usage;
-          onDelta(text);
+      if (provider === "google") {
+        if (!googleBlockReason && !googleFinishReason) {
+          const fallback = await callGoogleGemini({
+            apiKey,
+            baseUrl,
+            model: upstreamModelId,
+            messages: params.messages,
+            systemInstruction: params.systemInstruction,
+            effort: effectiveEffort,
+            supportsNativeEffort,
+            maxTokens: recoveryTokens,
+            images: allImages,
+            signal: params.signal,
+          });
+          if (fallback.text?.trim()) {
+            text = fallback.text;
+            googleFinishReason ??= fallback.finishReason;
+            usage ??= fallback.usage;
+            onDelta(text);
+          }
         }
       } else if (provider === "anthropic") {
         const fallback = await callAnthropic({
@@ -680,7 +682,7 @@ export async function generateMultiProviderChatStream(
         }
       }
     } catch (fallbackError) {
-      if (!text.trim()) {
+      if (!text.trim() && !googleBlockReason && !googleFinishReason && !providerFinishReason) {
         throw fallbackError;
       }
     }
