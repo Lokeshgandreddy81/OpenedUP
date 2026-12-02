@@ -2351,3 +2351,54 @@ test("malformed provider SSE data fails clearly instead of returning an incomple
   );
   assert.deepEqual(deltas, ["partial"]);
 });
+
+test("OpenAI streaming requests include_usage and captures streamed token counts", async (t) => {
+  let parsedBody: Record<string, unknown> = {};
+  t.mock.method(globalThis, "fetch", async (_input: RequestInfo | URL, init?: RequestInit) => {
+    parsedBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    return chunkedSseResponse([
+      'data: {"choices":[{"delta":{"content":"Hi"}}]}\n\n',
+      'data: {"choices":[],"usage":{"prompt_tokens":120,"completion_tokens":14,"total_tokens":134}}\n\n',
+      "data: [DONE]\n\n",
+    ]);
+  });
+
+  const result = await generateMultiProviderChatStream(
+    {
+      modelId: "gpt-6.2-astra",
+      messages: [{ role: "user", content: "hello" }],
+      systemInstruction: "Be concise.",
+      injectedApiKey: "test-provider-key",
+      injectedBaseUrl: "https://1.1.1.1/v1",
+    },
+    () => {}
+  );
+
+  assert.deepEqual(parsedBody.stream_options, { include_usage: true });
+  assert.deepEqual(result.usage, { inputTokens: 120, outputTokens: 14, totalTokens: 134 });
+});
+
+test("Anthropic streaming aggregates usage across message_start and message_delta", async (t) => {
+  t.mock.method(globalThis, "fetch", async () =>
+    chunkedSseResponse([
+      'event: message_start\ndata: {"type":"message_start","message":{"usage":{"input_tokens":85,"output_tokens":1}}}\n\n',
+      'event: content_block_delta\ndata: {"type":"content_block_delta","delta":{"type":"text_delta","text":"Done"}}\n\n',
+      'event: message_delta\ndata: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":19}}\n\n',
+      'event: message_stop\ndata: {"type":"message_stop"}\n\n',
+    ])
+  );
+
+  const result = await generateMultiProviderChatStream(
+    {
+      modelId: "claude-opus-5.5",
+      messages: [{ role: "user", content: "hello" }],
+      systemInstruction: "Be concise.",
+      injectedApiKey: "enterprise-token",
+      injectedBaseUrl: "https://1.1.1.1/v1",
+    },
+    () => {}
+  );
+
+  assert.equal(result.finishReason, "END_TURN");
+  assert.deepEqual(result.usage, { inputTokens: 85, outputTokens: 19 });
+});

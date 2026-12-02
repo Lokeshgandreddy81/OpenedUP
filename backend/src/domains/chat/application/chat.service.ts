@@ -523,10 +523,11 @@ export async function processChat(
       priorThreads: options?.priorSwarmThreads,
       swarmMode: payload.swarmMode,
     });
+  const swarmPayload = messages === payload.messages ? payload : { ...payload, messages };
   const swarmRoute = bypassedDynamicLead
     ? { mode: "direct" as const }
     : await resolveAgentSwarmRoute({
-        payload,
+        payload: swarmPayload,
         baseParams: requestParams,
         deps: swarmRuntime.deps,
         availableCapabilities: swarmRuntime.availableCapabilities,
@@ -545,7 +546,7 @@ export async function processChat(
       options,
     });
     const swarmResult = await runAgentSwarmOrchestration({
-      payload,
+      payload: swarmPayload,
       baseParams: requestParams,
       systemInstruction,
       plan: swarmRoute,
@@ -793,10 +794,11 @@ export async function processChatStream(
       priorThreads: options?.priorSwarmThreads,
       swarmMode: payload.swarmMode,
     });
+  const swarmPayload = messages === payload.messages ? payload : { ...payload, messages };
   const swarmRoute = bypassedDynamicLead
     ? { mode: "direct" as const }
     : await resolveAgentSwarmRoute({
-        payload,
+        payload: swarmPayload,
         baseParams: requestParams,
         deps: swarmRuntime.deps,
         availableCapabilities: swarmRuntime.availableCapabilities,
@@ -816,7 +818,7 @@ export async function processChatStream(
       options,
     });
     const swarmResult = await runAgentSwarmOrchestration({
-      payload,
+      payload: swarmPayload,
       baseParams: requestParams,
       systemInstruction,
       plan: swarmRoute,

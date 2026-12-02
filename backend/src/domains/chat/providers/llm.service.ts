@@ -427,6 +427,9 @@ export async function generateMultiProviderChatStream(
   let googleFinishReason: string | undefined;
   let googleBlockReason: string | undefined;
   let providerFinishReason: string | undefined;
+  let usage: LlmGenerateResult["usage"] | undefined;
+  let anthropicInputTokens: number | undefined;
+  let anthropicOutputTokens: number | undefined;
   let modelUsed = upstreamModelId;
   const allImages = resolveAllImages(params);
   assertTextRequestFitsContextWindow(params, maxTokens, allImages.length > 0);
@@ -474,6 +477,21 @@ export async function generateMultiProviderChatStream(
         const promptFeedback = (chunk as { promptFeedback?: { blockReason?: unknown } })
           .promptFeedback;
         googleBlockReason ??= safeProviderReason(promptFeedback?.blockReason);
+        const usageMetadata = (
+          chunk as {
+            usageMetadata?: {
+              promptTokenCount?: unknown;
+              candidatesTokenCount?: unknown;
+              totalTokenCount?: unknown;
+            };
+          }
+        ).usageMetadata;
+        const parsedUsage = normalizeUsage(
+          usageMetadata?.promptTokenCount,
+          usageMetadata?.candidatesTokenCount,
+          usageMetadata?.totalTokenCount
+        );
+        if (parsedUsage) usage = parsedUsage;
         const delta = chunk.text || "";
         if (delta) {
           emitDelta(delta);
@@ -512,10 +530,24 @@ export async function generateMultiProviderChatStream(
         },
         emitDelta,
         (data) => {
-          const item = data as { type?: string; delta?: { stop_reason?: unknown } };
+          const item = data as {
+            type?: string;
+            message?: { usage?: { input_tokens?: unknown; output_tokens?: unknown } };
+            delta?: { stop_reason?: unknown };
+            usage?: { input_tokens?: unknown; output_tokens?: unknown };
+          };
+          if (item.type !== "message_start" && item.type !== "message_delta") return;
           if (item.type === "message_delta") {
             providerFinishReason ??= safeProviderReason(item.delta?.stop_reason);
           }
+          const sourceUsage = item.type === "message_start" ? item.message?.usage : item.usage;
+          if (typeof sourceUsage?.input_tokens === "number") {
+            anthropicInputTokens = sourceUsage.input_tokens;
+          }
+          if (typeof sourceUsage?.output_tokens === "number") {
+            anthropicOutputTokens = sourceUsage.output_tokens;
+          }
+          usage = normalizeUsage(anthropicInputTokens, anthropicOutputTokens, undefined) ?? usage;
         }
       );
     } catch (error) {
@@ -529,6 +561,7 @@ export async function generateMultiProviderChatStream(
       body: JSON.stringify({
         model: upstreamModelId,
         stream: true,
+        ...(provider === "openai" ? { stream_options: { include_usage: true } } : {}),
         ...openAiCompatibleEffortPayload(
           provider,
           params.modelId,
@@ -563,8 +596,17 @@ export async function generateMultiProviderChatStream(
         },
         emitDelta,
         (data) => {
-          const item = data as { choices?: Array<{ finish_reason?: unknown }> };
+          const item = data as {
+            choices?: Array<{ finish_reason?: unknown }>;
+            usage?: { prompt_tokens?: unknown; completion_tokens?: unknown; total_tokens?: unknown };
+          };
           providerFinishReason ??= safeProviderReason(item.choices?.[0]?.finish_reason);
+          const parsedUsage = normalizeUsage(
+            item.usage?.prompt_tokens,
+            item.usage?.completion_tokens,
+            item.usage?.total_tokens
+          );
+          if (parsedUsage) usage = parsedUsage;
         }
       );
     } catch (error) {
@@ -593,6 +635,7 @@ export async function generateMultiProviderChatStream(
         if (fallback.text?.trim()) {
           text = fallback.text;
           googleFinishReason ??= fallback.finishReason;
+          usage ??= fallback.usage;
           onDelta(text);
         }
       } else if (provider === "anthropic") {
@@ -611,6 +654,7 @@ export async function generateMultiProviderChatStream(
         if (fallback.text?.trim()) {
           text = fallback.text;
           providerFinishReason ??= fallback.finishReason;
+          usage ??= fallback.usage;
           onDelta(text);
         }
       } else {
@@ -631,6 +675,7 @@ export async function generateMultiProviderChatStream(
         if (fallback.text?.trim()) {
           text = fallback.text;
           providerFinishReason ??= fallback.finishReason;
+          usage ??= fallback.usage;
           onDelta(text);
         }
       }
@@ -656,6 +701,7 @@ export async function generateMultiProviderChatStream(
     text,
     modelUsed,
     providerUsed: provider,
+    ...(usage ? { usage } : {}),
     ...(providerFinishReason || googleFinishReason
       ? { finishReason: providerFinishReason ?? googleFinishReason }
       : {}),
