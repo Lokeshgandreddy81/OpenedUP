@@ -172,3 +172,71 @@ test("takeaways remain isolated across peers with matching or missing archetypes
   );
   assert.doesNotMatch(noArchMarkup, /OTHER_NO_ARCH_TAKEAWAY/);
 });
+
+test("agent preview displays scratch artifacts, peer coordination notes, and shared blackboard decisions", () => {
+  const swarm: ChatSwarmState = {
+    swarmId: "swarm-collab-1",
+    goal: "Coordinate multi-agent handoff",
+    phase: "completed",
+    agents: [
+      {
+        id: "worker-1",
+        name: "Queue Analyst",
+        role: "Reliability",
+        objective: "Audit backpressure",
+        status: "completed",
+        scratchFiles: ["queue-metrics.json", "retry-trace.md"],
+        summary: "Queue depth spikes cleanly recover with DLQ.",
+      },
+      {
+        id: "worker-2",
+        name: "Latency Analyst",
+        role: "Performance",
+        objective: "Measure edge latency",
+        status: "completed",
+        summary: "Edge hits stay under 45ms.",
+      },
+    ],
+    messages: [
+      {
+        id: "peer-1",
+        from: "Queue Analyst",
+        to: "Latency Analyst",
+        round: 2,
+        kind: "update",
+        content: "Shared backpressure ceiling is 1,200 req/s.",
+      },
+      {
+        id: "other-msg",
+        from: "Latency Analyst",
+        to: "Sara",
+        round: 2,
+        kind: "followup",
+        content: "LATENCY_ONLY_FOLLOWUP",
+      },
+    ],
+    toolEvents: [],
+    digest: {
+      agreedDecisions: [{ topic: "Throttle", decision: "Cap burst retry rate at 1,200 req/s" }],
+      agentTakeaways: [],
+      unresolvedCaveats: [],
+    },
+  };
+
+  const markup = renderToStaticMarkup(
+    createElement(AgentInspectorDrawer, {
+      swarm,
+      agent: swarm.agents[0]!,
+      onClose: () => {},
+    })
+  );
+
+  assert.match(markup, /Scratch artifacts/);
+  assert.match(markup, /queue-metrics\.json/);
+  assert.match(markup, /retry-trace\.md/);
+  assert.match(markup, /Peer &amp; coordination notes/);
+  assert.match(markup, /Shared backpressure ceiling is 1,200 req\/s\./);
+  assert.doesNotMatch(markup, /LATENCY_ONLY_FOLLOWUP/);
+  assert.match(markup, /Agreed constraints/);
+  assert.match(markup, /Cap burst retry rate at 1,200 req\/s/);
+});

@@ -70,6 +70,25 @@ export function AgentInspectorDrawer({
           ))
     )
     .slice(0, 3) ?? [];
+  const coordinationNotes = swarm.messages
+    .filter((message) => {
+      if (message.from === agent.id && message.to === "coordinator" && message.round === 1) {
+        return false;
+      }
+      return (
+        message.from === agent.id ||
+        message.from === agent.name ||
+        message.to === agent.id ||
+        message.to === agent.name ||
+        message.kind === "decision"
+      );
+    })
+    .slice(0, 8);
+  const agreedDecisions = swarm.digest?.agreedDecisions.slice(0, 6) ?? [];
+  const resolveAgentDisplayName = (agentRef: string) =>
+    agentRef === "coordinator"
+      ? "Coordinator"
+      : swarm.agents.find((item) => item.id === agentRef || item.name === agentRef)?.name ?? agentRef;
   const elapsedMs =
     agent.status === "running"
       ? typeof agent.startedAt === "number"
@@ -279,7 +298,7 @@ export function AgentInspectorDrawer({
                 <h3 className="font-medium text-neutral-950 dark:text-neutral-950">Handoff lineage</h3>
                 <ul className="mt-1 list-disc pl-5">
                   {agent.handoffFrom.slice(0, 4).map((agentId) => (
-                    <li key={agentId}>{agentId === "coordinator" ? "Coordinator" : swarm.agents.find((item) => item.id === agentId || item.name === agentId)?.name ?? agentId}</li>
+                    <li key={agentId}>{resolveAgentDisplayName(agentId)}</li>
                   ))}
                 </ul>
               </section>
@@ -334,6 +353,59 @@ export function AgentInspectorDrawer({
                 <p className="mt-1">{item.takeaway}</p>
               </section>
             ))}
+            {agent.scratchFiles?.length ? (
+              <section aria-label="Scratch artifacts" className="space-y-1.5">
+                <h3 className="font-medium text-neutral-950 dark:text-neutral-950">Scratch artifacts</h3>
+                <ul className="flex flex-wrap gap-1.5" role="list">
+                  {agent.scratchFiles.slice(0, 8).map((file) => (
+                    <li
+                      key={file}
+                      className="inline-flex items-center rounded-md bg-[#fafafa] px-2 py-1 font-mono text-[12px] text-[#161616] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]"
+                    >
+                      {file}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+            {coordinationNotes.length > 0 && (
+              <section aria-label="Peer and coordination notes" className="space-y-2">
+                <h3 className="font-medium text-neutral-950 dark:text-neutral-950">
+                  Peer &amp; coordination notes
+                </h3>
+                <ul className="space-y-1.5">
+                  {coordinationNotes.map((note) => (
+                    <li
+                      key={note.id}
+                      className="rounded-lg bg-[#fafafa] px-3 py-2 text-[13px] leading-5 text-[#161616] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]"
+                    >
+                      <span className="font-medium">
+                        {resolveAgentDisplayName(note.from)} → {resolveAgentDisplayName(note.to)}
+                      </span>
+                      {note.kind ? (
+                        <span className="ml-1.5 text-[11px] uppercase tracking-[0.06em] text-[#808080]">
+                          {note.kind}
+                        </span>
+                      ) : null}
+                      <p className="mt-0.5 text-[#5c5c5c]">{note.content}</p>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {agreedDecisions.length > 0 && (
+              <section aria-label="Agreed constraints" className="space-y-1.5">
+                <h3 className="font-medium text-neutral-950 dark:text-neutral-950">Agreed constraints</h3>
+                <ul className="list-disc space-y-1 pl-5 text-[13px] leading-5 text-[#5c5c5c]">
+                  {agreedDecisions.map((item) => (
+                    <li key={`${item.topic}-${item.decision}`}>
+                      <span className="font-medium text-[#161616]">{item.topic}:</span>{" "}
+                      {item.decision}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
           </div>
         </div>
 
@@ -344,7 +416,7 @@ export function AgentInspectorDrawer({
                 type="button"
                 disabled={isCancelling}
                 onClick={() => void cancelAgent()}
-                className="rounded-lg border border-neutral-200 px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:opacity-50 dark:border-neutral-200 dark:text-neutral-700 dark:hover:bg-neutral-50"
+                className="rounded-[6px] border-0 bg-[#f2f2f2] px-3 py-2 text-sm font-medium text-[#161616] hover:bg-[#e7e7e7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd] disabled:opacity-50"
               >
                 {isCancelling ? "Stopping…" : "Stop agent"}
               </button>
