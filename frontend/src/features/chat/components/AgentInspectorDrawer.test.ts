@@ -240,3 +240,43 @@ test("agent preview displays scratch artifacts, peer coordination notes, and sha
   assert.match(markup, /Agreed constraints/);
   assert.match(markup, /Cap burst retry rate at 1,200 req\/s/);
 });
+
+test("agent preview derives agreed constraints live from decision messages before digest completes", () => {
+  const swarm: ChatSwarmState = {
+    swarmId: "swarm-live-decisions",
+    goal: "Track live blackboard constraints",
+    phase: "synthesizing",
+    agents: [
+      {
+        id: "worker-1",
+        name: "Queue Analyst",
+        role: "Reliability",
+        objective: "Audit backpressure",
+        status: "running",
+      },
+    ],
+    messages: [
+      {
+        id: "dec-1",
+        from: "Sara",
+        to: "Shared constraints",
+        round: 1,
+        kind: "decision",
+        content: "Drain cap: Enforce 1,200 req/s throttle",
+      },
+    ],
+    toolEvents: [],
+  };
+
+  const markup = renderToStaticMarkup(
+    createElement(AgentInspectorDrawer, {
+      swarm,
+      agent: swarm.agents[0]!,
+      onClose: () => {},
+    })
+  );
+
+  assert.match(markup, /Agreed constraints/);
+  assert.match(markup, /Drain cap:/);
+  assert.match(markup, /Enforce 1,200 req\/s throttle/);
+});

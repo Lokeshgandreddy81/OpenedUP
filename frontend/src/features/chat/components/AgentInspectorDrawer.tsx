@@ -84,7 +84,30 @@ export function AgentInspectorDrawer({
       );
     })
     .slice(0, 8);
-  const agreedDecisions = swarm.digest?.agreedDecisions.slice(0, 6) ?? [];
+  const resolveAgreedDecisions = (): Array<{ topic: string; decision: string }> => {
+    if (swarm.digest?.agreedDecisions.length) {
+      return swarm.digest.agreedDecisions.slice(0, 6);
+    }
+    const liveDecisions: Array<{ topic: string; decision: string }> = [];
+    const seen = new Set<string>();
+    for (const message of swarm.messages) {
+      if (message.kind !== "decision" || !message.content.trim()) continue;
+      const separatorIndex = message.content.indexOf(": ");
+      const topic =
+        separatorIndex > 0 ? message.content.slice(0, separatorIndex).trim() : "Constraint";
+      const decision =
+        separatorIndex > 0
+          ? message.content.slice(separatorIndex + 2).trim()
+          : message.content.trim();
+      const key = `${topic}\u0000${decision}`;
+      if (!decision || seen.has(key)) continue;
+      seen.add(key);
+      liveDecisions.push({ topic, decision });
+      if (liveDecisions.length >= 6) break;
+    }
+    return liveDecisions;
+  };
+  const agreedDecisions = resolveAgreedDecisions();
   const resolveAgentDisplayName = (agentRef: string) =>
     agentRef === "coordinator"
       ? "Coordinator"
@@ -275,20 +298,20 @@ export function AgentInspectorDrawer({
               <span>Back to chat</span>
             </button>
           </div>
-          <div className="flex min-w-0 items-start justify-between gap-4 px-5 py-4 sm:px-7">
+          <div className="flex min-w-0 items-start justify-between gap-4 px-5 py-3 sm:px-7">
             <div className="min-w-0">
-              <h2 id="agent-inspector-title" className="mt-1 truncate font-serif text-xl text-neutral-950 dark:text-neutral-950">
+              <h2 id="agent-inspector-title" className="truncate font-serif text-xl text-neutral-950 dark:text-neutral-950">
                 {agent.name}
               </h2>
-              <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-700">{agent.role}</p>
+              <p className="mt-0.5 text-sm text-neutral-600 dark:text-neutral-700">{agent.role}</p>
             </div>
           </div>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6 text-sm text-neutral-700 dark:text-neutral-800 sm:px-8">
-          <div className="mx-auto max-w-3xl space-y-7">
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 text-sm text-neutral-700 dark:text-neutral-800 sm:px-8">
+          <div className="mx-auto max-w-3xl space-y-4">
             <div className="flex justify-end">
-              <div className="max-w-[88%] rounded-2xl bg-neutral-100 px-4 py-3 text-neutral-800 dark:bg-neutral-100 dark:text-neutral-800">
+              <div className="max-w-[88%] rounded-2xl bg-neutral-100 px-4 py-2.5 text-neutral-800 dark:bg-neutral-100 dark:text-neutral-800">
                 {agent.objective}
               </div>
             </div>
@@ -304,17 +327,17 @@ export function AgentInspectorDrawer({
               </section>
             ) : null}
 
-            <section className="space-y-3" aria-label="Agent response" aria-live="polite">
+            <section className="space-y-2.5" aria-label="Agent response" aria-live="polite">
               {agent.status === "running" && (
-                <div className="mb-4 text-[13px] text-neutral-600 dark:text-neutral-600" role="status">
+                <div className="mb-2 text-[13px] text-neutral-600 dark:text-neutral-600" role="status">
                   {activeToolEvent?.summary ?? "Thinking through the assignment…"}
                 </div>
               )}
               {hasStructuredResult && result ? (
-                <div className="space-y-4">
+                <div className="space-y-3">
                   <p className="whitespace-pre-wrap leading-7">{result.conclusion || result.headline}</p>
                   {result.keyPoints.length > 0 && (
-                    <ul className="list-disc space-y-2 pl-5 leading-6">
+                    <ul className="list-disc space-y-1.5 pl-5 leading-6">
                       {result.keyPoints.map((point, index) => (
                         <li key={`${index}-${point.claim}`}>
                           {point.claim}{" "}
@@ -369,7 +392,7 @@ export function AgentInspectorDrawer({
               </section>
             ) : null}
             {coordinationNotes.length > 0 && (
-              <section aria-label="Peer and coordination notes" className="space-y-2">
+              <section aria-label="Peer and coordination notes" className="space-y-1.5">
                 <h3 className="font-medium text-neutral-950 dark:text-neutral-950">
                   Peer &amp; coordination notes
                 </h3>
@@ -377,7 +400,7 @@ export function AgentInspectorDrawer({
                   {coordinationNotes.map((note) => (
                     <li
                       key={note.id}
-                      className="rounded-lg bg-[#fafafa] px-3 py-2 text-[13px] leading-5 text-[#161616] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]"
+                      className="rounded-lg bg-[#fafafa] px-3 py-1.5 text-[13px] leading-5 text-[#161616] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]"
                     >
                       <span className="font-medium">
                         {resolveAgentDisplayName(note.from)} → {resolveAgentDisplayName(note.to)}
@@ -410,7 +433,7 @@ export function AgentInspectorDrawer({
         </div>
 
         {canCancel && (
-          <footer className="shrink-0 border-t border-neutral-200 bg-white px-5 py-4 dark:border-neutral-200 dark:bg-white sm:px-7">
+          <footer className="shrink-0 border-t border-neutral-200 bg-white px-5 py-3 dark:border-neutral-200 dark:bg-white sm:px-7">
             {onCancelAgent && (
               <button
                 type="button"
@@ -427,12 +450,12 @@ export function AgentInspectorDrawer({
               value="This agent is working independently…"
               readOnly
               rows={1}
-              className="mt-3 block w-full resize-none rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-neutral-600 disabled:cursor-not-allowed disabled:opacity-100 dark:border-neutral-200 dark:bg-neutral-50 dark:text-neutral-600"
+              className="mt-2 block w-full resize-none rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-neutral-600 disabled:cursor-not-allowed disabled:opacity-100 dark:border-neutral-200 dark:bg-neutral-50 dark:text-neutral-600"
             />
           </footer>
         )}
         {!canCancel && (
-          <footer className="shrink-0 border-t border-neutral-200 bg-white px-5 py-4 dark:border-neutral-200 dark:bg-white sm:px-7">
+          <footer className="shrink-0 border-t border-neutral-200 bg-white px-5 py-3 dark:border-neutral-200 dark:bg-white sm:px-7">
             <p className="mx-auto max-w-3xl text-xs text-neutral-500">This agent&apos;s preview is read-only.</p>
           </footer>
         )}
