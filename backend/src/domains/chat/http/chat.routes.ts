@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
   ChapterChatRequestSchema,
   ChatRequestSchema,
+  UpdateChatPreferencesRequestSchema,
   WorkspaceRulesRequestSchema,
 } from "@charan-interiors/contracts";
 import {
@@ -10,12 +11,15 @@ import {
   handleCancelSwarmAgent,
   handleChapterChat,
   handleChapterChatStream,
+  handleGetChatPreferences,
   handleGetSkills,
   handleGetRules,
+  handleSaveChatPreferences,
   handleSaveRules,
 } from "./chat.controller.js";
 import { validateBody } from "../../../platform/http/middleware/validate.js";
 import { asyncHandler } from "../../../platform/http/middleware/asyncHandler.js";
+import { requireSupabaseUser } from "../../../platform/auth/supabaseAuth.js";
 import {
   createChatRateLimiter,
   createConcurrentStreamLimiter,
@@ -57,5 +61,16 @@ chatRouter.post(
   asyncHandler(handleChapterChatStream)
 );
 chatRouter.get("/chat/skills", handleGetSkills);
+chatRouter.get(
+  "/chat/preferences",
+  requireSupabaseUser,
+  asyncHandler(handleGetChatPreferences)
+);
+chatRouter.put(
+  "/chat/preferences",
+  requireSupabaseUser,
+  validateBody(UpdateChatPreferencesRequestSchema),
+  asyncHandler(handleSaveChatPreferences)
+);
 chatRouter.get("/chat/rules", handleGetRules);
 chatRouter.post("/chat/rules", validateBody(WorkspaceRulesRequestSchema), handleSaveRules);

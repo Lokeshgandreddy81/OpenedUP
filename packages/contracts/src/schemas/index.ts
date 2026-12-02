@@ -311,6 +311,17 @@ export const WorkspaceRulesRequestSchema = z.object({
   content: z.string().max(20_000).default(""),
 });
 
+export const MAX_CUSTOM_INSTRUCTIONS_LENGTH = 4_000;
+
+export const ChatPreferencesSchema = z.object({
+  customInstructions: z.string().max(MAX_CUSTOM_INSTRUCTIONS_LENGTH),
+  updatedAt: z.number().int().nonnegative().nullable(),
+});
+
+export const UpdateChatPreferencesRequestSchema = z.object({
+  customInstructions: z.string().max(MAX_CUSTOM_INSTRUCTIONS_LENGTH),
+});
+
 export const CreateConversationRequestSchema = z.object({
   title: z.string().trim().min(1).max(200).default("New chat"),
   model: z.string().min(1).max(200).default("gemini-3.8-flash"),
@@ -918,6 +929,8 @@ export type ChatMessage = z.infer<typeof ChatMessageSchema>;
 export type ChatRequest = z.infer<typeof ChatRequestSchema>;
 export type ChapterChatRequest = z.infer<typeof ChapterChatRequestSchema>;
 export type WorkspaceRulesRequest = z.infer<typeof WorkspaceRulesRequestSchema>;
+export type ChatPreferences = z.infer<typeof ChatPreferencesSchema>;
+export type UpdateChatPreferencesRequest = z.infer<typeof UpdateChatPreferencesRequestSchema>;
 export type CreateConversationRequest = z.infer<typeof CreateConversationRequestSchema>;
 export type UpdateConversationRequest = z.infer<typeof UpdateConversationRequestSchema>;
 export type ForkConversationRequest = z.infer<typeof ForkConversationRequestSchema>;

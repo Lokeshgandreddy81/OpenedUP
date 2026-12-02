@@ -151,6 +151,20 @@ test("buildSlashCommands includes /find only when hasFind is true", () => {
   assert.deepEqual(findCmd.keywords, ["search", "grep", "ctrl+f", "cmd+f"]);
 });
 
+test("buildSlashCommands includes /instructions only when hasOpenCustomInstructions is true", () => {
+  const omittedByDefault = buildSlashCommands(makeSlashOptions());
+  assert.equal(omittedByDefault.some((cmd) => cmd.id === "instructions"), false);
+
+  const omittedExplicitly = buildSlashCommands(makeSlashOptions({ hasOpenCustomInstructions: false }));
+  assert.equal(omittedExplicitly.some((cmd) => cmd.id === "instructions"), false);
+
+  const included = buildSlashCommands(makeSlashOptions({ hasOpenCustomInstructions: true }));
+  const instructionsCmd = included.find((cmd) => cmd.id === "instructions");
+  assert.ok(instructionsCmd);
+  assert.equal(instructionsCmd.command, "/instructions");
+  assert.equal(instructionsCmd.label, "Custom instructions");
+});
+
 test("buildSlashCommands includes /auto, /swarm, and /direct when hasSwarmMode is true and reflects active swarmMode", () => {
   const omittedByDefault = buildSlashCommands(makeSlashOptions());
   assert.equal(

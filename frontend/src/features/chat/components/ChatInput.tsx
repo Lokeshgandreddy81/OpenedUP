@@ -145,6 +145,7 @@ interface ChatInputProps {
   onToggleTemporaryChat?: () => void;
   onExportChat?: () => void;
   onOpenFind?: () => void;
+  onOpenCustomInstructions?: () => void;
   onCompactContext?: () => void;
   canCompactContext?: boolean;
   isCompactingContext?: boolean;
@@ -279,6 +280,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   onToggleTemporaryChat,
   onExportChat,
   onOpenFind,
+  onOpenCustomInstructions,
   onCompactContext,
   canCompactContext = false,
   isCompactingContext = false,
@@ -813,6 +815,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         hasOpenBenchmarks: Boolean(onOpenBenchmarks),
         hasExport: Boolean(onExportChat),
         hasFind: Boolean(onOpenFind),
+        hasOpenCustomInstructions: Boolean(onOpenCustomInstructions),
         hasDraftContent:
           visibleText.trim().length > 0 || visibleAttachments.length > 0,
       }),
@@ -834,6 +837,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       onOpenBenchmarks,
       onExportChat,
       onOpenFind,
+      onOpenCustomInstructions,
       visibleText,
       visibleAttachments.length,
     ]
@@ -1015,6 +1019,9 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       case "find":
         opensExternalUi = true;
         onOpenFind?.();
+        break;
+      case "instructions":
+        onOpenCustomInstructions?.();
         break;
     }
 
@@ -1823,6 +1830,28 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                           className="text-neutral-600 group-hover:text-neutral-900 shrink-0"
                         />
                         <span className="text-[12px] text-neutral-800 font-normal">Skills</span>
+                      </div>
+                      <ChevronRight size={13} className="text-neutral-400 shrink-0" />
+                    </button>
+
+                    {/* Custom instructions */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsPlusMenuOpen(false);
+                        onOpenCustomInstructions?.();
+                      }}
+                      className="w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between hover:bg-neutral-50 transition-colors cursor-pointer border-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <Sparkles
+                          size={15}
+                          strokeWidth={1.75}
+                          className="text-neutral-600 group-hover:text-neutral-900 shrink-0"
+                        />
+                        <span className="text-[12px] text-neutral-800 font-normal">
+                          Custom instructions
+                        </span>
                       </div>
                       <ChevronRight size={13} className="text-neutral-400 shrink-0" />
                     </button>

@@ -3,6 +3,7 @@ import type {
   ChapterChatRequest,
   ChatRequest,
   ChatSwarmDigest,
+  UpdateChatPreferencesRequest,
   WorkspaceRulesRequest,
 } from "@charan-interiors/contracts";
 import {
@@ -31,6 +32,7 @@ import { SKILLS } from "../application/skillRegistry.js";
 import { actionableProviderError, classifyProviderFailure } from "../providers/providerErrors.js";
 import { deleteUserUploads, downloadUserImage } from "../../../platform/storage/supabaseStorage.js";
 import { ConversationRepository } from "../../conversations/repositories/conversationRepository.js";
+import { ChatPreferencesRepository } from "../repositories/chatPreferencesRepository.js";
 import { AppError } from "../../../platform/errors/errors.js";
 import { getRequestIdentity } from "../../../platform/auth/identity.js";
 import { checkAdminAccess } from "../../../platform/auth/adminAuth.js";
@@ -698,6 +700,19 @@ export async function handleChapterChatStream(
 
 export function handleGetSkills(_req: Request, res: Response): void {
   res.json({ skills: SKILLS });
+}
+
+export async function handleGetChatPreferences(req: Request, res: Response): Promise<void> {
+  const { userId } = getRequestIdentity(req);
+  const preferences = await new ChatPreferencesRepository().get(userId);
+  res.json(preferences);
+}
+
+export async function handleSaveChatPreferences(req: Request, res: Response): Promise<void> {
+  const { userId } = getRequestIdentity(req);
+  const { customInstructions } = req.body as UpdateChatPreferencesRequest;
+  const preferences = await new ChatPreferencesRepository().save(userId, customInstructions);
+  res.json(preferences);
 }
 
 export function handleGetRules(req: Request, res: Response): void {

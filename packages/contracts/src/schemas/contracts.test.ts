@@ -10,6 +10,9 @@ import {
   ChatRequestSchema,
   ChapterChatRequestSchema,
   WorkspaceRulesRequestSchema,
+  ChatPreferencesSchema,
+  UpdateChatPreferencesRequestSchema,
+  MAX_CUSTOM_INSTRUCTIONS_LENGTH,
   CreateConversationRequestSchema,
   UpdateConversationRequestSchema,
   ForkConversationRequestSchema,
@@ -522,4 +525,26 @@ test("ConversationSearchQuerySchema: trims query, coerces limit, and rejects inv
   assert.equal(ConversationSearchQuerySchema.safeParse({ q: "ok", limit: "51" }).success, false);
   assert.equal(ConversationSearchQuerySchema.safeParse({ q: "ok", limit: "1.5" }).success, false);
   assert.equal(ConversationSearchQuerySchema.safeParse({ q: "ok", limit: "abc" }).success, false);
+});
+
+test("Chat preferences schemas bound custom instruction length", () => {
+  assert.equal(
+    UpdateChatPreferencesRequestSchema.safeParse({ customInstructions: "Use short answers." })
+      .success,
+    true
+  );
+  assert.equal(
+    UpdateChatPreferencesRequestSchema.safeParse({
+      customInstructions: "a".repeat(MAX_CUSTOM_INSTRUCTIONS_LENGTH + 1),
+    }).success,
+    false
+  );
+  assert.equal(
+    ChatPreferencesSchema.safeParse({ customInstructions: "", updatedAt: null }).success,
+    true
+  );
+  assert.equal(
+    ChatPreferencesSchema.safeParse({ customInstructions: "", updatedAt: -1 }).success,
+    false
+  );
 });

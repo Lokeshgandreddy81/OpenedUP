@@ -18,6 +18,7 @@ import {
   type LlmGenerateResult,
 } from "../providers/llm.service.js";
 import { runAgenticWorkspaceTools } from "./tools.service.js";
+import { loadUserCustomInstructionsSection } from "./chatPreferencesContext.js";
 import { executeSkills } from "./skillRegistry.js";
 import { getSkillRepository } from "../../skills/http/skill.controller.js";
 import {
@@ -414,6 +415,7 @@ export function buildCompositeSystemInstruction(params: {
   enrichedSystemInstruction: string;
   skillsInstructions?: string;
   progressiveSkillsPrompt?: string;
+  customInstructionsSection?: string | null;
   promptTier?: "full" | "voice";
   adaptiveUiEnabled?: boolean;
 }): string {
@@ -422,6 +424,8 @@ export function buildCompositeSystemInstruction(params: {
     params.enrichedSystemInstruction,
     params.skillsInstructions,
     params.progressiveSkillsPrompt,
+    // Preferences stay below governing prompts and tool/form contracts.
+    params.customInstructionsSection,
     isVoice ? null : RESPONSE_TASK_PLAN_INSTRUCTION,
     !isVoice && params.adaptiveUiEnabled ? ADAPTIVE_INTELLIGENT_UI_INSTRUCTION : null,
   ]
@@ -489,6 +493,7 @@ export async function processChat(
     enrichedSystemInstruction: toolTraces.enrichedSystemInstruction,
     skillsInstructions: skills.instructions,
     progressiveSkillsPrompt,
+    customInstructionsSection: await loadUserCustomInstructionsSection(options?.userId),
     promptTier,
     adaptiveUiEnabled: adaptiveUiEnabled(payload, options),
   });
@@ -762,6 +767,7 @@ export async function processChatStream(
     enrichedSystemInstruction: toolTraces.enrichedSystemInstruction,
     skillsInstructions: skills.instructions,
     progressiveSkillsPrompt,
+    customInstructionsSection: await loadUserCustomInstructionsSection(options?.userId),
     promptTier,
     adaptiveUiEnabled: adaptiveUiEnabled(payload, options),
   });

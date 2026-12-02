@@ -28,6 +28,7 @@ export type ComposerSlashCommandId =
   | "benchmarks"
   | "export"
   | "find"
+  | "instructions"
   | "clear";
 
 export interface ComposerSlashCommand {
@@ -57,6 +58,7 @@ export interface BuildSlashCommandsOptions {
   hasOpenBenchmarks: boolean;
   hasExport?: boolean;
   hasFind?: boolean;
+  hasOpenCustomInstructions?: boolean;
   hasDraftContent: boolean;
 }
 
@@ -318,6 +320,16 @@ export function buildSlashCommands(
       label: "Find in chat",
       description: "Search messages in this conversation (⌘F)",
       keywords: ["search", "grep", "ctrl+f", "cmd+f"],
+    });
+  }
+
+  if (options.hasOpenCustomInstructions) {
+    commands.push({
+      id: "instructions",
+      command: "/instructions",
+      label: "Custom instructions",
+      description: "Set how Sara should respond across chats",
+      keywords: ["preferences", "tone", "behavior", "learning"],
     });
   }
 

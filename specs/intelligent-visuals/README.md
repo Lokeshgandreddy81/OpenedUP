@@ -2,11 +2,12 @@
 
 ## Next Agent Prompt
 
-Status: slice 06 is implemented locally; typecheck, production build, and the
-focused presentation delivery tests pass (2026-11-19). The full backend test
-suite still has four pre-existing prompt assertions for exact guidance absent
-from the current prompt. Live chat replay and screenshot review for slices
-04–05 remain outstanding.
+Status: slices 04–06 are implemented. The composable contract, prompt policy,
+dispatcher, composite renderer, safe fallbacks, and new-turn follow are covered
+by the composite/presentation and `chatScrollBehavior` tests (2026-12-03). The
+full backend test suite still has four pre-existing prompt assertions for exact
+guidance absent from the current prompt. Manual live chat replay and the
+unprimed screenshot-critique remain the only outstanding review gates.
 Let Sara choose a useful composition from the lesson goal and evidence; do not
 reintroduce a fixed topic-to-renderer rubric. Keep charts grounded in supplied
 or transparently derived data. Preserve unrelated worktree edits. Do not add
@@ -17,8 +18,8 @@ raw HTML or script execution to generated presentation payloads.
 - [x] [01 — Visual choice](slices/01-visual-choice.md)
 - [x] [02 — Payload validation](slices/02-payload-validation.md)
 - [x] [03 — Readable recovery](slices/03-readable-recovery.md)
-- [ ] [04 — Creative presentations](slices/04-creative-presentations.md)
-- [ ] [05 — New-turn follow](slices/05-new-turn-follow.md)
+- [x] [04 — Creative presentations](slices/04-creative-presentations.md)
+- [x] [05 — New-turn follow](slices/05-new-turn-follow.md)
 - [x] [06 — Validated presentation delivery](slices/06-validated-presentation-delivery.md)
 
 ## Goal
