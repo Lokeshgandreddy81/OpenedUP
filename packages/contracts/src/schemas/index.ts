@@ -468,6 +468,14 @@ const ChatSwarmStateSchema = z.object({
     .optional(),
 });
 
+export const TokenUsageSchema = z.object({
+  inputTokens: z.number().int().nonnegative().optional(),
+  outputTokens: z.number().int().nonnegative().optional(),
+  totalTokens: z.number().int().nonnegative().optional(),
+});
+
+export type TokenUsage = z.infer<typeof TokenUsageSchema>;
+
 export const ConversationMessageMetadataSchema = z.object({
   thinkingTime: z.string().max(100).optional(),
   thoughtDetails: z.array(z.string().max(2_000)).max(30).optional(),
@@ -500,6 +508,7 @@ export const ConversationMessageMetadataSchema = z.object({
     .optional(),
   modelUsed: z.string().max(200).optional(),
   providerUsed: z.string().max(100).optional(),
+  usage: TokenUsageSchema.optional(),
   swarmState: ChatSwarmStateSchema.optional(),
 });
 

@@ -15,6 +15,7 @@ import {
   generateMultiProviderChat,
   generateMultiProviderChatStream,
   type LlmGenerateParams,
+  type LlmGenerateResult,
 } from "../providers/llm.service.js";
 import { runAgenticWorkspaceTools } from "./tools.service.js";
 import { executeSkills } from "./skillRegistry.js";
@@ -446,6 +447,7 @@ export async function processChat(
   thoughtDetails: string[];
   modelUsed: string;
   providerUsed: string;
+  usage?: LlmGenerateResult["usage"] | undefined;
   swarmState?: ChatSwarmState | undefined;
 }> {
   const startTime = Date.now();
@@ -661,7 +663,7 @@ export async function processChat(
     };
   }
 
-  const { text, modelUsed, providerUsed, finishReason } = await generateMultiProviderChat({
+  const { text, modelUsed, providerUsed, finishReason, usage } = await generateMultiProviderChat({
     ...requestParams,
     messages,
     systemInstruction,
@@ -702,6 +704,7 @@ export async function processChat(
     ],
     modelUsed,
     providerUsed,
+    ...(usage ? { usage } : {}),
   };
 }
 
@@ -718,6 +721,7 @@ export async function processChatStream(
   modelUsed: string;
   providerUsed: string;
   finishReason?: string | undefined;
+  usage?: LlmGenerateResult["usage"] | undefined;
   swarmState?: ChatSwarmState | undefined;
 }> {
   const startTime = Date.now();
@@ -992,5 +996,6 @@ export async function processChatStream(
     modelUsed: generated.modelUsed,
     providerUsed: generated.providerUsed,
     ...(generated.finishReason ? { finishReason: generated.finishReason } : {}),
+    ...(generated.usage ? { usage: generated.usage } : {}),
   };
 }

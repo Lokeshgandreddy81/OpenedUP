@@ -10,6 +10,8 @@ import type { QueuedChatMessage } from "../state/chatRunStore";
 import { chatConversationStore } from "../state/chatConversationStore";
 import { chatRunUiStore } from "../state/chatRunUiStore";
 import { applyChatProgressEvent, extractVisualRepairStatus, getInitialChatProgress, parseChatClarificationRequest, type LiveChatProgress } from "../components/thinkingProgress";
+import { parseTokenUsage } from "./contextCompaction";
+import type { TokenUsage } from "@charan-interiors/contracts";
 
 export interface ChatRunExecutionContext {
   activeConversation: ChatConversation | null;
@@ -706,6 +708,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
       };
       let firstTokenAt: number | null = null;
       let clarificationReceived = false;
+      let streamUsage: TokenUsage | undefined;
       const finalResponseContent = await consumeChatStream(
         response,
         (delta) => {
@@ -743,6 +746,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
             return;
           }
           if (event.type === "done") {
+            streamUsage = parseTokenUsage(event.data.usage) ?? streamUsage;
             requestProgress =
               applyChatProgressEvent(requestProgress, {
                 type: "done",
@@ -822,6 +826,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
         isStreaming: false,
         timestamp: new Date().toISOString(),
         thinkingTime: `${elapsedThinking}s`,
+        ...(streamUsage ? { usage: streamUsage } : {}),
         ...(requestProgress.mode === "tasks" ? { taskPlan: requestProgress.tasks } : {}),
         ...(requestProgress.mode === "swarm" ? { swarmState: requestProgress.swarm } : {}),
       });
@@ -853,6 +858,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
                 metadata: {
                   thinkingTime: assistantMessage.thinkingTime,
                   actionChips: assistantMessage.actionChips,
+                  ...(streamUsage ? { usage: streamUsage } : {}),
                   ...(requestProgress.mode === "swarm"
                     ? { swarmState: requestProgress.swarm }
                     : {}),

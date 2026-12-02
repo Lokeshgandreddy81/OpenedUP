@@ -364,6 +364,7 @@ test("AppendConversationMessageRequestSchema: retains persisted metadata.swarmSt
     role: "assistant",
     content: "Synthesized answer.",
     metadata: {
+      usage: { inputTokens: 1200, outputTokens: 320, totalTokens: 1520 },
       swarmState: {
         swarmId: "swarm-persist-1",
         goal: "Audit reliability",
@@ -433,6 +434,11 @@ test("AppendConversationMessageRequestSchema: retains persisted metadata.swarmSt
   const parsed = AppendConversationMessageRequestSchema.safeParse(payload);
   assert.equal(parsed.success, true);
   if (parsed.success) {
+    assert.deepEqual(parsed.data.metadata?.usage, {
+      inputTokens: 1200,
+      outputTokens: 320,
+      totalTokens: 1520,
+    });
     assert.equal(parsed.data.metadata?.swarmState?.swarmId, "swarm-persist-1");
     assert.equal(parsed.data.metadata?.swarmState?.agents[0]?.specialistResult?.headline, "Edge cache minimizes latency.");
     assert.equal(parsed.data.metadata?.swarmState?.digest?.agreedDecisions[0]?.decision, "Use edge cache");

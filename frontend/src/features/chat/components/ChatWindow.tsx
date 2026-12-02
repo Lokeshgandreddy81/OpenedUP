@@ -55,7 +55,7 @@ import { chatConversationStore } from "../state/chatConversationStore";
 import { chatRunUiStore } from "../state/chatRunUiStore";
 import { createQueuedRunRequest, pendingUserMessageSaves } from "../state/chatRunExecutor";
 import { useFeatureIntroModal } from "../../../app/hooks/useFeatureIntroModal";
-import { shouldAutoCompactContext } from "../state/contextCompaction";
+import { estimateConversationContextTokens, shouldAutoCompactContext } from "../state/contextCompaction";
 
 const DEFAULT_CHAT_MODEL: AiModelId = "openrouter-nemotron-3.5-lightning-free";
 
@@ -1324,7 +1324,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const contextMessages = checkpoint
     ? currentMessages.filter((message) => message.sequence === undefined || message.sequence > checkpoint.coveredThroughSequence)
     : currentMessages;
-  const contextEstimate = Math.ceil(([checkpoint?.summary ?? "", ...contextMessages.map((message) => message.content)].join("\n").length) / 4);
+  const contextEstimate = estimateConversationContextTokens(checkpoint?.summary, contextMessages);
   const contextLimit = getModelMeta(selectedModel).contextWindowTokens ?? 128_000;
   const contextNearLimit = contextEstimate >= contextLimit * 0.75;
   useEffect(() => {

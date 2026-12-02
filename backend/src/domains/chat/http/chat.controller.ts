@@ -484,6 +484,7 @@ export async function handleChatStream(
       modelUsed: result.modelUsed,
       providerUsed: result.providerUsed,
       ...(result.finishReason ? { finishReason: result.finishReason } : {}),
+      ...(result.usage ? { usage: result.usage } : {}),
       ...(result.swarmState ? { swarmState: result.swarmState } : {}),
     });
     res.end();
