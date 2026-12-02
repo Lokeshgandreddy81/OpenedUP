@@ -67,17 +67,46 @@ type MessageUploadProgress = {
 const MIN_SCROLL_ANCHOR_VISIBLE_PX = 16;
 const MESSAGE_COLLAPSE_HEIGHT_PX = 320;
 
-const CheckpointDivider: React.FC = () => (
-  <div
-    data-testid="conversation-checkpoint-divider"
-    role="separator"
-    className="flex items-center gap-3 py-1 text-[11px] text-neutral-400"
-  >
-    <span aria-hidden="true" className="h-px flex-1 bg-neutral-200" />
-    <span>Context checkpoint</span>
-    <span aria-hidden="true" className="h-px flex-1 bg-neutral-200" />
-  </div>
-);
+const CheckpointDivider: React.FC<{
+  checkpoint?: { summary: string; coveredThroughSequence: number; createdAt: number } | null;
+}> = ({ checkpoint }) => {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <div
+      data-testid="conversation-checkpoint-divider"
+      role="separator"
+      className="my-2 rounded-xl border border-neutral-200/80 bg-neutral-50/70 px-3.5 py-2 text-xs text-neutral-600"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="inline-flex items-center rounded-full bg-neutral-200/70 px-2 py-0.5 text-[10px] font-medium text-neutral-700">
+            Context compacted
+          </span>
+          {checkpoint && (
+            <span className="text-[11px] text-neutral-500 tabular-nums">
+              Through message #{checkpoint.coveredThroughSequence}
+            </span>
+          )}
+        </div>
+        {checkpoint?.summary && (
+          <button
+            type="button"
+            onClick={() => setExpanded((prev) => !prev)}
+            aria-expanded={expanded}
+            className="text-[11px] font-medium text-neutral-600 hover:text-neutral-900 border-0 bg-transparent p-0"
+          >
+            {expanded ? "Hide summary" : "View summary"}
+          </button>
+        )}
+      </div>
+      {expanded && checkpoint?.summary && (
+        <p className="mt-2 border-t border-neutral-200/70 pt-2 text-[11px] leading-relaxed text-neutral-600 whitespace-pre-wrap">
+          {checkpoint.summary}
+        </p>
+      )}
+    </div>
+  );
+};
 
 const hasStructuredMarkdown = (content: string) => /```/.test(content);
 
@@ -581,7 +610,9 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
 
               return (
                 <React.Fragment key={message.id}>
-                  {checkpointBoundaryMessageId === message.id && <CheckpointDivider />}
+                  {checkpointBoundaryMessageId === message.id && (
+                    <CheckpointDivider checkpoint={checkpoint} />
+                  )}
                   <div
                     data-message-id={message.id}
                     data-message-role={message.role}
@@ -848,7 +879,9 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
             );
             return (
               <React.Fragment key={message.id}>
-                {checkpointBoundaryMessageId === message.id && <CheckpointDivider />}
+                {checkpointBoundaryMessageId === message.id && (
+                  <CheckpointDivider checkpoint={checkpoint} />
+                )}
                 <div
                   data-message-id={message.id}
                   data-message-role={message.role}
@@ -1294,7 +1327,9 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
               </React.Fragment>
             );
           })}
-          {checkpoint && !checkpointBoundaryMessageId && <CheckpointDivider />}
+          {checkpoint && !checkpointBoundaryMessageId && (
+            <CheckpointDivider checkpoint={checkpoint} />
+          )}
         </div>
       </div>
       {selectedResponse && (
