@@ -8,6 +8,10 @@ import { CodingAgentIndexesFullChart } from "./CodingAgentIndexesFullChart";
 import { CapabilityIndexesSection } from "./CapabilityIndexesSection";
 import CatalogMetricSection from "./CatalogMetricSection";
 import {
+  buildTradeoffPlottedPoints,
+  findNearestTradeoffPoint,
+} from "./modelTradeoffScatter";
+import {
   BenchmarkModelsFilterDropdown,
   BenchmarkFilterModelItem,
 } from "../ui/BenchmarkModelsFilterDropdown";
@@ -1081,6 +1085,7 @@ const MODEL_TRADEOFF_MARGIN = { top: 18, right: 28, bottom: 54, left: 62 };
 
 function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
   const [activePointId, setActivePointId] = useState<string | null>(null);
+  const svgRef = useRef<SVGSVGElement | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>(() =>
     BENCHMARK_MODELS.flatMap((model) => {
       if (creatorFilter !== "all" && model.creator.toLowerCase() !== creatorFilter) return [];
@@ -1162,35 +1167,29 @@ function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
     MODEL_TRADEOFF_MARGIN.top +
     ((maxScore - score) / Math.max(maxScore - minScore, 1)) * plotHeight;
   const costTicks = [minCost, Math.sqrt(minCost * maxCost), maxCost];
-  const activePoint = points.find(({ model }) => model.id === activePointId);
   const formatCostTick = (cost: number) =>
     cost < 0.01
       ? `$${Number(cost.toPrecision(2)).toString()}`
       : `$${cost < 1 ? cost.toFixed(2) : cost.toFixed(1)}`;
 
-  // Exact ties receive a tiny visual fan around their shared value, with a stem back to
-  // the true coordinate. Labels, focus details, and the data table keep canonical values.
-  const pointGroups = new Map<string, typeof points>();
-  for (const point of points) {
-    const key = `${xForCost(point.cost).toFixed(2)}:${yForScore(point.score).toFixed(2)}`;
-    pointGroups.set(key, [...(pointGroups.get(key) ?? []), point]);
-  }
-  const visiblePoints = points.map((point) => {
-    const group = pointGroups.get(
-      `${xForCost(point.cost).toFixed(2)}:${yForScore(point.score).toFixed(2)}`
-    )!;
-    const index = group.findIndex((candidate) => candidate.model.id === point.model.id);
-    const angle = group.length > 1 ? (2 * Math.PI * index) / group.length : 0;
-    const spread = group.length > 1 ? Math.min(6, 2.5 + group.length) : 0;
-    return {
-      ...point,
-      x: xForCost(point.cost),
-      y: yForScore(point.score),
-      visibleX: xForCost(point.cost) + Math.cos(angle) * spread,
-      visibleY: yForScore(point.score) + Math.sin(angle) * spread,
-      isTied: group.length > 1,
-    };
+  // Exact ties receive a visual fan around their shared value, bounded inside plot axes.
+  const visiblePoints = buildTradeoffPlottedPoints(points, xForCost, yForScore, {
+    width: MODEL_TRADEOFF_CHART_WIDTH,
+    height: MODEL_TRADEOFF_CHART_HEIGHT,
+    margin: MODEL_TRADEOFF_MARGIN,
   });
+  const activePoint = visiblePoints.find(({ model }) => model.id === activePointId) ?? null;
+
+  const handlePlotMouseMove = (event: React.MouseEvent<SVGSVGElement>) => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const svgX = ((event.clientX - rect.left) / rect.width) * MODEL_TRADEOFF_CHART_WIDTH;
+    const svgY = ((event.clientY - rect.top) / rect.height) * MODEL_TRADEOFF_CHART_HEIGHT;
+    const nearest = findNearestTradeoffPoint(visiblePoints, svgX, svgY, 30);
+    setActivePointId(nearest ? nearest.model.id : null);
+  };
 
   return (
     <section className="mx-auto w-full max-w-5xl" aria-labelledby="model-tradeoff-title">
@@ -1221,171 +1220,244 @@ function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
       </div>
       <div className="overflow-hidden rounded-2xl bg-white px-2 py-3 sm:px-4">
         <div className="w-full overflow-x-auto no-scrollbar">
-          <svg
-            viewBox={`0 0 ${MODEL_TRADEOFF_CHART_WIDTH} ${MODEL_TRADEOFF_CHART_HEIGHT}`}
-            role="group"
-            aria-label="Scatter plot of Sara Analysis Intelligence Index score and cost per task. Every point can be focused for details."
-            className="block min-w-[640px] w-full"
-          >
-            <title>Quality, at a glance</title>
-            <desc>
-              Each point represents one model. Higher scores and lower task costs are preferable.
-              Use Tab to inspect each point.
-            </desc>
-            {[0, 0.5, 1].map((step) => {
-              const y = MODEL_TRADEOFF_MARGIN.top + step * plotHeight;
-              const score = Math.round(maxScore - step * (maxScore - minScore));
-              return (
-                <g key={step}>
-                  <line
-                    x1={MODEL_TRADEOFF_MARGIN.left}
-                    x2={MODEL_TRADEOFF_CHART_WIDTH - MODEL_TRADEOFF_MARGIN.right}
-                    y1={y}
-                    y2={y}
-                    stroke="#E5E5E5"
-                    strokeDasharray="3 5"
-                  />
-                  <text
-                    x={MODEL_TRADEOFF_MARGIN.left - 12}
-                    y={y + 4}
-                    textAnchor="end"
-                    className="fill-neutral-500"
-                    fontSize="11"
-                  >
-                    {score}
-                  </text>
-                </g>
-              );
-            })}
-            {costTicks.map((cost, index) => {
-              const x = xForCost(cost);
-              return (
-                <g key={`${cost}-${index}`}>
-                  <line
-                    x1={x}
-                    x2={x}
-                    y1={MODEL_TRADEOFF_MARGIN.top}
-                    y2={MODEL_TRADEOFF_MARGIN.top + plotHeight}
-                    stroke="#E5E5E5"
-                    strokeDasharray="3 5"
-                  />
-                  <text
-                    x={x}
-                    y={MODEL_TRADEOFF_CHART_HEIGHT - 26}
-                    textAnchor="middle"
-                    className="fill-neutral-500"
-                    fontSize="11"
-                  >
-                    {cost === 0.001 ? "≤$0.001" : formatCostTick(cost)}
-                  </text>
-                </g>
-              );
-            })}
-            <line
-              x1={MODEL_TRADEOFF_MARGIN.left}
-              x2={MODEL_TRADEOFF_CHART_WIDTH - MODEL_TRADEOFF_MARGIN.right}
-              y1={MODEL_TRADEOFF_MARGIN.top + plotHeight}
-              y2={MODEL_TRADEOFF_MARGIN.top + plotHeight}
-              stroke="#A3A3A3"
-            />
-            <line
-              x1={MODEL_TRADEOFF_MARGIN.left}
-              x2={MODEL_TRADEOFF_MARGIN.left}
-              y1={MODEL_TRADEOFF_MARGIN.top}
-              y2={MODEL_TRADEOFF_MARGIN.top + plotHeight}
-              stroke="#A3A3A3"
-            />
-            <text
-              x={MODEL_TRADEOFF_MARGIN.left + plotWidth / 2}
-              y={MODEL_TRADEOFF_CHART_HEIGHT - 5}
-              textAnchor="middle"
-              className="fill-neutral-600"
-              fontSize="11"
+          <div className="relative min-w-[640px] w-full">
+            <svg
+              ref={svgRef}
+              viewBox={`0 0 ${MODEL_TRADEOFF_CHART_WIDTH} ${MODEL_TRADEOFF_CHART_HEIGHT}`}
+              role="group"
+              aria-label="Scatter plot of Sara Analysis Intelligence Index score and cost per task. Every point can be focused for details."
+              onMouseMove={handlePlotMouseMove}
+              onMouseLeave={() => setActivePointId(null)}
+              className={`block w-full ${activePoint ? "cursor-pointer" : "cursor-default"}`}
             >
-              Estimated cost per task · USD · log scale · lower is better
-            </text>
-            <text
-              transform={`translate(17 ${MODEL_TRADEOFF_MARGIN.top + plotHeight / 2}) rotate(-90)`}
-              textAnchor="middle"
-              className="fill-neutral-600"
-              fontSize="11"
-            >
-              Intelligence score · higher is better
-            </text>
-            {visiblePoints.map(({ model, score, cost, x, y, visibleX, visibleY, isTied }) => {
-              const color =
-                getBenchmarkChartColor(
-                  CREATOR_METADATA[model.creator]?.accentColor ?? getCreatorColor(model.creator)
+              <title>Quality, at a glance</title>
+              <desc>
+                Each point represents one model. Higher scores and lower task costs are preferable.
+                Use Tab to inspect each point.
+              </desc>
+              {[0, 0.5, 1].map((step) => {
+                const y = MODEL_TRADEOFF_MARGIN.top + step * plotHeight;
+                const score = Math.round(maxScore - step * (maxScore - minScore));
+                return (
+                  <g key={step}>
+                    <line
+                      x1={MODEL_TRADEOFF_MARGIN.left}
+                      x2={MODEL_TRADEOFF_CHART_WIDTH - MODEL_TRADEOFF_MARGIN.right}
+                      y1={y}
+                      y2={y}
+                      stroke="#E5E5E5"
+                      strokeDasharray="3 5"
+                    />
+                    <text
+                      x={MODEL_TRADEOFF_MARGIN.left - 12}
+                      y={y + 4}
+                      textAnchor="end"
+                      className="fill-neutral-500"
+                      fontSize="11"
+                    >
+                      {score}
+                    </text>
+                  </g>
                 );
-              const pointLabel = `${model.name}, ${model.creatorDisplayName}, Intelligence Index ${score}, $${cost.toFixed(4)} per task${isTied ? ", shares chart coordinates with other models" : ""}`;
-              return (
-                <g key={model.id}>
-                  {isTied && (
+              })}
+              {costTicks.map((cost, index) => {
+                const x = xForCost(cost);
+                return (
+                  <g key={`${cost}-${index}`}>
                     <line
                       x1={x}
-                      y1={y}
-                      x2={visibleX}
-                      y2={visibleY}
-                      stroke={color}
-                      strokeOpacity="0.7"
-                      strokeWidth="1"
-                      aria-hidden="true"
+                      x2={x}
+                      y1={MODEL_TRADEOFF_MARGIN.top}
+                      y2={MODEL_TRADEOFF_MARGIN.top + plotHeight}
+                      stroke="#E5E5E5"
+                      strokeDasharray="3 5"
                     />
-                  )}
-                  <circle
-                    cx={visibleX}
-                    cy={visibleY}
-                    role="img"
-                    tabIndex={0}
-                    aria-label={pointLabel}
-                    r="1"
-                    fill="transparent"
-                    stroke="transparent"
-                    strokeWidth="44"
-                    vectorEffect="non-scaling-stroke"
-                    pointerEvents="stroke"
-                    className="cursor-pointer focus:outline-none focus-visible:stroke-neutral-900 focus-visible:stroke-[2.5]"
-                    onFocus={() => setActivePointId(model.id)}
-                    onBlur={() => setActivePointId(null)}
-                    onMouseEnter={() => setActivePointId(model.id)}
-                    onMouseLeave={() => setActivePointId(null)}
-                  >
-                    <title>{`${model.name} · ${model.creatorDisplayName} · Intelligence ${score} · ${formatCostTick(cost)} per task${isTied ? " · tied coordinate" : ""}`}</title>
-                  </circle>
-                  <circle
-                    cx={visibleX}
-                    cy={visibleY}
-                    r={activePointId === model.id ? 7 : 5.5}
-                    fill={color}
-                    fillOpacity="0.9"
-                    stroke="white"
-                    strokeWidth="1.5"
-                    pointerEvents="none"
-                    aria-hidden="true"
-                    className="transition-[r,opacity]"
+                    <text
+                      x={x}
+                      y={MODEL_TRADEOFF_CHART_HEIGHT - 26}
+                      textAnchor="middle"
+                      className="fill-neutral-500"
+                      fontSize="11"
+                    >
+                      {cost === 0.001 ? "≤$0.001" : formatCostTick(cost)}
+                    </text>
+                  </g>
+                );
+              })}
+              <line
+                x1={MODEL_TRADEOFF_MARGIN.left}
+                x2={MODEL_TRADEOFF_CHART_WIDTH - MODEL_TRADEOFF_MARGIN.right}
+                y1={MODEL_TRADEOFF_MARGIN.top + plotHeight}
+                y2={MODEL_TRADEOFF_MARGIN.top + plotHeight}
+                stroke="#A3A3A3"
+              />
+              <line
+                x1={MODEL_TRADEOFF_MARGIN.left}
+                x2={MODEL_TRADEOFF_MARGIN.left}
+                y1={MODEL_TRADEOFF_MARGIN.top}
+                y2={MODEL_TRADEOFF_MARGIN.top + plotHeight}
+                stroke="#A3A3A3"
+              />
+              <text
+                x={MODEL_TRADEOFF_MARGIN.left + plotWidth / 2}
+                y={MODEL_TRADEOFF_CHART_HEIGHT - 5}
+                textAnchor="middle"
+                className="fill-neutral-600"
+                fontSize="11"
+              >
+                Estimated cost per task · USD · log scale · lower is better
+              </text>
+              <text
+                transform={`translate(17 ${MODEL_TRADEOFF_MARGIN.top + plotHeight / 2}) rotate(-90)`}
+                textAnchor="middle"
+                className="fill-neutral-600"
+                fontSize="11"
+              >
+                Intelligence score · higher is better
+              </text>
+              {activePoint && (
+                <g pointerEvents="none" aria-hidden="true">
+                  <line
+                    x1={activePoint.x}
+                    x2={activePoint.x}
+                    y1={activePoint.y}
+                    y2={MODEL_TRADEOFF_MARGIN.top + plotHeight}
+                    stroke="#D4D4D4"
+                    strokeDasharray="2 3"
+                  />
+                  <line
+                    x1={MODEL_TRADEOFF_MARGIN.left}
+                    x2={activePoint.x}
+                    y1={activePoint.y}
+                    y2={activePoint.y}
+                    stroke="#D4D4D4"
+                    strokeDasharray="2 3"
                   />
                 </g>
+              )}
+              {visiblePoints.map(({ model, score, cost, x, y, visibleX, visibleY, isTied }) => {
+                const color =
+                  getBenchmarkChartColor(
+                    CREATOR_METADATA[model.creator]?.accentColor ?? getCreatorColor(model.creator)
+                  );
+                const isActive = activePointId === model.id;
+                const dotOpacity = activePointId ? (isActive ? 1 : 0.32) : 0.92;
+                const pointLabel = `${model.name}, ${model.creatorDisplayName}, Intelligence Index ${score}, $${cost.toFixed(4)} per task${isTied ? ", shares chart coordinates with other models" : ""}`;
+                return (
+                  <g key={model.id}>
+                    {isTied && (
+                      <line
+                        x1={x}
+                        y1={y}
+                        x2={visibleX}
+                        y2={visibleY}
+                        stroke={color}
+                        strokeOpacity={isActive ? 0.9 : activePointId ? 0.25 : 0.7}
+                        strokeWidth="1"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <circle
+                      cx={visibleX}
+                      cy={visibleY}
+                      role="img"
+                      tabIndex={0}
+                      aria-label={pointLabel}
+                      r={11}
+                      fill="transparent"
+                      className="cursor-pointer focus:outline-none focus-visible:stroke-neutral-900 focus-visible:stroke-[2]"
+                      onFocus={() => setActivePointId(model.id)}
+                      onBlur={() => setActivePointId(null)}
+                    />
+                    {isActive && (
+                      <circle
+                        cx={visibleX}
+                        cy={visibleY}
+                        r={11}
+                        fill={color}
+                        fillOpacity="0.14"
+                        pointerEvents="none"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <circle
+                      cx={visibleX}
+                      cy={visibleY}
+                      r={isActive ? 7.5 : 5.5}
+                      fill={color}
+                      fillOpacity={dotOpacity}
+                      stroke="white"
+                      strokeWidth={isActive ? 2 : 1.5}
+                      pointerEvents="none"
+                      aria-hidden="true"
+                      className="transition-[r,fill-opacity] duration-100"
+                    />
+                  </g>
+                );
+              })}
+            </svg>
+
+            {activePoint && (() => {
+              const activeColor = getBenchmarkChartColor(
+                CREATOR_METADATA[activePoint.model.creator]?.accentColor ??
+                  getCreatorColor(activePoint.model.creator)
               );
-            })}
-            {activePoint && (
-              <g
-                role="status"
-                aria-live="polite"
-                pointerEvents="none"
-                transform={`translate(${Math.min(Math.max(xForCost(activePoint.cost) - 110, 8), MODEL_TRADEOFF_CHART_WIDTH - 228)} ${Math.max(yForScore(activePoint.score) - 50, 8)})`}
-              >
-                <rect width="220" height="42" rx="8" fill="white" stroke="#D4D4D4" />
-                <text x="11" y="17" className="fill-neutral-900" fontSize="11" fontWeight="600">
-                  {activePoint.model.name.length > 26
-                    ? `${activePoint.model.name.slice(0, 24)}…`
-                    : activePoint.model.name}
-                </text>
-                <text x="11" y="33" className="fill-neutral-600" fontSize="10">
-                  Index {activePoint.score} · {formatCostTick(activePoint.cost)} per task
-                </text>
-              </g>
-            )}
-          </svg>
+              const flipLeft = activePoint.visibleX > MODEL_TRADEOFF_CHART_WIDTH * 0.62;
+              const yTranslate =
+                activePoint.visibleY < 115
+                  ? "14px"
+                  : activePoint.visibleY > 235
+                    ? "calc(-100% - 14px)"
+                    : "-50%";
+
+              return (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  data-testid="model-tradeoff-tooltip"
+                  style={{
+                    left: `${(activePoint.visibleX / MODEL_TRADEOFF_CHART_WIDTH) * 100}%`,
+                    top: `${(activePoint.visibleY / MODEL_TRADEOFF_CHART_HEIGHT) * 100}%`,
+                    transform: `translate(${flipLeft ? "calc(-100% - 14px)" : "14px"}, ${yTranslate})`,
+                  }}
+                  className="pointer-events-none absolute z-20 w-[236px] rounded-[12px] border-0 bg-white/98 p-3 text-left ring-1 ring-black/[0.06] shadow-[0_12px_32px_-8px_rgba(0,0,0,0.14),0_2px_8px_rgba(0,0,0,0.06)] backdrop-blur-md transition-[left,top,transform] duration-75"
+                >
+                  <div className="flex items-center justify-between gap-2 text-[11px] leading-4 text-neutral-500">
+                    <span className="inline-flex min-w-0 items-center gap-1.5 font-medium">
+                      <span
+                        aria-hidden="true"
+                        className="h-2 w-2 shrink-0 rounded-full"
+                        style={{ backgroundColor: activeColor }}
+                      />
+                      <span className="truncate">{activePoint.model.creatorDisplayName}</span>
+                    </span>
+                    {activePoint.isTied && (
+                      <span className="shrink-0 text-[10px] text-neutral-400">
+                        Tied · {activePoint.tiedCount}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-[13px] font-[530] leading-snug tracking-[-0.01em] text-neutral-950">
+                    {activePoint.model.name}
+                  </p>
+                  <div className="mt-2.5 grid grid-cols-2 gap-2 rounded-[8px] bg-[#f5f5f5] px-2.5 py-1.5 tabular-nums">
+                    <div>
+                      <div className="text-[10px] font-medium text-neutral-500">Index</div>
+                      <div className="text-[12.5px] font-[530] text-neutral-950">
+                        {activePoint.score}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] font-medium text-neutral-500">Cost / task</div>
+                      <div className="text-[12.5px] font-[530] text-neutral-950">
+                        {formatCostTick(activePoint.cost)}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
         </div>
         <details className="group mt-5 rounded-none border border-neutral-200 bg-white px-4">
           <summary className="flex h-10 cursor-pointer list-none items-center text-sm font-medium text-neutral-700 marker:hidden [&::-webkit-details-marker]:hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900">
