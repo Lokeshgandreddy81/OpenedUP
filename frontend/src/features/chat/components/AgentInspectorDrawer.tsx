@@ -8,6 +8,7 @@ interface AgentInspectorDrawerProps {
   swarm: ChatSwarmState;
   agent: ChatSubagentNode;
   onClose: () => void;
+  onSelectAgent?: (agentId: string) => void;
   onCancelAgent?: (swarmId: string, agentId: string) => Promise<boolean>;
   onResizeStart?: (event: React.PointerEvent<HTMLDivElement>) => void;
   onResizeByKeyboard?: (delta: number) => void;
@@ -37,6 +38,7 @@ export function AgentInspectorDrawer({
   swarm,
   agent,
   onClose,
+  onSelectAgent,
   onCancelAgent,
   onResizeStart,
   onResizeByKeyboard,
@@ -306,6 +308,31 @@ export function AgentInspectorDrawer({
               <p className="mt-0.5 text-sm text-neutral-600 dark:text-neutral-700">{agent.role}</p>
             </div>
           </div>
+          {swarm.agents.length > 1 && onSelectAgent && (
+            <nav
+              aria-label="Child agent sessions"
+              className="flex items-center gap-1.5 overflow-x-auto px-5 pb-2.5 sm:px-7"
+            >
+              {swarm.agents.map((sibling) => {
+                const isCurrent = sibling.id === agent.id;
+                return (
+                  <button
+                    key={sibling.id}
+                    type="button"
+                    onClick={() => onSelectAgent(sibling.id)}
+                    aria-current={isCurrent ? "page" : undefined}
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors border ${
+                      isCurrent
+                        ? "border-neutral-900 bg-neutral-900 text-white"
+                        : "border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
+                    }`}
+                  >
+                    <span className="truncate max-w-[140px]">{sibling.name}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          )}
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 text-sm text-neutral-700 dark:text-neutral-800 sm:px-8">

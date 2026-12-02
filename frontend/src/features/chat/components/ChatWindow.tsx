@@ -2610,6 +2610,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     swarm={inspectedSwarm}
                     agent={inspectedAgent}
                     onClose={handleCloseAgentInspector}
+                    onSelectAgent={(agentId) =>
+                      setInspectedSubagent((prev) => (prev ? { ...prev, agentId } : null))
+                    }
                     onCancelAgent={handleCancelAgent}
                     onResizeStart={handleAgentPreviewResizeStart}
                     onResizeByKeyboard={handleAgentPreviewResizeByKeyboard}
