@@ -38,7 +38,7 @@ export const EducationalTableRenderer: React.FC<EducationalTableRendererProps> =
         </h3>
 
         <div
-          className="flex items-center rounded-full bg-neutral-100 p-0.5 text-[11px] font-medium text-neutral-600 shrink-0 border border-neutral-200/80"
+          className="flex items-center rounded-full bg-neutral-100 p-0.5 text-[11px] font-medium text-neutral-600 shrink-0 border-0"
           role="group"
           aria-label="View mode"
         >

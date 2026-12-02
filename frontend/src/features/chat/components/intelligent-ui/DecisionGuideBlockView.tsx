@@ -1,6 +1,14 @@
 import React from "react";
 import type { PresentationDecisionGuideBlock } from "@charan-interiors/contracts";
 import { readInteractiveUiState, writeInteractiveUiState } from "./interactiveUiState";
+import {
+  OpenCodeQuestionCard,
+  OpenCodeQuestionOption,
+  OpenCodeQuestionProgress,
+  OPENCODE_QUESTION_CONTRAST_BTN,
+  OPENCODE_QUESTION_GHOST_BTN,
+  OPENCODE_QUESTION_NEUTRAL_BTN,
+} from "./OpenCodeQuestionCard";
 
 export const MAX_SAVED_DECISIONS = 20;
 export const MAX_DECISION_REASON_LENGTH = 500;
@@ -194,122 +202,155 @@ export const DecisionGuideBlockView: React.FC<DecisionGuideBlockViewProps> = ({
       </header>
 
       {!isSummary && question ? (
-        <div className="space-y-3" aria-live="polite">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-purple">
-              Question {stepIndex + 1} of {block.questions.length}
-            </p>
-            <h4 className="mt-1 text-[15px] font-semibold text-neutral-900">{question.question}</h4>
+        <OpenCodeQuestionCard
+          footer={
+            <nav
+              aria-label="Decision guide steps"
+              className="flex w-full flex-wrap items-center justify-between gap-2"
+            >
+              <button
+                type="button"
+                disabled={stepIndex === 0}
+                onClick={() => setStepIndex((current) => Math.max(0, current - 1))}
+                className={OPENCODE_QUESTION_GHOST_BTN}
+              >
+                Back
+              </button>
+              <button
+                type="button"
+                disabled={!selectedChoice}
+                onClick={() => setStepIndex((current) => Math.min(block.questions.length, current + 1))}
+                className={
+                  stepIndex === block.questions.length - 1
+                    ? OPENCODE_QUESTION_CONTRAST_BTN
+                    : OPENCODE_QUESTION_NEUTRAL_BTN
+                }
+              >
+                {stepIndex === block.questions.length - 1 ? "Review trade-offs" : "Next"}
+              </button>
+            </nav>
+          }
+        >
+          <div className="flex flex-col gap-1" aria-live="polite">
+            <div className="flex min-h-[24px] items-center justify-between gap-3">
+              <p className="text-[13px] font-[440] text-[#5c5c5c] tabular-nums">
+                Question {stepIndex + 1} of {block.questions.length}
+              </p>
+              <OpenCodeQuestionProgress
+                total={block.questions.length}
+                currentIndex={stepIndex}
+                isAnswered={(i) => Boolean(answers[block.questions[i]?.id ?? ""])}
+                onSelectStep={setStepIndex}
+              />
+            </div>
+            <h4 className="text-[13px] font-[530] leading-[1.4] tracking-[-0.04px] text-[#161616]">
+              {question.question}
+            </h4>
             {question.description && (
-              <p className="mt-1 text-[13px] leading-5 text-neutral-600">{question.description}</p>
+              <p className="text-[13px] font-[440] leading-[1.45] text-[#808080]">
+                {question.description}
+              </p>
             )}
           </div>
-          <div role="group" aria-label="Choose an answer" className="grid gap-2">
-            {question.choices.map((choice) => (
-              <button
+          <div role="group" aria-label="Choose an answer" className="flex flex-col gap-[6px]">
+            {question.choices.map((choice, index) => (
+              <OpenCodeQuestionOption
                 key={choice.id}
-                type="button"
-                aria-pressed={answers[question.id] === choice.id}
+                label={choice.label}
+                picked={answers[question.id] === choice.id}
+                shortcutNumber={index + 1}
                 onClick={() =>
                   setAnswers((current) => ({ ...current, [question.id]: choice.id }))
                 }
-                className={`rounded-xl px-3 py-2.5 text-left text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple ${answers[question.id] === choice.id ? "bg-brand-purple text-white" : "bg-neutral-100 text-neutral-800 hover:bg-neutral-200"}`}
-              >
-                {choice.label}
-              </button>
+              />
             ))}
           </div>
           {selectedChoice && (
-            <ul aria-label="How this choice affects options" className="space-y-2 border-l-2 border-brand-purple pl-3">
+            <ul
+              aria-label="How this choice affects options"
+              className="!m-0 !list-none space-y-1.5 border-l-2 border-[#3b5cf6] !pl-3"
+            >
               {selectedChoice.effects.map((effect) => {
                 const option = block.options.find((candidate) => candidate.id === effect.optionId);
                 if (!option) return null;
                 return (
-                  <li key={effect.optionId} className="text-[13px] leading-5 text-neutral-700">
-                    <span className="font-medium text-neutral-900">{option.title}: </span>
-                    <span>{effect.impact === "supports" ? "Supports — " : "Trade-off — "}{effect.text}</span>
+                  <li key={effect.optionId} className="text-[12px] leading-[1.45] text-[#5c5c5c]">
+                    <span className="font-[530] text-[#161616]">{option.title}: </span>
+                    <span>
+                      {effect.impact === "supports" ? "Supports — " : "Trade-off — "}
+                      {effect.text}
+                    </span>
                   </li>
                 );
               })}
             </ul>
           )}
-        </div>
+        </OpenCodeQuestionCard>
       ) : (
-        <div className="space-y-3" aria-live="polite">
-          <h4 className="font-serif text-[18px] text-neutral-950">Trade-offs from your answers</h4>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {block.options.map((option) => (
-              <section key={option.id} aria-label={option.title} className="space-y-2 border-t border-neutral-200 pt-2">
-                <div>
-                  <h5 className="font-serif text-[16px] text-neutral-950">{option.title}</h5>
-                  <p className="mt-1 text-[13px] leading-5 text-neutral-600">{option.summary}</p>
-                </div>
-                <div className="space-y-2">
-                  <TradeoffList title="Benefits" items={option.benefits} />
-                  <TradeoffList title="Costs" items={option.costs} />
-                  <TradeoffList title="Downsides" items={option.downsides} />
-                </div>
-              </section>
-            ))}
-          </div>
-          <section aria-label="How your answers affect each option" className="space-y-2 border-t border-neutral-200 pt-3">
-            <h5 className="font-serif text-[16px] text-neutral-950">How your answers affect each option</h5>
+        <>
+          <div className="space-y-3" aria-live="polite">
+            <h4 className="font-serif text-[18px] text-neutral-950">Trade-offs from your answers</h4>
             <div className="grid gap-3 sm:grid-cols-2">
               {block.options.map((option) => (
-                <section key={option.id} aria-label={`Answer trade-offs for ${option.title}`} className="min-w-0">
-                  <h6 className="text-[12px] font-semibold text-neutral-800">{option.title}</h6>
-                  <ul className="mt-1 space-y-1.5">
-                    {block.questions.flatMap((item) => {
-                      const choice = item.choices.find((candidate) => candidate.id === answers[item.id]);
-                      if (!choice) return [];
-                      const effect = choice.effects.find((candidate) => candidate.optionId === option.id);
-                      return effect ? [
-                        <li key={`${item.id}-${choice.id}-${option.id}`} className="text-[12px] leading-5 text-neutral-700">
-                          <span className="font-medium">{item.question} — {choice.label}: </span>
-                          <span>{effect.impact === "supports" ? "Supports — " : "Trade-off — "}{effect.text}</span>
-                        </li>,
-                      ] : [];
-                    })}
-                  </ul>
+                <section key={option.id} aria-label={option.title} className="space-y-2 border-t border-neutral-200 pt-2">
+                  <div>
+                    <h5 className="font-serif text-[16px] text-neutral-950">{option.title}</h5>
+                    <p className="mt-1 text-[13px] leading-5 text-neutral-600">{option.summary}</p>
+                  </div>
+                  <div className="space-y-2">
+                    <TradeoffList title="Benefits" items={option.benefits} />
+                    <TradeoffList title="Costs" items={option.costs} />
+                    <TradeoffList title="Downsides" items={option.downsides} />
+                  </div>
                 </section>
               ))}
             </div>
-          </section>
-        </div>
+            <section aria-label="How your answers affect each option" className="space-y-2 border-t border-neutral-200 pt-3">
+              <h5 className="font-serif text-[16px] text-neutral-950">How your answers affect each option</h5>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {block.options.map((option) => (
+                  <section key={option.id} aria-label={`Answer trade-offs for ${option.title}`} className="min-w-0">
+                    <h6 className="text-[12px] font-semibold text-neutral-800">{option.title}</h6>
+                    <ul className="mt-1 space-y-1.5">
+                      {block.questions.flatMap((item) => {
+                        const choice = item.choices.find((candidate) => candidate.id === answers[item.id]);
+                        if (!choice) return [];
+                        const effect = choice.effects.find((candidate) => candidate.optionId === option.id);
+                        return effect ? [
+                          <li key={`${item.id}-${choice.id}-${option.id}`} className="text-[12px] leading-5 text-neutral-700">
+                            <span className="font-medium">{item.question} — {choice.label}: </span>
+                            <span>{effect.impact === "supports" ? "Supports — " : "Trade-off — "}{effect.text}</span>
+                          </li>,
+                        ] : [];
+                      })}
+                    </ul>
+                  </section>
+                ))}
+              </div>
+            </section>
+          </div>
+          <nav
+            aria-label="Decision guide steps"
+            className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-200 pt-3 pr-12 sm:pr-0"
+          >
+            <button
+              type="button"
+              onClick={() => setStepIndex((current) => Math.max(0, current - 1))}
+              className={OPENCODE_QUESTION_GHOST_BTN}
+            >
+              Back
+            </button>
+            <button
+              type="button"
+              disabled={!onSelectSuggestion}
+              onClick={submitAnswers}
+              className={OPENCODE_QUESTION_CONTRAST_BTN}
+            >
+              Continue with these answers
+            </button>
+          </nav>
+        </>
       )}
-
-      <nav
-        aria-label="Decision guide steps"
-        className={`flex flex-wrap items-center justify-between gap-2 border-t border-neutral-200 pt-3 ${isSummary ? "pr-12 sm:pr-0" : ""}`}
-      >
-        <button
-          type="button"
-          disabled={stepIndex === 0}
-          onClick={() => setStepIndex((current) => Math.max(0, current - 1))}
-          className="rounded-full bg-white px-3 py-2 text-[13px] font-medium text-neutral-700 disabled:cursor-not-allowed disabled:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple"
-        >
-          Back
-        </button>
-        {isSummary ? (
-          <button
-            type="button"
-            disabled={!onSelectSuggestion}
-            onClick={submitAnswers}
-            className="rounded-full bg-neutral-900 px-3.5 py-2 text-[13px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple focus-visible:ring-offset-2"
-          >
-            Continue with these answers
-          </button>
-        ) : (
-          <button
-            type="button"
-            disabled={!selectedChoice}
-            onClick={() => setStepIndex((current) => Math.min(block.questions.length, current + 1))}
-            className="rounded-full bg-neutral-900 px-3.5 py-2 text-[13px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple focus-visible:ring-offset-2"
-          >
-            {stepIndex === block.questions.length - 1 ? "Review trade-offs" : "Next"}
-          </button>
-        )}
-      </nav>
       {isSummary && (
         <div className="space-y-3">
           {!isRecordingDecision ? (
@@ -319,7 +360,7 @@ export const DecisionGuideBlockView: React.FC<DecisionGuideBlockViewProps> = ({
                 setSelectedOptionId((current) => current || block.options[0]?.id || "");
                 setIsRecordingDecision(true);
               }}
-              className="rounded-full border border-neutral-300 bg-white px-3.5 py-2 text-[13px] font-medium text-neutral-800 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple"
+              className="rounded-full border-0 bg-[#f2f2f2] px-3.5 py-2 text-[13px] font-medium text-[#161616] transition-colors hover:bg-[#e7e7e7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
             >
               Record a decision
             </button>
@@ -396,7 +437,7 @@ export const DecisionGuideBlockView: React.FC<DecisionGuideBlockViewProps> = ({
               <li key={record.id} className="py-2.5 first:pt-1">
                 <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-2">
                   <span className="min-w-0 flex-1 break-words text-[13px] font-medium text-neutral-900">{record.optionTitle}</span>
-                  <button type="button" aria-expanded={openDecisionId === record.id} onClick={() => setOpenDecisionId((current) => current === record.id ? null : record.id)} className="shrink-0 self-end rounded-full px-3 py-1.5 sm:self-auto text-[12px] font-medium text-brand-purple hover:bg-brand-blue-light">
+                  <button type="button" aria-expanded={openDecisionId === record.id} onClick={() => setOpenDecisionId((current) => current === record.id ? null : record.id)} className="shrink-0 self-end rounded-full border-0 bg-transparent px-3 py-1.5 sm:self-auto text-[12px] font-medium text-[#5c5c5c] hover:bg-[#f2f2f2] hover:text-[#161616]">
                     {openDecisionId === record.id ? "Close" : "Open"}
                   </button>
                 </div>

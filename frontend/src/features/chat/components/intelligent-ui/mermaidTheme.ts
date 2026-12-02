@@ -3,10 +3,12 @@ export const MERMAID_THEME_CSS = `
     .node rect, .node circle, .node ellipse, .node polygon {
       rx: 8px !important;
       ry: 8px !important;
+      fill-opacity: 1 !important;
       filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.10)) !important;
       transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
     }
     .node path {
+      fill-opacity: 1 !important;
       filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.10)) !important;
       transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
     }
@@ -62,6 +64,7 @@ export const MERMAID_THEME_CSS = `
     .messageLine1,
     .loopLine,
     .actor-line {
+      fill: none !important;
       stroke: #64748b !important;
       stroke-width: 1.75px !important;
       stroke-linecap: round !important;

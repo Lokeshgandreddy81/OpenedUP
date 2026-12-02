@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState, useId } from "react";
 import { Maximize2, X } from "lucide-react";
 import { sanitizeSvgMarkup, validateMermaidSource } from "@charan-interiors/contracts";
 import mermaid from "mermaid";
+import { DiagramRenderingState } from "./DiagramRenderingState";
 import { useDiagramPreview } from "./DiagramPreviewContext";
 import {
   MERMAID_THEME_CSS,
@@ -62,9 +63,11 @@ mermaid.initialize({
     // layout differences that can leave rendered node shapes without labels.
     htmlLabels: false,
     curve: "basis",
-    padding: 18,
-    nodeSpacing: 56,
-    rankSpacing: 68,
+    padding: 20,
+    nodeSpacing: 64,
+    rankSpacing: 84,
+    diagramPadding: 16,
+    wrappingWidth: 220,
   },
   sequence: {
     diagramMarginX: 14,
@@ -85,8 +88,39 @@ function formatMermaidSource(source: string): string {
     .join("\n");
 }
 
+function normalizeMermaidLayerOrder(svg: string): string {
+  if (typeof DOMParser === "undefined" || typeof XMLSerializer === "undefined") {
+    return svg;
+  }
+  try {
+    const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
+    const rootSvg = doc.documentElement;
+    if (!rootSvg || rootSvg.nodeName.toLowerCase() !== "svg") return svg;
+
+    // Paint clusters -> edges -> nodes -> edgeLabels so lines never draw across node cards.
+    const groups = rootSvg.querySelectorAll("g");
+    groups.forEach((group) => {
+      const children = Array.from(group.children);
+      const clusters = children.find((el) => el.classList.contains("clusters"));
+      const edgePaths = children.find((el) => el.classList.contains("edgePaths"));
+      const nodes = children.find((el) => el.classList.contains("nodes"));
+      const edgeLabels = children.find((el) => el.classList.contains("edgeLabels"));
+      if (!edgePaths || !nodes) return;
+      if (clusters) group.appendChild(clusters);
+      group.appendChild(edgePaths);
+      group.appendChild(nodes);
+      if (edgeLabels) group.appendChild(edgeLabels);
+    });
+
+    return new XMLSerializer().serializeToString(rootSvg);
+  } catch {
+    return svg;
+  }
+}
+
 function makeResponsiveSvg(svg: string, maxHeight: number | null): string {
-  const cleaned = svg.replace(/<svg\b([^>]*)>/i, (_tag, attributes: string) => {
+  const ordered = normalizeMermaidLayerOrder(svg);
+  const cleaned = ordered.replace(/<svg\b([^>]*)>/i, (_tag, attributes: string) => {
     const responsiveAttributes = attributes
       .replace(/\swidth="[^"]*"/i, "")
       .replace(/\sheight="[^"]*"/i, "")
@@ -276,11 +310,11 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
 
   if (isStreaming || (chart.trim() && renderedChart !== chart)) {
     return (
-      <div className="w-full my-3.5 p-2 text-center">
-        <span className="chat-diagram-rendering text-[11.5px] font-medium text-neutral-500">
-          Rendering diagram...
-        </span>
-      </div>
+      <DiagramRenderingState
+        title={title}
+        statusText="Rendering diagram..."
+        badgeLabel="Diagram"
+      />
     );
   }
 
@@ -349,7 +383,7 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
                 setIsExpanded(true);
               }
             }}
-            className="inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-neutral-700 bg-neutral-100 hover:bg-neutral-200 hover:text-neutral-950 border border-neutral-200/60 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 active:scale-[0.98]"
+            className="inline-flex h-7 items-center gap-1.5 rounded-full border-0 px-3 text-xs font-medium text-neutral-700 bg-neutral-100 hover:bg-neutral-200 hover:text-neutral-950 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 active:scale-[0.98]"
             aria-label={isPreviewActive ? "Close diagram preview" : "Open diagram preview"}
           >
             {isPreviewActive ? (

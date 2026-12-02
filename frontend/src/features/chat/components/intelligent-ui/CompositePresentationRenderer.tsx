@@ -23,6 +23,11 @@ import {
 } from "@json-render/react";
 import { CompositePresentationBlockSchema } from "@charan-interiors/contracts";
 import { z } from "zod";
+import {
+  OpenCodeQuestionCard,
+  OpenCodeQuestionOption,
+  OPENCODE_QUESTION_CONTRAST_BTN,
+} from "./OpenCodeQuestionCard";
 import type {
   CompositePresentationBlock,
   CompositePresentationPayload,
@@ -360,44 +365,53 @@ const QuestionnaireBlockView: React.FC<{
 
   return (
     <section
-      className="space-y-3 py-1"
+      className="py-1"
       data-presentation-block="questionnaire"
       aria-label="Clarifying question"
     >
-      <div>
-        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
-          A quick question
-        </p>
-        <h3 className="mt-1 text-[15px] font-semibold tracking-[-0.01em] text-neutral-900">
-          {block.question}
-        </h3>
-        {block.description && (
-          <p className="mt-1 text-[13px] leading-5 text-neutral-600">{block.description}</p>
-        )}
-      </div>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Choose an answer">
-        {block.choices.map((choice) => (
-          <button
-            key={choice}
-            type="button"
-            aria-pressed={selectedChoice === choice}
-            onClick={() => setSelectedChoice(choice)}
-            className={`rounded-full px-3 py-2 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple ${selectedChoice === choice ? "bg-brand-purple text-white" : "bg-neutral-100 text-neutral-800 hover:bg-brand-blue-light hover:text-brand-purple"}`}
-          >
-            {choice}
-          </button>
-        ))}
-      </div>
-      {selectedChoice && (
-        <button
-          type="button"
-          disabled={!onSelectSuggestion}
-          onClick={() => onSelectSuggestion?.(`${block.question}\nAnswer: ${selectedChoice}`)}
-          className="rounded-full bg-neutral-900 px-3.5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          Continue with this answer
-        </button>
-      )}
+      <OpenCodeQuestionCard
+        footer={
+          <div className="flex w-full flex-wrap items-center justify-between gap-2 px-1">
+            <span className="text-[12px] font-[440] text-[#808080]">Select one answer</span>
+            <button
+              type="button"
+              disabled={!selectedChoice || !onSelectSuggestion}
+              onClick={() => {
+                if (!selectedChoice) return;
+                onSelectSuggestion?.(`${block.question}\nAnswer: ${selectedChoice}`);
+              }}
+              className={OPENCODE_QUESTION_CONTRAST_BTN}
+            >
+              Continue with this answer
+            </button>
+          </div>
+        }
+      >
+        <div className="flex flex-col gap-1">
+          <div className="flex min-h-[24px] items-center justify-between gap-3">
+            <p className="text-[13px] font-[440] text-[#5c5c5c]">A quick question</p>
+          </div>
+          <h3 className="text-[13px] font-[530] leading-[1.4] tracking-[-0.04px] text-[#161616]">
+            {block.question}
+          </h3>
+          {block.description && (
+            <p className="text-[13px] font-[440] leading-[1.45] text-[#808080]">
+              {block.description}
+            </p>
+          )}
+        </div>
+        <div className="flex flex-col gap-[6px]" role="group" aria-label="Choose an answer">
+          {block.choices.map((choice, index) => (
+            <OpenCodeQuestionOption
+              key={choice}
+              label={choice}
+              picked={selectedChoice === choice}
+              shortcutNumber={index + 1}
+              onClick={() => setSelectedChoice(choice)}
+            />
+          ))}
+        </div>
+      </OpenCodeQuestionCard>
     </section>
   );
 };
@@ -574,8 +588,8 @@ function layoutDiagram(data: PresentationDiagramBlock): {
   const graph = new dagre.graphlib.Graph();
   graph.setGraph({
     rankdir: data.direction,
-    nodesep: 30,
-    ranksep: data.direction === "TB" ? 40 : 54,
+    nodesep: 40,
+    ranksep: data.direction === "TB" ? 54 : 62,
     marginx: 20,
     marginy: 20,
   });
@@ -584,11 +598,11 @@ function layoutDiagram(data: PresentationDiagramBlock): {
   const prepared = data.nodes.map((node) => {
     const isVertical = data.direction === "TB";
     const titleLines = wrapLines(node.title, isVertical ? 30 : 26);
-    const detailLines = node.detail ? wrapLines(node.detail, 30) : [];
+    const detailLines = node.detail ? wrapLines(node.detail, isVertical ? 30 : 24) : [];
     const width = isVertical ? 260 : 228;
     const height = isVertical
-      ? 50 + titleLines.length * 22 + detailLines.length * 22
-      : 28 + titleLines.length * 18 + detailLines.length * 15 + 18;
+      ? 52 + titleLines.length * 22 + detailLines.length * 22
+      : 32 + titleLines.length * 20 + detailLines.length * 18 + 20;
     graph.setNode(node.id, { width, height });
     return { ...node, width, height, titleLines, detailLines };
   });
@@ -641,7 +655,7 @@ const SaraDiagramNode = ({ data }: NodeProps<Node<SaraDiagramNodeData>>) => {
 
   return (
     <div
-      className="relative h-full w-full rounded-lg bg-white px-4 py-3 shadow-[0_4px_18px_rgba(31,41,55,0.08)] ring-0"
+      className="relative h-full w-full rounded-lg bg-white px-4 pt-2.5 pb-4 shadow-[0_4px_18px_rgba(31,41,55,0.08)] ring-0"
       role="group"
       aria-label={`${data.title}${data.detail ? `: ${data.detail}` : ""}`}
     >
@@ -701,7 +715,7 @@ const DiagramCanvasControls = () => {
         type="button"
         className={buttonClass}
         aria-label="Fit diagram"
-        onClick={() => void fitView({ ...diagramFitOptions, duration: 180 })}
+        onClick={() => void fitView(diagramFitOptions)}
       >
         <Maximize2 size={14} aria-hidden="true" />
       </button>
@@ -778,7 +792,7 @@ const PresentationDiagram: React.FC<{ data: PresentationDiagramBlock }> = ({ dat
             nodeTypes={saraDiagramNodeTypes}
             fitView
             fitViewOptions={diagramFitOptions}
-            minZoom={0.35}
+            minZoom={0.2}
             maxZoom={1.8}
             nodesDraggable={false}
             nodesConnectable={false}
