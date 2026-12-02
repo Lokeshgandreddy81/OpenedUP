@@ -2016,9 +2016,32 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       Up to 3 chats can run at once. Wait for one to finish or stop an active chat.
                     </p>
                   )}
-                  <ChatInput
-                    landingMode
-                    draftScopeId={composerDraftScopeId}
+                  {clarificationRequest ? (
+                    <div className="chat-composer-column w-full animate-in fade-in duration-150">
+                      <ChatClarificationPanel
+                        request={clarificationRequest}
+                        onDismiss={() =>
+                          currentRunKey &&
+                          chatRunStore.updateRun(currentRunKey, (run) => ({
+                            ...run,
+                            clarificationRequest: null,
+                          }))
+                        }
+                        onSubmit={(answers) => {
+                          if (currentRunKey) {
+                            chatRunStore.updateRun(currentRunKey, (run) => ({
+                              ...run,
+                              clarificationRequest: null,
+                            }));
+                          }
+                          void handleSendMessage(answers, selectedModel);
+                        }}
+                      />
+                    </div>
+                  ) : (
+                    <ChatInput
+                      landingMode
+                      draftScopeId={composerDraftScopeId}
                     initialText={composerDraftPrompt}
                     initialTextNonce={composerDraftNonce}
                     quotes={composerQuotes}
@@ -2068,10 +2091,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     isCompactingContext={isCompacting}
                     compactDisabledReason={compactDisabledReason}
                     contextUsage={contextUsage}
-                    enabledSkills={enabledSkills}
-                    projects={mentionProjects}
-                    artifacts={mentionArtifacts}
-                  />
+                      enabledSkills={enabledSkills}
+                      projects={mentionProjects}
+                      artifacts={mentionArtifacts}
+                    />
+                  )}
                 </div>
               </div>
             </div>
@@ -2494,8 +2518,31 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                           onCancelAgent={handleCancelAgent}
                         />
                       )}
-                    <ChatInput
-                      draftScopeId={composerDraftScopeId}
+                    {clarificationRequest ? (
+                      <div className="chat-composer-column w-full animate-in fade-in duration-150">
+                        <ChatClarificationPanel
+                          request={clarificationRequest}
+                          onDismiss={() =>
+                            currentRunKey &&
+                            chatRunStore.updateRun(currentRunKey, (run) => ({
+                              ...run,
+                              clarificationRequest: null,
+                            }))
+                          }
+                          onSubmit={(answers) => {
+                            if (currentRunKey) {
+                              chatRunStore.updateRun(currentRunKey, (run) => ({
+                                ...run,
+                                clarificationRequest: null,
+                              }));
+                            }
+                            void handleSendMessage(answers, selectedModel);
+                          }}
+                        />
+                      </div>
+                    ) : (
+                      <ChatInput
+                        draftScopeId={composerDraftScopeId}
                       initialText={composerDraftPrompt}
                       initialTextNonce={composerDraftNonce}
                       quotes={composerQuotes}
@@ -2551,10 +2598,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       isCompactingContext={isCompacting}
                       compactDisabledReason={compactDisabledReason}
                       contextUsage={contextUsage}
-                      enabledSkills={enabledSkills}
-                      projects={mentionProjects}
-                      artifacts={mentionArtifacts}
-                    />
+                        enabledSkills={enabledSkills}
+                        projects={mentionProjects}
+                        artifacts={mentionArtifacts}
+                      />
+                    )}
                   </div>
                 </div>
                 {inspectedAgent && inspectedSwarm && (
@@ -2717,36 +2765,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 )}
               </div>
             </>
-          )}
-          {clarificationRequest && (
-            <div
-              className={`chat-clarification-overlay pointer-events-none absolute inset-x-0 bottom-[128px] z-40 px-4 sm:px-6 ${diagramPreview ? "has-diagram-preview" : ""}`}
-              style={
-                {
-                  "--diagram-preview-width": `${diagramPreviewWidth ?? getDefaultPreviewWidth()}px`,
-                } as React.CSSProperties
-              }
-            >
-              <ChatClarificationPanel
-                request={clarificationRequest}
-                onDismiss={() =>
-                  currentRunKey &&
-                  chatRunStore.updateRun(currentRunKey, (run) => ({
-                    ...run,
-                    clarificationRequest: null,
-                  }))
-                }
-                onSubmit={(answers) => {
-                  if (currentRunKey) {
-                    chatRunStore.updateRun(currentRunKey, (run) => ({
-                      ...run,
-                      clarificationRequest: null,
-                    }));
-                  }
-                  void handleSendMessage(answers, selectedModel);
-                }}
-              />
-            </div>
           )}
         </main>
       ) : null}
