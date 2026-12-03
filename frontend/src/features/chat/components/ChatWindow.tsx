@@ -1990,9 +1990,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         >
           {/* Top Header Bar: Responsive Navigation, Brand, Temporary Chat Indicator & Profile */}
           <header
-            className={`w-full min-h-[48px] flex items-center justify-between gap-3 px-4 sm:px-5 py-2 z-30 shrink-0 relative bg-white ${
-              currentMessages.length > 0 ? "border-b border-black/[0.06]" : "border-b-0"
-            }`}
+            className="w-full min-h-[48px] flex items-center justify-between gap-3 px-4 sm:px-5 py-2 z-30 shrink-0 relative bg-white border-b-0"
           >
             {/* Left: Sidebar toggle (when sidebar closed) + Conversation Title with subtle dropdown chevron */}
             <div className="flex items-center gap-2 min-w-0">
