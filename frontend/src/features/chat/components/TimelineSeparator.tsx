@@ -24,7 +24,7 @@ export const TimelineSeparator: React.FC<TimelineSeparatorProps> = ({
       className="flex h-8 w-full items-center gap-3 text-[#808080] select-none"
     >
       <span className="h-px min-w-0 flex-1 bg-black/[0.08]" aria-hidden="true" />
-      <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-[440] leading-5 tracking-[-0.04px]">
+      <span className="flex shrink-0 items-center justify-center gap-1.5 text-[13px] font-[440] leading-5 tracking-[-0.04px] whitespace-nowrap">
         <span className="truncate">{label}</span>
         {value && (
           <span className="truncate text-neutral-500" title={value}>
