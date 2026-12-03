@@ -13,8 +13,6 @@ import { ConversationScrubber } from "./ConversationScrubber";
 import { AgentInspectorDrawer } from "./AgentInspectorDrawer";
 import { SessionReviewDrawer } from "./SessionReviewDrawer";
 import { SourcesPanel } from "./SourcesPanel";
-import { PinnedPlanBanner } from "./PinnedPlanBanner";
-import { derivePinnedPlanView } from "../state/pinnedPlanBanner";
 import {
   buildArtifactApprovalPrompt,
   buildArtifactChangeRequestPrompt,
@@ -2162,12 +2160,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               onClose={closeInThreadFind}
             />
           )}
-          {!isEmptyChat &&
-            isThinking &&
-            (() => {
-              const pinnedPlan = derivePinnedPlanView(thinkingProgress, thinkingElapsedSeconds);
-              return pinnedPlan ? <PinnedPlanBanner plan={pinnedPlan} /> : null;
-            })()}
 
           {isEmptyChat ? (
             <div className="relative flex w-full flex-1 flex-col items-center justify-center overflow-hidden bg-white select-none animate-in fade-in duration-200">
