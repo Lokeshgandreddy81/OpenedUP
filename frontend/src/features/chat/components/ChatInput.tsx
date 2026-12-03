@@ -2658,25 +2658,6 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 </div>
               )}
 
-              {supportsEffort && (
-                <button
-                  type="button"
-                  data-testid="chat-effort-pill"
-                  onClick={() => {
-                    if (effortOptions.length <= 1) return;
-                    const idx = effortOptions.findIndex((o) => o.level === selectedEffort);
-                    const next = effortOptions[(idx + 1) % effortOptions.length] ?? effortOptions[0];
-                    if (next) updateEffort(next.level);
-                  }}
-                  aria-label={`Reasoning effort: ${selectedEffort}. Click to cycle effort`}
-                  title={`Reasoning effort: ${selectedEffort} (click to cycle)`}
-                  className="hidden sm:inline-flex h-[28px] shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11.5px] font-[440] text-neutral-600 transition-colors hover:bg-neutral-100/80 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer"
-                >
-                  <Sparkles size={12} strokeWidth={1.75} className="text-neutral-500" aria-hidden="true" />
-                  <span className="tabular-nums">{selectedEffort}</span>
-                </button>
-              )}
-
               {sandboxPolicy && onChangeSandboxPolicy && (
                 <button
                   type="button"
