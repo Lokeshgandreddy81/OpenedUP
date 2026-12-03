@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { createPortal } from "react-dom";
+import { ArrowRight, Maximize2, X } from "lucide-react";
 import dagre from "@dagrejs/dagre";
 import {
   Background,
@@ -23,9 +24,21 @@ interface ChapterChatSourcesProps {
 export function ChapterChatSources({ message, onOpenCitation }: ChapterChatSourcesProps) {
   const evidencePanelRef = useRef<HTMLDetailsElement>(null);
   const mapFrameRef = useRef<HTMLDivElement>(null);
+  const [isMapFullscreen, setIsMapFullscreen] = useState(false);
   const [isNarrowMap, setIsNarrowMap] = useState(() =>
     typeof window !== "undefined" && window.matchMedia("(max-width: 600px)").matches
   );
+  useEffect(() => {
+    if (!isMapFullscreen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        setIsMapFullscreen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown, true);
+    return () => window.removeEventListener("keydown", handleKeyDown, true);
+  }, [isMapFullscreen]);
   useEffect(() => {
     const frame = mapFrameRef.current;
     if (!frame) return;
@@ -255,7 +268,20 @@ export function ChapterChatSources({ message, onOpenCitation }: ChapterChatSourc
           className="mt-4 max-w-2xl border-t border-neutral-200/70 pt-3"
           aria-label="Knowledge map"
         >
-          <h4 className="font-serif text-[18px] leading-tight text-neutral-950">Knowledge map</h4>
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="font-serif text-[18px] leading-tight text-neutral-950">Knowledge map</h4>
+            {message.knowledgeMap.nodes.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setIsMapFullscreen(true)}
+                title="Open knowledge map fullscreen"
+                aria-label="Open knowledge map fullscreen"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-0 bg-transparent text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer"
+              >
+                <Maximize2 size={14} strokeWidth={1.85} aria-hidden="true" />
+              </button>
+            )}
+          </div>
           {message.knowledgeMap.nodes.length > 0 && (
             <>
               <p className="mt-1 text-[12px] text-neutral-500">
@@ -323,6 +349,62 @@ export function ChapterChatSources({ message, onOpenCitation }: ChapterChatSourc
               No source-supported connections were found.
             </p>
           )}
+          {isMapFullscreen &&
+            typeof document !== "undefined" &&
+            createPortal(
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Fullscreen knowledge map"
+                className="fixed inset-0 z-[160] flex flex-col bg-white"
+              >
+                <header className="flex h-13 shrink-0 items-center justify-between gap-3 border-b border-neutral-200/80 px-4 sm:px-6">
+                  <div className="flex min-w-0 items-baseline gap-3">
+                    <h2 className="font-serif text-[18px] font-medium tracking-tight text-neutral-950">
+                      Knowledge map
+                    </h2>
+                    <span className="hidden text-xs text-neutral-500 sm:inline">
+                      Pan to explore · Scroll or pinch to zoom
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsMapFullscreen(false)}
+                    title="Close fullscreen (Esc)"
+                    aria-label="Close fullscreen knowledge map"
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer"
+                  >
+                    <X size={16} strokeWidth={1.9} aria-hidden="true" />
+                  </button>
+                </header>
+                <div className="min-h-0 flex-1">
+                  <ReactFlowProvider>
+                    <ReactFlow
+                      key="fullscreen-map"
+                      nodes={mapNodes}
+                      edges={mapEdges}
+                      fitView
+                      fitViewOptions={{ padding: 0.16 }}
+                      minZoom={0.35}
+                      maxZoom={2.2}
+                      nodesDraggable={false}
+                      nodesConnectable={false}
+                      elementsSelectable={false}
+                      zoomOnScroll
+                      panOnDrag
+                    >
+                      <Background
+                        variant={BackgroundVariant.Dots}
+                        gap={20}
+                        size={1}
+                        color="#e4e4e7"
+                      />
+                    </ReactFlow>
+                  </ReactFlowProvider>
+                </div>
+              </div>,
+              document.body
+            )}
         </section>
       )}
       {message.answerReview && (
