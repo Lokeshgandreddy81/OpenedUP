@@ -9,6 +9,7 @@ export interface TurnDiffItem {
   kind: "code" | "visual" | "file";
   language?: string;
   linesAdded: number;
+  linesRemoved?: number;
   preview: string;
 }
 
