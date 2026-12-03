@@ -13,6 +13,7 @@ import { ConversationScrubber } from "./ConversationScrubber";
 import { AgentInspectorDrawer } from "./AgentInspectorDrawer";
 import { SessionReviewDrawer } from "./SessionReviewDrawer";
 import { SourcesPanel } from "./SourcesPanel";
+import { formatContextMeterSummary } from "../state/contextCompaction";
 import {
   buildArtifactApprovalPrompt,
   buildArtifactChangeRequestPrompt,
@@ -2058,6 +2059,48 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                   <Search size={15} strokeWidth={1.75} />
                 </button>
               )}
+              {currentMessages.length > 0 && contextUsage && (() => {
+                const meter = formatContextMeterSummary({
+                  usedTokens: contextUsage.usedTokens,
+                  limitTokens: contextUsage.limitTokens,
+                });
+                const radius = 6;
+                const circumference = 2 * Math.PI * radius;
+                const strokeDashoffset =
+                  circumference - (Math.min(100, Math.max(0, meter.percent)) / 100) * circumference;
+                const ringColor =
+                  meter.tone === "high"
+                    ? "#dc2626"
+                    : meter.tone === "warning"
+                      ? "#d97706"
+                      : "#737373";
+                return (
+                  <button
+                    type="button"
+                    data-testid="chat-navbar-context-meter"
+                    onClick={() => contextUsage.onCompact()}
+                    title={`Context: ~${meter.formattedUsed} / ${meter.formattedLimit} (${meter.formattedPercent})`}
+                    aria-label={`Context window ${meter.formattedPercent} used`}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-md border-0 bg-transparent px-2 text-[12px] font-[440] text-neutral-600 tabular-nums hover:bg-neutral-100 hover:text-neutral-900 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 16 16" className="-rotate-90 shrink-0" aria-hidden="true">
+                      <circle cx="8" cy="8" r={radius} fill="none" stroke="rgba(0,0,0,0.1)" strokeWidth="2" />
+                      <circle
+                        cx="8"
+                        cy="8"
+                        r={radius}
+                        fill="none"
+                        stroke={ringColor}
+                        strokeWidth="2"
+                        strokeDasharray={circumference}
+                        strokeDashoffset={strokeDashoffset}
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                    <span>{meter.formattedPercent}</span>
+                  </button>
+                );
+              })()}
               {currentMessages.length > 0 && (
                 <div ref={headerExportMenuRef} className="relative">
                   <button

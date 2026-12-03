@@ -28,6 +28,7 @@ import {
   Trash2,
   MoreHorizontal,
   GitBranch,
+  Lock,
   MoveRight,
   Route,
   Shield,
@@ -241,7 +242,7 @@ function renderSwarmModeIcon(mode: SwarmMode, size = 13, className = "shrink-0")
   const props = { size, strokeWidth: 1.85, className, "aria-hidden": true as const };
   switch (mode) {
     case "auto":
-      return <Route {...props} />;
+      return <Lock {...props} />;
     case "swarm":
       return <GitBranch {...props} />;
     case "off":
@@ -2658,6 +2659,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 </div>
               )}
 
+              </div>
+
               {sandboxPolicy && onChangeSandboxPolicy && (
                 <button
                   type="button"
@@ -2690,10 +2693,9 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   <span>{sandboxPolicy === "auto" ? "Auto edits" : "Ask edits"}</span>
                 </button>
               )}
-              </div>
 
               {showContextMeter && contextUsage && contextMeter && (
-                <div className="relative shrink-0" ref={contextMenuRef}>
+                <div className="hidden relative shrink-0" ref={contextMenuRef}>
                   <button
                     type="button"
                     data-testid="chat-context-meter-trigger"
