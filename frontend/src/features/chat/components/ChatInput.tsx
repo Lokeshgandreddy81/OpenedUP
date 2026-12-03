@@ -2157,7 +2157,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                         setIsSwarmMenuOpen(true);
                       }
                     }}
-                    className={`h-[28px] shrink-0 flex items-center gap-1 rounded-md px-2 py-1 text-[12px] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                    className={`h-[28px] shrink-0 inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[13px] leading-[20px] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
                       swarmMode !== "auto"
                         ? "bg-neutral-100 text-neutral-900 font-medium"
                         : isSwarmMenuOpen
@@ -2167,10 +2167,12 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   >
                     {renderSwarmModeIcon(
                       swarmMode,
-                      13,
-                      swarmMode === "auto" ? "shrink-0 animate-lock-snap" : "shrink-0"
+                      12.5,
+                      swarmMode === "auto"
+                        ? "shrink-0 -translate-y-[0.5px] animate-lock-snap"
+                        : "shrink-0"
                     )}
-                    <span className={`leading-none ${swarmMode === "auto" ? "hidden sm:inline" : ""}`}>
+                    <span className={swarmMode === "auto" ? "hidden sm:inline" : ""}>
                       {activeSwarmOption.label}
                     </span>
                   </button>

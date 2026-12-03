@@ -261,44 +261,6 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
     return validateSegmentsForReview(segments, totalPages);
   };
 
-  const handleLooksRight = async () => {
-    const validationMessage = validateSubmission();
-    if (validationMessage) {
-      setSubmissionError(validationMessage);
-      return;
-    }
-    setIsSubmitting(true);
-    setSubmissionError(null);
-    const machineBaseline = machineSegmentsRef.current;
-    try {
-      const saved = await submitChapterCorrection({
-        documentHash,
-        pipelineVersion,
-        version: correctionVersion + 1,
-        machineSegments: machineBaseline,
-        userSegments: segments,
-        wasAutoAccepted,
-        approvedAsIs: !hasEdits && JSON.stringify(segments) === JSON.stringify(machineBaseline),
-      });
-      setCorrectionVersion(saved.version);
-      setBaselineSegments(segments);
-      onSegmentsChangeRef.current?.(segments);
-      onSavedCorrection?.(segments);
-      setSuccessMessage(
-        hasEdits ? "Your edits were saved and approved." : "Chapters approved as extracted."
-      );
-      if (dismissTimerRef.current !== null) window.clearTimeout(dismissTimerRef.current);
-      dismissTimerRef.current = window.setTimeout(() => {
-        dismissTimerRef.current = null;
-        onDismissReview();
-      }, 1000);
-    } catch (err) {
-      setSubmissionError(err instanceof Error ? err.message : "Failed to approve review.");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
   const handleSaveCorrections = async () => {
     const validationMessage = validateSubmission();
     if (validationMessage) {
@@ -369,29 +331,24 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
         <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
-            onClick={handleLooksRight}
-            disabled={isSubmitting || isLoadingSavedCorrection}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple focus-visible:ring-offset-2 cursor-pointer disabled:opacity-50"
-            title="Approve chapters as shown"
-            aria-label="Approve chapters as shown"
-          >
-            <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
-            <span>Approve</span>
-          </button>
-          <button
-            type="button"
             onClick={handleSaveCorrections}
             disabled={isSubmitting || isLoadingSavedCorrection}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[3px] bg-neutral-950 px-3 text-xs font-medium text-white transition-colors hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700 focus-visible:ring-offset-2 cursor-pointer disabled:opacity-50"
+            className="inline-flex h-7 items-center justify-center gap-1 rounded-full bg-neutral-950 px-2.5 text-[11px] font-medium text-white transition-colors hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700 focus-visible:ring-offset-2 cursor-pointer disabled:opacity-50"
             title="Save edits"
             aria-label="Save edits"
           >
-            <Save className="h-3.5 w-3.5" aria-hidden="true" />
+            <Save className="h-3 w-3" aria-hidden="true" />
             <span>Save</span>
           </button>
           <button
             type="button"
-            onClick={onDismissReview}
+            onClick={() => {
+              if (hasEdits) {
+                setSegments(baselineSegments);
+                onSegmentsChange?.(baselineSegments);
+              }
+              onDismissReview();
+            }}
             className="inline-flex h-9 w-9 items-center justify-center rounded-full text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple focus-visible:ring-offset-2 cursor-pointer"
             aria-label="Close review panel"
           >
@@ -413,9 +370,9 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
       {successMessage && (
         <div
           role="status"
-          className="flex items-center gap-2 border-b border-emerald-200 bg-emerald-50 px-4 py-2 text-xs text-emerald-800"
+          className="flex items-center gap-2 border-b border-neutral-200 bg-neutral-50 px-4 py-2 text-xs text-neutral-700"
         >
-          <Check className="h-4 w-4 shrink-0 text-emerald-600" />
+          <Check className="h-4 w-4 shrink-0 text-neutral-600" />
           <span>{successMessage}</span>
         </div>
       )}

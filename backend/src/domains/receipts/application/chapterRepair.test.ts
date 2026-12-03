@@ -127,3 +127,19 @@ test("validateAndRepairChapters: preserves single-page shared boundaries between
   assert.equal(result.chapters[1]?.start_page, 5);
   assert.equal(result.chapters[1]?.end_page, 10);
 });
+
+test("validateAndRepairChapters: keeps short PDFs (<= 3 pages) as a single complete document", () => {
+  const fragmented = [
+    { title: "Intro", start_page: 1, end_page: 1, extracted_text: "Part one" },
+    { title: "Details", start_page: 1, end_page: 1, extracted_text: "Part two" },
+    { title: "Summary", start_page: 2, end_page: 2, extracted_text: "Part three" },
+  ];
+  const result = validateAndRepairChapters(fragmented, 2, "Cheat Sheet");
+  assert.equal(result.totalPages, 2);
+  assert.equal(result.chapters.length, 1);
+  assert.equal(result.chapters[0]?.title, "Cheat Sheet");
+  assert.equal(result.chapters[0]?.start_page, 1);
+  assert.equal(result.chapters[0]?.end_page, 2);
+  assert.match(result.chapters[0]?.extracted_text ?? "", /Part one/);
+  assert.match(result.chapters[0]?.extracted_text ?? "", /Part three/);
+});

@@ -46,6 +46,12 @@ import {
   getSavedWorkspaceSession,
 } from "../../../app/integrations/workspaceSession";
 import { sanitizeRawReceipt } from "../services/sanitizeRawReceipt";
+import {
+  clearChapterSession,
+  loadChapterSession,
+  rehydratePersistedPhotos,
+  saveChapterSession,
+} from "../services/chapterSessionStorage";
 import { getProviderChatRequestConfig } from "../../customize/publicApi";
 import { AppContext } from "./appContextState";
 import type { AppContextType } from "./appContextState";
@@ -80,11 +86,13 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
   );
   const authenticatedUserIdRef = useRef<string | null>(null);
   const hasResolvedAuthIdentityRef = useRef(false);
+  const hasHydratedSessionRef = useRef(false);
 
   useEffect(() => {
     const unsubscribe = subscribeToChatAuth((user) => {
       const nextUserId = user?.id ?? null;
       const previousUserId = authenticatedUserIdRef.current;
+      const shouldHydrate = !hasResolvedAuthIdentityRef.current || previousUserId !== nextUserId;
       if (hasResolvedAuthIdentityRef.current && previousUserId !== nextUserId) {
         pipelineRunIdRef.current++;
         photosRef.current.forEach((photo) => {
@@ -110,9 +118,46 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
       }
       authenticatedUserIdRef.current = nextUserId;
       hasResolvedAuthIdentityRef.current = true;
+
+      if (shouldHydrate) {
+        const runIdAtStart = pipelineRunIdRef.current;
+        hasHydratedSessionRef.current = false;
+        void loadChapterSession(nextUserId).then((saved) => {
+          if (
+            authenticatedUserIdRef.current !== nextUserId ||
+            pipelineRunIdRef.current !== runIdAtStart ||
+            photosRef.current.length > 0
+          ) {
+            return;
+          }
+          hasHydratedSessionRef.current = true;
+          if (saved && saved.photos.length > 0) {
+            const restoredPhotos = rehydratePersistedPhotos(saved.photos);
+            photosRef.current = restoredPhotos;
+            rowsRef.current = saved.rows;
+            setPhotos(restoredPhotos);
+            setRows(saved.rows);
+          }
+        });
+      }
     });
     return () => unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (!hasResolvedAuthIdentityRef.current || !hasHydratedSessionRef.current || readingPhase !== "idle") {
+      return;
+    }
+    const donePhotos = photos.filter((p) => p.status === "done");
+    if (donePhotos.length === 0) {
+      return;
+    }
+    void saveChapterSession(authenticatedUserIdRef.current, {
+      photos: donePhotos.map(({ objectUrl: _omit, ...rest }) => rest),
+      rows,
+      updatedAt: Date.now(),
+    });
+  }, [photos, rows, readingPhase]);
 
   const photosRef = useRef<UploadedPhoto[]>([]);
   useEffect(() => {
@@ -938,6 +983,9 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
 
     photosRef.current = nextPhotos;
     setPhotos(nextPhotos);
+    if (nextPhotos.length === 0) {
+      void clearChapterSession(authenticatedUserIdRef.current);
+    }
 
     const nextRows = removeDocumentRows(
       rowsRef.current,
@@ -1051,6 +1099,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     });
     clearDocumentCache();
     clearPdfDocumentCache();
+    void clearChapterSession(authenticatedUserIdRef.current);
     receiptsByPhotoIdRef.current.clear();
     savedSegmentsByPhotoIdRef.current.clear();
     photosRef.current = [];
@@ -1062,7 +1111,9 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     setFailedBatches([]);
     setReadingPhase("idle");
     setDuplicateReviewError(null);
-    navigate("/");
+    if (typeof window === "undefined" || window.location.pathname !== "/chat") {
+      navigate("/");
+    }
   }, [navigate]);
 
   const engineOutput = useMemo(

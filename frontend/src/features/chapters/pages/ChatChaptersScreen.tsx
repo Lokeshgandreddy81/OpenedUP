@@ -6,9 +6,13 @@ import { useFeatureIntroModal } from "../../../app/hooks/useFeatureIntroModal";
 
 export interface ChatChaptersScreenProps {
   onClose?: () => void;
+  onOpenProviders?: () => void;
 }
 
-export const ChatChaptersScreen: React.FC<ChatChaptersScreenProps> = ({ onClose }) => {
+export const ChatChaptersScreen: React.FC<ChatChaptersScreenProps> = ({
+  onClose,
+  onOpenProviders,
+}) => {
   const { isOpen: isIntroOpen, closeIntro: handleCloseIntro } = useFeatureIntroModal("chapters");
 
   const {
@@ -25,6 +29,7 @@ export const ChatChaptersScreen: React.FC<ChatChaptersScreenProps> = ({ onClose 
     handleReplaceDocumentChapters,
     handleChangeCostCenter,
     handleAddFiles,
+    handleRemovePhoto,
     handleNewPile,
   } = useAppContext();
 
@@ -48,6 +53,8 @@ export const ChatChaptersScreen: React.FC<ChatChaptersScreenProps> = ({ onClose 
         onReplaceDocumentChapters={handleReplaceDocumentChapters}
         onChangeCostCenter={handleChangeCostCenter}
         onAddFiles={handleAddFiles}
+        onRemovePhoto={handleRemovePhoto}
+        onOpenProviders={onOpenProviders}
         onNewPile={handleNewPile}
         onBack={onClose}
         isEmbedded={true}

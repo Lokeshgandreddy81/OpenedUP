@@ -77,6 +77,21 @@ interface ChapterChatPanelProps {
 }
 
 const DEFAULT_MODEL = "openrouter-nemotron-3.5-lightning-free";
+const CHAPTER_MODEL_STORAGE_PREFIX = "sara:chapter-chat-model:v1:";
+
+function readSavedChapterModel(userId: string | null): AiModelId {
+  if (typeof window === "undefined") return DEFAULT_MODEL;
+  try {
+    const stored = window.localStorage.getItem(`${CHAPTER_MODEL_STORAGE_PREFIX}${userId ?? "guest"}`);
+    if (stored && getModelMeta(stored as AiModelId)?.id) {
+      return stored as AiModelId;
+    }
+  } catch {
+    // Ignore storage access errors in restricted browsing contexts.
+  }
+  return DEFAULT_MODEL;
+}
+
 type ChapterChatPhase = "searching" | "thinking" | "responding";
 
 const CHAPTER_STARTER_PROMPTS = [
@@ -212,7 +227,12 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
   const userId = user?.uid ?? null;
   const { hasKey } = useProviderKeys();
   const [scope, setScope] = useState<ChapterChatScope>("chapter");
-  const [selectedModel, setSelectedModel] = useState<AiModelId>(DEFAULT_MODEL);
+  const [selectedModel, setSelectedModel] = useState<AiModelId>(() =>
+    readSavedChapterModel(userId)
+  );
+  useEffect(() => {
+    setSelectedModel(readSavedChapterModel(userId));
+  }, [userId]);
   const supportsVision = getModelMeta(selectedModel).inputModalities?.includes("image") === true;
   const [source, setSource] = useState<ChapterSource | null>(null);
   const [sourceError, setSourceError] = useState("");
@@ -1393,6 +1413,14 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
           selectedModel={selectedModel}
           onChangeModel={(model) => {
             setSelectedModel(model);
+            try {
+              window.localStorage.setItem(
+                `${CHAPTER_MODEL_STORAGE_PREFIX}${userId ?? "guest"}`,
+                model
+              );
+            } catch {
+              // Ignore storage quota / privacy mode errors.
+            }
           }}
           chapterContextLabel={pageContextLabel}
         />

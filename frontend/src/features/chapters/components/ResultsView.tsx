@@ -26,6 +26,7 @@ import {
   Plus,
   Search,
   Tag,
+  X,
 } from "lucide-react";
 import { ErrorBoundary } from "../../../app/components/ErrorBoundary";
 import type {
@@ -100,6 +101,8 @@ interface ResultsViewProps {
   ) => ReceiptRow[];
   onChangeCostCenter?: (rowId: string, newCostCenter: string) => void;
   onAddFiles?: (files: FileList | File[]) => void;
+  onRemovePhoto?: (id: string) => void;
+  onOpenProviders?: () => void;
   onNewPile: () => void;
   onBack?: () => void;
   isEmbedded?: boolean;
@@ -240,6 +243,8 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
   onReplaceDocumentChapters,
   onChangeCostCenter,
   onAddFiles,
+  onRemovePhoto,
+  onOpenProviders,
   onNewPile,
   onBack,
   isEmbedded = false,
@@ -1246,7 +1251,16 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
           }
         }}
         onClick={() => handleSelectReceiptRow(r.row)}
-        className={`group cursor-pointer transition-colors duration-100 flex items-center justify-between gap-2.5 select-none border-0 ${
+        role="button"
+        tabIndex={0}
+        aria-current={isSelected || isCurrentChapter ? "true" : undefined}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            handleSelectReceiptRow(r.row);
+          }
+        }}
+        className={`group cursor-pointer transition-colors duration-100 flex items-center justify-between gap-2.5 select-none border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
           isChapterRow
             ? isSelected || isCurrentChapter
               ? "py-2 px-2.5 rounded-xl bg-neutral-100 text-neutral-900 font-medium"
@@ -1506,7 +1520,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
             aria-hidden={!isChaptersDrawerOpen}
             className={`results-sidebar ${
               !isChaptersDrawerOpen ? "is-closed" : ""
-            } min-h-[440px] md:min-h-0 md:h-full relative flex flex-col select-none shrink-0 overflow-hidden z-10 ${isPdfDocument ? "border-r border-neutral-200" : ""}`}
+            } md:min-h-0 md:h-full md:relative flex flex-col select-none shrink-0 overflow-hidden z-10 ${isPdfDocument ? "border-r border-neutral-200" : ""}`}
             style={
               {
                 "--sidebar-w": isPdfDocument
@@ -1605,6 +1619,17 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                         >
                           <Plus size={16} strokeWidth={2} aria-hidden={true} />
                         </button>
+                        {photos.length === 1 && onRemovePhoto && (
+                          <button
+                            type="button"
+                            onClick={() => onRemovePhoto(photos[0].id)}
+                            title="Remove PDF"
+                            aria-label="Remove PDF"
+                            className="w-7 h-7 shrink-0 rounded-lg flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer border-0"
+                          >
+                            <X size={15} strokeWidth={1.8} aria-hidden={true} />
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => {
@@ -2052,45 +2077,64 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                           const docParts = splitDocumentName(docSec.docName);
                           const tagAsTitle =
                             Boolean(docParts.tag) && duplicateDocBases.has(docParts.base);
+                          const matchingPhoto = photos.find(
+                            (p) => (p.docIndex ?? p.globalIndex) === docSec.docIndex
+                          );
                           return (
                             <div
                               key={`doc-group-${docSec.docIndex}`}
                               className="flex flex-col"
                             >
                               {/* Document Section Header - Flat, borderless */}
-                              <button
-                                type="button"
-                                onClick={() => toggleDocCollapse(docSec.docIndex)}
-                                className="w-full px-2.5 py-1.5 flex items-center justify-between text-left cursor-pointer rounded-xl hover:bg-neutral-100/70 transition-colors select-none group border-0"
-                                title={`${isCollapsed ? "Expand" : "Collapse"} ${docSec.docName}`}
-                                aria-expanded={!isCollapsed}
-                              >
-                                <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                                  <span
-                                    className={`truncate min-w-0 font-serif font-medium ${
-                                      isDocActive
-                                        ? "text-neutral-900"
-                                        : "text-neutral-700 group-hover:text-neutral-950"
-                                    } ${
-                                      tagAsTitle
-                                        ? "text-[12px] tracking-[0.03em] uppercase"
-                                        : "text-[13px] tracking-[-0.01em]"
-                                    }`}
+                              <div className="w-full flex items-center gap-0.5 rounded-xl hover:bg-neutral-100/70 transition-colors group">
+                                <button
+                                  type="button"
+                                  onClick={() => toggleDocCollapse(docSec.docIndex)}
+                                  className="flex-1 min-w-0 px-2.5 py-1.5 flex items-center justify-between text-left cursor-pointer rounded-xl select-none border-0 bg-transparent"
+                                  title={`${isCollapsed ? "Expand" : "Collapse"} ${docSec.docName}`}
+                                  aria-expanded={!isCollapsed}
+                                >
+                                  <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                                    <span
+                                      className={`truncate min-w-0 font-serif font-medium ${
+                                        isDocActive
+                                          ? "text-neutral-900"
+                                          : "text-neutral-700 group-hover:text-neutral-950"
+                                      } ${
+                                        tagAsTitle
+                                          ? "text-[12px] tracking-[0.03em] uppercase"
+                                          : "text-[13px] tracking-[-0.01em]"
+                                      }`}
+                                    >
+                                      {tagAsTitle ? docParts.tag : docParts.base}
+                                    </span>
+                                    <span className="text-[10px] font-mono text-neutral-400 tabular-nums">
+                                      ({docSec.totalChapters})
+                                    </span>
+                                  </div>
+                                  <span className="text-neutral-400 group-hover:text-neutral-700 shrink-0">
+                                    {isCollapsed ? (
+                                      <ChevronRight size={12} strokeWidth={2} aria-hidden={true} />
+                                    ) : (
+                                      <ChevronDown size={12} strokeWidth={2} aria-hidden={true} />
+                                    )}
+                                  </span>
+                                </button>
+                                {matchingPhoto && onRemovePhoto && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onRemovePhoto(matchingPhoto.id);
+                                    }}
+                                    title={`Remove ${docSec.docName}`}
+                                    aria-label={`Remove ${docSec.docName}`}
+                                    className="w-6 h-6 mr-1 shrink-0 rounded-lg flex items-center justify-center text-neutral-400 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-neutral-900 hover:bg-neutral-200/70 transition-all cursor-pointer border-0 bg-transparent"
                                   >
-                                    {tagAsTitle ? docParts.tag : docParts.base}
-                                  </span>
-                                  <span className="text-[10px] font-mono text-neutral-400 tabular-nums">
-                                    ({docSec.totalChapters})
-                                  </span>
-                                </div>
-                                <span className="text-neutral-400 group-hover:text-neutral-700 shrink-0">
-                                  {isCollapsed ? (
-                                    <ChevronRight size={12} strokeWidth={2} aria-hidden={true} />
-                                  ) : (
-                                    <ChevronDown size={12} strokeWidth={2} aria-hidden={true} />
-                                  )}
-                                </span>
-                              </button>
+                                    <X size={12} strokeWidth={2} aria-hidden={true} />
+                                  </button>
+                                )}
+                              </div>
 
                               {/* Chapters in this Document - Clean list, zero containers */}
                               {!isCollapsed && (
@@ -2249,8 +2293,12 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                   setIsSidebarOpen(true);
                 }}
                 onOpenProviders={() => {
-                  setChatInitialView("customize");
-                  setIsChatOpen(true);
+                  if (onOpenProviders) {
+                    onOpenProviders();
+                  } else {
+                    setChatInitialView("customize");
+                    setIsChatOpen(true);
+                  }
                 }}
                 phase={
                   proofPhase === "exiting"
@@ -2306,6 +2354,29 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                       {failedPdf.errorText || "Chapter extraction failed. Please try again."}
                     </p>
                   </div>
+                  {DUPLICATE_REVIEW_MODELS.length > 0 && (
+                    <label className="flex w-full max-w-xs flex-col gap-1 text-left">
+                      <span className="text-[11px] font-medium text-neutral-500">
+                        OCR / Vision model
+                      </span>
+                      <select
+                        aria-label="PDF OCR vision model"
+                        value={
+                          DUPLICATE_REVIEW_MODELS.some((m) => m.id === receiptModel)
+                            ? receiptModel
+                            : DUPLICATE_REVIEW_MODELS[0]?.id ?? receiptModel
+                        }
+                        onChange={(e) => onReceiptModelChange(e.target.value)}
+                        className="h-9 w-full rounded-xl border border-neutral-200 bg-white px-3 text-[12px] text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                      >
+                        {DUPLICATE_REVIEW_MODELS.map((model) => (
+                          <option key={model.id} value={model.id}>
+                            {model.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
                   <div className="flex flex-wrap items-center justify-center gap-2.5">
                     {onRetryFailedBatches && (
                       <button
@@ -2316,6 +2387,20 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                         Try again
                       </button>
                     )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (onOpenProviders) {
+                          onOpenProviders();
+                        } else {
+                          setChatInitialView("customize");
+                          setIsChatOpen(true);
+                        }
+                      }}
+                      className="inline-flex min-h-10 items-center justify-center rounded-full bg-neutral-100 px-5 text-[13px] font-medium text-neutral-800 transition-colors hover:bg-neutral-200 cursor-pointer border-0 active:scale-[0.98]"
+                    >
+                      Connect API Key
+                    </button>
                     {onAddFiles && (
                       <button
                         type="button"

@@ -249,5 +249,40 @@ export function validateAndRepairChapters(
     maxEnd,
     sorted.length > 0 && sorted[sorted.length - 1] ? sorted[sorted.length - 1]!.end_page : 1
   );
+
+  // Short PDFs (<= 3 pages, below book threshold) should stay as a single document instead of
+  // fragmenting into 1-page or same-page sections.
+  if (calculatedTotal <= 3 && sorted.length > 1) {
+    const mergedText = sorted
+      .map((ch) => (ch.extracted_text || ch.content || "").trim())
+      .filter(Boolean)
+      .join("\n\n");
+    const docTitle = fallbackTitle || sorted[0]?.title || "Complete Document";
+    const totalWords = mergedText
+      ? mergedText.split(/\s+/).filter(Boolean).length
+      : sorted.reduce((sum, ch) => sum + (ch.word_count || 0), 0);
+    return {
+      chapters: [
+        {
+          chapter_number: 1,
+          title: docTitle,
+          chapter_title: docTitle,
+          start_page: 1,
+          end_page: calculatedTotal,
+          content: mergedText || sorted[0]?.content || "Full document view.",
+          extracted_text: mergedText || sorted[0]?.extracted_text || "Full document view.",
+          summary: sorted[0]?.summary || "Complete document read.",
+          key_topics: sorted[0]?.key_topics?.length ? sorted[0].key_topics : ["Overview"],
+          word_count: totalWords,
+          is_explicit_chapter: false,
+          segment_type: "chapter",
+          section_type: "chapter",
+          is_scanned: sorted.some((ch) => ch.is_scanned),
+        },
+      ],
+      totalPages: calculatedTotal,
+    };
+  }
+
   return { chapters: sorted, totalPages: calculatedTotal };
 }

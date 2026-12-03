@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Pencil, Plus, Trash2, X } from "lucide-react";
 import type { ChapterChatThread } from "../services/chapterChatThreads";
 
@@ -34,6 +34,7 @@ export const ChapterChatThreadMenu: React.FC<ChapterChatThreadMenuProps> = ({
   const [isOpen, setIsOpen] = useState(false);
   const [renamingThreadId, setRenamingThreadId] = useState<string | null>(null);
   const [titleDraft, setTitleDraft] = useState("");
+  const menuRef = useRef<HTMLDivElement>(null);
   const activeThread = threads.find((thread) => thread.id === activeThreadId);
   const recentThreads = [...threads].sort((left, right) => right.updatedAt - left.updatedAt);
 
@@ -41,8 +42,30 @@ export const ChapterChatThreadMenu: React.FC<ChapterChatThreadMenuProps> = ({
     if (disabled) setIsOpen(false);
   }, [disabled]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+        setRenamingThreadId(null);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsOpen(false);
+        setRenamingThreadId(null);
+      }
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isOpen]);
+
   return (
-    <div className="relative ml-auto shrink-0">
+    <div ref={menuRef} className="relative ml-auto shrink-0">
       <button
         type="button"
         disabled={disabled}

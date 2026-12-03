@@ -190,7 +190,7 @@ export const ChatWorkspaceScreens: React.FC<ChatWorkspaceScreensProps> = ({
           name="Chapters"
           fallback={<ChatScreenLoading name="Chapters" />}
         >
-          <ChaptersScreen onClose={() => onSelectView("chat")} />
+          <ChaptersScreen onClose={() => onSelectView("chat")} onOpenProviders={onOpenProviders} />
         </PageRoute>
       );
       break;

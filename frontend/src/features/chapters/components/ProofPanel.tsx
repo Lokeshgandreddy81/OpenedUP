@@ -504,15 +504,21 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
   // Close proof panel on Escape key; navigate receipts with ArrowUp/ArrowDown when not typing in an input
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (document.querySelector('[role="dialog"]')) {
+      if (document.querySelector('[role="dialog"]:not([aria-label="Chat"])')) {
         return;
       }
       if (e.key === "Escape") {
         if (!isChapter) onClose();
         return;
       }
-      const activeTag = document.activeElement?.tagName;
-      if (activeTag === "INPUT" || activeTag === "SELECT" || activeTag === "TEXTAREA") {
+      const activeEl = document.activeElement as HTMLElement | null;
+      const activeTag = activeEl?.tagName;
+      if (
+        activeTag === "INPUT" ||
+        activeTag === "SELECT" ||
+        activeTag === "TEXTAREA" ||
+        activeEl?.isContentEditable
+      ) {
         return;
       }
       if ((e.key === "ArrowUp" || e.key === "ArrowLeft") && prevNavRow) {
@@ -823,7 +829,7 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                 aria-label="Reading breadcrumb"
                 className="relative z-20 grid h-[52px] min-h-[52px] shrink-0 grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-2 select-none border-b border-neutral-200/70 bg-white px-3 sm:gap-3 sm:px-4"
               >
-                <div className="flex h-8 w-8 items-center justify-center">
+                <div className="flex items-center gap-1">
                   {!isSidebarOpen && onOpenSidebar && (
                     <button
                       type="button"
@@ -847,6 +853,22 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                       </svg>
                     </button>
                   )}
+                  {canReviewChapters && (
+                    <button
+                      type="button"
+                      onClick={toggleChapterReview}
+                      title={isReviewOpen ? "Hide chapter review" : "Open chapter review"}
+                      aria-label={isReviewOpen ? "Hide chapter review" : "Open chapter review"}
+                      aria-pressed={isReviewOpen}
+                      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer ${
+                        isReviewOpen
+                          ? "bg-neutral-100 text-neutral-900"
+                          : "bg-transparent text-neutral-500 hover:bg-neutral-100/70 hover:text-neutral-900"
+                      }`}
+                    >
+                      <BookOpenCheck size={16} strokeWidth={1.75} aria-hidden="true" />
+                    </button>
+                  )}
                 </div>
                 <div className="pointer-events-none flex min-w-0 items-center justify-center gap-1.5 text-center text-[13px] tracking-normal sm:gap-2">
                   <span className="hidden min-w-0 max-w-[min(28vw,400px)] truncate font-medium text-neutral-400 sm:inline">
@@ -860,18 +882,6 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                   </span>
                 </div>
                 <div className="flex items-center justify-self-end gap-2">
-                  {canReviewChapters && (
-                    <button
-                      type="button"
-                      onClick={toggleChapterReview}
-                      title={isReviewOpen ? "Hide chapter review" : "Open chapter review"}
-                      aria-label={isReviewOpen ? "Hide chapter review" : "Open chapter review"}
-                      aria-pressed={isReviewOpen}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-lg border-0 bg-neutral-800 text-white transition-colors hover:bg-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700 focus-visible:ring-offset-2 cursor-pointer"
-                    >
-                      <BookOpenCheck size={16} strokeWidth={1.9} aria-hidden="true" />
-                    </button>
-                  )}
                   <div
                     role="group"
                     aria-label="PDF zoom controls"
