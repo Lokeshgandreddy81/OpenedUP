@@ -51,13 +51,9 @@ const SaraImageCarousel: React.FC<SaraImageCarouselProps> = ({
     nextImage.src = agentImages[(activeImage + 1) % agentImages.length].src;
   }, [activeImage]);
 
-  const showImage = (index: number) => {
-    setActiveImage((index + agentImages.length) % agentImages.length);
-  };
-
   return (
     <div
-      className={`group relative w-full ${aspectClassName} overflow-hidden bg-[#071b3f]`}
+      className={`relative w-full ${aspectClassName} overflow-hidden bg-[#071b3f]`}
       style={{
         backgroundImage: 'url("/img/agent-carousel/forest-mist.jpg")',
         backgroundPosition: "center",
@@ -85,40 +81,6 @@ const SaraImageCarousel: React.FC<SaraImageCarouselProps> = ({
           className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-in-out motion-reduce:transition-none ${index === activeImage ? `agent-slide-motion agent-slide-motion-${index + 1} opacity-100` : "pointer-events-none opacity-0"}`}
         />
       ))}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#06142b]/55 via-transparent to-transparent" />
-      <button
-        type="button"
-        aria-label="Show previous image"
-        onClick={() => showImage(activeImage - 1)}
-        className="absolute left-3 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center border border-white/35 bg-[#06142b]/45 text-white opacity-0 backdrop-blur-sm transition-opacity hover:bg-[#06142b]/70 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-white group-hover:opacity-100"
-      >
-        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="m15 18-6-6 6-6" /></svg>
-      </button>
-      <button
-        type="button"
-        aria-label="Show next image"
-        onClick={() => showImage(activeImage + 1)}
-        className="absolute right-3 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center border border-white/35 bg-[#06142b]/45 text-white opacity-0 backdrop-blur-sm transition-opacity hover:bg-[#06142b]/70 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-white group-hover:opacity-100"
-      >
-        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="m9 18 6-6-6-6" /></svg>
-      </button>
-      <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 px-4 pb-4 pt-12 sm:px-5 sm:pb-5">
-        <span className="font-mono text-[10px] tracking-[0.12em] text-white/85" aria-live="polite">
-          {String(activeImage + 1).padStart(2, "0")} <span className="text-white/45">/</span> {String(agentImages.length).padStart(2, "0")}
-        </span>
-        <div className="flex items-center gap-1.5" aria-label="Choose preview image">
-          {agentImages.map((image, index) => (
-            <button
-              key={image.src}
-              type="button"
-              aria-label={`Show image ${index + 1}: ${image.alt}`}
-              aria-current={index === activeImage ? "true" : undefined}
-              onClick={() => showImage(index)}
-              className={`h-1 border-0 p-0 transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${index === activeImage ? "w-7 bg-white" : "w-3 bg-white/45 hover:bg-white/75"}`}
-            />
-          ))}
-        </div>
-      </div>
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 border-[5px] border-[#0562ef]/10" />
     </div>
   );
