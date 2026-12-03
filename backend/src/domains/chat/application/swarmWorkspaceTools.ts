@@ -409,17 +409,20 @@ async function searchFiles(
   };
 }
 
-export function createWorkspaceFileTools(conversationId: string): {
+export function createWorkspaceFileTools(
+  conversationId: string,
+  overridePaths?: Partial<SandboxPaths>
+): {
   paths: SandboxPaths;
   tools: SwarmToolDefinition[];
   preflight: (signal?: AbortSignal) => Promise<WorkspacePreflight>;
 } {
-  const baseDir = getSandboxBaseDir(conversationId);
+  const baseDir = overridePaths?.baseDir ?? getSandboxBaseDir(conversationId);
   const paths: SandboxPaths = {
     baseDir,
-    workspaceDir: path.join(baseDir, "workspace"),
-    skillsMountDir: path.join(baseDir, "mnt", "skills"),
-    attachmentsDir: path.join(baseDir, "attachments"),
+    workspaceDir: overridePaths?.workspaceDir ?? path.join(baseDir, "workspace"),
+    skillsMountDir: overridePaths?.skillsMountDir ?? path.join(baseDir, "mnt", "skills"),
+    attachmentsDir: overridePaths?.attachmentsDir ?? path.join(baseDir, "attachments"),
   };
   const execute = (
     name: SwarmToolDefinition["name"],
@@ -780,7 +783,8 @@ export function createAgentScratchTools(params: {
             let exists = false;
             try {
               const existing = await fs.lstat(target);
-              if (existing.isSymbolicLink()) return { status: "failed", errorCode: "path_outside_sandbox" };
+              if (existing.isSymbolicLink())
+                return { status: "failed", errorCode: "path_outside_sandbox" };
               exists = existing.isFile();
             } catch (err) {
               if (getFsErrorCode(err) !== "ENOENT") throw err;

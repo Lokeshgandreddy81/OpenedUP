@@ -19,6 +19,16 @@ const ACTIVITY_BY_TOOL: Record<string, string> = {
   Edit: "Updating the requested file",
   Bash: "Running the requested command",
   Subagent: "Delegating to a specialist subagent",
+  define_subagent: "Defining a custom subagent",
+  invoke_subagent: "Launching a background subagent",
+  send_message: "Messaging a subagent",
+  manage_subagents: "Managing active subagents",
+  swarm: "Coordinating swarm workers",
+  swarm_board_post: "Posting to the swarm board",
+  swarm_board_read: "Reading the swarm board",
+  run_workflow: "Running a Python workflow",
+  schedule: "Scheduling a timer or cron",
+  manage_schedules: "Managing active schedules",
 };
 
 export interface ToolCallTrace {
@@ -45,6 +55,11 @@ export interface AnthropicToolLoopOptions {
   fetchFn?: (url: string, init: RequestInit) => Promise<Response>;
   onActivity?: (summary: string) => void;
   consumeSteeringNotes?: () => string[];
+  consumePendingNotifications?: () => string[];
+  waitForPendingWakeup?: (signal?: AbortSignal) => Promise<string[] | null>;
+  registerHistoryAccessor?: (
+    accessor: () => Array<{ role: "user" | "assistant"; content: unknown }>
+  ) => void;
   executeCustomTool?: (
     name: string,
     input: Record<string, unknown>
@@ -74,6 +89,7 @@ export async function runAnthropicToolLoop(
   const repo = options.repo ?? getSkillChatPort();
 
   const conversationHistory = [...options.messages];
+  options.registerHistoryAccessor?.(() => [...conversationHistory]);
   const toolTraces: ToolCallTrace[] = [];
   let iteration = 0;
   let finalText = "";
@@ -154,7 +170,16 @@ export async function runAnthropicToolLoop(
         role: "user",
         content: `[Mid-turn steering from user]:\n${steeringNotes.join("\n\n")}`,
       });
-      options.onActivity?.(`Steered turn: ${steeringNotes[steeringNotes.length - 1]!.slice(0, 90)}`);
+      options.onActivity?.(
+        `Steered turn: ${steeringNotes[steeringNotes.length - 1]!.slice(0, 90)}`
+      );
+    }
+    const pendingNotifications = options.consumePendingNotifications?.() ?? [];
+    if (pendingNotifications.length > 0) {
+      conversationHistory.push({
+        role: "user",
+        content: pendingNotifications.join("\n\n"),
+      });
     }
     iteration++;
 
@@ -210,6 +235,22 @@ export async function runAnthropicToolLoop(
     const toolUseBlocks = contentBlocks.filter((b) => b.type === "tool_use");
 
     if (data.stop_reason !== "tool_use" || toolUseBlocks.length === 0) {
+      const wakeupNotifications = options.waitForPendingWakeup
+        ? await options.waitForPendingWakeup(options.signal)
+        : null;
+      if (wakeupNotifications && wakeupNotifications.length > 0 && !options.signal?.aborted) {
+        if (contentBlocks.length > 0) {
+          conversationHistory.push({
+            role: "assistant",
+            content: contentBlocks,
+          });
+        }
+        conversationHistory.push({
+          role: "user",
+          content: wakeupNotifications.join("\n\n"),
+        });
+        continue;
+      }
       // Completed turn
       break;
     }

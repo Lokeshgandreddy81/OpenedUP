@@ -417,8 +417,11 @@ function isVoiceRequest(payload: ChatRequest, requestedTier?: "full" | "voice"):
 }
 
 function explicitlyRequestsDelegation(message: string): boolean {
-  return /\b(?:use|launch|spawn|delegate|coordinate|ask|have|work as|work with)\b[\s\S]{0,80}\b(?:agents?|subagents?|specialists?|swarm)\b/i.test(
-    message
+  return (
+    /(?:^|\s)\/swarm(?:\s|$)/i.test(message) ||
+    /\b(?:use|launch|spawn|delegate|coordinate|ask|have|work as|work with)\b[\s\S]{0,80}\b(?:agents?|subagents?|specialists?|swarm)\b/i.test(
+      message
+    )
   );
 }
 

@@ -69,6 +69,14 @@ COPY --from=builder /app/backend/node_modules ./node_modules
 COPY python/ /app/python/
 COPY chapter_engine/ /app/chapter_engine/
 
+# Optional Chromium runtime for the built-in browser subagent (SUBAGENT_BROWSER_ENABLED=true)
+ARG INSTALL_PLAYWRIGHT_CHROMIUM=false
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+RUN if [ "$INSTALL_PLAYWRIGHT_CHROMIUM" = "true" ]; then \
+    npx --no-install playwright install --with-deps chromium \
+    && chown -R node:node /opt/pw-browsers; \
+  fi
+
 # Run as unprivileged node user
 USER node
 

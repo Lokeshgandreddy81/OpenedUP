@@ -30,15 +30,30 @@ import { runAnthropicToolLoop } from "../../skills/application/anthropicToolLoop
 import type { PriorSwarmThreadSnapshot } from "./priorSwarmDigest.js";
 import { initSandbox } from "../../skills/application/sandboxManager.js";
 import {
+  BASH_TOOL_DEFINITION,
   READ_TOOL_DEFINITION,
   SANDBOX_TOOLS,
+  SEND_USER_FILE_TOOL_DEFINITION,
+  WRITE_TOOL_DEFINITION,
   executeSandboxTool,
 } from "../../skills/application/sandboxTools.js";
-import { handleSkillToolCall, SKILL_TOOL_DEFINITION } from "../../skills/application/skillToolHandler.js";
 import {
+  handleSkillToolCall,
+  SKILL_TOOL_DEFINITION,
+} from "../../skills/application/skillToolHandler.js";
+import {
+  ORCHESTRATION_SUBAGENT_TOOLS,
   SUBAGENT_TOOL_DEFINITION,
-  createAnthropicCustomToolExecutor as createSubagentCustomToolExecutor,
+  createSubagentToolCoordinator,
 } from "./subagentExecutor.js";
+import { WEB_SEARCH_TOOL_DEFINITION } from "./subagentBuiltinTypes.js";
+import {
+  closeMcpBindings,
+  createDefaultWebSearchFn,
+  discoverMcpToolBindings,
+  parseMcpServersFromEnv,
+} from "./subagentExternalAdapters.js";
+import { runProviderToolLoop } from "./providerToolLoop.js";
 import type { SwarmSessionExtraTool } from "./swarmToolSession.js";
 import { createChatProgressDeltaHandler, stripChatProgressMetadata } from "./chatProgress.js";
 import {
@@ -67,97 +82,349 @@ import { logger } from "../../../platform/observability/logger.js";
 import { ConversationRepository } from "../../conversations/repositories/conversationRepository.js";
 import { projectConversationContext } from "./contextProjection.js";
 
-function buildDynamicLeadOptions(params: {
+async function buildDynamicLeadOptions(params: {
   swarmRuntime: Awaited<ReturnType<typeof createSwarmRuntime>>;
   conversationId?: string | undefined;
   conversationSkills: Array<{ name: string }>;
   options?: ProcessChatOptions | undefined;
 }) {
   if (!isDynamicLeadEnabled() || !params.swarmRuntime.leadAdapter) return undefined;
-  const extraSpecialistTools: SwarmSessionExtraTool[] =
-    params.conversationSkills.length > 0 && params.conversationId
-      ? [
-          {
-            name: "read_skill",
-            description: `Load instructions for an active conversation skill (${params.conversationSkills
-              .map((s) => s.name)
-              .slice(0, 8)
-              .join(", ")}).`,
-            inputSchema: {
-              type: "object",
-              properties: { skill: { type: "string" } },
-              required: ["skill"],
-            },
-            execute: async (input) => {
-              const skillName = typeof input["skill"] === "string" ? input["skill"] : "";
-              const res = await handleSkillToolCall(
-                skillName,
-                params.conversationId!,
-                params.options?.userId,
-                getSkillRepository(),
-                params.options?.orgId
-              );
-              return {
-                status: res.isError ? "failed" : "ok",
-                content: res.content.slice(0, 6_000),
-              };
-            },
-          },
-        ]
-      : [];
+  const extraSpecialistTools: SwarmSessionExtraTool[] = [];
+
+  if (params.conversationSkills.length > 0 && params.conversationId) {
+    extraSpecialistTools.push({
+      name: "read_skill",
+      description: `Load instructions for an active conversation skill (${params.conversationSkills
+        .map((s) => s.name)
+        .slice(0, 8)
+        .join(", ")}).`,
+      inputSchema: {
+        type: "object",
+        properties: { skill: { type: "string" } },
+        required: ["skill"],
+      },
+      execute: async (input) => {
+        const skillName = typeof input["skill"] === "string" ? input["skill"] : "";
+        const res = await handleSkillToolCall(
+          skillName,
+          params.conversationId!,
+          params.options?.userId,
+          getSkillRepository(),
+          params.options?.orgId
+        );
+        return {
+          status: res.isError ? "failed" : "ok",
+          content: res.content.slice(0, 6_000),
+        };
+      },
+    });
+  }
+
+  const webSearchFn = createDefaultWebSearchFn();
+  if (webSearchFn) {
+    extraSpecialistTools.push({
+      name: WEB_SEARCH_TOOL_DEFINITION.name,
+      description: WEB_SEARCH_TOOL_DEFINITION.description,
+      inputSchema: WEB_SEARCH_TOOL_DEFINITION.input_schema,
+      execute: async (input) => {
+        const query = typeof input["query"] === "string" ? input["query"].trim().slice(0, 400) : "";
+        const maxResults =
+          typeof input["maxResults"] === "number"
+            ? Math.min(8, Math.max(1, Math.floor(input["maxResults"])))
+            : 5;
+        if (!query) {
+          return { status: "failed", content: "Error: Search query cannot be empty." };
+        }
+        try {
+          const results = await webSearchFn(
+            query,
+            maxResults,
+            params.options?.signal ?? new AbortController().signal
+          );
+          return { status: "ok", content: JSON.stringify({ status: "ok", query, results }) };
+        } catch (err) {
+          return {
+            status: "failed",
+            content: err instanceof Error ? err.message : "Web search failed.",
+          };
+        }
+      },
+    });
+  }
+
+  const mcpBindings = await discoverMcpToolBindings(
+    parseMcpServersFromEnv(),
+    params.options?.signal
+  );
+  for (const binding of mcpBindings) {
+    extraSpecialistTools.push({
+      name: binding.definition.name,
+      description: binding.definition.description,
+      inputSchema: binding.definition.input_schema,
+      execute: async (input) => {
+        const res = await binding.execute(
+          input,
+          params.options?.signal ?? new AbortController().signal
+        );
+        return {
+          status: res.isError ? "failed" : "ok",
+          content: res.content.slice(0, 6_000),
+        };
+      },
+    });
+  }
+
   return {
-    adapter: params.swarmRuntime.leadAdapter,
-    workspaceTools: params.swarmRuntime.workspaceTools,
-    coalescer: params.swarmRuntime.coalescer,
-    workspaceToolsEnabled: params.swarmRuntime.workspaceToolsEnabled,
-    ...(params.swarmRuntime.dynamicRunAgentSession
-      ? { runAgentSession: params.swarmRuntime.dynamicRunAgentSession }
-      : {}),
-    ...(extraSpecialistTools.length ? { extraSpecialistTools } : {}),
-    ...(params.options?.priorSwarmDigest ? { priorDigest: params.options.priorSwarmDigest } : {}),
-    ...(params.options?.priorSwarmThreads?.length
-      ? { priorThreads: params.options.priorSwarmThreads }
-      : {}),
-    ...(params.options?.consumeSteeringNotes
-      ? { consumeSteeringNotes: params.options.consumeSteeringNotes }
-      : {}),
+    dynamicLead: {
+      adapter: params.swarmRuntime.leadAdapter,
+      workspaceTools: params.swarmRuntime.workspaceTools,
+      coalescer: params.swarmRuntime.coalescer,
+      workspaceToolsEnabled: params.swarmRuntime.workspaceToolsEnabled,
+      ...(params.swarmRuntime.dynamicRunAgentSession
+        ? { runAgentSession: params.swarmRuntime.dynamicRunAgentSession }
+        : {}),
+      ...(extraSpecialistTools.length ? { extraSpecialistTools } : {}),
+      ...(params.options?.priorSwarmDigest ? { priorDigest: params.options.priorSwarmDigest } : {}),
+      ...(params.options?.priorSwarmThreads?.length
+        ? { priorThreads: params.options.priorSwarmThreads }
+        : {}),
+      ...(params.options?.consumeSteeringNotes
+        ? { consumeSteeringNotes: params.options.consumeSteeringNotes }
+        : {}),
+    },
+    dispose: () => closeMcpBindings(mcpBindings),
   };
 }
 
-function buildAnthropicExecutor(params: {
+function isMultiagentToolsEnabled(): boolean {
+  return process.env["SARA_MULTIAGENT_TOOLS_ENABLED"]?.trim().toLowerCase() !== "false";
+}
+
+async function runAnthropicSkillsToolLoop(params: {
   upstreamModelId: string;
+  modelId: ChatRequest["model"];
+  customModel?: ChatRequest["customModel"];
+  customProvider?: ChatRequest["customProvider"];
+  effectiveProvider: ProviderId;
   conversationId: string;
+  messages: ChatRequest["messages"];
+  systemInstruction: string;
   sandboxPaths: ReturnType<typeof initSandbox> | undefined;
   skillRepo: ReturnType<typeof getSkillRepository>;
+  conversationSkills: Array<{ id: string; name: string }>;
   options: ProcessChatOptions;
+  includeSteering?: boolean;
 }) {
-  return createSubagentCustomToolExecutor({
-    upstreamModelId: params.upstreamModelId,
-    conversationId: params.conversationId,
-    apiKey: params.options.injectedApiKey,
-    baseUrl: params.options.injectedBaseUrl,
-    userId: params.options.userId,
-    orgId: params.options.orgId,
-    signal: params.options.signal,
-    onProgress: params.options.onProgress,
-    skillRepo: params.skillRepo,
-    baseSubagentTools: [SKILL_TOOL_DEFINITION, READ_TOOL_DEFINITION],
-    runToolLoop: (loopParams) =>
-      runAnthropicToolLoop({
-        ...loopParams,
+  let getLiveHistory: (() => Array<{ role: "user" | "assistant"; content: unknown }>) | undefined;
+  const webSearchFn = createDefaultWebSearchFn();
+  const mcpBindings = await discoverMcpToolBindings(
+    parseMcpServersFromEnv(),
+    params.options.signal
+  );
+
+  let coordinator: ReturnType<typeof createSubagentToolCoordinator> | null = null;
+  try {
+    const primaryAdapter =
+      params.effectiveProvider === "anthropic" && params.conversationSkills.length > 0
+        ? null
+        : createSwarmToolTurnAdapter({
+            modelId: params.modelId,
+            customModel: params.customModel,
+            customProvider: params.customProvider,
+            injectedApiKey: params.options.injectedApiKey,
+            injectedBaseUrl: params.options.injectedBaseUrl,
+            allowLocalHttpForTests: params.options.allowLocalHttpForTests,
+          });
+
+    coordinator = createSubagentToolCoordinator({
+      upstreamModelId: params.upstreamModelId,
+      providerId: params.effectiveProvider,
+      conversationId: params.conversationId,
+      apiKey: params.options.injectedApiKey,
+      baseUrl: params.options.injectedBaseUrl,
+      userId: params.options.userId,
+      orgId: params.options.orgId,
+      signal: params.options.signal,
+      onProgress: params.options.onProgress,
+      skillRepo: params.skillRepo,
+      baseSubagentTools: [SKILL_TOOL_DEFINITION, READ_TOOL_DEFINITION],
+      writeTools: [WRITE_TOOL_DEFINITION, BASH_TOOL_DEFINITION, SEND_USER_FILE_TOOL_DEFINITION],
+      mcpBindings,
+      webSearchFn,
+      sandboxBaseDir: params.sandboxPaths?.baseDir,
+      parentWorkspaceDir: params.sandboxPaths?.workspaceDir,
+      getCoordinatorMessages: () =>
+        getLiveHistory
+          ? getLiveHistory()
+          : params.messages
+              .filter(
+                (m): m is typeof m & { role: "user" | "assistant" } =>
+                  m.role === "user" || m.role === "assistant"
+              )
+              .map(({ role, content }) => ({ role, content })),
+      runToolLoop: (loopParams) => {
+        if (params.effectiveProvider === "anthropic" && params.conversationSkills.length > 0) {
+          return runAnthropicToolLoop({
+            ...loopParams,
+            repo: params.skillRepo,
+          });
+        }
+        const subAdapter =
+          createSwarmToolTurnAdapter({
+            modelId: "custom-model",
+            customModel: loopParams.model,
+            customProvider: params.effectiveProvider,
+            injectedApiKey: params.options.injectedApiKey,
+            injectedBaseUrl: params.options.injectedBaseUrl,
+            allowLocalHttpForTests: params.options.allowLocalHttpForTests,
+          }) ?? primaryAdapter;
+        if (!subAdapter) {
+          throw new Error(`No tool adapter available for provider '${params.effectiveProvider}'.`);
+        }
+        return runProviderToolLoop({
+          adapter: subAdapter,
+          messages: loopParams.messages,
+          systemInstruction: loopParams.systemInstruction,
+          conversationId: loopParams.conversationId,
+          tools: loopParams.tools ?? [],
+          ...(loopParams.maxIterations ? { maxIterations: loopParams.maxIterations } : {}),
+          ...(loopParams.signal ? { signal: loopParams.signal } : {}),
+          ...(loopParams.consumePendingNotifications
+            ? { consumePendingNotifications: loopParams.consumePendingNotifications }
+            : {}),
+          ...(loopParams.waitForPendingWakeup
+            ? { waitForPendingWakeup: loopParams.waitForPendingWakeup }
+            : {}),
+          executeCustomTool:
+            loopParams.executeCustomTool ??
+            (async (toolName) => ({
+              content: `Error: Unknown tool '${toolName}'.`,
+              isError: true,
+            })),
+        });
+      },
+      executeSandboxTool: (toolName, toolInput, ctx) =>
+        executeSandboxTool(
+          toolName,
+          toolInput,
+          ctx?.conversationId ?? params.conversationId,
+          ctx?.workspaceDir && params.sandboxPaths
+            ? { ...params.sandboxPaths, workspaceDir: ctx.workspaceDir }
+            : params.sandboxPaths,
+          params.skillRepo,
+          params.options.userId,
+          params.options.orgId
+        ),
+    });
+
+    const allTools = [
+      SKILL_TOOL_DEFINITION,
+      SUBAGENT_TOOL_DEFINITION,
+      ...ORCHESTRATION_SUBAGENT_TOOLS,
+      ...SANDBOX_TOOLS,
+      ...mcpBindings.map((b) => b.definition),
+    ];
+
+    if (!primaryAdapter) {
+      const loopResult = await runAnthropicToolLoop({
+        apiKey: params.options.injectedApiKey!,
+        baseUrl: params.options.injectedBaseUrl || PROVIDER_CATALOG.anthropic.defaultBaseUrl,
+        model: params.upstreamModelId,
+        messages: params.messages,
+        systemInstruction: params.systemInstruction,
+        conversationId: params.conversationId,
+        userId: params.options.userId ?? "dev-user",
+        orgId: params.options.orgId ?? null,
+        tools: allTools,
         repo: params.skillRepo,
-      }),
-    executeSandboxTool: (toolName, toolInput) =>
-      executeSandboxTool(
-        toolName,
-        toolInput,
+        onActivity: (summary) =>
+          params.options.onProgress?.({ type: "status", summary, kind: "step" }),
+        ...(params.includeSteering && params.options.consumeSteeringNotes
+          ? { consumeSteeringNotes: params.options.consumeSteeringNotes }
+          : {}),
+        ...(params.options.signal ? { signal: params.options.signal } : {}),
+        registerHistoryAccessor: (accessor) => {
+          getLiveHistory = accessor;
+        },
+        consumePendingNotifications: coordinator.consumePendingNotifications,
+        waitForPendingWakeup: coordinator.waitForPendingWakeup,
+        executeCustomTool: coordinator.executeTool,
+      });
+      const swarmState = coordinator.finalizeUiProjection(
+        params.options.signal?.aborted ? "cancelled" : "completed"
+      );
+      return {
+        ...loopResult,
+        modelUsed: params.upstreamModelId,
+        providerUsed: "anthropic" as ProviderId,
+        ...(swarmState ? { swarmState } : {}),
+      };
+    }
+
+    const unpreloadedSkills = await params.skillRepo.getUnpreloadedExplicitSkills(
+      params.conversationId,
+      params.options.userId,
+      params.options.orgId
+    );
+    const preloadSkills: Array<{ name: string; body: string }> = [];
+    for (const skill of unpreloadedSkills) {
+      const skillRes = await handleSkillToolCall(
+        skill.name,
         params.conversationId,
-        params.sandboxPaths,
-        params.skillRepo,
         params.options.userId,
+        params.skillRepo,
         params.options.orgId
-      ),
-  });
+      );
+      preloadSkills.push({ name: skill.name, body: skillRes.content });
+      await params.skillRepo.markSkillPreloaded(params.conversationId, skill.id);
+    }
+
+    const activeCoordinator = coordinator;
+    const loopResult = await runProviderToolLoop({
+      adapter: primaryAdapter,
+      messages: params.messages,
+      systemInstruction: params.systemInstruction,
+      conversationId: params.conversationId,
+      tools: allTools,
+      ...(preloadSkills.length ? { preloadSkills } : {}),
+      onActivity: (summary) =>
+        params.options.onProgress?.({ type: "status", summary, kind: "step" }),
+      ...(params.includeSteering && params.options.consumeSteeringNotes
+        ? { consumeSteeringNotes: params.options.consumeSteeringNotes }
+        : {}),
+      ...(params.options.signal ? { signal: params.options.signal } : {}),
+      registerHistoryAccessor: (accessor) => {
+        getLiveHistory = accessor;
+      },
+      consumePendingNotifications: coordinator.consumePendingNotifications,
+      waitForPendingWakeup: coordinator.waitForPendingWakeup,
+      executeCustomTool: async (toolName, toolInput) => {
+        if (toolName === "Skill") {
+          return handleSkillToolCall(
+            String(toolInput["skill"] || ""),
+            params.conversationId,
+            params.options.userId,
+            params.skillRepo,
+            params.options.orgId
+          );
+        }
+        return activeCoordinator.executeTool(toolName, toolInput);
+      },
+    });
+    const swarmState = coordinator.finalizeUiProjection(
+      params.options.signal?.aborted ? "cancelled" : "completed"
+    );
+    return {
+      ...loopResult,
+      ...(swarmState ? { swarmState } : {}),
+    };
+  } finally {
+    if (coordinator) {
+      await coordinator.dispose();
+    } else {
+      await closeMcpBindings(mcpBindings);
+    }
+  }
 }
 
 export const CHAT_GENERATION_TIMEOUT_MS = 90_000;
@@ -245,9 +512,10 @@ async function createSwarmRuntime(params: {
     !params.hasImages && params.requestParams.injectedApiKey && supportsSwarmTools(params.provider)
       ? createSwarmToolTurnAdapter(params.requestParams)
       : null;
-  const wrapSession = (
-    session: ReturnType<typeof createSwarmToolSession>
-  ): NonNullable<SwarmLlmDeps["runAgentSession"]> =>
+  const wrapSession =
+    (
+      session: ReturnType<typeof createSwarmToolSession>
+    ): NonNullable<SwarmLlmDeps["runAgentSession"]> =>
     async (request) =>
       session.run({
         params: { modelId: request.params.modelId },
@@ -456,7 +724,9 @@ function buildExecutionTrace(params: {
     durationMs,
     ...(typeof params.toolCallsCount === "number" ? { toolCallsCount: params.toolCallsCount } : {}),
     ...(typeof params.stepsCount === "number" ? { stepsCount: params.stepsCount } : {}),
-    ...(typeof params.modelCallsCount === "number" ? { modelCallsCount: params.modelCallsCount } : {}),
+    ...(typeof params.modelCallsCount === "number"
+      ? { modelCallsCount: params.modelCallsCount }
+      : {}),
   };
 }
 
@@ -567,33 +837,43 @@ export async function processChat(
         budgetClock,
       });
   if (swarmRoute.mode === "swarm") {
-    const dynamicLead = buildDynamicLeadOptions({
+    const leadResources = await buildDynamicLeadOptions({
       swarmRuntime,
       conversationId: payload.conversationId,
       conversationSkills,
       options,
     });
-    const swarmResult = await runAgentSwarmOrchestration({
-      payload: swarmPayload,
-      baseParams: requestParams,
-      systemInstruction,
-      plan: swarmRoute,
-      deps: swarmRuntime.deps,
-      budgetClock,
-      onProgress: options?.onProgress,
-      ...(options?.userId ? { userId: options.userId } : {}),
-      ...(swarmRuntime.workspaceManifest
-        ? { workspaceManifest: swarmRuntime.workspaceManifest }
-        : {}),
-      ...(swarmRuntime.workspaceFileCountBucket
-        ? { workspaceFileCountBucket: swarmRuntime.workspaceFileCountBucket }
-        : {}),
-      ...(dynamicLead ? { dynamicLead } : {}),
-    });
+    const swarmResult = await (async () => {
+      try {
+        return await runAgentSwarmOrchestration({
+          payload: swarmPayload,
+          baseParams: requestParams,
+          systemInstruction,
+          plan: swarmRoute,
+          deps: swarmRuntime.deps,
+          budgetClock,
+          onProgress: options?.onProgress,
+          ...(options?.userId ? { userId: options.userId } : {}),
+          ...(swarmRuntime.workspaceManifest
+            ? { workspaceManifest: swarmRuntime.workspaceManifest }
+            : {}),
+          ...(swarmRuntime.workspaceFileCountBucket
+            ? { workspaceFileCountBucket: swarmRuntime.workspaceFileCountBucket }
+            : {}),
+          ...(leadResources?.dynamicLead ? { dynamicLead: leadResources.dynamicLead } : {}),
+        });
+      } finally {
+        await leadResources?.dispose();
+      }
+    })();
     const content = await finalizeChatPresentation(
       stripChatProgressMetadata(swarmResult.text),
       { ...requestParams, messages, systemInstruction },
-      { finishReason: swarmResult.finishReason, onProgress: options?.onProgress, signal: options?.signal }
+      {
+        finishReason: swarmResult.finishReason,
+        onProgress: options?.onProgress,
+        signal: options?.signal,
+      }
     );
     if (bypassedDynamicLead) recordDynamicLeadBypassTelemetry();
     const elapsedMs = Date.now() - startTime;
@@ -621,36 +901,29 @@ export async function processChat(
   }
 
   if (
-    effectiveProvider === "anthropic" &&
     !hasImages &&
     payload.conversationId &&
-    conversationSkills.length > 0 &&
-    options?.injectedApiKey
+    options?.injectedApiKey &&
+    supportsSwarmTools(effectiveProvider) &&
+    (conversationSkills.length > 0 || isMultiagentToolsEnabled())
   ) {
     const skillRepo = getSkillRepository();
     const sandboxPaths = SANDBOX_TOOLS.length
       ? initSandbox(payload.conversationId, conversationSkills)
       : undefined;
-    const loopResult = await runAnthropicToolLoop({
-      apiKey: options.injectedApiKey,
-      baseUrl: options.injectedBaseUrl || PROVIDER_CATALOG.anthropic.defaultBaseUrl,
-      model: customModel?.trim() || meta.upstreamModelId,
+    const loopResult = await runAnthropicSkillsToolLoop({
+      upstreamModelId: customModel?.trim() || meta.upstreamModelId,
+      modelId: model,
+      customModel,
+      customProvider,
+      effectiveProvider,
+      conversationId: payload.conversationId,
       messages,
       systemInstruction,
-      conversationId: payload.conversationId,
-      userId: options?.userId ?? "dev-user",
-      orgId: options?.orgId ?? null,
-      tools: [SKILL_TOOL_DEFINITION, SUBAGENT_TOOL_DEFINITION, ...SANDBOX_TOOLS],
-      repo: skillRepo,
-      onActivity: (summary) => options?.onProgress?.({ type: "status", summary, kind: "step" }),
-      ...(options.signal ? { signal: options.signal } : {}),
-      executeCustomTool: buildAnthropicExecutor({
-        upstreamModelId: customModel?.trim() || meta.upstreamModelId,
-        conversationId: payload.conversationId,
-        sandboxPaths,
-        skillRepo,
-        options,
-      }),
+      sandboxPaths,
+      skillRepo,
+      conversationSkills,
+      options,
     });
     const content = await finalizeChatPresentation(
       stripChatProgressMetadata(loopResult.finalText),
@@ -675,7 +948,8 @@ export async function processChat(
     );
     const elapsedMs = Date.now() - startTime;
     const thinkingSeconds = Math.max(1, Math.round(elapsedMs / 1000));
-    const modelUsed = customModel?.trim() || meta.upstreamModelId;
+    const modelUsed = loopResult.modelUsed;
+    const providerUsed = loopResult.providerUsed;
     return {
       content,
       thinkingTime: `${thinkingSeconds}s`,
@@ -687,16 +961,17 @@ export async function processChat(
         ...loopResult.toolTraces.map(
           (t) => `Executed tool ${t.toolName} (${t.isError ? "error" : "ok"}).`
         ),
-        `Completed generation via ANTHROPIC (${modelUsed}) in ${thinkingSeconds}s.`,
+        `Completed generation via ${providerUsed.toUpperCase()} (${modelUsed}) in ${thinkingSeconds}s.`,
       ],
       modelUsed,
-      providerUsed: "anthropic",
+      providerUsed,
       executionTrace: buildExecutionTrace({
         startTime,
         toolCallsCount: loopResult.toolTraces.length,
         stepsCount: loopResult.iterations,
         modelCallsCount: loopResult.iterations,
       }),
+      ...(loopResult.swarmState ? { swarmState: loopResult.swarmState } : {}),
     };
   }
 
@@ -742,7 +1017,12 @@ export async function processChat(
     modelUsed,
     providerUsed,
     ...(usage ? { usage } : {}),
-    executionTrace: buildExecutionTrace({ startTime, toolCallsCount: 0, stepsCount: 1, modelCallsCount: 1 }),
+    executionTrace: buildExecutionTrace({
+      startTime,
+      toolCallsCount: 0,
+      stepsCount: 1,
+      modelCallsCount: 1,
+    }),
   };
 }
 
@@ -855,35 +1135,45 @@ export async function processChatStream(
       });
   const progressHandler = createChatProgressDeltaHandler(onDelta, options?.onProgress);
   if (swarmRoute.mode === "swarm") {
-    const dynamicLead = buildDynamicLeadOptions({
+    const leadResources = await buildDynamicLeadOptions({
       swarmRuntime,
       conversationId: payload.conversationId,
       conversationSkills,
       options,
     });
-    const swarmResult = await runAgentSwarmOrchestration({
-      payload: swarmPayload,
-      baseParams: requestParams,
-      systemInstruction,
-      plan: swarmRoute,
-      deps: swarmRuntime.deps,
-      budgetClock,
-      onProgress: options?.onProgress,
-      ...(options?.userId ? { userId: options.userId } : {}),
-      onDelta: progressHandler.push,
-      ...(swarmRuntime.workspaceManifest
-        ? { workspaceManifest: swarmRuntime.workspaceManifest }
-        : {}),
-      ...(swarmRuntime.workspaceFileCountBucket
-        ? { workspaceFileCountBucket: swarmRuntime.workspaceFileCountBucket }
-        : {}),
-      ...(dynamicLead ? { dynamicLead } : {}),
-    });
+    const swarmResult = await (async () => {
+      try {
+        return await runAgentSwarmOrchestration({
+          payload: swarmPayload,
+          baseParams: requestParams,
+          systemInstruction,
+          plan: swarmRoute,
+          deps: swarmRuntime.deps,
+          budgetClock,
+          onProgress: options?.onProgress,
+          ...(options?.userId ? { userId: options.userId } : {}),
+          onDelta: progressHandler.push,
+          ...(swarmRuntime.workspaceManifest
+            ? { workspaceManifest: swarmRuntime.workspaceManifest }
+            : {}),
+          ...(swarmRuntime.workspaceFileCountBucket
+            ? { workspaceFileCountBucket: swarmRuntime.workspaceFileCountBucket }
+            : {}),
+          ...(leadResources?.dynamicLead ? { dynamicLead: leadResources.dynamicLead } : {}),
+        });
+      } finally {
+        await leadResources?.dispose();
+      }
+    })();
     progressHandler.finish();
     const content = await finalizeChatPresentation(
       progressHandler.content(),
       { ...requestParams, messages, systemInstruction },
-      { finishReason: swarmResult.finishReason, onProgress: options?.onProgress, signal: options?.signal }
+      {
+        finishReason: swarmResult.finishReason,
+        onProgress: options?.onProgress,
+        signal: options?.signal,
+      }
     );
     const thinkingSeconds = Math.max(1, Math.round((Date.now() - startTime) / 1000));
     return {
@@ -910,39 +1200,30 @@ export async function processChatStream(
   }
 
   if (
-    effectiveProvider === "anthropic" &&
     !hasImages &&
     payload.conversationId &&
-    conversationSkills.length > 0 &&
-    options?.injectedApiKey
+    options?.injectedApiKey &&
+    supportsSwarmTools(effectiveProvider) &&
+    (conversationSkills.length > 0 || isMultiagentToolsEnabled())
   ) {
     const skillRepo = getSkillRepository();
     const sandboxPaths = SANDBOX_TOOLS.length
       ? initSandbox(payload.conversationId, conversationSkills)
       : undefined;
-    const loopResult = await runAnthropicToolLoop({
-      apiKey: options.injectedApiKey,
-      baseUrl: options.injectedBaseUrl || PROVIDER_CATALOG.anthropic.defaultBaseUrl,
-      model: customModel?.trim() || meta.upstreamModelId,
+    const loopResult = await runAnthropicSkillsToolLoop({
+      upstreamModelId: customModel?.trim() || meta.upstreamModelId,
+      modelId: model,
+      customModel,
+      customProvider,
+      effectiveProvider,
+      conversationId: payload.conversationId,
       messages,
       systemInstruction,
-      conversationId: payload.conversationId,
-      userId: options?.userId ?? "dev-user",
-      orgId: options?.orgId ?? null,
-      tools: [SKILL_TOOL_DEFINITION, SUBAGENT_TOOL_DEFINITION, ...SANDBOX_TOOLS],
-      repo: skillRepo,
-      onActivity: (summary) => options.onProgress?.({ type: "status", summary, kind: "step" }),
-      ...(options.consumeSteeringNotes
-        ? { consumeSteeringNotes: options.consumeSteeringNotes }
-        : {}),
-      ...(options.signal ? { signal: options.signal } : {}),
-      executeCustomTool: buildAnthropicExecutor({
-        upstreamModelId: customModel?.trim() || meta.upstreamModelId,
-        conversationId: payload.conversationId,
-        sandboxPaths,
-        skillRepo,
-        options,
-      }),
+      sandboxPaths,
+      skillRepo,
+      conversationSkills,
+      options,
+      includeSteering: true,
     });
     const progressHandler = createChatProgressDeltaHandler(onDelta, options?.onProgress);
     if (loopResult.finalText) progressHandler.push(loopResult.finalText);
@@ -970,7 +1251,8 @@ export async function processChatStream(
     );
     if (bypassedDynamicLead) recordDynamicLeadBypassTelemetry();
     const thinkingSeconds = Math.max(1, Math.round((Date.now() - startTime) / 1000));
-    const modelUsed = customModel?.trim() || meta.upstreamModelId;
+    const modelUsed = loopResult.modelUsed;
+    const providerUsed = loopResult.providerUsed;
     return {
       content,
       thinkingTime: `${thinkingSeconds}s`,
@@ -982,16 +1264,17 @@ export async function processChatStream(
         ...loopResult.toolTraces.map(
           (t) => `Executed tool ${t.toolName} (${t.isError ? "error" : "ok"}).`
         ),
-        `Completed streaming via ANTHROPIC (${modelUsed}) in ${thinkingSeconds}s.`,
+        `Completed streaming via ${providerUsed.toUpperCase()} (${modelUsed}) in ${thinkingSeconds}s.`,
       ],
       modelUsed,
-      providerUsed: "anthropic",
+      providerUsed,
       executionTrace: buildExecutionTrace({
         startTime,
         toolCallsCount: loopResult.toolTraces.length,
         stepsCount: loopResult.iterations,
         modelCallsCount: loopResult.iterations,
       }),
+      ...(loopResult.swarmState ? { swarmState: loopResult.swarmState } : {}),
     };
   }
 
@@ -1051,6 +1334,11 @@ export async function processChatStream(
     providerUsed: generated.providerUsed,
     ...(generated.finishReason ? { finishReason: generated.finishReason } : {}),
     ...(generated.usage ? { usage: generated.usage } : {}),
-    executionTrace: buildExecutionTrace({ startTime, toolCallsCount: 0, stepsCount: 1, modelCallsCount: 1 }),
+    executionTrace: buildExecutionTrace({
+      startTime,
+      toolCallsCount: 0,
+      stepsCount: 1,
+      modelCallsCount: 1,
+    }),
   };
 }

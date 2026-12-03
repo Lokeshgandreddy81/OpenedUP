@@ -32,10 +32,13 @@ import { uploadRouter } from "./platform/storage/upload.routes.js";
 import { asyncHandler } from "./platform/http/middleware/asyncHandler.js";
 import { assertSafeEnvironment } from "./platform/auth/identity.js";
 import { assertProductionConfig } from "./platform/config/startupCheck.js";
+import { setDefaultDaemonSchedulePersister } from "./domains/chat/application/subagentScheduleTools.js";
+import { createDaemonSchedulePersister } from "./composition/daemonSchedulePersister.js";
 
 export function createApp(): Express {
   assertSafeEnvironment();
   assertProductionConfig();
+  setDefaultDaemonSchedulePersister(createDaemonSchedulePersister());
   const app = express();
   app.disable("x-powered-by");
 
