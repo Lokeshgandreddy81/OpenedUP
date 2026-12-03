@@ -43,6 +43,7 @@ export interface SwarmToolSessionRequest {
   evidenceLedger: EvidenceLedger;
   remainingBudgetMs: () => number;
   onModelCall?: (usage: SwarmToolTurnResult["usage"]) => void;
+  consumeSteeringNotes?: () => string[];
   onToolEvent?: (event: {
     toolCallId: string;
     toolName: string;
@@ -167,6 +168,13 @@ export function createSwarmToolSession(params: {
 
       while (true) {
         if (request.signal.aborted) throw abortError(request.signal);
+        const steeringNotes = request.consumeSteeringNotes?.() ?? [];
+        if (steeringNotes.length > 0) {
+          conversation.push({
+            role: "user",
+            content: `[Mid-turn guidance from user]:\n${steeringNotes.join("\n\n")}`,
+          });
+        }
         if (request.remainingBudgetMs() <= SWARM_TOOL_SESSION_LIMITS.wrapUpReserveMs) {
           if (requestedTools) forcedWrapUpReason = "wrap_up_reserve";
           break;

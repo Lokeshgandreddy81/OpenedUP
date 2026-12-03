@@ -362,6 +362,7 @@ export interface RunAgentSwarmParams {
         extraSpecialistTools?: SwarmSessionExtraTool[];
         priorDigest?: ChatSwarmDigest;
         priorThreads?: PriorSwarmThreadSnapshot[];
+        consumeSteeringNotes?: () => string[];
       }
     | undefined;
 }
@@ -823,6 +824,9 @@ async function runAgentSwarmOrchestrationInternal(
       generateChatStream: deps.generateChatStream,
       ...(params.onProgress ? { onProgress: params.onProgress } : {}),
       ...(params.onDelta ? { onDelta: params.onDelta } : {}),
+      ...(params.dynamicLead.consumeSteeringNotes
+        ? { consumeSteeringNotes: params.dynamicLead.consumeSteeringNotes }
+        : {}),
       telemetry,
     });
     telemetry.plannedSpecialistCount = result.swarmState.agents.length;

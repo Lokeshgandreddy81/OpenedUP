@@ -18,6 +18,7 @@ import {
   filterCodingAgentTokenUsageModels,
 } from "./components/data/codingAgentTokenUsage.js";
 import { BENCHMARK_MODELS, CREATOR_METADATA } from "./components/data/benchmarkModels.js";
+import { SPEECH_MODELS_DATA } from "./components/data/multimodalModelsData.js";
 import {
   AA_3D_V1_RESULTS,
   AA_ROBOTICS_V0_1_RESULTS,
@@ -405,4 +406,28 @@ test("FrontierCode 2.0 snapshot includes AA's latest published leaders", () => {
       ["Claude Fable 5.2 (max, default fallback)", 48.8],
     ]
   );
+});
+
+test("SPEECH_MODELS_DATA includes latest Gemini Live, Transcribe, and TTS snapshots in sorted order", () => {
+  const stt = SPEECH_MODELS_DATA.speechToText.items;
+  for (let i = 0; i < stt.length - 1; i += 1) {
+    assert.ok(stt[i]!.value <= stt[i + 1]!.value, "speechToText WER should sort ascending");
+  }
+  assert.equal(stt.find((m) => m.name.includes("Gemini 3.5\nTranscribe Live"))?.value, 4.0);
+  assert.equal(stt.find((m) => m.name === "Gemini 3.5\nTranscribe")?.value, 2.6);
+
+  const providerTts = SPEECH_MODELS_DATA.providerVoiceTextToSpeech.items;
+  for (let i = 0; i < providerTts.length - 1; i += 1) {
+    assert.ok(
+      providerTts[i]!.value >= providerTts[i + 1]!.value,
+      "providerVoiceTextToSpeech should sort descending"
+    );
+  }
+  assert.equal(providerTts.find((m) => m.name.includes("Gemini 3.8"))?.value, 1285);
+
+  const sts = SPEECH_MODELS_DATA.speechToSpeech.items;
+  for (let i = 0; i < sts.length - 1; i += 1) {
+    assert.ok(sts[i]!.value >= sts[i + 1]!.value, "speechToSpeech should sort descending");
+  }
+  assert.equal(sts.find((m) => m.name.includes("Gemini 4 Live"))?.value, 83.4);
 });

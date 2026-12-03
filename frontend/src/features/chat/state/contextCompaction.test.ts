@@ -10,8 +10,8 @@ import {
 
 test("parseTokenUsage accepts non-negative integer counts and rejects invalid inputs", () => {
   assert.deepEqual(
-    parseTokenUsage({ inputTokens: 1200, outputTokens: 250, totalTokens: 1450 }),
-    { inputTokens: 1200, outputTokens: 250, totalTokens: 1450 }
+    parseTokenUsage({ inputTokens: 1200, outputTokens: 250, totalTokens: 1450, cachedTokens: 600 }),
+    { inputTokens: 1200, outputTokens: 250, totalTokens: 1450, cachedTokens: 600 }
   );
   assert.equal(parseTokenUsage({ inputTokens: -1 }), undefined);
   assert.equal(parseTokenUsage({ totalTokens: 12.5 }), undefined);

@@ -280,3 +280,41 @@ test("agent preview derives agreed constraints live from decision messages befor
   assert.match(markup, /Drain cap:/);
   assert.match(markup, /Enforce 1,200 req\/s throttle/);
 });
+
+test("interactive child-session composer and follow-ups render when onMessageAgent is provided", () => {
+  const swarm: ChatSwarmState = {
+    swarmId: "swarm-child-1",
+    goal: "Audit auth",
+    phase: "completed",
+    agents: [
+      {
+        id: "auth-agent",
+        name: "Auth Auditor",
+        role: "Security",
+        objective: "Check session cookies",
+        status: "completed",
+      },
+    ],
+    messages: [],
+    toolEvents: [],
+  };
+
+  const markup = renderToStaticMarkup(
+    createElement(AgentInspectorDrawer, {
+      swarm,
+      agent: swarm.agents[0]!,
+      onClose: () => {},
+      onMessageAgent: () => {},
+      childFollowUps: [
+        { id: "u-1", role: "user", content: "@[Auth Auditor] Check CSRF too" },
+        { id: "a-1", role: "assistant", content: "CSRF uses SameSite=Lax." },
+      ],
+    })
+  );
+
+  assert.match(markup, /aria-label="Child session follow-ups"/);
+  assert.match(markup, /Check CSRF too/);
+  assert.match(markup, /CSRF uses SameSite=Lax\./);
+  assert.match(markup, /aria-label="Message Auth Auditor"/);
+  assert.match(markup, /aria-label="Send message to Auth Auditor"/);
+});

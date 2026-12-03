@@ -111,8 +111,7 @@ test("Branch action renders for completed non-error assistant responses when onF
       onForkFromMessage: () => {},
     })
   );
-  assert.match(withForkMarkup, /aria-label="Branch conversation from here"/);
-  assert.match(withForkMarkup, />Branch</);
+  assert.match(withForkMarkup, /aria-label="More response actions"/);
 
   const forkingMarkup = renderToStaticMarkup(
     createElement(ChatMessages, {
@@ -130,12 +129,8 @@ test("Branch action renders for completed non-error assistant responses when onF
       forkingMessageId: "assistant-forking",
     })
   );
-  assert.match(forkingMarkup, /aria-label="Branch conversation from here"/);
+  assert.match(forkingMarkup, /aria-label="More response actions"/);
   assert.match(forkingMarkup, />Branching…</);
-  assert.match(
-    forkingMarkup,
-    /<button[^>]*disabled=""[^>]*aria-label="Branch conversation from here"/
-  );
 
   const errorMarkup = renderToStaticMarkup(
     createElement(ChatMessages, {
@@ -153,7 +148,7 @@ test("Branch action renders for completed non-error assistant responses when onF
       onForkFromMessage: () => {},
     })
   );
-  assert.doesNotMatch(errorMarkup, /Branch conversation from here/);
+  assert.doesNotMatch(errorMarkup, /More response actions/);
 
   const withoutHandlerMarkup = renderToStaticMarkup(
     createElement(ChatMessages, {
@@ -169,7 +164,7 @@ test("Branch action renders for completed non-error assistant responses when onF
       thinkingElapsedSeconds: 0,
     })
   );
-  assert.doesNotMatch(withoutHandlerMarkup, /Branch conversation from here/);
+  assert.doesNotMatch(withoutHandlerMarkup, /More response actions/);
 });
 
 test("in-thread find props mark matched and active user and assistant rows", async () => {
@@ -214,4 +209,83 @@ test("in-thread find props mark matched and active user and assistant rows", asy
     markup,
     /<div data-message-id="assistant-2" data-message-role="assistant" data-find-match="true" data-find-active="true" class="[^"]*ring-2 ring-neutral-400\/80[^"]*"/
   );
+});
+
+test("ChatMessages renders compact execution trace timing, tool call count, and cached token breakdown", async () => {
+  registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith("katex/dist/katex.min.css")) {
+        return { format: "module", source: "export default {};", shortCircuit: true };
+      }
+      return nextLoad(url, context);
+    },
+  });
+  const { ChatMessages } = await import("./ChatMessages.js");
+
+  const markup = renderToStaticMarkup(
+    createElement(ChatMessages, {
+      messages: [
+        {
+          id: "assistant-trace",
+          role: "assistant",
+          content: "Finished.\n```ts\nexport const ok = true;\n```",
+          thinkingTime: "14s",
+          executionTrace: { durationMs: 14_000, toolCallsCount: 3, stepsCount: 4 },
+          usage: { inputTokens: 1200, cachedTokens: 640, outputTokens: 320, totalTokens: 1520 },
+        },
+      ],
+      isThinking: false,
+      isResponding: false,
+      thinkingElapsedSeconds: 0,
+    })
+  );
+
+  assert.match(markup, /Thought · 3 tool calls · 14s/);
+  assert.match(markup, /1\.2K in \/ 640 cached \/ 320 out/);
+});
+
+test("ChatMessages renders OpenCode-style split hairline dividers and hover-reveal footer on older turns", async () => {
+  registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith("katex/dist/katex.min.css")) {
+        return { format: "module", source: "export default {};", shortCircuit: true };
+      }
+      return nextLoad(url, context);
+    },
+  });
+  const { ChatMessages } = await import("./ChatMessages.js");
+
+  const markup = renderToStaticMarkup(
+    createElement(ChatMessages, {
+      messages: [
+        {
+          id: "a1",
+          role: "assistant",
+          content: "First answer.",
+          model: "gemini-3.5-flash-lite",
+          thinkingTime: "4s",
+        },
+        {
+          id: "u2",
+          role: "user",
+          content: "Switch model and stop",
+        },
+        {
+          id: "a2",
+          role: "assistant",
+          content: "Partial stopped answer.",
+          model: "claude-opus-5.5",
+          generationStatus: "stopped",
+        },
+      ],
+      isThinking: false,
+      isResponding: false,
+      thinkingElapsedSeconds: 0,
+    })
+  );
+
+  assert.match(markup, /data-testid="chat-turn-model-divider"/);
+  assert.match(markup, /data-testid="chat-turn-interrupted-divider"/);
+  assert.match(markup, /Interrupted/);
+  assert.match(markup, /sm:opacity-0 sm:group-hover\/assistant:opacity-100/);
 });

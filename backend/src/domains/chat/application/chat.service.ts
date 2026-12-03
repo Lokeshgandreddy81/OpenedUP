@@ -1,4 +1,5 @@
 import {
+  type ChatExecutionTrace,
   type ChatProgressEvent,
   type ChatRequest,
   type ChatSwarmState,
@@ -117,6 +118,9 @@ function buildDynamicLeadOptions(params: {
     ...(params.options?.priorSwarmThreads?.length
       ? { priorThreads: params.options.priorSwarmThreads }
       : {}),
+    ...(params.options?.consumeSteeringNotes
+      ? { consumeSteeringNotes: params.options.consumeSteeringNotes }
+      : {}),
   };
 }
 
@@ -211,6 +215,7 @@ export interface ProcessChatOptions {
   promptTier?: "full" | "voice";
   priorSwarmDigest?: ChatSwarmDigest;
   priorSwarmThreads?: PriorSwarmThreadSnapshot[];
+  consumeSteeringNotes?: () => string[];
 }
 
 async function createSwarmRuntime(params: {
@@ -440,6 +445,21 @@ export async function resolveChatSkillsContext(
   return loadChatSkillsContext(payload, options);
 }
 
+function buildExecutionTrace(params: {
+  startTime: number;
+  toolCallsCount?: number;
+  stepsCount?: number;
+  modelCallsCount?: number;
+}): ChatExecutionTrace {
+  const durationMs = Math.max(0, Date.now() - params.startTime);
+  return {
+    durationMs,
+    ...(typeof params.toolCallsCount === "number" ? { toolCallsCount: params.toolCallsCount } : {}),
+    ...(typeof params.stepsCount === "number" ? { stepsCount: params.stepsCount } : {}),
+    ...(typeof params.modelCallsCount === "number" ? { modelCallsCount: params.modelCallsCount } : {}),
+  };
+}
+
 export async function processChat(
   payload: ChatRequest,
   options?: ProcessChatOptions
@@ -452,6 +472,7 @@ export async function processChat(
   modelUsed: string;
   providerUsed: string;
   usage?: LlmGenerateResult["usage"] | undefined;
+  executionTrace?: ChatExecutionTrace | undefined;
   swarmState?: ChatSwarmState | undefined;
 }> {
   const startTime = Date.now();
@@ -590,6 +611,11 @@ export async function processChat(
       ],
       modelUsed: swarmResult.modelUsed,
       providerUsed: swarmResult.providerUsed,
+      executionTrace: buildExecutionTrace({
+        startTime,
+        toolCallsCount: swarmResult.swarmState.toolEvents.length,
+        stepsCount: swarmResult.swarmState.agents.length + 1,
+      }),
       swarmState: swarmResult.swarmState,
     };
   }
@@ -665,6 +691,12 @@ export async function processChat(
       ],
       modelUsed,
       providerUsed: "anthropic",
+      executionTrace: buildExecutionTrace({
+        startTime,
+        toolCallsCount: loopResult.toolTraces.length,
+        stepsCount: loopResult.iterations,
+        modelCallsCount: loopResult.iterations,
+      }),
     };
   }
 
@@ -710,6 +742,7 @@ export async function processChat(
     modelUsed,
     providerUsed,
     ...(usage ? { usage } : {}),
+    executionTrace: buildExecutionTrace({ startTime, toolCallsCount: 0, stepsCount: 1, modelCallsCount: 1 }),
   };
 }
 
@@ -727,6 +760,7 @@ export async function processChatStream(
   providerUsed: string;
   finishReason?: string | undefined;
   usage?: LlmGenerateResult["usage"] | undefined;
+  executionTrace?: ChatExecutionTrace | undefined;
   swarmState?: ChatSwarmState | undefined;
 }> {
   const startTime = Date.now();
@@ -866,6 +900,11 @@ export async function processChatStream(
       modelUsed: swarmResult.modelUsed,
       providerUsed: swarmResult.providerUsed,
       ...(swarmResult.finishReason ? { finishReason: swarmResult.finishReason } : {}),
+      executionTrace: buildExecutionTrace({
+        startTime,
+        toolCallsCount: swarmResult.swarmState.toolEvents.length,
+        stepsCount: swarmResult.swarmState.agents.length + 1,
+      }),
       swarmState: swarmResult.swarmState,
     };
   }
@@ -893,6 +932,9 @@ export async function processChatStream(
       tools: [SKILL_TOOL_DEFINITION, SUBAGENT_TOOL_DEFINITION, ...SANDBOX_TOOLS],
       repo: skillRepo,
       onActivity: (summary) => options.onProgress?.({ type: "status", summary, kind: "step" }),
+      ...(options.consumeSteeringNotes
+        ? { consumeSteeringNotes: options.consumeSteeringNotes }
+        : {}),
       ...(options.signal ? { signal: options.signal } : {}),
       executeCustomTool: buildAnthropicExecutor({
         upstreamModelId: customModel?.trim() || meta.upstreamModelId,
@@ -944,6 +986,12 @@ export async function processChatStream(
       ],
       modelUsed,
       providerUsed: "anthropic",
+      executionTrace: buildExecutionTrace({
+        startTime,
+        toolCallsCount: loopResult.toolTraces.length,
+        stepsCount: loopResult.iterations,
+        modelCallsCount: loopResult.iterations,
+      }),
     };
   }
 
@@ -1003,5 +1051,6 @@ export async function processChatStream(
     providerUsed: generated.providerUsed,
     ...(generated.finishReason ? { finishReason: generated.finishReason } : {}),
     ...(generated.usage ? { usage: generated.usage } : {}),
+    executionTrace: buildExecutionTrace({ startTime, toolCallsCount: 0, stepsCount: 1, modelCallsCount: 1 }),
   };
 }

@@ -783,6 +783,7 @@ export interface DynamicLeadOrchestratorParams {
   ) => Promise<LlmGenerateResult>;
   onProgress?: (event: ChatProgressEvent) => void;
   onDelta?: (delta: string) => void;
+  consumeSteeringNotes?: () => string[];
   telemetry: DynamicLeadTelemetry;
 }
 
@@ -2067,6 +2068,21 @@ export async function runDynamicLeadOrchestrator(
       if (circuitBreakerTripped) {
         forceSynthesis = true;
         break;
+      }
+      const steeringNotes = params.consumeSteeringNotes?.() ?? [];
+      if (steeringNotes.length > 0) {
+        messages.push({
+          role: "user",
+          content: `[Mid-turn steering from user]:\n${steeringNotes.join("\n\n")}`,
+        });
+        emitActivity(params.onProgress, {
+          type: "activity",
+          id: `${params.swarmId}-steer-${turnCount}`,
+          kind: "thought",
+          summary: `Steered turn: ${steeringNotes[steeringNotes.length - 1]!.slice(0, 100)}`,
+          phase: "planning",
+          status: "completed",
+        });
       }
       turnCount += 1;
       params.telemetry.leadTurns = (params.telemetry.leadTurns ?? 0) + 1;

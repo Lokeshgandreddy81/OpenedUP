@@ -11,13 +11,20 @@ export function parseTokenUsage(raw: unknown): TokenUsage | undefined {
   const inputTokens = isNonNegativeSafeInt(record.inputTokens) ? record.inputTokens : undefined;
   const outputTokens = isNonNegativeSafeInt(record.outputTokens) ? record.outputTokens : undefined;
   const totalTokens = isNonNegativeSafeInt(record.totalTokens) ? record.totalTokens : undefined;
-  if (inputTokens === undefined && outputTokens === undefined && totalTokens === undefined) {
+  const cachedTokens = isNonNegativeSafeInt(record.cachedTokens) ? record.cachedTokens : undefined;
+  if (
+    inputTokens === undefined &&
+    outputTokens === undefined &&
+    totalTokens === undefined &&
+    cachedTokens === undefined
+  ) {
     return undefined;
   }
   return {
     ...(inputTokens !== undefined ? { inputTokens } : {}),
     ...(outputTokens !== undefined ? { outputTokens } : {}),
     ...(totalTokens !== undefined ? { totalTokens } : {}),
+    ...(cachedTokens !== undefined ? { cachedTokens } : {}),
   };
 }
 

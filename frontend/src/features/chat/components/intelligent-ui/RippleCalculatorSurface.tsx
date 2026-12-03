@@ -7,7 +7,8 @@ import { readInteractiveUiState, writeInteractiveUiState } from "./interactiveUi
 export const RippleCalculatorSurface: React.FC<{
   data: RippleCalculatorPayload;
   stateKey?: string;
-}> = ({ data, stateKey }) => {
+  onDiscussScenario?: (prompt: string) => void;
+}> = ({ data, stateKey, onDiscussScenario }) => {
   const [values, setValues] = React.useState<Record<string, string>>(() => readCalculatorValues(data, stateKey));
   const [savedScenarios, setSavedScenarios] = React.useState<SavedCalculatorScenario[]>(() =>
     readSavedCalculatorScenarios(data, stateKey)
@@ -241,6 +242,23 @@ export const RippleCalculatorSurface: React.FC<{
         >
           Save scenario
         </button>
+        {onDiscussScenario && result !== null && (
+          <button
+            type="button"
+            onClick={() => {
+              const formatted = formatCalculatorResult(result);
+              const inputsSummary = data.inputs
+                .map((input) => `${input.label}: ${values[input.id] ?? ""}`)
+                .join(", ");
+              onDiscussScenario(
+                `Using "${data.title}" (${inputsSummary} → ${data.resultLabel}: ${formatted}), what trade-offs or next steps should I consider?`
+              );
+            }}
+            className="inline-flex min-h-8 items-center rounded-full bg-neutral-900 px-3 py-1 text-[12px] font-medium text-white transition-colors hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 border-0"
+          >
+            Ask Sara about this
+          </button>
+        )}
         <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
           {statusMessage}
         </span>

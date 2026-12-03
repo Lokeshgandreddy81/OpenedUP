@@ -11,10 +11,20 @@ import { ChatSidebar, type ActiveRunSidebarItem } from "./ChatSidebar";
 import { ChatMessages } from "./ChatMessages";
 import { ConversationScrubber } from "./ConversationScrubber";
 import { AgentInspectorDrawer } from "./AgentInspectorDrawer";
+import { SessionReviewDrawer } from "./SessionReviewDrawer";
+import { SourcesPanel } from "./SourcesPanel";
+import { PinnedPlanBanner } from "./PinnedPlanBanner";
+import { derivePinnedPlanView } from "../state/pinnedPlanBanner";
+import {
+  buildArtifactApprovalPrompt,
+  buildArtifactChangeRequestPrompt,
+} from "../state/artifactReview";
+import { collectConversationTurnDiffs } from "../state/turnDiffs";
 import { ChatInput, type ChatInputContextUsage } from "./ChatInput";
 import { InThreadFindBar } from "./InThreadFindBar";
 import { ContextCompactionControls } from "./ContextCompactionControls";
 import { ChatClarificationPanel } from "./ChatClarificationPanel";
+import { SessionPermissionDock } from "./SessionPermissionDock";
 import { DiagramPreviewContext, type DiagramPreview } from "./intelligent-ui/DiagramPreviewContext";
 import { DiagramPreviewTools } from "./intelligent-ui/DiagramPreviewTools";
 import {
@@ -26,6 +36,7 @@ import {
   Maximize2,
   Minimize2,
   PanelLeft,
+  PanelRight,
   RotateCcw,
   Search,
   X,
@@ -62,15 +73,24 @@ import { addUniqueQuote } from "../state/chatQuotes";
 import {
   getModelMeta,
   type ChatClarificationRequest,
+  type ChatPermissionActionKind,
+  type ChatPermissionRequest,
   type ComputedRow,
   type ConversationSearchHit,
 } from "@charan-interiors/contracts";
+import {
+  buildPermissionDecisionPrompt,
+  shouldAutoApprovePermission,
+  type PermissionDecision,
+  type SandboxPolicyMode,
+} from "../state/permissionGate";
 import { getConversationSkills, SkillsMenuModal, type SkillItem } from "../../skills";
 import { getStoredArtifacts, type ArtifactItem } from "../../artifacts/services/artifactStore";
 import { getLocalProjects } from "../../projects/components/projectStore";
 import type { ProjectItem } from "../../projects/components/projectTypes";
 import { WelcomeCinematicModal } from "./WelcomeCinematicModal";
 import { CustomInstructionsModal } from "./CustomInstructionsModal";
+import { QuickScheduleModal } from "./QuickScheduleModal";
 import { SubagentLifecycleDock } from "./SubagentLifecycleDock";
 import { chatRunStore, MAX_QUEUED_FOLLOW_UPS } from "../state/chatRunStore";
 import { chatConversationStore } from "../state/chatConversationStore";
@@ -239,9 +259,26 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   );
   const [selectedEffort, setSelectedEffort] = useState<EffortLevel>("Medium");
   const [swarmMode, setSwarmMode] = useState<SwarmMode>("auto");
+  const [sandboxPolicy, setSandboxPolicy] = useState<SandboxPolicyMode>("ask");
+  const [approvedKindsByThread, setApprovedKindsByThread] = useState<
+    Record<string, Set<ChatPermissionActionKind>>
+  >({});
+  const [localPermissionPrompt, setLocalPermissionPrompt] = useState<{
+    request: ChatPermissionRequest;
+    resolve: (decision: PermissionDecision) => void;
+  } | null>(null);
   const [composerDraftPrompt, setComposerDraftPrompt] = useState("");
   const [composerDraftNonce, setComposerDraftNonce] = useState(0);
   const [composerQuotes, setComposerQuotes] = useState<ChatQuote[]>([]);
+  const [scheduleModalOpen, setScheduleModalOpen] = useState(false);
+  const [scheduleInitialPrompt, setScheduleInitialPrompt] = useState("");
+  const handleOpenSchedulePrompt = useCallback((initialPrompt: string) => {
+    setScheduleInitialPrompt(initialPrompt);
+    setScheduleModalOpen(true);
+  }, []);
+  const [isReviewPaneOpen, setIsReviewPaneOpen] = useState(false);
+  const [reviewFocusMessageId, setReviewFocusMessageId] = useState<string | null>(null);
+  const [activeSourcesMessage, setActiveSourcesMessage] = useState<ChatMessage | null>(null);
   const [inspectedSubagent, setInspectedSubagent] = useState<{
     runKey: string;
     swarmId: string;
@@ -462,6 +499,23 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const thinkingProgress = currentRun?.thinkingProgress ?? null;
   const visualRepairStatus = currentRun?.visualRepairStatus ?? null;
   const clarificationRequest = currentRun?.clarificationRequest ?? null;
+  const permissionThreadKey = currentRunKey || "default";
+  const threadApprovedKinds = useMemo(
+    () => approvedKindsByThread[permissionThreadKey] ?? new Set<ChatPermissionActionKind>(),
+    [approvedKindsByThread, permissionThreadKey]
+  );
+  const activePermissionRequest =
+    localPermissionPrompt?.request ?? currentRun?.permissionRequest ?? null;
+  const grantThreadPermissionKind = useCallback(
+    (kind: ChatPermissionActionKind) => {
+      setApprovedKindsByThread((prev) => {
+        const nextSet = new Set(prev[permissionThreadKey] ?? []);
+        nextSet.add(kind);
+        return { ...prev, [permissionThreadKey]: nextSet };
+      });
+    },
+    [permissionThreadKey]
+  );
   const imageUploadProgress = currentRun?.imageUploadProgress ?? null;
   const saveMessageWarning = currentRun?.saveMessageWarning ?? "";
   const activeClientRunCount = chatRunSnapshots.filter((run) => !run.streamSettled).length;
@@ -1186,13 +1240,43 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     revokeChatAttachmentPreviewUrls(removed.attachments);
     chatRunUiStore.dispatch({ type: "restore_composer", prompt: removed.text });
   }, [currentRunKey]);
-  const handleSendQueuedNow = useCallback((messageId: string) => {
-    if (!currentRunKey) return;
-    const result = chatRunStore.requestSendNow(currentRunKey, messageId);
-    if (!result.ok || !result.dispatch) return;
-    const request = createQueuedRunRequest(executionContext(), currentRunKey, result.dispatch);
-    if (request) void chatRunStore.executeRun(request);
-  }, [currentRunKey, executionContext]);
+  const handleSendQueuedNow = useCallback(
+    (messageId: string) => {
+      if (!currentRunKey) return;
+      const runSnapshot = chatRunStore.getRun(currentRunKey);
+      const queuedMsg = runSnapshot?.queuedMessages.find((item) => item.id === messageId);
+      const fallbackRestart = () => {
+        const result = chatRunStore.requestSendNow(currentRunKey, messageId);
+        if (!result.ok || !result.dispatch) return;
+        const request = createQueuedRunRequest(executionContext(), currentRunKey, result.dispatch);
+        if (request) void chatRunStore.executeRun(request);
+      };
+      if (
+        runSnapshot &&
+        queuedMsg &&
+        runSnapshot.status === "streaming" &&
+        !runSnapshot.streamSettled &&
+        runSnapshot.backendRunId
+      ) {
+        void import("../../../app/api/chatApi").then(({ steerActiveRun }) =>
+          steerActiveRun({
+            runId: runSnapshot.backendRunId!,
+            message: queuedMsg.text,
+            steerToken: runSnapshot.steerToken,
+            expectedUserId: user?.uid,
+          }).then((outcome) => {
+            if (outcome === "injected" && chatRunStore.recordMidTurnSteer(currentRunKey, messageId)) {
+              return;
+            }
+            fallbackRestart();
+          })
+        );
+        return;
+      }
+      fallbackRestart();
+    },
+    [currentRunKey, executionContext, user?.uid]
+  );
   const handleSelectRun = useCallback((runKey: string) => {
     const run = chatRunStore.getRun(runKey);
     if (!run) return;
@@ -1364,6 +1448,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     getSelectableChatModel,
   });
 
+  const conversationTurnDiffs = useMemo(
+    () => collectConversationTurnDiffs(currentMessages),
+    [currentMessages]
+  );
   const {
     isFindOpen,
     openInThreadFind,
@@ -1665,8 +1753,88 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     ]
   );
 
+  const handlePermissionDecision = useCallback(
+    (decision: PermissionDecision) => {
+      if (localPermissionPrompt) {
+        const { request, resolve } = localPermissionPrompt;
+        if (decision === "approve_thread") {
+          grantThreadPermissionKind(request.actionKind);
+        }
+        setLocalPermissionPrompt(null);
+        resolve(decision);
+        return;
+      }
+      const streamPermission = currentRun?.permissionRequest;
+      if (!streamPermission || !currentRunKey) return;
+      if (decision === "approve_thread") {
+        grantThreadPermissionKind(streamPermission.actionKind);
+      }
+      chatRunStore.updateRun(currentRunKey, (run) => ({
+        ...run,
+        permissionRequest: null,
+      }));
+      void handleSendMessage(
+        buildPermissionDecisionPrompt(streamPermission, decision),
+        selectedModel,
+        selectedEffort
+      );
+    },
+    [
+      currentRun?.permissionRequest,
+      currentRunKey,
+      grantThreadPermissionKind,
+      handleSendMessage,
+      localPermissionPrompt,
+      selectedEffort,
+      selectedModel,
+    ]
+  );
+
+  useEffect(() => {
+    const req = currentRun?.permissionRequest;
+    if (!req || localPermissionPrompt) return;
+    if (!shouldAutoApprovePermission(sandboxPolicy, threadApprovedKinds, req.actionKind)) {
+      return;
+    }
+    if (currentRunKey) {
+      chatRunStore.updateRun(currentRunKey, (run) => ({
+        ...run,
+        permissionRequest: null,
+      }));
+    }
+    void handleSendMessage(
+      buildPermissionDecisionPrompt(req, "approve_thread"),
+      selectedModel,
+      selectedEffort
+    );
+  }, [
+    currentRun?.permissionRequest,
+    currentRunKey,
+    handleSendMessage,
+    localPermissionPrompt,
+    sandboxPolicy,
+    selectedEffort,
+    selectedModel,
+    threadApprovedKinds,
+  ]);
+
+  const requestLocalPermission = useCallback(
+    (request: ChatPermissionRequest): Promise<boolean> => {
+      if (shouldAutoApprovePermission(sandboxPolicy, threadApprovedKinds, request.actionKind)) {
+        return Promise.resolve(true);
+      }
+      return new Promise<boolean>((resolve) => {
+        setLocalPermissionPrompt({
+          request,
+          resolve: (decision) => resolve(decision !== "decline"),
+        });
+      });
+    },
+    [sandboxPolicy, threadApprovedKinds]
+  );
+
   const handleSaveAssistantArtifact = useCallback(
-    async (message: ChatMessage) => {
+    async (message: ChatMessage): Promise<boolean> => {
       const messageIndex = currentMessages.findIndex((item) => item.id === message.id);
       const previousUserMessage = currentMessages
         .slice(0, messageIndex)
@@ -1678,6 +1846,16 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         message.content,
         previousUserMessage
       );
+      const allowed = await requestLocalPermission({
+        id: `artifact-save-${message.id}`,
+        title: `Save "${title}" to Artifacts`,
+        actionKind: "workspace_write",
+        target: `${category} · ${title}`,
+        summary: "Persist this response as a workspace artifact.",
+        sandboxScope: "workspace",
+        effort: selectedEffort,
+      });
+      if (!allowed) return false;
       const { persistArtifactItem } = await import("../../artifacts");
       const { modelName } = getKeyForModel(selectedModel, user?.uid ?? null);
       await persistArtifactItem(
@@ -1691,8 +1869,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         },
         user?.uid ?? null
       );
+      return true;
     },
-    [currentMessages, selectedModel, user?.uid]
+    [currentMessages, requestLocalPermission, selectedEffort, selectedModel, user?.uid]
   );
 
   if (!isOpen) return null;
@@ -1843,6 +2022,29 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
             {/* Center/Right: Find, Export Menu & Temporary Chat Toggle Button */}
             <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2">
+              {!isEmptyChat && conversationTurnDiffs.length > 0 && (
+                <button
+                  type="button"
+                  data-testid="chat-review-trigger"
+                  aria-label={isReviewPaneOpen ? "Close review panel" : "Open review panel"}
+                  aria-pressed={isReviewPaneOpen}
+                  title="Review generated outputs"
+                  onClick={() => {
+                    setReviewFocusMessageId(null);
+                    setIsReviewPaneOpen((prev) => !prev);
+                  }}
+                  className={`inline-flex h-11 md:h-8 items-center gap-1.5 rounded-md border-0 px-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                    isReviewPaneOpen
+                      ? "bg-neutral-100 text-neutral-900"
+                      : "text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
+                  }`}
+                >
+                  <PanelRight size={15} strokeWidth={1.75} />
+                  <span className="hidden sm:inline rounded-full bg-neutral-100 px-1.5 py-0.5 text-[10px] font-medium text-neutral-700 tabular-nums">
+                    {conversationTurnDiffs.length}
+                  </span>
+                </button>
+              )}
               {currentMessages.length > 0 && (
                 <button
                   type="button"
@@ -1962,6 +2164,12 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               onClose={closeInThreadFind}
             />
           )}
+          {!isEmptyChat &&
+            isThinking &&
+            (() => {
+              const pinnedPlan = derivePinnedPlanView(thinkingProgress, thinkingElapsedSeconds);
+              return pinnedPlan ? <PinnedPlanBanner plan={pinnedPlan} /> : null;
+            })()}
 
           {isEmptyChat ? (
             <div className="relative flex w-full flex-1 flex-col items-center justify-center overflow-hidden bg-white select-none animate-in fade-in duration-200">
@@ -2038,6 +2246,14 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                         }}
                       />
                     </div>
+                  ) : activePermissionRequest ? (
+                    <div className="chat-composer-column w-full animate-in fade-in duration-150">
+                      <SessionPermissionDock
+                        request={activePermissionRequest}
+                        activeEffort={selectedEffort}
+                        onDecision={handlePermissionDecision}
+                      />
+                    </div>
                   ) : (
                     <ChatInput
                       landingMode
@@ -2047,6 +2263,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     quotes={composerQuotes}
                     onRemoveQuote={(quoteId) =>
                       setComposerQuotes((prev) => prev.filter((item) => item.id !== quoteId))
+                    }
+                    onUpdateQuoteNote={(quoteId, note) =>
+                      setComposerQuotes((prev) =>
+                        prev.map((item) => (item.id === quoteId ? { ...item, note } : item))
+                      )
                     }
                     isTemporaryChat={isTemporaryChat}
                     onSendMessage={(msg, m, eff, files) => {
@@ -2084,6 +2305,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     onOpenProviders={handleOpenProvidersTab}
                     onOpenSkillsModal={() => setIsSkillsModalOpen(true)}
                     onOpenCustomInstructions={() => setIsCustomInstructionsOpen(true)}
+                    onOpenSchedulePrompt={handleOpenSchedulePrompt}
                     onNewChat={handleNewChat}
                     onToggleTemporaryChat={() => setIsTemporaryChat((prev) => !prev)}
                     onCompactContext={() => void compactActiveConversation()}
@@ -2091,6 +2313,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     isCompactingContext={isCompacting}
                     compactDisabledReason={compactDisabledReason}
                     contextUsage={contextUsage}
+                    sandboxPolicy={sandboxPolicy}
+                    onChangeSandboxPolicy={setSandboxPolicy}
                       enabledSkills={enabledSkills}
                       projects={mentionProjects}
                       artifacts={mentionArtifacts}
@@ -2151,6 +2375,19 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                             text: selection,
                             sourceMessageId: messageId,
                             sourceLabel: "Assistant",
+                          })
+                        );
+                      }}
+                      onAnnotateCodeLines={(annotation) => {
+                        setComposerQuotes((prev) =>
+                          addUniqueQuote(prev, {
+                            id: `quote-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                            text: annotation.text,
+                            sourceMessageId: annotation.messageId,
+                            language: annotation.language,
+                            startLine: annotation.startLine,
+                            endLine: annotation.endLine,
+                            sourceLabel: annotation.language,
                           })
                         );
                       }}
@@ -2365,6 +2602,43 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                           );
                         }
                       }}
+                      onOpenReviewPane={(messageId) => {
+                        setActiveSourcesMessage(null);
+                        setReviewFocusMessageId(messageId ?? null);
+                        setIsReviewPaneOpen(true);
+                      }}
+                      onOpenSourcesPane={(msg) => {
+                        setIsReviewPaneOpen(false);
+                        setActiveSourcesMessage(msg);
+                      }}
+                      onApproveArtifact={(msg) => {
+                        void handleSendMessage(
+                          buildArtifactApprovalPrompt(msg),
+                          selectedModel,
+                          selectedEffort
+                        );
+                      }}
+                      onRequestArtifactChanges={(msg, feedback) => {
+                        const prompt = buildArtifactChangeRequestPrompt(feedback);
+                        if (!prompt) return;
+                        void handleSendMessage(
+                          prompt,
+                          selectedModel,
+                          selectedEffort,
+                          undefined,
+                          [],
+                          undefined,
+                          undefined,
+                          [
+                            {
+                              id: `artifact-fb-${Date.now()}`,
+                              sourceMessageId: msg.id,
+                              sourceLabel: "Artifact review",
+                              text: msg.content.slice(0, 200),
+                            },
+                          ]
+                        );
+                      }}
                       onRegenerateMessage={async (messageId) => {
                         if (isThinking) return;
                         setRetryActionError("");
@@ -2540,6 +2814,14 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                           }}
                         />
                       </div>
+                    ) : activePermissionRequest ? (
+                      <div className="chat-composer-column w-full animate-in fade-in duration-150">
+                        <SessionPermissionDock
+                          request={activePermissionRequest}
+                          activeEffort={selectedEffort}
+                          onDecision={handlePermissionDecision}
+                        />
+                      </div>
                     ) : (
                       <ChatInput
                         draftScopeId={composerDraftScopeId}
@@ -2548,6 +2830,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       quotes={composerQuotes}
                       onRemoveQuote={(quoteId) =>
                         setComposerQuotes((prev) => prev.filter((item) => item.id !== quoteId))
+                      }
+                      onUpdateQuoteNote={(quoteId, note) =>
+                        setComposerQuotes((prev) =>
+                          prev.map((item) => (item.id === quoteId ? { ...item, note } : item))
+                        )
                       }
                       isTemporaryChat={isTemporaryChat}
                       onSendMessage={(msg, m, eff, files) => {
@@ -2585,6 +2872,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       onOpenProviders={handleOpenProvidersTab}
                       onOpenSkillsModal={() => setIsSkillsModalOpen(true)}
                       onOpenCustomInstructions={() => setIsCustomInstructionsOpen(true)}
+                      onOpenSchedulePrompt={handleOpenSchedulePrompt}
                       onNewChat={handleNewChat}
                       onToggleTemporaryChat={() => setIsTemporaryChat((prev) => !prev)}
                       onExportChat={
@@ -2598,6 +2886,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       isCompactingContext={isCompacting}
                       compactDisabledReason={compactDisabledReason}
                       contextUsage={contextUsage}
+                      sandboxPolicy={sandboxPolicy}
+                      onChangeSandboxPolicy={setSandboxPolicy}
                         enabledSkills={enabledSkills}
                         projects={mentionProjects}
                         artifacts={mentionArtifacts}
@@ -2605,6 +2895,23 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     )}
                   </div>
                 </div>
+                {activeSourcesMessage?.sources && activeSourcesMessage.sources.length > 0 && (
+                  <SourcesPanel
+                    sources={activeSourcesMessage.sources}
+                    onClose={() => setActiveSourcesMessage(null)}
+                  />
+                )}
+                {isReviewPaneOpen && (
+                  <SessionReviewDrawer
+                    items={conversationTurnDiffs}
+                    focusMessageId={reviewFocusMessageId}
+                    onClose={() => setIsReviewPaneOpen(false)}
+                    onJumpToMessage={(messageId) => {
+                      jumpToMessage(messageId, { transientHighlight: true });
+                      setIsReviewPaneOpen(false);
+                    }}
+                  />
+                )}
                 {inspectedAgent && inspectedSwarm && (
                   <AgentInspectorDrawer
                     swarm={inspectedSwarm}
@@ -2613,6 +2920,46 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     onSelectAgent={(agentId) =>
                       setInspectedSubagent((prev) => (prev ? { ...prev, agentId } : null))
                     }
+                    childFollowUps={(() => {
+                      const items: Array<{ id: string; role: "user" | "assistant"; content: string }> = [];
+                      for (let i = 0; i < currentMessages.length; i += 1) {
+                        const msg = currentMessages[i];
+                        if (
+                          msg?.role === "user" &&
+                          (msg.quotes?.some((q) => q.sourceLabel === inspectedAgent.name) ||
+                            msg.content.startsWith(`@[${inspectedAgent.name}]`))
+                        ) {
+                          items.push({ id: msg.id, role: "user", content: msg.content });
+                          const next = currentMessages[i + 1];
+                          if (next?.role === "assistant" && next.content.trim()) {
+                            items.push({ id: next.id, role: "assistant", content: next.content });
+                          }
+                        }
+                      }
+                      return items;
+                    })()}
+                    onMessageAgent={(agent, prompt) => {
+                      const agentQuote: ChatQuote = {
+                        id: `agent-quote-${agent.id}-${Date.now()}`,
+                        sourceLabel: agent.name,
+                        text: [agent.objective, agent.summary].filter(Boolean).join("\n"),
+                      };
+                      const targetedPrompt = `@[${agent.name}] ${prompt}`;
+                      if (isThinking) {
+                        handleQueueMessage(targetedPrompt, selectedModel, selectedEffort);
+                      } else {
+                        void handleSendMessage(
+                          targetedPrompt,
+                          selectedModel,
+                          selectedEffort,
+                          undefined,
+                          [],
+                          undefined,
+                          undefined,
+                          [agentQuote]
+                        );
+                      }
+                    }}
                     onCancelAgent={handleCancelAgent}
                     onResizeStart={handleAgentPreviewResizeStart}
                     onResizeByKeyboard={handleAgentPreviewResizeByKeyboard}
@@ -2785,6 +3132,15 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         isOpen={isCustomInstructionsOpen}
         onClose={() => setIsCustomInstructionsOpen(false)}
         userId={user?.uid}
+      />
+
+      <QuickScheduleModal
+        isOpen={scheduleModalOpen}
+        onClose={() => setScheduleModalOpen(false)}
+        userId={user?.uid}
+        initialPrompt={scheduleInitialPrompt}
+        selectedModel={selectedModel}
+        onOpenScheduledTab={() => handleSelectView("scheduled")}
       />
 
       <WelcomeCinematicModal

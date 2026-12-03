@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from "react";
-import { Check, ChevronDown, ChevronUp, Copy } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Copy, MessageSquarePlus } from "lucide-react";
 import {
   classifyVisualFence,
   normalizeVisualFences,
@@ -27,6 +27,12 @@ interface AssistantResponseProps {
   onSaveRecommendationAsTask?: (
     recommendation: NonNullable<ComparisonTablePayload["recommendation"]>
   ) => void;
+  onAnnotateCodeLines?: (annotation: {
+    text: string;
+    language: string;
+    startLine: number;
+    endLine: number;
+  }) => void;
   interactiveUiStateScope?: InteractiveUiMessageScope;
   showSpeechPlayback?: boolean;
 }
@@ -38,6 +44,7 @@ export const AssistantResponse = React.memo(function AssistantResponse({
   repairStatus = null,
   onSelectSuggestion,
   onSaveRecommendationAsTask,
+  onAnnotateCodeLines,
   interactiveUiStateScope,
   showSpeechPlayback = true,
 }: AssistantResponseProps) {
@@ -105,6 +112,7 @@ export const AssistantResponse = React.memo(function AssistantResponse({
           repairStatus={repairStatus}
           onSelectSuggestion={onSelectSuggestion}
           onSaveRecommendationAsTask={onSaveRecommendationAsTask}
+          onAnnotateCodeLines={onAnnotateCodeLines}
           interactiveUiStateScope={interactiveUiStateScope}
         />
       </div>
@@ -119,6 +127,7 @@ function MarkdownBlocks({
   repairStatus = null,
   onSelectSuggestion,
   onSaveRecommendationAsTask,
+  onAnnotateCodeLines,
   interactiveUiStateScope,
 }: {
   content: string;
@@ -128,6 +137,12 @@ function MarkdownBlocks({
   onSaveRecommendationAsTask?: (
     recommendation: NonNullable<ComparisonTablePayload["recommendation"]>
   ) => void;
+  onAnnotateCodeLines?: (annotation: {
+    text: string;
+    language: string;
+    startLine: number;
+    endLine: number;
+  }) => void;
   interactiveUiStateScope?: InteractiveUiMessageScope;
 }) {
   const navigationId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
@@ -188,6 +203,7 @@ function MarkdownBlocks({
         answerContext,
         onSelectSuggestion,
         onSaveRecommendationAsTask,
+        onAnnotateCodeLines,
         interactiveUiStateScope,
       });
       allBlocks.push(blockNode);
@@ -786,6 +802,7 @@ function renderVisualOrCodeBlock({
   answerContext,
   onSelectSuggestion,
   onSaveRecommendationAsTask,
+  onAnnotateCodeLines,
   interactiveUiStateScope,
 }: {
   startIndex: number;
@@ -801,6 +818,12 @@ function renderVisualOrCodeBlock({
   onSaveRecommendationAsTask?: (
     recommendation: NonNullable<ComparisonTablePayload["recommendation"]>
   ) => void;
+  onAnnotateCodeLines?: (annotation: {
+    text: string;
+    language: string;
+    startLine: number;
+    endLine: number;
+  }) => void;
   interactiveUiStateScope?: InteractiveUiMessageScope;
 }): React.ReactNode {
   const classification = classifyVisualFence(rawLanguage, code, isFenceClosed);
@@ -904,6 +927,7 @@ function renderVisualOrCodeBlock({
       isCodeComplete={isCodeComplete}
       isStreaming={isStreaming}
       lineReference={lineReference}
+      onAnnotateCodeLines={onAnnotateCodeLines}
     />
   );
 }
@@ -931,19 +955,30 @@ const AssistantCodeBlock = React.memo(function AssistantCodeBlock({
   isCodeComplete,
   isStreaming,
   lineReference,
+  onAnnotateCodeLines,
 }: {
   language: string;
   code: string;
   isCodeComplete: boolean;
   isStreaming: boolean;
   lineReference: CodeLineReference | null;
+  onAnnotateCodeLines?: (annotation: {
+    text: string;
+    language: string;
+    startLine: number;
+    endLine: number;
+  }) => void;
 }) {
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
+  const [selectedLines, setSelectedLines] = useState<{
+    anchor: number;
+    start: number;
+    end: number;
+  } | null>(null);
   // Keep streamed code expanded when generation ends; collapsing it at that
   // moment can move the reader away from the lines they were following.
   const [isExpanded, setIsExpanded] = useState(isStreaming);
-  const [wrapLines, setWrapLines] = useState(false);
   const requestedLanguage = language.trim().split(/\s+/, 1)[0]?.toLowerCase() ?? "";
   const prismLanguage = codeLanguageAliases[requestedLanguage] ?? requestedLanguage;
   const codeLines = code.split("\n");
@@ -957,6 +992,36 @@ const AssistantCodeBlock = React.memo(function AssistantCodeBlock({
     : undefined;
   const tokens = grammar ? Prism.tokenize(visibleCode, grammar) : [visibleCode];
   const renderedCodeLines = renderCodeLines(tokens);
+
+  const handleSelectLine = (lineNumber: number, shiftKey: boolean) => {
+    if (isStreaming || !onAnnotateCodeLines) return;
+    setSelectedLines((prev) => {
+      if (shiftKey && prev) {
+        return {
+          anchor: prev.anchor,
+          start: Math.min(prev.anchor, lineNumber),
+          end: Math.max(prev.anchor, lineNumber),
+        };
+      }
+      if (prev && prev.start === lineNumber && prev.end === lineNumber) {
+        return null;
+      }
+      return { anchor: lineNumber, start: lineNumber, end: lineNumber };
+    });
+  };
+
+  const commitLineAnnotation = () => {
+    if (!selectedLines || !onAnnotateCodeLines) return;
+    const slice = codeLines.slice(selectedLines.start - 1, selectedLines.end).join("\n");
+    if (!slice.trim()) return;
+    onAnnotateCodeLines({
+      text: slice,
+      language: requestedLanguage || "code",
+      startLine: selectedLines.start,
+      endLine: selectedLines.end,
+    });
+    setSelectedLines(null);
+  };
 
   const copyTimerRef = React.useRef<number | null>(null);
   useEffect(
@@ -980,22 +1045,24 @@ const AssistantCodeBlock = React.memo(function AssistantCodeBlock({
   };
 
   return (
-    <div
-      className={`assistant-code-block assistant-code-with-line-numbers ${wrapLines ? "assistant-code-wrap-lines" : ""}`}
-    >
+    <div className="assistant-code-block assistant-code-with-line-numbers">
       <div className="assistant-code-toolbar">
         <span className="assistant-code-language">{requestedLanguage || "code"}</span>
         <div className="assistant-code-actions">
-          <button
-            type="button"
-            onClick={() => setWrapLines((current) => !current)}
-            aria-label={wrapLines ? "Disable code line wrapping" : "Wrap long code lines"}
-            aria-pressed={wrapLines}
-            title={wrapLines ? "Disable line wrapping" : "Wrap long lines"}
-            className="assistant-code-wrap"
-          >
-            Wrap
-          </button>
+          {!isStreaming && selectedLines && onAnnotateCodeLines && (
+            <button
+              type="button"
+              onClick={commitLineAnnotation}
+              className="assistant-code-copy tabular-nums"
+              aria-label={`Comment on ${selectedLines.end > selectedLines.start ? `lines ${selectedLines.start} to ${selectedLines.end}` : `line ${selectedLines.start}`}`}
+            >
+              <MessageSquarePlus size={13} aria-hidden="true" strokeWidth={1.75} />
+              <span>
+                Comment L{selectedLines.start}
+                {selectedLines.end > selectedLines.start ? `–L${selectedLines.end}` : ""}
+              </span>
+            </button>
+          )}
           {!isStreaming && (
             <button
               type="button"
@@ -1020,7 +1087,7 @@ const AssistantCodeBlock = React.memo(function AssistantCodeBlock({
       </div>
       <pre
         tabIndex={0}
-        aria-label={`${requestedLanguage || "Code"} code with line numbers. ${wrapLines ? "Long lines wrap." : "Scroll horizontally to read long lines."}`}
+        aria-label={`${requestedLanguage || "Code"} code with line numbers. Scroll horizontally to read long lines.`}
       >
         <code>
           {renderedCodeLines.map((line, index) => {
@@ -1028,14 +1095,36 @@ const AssistantCodeBlock = React.memo(function AssistantCodeBlock({
             const isReferenced = Boolean(
               lineReference && lineNumber >= lineReference.start && lineNumber <= lineReference.end
             );
+            const isSelected = Boolean(
+              selectedLines && lineNumber >= selectedLines.start && lineNumber <= selectedLines.end
+            );
             return (
               <span
                 key={lineNumber}
-                className={`assistant-code-line ${isReferenced ? `assistant-code-line-${lineReference?.kind}` : ""}`}
+                className={`assistant-code-line ${
+                  isSelected
+                    ? "assistant-code-line-selected"
+                    : isReferenced
+                      ? `assistant-code-line-${lineReference?.kind}`
+                      : ""
+                }`}
               >
-                <span className="assistant-code-line-number" aria-hidden="true">
-                  {lineNumber}
-                </span>
+                {onAnnotateCodeLines && !isStreaming ? (
+                  <button
+                    type="button"
+                    onClick={(event) => handleSelectLine(lineNumber, event.shiftKey)}
+                    className="assistant-code-line-number assistant-code-line-number-btn"
+                    title="Click to comment on line (Shift+Click for range)"
+                    aria-label={`Select line ${lineNumber} to comment`}
+                    aria-pressed={isSelected}
+                  >
+                    {lineNumber}
+                  </button>
+                ) : (
+                  <span className="assistant-code-line-number" aria-hidden="true">
+                    {lineNumber}
+                  </span>
+                )}
                 <span className="assistant-code-line-content">
                   {line.length ? line : "\u00a0"}
                   {isStreaming && index === renderedCodeLines.length - 1 && (

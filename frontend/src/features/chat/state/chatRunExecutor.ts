@@ -2,19 +2,39 @@ import { getProviderChatRequestConfig } from "../../customize/publicApi";
 import { authenticatedChatFetch, consumeChatStream, formatChatRequestError } from "../../../app/api/chatApi";
 import { chatAttachmentsForContext, chatImageAttachments, type ChatAttachmentFile } from "../../../app/files/chatAttachments";
 import { base64ToBlob, uploadBlobForProcessing } from "../../../app/files/storageUploads";
-import type { ChatConversation, ChatMessage, ChatQuote, AiModelId, EffortLevel, SwarmMode, ResponseVersion } from "../components/chatTypes";
+import type { ChatConversation, ChatMessage, ChatQuote, ChatSource, AiModelId, EffortLevel, SwarmMode, ResponseVersion } from "../components/chatTypes";
 import { attachRegeneratedVersions } from "./responseVersions";
 import { buildPromptWithQuotes } from "./chatQuotes";
-import type { ComputedRow } from "@charan-interiors/contracts";
+import type { ChatExecutionTrace, ComputedRow, TokenUsage } from "@charan-interiors/contracts";
 import type { SkillItem } from "../../skills";
 import { chatRunStore, createQueuedRunRequest, pendingUserMessageSaves } from "../state/chatRunStore";
 export { createQueuedRunRequest, pendingUserMessageSaves };
 import type { QueuedChatMessage } from "../state/chatRunStore";
 import { chatConversationStore } from "../state/chatConversationStore";
 import { chatRunUiStore } from "../state/chatRunUiStore";
-import { applyChatProgressEvent, extractVisualRepairStatus, getInitialChatProgress, parseChatClarificationRequest, type LiveChatProgress } from "../components/thinkingProgress";
+import {
+  applyChatProgressEvent,
+  extractVisualRepairStatus,
+  getInitialChatProgress,
+  parseChatClarificationRequest,
+  parseChatPermissionRequest,
+  type LiveChatProgress,
+} from "../components/thinkingProgress";
 import { parseTokenUsage } from "./contextCompaction";
-import type { TokenUsage } from "@charan-interiors/contracts";
+
+function parseExecutionTrace(raw: unknown): ChatExecutionTrace | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const r = raw as Record<string, unknown>;
+  const isInt = (v: unknown): v is number =>
+    typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
+  const trace: ChatExecutionTrace = {
+    ...(isInt(r.durationMs) ? { durationMs: r.durationMs } : {}),
+    ...(isInt(r.toolCallsCount) ? { toolCallsCount: r.toolCallsCount } : {}),
+    ...(isInt(r.stepsCount) ? { stepsCount: r.stepsCount } : {}),
+    ...(isInt(r.modelCallsCount) ? { modelCallsCount: r.modelCallsCount } : {}),
+  };
+  return Object.keys(trace).length > 0 ? trace : undefined;
+}
 
 export interface ChatRunExecutionContext {
   activeConversation: ChatConversation | null;
@@ -583,9 +603,19 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
       ...(swarmMode ? { swarmMode } : {}),
       packageSkillIds: enabledSkills.map((skill) => skill.id),
     });
+    const backendRunId = crypto.randomUUID();
+    const steerToken = crypto.randomUUID();
+    chatRunStore.updateRun(runKey, (run) => ({
+      ...run,
+      backendRunId,
+      steerToken,
+    }));
+    const requestHeaders = new Headers(providerConfig.headers);
+    requestHeaders.set("X-Chat-Run-Id", backendRunId);
+    requestHeaders.set("X-Chat-Run-Token", steerToken);
     const requestInit = {
       method: "POST",
-      headers: providerConfig.headers,
+      headers: requestHeaders,
       signal: controller.signal,
       body,
     };
@@ -752,7 +782,10 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
       };
       let firstTokenAt: number | null = null;
       let clarificationReceived = false;
+      let permissionReceived = false;
       let streamUsage: TokenUsage | undefined;
+      let streamExecutionTrace: ChatExecutionTrace | undefined;
+      let streamSources: ChatSource[] = [];
       const finalResponseContent = await consumeChatStream(
         response,
         (delta) => {
@@ -791,6 +824,20 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
           }
           if (event.type === "done") {
             streamUsage = parseTokenUsage(event.data.usage) ?? streamUsage;
+            streamExecutionTrace =
+              parseExecutionTrace(event.data.executionTrace) ?? streamExecutionTrace;
+            if (Array.isArray(event.data.sources)) {
+              streamSources = event.data.sources
+                .filter(
+                  (item): item is { title: string; url?: string; snippet?: string } =>
+                    Boolean(item && typeof item === "object" && typeof item.title === "string")
+                )
+                .map((item) => ({
+                  title: item.title,
+                  ...(typeof item.url === "string" ? { url: item.url } : {}),
+                  ...(typeof item.snippet === "string" ? { snippet: item.snippet } : {}),
+                }));
+            }
             requestProgress =
               applyChatProgressEvent(requestProgress, {
                 type: "done",
@@ -819,6 +866,19 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
             chatRunStore.updateRun(runKey, (run) => ({
               ...run,
               clarificationRequest: clarification,
+              permissionRequest: null,
+              thinkingProgress: null,
+              visualRepairStatus: null,
+              isResponding: true,
+            }));
+            return;
+          }
+          const permission = parseChatPermissionRequest(event.data);
+          if (permission) {
+            permissionReceived = true;
+            chatRunStore.updateRun(runKey, (run) => ({
+              ...run,
+              permissionRequest: permission,
               thinkingProgress: null,
               visualRepairStatus: null,
               isResponding: true,
@@ -838,7 +898,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
         updateAssistant({ content: finalResponseContent });
       }
       if (!chatRunStore.isCurrentIdentity(ownerUserId)) return;
-      if (clarificationReceived) {
+      if (clarificationReceived || (permissionReceived && !finalResponseContent.trim())) {
         pendingStreamMessageId = null;
         if (isTemporaryChat) {
           chatConversationStore.setTemporaryMessages((prev) => prev.filter((message) => message.id !== msgId));
@@ -878,7 +938,9 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
         thinkingTime: `${elapsedThinking}s`,
         model,
         ...(tokensPerSecond ? { tokensPerSecond } : {}),
+        ...(streamSources.length > 0 ? { sources: streamSources } : {}),
         ...(streamUsage ? { usage: streamUsage } : {}),
+        ...(streamExecutionTrace ? { executionTrace: streamExecutionTrace } : {}),
         ...(requestProgress.mode === "tasks" ? { taskPlan: requestProgress.tasks } : {}),
         ...(requestProgress.mode === "swarm" ? { swarmState: requestProgress.swarm } : {}),
       };
@@ -923,6 +985,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
                   thinkingTime: assistantMessage.thinkingTime,
                   actionChips: assistantMessage.actionChips,
                   ...(streamUsage ? { usage: streamUsage } : {}),
+                  ...(streamExecutionTrace ? { executionTrace: streamExecutionTrace } : {}),
                   ...(requestProgress.mode === "swarm"
                     ? { swarmState: requestProgress.swarm }
                     : {}),

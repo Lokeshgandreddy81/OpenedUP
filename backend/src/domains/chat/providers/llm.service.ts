@@ -35,7 +35,12 @@ export interface LlmGenerateResult {
   text: string;
   modelUsed: string;
   providerUsed: ProviderId;
-  usage?: { inputTokens?: number; outputTokens?: number; totalTokens?: number } | undefined;
+  usage?: {
+    inputTokens?: number;
+    outputTokens?: number;
+    totalTokens?: number;
+    cachedTokens?: number;
+  } | undefined;
   finishReason?: string | undefined;
 }
 
@@ -430,6 +435,7 @@ export async function generateMultiProviderChatStream(
   let usage: LlmGenerateResult["usage"] | undefined;
   let anthropicInputTokens: number | undefined;
   let anthropicOutputTokens: number | undefined;
+  let anthropicCachedTokens: number | undefined;
   let modelUsed = upstreamModelId;
   const allImages = resolveAllImages(params);
   assertTextRequestFitsContextWindow(params, maxTokens, allImages.length > 0);
@@ -483,13 +489,15 @@ export async function generateMultiProviderChatStream(
               promptTokenCount?: unknown;
               candidatesTokenCount?: unknown;
               totalTokenCount?: unknown;
+              cachedContentTokenCount?: unknown;
             };
           }
         ).usageMetadata;
         const parsedUsage = normalizeUsage(
           usageMetadata?.promptTokenCount,
           usageMetadata?.candidatesTokenCount,
-          usageMetadata?.totalTokenCount
+          usageMetadata?.totalTokenCount,
+          usageMetadata?.cachedContentTokenCount
         );
         if (parsedUsage) usage = parsedUsage;
         const delta = chunk.text || "";
@@ -532,9 +540,19 @@ export async function generateMultiProviderChatStream(
         (data) => {
           const item = data as {
             type?: string;
-            message?: { usage?: { input_tokens?: unknown; output_tokens?: unknown } };
+            message?: {
+              usage?: {
+                input_tokens?: unknown;
+                output_tokens?: unknown;
+                cache_read_input_tokens?: unknown;
+              };
+            };
             delta?: { stop_reason?: unknown };
-            usage?: { input_tokens?: unknown; output_tokens?: unknown };
+            usage?: {
+              input_tokens?: unknown;
+              output_tokens?: unknown;
+              cache_read_input_tokens?: unknown;
+            };
           };
           if (item.type !== "message_start" && item.type !== "message_delta") return;
           if (item.type === "message_delta") {
@@ -547,7 +565,16 @@ export async function generateMultiProviderChatStream(
           if (typeof sourceUsage?.output_tokens === "number") {
             anthropicOutputTokens = sourceUsage.output_tokens;
           }
-          usage = normalizeUsage(anthropicInputTokens, anthropicOutputTokens, undefined) ?? usage;
+          if (typeof sourceUsage?.cache_read_input_tokens === "number") {
+            anthropicCachedTokens = sourceUsage.cache_read_input_tokens;
+          }
+          usage =
+            normalizeUsage(
+              anthropicInputTokens,
+              anthropicOutputTokens,
+              undefined,
+              anthropicCachedTokens
+            ) ?? usage;
         }
       );
     } catch (error) {
@@ -598,13 +625,20 @@ export async function generateMultiProviderChatStream(
         (data) => {
           const item = data as {
             choices?: Array<{ finish_reason?: unknown }>;
-            usage?: { prompt_tokens?: unknown; completion_tokens?: unknown; total_tokens?: unknown };
+            usage?: {
+              prompt_tokens?: unknown;
+              completion_tokens?: unknown;
+              total_tokens?: unknown;
+              cached_tokens?: unknown;
+              prompt_tokens_details?: { cached_tokens?: unknown };
+            };
           };
           providerFinishReason ??= safeProviderReason(item.choices?.[0]?.finish_reason);
           const parsedUsage = normalizeUsage(
             item.usage?.prompt_tokens,
             item.usage?.completion_tokens,
-            item.usage?.total_tokens
+            item.usage?.total_tokens,
+            item.usage?.prompt_tokens_details?.cached_tokens ?? item.usage?.cached_tokens
           );
           if (parsedUsage) usage = parsedUsage;
         }
@@ -1263,7 +1297,12 @@ function openAiCompatibleEffortPayload(
   };
 }
 
-function normalizeUsage(input: unknown, output: unknown, total: unknown) {
+function normalizeUsage(
+  input: unknown,
+  output: unknown,
+  total: unknown,
+  cached?: unknown
+) {
   const usage = {
     ...(typeof input === "number" && Number.isSafeInteger(input) && input >= 0
       ? { inputTokens: input }
@@ -1273,6 +1312,9 @@ function normalizeUsage(input: unknown, output: unknown, total: unknown) {
       : {}),
     ...(typeof total === "number" && Number.isSafeInteger(total) && total >= 0
       ? { totalTokens: total }
+      : {}),
+    ...(typeof cached === "number" && Number.isSafeInteger(cached) && cached >= 0
+      ? { cachedTokens: cached }
       : {}),
   };
   return Object.keys(usage).length ? usage : undefined;
@@ -1370,7 +1412,7 @@ async function callAnthropic(params: {
   const data = (await response.json()) as {
     content?: Array<{ type: string; text?: string; input?: unknown }>;
     stop_reason?: unknown;
-    usage?: { input_tokens?: number; output_tokens?: number };
+    usage?: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number };
   };
   const toolInput = data.content?.find((block) => block.type === "tool_use")?.input;
   const finishReason = safeProviderReason(data.stop_reason);
@@ -1391,7 +1433,12 @@ async function callAnthropic(params: {
     ?.filter((c) => c.type === "text" && typeof c.text === "string")
     .map((c) => c.text)
     .join("\n");
-  const usage = normalizeUsage(data.usage?.input_tokens, data.usage?.output_tokens, undefined);
+  const usage = normalizeUsage(
+    data.usage?.input_tokens,
+    data.usage?.output_tokens,
+    undefined,
+    data.usage?.cache_read_input_tokens
+  );
   return {
     text: requireProviderText(text, "anthropic"),
     ...(usage ? { usage } : {}),
@@ -1457,12 +1504,19 @@ async function callOpenAICompatible(params: {
       message?: { content?: string | Array<{ text?: string }> };
       finish_reason?: unknown;
     }>;
-    usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+    usage?: {
+      prompt_tokens?: number;
+      completion_tokens?: number;
+      total_tokens?: number;
+      cached_tokens?: number;
+      prompt_tokens_details?: { cached_tokens?: number };
+    };
   };
   const usage = normalizeUsage(
     data.usage?.prompt_tokens,
     data.usage?.completion_tokens,
-    data.usage?.total_tokens
+    data.usage?.total_tokens,
+    data.usage?.prompt_tokens_details?.cached_tokens ?? data.usage?.cached_tokens
   );
   const rawContent = data.choices?.[0]?.message?.content;
   const contentText =
@@ -1525,7 +1579,8 @@ async function callGoogleGemini(params: {
   const usage = normalizeUsage(
     response.usageMetadata?.promptTokenCount,
     response.usageMetadata?.candidatesTokenCount,
-    response.usageMetadata?.totalTokenCount
+    response.usageMetadata?.totalTokenCount,
+    response.usageMetadata?.cachedContentTokenCount
   );
   const finishReason = safeProviderReason(response.candidates?.[0]?.finishReason);
   if (!response.text?.trim()) {

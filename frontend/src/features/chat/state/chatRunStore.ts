@@ -1,6 +1,9 @@
 import type { LiveChatProgress } from "../components/thinkingProgress";
 import type { TurnRetryState } from "./turnPhase";
-import type { ChatClarificationRequest } from "@charan-interiors/contracts";
+import type {
+  ChatClarificationRequest,
+  ChatPermissionRequest,
+} from "@charan-interiors/contracts";
 import type { ChatRunExecutionContext, ChatRunExecutionRequest } from "./chatRunExecutor";
 import type { ChatAttachmentFile } from "../../../app/files/chatAttachments";
 import type { AiModelId, EffortLevel, SwarmMode } from "../components/chatTypes";
@@ -19,6 +22,7 @@ export interface ActiveConversationRun {
   streamingContent: string;
   thinkingProgress: LiveChatProgress | null;
   clarificationRequest: ChatClarificationRequest | null;
+  permissionRequest: ChatPermissionRequest | null;
   visualRepairStatus: string | null;
   imageUploadProgress: { messageId: string; total: number; completed: number } | null;
   saveMessageWarning: string | null;
@@ -30,6 +34,9 @@ export interface ActiveConversationRun {
   hasUnreadCompletion: boolean;
   queuedMessages: QueuedChatMessage[];
   pendingDispatch: QueuedChatMessage | null;
+  backendRunId: string | null;
+  steerToken: string | null;
+  appliedSteeringNotes: string[];
 }
 
 export interface QueuedChatMessage {
@@ -129,6 +136,7 @@ export class ChatRunStore {
       streamingContent: "",
       thinkingProgress: null,
       clarificationRequest: null,
+      permissionRequest: null,
       visualRepairStatus: null,
       imageUploadProgress: null,
       saveMessageWarning: null,
@@ -140,6 +148,9 @@ export class ChatRunStore {
       hasUnreadCompletion: false,
       queuedMessages: existingRun?.queuedMessages ?? [],
       pendingDispatch: existingRun?.pendingDispatch ?? null,
+      backendRunId: null,
+      steerToken: null,
+      appliedSteeringNotes: [],
     };
     this.runs.set(resolvedRunKey, run);
     this.publish();
@@ -302,6 +313,42 @@ export class ChatRunStore {
     });
     this.publish();
     return { ok: true, dispatch: null, waitingForSettlement: true };
+  }
+
+  /** Consumes a queued message as mid-turn steering without aborting the active stream. */
+  recordMidTurnSteer(runKey: string, messageId: string): QueuedChatMessage | null {
+    const resolvedRunKey = this.resolveKey(runKey);
+    const run = this.runs.get(resolvedRunKey);
+    if (!run || run.status !== "streaming" || run.streamSettled) return null;
+    const message = run.queuedMessages.find((item) => item.id === messageId);
+    if (!message) return null;
+    const queuedMessages = run.queuedMessages.filter((item) => item.id !== messageId);
+    const trimmed = message.text.replace(/\s+/g, " ").trim();
+    const summary = `Steered turn: ${trimmed.slice(0, 90)}`;
+    const steerActivity = {
+      id: `steer-${message.id}`,
+      kind: "thought" as const,
+      summary,
+      status: "completed" as const,
+    };
+    const nextProgress: LiveChatProgress = run.thinkingProgress
+      ? {
+          ...run.thinkingProgress,
+          activities: [...(run.thinkingProgress.activities ?? []), steerActivity].slice(-32),
+        }
+      : {
+          mode: "status",
+          summary: "Steered active turn",
+          activities: [steerActivity],
+        };
+    this.runs.set(resolvedRunKey, {
+      ...run,
+      queuedMessages,
+      appliedSteeringNotes: [...run.appliedSteeringNotes, trimmed],
+      thinkingProgress: nextProgress,
+    });
+    this.publish();
+    return message;
   }
 
   takePendingDispatch(runKey: string): QueuedChatMessage | null {

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import type { ComparisonTablePayload } from "@charan-interiors/contracts";
+import { getModelMeta, type ComparisonTablePayload } from "@charan-interiors/contracts";
 import {
   ArrowDown,
   BookmarkPlus,
@@ -15,6 +15,7 @@ import {
   ImageIcon,
   KeyRound,
   Loader2,
+  MoreHorizontal,
   Pencil,
   RotateCcw,
   Square,
@@ -25,6 +26,9 @@ import {
 } from "lucide-react";
 import type { ChatMessage } from "./chatTypes";
 import { getMessageVersionMeta } from "../state/responseVersions";
+import { formatQuoteLocationLabel } from "../state/chatQuotes";
+import { extractTurnDiffs, TURN_DIFF_ROW_LIMIT } from "../state/turnDiffs";
+import { isReviewableArtifactMessage } from "../state/artifactReview";
 import { isComparisonWorkspaceStage, type LiveChatProgress } from "./thinkingProgress";
 import { AgentSwarmPanel } from "./AgentSwarmPanel";
 import { AssistantResponse } from "./AssistantResponse";
@@ -39,6 +43,8 @@ import {
 } from "./chatScrollBehavior";
 import { ImageLightboxModal } from "./ImageLightboxModal";
 import { ThinkingProgressIndicator } from "./ThinkingProgressIndicator";
+import { ExecutionTraceSummary } from "./ExecutionTraceSummary";
+import { TimelineSeparator } from "./TimelineSeparator";
 import { ComparisonWorkspaceSkeleton } from "../comparison-workspace/ComparisonWorkspace";
 
 const MessageTimestamp: React.FC<{ timestamp?: string }> = ({ timestamp }) => {
@@ -72,35 +78,25 @@ const CheckpointDivider: React.FC<{
 }> = ({ checkpoint }) => {
   const [expanded, setExpanded] = useState(false);
   return (
-    <div
-      data-testid="conversation-checkpoint-divider"
-      role="separator"
-      className="my-2 rounded-xl border border-neutral-200/80 bg-neutral-50/70 px-3.5 py-2 text-xs text-neutral-600"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="inline-flex items-center rounded-full bg-neutral-200/70 px-2 py-0.5 text-[10px] font-medium text-neutral-700">
-            Context compacted
-          </span>
-          {checkpoint && (
-            <span className="text-[11px] text-neutral-500 tabular-nums">
-              Through message #{checkpoint.coveredThroughSequence}
-            </span>
-          )}
-        </div>
-        {checkpoint?.summary && (
-          <button
-            type="button"
-            onClick={() => setExpanded((prev) => !prev)}
-            aria-expanded={expanded}
-            className="text-[11px] font-medium text-neutral-600 hover:text-neutral-900 border-0 bg-transparent p-0"
-          >
-            {expanded ? "Hide summary" : "View summary"}
-          </button>
-        )}
-      </div>
+    <div data-testid="conversation-checkpoint-divider" className="my-1">
+      <TimelineSeparator
+        label="Compacted"
+        value={checkpoint ? `Through #${checkpoint.coveredThroughSequence}` : undefined}
+        action={
+          checkpoint?.summary ? (
+            <button
+              type="button"
+              onClick={() => setExpanded((prev) => !prev)}
+              aria-expanded={expanded}
+              className="ml-1 text-[12px] font-medium text-neutral-500 hover:text-neutral-900 border-0 bg-transparent p-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 rounded"
+            >
+              {expanded ? "Hide" : "Summary"}
+            </button>
+          ) : undefined
+        }
+      />
       {expanded && checkpoint?.summary && (
-        <p className="mt-2 border-t border-neutral-200/70 pt-2 text-[11px] leading-relaxed text-neutral-600 whitespace-pre-wrap">
+        <p className="mx-auto mt-1 max-w-2xl rounded-lg bg-neutral-50/80 px-3 py-2 text-[12px] leading-relaxed text-[#6f6f6f] whitespace-pre-wrap">
           {checkpoint.summary}
         </p>
       )}
@@ -293,12 +289,23 @@ interface ChatMessagesProps {
     recommendation: NonNullable<ComparisonTablePayload["recommendation"]>
   ) => void;
   onContinueFromSelection?: (text: string, messageId: string) => void;
+  onAnnotateCodeLines?: (annotation: {
+    messageId: string;
+    text: string;
+    language: string;
+    startLine: number;
+    endLine: number;
+  }) => void;
   onEditMessage?: (messageId: string, currentContent: string) => void;
   onRevertMessage?: (messageId: string) => void;
   onRetryMessage?: (messageId: string, payload: NonNullable<ChatMessage["retryPayload"]>) => void;
   onRegenerateMessage?: (messageId: string) => void;
   onSelectResponseVersion?: (messageId: string, versionIndex: number) => void;
   onMessageFeedback?: (messageId: string, rating: "up" | "down" | null) => void;
+  onOpenReviewPane?: (messageId?: string) => void;
+  onOpenSourcesPane?: (message: ChatMessage) => void;
+  onApproveArtifact?: (message: ChatMessage) => void;
+  onRequestArtifactChanges?: (message: ChatMessage, feedback: string) => void;
   retryState?: TurnRetryState | null;
   onStopRetry?: () => void;
   onForkFromMessage?: (messageId: string) => void;
@@ -309,7 +316,7 @@ interface ChatMessagesProps {
     storagePath: string,
     mimeType: string
   ) => Promise<string | undefined>;
-  onSaveArtifact?: (message: ChatMessage) => Promise<void>;
+  onSaveArtifact?: (message: ChatMessage) => Promise<boolean | void>;
   onInspectAgent?: (swarmId: string, agentId: string) => void;
   inspectorAgentId?: string | null;
   inspectorSwarmId?: string | null;
@@ -338,12 +345,17 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
   onSelectActionChip,
   onSaveRecommendationAsTask,
   onContinueFromSelection,
+  onAnnotateCodeLines,
   onEditMessage,
   onRevertMessage,
   onRetryMessage,
   onRegenerateMessage,
   onSelectResponseVersion,
   onMessageFeedback,
+  onOpenReviewPane,
+  onOpenSourcesPane,
+  onApproveArtifact,
+  onRequestArtifactChanges,
   retryState = null,
   onStopRetry,
   onForkFromMessage,
@@ -367,6 +379,29 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copyFailedId, setCopyFailedId] = useState<string | null>(null);
   const [expandedSourcesId, setExpandedSourcesId] = useState<string | null>(null);
+  const [expandedDiffTurnIds, setExpandedDiffTurnIds] = useState<Record<string, boolean>>({});
+  const [showAllDiffTurnIds, setShowAllDiffTurnIds] = useState<Record<string, boolean>>({});
+  const [openMoreMenuId, setOpenMoreMenuId] = useState<string | null>(null);
+  const [feedbackDraftMessageId, setFeedbackDraftMessageId] = useState<string | null>(null);
+  const [feedbackDraftText, setFeedbackDraftText] = useState("");
+
+  React.useEffect(() => {
+    if (!openMoreMenuId) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("[data-assistant-more-menu]")) return;
+      setOpenMoreMenuId(null);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpenMoreMenuId(null);
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [openMoreMenuId]);
   const [selectionCopied, setSelectionCopied] = useState(false);
   const [selectionCopyFailed, setSelectionCopyFailed] = useState(false);
   const [selectedResponse, setSelectedResponse] = useState<{
@@ -592,11 +627,31 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
         <div
           ref={contentColumnRef}
           data-testid="chat-message-content"
-          className="chat-content-column flex flex-1 flex-col gap-6 pb-10"
+          className="chat-content-column flex flex-1 flex-col gap-4 pb-10"
         >
-          {messages.map((message) => {
+          {messages.map((message, messageIndex) => {
             if (message.role === "user") {
               // Keep user prompts visually distinct while preserving a compact conversation rhythm.
+              const prevIsUser = messages[messageIndex - 1]?.role === "user";
+              const nextIsUser = messages[messageIndex + 1]?.role === "user";
+              const previousAssistantModel = !prevIsUser
+                ? messages
+                    .slice(0, messageIndex)
+                    .reverse()
+                    .find((item) => item.role === "assistant")?.model
+                : undefined;
+              const nextAssistantModel = !prevIsUser
+                ? messages
+                    .slice(messageIndex + 1)
+                    .find((item) => item.role === "assistant")?.model
+                : undefined;
+              const showModelSwitchDivider =
+                Boolean(previousAssistantModel) &&
+                Boolean(nextAssistantModel) &&
+                previousAssistantModel !== nextAssistantModel;
+              const nextModelDisplayName = nextAssistantModel
+                ? getModelMeta(nextAssistantModel).name
+                : undefined;
               const isCopied = copiedId === message.id;
               const isEditing = editingMessageId === message.id;
               const isFindMatch = findMatchedMessageIds?.has(message.id) ?? false;
@@ -613,6 +668,12 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                   {checkpointBoundaryMessageId === message.id && (
                     <CheckpointDivider checkpoint={checkpoint} />
                   )}
+                  {showModelSwitchDivider && nextModelDisplayName && (
+                    <TimelineSeparator
+                      label={`✦ ${nextModelDisplayName}`}
+                      testId="chat-turn-model-divider"
+                    />
+                  )}
                   <div
                     data-message-id={message.id}
                     data-message-role={message.role}
@@ -621,7 +682,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                     }
                     data-find-match={isFindMatch ? "true" : undefined}
                     data-find-active={isActiveFind ? "true" : undefined}
-                    className={`scroll-mt-16 relative flex justify-end w-full group/user-msg ${highlightClass}`}
+                    className={`scroll-mt-16 relative flex justify-end w-full group/user-msg ${prevIsUser ? "-mt-3" : ""} ${highlightClass}`}
                   >
                     <div className="relative flex flex-col items-end max-w-[min(82%,64ch)] w-full">
                       {isEditing ? (
@@ -685,7 +746,9 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                         /* ─── Normal display mode ─── */
                         <>
                           <CollapsibleMessageContent enabled forceExpanded={isActiveFind}>
-                            <div className="max-w-full rounded-[10px] border-0 bg-[#f2f2f2] px-3 py-2 text-[14px] font-[440] leading-[1.5] text-[#161616] shadow-none select-text break-words whitespace-pre-wrap">
+                            <div
+                              className={`max-w-full rounded-[10px] ${prevIsUser ? "rounded-tr-[4px]" : ""} ${nextIsUser ? "rounded-br-[4px]" : ""} border-0 bg-[#f2f2f2] px-3 py-2 text-[14px] font-[440] leading-[1.5] text-[#161616] shadow-none select-text break-words whitespace-pre-wrap`}
+                            >
                               {message.attachments && message.attachments.length > 0 && (
                                 <div className="mb-2.5 flex flex-wrap gap-2.5">
                                   {message.attachments.map((file, index) => {
@@ -737,15 +800,30 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                               )}
                               {message.quotes && message.quotes.length > 0 && (
                                 <div className="mb-2 space-y-1.5" aria-label="Quoted passages">
-                                  {message.quotes.map((quote) => (
-                                    <div
-                                      key={quote.id}
-                                      className="flex items-start gap-2 rounded-lg border border-neutral-200/80 bg-white/80 px-2.5 py-1.5 text-xs text-neutral-600"
-                                    >
-                                      <span className="mt-0.5 h-3.5 w-0.5 shrink-0 rounded-full bg-neutral-400" aria-hidden="true" />
-                                      <span className="line-clamp-3 whitespace-pre-wrap">{quote.text}</span>
-                                    </div>
-                                  ))}
+                                  {message.quotes.map((quote) => {
+                                    const locationLabel = formatQuoteLocationLabel(quote);
+                                    return (
+                                      <div
+                                        key={quote.id}
+                                        className="flex flex-col gap-1 rounded-lg border border-neutral-200/80 bg-white/80 px-2.5 py-1.5 text-xs text-neutral-600"
+                                      >
+                                        {locationLabel && (
+                                          <span className="inline-flex w-fit items-center rounded-full bg-neutral-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-neutral-600 tabular-nums">
+                                            {locationLabel}
+                                          </span>
+                                        )}
+                                        <div className="flex items-start gap-2">
+                                          <span className="mt-0.5 h-3.5 w-0.5 shrink-0 rounded-full bg-neutral-400" aria-hidden="true" />
+                                          <span className="line-clamp-3 whitespace-pre-wrap">{quote.text}</span>
+                                        </div>
+                                        {quote.note && (
+                                          <p className="text-[11px] font-medium text-neutral-800">
+                                            {quote.note}
+                                          </p>
+                                        )}
+                                      </div>
+                                    );
+                                  })}
                                 </div>
                               )}
                               {message.content}
@@ -877,10 +955,35 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
               isActiveFind || isNavigationHighlight,
               isFindMatch
             );
+            const prevIsAssistant = messages[messageIndex - 1]?.role === "assistant";
+            const previousAssistantModel = prevIsAssistant
+              ? messages[messageIndex - 1]?.model
+              : undefined;
+            const showModelSwitchDivider =
+              Boolean(previousAssistantModel) &&
+              Boolean(message.model) &&
+              previousAssistantModel !== message.model;
+            const modelDisplayName = message.model ? getModelMeta(message.model).name : undefined;
+            const isLatestAssistant = message.id === lastAssistantMessageId;
+            const keepFooterVisible =
+              isLatestAssistant ||
+              openMoreMenuId === message.id ||
+              copiedId === message.id ||
+              copyFailedId === message.id ||
+              forkingMessageId === message.id ||
+              Boolean(retryState) ||
+              Boolean(message.retryPayload);
+
             return (
               <React.Fragment key={message.id}>
                 {checkpointBoundaryMessageId === message.id && (
                   <CheckpointDivider checkpoint={checkpoint} />
+                )}
+                {showModelSwitchDivider && modelDisplayName && (
+                  <TimelineSeparator
+                    label={`✦ ${modelDisplayName}`}
+                    testId="chat-turn-model-divider"
+                  />
                 )}
                 <div
                   data-message-id={message.id}
@@ -896,7 +999,10 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                     {((isThinkingOnThisResponse &&
                       thinkingProgress?.mode !== "tasks" &&
                       thinkingProgress?.mode !== "swarm") ||
-                      (hasCompletedResponse && thinkingDuration) ||
+                      (hasCompletedResponse &&
+                        Boolean(
+                          thinkingDuration || message.executionTrace || message.usage
+                        )) ||
                       isStopped ||
                       isError) && (
                       <div className="mb-2.5">
@@ -926,11 +1032,11 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                             <span>Response stopped</span>
                           </div>
                         ) : (
-                          <div
-                            className={`${message.id === lastAssistantMessageId ? "chat-thinking-status" : ""} chat-thinking-complete inline-flex items-center gap-1.5 py-0.5 text-[13px] font-[440] text-[#808080] select-none leading-5`}
-                          >
-                            <span className="leading-5">Thought for {thinkingDuration}</span>
-                          </div>
+                          <ExecutionTraceSummary
+                            message={message}
+                            isLatest={message.id === lastAssistantMessageId}
+                            onOpenReviewPane={onOpenReviewPane}
+                          />
                         )}
                       </div>
                     )}
@@ -1006,6 +1112,15 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                           }
                           onSelectSuggestion={(prompt) => onSelectActionChip?.(prompt, message.id)}
                           onSaveRecommendationAsTask={onSaveRecommendationAsTask}
+                          onAnnotateCodeLines={
+                            onAnnotateCodeLines
+                              ? (annotation) =>
+                                  onAnnotateCodeLines({
+                                    messageId: message.id,
+                                    ...annotation,
+                                  })
+                              : undefined
+                          }
                           interactiveUiStateScope={
                             interactiveUiStateUserId &&
                             interactiveUiStateConversationId &&
@@ -1022,57 +1137,212 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                     </div>
                     {renderMessageSupplement?.(message)}
 
+                    {hasCompletedResponse &&
+                      !isError &&
+                      (() => {
+                        const turnDiffs = extractTurnDiffs(message);
+                        if (turnDiffs.length === 0) return null;
+                        const isDiffOpen = Boolean(expandedDiffTurnIds[message.id]);
+                        const showAll = Boolean(showAllDiffTurnIds[message.id]);
+                        const visibleDiffs = showAll
+                          ? turnDiffs
+                          : turnDiffs.slice(0, TURN_DIFF_ROW_LIMIT);
+                        return (
+                          <div className="mt-3 rounded-xl border border-neutral-200/80 bg-neutral-50/60 text-xs text-neutral-700">
+                            <div className="flex items-center justify-between gap-2 px-3 py-2">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExpandedDiffTurnIds((prev) => ({
+                                    ...prev,
+                                    [message.id]: !isDiffOpen,
+                                  }))
+                                }
+                                aria-expanded={isDiffOpen}
+                                className="flex min-w-0 flex-1 items-center gap-2 text-left border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 rounded-md"
+                              >
+                                <span className="font-medium text-neutral-900 tabular-nums">
+                                  {turnDiffs.length} {turnDiffs.length === 1 ? "output" : "outputs"}
+                                </span>
+                                <span className="text-[11px] text-neutral-500">
+                                  Code, diagrams &amp; files
+                                </span>
+                                <ChevronDown
+                                  size={13}
+                                  className={`ml-auto shrink-0 text-neutral-400 transition-transform ${
+                                    isDiffOpen ? "rotate-180" : ""
+                                  }`}
+                                />
+                              </button>
+                              {onOpenReviewPane && (
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenReviewPane(message.id)}
+                                  className="shrink-0 rounded-full border border-neutral-200 bg-white px-2 py-0.5 text-[11px] font-medium text-neutral-700 hover:bg-neutral-100 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                                >
+                                  Review
+                                </button>
+                              )}
+                            </div>
+                            {isDiffOpen && (
+                              <div className="border-t border-neutral-200/70 px-3 py-2 space-y-1">
+                                {visibleDiffs.map((diff) => (
+                                  <button
+                                    key={diff.id}
+                                    type="button"
+                                    onClick={() => onOpenReviewPane?.(message.id)}
+                                    className="w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1 text-left text-[11px] text-neutral-700 hover:bg-neutral-100/80 border-0 bg-transparent"
+                                  >
+                                    <span className="truncate font-medium text-neutral-800">
+                                      {diff.title}
+                                    </span>
+                                    <span className="shrink-0 font-mono text-[10px] text-emerald-700 tabular-nums">
+                                      +{diff.linesAdded}
+                                    </span>
+                                  </button>
+                                ))}
+                                {turnDiffs.length > TURN_DIFF_ROW_LIMIT && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setShowAllDiffTurnIds((prev) => ({
+                                        ...prev,
+                                        [message.id]: !showAll,
+                                      }))
+                                    }
+                                    className="px-2 pt-1 text-[11px] font-medium text-neutral-600 hover:text-neutral-950 border-0 bg-transparent"
+                                  >
+                                    {showAll
+                                      ? "Show fewer"
+                                      : `Show all ${turnDiffs.length} outputs`}
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
+
+                    {message.id === lastAssistantMessageId &&
+                      !isThinking &&
+                      isReviewableArtifactMessage(message) &&
+                      (onApproveArtifact || onRequestArtifactChanges) && (
+                        <div className="mt-3 rounded-2xl border border-neutral-200/80 bg-neutral-50/70 px-3.5 py-2.5 text-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-medium text-neutral-700">
+                              Ready to continue from this plan?
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              {onRequestArtifactChanges && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setFeedbackDraftMessageId((prev) =>
+                                      prev === message.id ? null : message.id
+                                    );
+                                    setFeedbackDraftText("");
+                                  }}
+                                  className="rounded-full border border-neutral-200 bg-white px-2.5 py-1 text-[11px] font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                                >
+                                  Request changes
+                                </button>
+                              )}
+                              {onApproveArtifact && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setFeedbackDraftMessageId(null);
+                                    onApproveArtifact(message);
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-full bg-neutral-900 px-3 py-1 text-[11px] font-medium text-white transition-colors hover:bg-neutral-800 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                                >
+                                  <Check size={12} strokeWidth={2.2} />
+                                  <span>Proceed</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                          {feedbackDraftMessageId === message.id && onRequestArtifactChanges && (
+                            <form
+                              onSubmit={(e) => {
+                                e.preventDefault();
+                                const trimmed = feedbackDraftText.trim();
+                                if (!trimmed) return;
+                                onRequestArtifactChanges(message, trimmed);
+                                setFeedbackDraftMessageId(null);
+                                setFeedbackDraftText("");
+                              }}
+                              className="mt-2 flex items-center gap-2 border-t border-neutral-200/70 pt-2"
+                            >
+                              <input
+                                type="text"
+                                value={feedbackDraftText}
+                                onChange={(e) => setFeedbackDraftText(e.target.value)}
+                                placeholder="Describe what to change or refine…"
+                                aria-label="Requested artifact changes"
+                                autoFocus
+                                className="min-w-0 flex-1 rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-xs text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:ring-1 focus:ring-neutral-400"
+                              />
+                              <button
+                                type="submit"
+                                disabled={!feedbackDraftText.trim()}
+                                className="rounded-lg bg-neutral-900 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-neutral-800 disabled:cursor-not-allowed disabled:bg-neutral-300 border-0"
+                              >
+                                Send
+                              </button>
+                            </form>
+                          )}
+                        </div>
+                      )}
+
                     <div
-                      className={`mt-2 -ml-2 flex h-8 items-center gap-1 text-[13px] text-neutral-500 ${hasCompletedResponse ? "" : "invisible"}`}
+                      data-slot="text-part-copy-wrapper"
+                      className={`mt-2 -ml-1 flex min-h-5 flex-wrap items-center gap-1.5 text-[12px] font-[440] tracking-[0.05px] text-[#808080] ${
+                        hasCompletedResponse
+                          ? keepFooterVisible
+                            ? "opacity-100"
+                            : "sm:opacity-0 sm:group-hover/assistant:opacity-100 sm:group-focus-within/assistant:opacity-100 transition-opacity duration-150"
+                          : "invisible"
+                      }`}
                       aria-hidden={!hasCompletedResponse}
                     >
-                      {hasCompletedResponse &&
-                        !isError &&
-                        message.canSaveArtifact !== false &&
-                        onSaveArtifact && (
-                          <button
-                            type="button"
-                            disabled={
-                              savingArtifactId === message.id || savedArtifactIds.has(message.id)
-                            }
-                            onClick={async () => {
-                              setSavingArtifactId(message.id);
-                              setArtifactSaveErrorId(null);
-                              try {
-                                await onSaveArtifact(message);
-                                setSavedArtifactIds((current) => new Set(current).add(message.id));
-                              } catch {
-                                setArtifactSaveErrorId(message.id);
-                              } finally {
-                                setSavingArtifactId(null);
-                              }
-                            }}
-                            title={
-                              savedArtifactIds.has(message.id)
-                                ? "Saved to Artifacts"
-                                : "Save to Artifacts"
-                            }
-                            aria-label={
-                              savedArtifactIds.has(message.id)
-                                ? "Saved to Artifacts"
-                                : "Save response to Artifacts"
-                            }
-                            className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-default disabled:opacity-80"
-                          >
-                            {savedArtifactIds.has(message.id) ? (
-                              <Check size={14} className="text-neutral-900" />
-                            ) : (
-                              <BookmarkPlus size={14} />
-                            )}
-                            <span className="text-xs">
-                              {savingArtifactId === message.id
-                                ? "Saving…"
-                                : savedArtifactIds.has(message.id)
-                                  ? "Saved"
-                                  : "Save"}
-                            </span>
-                          </button>
-                        )}
+                      {!viewTurnPhase(
+                        deriveTurnPhase({
+                          isStreaming: Boolean(message.isStreaming),
+                          isThinking: Boolean(message.isThinking),
+                          hasVisibleText: Boolean(message.content.trim()),
+                          retry: message.id === lastAssistantMessageId ? retryState : null,
+                          generationStatus: message.generationStatus,
+                        })
+                      ).hideCopy && (
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(message.id, message.content)}
+                          title={
+                            copiedId === message.id
+                              ? "Copied!"
+                              : copyFailedId === message.id
+                                ? "Copy failed"
+                                : "Copy response"
+                          }
+                          aria-label={
+                            copiedId === message.id
+                              ? "Copied response"
+                              : copyFailedId === message.id
+                                ? "Copy failed"
+                                : "Copy response"
+                          }
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[#808080] transition-colors hover:bg-neutral-100 hover:text-neutral-900 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                        >
+                          {copiedId === message.id ? (
+                            <Check size={13} className="text-neutral-900" strokeWidth={2} />
+                          ) : copyFailedId === message.id ? (
+                            <CircleAlert size={13} className="text-neutral-900" strokeWidth={1.75} />
+                          ) : (
+                            <Copy size={13} strokeWidth={1.75} />
+                          )}
+                        </button>
+                      )}
                       {message.retryPayload ? (
                         <button
                           type="button"
@@ -1082,7 +1352,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                           aria-label="Retry response"
                           className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-not-allowed disabled:opacity-40"
                         >
-                          <RotateCcw size={13} strokeWidth={1.75} />
+                          <RotateCcw size={14} strokeWidth={1.75} />
                           <span className="text-xs">Retry</span>
                         </button>
                       ) : (
@@ -1095,10 +1365,9 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                             disabled={isThinking}
                             title="Regenerate response"
                             aria-label="Regenerate response"
-                            className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-not-allowed disabled:opacity-40"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-not-allowed disabled:opacity-40"
                           >
-                            <RotateCcw size={13} strokeWidth={1.75} />
-                            <span className="text-xs">Regenerate</span>
+                            <RotateCcw size={14} strokeWidth={1.75} />
                           </button>
                         )
                       )}
@@ -1143,99 +1412,158 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                           </div>
                         );
                       })()}
-                      {hasCompletedResponse && !isError && onMessageFeedback && (
-                        <div className="inline-flex items-center gap-0.5" role="group" aria-label="Response feedback">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onMessageFeedback(
-                                message.id,
-                                message.feedback === "up" ? null : "up"
-                              )
-                            }
-                            aria-pressed={message.feedback === "up"}
-                            aria-label="Thumbs up"
-                            title="Helpful response"
-                            className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
-                              message.feedback === "up"
-                                ? "bg-neutral-900 text-white"
-                                : "text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
-                            }`}
-                          >
-                            <ThumbsUp size={13} strokeWidth={1.75} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onMessageFeedback(
-                                message.id,
-                                message.feedback === "down" ? null : "down"
-                              )
-                            }
-                            aria-pressed={message.feedback === "down"}
-                            aria-label="Thumbs down"
-                            title="Needs improvement"
-                            className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
-                              message.feedback === "down"
-                                ? "bg-neutral-900 text-white"
-                                : "text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
-                            }`}
-                          >
-                            <ThumbsDown size={13} strokeWidth={1.75} />
-                          </button>
-                        </div>
-                      )}
-                      {hasCompletedResponse && !isError && onForkFromMessage && (
-                        <button
-                          type="button"
-                          onClick={() => onForkFromMessage(message.id)}
-                          disabled={isThinking || Boolean(forkingMessageId)}
-                          title="Branch conversation from here"
-                          aria-label="Branch conversation from here"
-                          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          <GitBranch size={13} strokeWidth={1.75} />
-                          <span className="text-xs">
-                            {forkingMessageId === message.id ? "Branching…" : "Branch"}
-                          </span>
-                        </button>
-                      )}
-                      {!viewTurnPhase(
-                        deriveTurnPhase({
-                          isStreaming: Boolean(message.isStreaming),
-                          isThinking: Boolean(message.isThinking),
-                          hasVisibleText: Boolean(message.content.trim()),
-                          retry: message.id === lastAssistantMessageId ? retryState : null,
-                          generationStatus: message.generationStatus,
-                        })
-                      ).hideCopy && (
-                        <button
-                          type="button"
-                          onClick={() => handleCopy(message.id, message.content)}
-                          title={
-                            copiedId === message.id
-                              ? "Copied!"
-                              : copyFailedId === message.id
-                                ? "Copy failed"
-                                : "Copy response"
-                          }
-                          aria-label={
-                            copiedId === message.id
-                              ? "Copied response"
-                              : copyFailedId === message.id
-                                ? "Copy failed"
-                                : "Copy response"
-                          }
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-                        >
-                          {copiedId === message.id ? (
-                            <Check size={14} className="text-neutral-900" strokeWidth={2} />
-                          ) : copyFailedId === message.id ? (
-                            <CircleAlert size={14} className="text-neutral-900" strokeWidth={1.75} />
-                          ) : (
-                            <Copy size={14} strokeWidth={1.75} />
-                          )}
-                        </button>
+                      {hasCompletedResponse &&
+                        !isError &&
+                        ((message.canSaveArtifact !== false && Boolean(onSaveArtifact)) ||
+                          Boolean(onForkFromMessage) ||
+                          Boolean(onMessageFeedback)) && (
+                          <div className="relative" data-assistant-more-menu>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setOpenMoreMenuId((prev) =>
+                                  prev === message.id ? null : message.id
+                                )
+                              }
+                              aria-haspopup="menu"
+                              aria-expanded={openMoreMenuId === message.id}
+                              aria-label="More response actions"
+                              title="More actions"
+                              className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                                openMoreMenuId === message.id || message.feedback
+                                  ? "bg-neutral-100 text-neutral-900"
+                                  : "text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
+                              }`}
+                            >
+                              <MoreHorizontal size={15} strokeWidth={1.75} />
+                            </button>
+                            {openMoreMenuId === message.id && (
+                              <div
+                                role="menu"
+                                aria-label="Response actions"
+                                className="absolute left-0 bottom-full mb-1.5 z-40 w-48 rounded-xl bg-white p-1 shadow-xl ring-1 ring-black/[0.06] text-[12px] text-neutral-700 animate-in fade-in zoom-in-95 duration-100"
+                              >
+                                {message.canSaveArtifact !== false && onSaveArtifact && (
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    disabled={
+                                      savingArtifactId === message.id ||
+                                      savedArtifactIds.has(message.id)
+                                    }
+                                    onClick={async () => {
+                                      setOpenMoreMenuId(null);
+                                      setSavingArtifactId(message.id);
+                                      setArtifactSaveErrorId(null);
+                                      try {
+                                        const saved = await onSaveArtifact(message);
+                                        if (saved !== false) {
+                                          setSavedArtifactIds((current) =>
+                                            new Set(current).add(message.id)
+                                          );
+                                        }
+                                      } catch {
+                                        setArtifactSaveErrorId(message.id);
+                                      } finally {
+                                        setSavingArtifactId(null);
+                                      }
+                                    }}
+                                    className="w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-neutral-700 hover:bg-neutral-100/80 hover:text-neutral-950 border-0 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                                  >
+                                    <span className="flex items-center gap-2">
+                                      {savedArtifactIds.has(message.id) ? (
+                                        <Check size={13} className="text-neutral-900" />
+                                      ) : (
+                                        <BookmarkPlus size={13} />
+                                      )}
+                                      <span>
+                                        {savingArtifactId === message.id
+                                          ? "Saving…"
+                                          : savedArtifactIds.has(message.id)
+                                            ? "Saved to Artifacts"
+                                            : "Save to Artifacts"}
+                                      </span>
+                                    </span>
+                                  </button>
+                                )}
+                                {onForkFromMessage && (
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    disabled={isThinking || Boolean(forkingMessageId)}
+                                    onClick={() => {
+                                      setOpenMoreMenuId(null);
+                                      onForkFromMessage(message.id);
+                                    }}
+                                    className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-neutral-700 hover:bg-neutral-100/80 hover:text-neutral-950 border-0 disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                                  >
+                                    <GitBranch size={13} strokeWidth={1.75} />
+                                    <span>
+                                      {forkingMessageId === message.id
+                                        ? "Branching…"
+                                        : "Branch from here"}
+                                    </span>
+                                  </button>
+                                )}
+                                {onMessageFeedback && (
+                                  <>
+                                    {((message.canSaveArtifact !== false && Boolean(onSaveArtifact)) ||
+                                      Boolean(onForkFromMessage)) && (
+                                      <div className="my-1 border-t border-neutral-100" />
+                                    )}
+                                    <button
+                                      type="button"
+                                      role="menuitemradio"
+                                      aria-checked={message.feedback === "up"}
+                                      onClick={() => {
+                                        onMessageFeedback(
+                                          message.id,
+                                          message.feedback === "up" ? null : "up"
+                                        );
+                                        setOpenMoreMenuId(null);
+                                      }}
+                                      className="w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-neutral-700 hover:bg-neutral-100/80 hover:text-neutral-950 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                                    >
+                                      <span className="flex items-center gap-2">
+                                        <ThumbsUp size={13} strokeWidth={1.75} />
+                                        <span>Helpful</span>
+                                      </span>
+                                      {message.feedback === "up" && (
+                                        <Check size={12} className="text-neutral-900" />
+                                      )}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      role="menuitemradio"
+                                      aria-checked={message.feedback === "down"}
+                                      onClick={() => {
+                                        onMessageFeedback(
+                                          message.id,
+                                          message.feedback === "down" ? null : "down"
+                                        );
+                                        setOpenMoreMenuId(null);
+                                      }}
+                                      className="w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-neutral-700 hover:bg-neutral-100/80 hover:text-neutral-950 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                                    >
+                                      <span className="flex items-center gap-2">
+                                        <ThumbsDown size={13} strokeWidth={1.75} />
+                                        <span>Not helpful</span>
+                                      </span>
+                                      {message.feedback === "down" && (
+                                        <Check size={12} className="text-neutral-900" />
+                                      )}
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      {forkingMessageId === message.id && (
+                        <span className="inline-flex items-center gap-1 px-1.5 text-xs text-neutral-500">
+                          <Loader2 size={12} className="animate-spin" aria-hidden="true" />
+                          <span>Branching…</span>
+                        </span>
                       )}
                       {message.id === lastAssistantMessageId && retryState && (
                         <SessionRetryCard retry={retryState} onCancel={onStopRetry} />
@@ -1248,25 +1576,45 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                       {message.sources && message.sources.length > 0 && (
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            if (onOpenSourcesPane) {
+                              onOpenSourcesPane(message);
+                              return;
+                            }
                             setExpandedSourcesId((prev) =>
                               prev === message.id ? null : message.id
-                            )
-                          }
-                          aria-expanded={expandedSourcesId === message.id}
-                          className="inline-flex h-7 items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-50 px-2.5 text-[11px] font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-900 tabular-nums"
+                            );
+                          }}
+                          aria-expanded={onOpenSourcesPane ? undefined : expandedSourcesId === message.id}
+                          className="inline-flex h-7 items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-50 px-2.5 text-[11px] font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 tabular-nums"
                         >
                           <span>Sources ({message.sources.length})</span>
                         </button>
                       )}
-                      <div className="hidden sm:inline-flex items-center gap-2 text-[11px] text-neutral-400 tabular-nums">
-                        {message.model && <span>{message.model}</span>}
+                      <div className="hidden sm:inline-flex items-center gap-1 text-[12px] font-[440] text-[#808080] tabular-nums select-none">
+                        {modelDisplayName && <span>{modelDisplayName}</span>}
+                        {modelDisplayName && thinkingDuration && (
+                          <span aria-hidden="true">·</span>
+                        )}
+                        {thinkingDuration && <span>{thinkingDuration}</span>}
                         {typeof message.tokensPerSecond === "number" && message.tokensPerSecond > 0 && (
-                          <span>{message.tokensPerSecond} tok/s</span>
+                          <>
+                            {(modelDisplayName || thinkingDuration) && (
+                              <span aria-hidden="true">·</span>
+                            )}
+                            <span>{message.tokensPerSecond} tok/s</span>
+                          </>
                         )}
                       </div>
-                      <MessageTimestamp timestamp={message.timestamp} />
                     </div>
+                    {isStopped && (
+                      <div className="mt-2">
+                        <TimelineSeparator
+                          label="Interrupted"
+                          testId="chat-turn-interrupted-divider"
+                        />
+                      </div>
+                    )}
                     {expandedSourcesId === message.id && message.sources && message.sources.length > 0 && (
                       <div
                         className="mt-2 rounded-xl border border-neutral-200 bg-neutral-50/70 p-2.5 text-xs text-neutral-700 space-y-1.5"

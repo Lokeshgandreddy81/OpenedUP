@@ -814,6 +814,8 @@ export function parseChatClarificationRequest(
   return { ...(title ? { title } : {}), questions };
 }
 
+export { parseChatPermissionRequest } from "../state/permissionGate";
+
 export function getInitialChatProgress(): LiveChatProgress {
   return { mode: "status", summary: "Preparing your response" };
 }

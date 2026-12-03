@@ -246,6 +246,26 @@ test("settled errors and stops retain queued items without automatic dispatch", 
   assert.equal(store.removeQueuedMessage("conversation-stop", "keep-stop")?.id, "keep-stop");
 });
 
+test("recordMidTurnSteer dequeues follow-up and updates live progress without aborting the stream", () => {
+  const store = new ChatRunStore();
+  const active = start(store, "conversation-steer");
+  store.enqueueMessage("conversation-steer", queued("steer-1", "Prioritize latency over cost"));
+
+  const steered = store.recordMidTurnSteer("conversation-steer", "steer-1");
+  assert.equal(steered?.id, "steer-1");
+  assert.equal(active.abortController.signal.aborted, false);
+  const updated = store.getRun("conversation-steer");
+  assert.equal(updated?.status, "streaming");
+  assert.deepEqual(updated?.queuedMessages, []);
+  assert.deepEqual(updated?.appliedSteeringNotes, ["Prioritize latency over cost"]);
+  assert.equal(
+    updated?.thinkingProgress?.activities?.some((item) =>
+      item.summary.includes("Prioritize latency over cost")
+    ),
+    true
+  );
+});
+
 test("enqueueMessage and createQueuedRunRequest preserve swarmMode", () => {
   chatRunStore.setIdentity("user-swarm");
   try {

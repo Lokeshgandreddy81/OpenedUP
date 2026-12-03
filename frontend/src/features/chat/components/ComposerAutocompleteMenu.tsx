@@ -3,20 +3,24 @@ import {
   BarChart3,
   Bookmark,
   Boxes,
+  CalendarClock,
   Download,
   FileText,
   Ghost,
   GitBranch,
   Layers,
+  ListChecks,
   Minimize2,
+  MoveRight,
   Paperclip,
   Plug,
   Puzzle,
+  Route,
   Search,
+  SlidersHorizontal,
   Sparkles,
   SquarePen,
   Trash2,
-  Zap,
 } from "lucide-react";
 import type {
   ComposerMentionCategory,
@@ -59,11 +63,11 @@ function renderSlashIcon(commandId: ComposerSlashCommandId, disabled?: boolean) 
     case "compact":
       return <Minimize2 {...props} />;
     case "auto":
-      return <Sparkles {...props} />;
+      return <Route {...props} />;
     case "swarm":
       return <GitBranch {...props} />;
     case "direct":
-      return <Zap {...props} />;
+      return <MoveRight {...props} />;
     case "files":
       return <Paperclip {...props} />;
     case "skills":
@@ -80,6 +84,12 @@ function renderSlashIcon(commandId: ComposerSlashCommandId, disabled?: boolean) 
       return <Download {...props} />;
     case "find":
       return <Search {...props} />;
+    case "instructions":
+      return <SlidersHorizontal {...props} />;
+    case "plan":
+      return <ListChecks {...props} />;
+    case "schedule":
+      return <CalendarClock {...props} />;
     case "clear":
       return <Trash2 {...props} />;
   }

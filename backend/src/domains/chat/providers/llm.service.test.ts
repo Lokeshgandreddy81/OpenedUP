@@ -2402,3 +2402,57 @@ test("Anthropic streaming aggregates usage across message_start and message_delt
   assert.equal(result.finishReason, "END_TURN");
   assert.deepEqual(result.usage, { inputTokens: 85, outputTokens: 19 });
 });
+
+test("Streaming extracts cachedTokens for Anthropic cache_read_input_tokens and OpenAI prompt_tokens_details", async (t) => {
+  t.mock.method(globalThis, "fetch", async () =>
+    chunkedSseResponse([
+      'data: {"choices":[{"delta":{"content":"Cached"},"finish_reason":null}]}\n\n',
+      'data: {"choices":[{"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":200,"completion_tokens":30,"total_tokens":230,"prompt_tokens_details":{"cached_tokens":140}}}\n\n',
+      "data: [DONE]\n\n",
+    ])
+  );
+
+  const openAiResult = await generateMultiProviderChatStream(
+    {
+      modelId: "gpt-6.2-astra",
+      messages: [{ role: "user", content: "hello" }],
+      systemInstruction: "Be concise.",
+      injectedApiKey: "enterprise-token",
+      injectedBaseUrl: "https://1.1.1.1/v1",
+    },
+    () => {}
+  );
+
+  assert.deepEqual(openAiResult.usage, {
+    inputTokens: 200,
+    outputTokens: 30,
+    totalTokens: 230,
+    cachedTokens: 140,
+  });
+
+  t.mock.method(globalThis, "fetch", async () =>
+    chunkedSseResponse([
+      'event: message_start\ndata: {"type":"message_start","message":{"usage":{"input_tokens":180,"cache_read_input_tokens":95,"output_tokens":2}}}\n\n',
+      'event: content_block_delta\ndata: {"type":"content_block_delta","delta":{"type":"text_delta","text":"Cached"}}\n\n',
+      'event: message_delta\ndata: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":25}}\n\n',
+      'event: message_stop\ndata: {"type":"message_stop"}\n\n',
+    ])
+  );
+
+  const anthropicResult = await generateMultiProviderChatStream(
+    {
+      modelId: "claude-opus-5.5",
+      messages: [{ role: "user", content: "hello" }],
+      systemInstruction: "Be concise.",
+      injectedApiKey: "enterprise-token",
+      injectedBaseUrl: "https://1.1.1.1/v1",
+    },
+    () => {}
+  );
+
+  assert.deepEqual(anthropicResult.usage, {
+    inputTokens: 180,
+    outputTokens: 25,
+    cachedTokens: 95,
+  });
+});

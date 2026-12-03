@@ -11,6 +11,7 @@ import {
   processChat,
   processChatStream,
 } from "../application/chat.service.js";
+import { extractTurnSources } from "../application/turnSources.js";
 import { answerChapterQuestion } from "../application/chapterChat.service.js";
 import { isValidApiKey } from "../../../platform/config/index.js";
 import {
@@ -39,6 +40,11 @@ import { checkAdminAccess } from "../../../platform/auth/adminAuth.js";
 import { CredentialDecryptionError } from "../../credentials/application/credentialVault.js";
 import { loadPriorSwarmContext } from "../application/priorSwarmDigest.js";
 import { cancelActiveSwarmAgent } from "../application/activeSwarmRegistry.js";
+import {
+  injectActiveRunSteering,
+  normalizeActiveRunId,
+  registerActiveChatRun,
+} from "../application/activeRunSteering.js";
 import { generateMultiProviderChat } from "../providers/llm.service.js";
 import { messagesAfterCheckpoint, selectMessagesForCompaction } from "../application/contextProjection.js";
 
@@ -273,7 +279,15 @@ export async function handleChat(req: Request, res: Response, _next: NextFunctio
         : {}),
     });
     if (abortController.signal.aborted || res.writableEnded) return;
-    res.json(result);
+    const sources = extractTurnSources({
+      content: result.content,
+      payload,
+      swarmState: result.swarmState,
+    });
+    res.json({
+      ...result,
+      ...(sources.length > 0 ? { sources } : {}),
+    });
   } catch (error: unknown) {
     if (abortController.signal.aborted || res.writableEnded) return;
     const elapsedMs = Date.now() - startTime;
@@ -400,6 +414,15 @@ export async function handleChatStream(
       res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
     }
   };
+  const clientRunId = normalizeActiveRunId(req.get("x-chat-run-id"));
+  const steerToken = req.get("x-chat-run-token")?.trim() || undefined;
+  const activeRun = clientRunId
+    ? registerActiveChatRun({
+        runId: clientRunId,
+        ownerId: identity.userId,
+        ...(steerToken ? { steerToken } : {}),
+      })
+    : null;
 
   try {
     const toolTraces = runAgenticWorkspaceTools(payload);
@@ -426,12 +449,14 @@ export async function handleChatStream(
         ...(priorSwarmContext.threads.length
           ? { priorSwarmThreads: priorSwarmContext.threads }
           : {}),
+        ...(activeRun ? { consumeSteeringNotes: activeRun.consumeSteeringNotes } : {}),
         onProgress: (progress) => {
           if (progress.type === "plan") {
             progress.tasks.forEach((task) => progressTaskTitles.set(task.id, task.title));
           }
           if (
             progress.type === "clarification" ||
+            progress.type === "permission" ||
             progress.type === "swarm_started" ||
             progress.type === "swarm_agent_update" ||
             progress.type === "swarm_tool_update" ||
@@ -457,6 +482,7 @@ export async function handleChatStream(
       },
       (delta) => {
         if (!emittedAnyDelta) {
+          activeRun?.markFinalStreaming();
           const firstTokenTime = Date.now();
           const upstreamTimeToFirstTokenMs = firstTokenTime - upstreamStartTime;
           const totalTimeToFirstTokenMs = firstTokenTime - startTime;
@@ -477,6 +503,11 @@ export async function handleChatStream(
       }
     );
 
+    const sources = extractTurnSources({
+      content: result.content,
+      payload,
+      swarmState: result.swarmState,
+    });
     sendEvent("done", {
       content: result.content,
       thinkingTime: result.thinkingTime,
@@ -487,7 +518,9 @@ export async function handleChatStream(
       providerUsed: result.providerUsed,
       ...(result.finishReason ? { finishReason: result.finishReason } : {}),
       ...(result.usage ? { usage: result.usage } : {}),
+      ...(result.executionTrace ? { executionTrace: result.executionTrace } : {}),
       ...(result.swarmState ? { swarmState: result.swarmState } : {}),
+      ...(sources.length > 0 ? { sources } : {}),
     });
     res.end();
   } catch (error: unknown) {
@@ -515,8 +548,47 @@ export async function handleChatStream(
       res.end();
     }
   } finally {
+    activeRun?.unregister();
     clearInterval(pingInterval);
   }
+}
+
+export async function handleSteerActiveRun(req: Request, res: Response): Promise<void> {
+  const runId = normalizeActiveRunId(req.params["runId"]);
+  if (!runId) {
+    res.status(400).json({ ok: false, status: "invalid_run_id" });
+    return;
+  }
+  const body = (req.body && typeof req.body === "object" ? req.body : {}) as {
+    message?: unknown;
+    note?: unknown;
+  };
+  const note = typeof body.message === "string" ? body.message : typeof body.note === "string" ? body.note : "";
+  if (!note.trim()) {
+    res.status(400).json({ ok: false, status: "empty_message" });
+    return;
+  }
+  const identity = getRequestIdentity(req);
+  const steerToken = req.get("x-chat-run-token")?.trim() || undefined;
+  const outcome = injectActiveRunSteering({
+    runId,
+    ownerId: identity.userId,
+    ...(steerToken ? { steerToken } : {}),
+    note,
+  });
+  if (outcome === "unauthorized") {
+    res.status(403).json({ ok: false, status: outcome });
+    return;
+  }
+  if (outcome === "not_found") {
+    res.status(404).json({ ok: false, status: outcome });
+    return;
+  }
+  if (outcome === "already_streaming_final") {
+    res.status(409).json({ ok: false, status: outcome });
+    return;
+  }
+  res.status(200).json({ ok: true, status: "injected" });
 }
 
 export async function handleCancelSwarmAgent(req: Request, res: Response): Promise<void> {

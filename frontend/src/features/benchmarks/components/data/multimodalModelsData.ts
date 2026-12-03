@@ -600,6 +600,7 @@ export const VIDEO_MODELS_DATA: {
 export const SPEECH_MODELS_DATA: {
   speechToText: MetricCardConfig;
   textToSpeech: MetricCardConfig;
+  providerVoiceTextToSpeech: MetricCardConfig;
   speechToSpeech: MetricCardConfig;
 } = {
   speechToText: {
@@ -648,11 +649,18 @@ export const SPEECH_MODELS_DATA: {
         color: "#4C1D95",
       },
       { name: "GPT Transcribe", creator: "openai", value: 3.3, label: "3.3%", color: "#171717" },
+      {
+        name: "Gemini 3.5\nTranscribe Live",
+        creator: "google",
+        value: 4.0,
+        label: "4%",
+        color: "#34A853",
+      },
     ],
   },
   textToSpeech: {
-    title: "Text to Speech",
-    subtitle: "Controlled Voice Arena Preference Elo",
+    title: "Text to Speech (Controlled Voice)",
+    subtitle: "Speech Arena Controlled Voice Preference Elo",
     accentColor: "#EAB308",
     metricLabel: "Higher is better",
     items: [
@@ -748,6 +756,70 @@ export const SPEECH_MODELS_DATA: {
       },
     ],
   },
+  providerVoiceTextToSpeech: {
+    title: "Text to Speech (Provider Voice)",
+    subtitle: "Speech Arena Provider Voice Preference Elo",
+    accentColor: "#34A853",
+    metricLabel: "Higher is better",
+    items: [
+      {
+        name: "Qwen-Audio-\n3.1-TTS-Plus",
+        creator: "alibaba",
+        value: 1349,
+        label: "1349",
+        color: "#FF6900",
+      },
+      {
+        name: "Eleven v4 Turbo",
+        creator: "elevenlabs",
+        value: 1345,
+        label: "1345",
+        color: "#10B981",
+      },
+      {
+        name: "Fish Audio\nS3 Pro",
+        creator: "fishaudio",
+        value: 1342,
+        label: "1342",
+        color: "#06B6D4",
+      },
+      {
+        name: "Eleven v4",
+        creator: "elevenlabs",
+        value: 1340,
+        label: "1340",
+        color: "#10B981",
+      },
+      {
+        name: "StepAudio\n3 TTS",
+        creator: "stepfun",
+        value: 1310,
+        label: "1310",
+        color: "#06B6D4",
+      },
+      {
+        name: "Sonic 3.6",
+        creator: "cartesia",
+        value: 1297,
+        label: "1297",
+        color: "#064E3B",
+      },
+      {
+        name: "Simba 3.5",
+        creator: "playht",
+        value: 1296,
+        label: "1296",
+        color: "#3B82F6",
+      },
+      {
+        name: "Gemini 3.8\nFlash TTS",
+        creator: "google",
+        value: 1285,
+        label: "1285",
+        color: "#34A853",
+      },
+    ],
+  },
   speechToSpeech: {
     title: "Speech to Speech",
     subtitle:
@@ -756,6 +828,13 @@ export const SPEECH_MODELS_DATA: {
     metricLabel: "Higher is better",
     items: [
       { name: "Grok Voice 3.0", creator: "spacexai", value: 86.9, label: "86.9", color: "#736CD3" },
+      {
+        name: "Gemini 4 Live\n(High)",
+        creator: "google",
+        value: 83.4,
+        label: "83.4",
+        color: "#34A853",
+      },
       {
         name: "GPT-Live-1\n(Astra, medium)",
         creator: "openai",

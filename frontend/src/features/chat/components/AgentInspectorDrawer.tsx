@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Check, Circle, X } from "lucide-react";
+import { ArrowLeft, ArrowUp, Check, Circle, X } from "lucide-react";
 import type { ChatSubagentNode, ChatSwarmState } from "@charan-interiors/contracts";
 import { SubagentProgressIndicator } from "./SubagentProgressIndicator";
 import { formatSubagentDuration } from "./subagentDuration";
@@ -9,6 +9,8 @@ interface AgentInspectorDrawerProps {
   agent: ChatSubagentNode;
   onClose: () => void;
   onSelectAgent?: (agentId: string) => void;
+  onMessageAgent?: (agent: ChatSubagentNode, prompt: string) => void;
+  childFollowUps?: ReadonlyArray<{ id: string; role: "user" | "assistant"; content: string }>;
   onCancelAgent?: (swarmId: string, agentId: string) => Promise<boolean>;
   onResizeStart?: (event: React.PointerEvent<HTMLDivElement>) => void;
   onResizeByKeyboard?: (delta: number) => void;
@@ -39,6 +41,8 @@ export function AgentInspectorDrawer({
   agent,
   onClose,
   onSelectAgent,
+  onMessageAgent,
+  childFollowUps = [],
   onCancelAgent,
   onResizeStart,
   onResizeByKeyboard,
@@ -51,6 +55,7 @@ export function AgentInspectorDrawer({
   const triggerRef = useRef<HTMLElement | null>(null);
   const [isMobileModal, setIsMobileModal] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
+  const [childPrompt, setChildPrompt] = useState("");
   const [now, setNow] = useState(() => Date.now());
   const result = agent.specialistResult;
   const hasStructuredResult = result && result.parseStatus !== "prose_fallback";
@@ -456,32 +461,85 @@ export function AgentInspectorDrawer({
                 </ul>
               </section>
             )}
+            {childFollowUps.length > 0 && (
+              <section aria-label="Child session follow-ups" className="space-y-2.5 pt-2 border-t border-neutral-100">
+                {childFollowUps.map((item) => (
+                  <div
+                    key={item.id}
+                    className={item.role === "user" ? "flex justify-end" : "text-[13px] leading-relaxed text-neutral-800"}
+                  >
+                    {item.role === "user" ? (
+                      <div className="max-w-[88%] rounded-2xl bg-neutral-100 px-3.5 py-2 text-[13px] text-neutral-900">
+                        {item.content}
+                      </div>
+                    ) : (
+                      <p className="whitespace-pre-wrap">{item.content}</p>
+                    )}
+                  </div>
+                ))}
+              </section>
+            )}
           </div>
         </div>
 
-        {canCancel && (
+        {(canCancel || onMessageAgent) ? (
           <footer className="shrink-0 border-t border-neutral-200 bg-white px-5 py-3 dark:border-neutral-200 dark:bg-white sm:px-7">
-            {onCancelAgent && (
-              <button
-                type="button"
-                disabled={isCancelling}
-                onClick={() => void cancelAgent()}
-                className="rounded-[6px] border-0 bg-[#f2f2f2] px-3 py-2 text-sm font-medium text-[#161616] hover:bg-[#e7e7e7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd] disabled:opacity-50"
-              >
-                {isCancelling ? "Stopping…" : "Stop agent"}
-              </button>
-            )}
-            <textarea
-              aria-label="Subagent composer is locked"
-              disabled
-              value="This agent is working independently…"
-              readOnly
-              rows={1}
-              className="mt-2 block w-full resize-none rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-neutral-600 disabled:cursor-not-allowed disabled:opacity-100 dark:border-neutral-200 dark:bg-neutral-50 dark:text-neutral-600"
-            />
+            <div className="mx-auto max-w-3xl space-y-2">
+              {canCancel && onCancelAgent && (
+                <button
+                  type="button"
+                  disabled={isCancelling}
+                  onClick={() => void cancelAgent()}
+                  className="rounded-full border border-neutral-200 bg-neutral-50 px-3 py-1 text-xs font-medium text-neutral-800 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:opacity-50"
+                >
+                  {isCancelling ? "Stopping…" : "Stop agent"}
+                </button>
+              )}
+              {onMessageAgent ? (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const trimmed = childPrompt.trim();
+                    if (!trimmed) return;
+                    onMessageAgent(agent, trimmed);
+                    setChildPrompt("");
+                  }}
+                  className="flex items-center gap-2 rounded-xl border border-neutral-200 bg-white px-3 py-1.5 shadow-2xs focus-within:border-neutral-400"
+                >
+                  <input
+                    type="text"
+                    value={childPrompt}
+                    onChange={(e) => setChildPrompt(e.target.value)}
+                    placeholder={
+                      canCancel
+                        ? `Steer ${agent.name} or queue follow-up…`
+                        : `Follow up with ${agent.name}…`
+                    }
+                    aria-label={`Message ${agent.name}`}
+                    className="min-w-0 flex-1 bg-transparent text-[13px] text-neutral-900 placeholder:text-neutral-400 focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!childPrompt.trim()}
+                    aria-label={`Send message to ${agent.name}`}
+                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-neutral-900 text-white transition-colors hover:bg-neutral-800 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400 border-0"
+                  >
+                    <ArrowUp size={14} strokeWidth={2.25} />
+                  </button>
+                </form>
+              ) : (
+                <textarea
+                  aria-label="Subagent composer is locked"
+                  disabled
+                  value="This agent is working independently…"
+                  readOnly
+                  rows={1}
+                  className="block w-full resize-none rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-neutral-600 disabled:cursor-not-allowed disabled:opacity-100 dark:border-neutral-200 dark:bg-neutral-50 dark:text-neutral-600"
+                />
+              )}
+            </div>
           </footer>
-        )}
-        {!canCancel && (
+        ) : (
           <footer className="shrink-0 border-t border-neutral-200 bg-white px-5 py-3 dark:border-neutral-200 dark:bg-white sm:px-7">
             <p className="mx-auto max-w-3xl text-xs text-neutral-500">This agent&apos;s preview is read-only.</p>
           </footer>

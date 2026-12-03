@@ -29,6 +29,8 @@ export type ComposerSlashCommandId =
   | "export"
   | "find"
   | "instructions"
+  | "plan"
+  | "schedule"
   | "clear";
 
 export interface ComposerSlashCommand {
@@ -59,6 +61,8 @@ export interface BuildSlashCommandsOptions {
   hasExport?: boolean;
   hasFind?: boolean;
   hasOpenCustomInstructions?: boolean;
+  hasPlan?: boolean;
+  hasSchedule?: boolean;
   hasDraftContent: boolean;
 }
 
@@ -330,6 +334,26 @@ export function buildSlashCommands(
       label: "Custom instructions",
       description: "Set how Sara should respond across chats",
       keywords: ["preferences", "tone", "behavior", "learning"],
+    });
+  }
+
+  if (options.hasPlan) {
+    commands.push({
+      id: "plan",
+      command: "/plan",
+      label: "Plan workflow",
+      description: "Outline a step-by-step plan and ask approval before acting",
+      keywords: ["steps", "roadmap", "checklist", "blueprint"],
+    });
+  }
+
+  if (options.hasSchedule) {
+    commands.push({
+      id: "schedule",
+      command: "/schedule",
+      label: "Schedule prompt",
+      description: "Turn a prompt into a recurring background run",
+      keywords: ["cron", "automation", "timer", "recurring"],
     });
   }
 

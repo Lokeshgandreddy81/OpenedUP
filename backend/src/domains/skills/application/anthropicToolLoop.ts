@@ -44,6 +44,7 @@ export interface AnthropicToolLoopOptions {
   signal?: AbortSignal;
   fetchFn?: (url: string, init: RequestInit) => Promise<Response>;
   onActivity?: (summary: string) => void;
+  consumeSteeringNotes?: () => string[];
   executeCustomTool?: (
     name: string,
     input: Record<string, unknown>
@@ -146,6 +147,14 @@ export async function runAnthropicToolLoop(
   while (iteration < maxIterations) {
     if (options.signal?.aborted) {
       break;
+    }
+    const steeringNotes = options.consumeSteeringNotes?.() ?? [];
+    if (steeringNotes.length > 0) {
+      conversationHistory.push({
+        role: "user",
+        content: `[Mid-turn steering from user]:\n${steeringNotes.join("\n\n")}`,
+      });
+      options.onActivity?.(`Steered turn: ${steeringNotes[steeringNotes.length - 1]!.slice(0, 90)}`);
     }
     iteration++;
 

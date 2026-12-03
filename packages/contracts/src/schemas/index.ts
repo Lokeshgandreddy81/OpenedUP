@@ -493,9 +493,17 @@ export const TokenUsageSchema = z.object({
   inputTokens: z.number().int().nonnegative().optional(),
   outputTokens: z.number().int().nonnegative().optional(),
   totalTokens: z.number().int().nonnegative().optional(),
+  cachedTokens: z.number().int().nonnegative().optional(),
 });
 
 export type TokenUsage = z.infer<typeof TokenUsageSchema>;
+
+export const ChatExecutionTraceSchema = z.object({
+  durationMs: z.number().int().nonnegative().optional(),
+  toolCallsCount: z.number().int().nonnegative().optional(),
+  stepsCount: z.number().int().nonnegative().optional(),
+  modelCallsCount: z.number().int().nonnegative().optional(),
+});
 
 export const ConversationMessageMetadataSchema = z.object({
   thinkingTime: z.string().max(100).optional(),
@@ -530,6 +538,7 @@ export const ConversationMessageMetadataSchema = z.object({
   modelUsed: z.string().max(200).optional(),
   providerUsed: z.string().max(100).optional(),
   usage: TokenUsageSchema.optional(),
+  executionTrace: ChatExecutionTraceSchema.optional(),
   swarmState: ChatSwarmStateSchema.optional(),
 });
 

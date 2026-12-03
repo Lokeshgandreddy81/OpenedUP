@@ -28,10 +28,14 @@ import {
   Trash2,
   MoreHorizontal,
   GitBranch,
+  MoveRight,
+  Route,
+  Shield,
+  ShieldCheck,
   Sparkles,
-  Zap,
   Minimize2,
 } from "lucide-react";
+import type { SandboxPolicyMode } from "../state/permissionGate";
 import {
   getChatModels,
   getModelMeta,
@@ -61,6 +65,14 @@ import {
 } from "./composerAutocomplete";
 import { ComposerAutocompleteMenu } from "./ComposerAutocompleteMenu";
 import { formatContextMeterSummary } from "../state/contextCompaction";
+import {
+  canNavigateHistoryOnKey,
+  loadPromptHistory,
+  navigatePromptHistory,
+  prependPromptHistory,
+  savePromptHistory,
+} from "../state/promptHistory";
+import { formatQuoteLocationLabel } from "../state/chatQuotes";
 import type { ArtifactItem } from "../../artifacts/services/artifactStore";
 import type { ProjectItem } from "../../projects/components/projectTypes";
 import type { SkillItem } from "../../skills";
@@ -146,6 +158,7 @@ interface ChatInputProps {
   onExportChat?: () => void;
   onOpenFind?: () => void;
   onOpenCustomInstructions?: () => void;
+  onOpenSchedulePrompt?: (initialPrompt: string) => void;
   onCompactContext?: () => void;
   canCompactContext?: boolean;
   isCompactingContext?: boolean;
@@ -156,6 +169,9 @@ interface ChatInputProps {
   artifacts?: readonly ArtifactItem[];
   quotes?: readonly ChatQuote[];
   onRemoveQuote?: (quoteId: string) => void;
+  onUpdateQuoteNote?: (quoteId: string, note: string) => void;
+  sandboxPolicy?: SandboxPolicyMode;
+  onChangeSandboxPolicy?: (policy: SandboxPolicyMode) => void;
 }
 
 const AVAILABLE_MODELS: AiModelOption[] = getChatModels().map((model) => ({
@@ -225,11 +241,11 @@ function renderSwarmModeIcon(mode: SwarmMode, size = 13, className = "shrink-0")
   const props = { size, strokeWidth: 1.85, className, "aria-hidden": true as const };
   switch (mode) {
     case "auto":
-      return <Sparkles {...props} />;
+      return <Route {...props} />;
     case "swarm":
       return <GitBranch {...props} />;
     case "off":
-      return <Zap {...props} />;
+      return <MoveRight {...props} />;
   }
 }
 
@@ -283,6 +299,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   onExportChat,
   onOpenFind,
   onOpenCustomInstructions,
+  onOpenSchedulePrompt,
   onCompactContext,
   canCompactContext = false,
   isCompactingContext = false,
@@ -293,10 +310,26 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   artifacts,
   quotes = [],
   onRemoveQuote,
+  onUpdateQuoteNote,
+  sandboxPolicy,
+  onChangeSandboxPolicy,
 }) => {
   const { user } = useChatAuth();
   const userId = user?.uid ?? null;
+  const [promptHistoryEntries, setPromptHistoryEntries] = useState<string[]>(() =>
+    loadPromptHistory(userId)
+  );
+  const promptHistoryNavRef = useRef<{ index: number; draft: string }>({
+    index: -1,
+    draft: "",
+  });
+  useEffect(() => {
+    setPromptHistoryEntries(loadPromptHistory(userId));
+    promptHistoryNavRef.current = { index: -1, draft: "" };
+  }, [userId]);
   const [text, setText] = useState(initialText);
+  const [editingQuoteId, setEditingQuoteId] = useState<string | null>(null);
+  const [editingQuoteNote, setEditingQuoteNote] = useState("");
   const [attachments, setAttachments] = useState<ChatAttachmentFile[]>([]);
   const [isReadingFiles, setIsReadingFiles] = useState(false);
   const [fileReadProgress, setFileReadProgress] = useState<{
@@ -537,6 +570,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       currentUserIdRef.current !== userId
     )
       return;
+    promptHistoryNavRef.current = { index: -1, draft: "" };
     setText(nextText);
   };
 
@@ -544,6 +578,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     if (draftUserId === userId && draftScope === draftScopeId) return;
     setDraftUserId(userId);
     setDraftScope(draftScopeId);
+    promptHistoryNavRef.current = { index: -1, draft: "" };
     setText("");
     setCursorPosition(0);
     setDismissedTriggerKey(null);
@@ -820,6 +855,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         hasExport: Boolean(onExportChat),
         hasFind: Boolean(onOpenFind),
         hasOpenCustomInstructions: Boolean(onOpenCustomInstructions),
+        hasPlan: true,
+        hasSchedule: Boolean(onOpenSchedulePrompt),
         hasDraftContent:
           visibleText.trim().length > 0 || visibleAttachments.length > 0,
       }),
@@ -842,6 +879,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       onExportChat,
       onOpenFind,
       onOpenCustomInstructions,
+      onOpenSchedulePrompt,
       visibleText,
       visibleAttachments.length,
     ]
@@ -959,6 +997,22 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       return;
     }
 
+    if (command.id === "plan") {
+      const planTemplate =
+        "Create a step-by-step plan with checkpoints and wait for approval before executing:\n";
+      const { nextText: planText, nextCursor: planCursor } = replaceTriggerToken(
+        visibleText,
+        activeTrigger,
+        planTemplate
+      );
+      setTextForCurrentDraft(planText);
+      setCursorPosition(planCursor);
+      setDismissedTriggerKey(null);
+      setMenuActiveIndex(0);
+      focusComposerAt(planCursor, true);
+      return;
+    }
+
     const { nextText, nextCursor } = replaceTriggerToken(
       visibleText,
       activeTrigger,
@@ -1025,7 +1079,12 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         onOpenFind?.();
         break;
       case "instructions":
+        opensExternalUi = true;
         onOpenCustomInstructions?.();
+        break;
+      case "schedule":
+        opensExternalUi = true;
+        onOpenSchedulePrompt?.(nextText.trim());
         break;
     }
 
@@ -1155,6 +1214,39 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       }
     }
 
+    if ((e.key === "ArrowUp" || e.key === "ArrowDown") && !e.nativeEvent.isComposing) {
+      const el = e.currentTarget;
+      const selectionStart = el.selectionStart ?? text.length;
+      const selectionEnd = el.selectionEnd ?? text.length;
+      if (
+        canNavigateHistoryOnKey(
+          e.key,
+          text,
+          selectionStart,
+          selectionEnd,
+          promptHistoryNavRef.current.index >= 0
+        )
+      ) {
+        const step = navigatePromptHistory(
+          { entries: promptHistoryEntries, ...promptHistoryNavRef.current },
+          e.key === "ArrowUp" ? "up" : "down",
+          text
+        );
+        if (step) {
+          e.preventDefault();
+          promptHistoryNavRef.current = { index: step.index, draft: step.draft };
+          setText(step.text);
+          setCursorPosition(step.text.length);
+          window.requestAnimationFrame(() => {
+            if (!textareaRef.current) return;
+            const len = step.text.length;
+            textareaRef.current.setSelectionRange(len, len);
+          });
+          return;
+        }
+      }
+    }
+
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       if (!isThinking || onQueueMessage) handleSubmit();
@@ -1204,6 +1296,14 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       attachments
     );
     if (didSend === false) return;
+    if (trimmed) {
+      setPromptHistoryEntries((previous) => {
+        const next = prependPromptHistory(previous, trimmed);
+        savePromptHistory(userId, next);
+        return next;
+      });
+    }
+    promptHistoryNavRef.current = { index: -1, draft: "" };
     setText("");
     setCursorPosition(0);
     setDismissedTriggerKey(null);
@@ -1365,7 +1465,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                     onClick={() => onSendQueuedNow(queuedMessage.id)}
                     disabled={isDispatchPending}
                     aria-label={`Steer with queued message ${index + 1}`}
-                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-wait disabled:opacity-50 dark:text-neutral-500 dark:hover:bg-neutral-100 dark:hover:text-neutral-800"
+                    title="Inject into the current turn without stopping in-progress work"
+                    className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-wait disabled:opacity-50 dark:text-neutral-500 dark:hover:bg-neutral-100 dark:hover:text-neutral-800"
                   >
                     <CornerDownRight size={16} aria-hidden="true" />
                     {isDispatchPending ? "Starting…" : "Steer"}
@@ -1476,26 +1577,88 @@ export const ChatInput: React.FC<ChatInputProps> = ({
               {quotes.map((quote) => {
                 const snippet =
                   quote.text.length > 90 ? `${quote.text.slice(0, 90)}…` : quote.text;
+                const locationLabel = formatQuoteLocationLabel(quote);
+                const isEditingNote = editingQuoteId === quote.id;
                 return (
                   <div
                     key={quote.id}
-                    className="inline-flex max-w-full items-center gap-2 rounded-xl border border-neutral-200 bg-neutral-50 px-2.5 py-1.5 text-xs text-neutral-700"
+                    className="inline-flex max-w-full flex-col gap-1 rounded-xl border border-neutral-200 bg-neutral-50 px-2.5 py-1.5 text-xs text-neutral-700"
                   >
-                    <span className="h-3.5 w-0.5 shrink-0 rounded-full bg-neutral-400" aria-hidden="true" />
-                    <span className="truncate max-w-[260px] sm:max-w-[360px]" title={quote.text}>
-                      {snippet}
-                    </span>
-                    {onRemoveQuote && (
-                      <button
-                        type="button"
-                        onClick={() => onRemoveQuote(quote.id)}
-                        className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-neutral-400 hover:bg-neutral-200 hover:text-neutral-700 border-0 bg-transparent p-0"
-                        aria-label="Remove quote"
-                        title="Remove quote"
-                      >
-                        <X size={11} strokeWidth={2.2} />
-                      </button>
-                    )}
+                    <div className="flex items-center gap-2">
+                      <span className="h-3.5 w-0.5 shrink-0 rounded-full bg-neutral-400" aria-hidden="true" />
+                      {locationLabel && (
+                        <span className="shrink-0 rounded-full bg-neutral-200/70 px-1.5 py-0.5 font-mono text-[10px] font-medium text-neutral-700 tabular-nums">
+                          {locationLabel}
+                        </span>
+                      )}
+                      <span className="truncate max-w-[240px] sm:max-w-[320px]" title={quote.text}>
+                        {snippet}
+                      </span>
+                      {onUpdateQuoteNote && !isEditingNote && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingQuoteId(quote.id);
+                            setEditingQuoteNote(quote.note ?? "");
+                          }}
+                          className="shrink-0 rounded-full bg-white px-1.5 py-0.5 text-[10px] font-medium text-neutral-600 border border-neutral-200 hover:bg-neutral-100 hover:text-neutral-900"
+                          aria-label={quote.note ? "Edit quote note" : "Add note to quote"}
+                        >
+                          {quote.note ? "Edit note" : "+ Note"}
+                        </button>
+                      )}
+                      {onRemoveQuote && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (editingQuoteId === quote.id) setEditingQuoteId(null);
+                            onRemoveQuote(quote.id);
+                          }}
+                          className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-neutral-400 hover:bg-neutral-200 hover:text-neutral-700 border-0 bg-transparent p-0"
+                          aria-label="Remove quote"
+                          title="Remove quote"
+                        >
+                          <X size={11} strokeWidth={2.2} />
+                        </button>
+                      )}
+                    </div>
+                    {isEditingNote ? (
+                      <div className="flex items-center gap-1.5 pl-2.5">
+                        <input
+                          type="text"
+                          value={editingQuoteNote}
+                          onChange={(e) => setEditingQuoteNote(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              onUpdateQuoteNote?.(quote.id, editingQuoteNote.trim());
+                              setEditingQuoteId(null);
+                            } else if (e.key === "Escape") {
+                              e.preventDefault();
+                              setEditingQuoteId(null);
+                            }
+                          }}
+                          placeholder="Add comment note…"
+                          aria-label="Comment note"
+                          autoFocus
+                          className="min-w-0 flex-1 rounded-md border border-neutral-200 bg-white px-2 py-0.5 text-[11px] text-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-400"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onUpdateQuoteNote?.(quote.id, editingQuoteNote.trim());
+                            setEditingQuoteId(null);
+                          }}
+                          className="rounded-md bg-neutral-900 px-2 py-0.5 text-[10px] font-medium text-white hover:bg-neutral-800 border-0"
+                        >
+                          Save
+                        </button>
+                      </div>
+                    ) : quote.note ? (
+                      <p className="pl-2.5 text-[11px] font-medium text-neutral-800">
+                        {quote.note}
+                      </p>
+                    ) : null}
                   </div>
                 );
               })}
@@ -2397,8 +2560,9 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 )}
               </div>
 
+              <div className="mr-auto flex min-w-0 items-center gap-0.5">
               {showSwarmSelector && (
-                <div className="relative mr-auto" ref={swarmMenuRef}>
+                <div className="relative" ref={swarmMenuRef}>
                   <button
                     type="button"
                     data-testid="chat-swarm-mode-trigger"
@@ -2494,6 +2658,59 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 </div>
               )}
 
+              {supportsEffort && (
+                <button
+                  type="button"
+                  data-testid="chat-effort-pill"
+                  onClick={() => {
+                    if (effortOptions.length <= 1) return;
+                    const idx = effortOptions.findIndex((o) => o.level === selectedEffort);
+                    const next = effortOptions[(idx + 1) % effortOptions.length] ?? effortOptions[0];
+                    if (next) updateEffort(next.level);
+                  }}
+                  aria-label={`Reasoning effort: ${selectedEffort}. Click to cycle effort`}
+                  title={`Reasoning effort: ${selectedEffort} (click to cycle)`}
+                  className="hidden sm:inline-flex h-[28px] shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11.5px] font-[440] text-neutral-600 transition-colors hover:bg-neutral-100/80 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer"
+                >
+                  <Sparkles size={12} strokeWidth={1.75} className="text-neutral-500" aria-hidden="true" />
+                  <span className="tabular-nums">{selectedEffort}</span>
+                </button>
+              )}
+
+              {sandboxPolicy && onChangeSandboxPolicy && (
+                <button
+                  type="button"
+                  data-testid="chat-sandbox-policy-pill"
+                  onClick={() =>
+                    onChangeSandboxPolicy(sandboxPolicy === "ask" ? "auto" : "ask")
+                  }
+                  aria-pressed={sandboxPolicy === "auto"}
+                  aria-label={
+                    sandboxPolicy === "ask"
+                      ? "Approval gate: Ask before workspace edits"
+                      : "Approval gate: Auto-approve workspace edits"
+                  }
+                  title={
+                    sandboxPolicy === "ask"
+                      ? "Ask before consequential edits (click to auto-approve)"
+                      : "Auto-approving edits for this session (click to ask first)"
+                  }
+                  className={`hidden sm:inline-flex h-[28px] shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer ${
+                    sandboxPolicy === "auto"
+                      ? "bg-neutral-100 text-neutral-900 font-medium"
+                      : "font-[440] text-neutral-600 hover:bg-neutral-100/80 hover:text-neutral-950"
+                  }`}
+                >
+                  {sandboxPolicy === "auto" ? (
+                    <ShieldCheck size={12} strokeWidth={1.85} className="text-emerald-700" aria-hidden="true" />
+                  ) : (
+                    <Shield size={12} strokeWidth={1.75} className="text-neutral-500" aria-hidden="true" />
+                  )}
+                  <span>{sandboxPolicy === "auto" ? "Auto edits" : "Ask edits"}</span>
+                </button>
+              )}
+              </div>
+
               {showContextMeter && contextUsage && contextMeter && (
                 <div className="relative shrink-0" ref={contextMenuRef}>
                   <button
@@ -2582,40 +2799,68 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                       role="dialog"
                       aria-label="Context window usage"
                       onClick={(e) => e.stopPropagation()}
-                      className={`absolute right-0 w-64 rounded-2xl bg-white border-0 shadow-2xl ring-1 ring-black/5 p-3 z-50 text-[12px] text-neutral-700 select-none max-md:fixed max-md:left-2 max-md:right-2 max-md:top-auto max-md:w-auto max-md:bottom-[calc(5rem+env(safe-area-inset-bottom))] max-md:mb-0 ${
+                      className={`absolute right-0 w-[264px] rounded-xl bg-white border-0 shadow-xl ring-1 ring-black/[0.06] overflow-hidden z-50 text-[12px] text-neutral-700 select-none animate-in fade-in zoom-in-95 duration-100 max-md:fixed max-md:left-2 max-md:right-2 max-md:top-auto max-md:w-auto max-md:bottom-[calc(5rem+env(safe-area-inset-bottom))] max-md:mb-0 ${
                         contextMenuDirection === "up" ? "bottom-full mb-2" : "top-full mt-2"
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-medium text-neutral-900">Context window</span>
-                        <span className="font-mono text-[11px] font-medium text-neutral-900 tabular-nums">
+                      <div className="flex items-center justify-between gap-2 border-b border-neutral-100 bg-neutral-50/50 px-3 py-2.5">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <span className="text-[13px] font-[530] tracking-[-0.04px] text-neutral-900">
+                            Context
+                          </span>
+                          {contextUsage.hasCheckpoint && (
+                            <span className="rounded-full border border-neutral-200 bg-white px-1.5 py-0.5 text-[10px] font-medium leading-none text-neutral-600">
+                              Compacted
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[13px] font-[530] tracking-[-0.04px] text-neutral-900 tabular-nums">
                           {contextMeter.formattedPercent}
                         </span>
                       </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-neutral-100 mt-2">
-                        <div
-                          className={`h-full rounded-full transition-all ${
-                            contextMeter.tone === "warning"
-                              ? "bg-neutral-700"
-                              : "bg-neutral-900"
-                          }`}
-                          style={{ width: `${contextMeter.percent}%` }}
-                        />
+
+                      <div className="px-3 py-2.5 space-y-2.5">
+                        <div className="relative h-1 w-full overflow-hidden rounded-full bg-neutral-100">
+                          <div
+                            className={`h-full rounded-full transition-all ${
+                              contextMeter.tone === "warning"
+                                ? "bg-neutral-700"
+                                : "bg-neutral-900"
+                            }`}
+                            style={{ width: `${contextMeter.percent}%` }}
+                          />
+                          <span
+                            aria-hidden="true"
+                            title="Auto-compact threshold (80%)"
+                            className="pointer-events-none absolute inset-y-0 left-[80%] w-px bg-neutral-300"
+                          />
+                        </div>
+
+                        <dl className="space-y-1 text-[12px] leading-5 tracking-[-0.02px]">
+                          <div className="flex items-center justify-between gap-2">
+                            <dt className="text-neutral-500">Tokens</dt>
+                            <dd className="font-medium text-neutral-900 tabular-nums">
+                              ~{contextMeter.formattedUsed}{" "}
+                              <span className="font-normal text-neutral-400">
+                                / {contextMeter.formattedLimit}
+                              </span>
+                            </dd>
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <dt className="text-neutral-500">Turns</dt>
+                            <dd className="text-neutral-700 tabular-nums">
+                              {contextUsage.messageCount}{" "}
+                              {contextUsage.messageCount === 1 ? "message" : "messages"}
+                            </dd>
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <dt className="text-neutral-500">Auto-compact</dt>
+                            <dd className="text-neutral-500 tabular-nums">At 80%</dd>
+                          </div>
+                        </dl>
                       </div>
-                      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5">
-                        <span className="tabular-nums font-mono text-[11px] text-neutral-500">
-                          ~{contextMeter.formattedUsed} / {contextMeter.formattedLimit} tokens
-                        </span>
-                        {contextUsage.hasCheckpoint && (
-                          <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-medium text-neutral-600">
-                            Checkpoint active
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[11px] text-neutral-400 mt-1.5 leading-4">
-                        Auto-compacts at 80% to preserve long-chat speed.
-                      </p>
-                      <div className="mt-2.5 pt-2 border-t border-neutral-100">
+
+                      <div className="border-t border-neutral-100 p-1.5">
                         {contextUsage.isCompacting ? (
                           <button
                             type="button"
@@ -2623,40 +2868,54 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                               contextUsage.onCancelCompact?.();
                               setIsContextMenuOpen(false);
                             }}
-                            className="w-full text-left px-2.5 py-2 rounded-xl flex items-center gap-2 text-[12px] font-medium text-neutral-800 hover:bg-neutral-50 transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                            className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg text-[12px] font-medium text-neutral-900 hover:bg-neutral-100/80 transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                           >
-                            <LoaderCircle
-                              size={14}
-                              className="animate-spin text-neutral-600 shrink-0"
-                              aria-hidden="true"
-                            />
-                            <span>Cancel compaction</span>
+                            <span className="flex items-center gap-2">
+                              <LoaderCircle
+                                size={13}
+                                className="animate-spin text-neutral-600 shrink-0"
+                                aria-hidden="true"
+                              />
+                              <span>Cancel compaction</span>
+                            </span>
+                            <span className="text-[11px] font-normal text-neutral-400">Running</span>
                           </button>
                         ) : (
-                          <>
-                            <button
-                              type="button"
-                              disabled={!contextUsage.canCompact}
-                              onClick={() => {
-                                contextUsage.onCompact();
-                                setIsContextMenuOpen(false);
-                              }}
-                              className="w-full text-left px-2.5 py-2 rounded-xl flex items-center gap-2 text-[12px] font-medium text-neutral-800 hover:bg-neutral-50 transition-colors cursor-pointer border-0 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-                            >
+                          <button
+                            type="button"
+                            disabled={!contextUsage.canCompact}
+                            title={
+                              !contextUsage.canCompact
+                                ? contextUsage.disabledReason
+                                : "Summarize older messages (/compact)"
+                            }
+                            onClick={() => {
+                              contextUsage.onCompact();
+                              setIsContextMenuOpen(false);
+                            }}
+                            className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg text-[12px] font-medium text-neutral-900 hover:bg-neutral-100/80 transition-colors cursor-pointer border-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                          >
+                            <span className="flex items-center gap-2">
                               <Minimize2
-                                size={14}
+                                size={13}
                                 strokeWidth={1.75}
                                 className="text-neutral-600 shrink-0"
                                 aria-hidden="true"
                               />
                               <span>Compact context</span>
-                            </button>
-                            {!contextUsage.canCompact && contextUsage.disabledReason && (
-                              <p className="mt-1 text-[11px] text-neutral-400">
-                                {contextUsage.disabledReason}
-                              </p>
+                            </span>
+                            {contextUsage.canCompact ? (
+                              <kbd className="rounded border border-neutral-200 bg-neutral-50 px-1.5 py-0.5 font-mono text-[10px] font-normal text-neutral-500">
+                                /compact
+                              </kbd>
+                            ) : (
+                              contextUsage.disabledReason && (
+                                <span className="truncate max-w-[115px] text-[11px] font-normal text-neutral-400 tabular-nums">
+                                  {contextUsage.disabledReason.replace("Needs at least ", "Min ")}
+                                </span>
+                              )
                             )}
-                          </>
+                          </button>
                         )}
                       </div>
                     </div>

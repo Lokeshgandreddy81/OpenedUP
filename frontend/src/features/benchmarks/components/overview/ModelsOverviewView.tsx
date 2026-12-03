@@ -1646,6 +1646,10 @@ export const ModelsOverviewView: React.FC = () => {
     () => filterConfig(SPEECH_MODELS_DATA.textToSpeech),
     [filterConfig]
   );
+  const filteredProviderVoiceTextToSpeech = useMemo(
+    () => filterConfig(SPEECH_MODELS_DATA.providerVoiceTextToSpeech),
+    [filterConfig]
+  );
   const filteredSpeechToSpeech = useMemo(
     () => filterConfig(SPEECH_MODELS_DATA.speechToSpeech),
     [filterConfig]
@@ -1886,21 +1890,31 @@ export const ModelsOverviewView: React.FC = () => {
           <>
             {/* Speech to text */}
             <div className="mx-auto w-full max-w-5xl">
-              <BenchmarkBarCard config={filteredSpeechToText} />
+              <BenchmarkBarCard key={`stt-${creatorFilter}`} config={filteredSpeechToText} />
             </div>
 
             <div aria-hidden="true" className="w-full border-t border-transparent" />
 
-            {/* Text to speech */}
+            {/* Text to speech (Provider Voice) */}
             <div className="mx-auto w-full max-w-5xl">
-              <BenchmarkBarCard config={filteredTextToSpeech} />
+              <BenchmarkBarCard
+                key={`tts-provider-${creatorFilter}`}
+                config={filteredProviderVoiceTextToSpeech}
+              />
+            </div>
+
+            <div aria-hidden="true" className="w-full border-t border-transparent" />
+
+            {/* Text to speech (Controlled Voice) */}
+            <div className="mx-auto w-full max-w-5xl">
+              <BenchmarkBarCard key={`tts-${creatorFilter}`} config={filteredTextToSpeech} />
             </div>
 
             <div aria-hidden="true" className="w-full border-t border-transparent" />
 
             {/* Speech to speech */}
             <div className="mx-auto w-full max-w-5xl">
-              <BenchmarkBarCard config={filteredSpeechToSpeech} />
+              <BenchmarkBarCard key={`sts-${creatorFilter}`} config={filteredSpeechToSpeech} />
             </div>
           </>
         )}

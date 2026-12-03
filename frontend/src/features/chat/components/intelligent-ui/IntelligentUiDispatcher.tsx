@@ -108,6 +108,7 @@ function renderVisual(
           key={interactiveUiBlockId ?? "ripple-calculator"}
           data={payload}
           stateKey={stateKey}
+          onDiscussScenario={onSelectSuggestion}
         />
       );
     }

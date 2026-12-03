@@ -73,6 +73,11 @@ export const CREATOR_BRAND_COLORS: Record<string, string> = {
   celeris: "#FF8A75",
   swissaiinitiative: "#BEE9FA",
   deepcogito: "#5080EC",
+  fishaudio: "#06B6D4",
+  playht: "#3B82F6",
+  heygen: "#06B6D4",
+  assemblyai: "#3B82F6",
+  deepgram: "#4C1D95",
 };
 
 /**
@@ -150,6 +155,11 @@ export const CREATOR_DISPLAY_NAMES: Record<string, string> = {
   celeris: "Celeris",
   swissaiinitiative: "Swiss AI Initiative",
   deepcogito: "Deep Cogito",
+  fishaudio: "Fish Audio",
+  playht: "Speechify / PlayHT",
+  heygen: "HeyGen",
+  assemblyai: "AssemblyAI",
+  deepgram: "Deepgram",
 };
 
 /**

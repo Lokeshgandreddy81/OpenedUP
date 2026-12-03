@@ -1,5 +1,7 @@
 import type {
   ChatClarificationRequest,
+  ChatPermissionActionKind,
+  ChatPermissionRequest,
   ChatProgressEvent,
   ChatProgressTask,
 } from "@charan-interiors/contracts";
@@ -8,6 +10,7 @@ const TAGS = {
   plan: { open: "<sara_plan>", close: "</sara_plan>" },
   task: { open: "<sara_task>", close: "</sara_task>" },
   clarification: { open: "<sara_clarify>", close: "</sara_clarify>" },
+  permission: { open: "<sara_permission>", close: "</sara_permission>" },
   legacy: { open: "<sara_progress>", close: "</sara_progress>" },
 } as const;
 
@@ -158,6 +161,68 @@ function normalizeClarification(raw: string): ChatClarificationRequest | null {
   }
 }
 
+const VALID_PERMISSION_KINDS = new Set<ChatPermissionActionKind>([
+  "workspace_write",
+  "project_mutation",
+  "chapter_mutation",
+  "bulk_mutation",
+  "external_call",
+  "sandbox_exec",
+]);
+
+function normalizePermission(raw: string): ChatPermissionRequest | null {
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const id = typeof parsed.id === "string" ? parsed.id.trim().toLowerCase() : "";
+    const title =
+      typeof parsed.title === "string"
+        ? parsed.title.replace(/\s+/g, " ").trim().slice(0, 100)
+        : "";
+    const actionKind =
+      typeof parsed.actionKind === "string" &&
+      VALID_PERMISSION_KINDS.has(parsed.actionKind as ChatPermissionActionKind)
+        ? (parsed.actionKind as ChatPermissionActionKind)
+        : null;
+    const target =
+      typeof parsed.target === "string"
+        ? parsed.target.replace(/\s+/g, " ").trim().slice(0, 120)
+        : "";
+    const summary =
+      typeof parsed.summary === "string"
+        ? parsed.summary.replace(/\s+/g, " ").trim().slice(0, 240)
+        : "";
+    if (!/^[a-z0-9][a-z0-9_-]{0,48}$/.test(id) || !title || !actionKind || !target || !summary) {
+      return null;
+    }
+    const details = Array.isArray(parsed.details)
+      ? parsed.details
+          .filter((item): item is string => typeof item === "string" && Boolean(item.trim()))
+          .map((item) => item.replace(/\s+/g, " ").trim().slice(0, 160))
+          .slice(0, 5)
+      : undefined;
+    const sandboxScope =
+      parsed.sandboxScope === "workspace" ||
+      parsed.sandboxScope === "read_only" ||
+      parsed.sandboxScope === "external"
+        ? parsed.sandboxScope
+        : undefined;
+    const effort =
+      typeof parsed.effort === "string" ? parsed.effort.trim().slice(0, 32) : undefined;
+    return {
+      id,
+      title,
+      actionKind,
+      target,
+      summary,
+      ...(details && details.length > 0 ? { details } : {}),
+      ...(sandboxScope ? { sandboxScope } : {}),
+      ...(effort ? { effort } : {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
 /** Removes model-authored progress metadata from answer text and emits only validated events. */
 export function createChatProgressDeltaHandler(
   onDelta: (delta: string) => void,
@@ -174,6 +239,7 @@ export function createChatProgressDeltaHandler(
   let progressEvents = 0;
   let legacyUpdates = 0;
   let clarificationRequested = false;
+  let permissionRequested = false;
 
   const pushAnswer = (text: string) => {
     if (!text) return;
@@ -212,11 +278,20 @@ export function createChatProgressDeltaHandler(
       return;
     }
     if (tag === "clarification") {
-      if (clarificationRequested || answer.trim() || planIds.size > 0) return;
+      if (clarificationRequested || permissionRequested || answer.trim() || planIds.size > 0) return;
       const clarification = normalizeClarification(raw);
       if (!clarification) return;
       clarificationRequested = true;
       onProgress?.({ type: "clarification", ...clarification });
+      progressEvents += 1;
+      return;
+    }
+    if (tag === "permission") {
+      if (permissionRequested || clarificationRequested) return;
+      const permission = normalizePermission(raw);
+      if (!permission) return;
+      permissionRequested = true;
+      onProgress?.({ type: "permission", ...permission });
       progressEvents += 1;
       return;
     }
@@ -265,7 +340,7 @@ export function createChatProgressDeltaHandler(
         buffer = buffer.slice(closeAt + close.length);
         frame = "";
         metadataTag = null;
-        mode = clarificationRequested ? "discard" : "text";
+        mode = clarificationRequested || permissionRequested ? "discard" : "text";
         continue;
       }
 

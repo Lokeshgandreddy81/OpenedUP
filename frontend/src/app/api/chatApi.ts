@@ -38,6 +38,34 @@ export async function cancelSubagent(
   }
 }
 
+export async function steerActiveRun(params: {
+  runId: string;
+  message: string;
+  steerToken?: string | null;
+  expectedUserId?: string;
+}): Promise<"injected" | "already_streaming_final" | "unavailable"> {
+  try {
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (params.steerToken) {
+      headers["X-Chat-Run-Token"] = params.steerToken;
+    }
+    const url = `/api/chat/runs/${encodeURIComponent(params.runId)}/steer`;
+    const init: RequestInit = {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ message: params.message }),
+    };
+    const response = params.expectedUserId
+      ? await authenticatedChatFetch(url, init, params.expectedUserId)
+      : await fetch(url, init);
+    if (response.ok) return "injected";
+    if (response.status === 409) return "already_streaming_final";
+    return "unavailable";
+  } catch {
+    return "unavailable";
+  }
+}
+
 export function formatChatRequestError(payload: unknown, status: number): string {
   const data = payload && typeof payload === "object" ? (payload as Record<string, unknown>) : {};
   const message = typeof data.error === "string" ? data.error : `Chat request failed (${status}).`;

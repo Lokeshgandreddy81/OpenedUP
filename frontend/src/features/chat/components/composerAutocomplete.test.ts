@@ -454,3 +454,26 @@ test("replaceTriggerToken replaces only the trigger range and returns exact next
   assert.equal(result.nextCursor, 22);
   assert.equal(result.nextText.slice(result.nextCursor), " and summarize");
 });
+
+test("buildSlashCommands exposes /plan and /schedule workflow shortcuts when enabled", () => {
+  const withoutWorkflows = buildSlashCommands(makeSlashOptions());
+  assert.equal(
+    withoutWorkflows.some((cmd) => cmd.id === "plan" || cmd.id === "schedule"),
+    false
+  );
+
+  const withWorkflows = buildSlashCommands(
+    makeSlashOptions({ hasPlan: true, hasSchedule: true })
+  );
+  const planCmd = withWorkflows.find((cmd) => cmd.id === "plan");
+  const scheduleCmd = withWorkflows.find((cmd) => cmd.id === "schedule");
+  assert.ok(planCmd);
+  assert.equal(planCmd.command, "/plan");
+  assert.equal(planCmd.label, "Plan workflow");
+  assert.ok(scheduleCmd);
+  assert.equal(scheduleCmd.command, "/schedule");
+  assert.equal(scheduleCmd.label, "Schedule prompt");
+
+  const scheduleMatches = filterSlashCommands(withWorkflows, "sched");
+  assert.equal(scheduleMatches[0]?.id, "schedule");
+});

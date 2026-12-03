@@ -369,7 +369,8 @@ test("AppendConversationMessageRequestSchema: retains persisted metadata.swarmSt
     role: "assistant",
     content: "Synthesized answer.",
     metadata: {
-      usage: { inputTokens: 1200, outputTokens: 320, totalTokens: 1520 },
+      usage: { inputTokens: 1200, outputTokens: 320, totalTokens: 1520, cachedTokens: 640 },
+      executionTrace: { durationMs: 14000, toolCallsCount: 3, stepsCount: 4, modelCallsCount: 2 },
       swarmState: {
         swarmId: "swarm-persist-1",
         goal: "Audit reliability",
@@ -443,6 +444,13 @@ test("AppendConversationMessageRequestSchema: retains persisted metadata.swarmSt
       inputTokens: 1200,
       outputTokens: 320,
       totalTokens: 1520,
+      cachedTokens: 640,
+    });
+    assert.deepEqual(parsed.data.metadata?.executionTrace, {
+      durationMs: 14000,
+      toolCallsCount: 3,
+      stepsCount: 4,
+      modelCallsCount: 2,
     });
     assert.equal(parsed.data.metadata?.swarmState?.swarmId, "swarm-persist-1");
     assert.equal(parsed.data.metadata?.swarmState?.agents[0]?.specialistResult?.headline, "Edge cache minimizes latency.");

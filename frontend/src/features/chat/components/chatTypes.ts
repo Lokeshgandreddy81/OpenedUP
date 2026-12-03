@@ -1,5 +1,10 @@
 import type { ChatAttachmentFile } from "../../../app/files/chatAttachments";
-import type { ChatProgressTask, ChatSwarmState, TokenUsage } from "@charan-interiors/contracts";
+import type {
+  ChatExecutionTrace,
+  ChatProgressTask,
+  ChatSwarmState,
+  TokenUsage,
+} from "@charan-interiors/contracts";
 
 export type ChatMessageAttachment = {
   id?: string;
@@ -25,6 +30,10 @@ export interface ChatQuote {
   text: string;
   sourceMessageId?: string;
   sourceLabel?: string;
+  startLine?: number;
+  endLine?: number;
+  language?: string;
+  note?: string;
 }
 
 export interface ResponseVersion {
@@ -47,6 +56,7 @@ export interface ChatMessage {
   tokensPerSecond?: number;
   sources?: ChatSource[];
   usage?: TokenUsage;
+  executionTrace?: ChatExecutionTrace;
   taskPlan?: ChatProgressTask[];
   swarmState?: ChatSwarmState;
   actionChips?: string[];

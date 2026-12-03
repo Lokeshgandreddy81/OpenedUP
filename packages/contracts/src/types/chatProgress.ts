@@ -144,6 +144,13 @@ export interface ChatSwarmState {
   digest?: ChatSwarmDigest;
 }
 
+export interface ChatExecutionTrace {
+  durationMs?: number;
+  toolCallsCount?: number;
+  stepsCount?: number;
+  modelCallsCount?: number;
+}
+
 export interface ChatClarificationOption {
   id: string;
   label: string;
@@ -161,6 +168,25 @@ export interface ChatClarificationRequest {
   questions: ChatClarificationQuestion[];
 }
 
+export type ChatPermissionActionKind =
+  | "workspace_write"
+  | "project_mutation"
+  | "chapter_mutation"
+  | "bulk_mutation"
+  | "external_call"
+  | "sandbox_exec";
+
+export interface ChatPermissionRequest {
+  id: string;
+  title: string;
+  actionKind: ChatPermissionActionKind;
+  target: string;
+  summary: string;
+  details?: string[];
+  sandboxScope?: "workspace" | "read_only" | "external";
+  effort?: string;
+}
+
 export type ChatProgressEvent =
   | { type: "plan"; tasks: ChatProgressTask[] }
   | { type: "task"; taskId: string; status: Exclude<ChatTaskStatus, "pending"> }
@@ -174,6 +200,7 @@ export type ChatProgressEvent =
       status?: "active" | "completed" | "failed";
     }
   | ({ type: "clarification" } & ChatClarificationRequest)
+  | ({ type: "permission" } & ChatPermissionRequest)
   | {
       type: "swarm_started";
       swarmId: string;

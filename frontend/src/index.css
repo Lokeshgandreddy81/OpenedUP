@@ -1811,8 +1811,7 @@ select:focus-visible,
   gap: 0.35rem;
 }
 .assistant-code-expand,
-.assistant-code-copy,
-.assistant-code-wrap {
+.assistant-code-copy {
   display: inline-flex;
   min-height: 1.55rem;
   align-items: center;
@@ -1831,21 +1830,14 @@ select:focus-visible,
     color 140ms ease;
 }
 .assistant-code-expand:hover,
-.assistant-code-copy:hover,
-.assistant-code-wrap:hover,
-.assistant-code-wrap[aria-pressed="true"] {
+.assistant-code-copy:hover {
   background: rgba(0, 0, 0, 0.085);
   color: #161616;
 }
 .assistant-code-expand:focus-visible,
-.assistant-code-copy:focus-visible,
-.assistant-code-wrap:focus-visible {
+.assistant-code-copy:focus-visible {
   outline: 2px solid #3b5cf6;
   outline-offset: 2px;
-}
-.assistant-code-wrap-lines pre code {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 .assistant-markdown pre {
   box-sizing: border-box;
@@ -1911,8 +1903,15 @@ select:focus-visible,
 .assistant-code-with-line-numbers pre code .assistant-code-line:hover .assistant-code-line-number {
   color: #525252;
 }
-.assistant-code-wrap-lines pre code .assistant-code-line {
-  overflow-wrap: anywhere;
+.assistant-code-line-number-btn {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.assistant-markdown pre code .assistant-code-line-selected {
+  border-radius: 0.2rem;
+  background: #f0f4ff;
+  box-shadow: inset 2px 0 #3b5cf6;
 }
 .assistant-markdown pre code .assistant-code-line-reference {
   border-radius: 0.2rem;
