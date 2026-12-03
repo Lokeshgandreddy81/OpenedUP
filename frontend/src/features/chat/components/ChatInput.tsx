@@ -14,7 +14,6 @@ import {
   Square,
   ArrowUp,
   Check,
-  FileText,
   LoaderCircle,
   Paperclip,
   Boxes,
@@ -52,6 +51,7 @@ import {
 } from "../../../app/files/chatAttachments";
 import type { AiModelId, AiModelOption, ChatQuote, EffortLevel, SwarmMode } from "./chatTypes";
 import { ImageLightboxModal } from "./ImageLightboxModal";
+import { ComposerAttachments } from "./ComposerAttachments";
 import {
   buildMentionItems,
   buildSlashCommands,
@@ -1671,106 +1671,13 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             </div>
           )}
 
-          {(visibleAttachments.length > 0 || visibleIsReadingFiles) && (
-            <div
-              className="flex flex-wrap items-center gap-2.5 px-1 py-1 animate-in fade-in slide-in-from-bottom-1 duration-150"
-              aria-label="Attached files"
-            >
-              {visibleAttachments.map((file) => {
-                const previewUrl =
-                  file.previewUrl ||
-                  (file.base64Data
-                    ? `data:${file.mimeType || file.type || "image/jpeg"};base64,${file.base64Data}`
-                    : undefined);
-                const isImg =
-                  Boolean(previewUrl) ||
-                  file.type?.startsWith("image/") ||
-                  /\.(png|jpe?g|webp|gif)$/i.test(file.name);
-
-                if (isImg && previewUrl) {
-                  return (
-                    <div
-                      key={file.id}
-                      className="group/thumb relative h-24 w-32 overflow-hidden rounded-lg bg-neutral-100 transition-colors duration-150 hover:bg-neutral-200"
-                    >
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setActiveLightboxImage({
-                            src: previewUrl,
-                            alt: file.name,
-                            fileName: file.name,
-                            fileSize: formatFileSize(file.size),
-                          })
-                        }
-                        aria-label={`Preview ${file.name}`}
-                        className="h-full w-full cursor-zoom-in border-0 bg-transparent p-0"
-                        title={`Click to preview: ${file.name}`}
-                      >
-                        <img
-                          src={previewUrl}
-                          alt=""
-                          className="h-full w-full object-cover transition-transform duration-200 group-hover/thumb:scale-105"
-                        />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleRemoveAttachment(file.id);
-                        }}
-                        className="absolute top-1 right-1 h-5 w-5 rounded-full bg-neutral-100 hover:bg-neutral-200 text-neutral-700 shadow-xs flex items-center justify-center transition-all hover:scale-110 active:scale-90 cursor-pointer z-10 border-0"
-                        aria-label={`Remove ${file.name}`}
-                        title={`Remove ${file.name}`}
-                      >
-                        <X size={11} strokeWidth={2.5} />
-                      </button>
-                    </div>
-                  );
-                }
-
-                return (
-                  <div
-                    key={file.id}
-                    className="flex w-64 max-w-full items-center gap-3 border-0 border-l-2 border-neutral-300 bg-neutral-50 px-3 py-2 text-left transition-colors hover:bg-neutral-100"
-                  >
-                    <FileText size={15} className="shrink-0 text-neutral-500" aria-hidden="true" />
-                    <span
-                      className="min-w-0 flex-1 truncate text-[13px] font-medium text-neutral-800"
-                      title={file.name}
-                    >
-                      {file.name}
-                    </span>
-                    <span className="shrink-0 text-[11px] font-normal text-neutral-500">
-                      {formatFileSize(file.size)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveAttachment(file.id)}
-                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center text-neutral-500 transition-colors hover:bg-neutral-200 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer border-0"
-                      aria-label={`Remove ${file.name}`}
-                      title={`Remove ${file.name}`}
-                    >
-                      <X size={13} strokeWidth={2} />
-                    </button>
-                  </div>
-                );
-              })}
-              {visibleIsReadingFiles && (
-                <div
-                  className="flex items-center gap-2 border-0 border-l-2 border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-600"
-                  role="status"
-                >
-                  <LoaderCircle size={14} className="animate-spin" />
-                  {fileReadProgress?.phase === "extracting"
-                    ? "Extracting PDF"
-                    : "Preparing file"}{" "}
-                  {fileReadProgress?.current ?? 1} of {fileReadProgress?.total ?? 1}
-                  {fileReadProgress?.fileName ? " · " + fileReadProgress.fileName : "…"}
-                </div>
-              )}
-            </div>
-          )}
+          <ComposerAttachments
+            attachments={visibleAttachments}
+            isReadingFiles={visibleIsReadingFiles}
+            fileReadProgress={fileReadProgress}
+            onRemoveAttachment={handleRemoveAttachment}
+            onOpenImageLightbox={setActiveLightboxImage}
+          />
           {visibleFileError && (
             <p role="alert" className="px-1 text-xs leading-5 text-neutral-600 font-medium">
               {visibleFileError}
@@ -1843,7 +1750,11 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   : placeholder
             }
             rows={1}
-            className="chat-composer-input w-full resize-none select-text bg-transparent ps-4 pe-[12px] pt-4 pb-2 text-[13px] font-[440] leading-[20px] tracking-normal text-[#161616] text-left outline-none placeholder:font-[440] placeholder:text-[#8c8c8c] placeholder:text-[13px] min-h-11 max-h-[180px] overflow-y-auto"
+            className={`chat-composer-input w-full resize-none select-text bg-transparent ps-4 pe-[12px] ${
+              visibleAttachments.length > 0 || visibleIsReadingFiles || quotes.length > 0
+                ? "pt-2.5"
+                : "pt-4"
+            } pb-2 text-[13px] font-[440] leading-[20px] tracking-normal text-[#161616] text-left outline-none placeholder:font-[440] placeholder:text-[#8c8c8c] placeholder:text-[13px] min-h-11 max-h-[180px] overflow-y-auto`}
           />
 
           {/* Bottom action row: Plus on left, Model selector + Stop/Send on right */}
@@ -1909,7 +1820,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                     style={{ maxHeight: `${plusMenuMaxHeight}px` }}
                     className={`chat-composer-context-menu absolute left-0 max-md:fixed max-md:left-2 max-md:right-2 max-md:top-auto max-md:bottom-[calc(5rem+env(safe-area-inset-bottom))] max-md:mb-0 max-md:w-auto ${
                       plusMenuDirection === "down" ? "top-full mt-2" : "bottom-full mb-2"
-                    } w-[228px] max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] overflow-y-auto rounded-2xl bg-white border-0 shadow-2xl ring-1 ring-black/5 p-1.5 z-50 text-[12px] animate-in fade-in zoom-in-95 duration-100 select-none text-neutral-700`}
+                    } w-[184px] max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] overflow-y-auto rounded-xl bg-white border border-neutral-200/80 shadow-lg p-1 z-50 text-[12px] animate-in fade-in zoom-in-95 duration-100 select-none text-neutral-800`}
                   >
                     <button
                       type="button"
@@ -1920,28 +1831,65 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                       <span>Add to chat</span>
                       <span aria-hidden="true">×</span>
                     </button>
-                    {/* Add files or photos */}
+
                     <button
                       type="button"
                       onClick={() => {
                         setIsPlusMenuOpen(false);
                         fileInputRef.current?.click();
                       }}
-                      className="w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between hover:bg-neutral-50 transition-colors cursor-pointer border-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                      className="w-full !min-h-0 text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between hover:bg-neutral-100/80 transition-colors cursor-pointer border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <Paperclip
-                          size={15}
-                          strokeWidth={1.75}
-                          className="text-neutral-600 group-hover:text-neutral-900 shrink-0"
-                        />
-                        <span className="text-[12px] text-neutral-800 font-normal">
-                          Add files or images
-                        </span>
-                      </div>
-                      <span className="text-[11px] font-mono text-neutral-400 shrink-0 tracking-tight">
-                        ⌘ U
+                      <span className="text-[12px] text-neutral-800 font-normal">
+                        Images and files
                       </span>
+                      <span className="text-[11px] font-mono text-neutral-400 shrink-0">
+                        ⌘U
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsPlusMenuOpen(false);
+                        const current = visibleText;
+                        const needsSpace = current.length > 0 && !/\s$/.test(current);
+                        const nextValue = `${current}${needsSpace ? " " : ""}/`;
+                        setTextForCurrentDraft(nextValue);
+                        requestAnimationFrame(() => {
+                          const el = textareaRef.current;
+                          if (!el) return;
+                          el.focus();
+                          el.setSelectionRange(nextValue.length, nextValue.length);
+                          syncCursorFromTextarea(el, true, nextValue);
+                        });
+                      }}
+                      className="w-full !min-h-0 text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between hover:bg-neutral-100/80 transition-colors cursor-pointer border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                    >
+                      <span className="text-[12px] text-neutral-800 font-normal">Commands</span>
+                      <span className="text-[11px] font-mono text-neutral-400 shrink-0">/</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsPlusMenuOpen(false);
+                        const current = visibleText;
+                        const needsSpace = current.length > 0 && !/\s$/.test(current);
+                        const nextValue = `${current}${needsSpace ? " " : ""}@`;
+                        setTextForCurrentDraft(nextValue);
+                        requestAnimationFrame(() => {
+                          const el = textareaRef.current;
+                          if (!el) return;
+                          el.focus();
+                          el.setSelectionRange(nextValue.length, nextValue.length);
+                          syncCursorFromTextarea(el, true, nextValue);
+                        });
+                      }}
+                      className="w-full !min-h-0 text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between hover:bg-neutral-100/80 transition-colors cursor-pointer border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                    >
+                      <span className="text-[12px] text-neutral-800 font-normal">Context</span>
+                      <span className="text-[11px] font-mono text-neutral-400 shrink-0">@</span>
                     </button>
 
                     <button
@@ -1951,118 +1899,11 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                         setIsPlusMenuOpen(false);
                         toggleDictation();
                       }}
-                      className="w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between hover:bg-neutral-50 transition-colors cursor-pointer border-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                      className="w-full !min-h-0 text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between hover:bg-neutral-100/80 transition-colors cursor-pointer border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <Mic size={15} strokeWidth={1.75} className="text-neutral-600 group-hover:text-neutral-900 shrink-0" />
-                        <span className="text-[12px] text-neutral-800 font-normal">
-                          {isDictating ? "Stop dictation" : "Dictate"}
-                        </span>
-                      </div>
-                    </button>
-
-                    <div className="my-1 border-t border-neutral-100" />
-
-                    {/* Projects */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsPlusMenuOpen(false);
-                        onOpenProjects?.();
-                      }}
-                      className="w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between hover:bg-neutral-50 transition-colors cursor-pointer border-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <ProjectsIcon size={15} />
-                        <span className="text-[12px] text-neutral-800 font-normal">Projects</span>
-                      </div>
-                      <ChevronRight size={13} className="text-neutral-400 shrink-0" />
-                    </button>
-
-                    {/* Connectors */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsPlusMenuOpen(false);
-                        onOpenProviders?.();
-                      }}
-                      className="w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between hover:bg-neutral-50 transition-colors cursor-pointer border-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <Boxes
-                          size={15}
-                          strokeWidth={1.75}
-                          className="text-neutral-600 group-hover:text-neutral-900 shrink-0"
-                        />
-                        <span className="text-[12px] text-neutral-800 font-normal">Connectors</span>
-                      </div>
-                      <ChevronRight size={13} className="text-neutral-400 shrink-0" />
-                    </button>
-
-                    {/* Plugins */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsPlusMenuOpen(false);
-                        onOpenPlugins?.();
-                      }}
-                      className="w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between hover:bg-neutral-50 transition-colors cursor-pointer border-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <Plug
-                          size={15}
-                          strokeWidth={1.75}
-                          className="text-neutral-600 group-hover:text-neutral-900 shrink-0"
-                        />
-                        <span className="text-[12px] text-neutral-800 font-normal">Plugins</span>
-                      </div>
-                      <ChevronRight size={13} className="text-neutral-400 shrink-0" />
-                    </button>
-
-                    {/* Skills */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsPlusMenuOpen(false);
-                        if (onOpenSkillsModal) {
-                          onOpenSkillsModal();
-                        } else {
-                          onOpenSkills?.();
-                        }
-                      }}
-                      className="w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between hover:bg-neutral-50 transition-colors cursor-pointer border-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <Puzzle
-                          size={15}
-                          strokeWidth={1.75}
-                          className="text-neutral-600 group-hover:text-neutral-900 shrink-0"
-                        />
-                        <span className="text-[12px] text-neutral-800 font-normal">Skills</span>
-                      </div>
-                      <ChevronRight size={13} className="text-neutral-400 shrink-0" />
-                    </button>
-
-                    {/* Custom instructions */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsPlusMenuOpen(false);
-                        onOpenCustomInstructions?.();
-                      }}
-                      className="w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between hover:bg-neutral-50 transition-colors cursor-pointer border-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <Sparkles
-                          size={15}
-                          strokeWidth={1.75}
-                          className="text-neutral-600 group-hover:text-neutral-900 shrink-0"
-                        />
-                        <span className="text-[12px] text-neutral-800 font-normal">
-                          Custom instructions
-                        </span>
-                      </div>
-                      <ChevronRight size={13} className="text-neutral-400 shrink-0" />
+                      <span className="text-[12px] text-neutral-800 font-normal">
+                        {isDictating ? "Stop dictation" : "Dictate"}
+                      </span>
                     </button>
 
                     {showContextMeter && contextUsage && (
@@ -3220,10 +3061,4 @@ function formatTokenLimit(tokens: number): string {
   }
   if (tokens >= 1_000) return `${Math.round(tokens / 1_000)}K`;
   return tokens.toLocaleString();
-}
-
-function formatFileSize(bytes: number) {
-  if (bytes < 1_000) return `${bytes} B`;
-  if (bytes < 1_000_000) return `${(bytes / 1_000).toFixed(1)} KB`;
-  return `${(bytes / 1_000_000).toFixed(1)} MB`;
 }

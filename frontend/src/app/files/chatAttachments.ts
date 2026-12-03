@@ -211,6 +211,10 @@ export async function readChatAttachments(
 
       const content = text.slice(0, remaining);
       remaining -= content.length;
+      const previewUrl =
+        isPdf && typeof URL !== "undefined" && typeof URL.createObjectURL === "function"
+          ? URL.createObjectURL(file)
+          : undefined;
       attachments.push({
         id: `file-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         name: file.name,
@@ -218,6 +222,7 @@ export async function readChatAttachments(
         type: file.type || (isPdf ? "application/pdf" : "text/plain"),
         uploadedAt: Date.now(),
         content,
+        previewUrl,
       });
       if (content.length < text.length) {
         errors.push(`${file.name}: text was truncated to fit the 120 KB context limit.`);
