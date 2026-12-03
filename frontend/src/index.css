@@ -1591,6 +1591,25 @@ select:focus-visible,
     opacity: 0.6;
   }
 }
+@keyframes lock-snap {
+  0% {
+    transform: scale(0.82) rotate(-10deg);
+  }
+  60% {
+    transform: scale(1.08) rotate(3deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+.animate-lock-snap {
+  animation: lock-snap 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-lock-snap {
+    animation: none;
+  }
+}
 .chat-composer-input {
   max-height: min(180px, 30dvh);
   overflow-y: auto;

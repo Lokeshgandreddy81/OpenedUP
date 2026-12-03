@@ -821,7 +821,11 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   }, [chapterContextLabel]);
 
   const rawTrigger = useMemo(
-    () => (chapterContextLabel ? null : detectComposerTrigger(visibleText, cursorPosition)),
+    () => {
+      if (chapterContextLabel) return null;
+      const detected = detectComposerTrigger(visibleText, cursorPosition);
+      return detected?.kind === "mention" ? detected : null;
+    },
     [chapterContextLabel, visibleText, cursorPosition]
   );
 
@@ -942,7 +946,10 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     setCursorPosition(nextCursor);
     const nextTrigger = chapterContextLabel
       ? null
-      : detectComposerTrigger(nextText, nextCursor);
+      : (() => {
+          const detected = detectComposerTrigger(nextText, nextCursor);
+          return detected?.kind === "mention" ? detected : null;
+        })();
     const nextTriggerKey = nextTrigger
       ? `${nextTrigger.kind}:${nextTrigger.replaceStart}`
       : null;
@@ -2599,8 +2606,12 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                           : "font-[440] text-neutral-600 hover:bg-neutral-100/80 hover:text-neutral-950"
                     }`}
                   >
-                    {renderSwarmModeIcon(swarmMode, 13)}
-                    <span className={swarmMode === "auto" ? "hidden sm:inline" : ""}>
+                    {renderSwarmModeIcon(
+                      swarmMode,
+                      13,
+                      swarmMode === "auto" ? "shrink-0 animate-lock-snap" : "shrink-0"
+                    )}
+                    <span className={`leading-none ${swarmMode === "auto" ? "hidden sm:inline" : ""}`}>
                       {activeSwarmOption.label}
                     </span>
                   </button>
