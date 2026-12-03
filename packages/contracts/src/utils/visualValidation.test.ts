@@ -1089,3 +1089,30 @@ test("validateMermaidSource handles inline comments, multi-line quoted labels, a
   ].join("\n");
   assert.equal(validateMermaidSource(commentWithQuote).valid, true);
 });
+
+test("classifyVisualFence and validateVisualResponse handle svg fences", () => {
+  const closedSvg = classifyVisualFence(
+    "svg",
+    '<svg viewBox="0 0 100 100"><rect width="100" height="100"/></svg>',
+    true
+  );
+  assert.deepEqual(closedSvg, {
+    kind: "svg",
+    svg: '<svg viewBox="0 0 100 100"><rect width="100" height="100"/></svg>',
+    isTruncated: false,
+  });
+
+  const truncatedSvg = classifyVisualFence("svg", '<svg viewBox="0 0 100 100">', false);
+  assert.deepEqual(truncatedSvg, {
+    kind: "svg",
+    svg: '<svg viewBox="0 0 100 100">',
+    isTruncated: true,
+  });
+
+  const validation = validateVisualResponse(
+    "give me like a chessboard .not like meramaid diagram",
+    '```svg\n<svg viewBox="0 0 100 100"><rect width="10" height="10"/></svg>\n```'
+  );
+  assert.equal(validation.status, "valid");
+  assert.ok(validation.validVisualTypes.includes("svg"));
+});

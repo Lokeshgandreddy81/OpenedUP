@@ -4,6 +4,7 @@ import {
   extractFencedBlocks,
   normalizeVisualFences,
   resolveIntelligentUi,
+  sanitizeSvgMarkup,
   validateMermaidSource,
   validateVisualResponse,
   type ChatMessage,
@@ -65,6 +66,9 @@ function isFenceValidVisual(language: string, body: string): boolean {
   const classification = classifyVisualFence(language, body, true);
   if (classification.kind === "mermaid") {
     return validateMermaidSource(classification.chart).valid;
+  }
+  if (classification.kind === "svg") {
+    return /<svg[\s>]/i.test(sanitizeSvgMarkup(classification.svg));
   }
   if (classification.kind === "intelligent-ui") {
     if (classification.payload === null) return false;

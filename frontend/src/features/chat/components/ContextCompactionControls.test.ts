@@ -32,24 +32,22 @@ test("near-limit saved chats show a compact action without exposing the estimate
   assert.doesNotMatch(markup, /rounded-full/);
 });
 
-test("compaction shows the Codex-style inline status and a cancel action", () => {
+test("active compaction returns empty markup because inline status renders in ChatMessages", () => {
   const markup = renderToStaticMarkup(createElement(ContextCompactionControls, {
     ...props,
     nearLimit: true,
     status: "Compacting conversation…",
     compacting: true,
   }));
-  assert.match(markup, /Compacting context · This can take a few minutes/);
-  assert.match(markup, /Cancel/);
-  assert.doesNotMatch(markup, /context estimate/i);
+  assert.equal(markup, "");
 });
 
-test("transient compaction errors are shown briefly when passed by the chat window", () => {
+test("transient compaction errors return empty markup without nearLimit because failures render inline in ChatMessages", () => {
   const markup = renderToStaticMarkup(createElement(ContextCompactionControls, {
     ...props,
     status: "Compaction cancelled",
   }));
-  assert.match(markup, /Compaction cancelled/);
+  assert.equal(markup, "");
 });
 
 test("temporary conversations do not render compaction controls", () => {

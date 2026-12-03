@@ -3,6 +3,7 @@ import React from "react";
 interface TimelineSeparatorProps {
   label: string;
   value?: string;
+  icon?: React.ReactNode;
   action?: React.ReactNode;
   testId?: string;
 }
@@ -14,6 +15,7 @@ interface TimelineSeparatorProps {
 export const TimelineSeparator: React.FC<TimelineSeparatorProps> = ({
   label,
   value,
+  icon,
   action,
   testId,
 }) => {
@@ -25,6 +27,7 @@ export const TimelineSeparator: React.FC<TimelineSeparatorProps> = ({
     >
       <span className="h-px min-w-0 flex-1 bg-black/[0.08]" aria-hidden="true" />
       <span className="flex shrink-0 items-center justify-center gap-1.5 text-[13px] font-[440] leading-5 tracking-[-0.04px] whitespace-nowrap">
+        {icon}
         <span className="truncate">{label}</span>
         {value && (
           <span className="truncate text-neutral-500" title={value}>

@@ -1307,6 +1307,10 @@ select:focus-visible,
   text-wrap: pretty;
 }
 
+.assistant-markdown *:not(.font-serif):not(.font-mono):not(code):not(pre):not(kbd):not(.katex):not(.katex *) {
+  font-family: inherit;
+}
+
 .chat-jump-to-latest {
   right: 8px;
   display: inline-flex;
@@ -1824,6 +1828,7 @@ select:focus-visible,
 }
 .assistant-markdown em {
   font-style: italic;
+  font-weight: inherit;
 }
 .assistant-markdown del {
   color: #808080;

@@ -285,7 +285,103 @@ test("ChatMessages renders OpenCode-style split hairline dividers and hover-reve
   );
 
   assert.match(markup, /data-testid="chat-turn-model-divider"/);
+  assert.match(markup, /Switched to /);
   assert.match(markup, /data-testid="chat-turn-interrupted-divider"/);
   assert.match(markup, /Interrupted/);
   assert.match(markup, /sm:opacity-0 sm:group-hover\/assistant:opacity-100/);
+});
+
+test("ChatMessages renders inline compaction started, failed, and checkpoint dividers", async () => {
+  registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith("katex/dist/katex.min.css")) {
+        return { format: "module", source: "export default {};", shortCircuit: true };
+      }
+      return nextLoad(url, context);
+    },
+  });
+  const { ChatMessages } = await import("./ChatMessages.js");
+
+  const compactingMarkup = renderToStaticMarkup(
+    createElement(ChatMessages, {
+      messages: [
+        { id: "u1", role: "user", content: "Hello" },
+        { id: "a1", role: "assistant", content: "Hi there." },
+      ],
+      isThinking: false,
+      isResponding: false,
+      thinkingElapsedSeconds: 0,
+      isCompacting: true,
+      onCancelCompaction: () => {},
+    })
+  );
+  assert.match(compactingMarkup, /data-testid="chat-compaction-started-divider"/);
+  assert.match(compactingMarkup, /Session compaction started/);
+  assert.match(compactingMarkup, /Cancel/);
+
+  const failedMarkup = renderToStaticMarkup(
+    createElement(ChatMessages, {
+      messages: [
+        { id: "u1", role: "user", content: "Hello" },
+        { id: "a1", role: "assistant", content: "Hi there." },
+      ],
+      isThinking: false,
+      isResponding: false,
+      thinkingElapsedSeconds: 0,
+      isCompacting: false,
+      compactionStatus: "Could not compact this conversation.",
+    })
+  );
+  assert.match(failedMarkup, /data-testid="chat-compaction-failed-divider"/);
+  assert.match(failedMarkup, /Session compaction failed/);
+
+  const checkpointMarkup = renderToStaticMarkup(
+    createElement(ChatMessages, {
+      messages: [
+        { id: "u1", role: "user", content: "Hello", sequence: 1 },
+        { id: "a1", role: "assistant", content: "Hi there.", sequence: 2 },
+      ],
+      isThinking: false,
+      isResponding: false,
+      thinkingElapsedSeconds: 0,
+      checkpoint: {
+        summary: "Earlier discussion summary",
+        coveredThroughSequence: 2,
+        createdAt: 1_700_000_000_000,
+      },
+    })
+  );
+  assert.match(checkpointMarkup, /data-testid="conversation-checkpoint-divider"/);
+  assert.match(checkpointMarkup, /Session compacted/);
+});
+
+test("completed assistant message does not permanently render model name in static footer markup while keeping thinking time", async () => {
+  registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith("katex/dist/katex.min.css")) {
+        return { format: "module", source: "export default {};", shortCircuit: true };
+      }
+      return nextLoad(url, context);
+    },
+  });
+  const { ChatMessages } = await import("./ChatMessages.js");
+  const markup = renderToStaticMarkup(
+    createElement(ChatMessages, {
+      messages: [
+        {
+          id: "completed-assistant",
+          role: "assistant",
+          content: "Finished answer.",
+          model: "gemini-3.5-flash-lite",
+          thinkingTime: "14s",
+        },
+      ],
+      isThinking: false,
+      isResponding: false,
+      thinkingElapsedSeconds: 0,
+    })
+  );
+
+  assert.doesNotMatch(markup, /Gemini 3\.5 Flash-Lite/);
+  assert.match(markup, /14s/);
 });

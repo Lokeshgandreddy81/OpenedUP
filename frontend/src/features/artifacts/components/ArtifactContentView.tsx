@@ -485,6 +485,34 @@ const MarkdownDocument: React.FC<{ content: string }> = ({ content }) => {
         }
         continue;
       }
+      if (classification.kind === "svg") {
+        if (classification.isTruncated) {
+          blocks.push(
+            <section
+              key={`block-${blockId++}`}
+              className="my-4 w-full min-w-0 rounded-xl border border-amber-200/80 bg-amber-50/60 px-4 py-3 text-sm text-amber-950"
+              role="alert"
+              aria-label="Incomplete visual"
+            >
+              <p className="text-[13px] font-semibold leading-5">
+                This visual was cut off before completion and could not be rendered.
+              </p>
+            </section>
+          );
+          continue;
+        }
+        const safeSvg = sanitizeSvgMarkup(classification.svg);
+        if (/<svg[\s>]/i.test(safeSvg)) {
+          blocks.push(
+            <div
+              key={`block-${blockId++}`}
+              className="my-4 w-full min-w-0 overflow-x-auto rounded-xl border border-neutral-200/80 bg-white p-4 [&>svg]:mx-auto [&>svg]:block [&>svg]:h-auto [&>svg]:max-w-full"
+              dangerouslySetInnerHTML={{ __html: safeSvg }}
+            />
+          );
+          continue;
+        }
+      }
       if (classification.kind === "intelligent-ui") {
         if (classification.isTruncated) {
           blocks.push(

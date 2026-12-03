@@ -31,8 +31,6 @@ import {
   Lock,
   MoveRight,
   Route,
-  Shield,
-  ShieldCheck,
   Sparkles,
   Minimize2,
 } from "lucide-react";
@@ -2127,11 +2125,112 @@ export const ChatInput: React.FC<ChatInputProps> = ({
               </div>
             )}
 
-            {/* Model selection stays beside Add; send remains anchored at the far edge. */}
-            <div className="-ms-1.5 flex min-w-0 flex-1 items-center gap-1 sm:ms-0 sm:gap-2">
+            {/* Routing mode and model selection stay beside Add; send remains anchored at the far edge. */}
+            <div className="-ms-1.5 flex min-w-0 flex-1 items-center gap-1 sm:ms-0 sm:gap-1.5">
+
+              {showSwarmSelector && (
+                <div className="relative shrink-0" ref={swarmMenuRef}>
+                  <button
+                    type="button"
+                    data-testid="chat-swarm-mode-trigger"
+                    aria-haspopup="menu"
+                    aria-expanded={isSwarmMenuOpen}
+                    aria-label={`Routing mode: ${activeSwarmOption.label}. ${activeSwarmOption.description}`}
+                    title={`${activeSwarmOption.label} — ${activeSwarmOption.description}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (isSwarmMenuOpen) {
+                        setIsSwarmMenuOpen(false);
+                      } else {
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        const spaceBelow = window.innerHeight - rect.bottom;
+                        const spaceAbove = rect.top;
+                        setSwarmMenuDirection(
+                          spaceBelow < 220 && spaceAbove > spaceBelow ? "up" : "down"
+                        );
+                        setIsModelDropdownOpen(false);
+                        setActiveSubmenu(null);
+                        setModelHoverCard(null);
+                        setIsPlusMenuOpen(false);
+                        setIsContextMenuOpen(false);
+                        if (rawTriggerKey) setDismissedTriggerKey(rawTriggerKey);
+                        setIsSwarmMenuOpen(true);
+                      }
+                    }}
+                    className={`h-[28px] shrink-0 flex items-center gap-1 rounded-md px-2 py-1 text-[12px] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                      swarmMode !== "auto"
+                        ? "bg-neutral-100 text-neutral-900 font-medium"
+                        : isSwarmMenuOpen
+                          ? "bg-neutral-100 text-neutral-950 font-[440]"
+                          : "font-[440] text-neutral-600 hover:bg-neutral-100/80 hover:text-neutral-950"
+                    }`}
+                  >
+                    {renderSwarmModeIcon(
+                      swarmMode,
+                      13,
+                      swarmMode === "auto" ? "shrink-0 animate-lock-snap" : "shrink-0"
+                    )}
+                    <span className={`leading-none ${swarmMode === "auto" ? "hidden sm:inline" : ""}`}>
+                      {activeSwarmOption.label}
+                    </span>
+                  </button>
+
+                  {isSwarmMenuOpen && (
+                    <div
+                      role="menu"
+                      aria-label="Routing mode"
+                      onClick={(e) => e.stopPropagation()}
+                      className={`absolute left-0 w-64 rounded-2xl bg-white border-0 shadow-2xl ring-1 ring-black/5 p-1.5 z-50 text-[12px] animate-in fade-in zoom-in-95 duration-100 select-none max-md:fixed max-md:left-2 max-md:right-2 max-md:top-auto max-md:w-auto max-md:bottom-[calc(5rem+env(safe-area-inset-bottom))] max-md:mb-0 ${
+                        swarmMenuDirection === "up" ? "bottom-full mb-2" : "top-full mt-2"
+                      }`}
+                    >
+                      {SWARM_MODE_OPTIONS.map((option) => {
+                        const isActive = option.mode === swarmMode;
+                        return (
+                          <button
+                            key={option.mode}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              onChangeSwarmMode?.(option.mode);
+                              setIsSwarmMenuOpen(false);
+                            }}
+                            className={`w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between gap-2.5 transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                              isActive
+                                ? "bg-neutral-100 text-neutral-950 font-medium"
+                                : "text-neutral-700 hover:bg-neutral-50"
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              {renderSwarmModeIcon(
+                                option.mode,
+                                15,
+                                isActive
+                                  ? "shrink-0 text-neutral-900"
+                                  : "shrink-0 text-neutral-500"
+                              )}
+                              <div className="min-w-0">
+                                <div className="truncate text-[12px] font-medium text-neutral-900">
+                                  {option.label}
+                                </div>
+                                <div className="truncate text-[11px] font-normal text-neutral-500">
+                                  {option.description}
+                                </div>
+                              </div>
+                            </div>
+                            {isActive && (
+                              <Check size={14} className="shrink-0 text-neutral-900 stroke-[2.25]" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Model selector dropdown */}
-              <div className={showSwarmSelector ? "relative" : "relative mr-auto"} ref={dropdownRef}>
+              <div className="relative mr-auto min-w-0" ref={dropdownRef}>
                 <button
                   type="button"
                   onClick={(e) => {
@@ -2180,7 +2279,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   aria-expanded={isModelDropdownOpen}
                   aria-label={`Select model. Current model: ${currentModelName}`}
                   title={currentModelName}
-                  className={`h-[28px] min-w-0 flex items-center gap-1.5 rounded-md border border-transparent px-2.5 py-1 text-[13px] font-[440] leading-[20px] text-neutral-900 transition-all duration-150 cursor-pointer hover:text-neutral-950 hover:bg-neutral-100/80 hover:border-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 sm:gap-2 ${
+                  className={`h-[28px] min-w-0 flex items-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-[13px] font-[440] leading-[20px] text-neutral-900 transition-all duration-150 cursor-pointer hover:text-neutral-950 hover:bg-neutral-100/80 hover:border-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 sm:gap-2 ${
                     chapterContextLabel
                       ? "max-w-[min(56vw,360px)]"
                     : "max-w-[min(44vw,360px)] max-lg:max-w-[min(28vw,180px)] max-[340px]:max-w-[64px]"
@@ -2568,110 +2667,6 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 )}
               </div>
 
-              <div className="mr-auto flex min-w-0 items-center gap-0.5">
-              {showSwarmSelector && (
-                <div className="relative" ref={swarmMenuRef}>
-                  <button
-                    type="button"
-                    data-testid="chat-swarm-mode-trigger"
-                    aria-haspopup="menu"
-                    aria-expanded={isSwarmMenuOpen}
-                    aria-label={`Routing mode: ${activeSwarmOption.label}. ${activeSwarmOption.description}`}
-                    title={`${activeSwarmOption.label} — ${activeSwarmOption.description}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (isSwarmMenuOpen) {
-                        setIsSwarmMenuOpen(false);
-                      } else {
-                        const rect = e.currentTarget.getBoundingClientRect();
-                        const spaceBelow = window.innerHeight - rect.bottom;
-                        const spaceAbove = rect.top;
-                        setSwarmMenuDirection(
-                          spaceBelow < 220 && spaceAbove > spaceBelow ? "up" : "down"
-                        );
-                        setIsModelDropdownOpen(false);
-                        setActiveSubmenu(null);
-                        setModelHoverCard(null);
-                        setIsPlusMenuOpen(false);
-                        setIsContextMenuOpen(false);
-                        if (rawTriggerKey) setDismissedTriggerKey(rawTriggerKey);
-                        setIsSwarmMenuOpen(true);
-                      }
-                    }}
-                    className={`h-[28px] shrink-0 flex items-center gap-1 rounded-md px-2 py-1 text-[12px] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
-                      swarmMode !== "auto"
-                        ? "bg-neutral-100 text-neutral-900 font-medium"
-                        : isSwarmMenuOpen
-                          ? "bg-neutral-100 text-neutral-950 font-[440]"
-                          : "font-[440] text-neutral-600 hover:bg-neutral-100/80 hover:text-neutral-950"
-                    }`}
-                  >
-                    {renderSwarmModeIcon(
-                      swarmMode,
-                      13,
-                      swarmMode === "auto" ? "shrink-0 animate-lock-snap" : "shrink-0"
-                    )}
-                    <span className={`leading-none ${swarmMode === "auto" ? "hidden sm:inline" : ""}`}>
-                      {activeSwarmOption.label}
-                    </span>
-                  </button>
-
-                  {isSwarmMenuOpen && (
-                    <div
-                      role="menu"
-                      aria-label="Routing mode"
-                      onClick={(e) => e.stopPropagation()}
-                      className={`absolute left-0 w-64 rounded-2xl bg-white border-0 shadow-2xl ring-1 ring-black/5 p-1.5 z-50 text-[12px] animate-in fade-in zoom-in-95 duration-100 select-none max-md:fixed max-md:left-2 max-md:right-2 max-md:top-auto max-md:w-auto max-md:bottom-[calc(5rem+env(safe-area-inset-bottom))] max-md:mb-0 ${
-                        swarmMenuDirection === "up" ? "bottom-full mb-2" : "top-full mt-2"
-                      }`}
-                    >
-                      {SWARM_MODE_OPTIONS.map((option) => {
-                        const isActive = option.mode === swarmMode;
-                        return (
-                          <button
-                            key={option.mode}
-                            type="button"
-                            role="menuitem"
-                            onClick={() => {
-                              onChangeSwarmMode?.(option.mode);
-                              setIsSwarmMenuOpen(false);
-                            }}
-                            className={`w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between gap-2.5 transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
-                              isActive
-                                ? "bg-neutral-100 text-neutral-950 font-medium"
-                                : "text-neutral-700 hover:bg-neutral-50"
-                            }`}
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              {renderSwarmModeIcon(
-                                option.mode,
-                                15,
-                                isActive
-                                  ? "shrink-0 text-neutral-900"
-                                  : "shrink-0 text-neutral-500"
-                              )}
-                              <div className="min-w-0">
-                                <div className="truncate text-[12px] font-medium text-neutral-900">
-                                  {option.label}
-                                </div>
-                                <div className="truncate text-[11px] font-normal text-neutral-500">
-                                  {option.description}
-                                </div>
-                              </div>
-                            </div>
-                            {isActive && (
-                              <Check size={14} className="shrink-0 text-neutral-900 stroke-[2.25]" />
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              </div>
-
               {sandboxPolicy && onChangeSandboxPolicy && (
                 <button
                   type="button"
@@ -2696,11 +2691,6 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                       : "font-[440] text-neutral-600 hover:bg-neutral-100/80 hover:text-neutral-950"
                   }`}
                 >
-                  {sandboxPolicy === "auto" ? (
-                    <ShieldCheck size={12} strokeWidth={1.85} className="text-emerald-700" aria-hidden="true" />
-                  ) : (
-                    <Shield size={12} strokeWidth={1.75} className="text-neutral-500" aria-hidden="true" />
-                  )}
                   <span>{sandboxPolicy === "auto" ? "Auto edits" : "Ask edits"}</span>
                 </button>
               )}

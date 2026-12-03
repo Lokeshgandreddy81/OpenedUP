@@ -3,6 +3,7 @@ import { Check, ChevronDown, ChevronUp, Copy, MessageSquarePlus } from "lucide-r
 import {
   classifyVisualFence,
   normalizeVisualFences,
+  sanitizeSvgMarkup,
   type ComparisonTablePayload,
 } from "@charan-interiors/contracts";
 import { renderToString as renderKatexToString } from "katex";
@@ -877,6 +878,51 @@ function renderVisualOrCodeBlock({
         answerContext={answerContext}
       />
     );
+  }
+
+  if (classification.kind === "svg") {
+    if (!isFenceClosed && isStreaming) {
+      return (
+        <DiagramRenderingState
+          key={`svg-loading-${startIndex}`}
+          statusText={repairStatus || "Rendering visual..."}
+          badgeLabel="Visual"
+        />
+      );
+    }
+    if (classification.isTruncated && !isStreaming) {
+      return (
+        <section
+          key={`svg-truncated-${startIndex}`}
+          className="my-4 w-full min-w-0 rounded-xl border border-amber-200/80 bg-amber-50/60 px-4 py-3 text-sm text-amber-950"
+          role="alert"
+          aria-label="Incomplete visual"
+        >
+          <p className="text-[13px] font-semibold leading-5">
+            This visual was interrupted before completion and cannot be rendered as complete.
+          </p>
+          <details className="mt-2 text-xs text-amber-900">
+            <summary className="w-fit cursor-pointer font-medium underline underline-offset-4">
+              Inspect partial visual source
+            </summary>
+            <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-white/80 px-3 py-2 font-mono text-[11px] leading-5 text-neutral-700">
+              <code>{code}</code>
+            </pre>
+          </details>
+        </section>
+      );
+    }
+    const safeSvg = sanitizeSvgMarkup(classification.svg);
+    if (/<svg[\s>]/i.test(safeSvg)) {
+      return (
+        <div
+          key={`svg-${startIndex}`}
+          data-testid="chat-inline-svg-visual"
+          className="my-4 w-full min-w-0 overflow-x-auto rounded-xl border border-neutral-200/80 bg-white p-4 [&>svg]:mx-auto [&>svg]:block [&>svg]:h-auto [&>svg]:max-w-full"
+          dangerouslySetInnerHTML={{ __html: safeSvg }}
+        />
+      );
+    }
   }
 
   if (classification.kind === "intelligent-ui") {

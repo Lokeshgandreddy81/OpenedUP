@@ -643,6 +643,7 @@ export function classifyVisualRequest(request: string): VisualIntentKind {
 export type VisualFenceClassification =
   | { kind: "mermaid"; chart: string; title?: string; isTruncated: boolean }
   | { kind: "intelligent-ui"; payload: unknown; fenceType?: string; isTruncated: boolean }
+  | { kind: "svg"; svg: string; isTruncated: boolean }
   | { kind: "code" };
 
 const DIRECT_INTELLIGENT_UI_LANGS = new Set([
@@ -862,6 +863,10 @@ export function classifyVisualFence(
     }
   }
 
+  if (normLang === "svg" && (isTruncated || /<svg[\s>]/i.test(code))) {
+    return { kind: "svg", svg: code, isTruncated };
+  }
+
   return { kind: "code" };
 }
 
@@ -946,6 +951,7 @@ export function validateVisualResponse(
   for (const fence of fences) {
     const lang = fence.language.trim().toLowerCase().split(/\s+/)[0] ?? "";
     const isMermaid = lang === "mermaid" || (lang === "gantt" && /^\s*gantt\b/i.test(fence.body));
+    const isSvg = lang === "svg" && (!fence.isClosed || /<svg[\s>]/i.test(fence.body));
     const isLineVisualDsl =
       lang === "a2ui" || lang === "sara-ui:a2ui" || lang === "openui" || lang === "sara-ui:openui";
     const isVisualJson = !isLineVisualDsl && VISUAL_JSON_LANG_RE.test(lang);
@@ -972,7 +978,7 @@ export function validateVisualResponse(
       return false;
     })();
 
-    if (!isMermaid && !isLineVisualDsl && !isVisualJson && !isJsonWithVisual) {
+    if (!isMermaid && !isSvg && !isLineVisualDsl && !isVisualJson && !isJsonWithVisual) {
       continue;
     }
 
@@ -991,6 +997,17 @@ export function validateVisualResponse(
         hasDiagram = true;
       } else {
         issues.push(...check.issues);
+      }
+      continue;
+    }
+
+    if (isSvg) {
+      const sanitized = sanitizeSvgMarkup(fence.body);
+      if (/<svg[\s>]/i.test(sanitized)) {
+        validVisualTypes.push("svg");
+        hasDiagram = true;
+      } else {
+        issues.push("The svg block did not contain a valid <svg> element.");
       }
       continue;
     }

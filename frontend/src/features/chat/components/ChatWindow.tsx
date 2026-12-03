@@ -2374,6 +2374,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     <ChatMessages
                       messages={currentMessages}
                       checkpoint={checkpoint}
+                      isCompacting={isCompacting}
+                      compactionStatus={checkpointStatus}
+                      onCancelCompaction={() => compactAbortControllerRef.current?.abort()}
                       isThinking={isThinking}
                       isResponding={isResponding}
                       interactiveUiStateUserId={isTemporaryChat ? undefined : user?.uid}

@@ -293,7 +293,7 @@ export const EvaluationChartCard: React.FC<EvaluationChartCardProps> = ({
               <div key={`label-${item.id}`} className="relative h-[108px]">
                 <span
                   title={item.name}
-                  className="absolute right-full top-0 block w-[106px] origin-top-right -rotate-[58deg] text-right text-[10px] font-medium leading-tight text-neutral-600 transition-colors [text-wrap:balance] hover:text-neutral-900"
+                  className="absolute right-1/2 top-0 block w-[106px] origin-top-right -rotate-[58deg] text-right text-[10px] font-medium leading-tight text-neutral-600 transition-colors [text-wrap:balance] hover:text-neutral-900"
                 >
                   {item.name}
                 </span>

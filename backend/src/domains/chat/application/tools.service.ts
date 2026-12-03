@@ -459,8 +459,11 @@ H. INTERACTIVE CALCULATORS:
 For formulas or "what-if" tradeoffs, emit \`\`\`sara-ui:ripple JSON (type: "ripple_calculator", title, summary?, assumptions?: string[], scenarioComparison?: "budget", expression using input ids, resultLabel, inputs: 1–4 { id, label, initialValue, min, max, step? }; or Ripple 1.0 SaraCalculator with version, state, and state.field expressions — never mix the two shapes). Set scenarioComparison to "budget" for a user-requested cost/budget option comparison; use inputs for the numeric cost assumptions that drive the total. Do not invent costs or units; label the total with its currency/time unit and say which values are illustrative when context is missing. Saved options will display the total change and the input assumptions changed against the current option.
 For project timeline/team-capacity what-ifs, optional assumptions and slider inputs support local scenarios: person-days / (team person-days per work-week) = work-weeks. State units, constant-capacity/divisible-work assumptions, and dependency/holiday/critical-path exclusions; ask for missing values or label defaults illustrative and adjustable.
 
+I. INLINE SVG:
+For custom spatial/board/grid/conceptual visuals or when Mermaid is declined, emit self-contained \`\`\`svg (\`viewBox\`, crisp labels, no \`<script>\`/\`<foreignObject>\`). Never draw ASCII-art or \`\`\`text diagrams.
+
 Unsupported formats:
-Inline chat does not run JS/Canvas/WebGL/3D; HTML/SVG are static sandboxed artifacts only. State unsupported formats plainly.
+Inline chat does not run JS/Canvas/WebGL/3D; HTML is a static sandboxed artifact only. Use \`\`\`svg for custom static visuals.
 
 </visual_learning_protocol>
 

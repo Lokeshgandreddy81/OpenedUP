@@ -10,6 +10,7 @@ import {
   CircleAlert,
   Check,
   Copy,
+  Cpu,
   FileText,
   GitBranch,
   ImageIcon,
@@ -80,7 +81,7 @@ const CheckpointDivider: React.FC<{
   return (
     <div data-testid="conversation-checkpoint-divider" className="my-1">
       <TimelineSeparator
-        label="Compacted"
+        label="Session compacted"
         value={checkpoint ? `Through #${checkpoint.coveredThroughSequence}` : undefined}
         action={
           checkpoint?.summary ? (
@@ -274,6 +275,9 @@ function captureVisibleScrollAnchor(
 interface ChatMessagesProps {
   messages: ChatMessage[];
   checkpoint?: { summary: string; coveredThroughSequence: number; createdAt: number } | null;
+  isCompacting?: boolean;
+  compactionStatus?: string;
+  onCancelCompaction?: () => void;
   isThinking: boolean;
   isResponding: boolean;
   thinkingElapsedSeconds: number;
@@ -332,6 +336,9 @@ interface ChatMessagesProps {
 export const ChatMessages: React.FC<ChatMessagesProps> = ({
   messages,
   checkpoint = null,
+  isCompacting = false,
+  compactionStatus = "",
+  onCancelCompaction,
   isThinking,
   isResponding,
   thinkingElapsedSeconds,
@@ -427,6 +434,49 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
     fileName?: string;
     fileSize?: string;
   } | null>(null);
+  const [visibleModelIds, setVisibleModelIds] = useState<Set<string>>(() => new Set());
+  const streamingAssistantIdsRef = React.useRef<Set<string>>(new Set());
+  const transientModelTimersRef = React.useRef<Map<string, number>>(new Map());
+
+  React.useEffect(() => {
+    for (const message of messages) {
+      if (message.role !== "assistant") continue;
+      if (message.isStreaming) {
+        streamingAssistantIdsRef.current.add(message.id);
+      } else if (message.model && streamingAssistantIdsRef.current.has(message.id)) {
+        streamingAssistantIdsRef.current.delete(message.id);
+        setVisibleModelIds((prev) => {
+          const next = new Set(prev);
+          next.add(message.id);
+          return next;
+        });
+        const existingTimer = transientModelTimersRef.current.get(message.id);
+        if (existingTimer !== undefined) {
+          window.clearTimeout(existingTimer);
+        }
+        const timerId = window.setTimeout(() => {
+          transientModelTimersRef.current.delete(message.id);
+          setVisibleModelIds((prev) => {
+            if (!prev.has(message.id)) return prev;
+            const next = new Set(prev);
+            next.delete(message.id);
+            return next;
+          });
+        }, 2800);
+        transientModelTimersRef.current.set(message.id, timerId);
+      }
+    }
+  }, [messages]);
+
+  React.useEffect(
+    () => () => {
+      for (const t of transientModelTimersRef.current.values()) {
+        window.clearTimeout(t);
+      }
+      transientModelTimersRef.current.clear();
+    },
+    []
+  );
 
   const lastAssistantMessageId = [...messages]
     .reverse()
@@ -622,7 +672,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
         role="log"
         aria-live="off"
         aria-label="Chat messages"
-        className="absolute inset-0 overflow-y-auto pt-10 pb-8 md:pt-14 select-text flex flex-col justify-start no-native-scrollbar no-scrollbar"
+        className="absolute inset-0 overflow-y-auto pt-2 pb-8 md:pt-3 select-text flex flex-col justify-start no-native-scrollbar no-scrollbar"
       >
         <div
           ref={contentColumnRef}
@@ -670,7 +720,8 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                   )}
                   {showModelSwitchDivider && nextModelDisplayName && (
                     <TimelineSeparator
-                      label={`✦ ${nextModelDisplayName}`}
+                      icon={<Cpu size={13} strokeWidth={1.75} className="shrink-0 text-[#808080]" aria-hidden="true" />}
+                      label={`Switched to ${nextModelDisplayName}`}
                       testId="chat-turn-model-divider"
                     />
                   )}
@@ -965,6 +1016,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
               Boolean(message.model) &&
               previousAssistantModel !== message.model;
             const modelDisplayName = message.model ? getModelMeta(message.model).name : undefined;
+            const showFooterModelName = Boolean(modelDisplayName) && visibleModelIds.has(message.id);
             const isLatestAssistant = message.id === lastAssistantMessageId;
             const keepFooterVisible =
               isLatestAssistant ||
@@ -982,7 +1034,8 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                 )}
                 {showModelSwitchDivider && modelDisplayName && (
                   <TimelineSeparator
-                    label={`✦ ${modelDisplayName}`}
+                    icon={<Cpu size={13} strokeWidth={1.75} className="shrink-0 text-[#808080]" aria-hidden="true" />}
+                    label={`Switched to ${modelDisplayName}`}
                     testId="chat-turn-model-divider"
                   />
                 )}
@@ -1515,14 +1568,14 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                         </button>
                       )}
                       <div className="hidden sm:inline-flex items-center gap-1 text-[12px] font-[440] text-[#808080] tabular-nums select-none">
-                        {modelDisplayName && <span>{modelDisplayName}</span>}
-                        {modelDisplayName && thinkingDuration && (
+                        {showFooterModelName && <span>{modelDisplayName}</span>}
+                        {showFooterModelName && thinkingDuration && (
                           <span aria-hidden="true">·</span>
                         )}
                         {thinkingDuration && <span>{thinkingDuration}</span>}
                         {typeof message.tokensPerSecond === "number" && message.tokensPerSecond > 0 && (
                           <>
-                            {(modelDisplayName || thinkingDuration) && (
+                            {(showFooterModelName || thinkingDuration) && (
                               <span aria-hidden="true">·</span>
                             )}
                             <span>{message.tokensPerSecond} tok/s</span>
@@ -1601,6 +1654,41 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
           {checkpoint && !checkpointBoundaryMessageId && (
             <CheckpointDivider checkpoint={checkpoint} />
           )}
+          {isCompacting ? (
+            <TimelineSeparator
+              testId="chat-compaction-started-divider"
+              label="Session compaction started"
+              action={
+                onCancelCompaction ? (
+                  <button
+                    type="button"
+                    onClick={onCancelCompaction}
+                    className="ml-1 text-[12px] font-medium text-neutral-500 hover:text-neutral-900 border-0 bg-transparent p-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 rounded"
+                  >
+                    Cancel
+                  </button>
+                ) : undefined
+              }
+            />
+          ) : Boolean(compactionStatus) &&
+            compactionStatus !== "Compacting conversation…" &&
+            compactionStatus !== "Conversation checkpoint active" &&
+            compactionStatus !== "Conversation compacted" ? (
+            <TimelineSeparator
+              testId="chat-compaction-failed-divider"
+              label={
+                compactionStatus === "Compaction cancelled"
+                  ? "Session compaction cancelled"
+                  : "Session compaction failed"
+              }
+              value={
+                compactionStatus !== "Compaction cancelled" &&
+                compactionStatus !== "Could not compact this conversation."
+                  ? compactionStatus
+                  : undefined
+              }
+            />
+          ) : null}
         </div>
       </div>
       {selectedResponse && (
