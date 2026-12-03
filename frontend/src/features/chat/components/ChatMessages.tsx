@@ -1293,22 +1293,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                           <RotateCcw size={14} strokeWidth={1.75} />
                           <span className="text-xs">Retry</span>
                         </button>
-                      ) : (
-                        hasCompletedResponse &&
-                        !isError &&
-                        onRegenerateMessage && (
-                          <button
-                            type="button"
-                            onClick={() => onRegenerateMessage(message.id)}
-                            disabled={isThinking}
-                            title="Regenerate response"
-                            aria-label="Regenerate response"
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-not-allowed disabled:opacity-40"
-                          >
-                            <RotateCcw size={14} strokeWidth={1.75} />
-                          </button>
-                        )
-                      )}
+                      ) : null}
                       {(() => {
                         const versionMeta = getMessageVersionMeta(message);
                         if (!versionMeta.hasMultiple || Boolean(message.isStreaming) || !onSelectResponseVersion) {
