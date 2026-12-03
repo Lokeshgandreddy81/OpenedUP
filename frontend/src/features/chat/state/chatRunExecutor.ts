@@ -787,6 +787,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
       let streamUsage: TokenUsage | undefined;
       let streamExecutionTrace: ChatExecutionTrace | undefined;
       let streamSources: ChatSource[] = [];
+      let streamReasoning = "";
       const finalResponseContent = await consumeChatStream(
         response,
         (delta) => {
@@ -940,6 +941,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
         model,
         ...(tokensPerSecond ? { tokensPerSecond } : {}),
         ...(streamSources.length > 0 ? { sources: streamSources } : {}),
+        ...(streamReasoning ? { reasoning: streamReasoning } : {}),
         ...(streamUsage ? { usage: streamUsage } : {}),
         ...(streamExecutionTrace ? { executionTrace: streamExecutionTrace } : {}),
         ...(requestProgress.mode === "tasks" ? { taskPlan: requestProgress.tasks } : {}),
@@ -984,6 +986,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
                 content: assistantMessage.content,
                 metadata: {
                   model: assistantMessage.model ?? model,
+                  ...(assistantMessage.reasoning ? { reasoning: assistantMessage.reasoning } : {}),
                   thinkingTime: assistantMessage.thinkingTime,
                   actionChips: assistantMessage.actionChips,
                   ...(streamUsage ? { usage: streamUsage } : {}),

@@ -52,6 +52,7 @@ export interface ChatMessage {
   sequence?: number;
   timestamp?: string;
   thinkingTime?: string; // elapsed generation time, e.g. "7s"
+  reasoning?: string; // streamed internal reasoning/thought text
   model?: AiModelId;
   tokensPerSecond?: number;
   sources?: ChatSource[];

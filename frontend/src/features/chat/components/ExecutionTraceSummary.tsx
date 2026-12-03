@@ -22,8 +22,12 @@ export const ExecutionTraceSummary: React.FC<ExecutionTraceSummaryProps> = ({
   const trace = deriveExecutionTraceView(message);
   if (!trace) return null;
 
+  const reasoningText = message.reasoning?.trim();
   const hasDetails =
-    Boolean(trace.tokens) || trace.deltas.length > 0 || trace.toolSummaries.length > 0;
+    Boolean(reasoningText) ||
+    Boolean(trace.tokens) ||
+    trace.deltas.length > 0 ||
+    trace.toolSummaries.length > 0;
 
   return (
     <div className={isLatest ? "chat-thinking-status" : ""}>
@@ -53,9 +57,14 @@ export const ExecutionTraceSummary: React.FC<ExecutionTraceSummaryProps> = ({
 
       {expanded && hasDetails && (
         <div
-          className="mt-1.5 border-l-2 border-black/[0.08] pl-3 py-0.5 text-[12px] text-neutral-500 space-y-1"
+          className="mt-1.5 border-l-2 border-black/[0.08] pl-3 py-0.5 text-[12px] text-neutral-500 space-y-1.5"
           aria-label="Execution trace details"
         >
+          {reasoningText && (
+            <div className="text-[12px] leading-relaxed text-neutral-600 whitespace-pre-wrap">
+              {reasoningText}
+            </div>
+          )}
           {trace.tokens && (
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
               <span className="text-neutral-400">Tokens</span>
