@@ -6,6 +6,7 @@ import type {
   SaveChapterCorrectionResponse,
   SegmentCorrectionMetadata,
   SegmentType,
+  UncertainBoundary,
   UploadedPhoto,
 } from "@charan-interiors/contracts";
 import {
@@ -801,4 +802,71 @@ export async function submitChapterCorrection(
   }
 
   return (await response.json()) as SaveChapterCorrectionResponse;
+}
+
+export interface SummarizedReviewNote {
+  pageNumber: number;
+  label: string;
+  rawReasons: string[];
+}
+
+function truncateQuoteTitle(raw: string, maxLen = 34): string {
+  const cleaned = raw.replace(/\s+/g, " ").trim();
+  if (cleaned.length <= maxLen) return cleaned;
+  return `${cleaned.slice(0, maxLen - 1).trimEnd()}…`;
+}
+
+export function formatReviewNoteReason(reason: string): string {
+  const trimmed = reason.trim();
+  const tocMatch = trimmed.match(/^TOC entry '([^']+)' could not be matched/i);
+  if (tocMatch?.[1]) {
+    return `Check heading "${truncateQuoteTitle(tocMatch[1])}"`;
+  }
+  const noHeadingMatch = trimmed.match(/^Boundary '([^']+)' has no verified heading line/i);
+  if (noHeadingMatch?.[1]) {
+    return `Heading unverified for "${truncateQuoteTitle(noHeadingMatch[1])}"`;
+  }
+  if (/^(?:Non-monotonic boundary order|Out-of-order boundary)/i.test(trimmed)) {
+    return "Check chapter order";
+  }
+  const shortMatch = trimmed.match(/^Chapter '([^']+)' spans only (?:0|1) page\(s\)/i);
+  if (shortMatch?.[1]) {
+    return `Very short section "${truncateQuoteTitle(shortMatch[1])}"`;
+  }
+  const dupMatch = trimmed.match(/^Duplicate boundary title '([^']+)'/i);
+  if (dupMatch?.[1]) {
+    return `Duplicate title "${truncateQuoteTitle(dupMatch[1])}"`;
+  }
+  if (/^First chapter starts at page \d+ before detected TOC/i.test(trimmed)) {
+    return "Starts before table of contents";
+  }
+  return trimmed
+    .replace(/\s+\(p\d+\)/gi, "")
+    .replace(/\bpage 0\b/gi, "page 1");
+}
+
+export function summarizeReviewNotes(
+  uncertainBoundaries: readonly UncertainBoundary[]
+): SummarizedReviewNote[] {
+  const byPage = new Map<number, { labels: string[]; rawReasons: string[] }>();
+  for (const ub of uncertainBoundaries) {
+    const pageNumber = Math.max(1, Math.floor(ub.boundary?.page_index ?? 0) + 1);
+    const label = formatReviewNoteReason(ub.reason);
+    const entry = byPage.get(pageNumber) ?? { labels: [], rawReasons: [] };
+    if (!entry.rawReasons.includes(ub.reason)) {
+      entry.rawReasons.push(ub.reason);
+    }
+    if (!entry.labels.includes(label)) {
+      entry.labels.push(label);
+    }
+    byPage.set(pageNumber, entry);
+  }
+
+  return Array.from(byPage.entries())
+    .sort(([a], [b]) => a - b)
+    .map(([pageNumber, entry]) => ({
+      pageNumber,
+      label: entry.labels[0] ?? `Check page ${pageNumber}`,
+      rawReasons: entry.rawReasons,
+    }));
 }

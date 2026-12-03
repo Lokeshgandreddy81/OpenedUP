@@ -1211,19 +1211,20 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
         <div className="chat-canvas-composer-wash" />
       </div>
       <div className="relative z-30 flex h-[52px] min-h-[52px] shrink-0 items-center justify-between gap-3 border-b border-neutral-200/70 bg-white/95 px-4 backdrop-blur-sm sm:px-5">
-        <div className="flex min-w-0 flex-1 basis-48 items-center gap-2.5">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
           {isDocumentScope ? (
             <Layers size={14} className="shrink-0 text-neutral-900" />
           ) : (
             <BookOpen size={14} className="shrink-0 text-neutral-500" />
           )}
-          <span className="truncate font-serif text-[15px] font-medium tracking-tight tabular-nums text-neutral-900 sm:text-[16px]">
-            {isDocumentScope
-              ? documentTitle
-                ? `${documentTitle} · All`
-                : "Entire Document"
-              : title}
+          <span className="truncate font-serif text-[15px] font-medium tracking-tight text-neutral-900 sm:text-[16px]">
+            {isDocumentScope ? "All chapters" : "Chapter chat"}
           </span>
+          {pageRange && (
+            <span className="shrink-0 font-mono text-[11px] text-neutral-400 tabular-nums">
+              {pageRange}
+            </span>
+          )}
         </div>
         <ChapterChatThreadMenu
           threads={activeThreadCollection?.threads ?? []}

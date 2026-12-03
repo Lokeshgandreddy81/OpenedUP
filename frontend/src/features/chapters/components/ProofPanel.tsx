@@ -824,12 +824,12 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
         <div className="relative flex-1 min-h-0 w-full overflow-hidden flex flex-col">
           <div className="flex min-h-0 flex-1 max-md:flex-col">
             {/* PDF canvas and its document/chapter context stay together. */}
-            <div className="relative flex min-h-0 min-w-0 flex-1 basis-[46%] flex-col lg:basis-[60.5%]">
+            <div className="relative flex min-h-0 min-w-0 flex-1 basis-[46%] flex-col border-neutral-200/80 max-md:border-b md:border-r lg:basis-[60.5%]">
               <div
                 aria-label="Reading breadcrumb"
-                className="relative z-20 grid h-[52px] min-h-[52px] shrink-0 grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-2 select-none border-b border-neutral-200/70 bg-white px-3 sm:gap-3 sm:px-4"
+                className="relative z-20 grid h-[52px] min-h-[52px] shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 select-none border-b border-neutral-200/70 bg-white px-3 sm:gap-3 sm:px-4"
               >
-                <div className="flex items-center gap-1">
+                <div className="flex shrink-0 items-center gap-1">
                   {!isSidebarOpen && onOpenSidebar && (
                     <button
                       type="button"
@@ -870,14 +870,14 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
                     </button>
                   )}
                 </div>
-                <div className="pointer-events-none flex min-w-0 items-center justify-center gap-1.5 text-center text-[13px] tracking-normal sm:gap-2">
-                  <span className="hidden min-w-0 max-w-[min(28vw,400px)] truncate font-medium text-neutral-400 sm:inline">
+                <div className="pointer-events-none flex min-w-0 items-center justify-center gap-1.5 overflow-hidden px-1 text-center text-[13px] tracking-normal sm:gap-2">
+                  <span className="hidden min-w-0 truncate font-medium text-neutral-400 sm:inline">
                     {breadcrumbDoc}
                   </span>
-                  <span className="hidden select-none px-0.5 font-normal text-neutral-300 sm:inline">
+                  <span className="hidden shrink-0 select-none px-0.5 font-normal text-neutral-300 sm:inline">
                     ›
                   </span>
-                  <span className="min-w-0 max-w-[min(36vw,500px)] truncate font-serif text-[15px] font-medium tracking-tight tabular-nums text-neutral-900 sm:text-[16px]">
+                  <span className="min-w-0 truncate font-serif text-[15px] font-medium tracking-tight tabular-nums text-neutral-900 sm:text-[16px]">
                     {breadcrumbChapter}
                   </span>
                 </div>

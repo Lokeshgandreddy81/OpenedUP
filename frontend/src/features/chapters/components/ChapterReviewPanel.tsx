@@ -27,14 +27,9 @@ import {
   setSegmentPageRange,
   splitSegment,
   submitChapterCorrection,
+  summarizeReviewNotes,
   validateSegmentsForReview,
 } from "../services/chapterReviewOps";
-
-function compactUncertaintyReason(reason: string): string {
-  return reason
-    .replace(/^Non-monotonic boundary order between /i, "Out-of-order boundary: ")
-    .replace(/\s+\(p\d+\)/gi, "");
-}
 
 interface PageNumberInputProps {
   value: number;
@@ -299,9 +294,13 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
     }
   };
 
+  const groupedUncertainties = React.useMemo(
+    () => summarizeReviewNotes(uncertainBoundaries),
+    [uncertainBoundaries]
+  );
   const visibleUncertainties = showAllUncertainties
-    ? uncertainBoundaries
-    : uncertainBoundaries.slice(0, 2);
+    ? groupedUncertainties
+    : groupedUncertainties.slice(0, 2);
   const commitSegments = (
     updatedSegments: SegmentCorrectionMetadata[],
     previewSegmentId?: string
@@ -392,7 +391,7 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
                 <AlertTriangle className="h-3.5 w-3.5 text-neutral-500" aria-hidden="true" />
                 <span>Review notes</span>
                 <span className="font-mono text-[11px] text-neutral-500 tabular-nums">
-                  {uncertainBoundaries.length}
+                  {groupedUncertainties.length}
                 </span>
               </span>
               <ChevronDown
@@ -403,40 +402,37 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
             {showUncertainties && (
               <>
                 <div className="space-y-0.5 pl-1.5">
-                  {visibleUncertainties.map((ub, idx) => {
-                    const pageNumber = ub.boundary.page_index + 1;
-                    return (
-                      <div
-                        key={`ub_${idx}`}
-                        className="flex min-h-8 items-center justify-between gap-3 rounded-md px-1.5 py-1 hover:bg-neutral-50"
+                  {visibleUncertainties.map((note) => (
+                    <div
+                      key={`ub_p${note.pageNumber}`}
+                      className="flex min-h-8 items-center justify-between gap-3 rounded-md px-1.5 py-1 hover:bg-neutral-50"
+                    >
+                      <span
+                        className="min-w-0 truncate text-xs text-neutral-700"
+                        title={note.rawReasons.join("\n")}
                       >
-                        <span
-                          className="min-w-0 truncate text-xs text-neutral-700"
-                          title={ub.reason}
-                        >
-                          {compactUncertaintyReason(ub.reason)}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => onPageSelect && onPageSelect(pageNumber)}
-                          disabled={!onPageSelect || isLoadingSavedCorrection}
-                          className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2 font-mono text-[11px] text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 tabular-nums disabled:opacity-40 cursor-pointer"
-                          aria-label={`View page ${pageNumber}`}
-                        >
-                          <span>{pageNumber}</span>
-                          <ChevronRight className="h-3 w-3" aria-hidden="true" />
-                        </button>
-                      </div>
-                    );
-                  })}
+                        {note.label}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onPageSelect && onPageSelect(note.pageNumber)}
+                        disabled={!onPageSelect || isLoadingSavedCorrection}
+                        className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2 font-mono text-[11px] text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 tabular-nums disabled:opacity-40 cursor-pointer"
+                        aria-label={`View page ${note.pageNumber}`}
+                      >
+                        <span>p. {note.pageNumber}</span>
+                        <ChevronRight className="h-3 w-3" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ))}
                 </div>
-                {uncertainBoundaries.length > 2 && (
+                {groupedUncertainties.length > 2 && (
                   <button
                     type="button"
                     onClick={() => setShowAllUncertainties((showing) => !showing)}
                     className="ml-2 rounded-full px-2 py-1 text-[11px] font-medium text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700 cursor-pointer"
                   >
-                    {showAllUncertainties ? "Show fewer" : `Show all ${uncertainBoundaries.length}`}
+                    {showAllUncertainties ? "Show fewer" : `Show all ${groupedUncertainties.length}`}
                   </button>
                 )}
               </>

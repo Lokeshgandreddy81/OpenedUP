@@ -558,3 +558,35 @@ test("#10: removeDocumentRows removes deleted PDF rows and reindexes surviving d
 
   assert.equal(removeDocumentRows(rows, { photoId: "doc-2" }, []).length, 0);
 });
+
+test("summarizeReviewNotes: translates raw engine diagnostics and deduplicates per 1-based page", async () => {
+  const { summarizeReviewNotes } = await import("./chapterReviewOps");
+  const notes = summarizeReviewNotes([
+    {
+      boundary: { page_index: 0, y: 0, line_id: "l1" },
+      reason: "TOC entry 'PROMPT ENGINEERING: VOLUME' could not be matched to a body heading",
+      candidate_alternatives: [],
+    },
+    {
+      boundary: { page_index: 0, y: 0, line_id: "l2" },
+      reason: "First chapter starts at page 0 before detected TOC page(s) [0, 2, 3]",
+      candidate_alternatives: [],
+    },
+    {
+      boundary: { page_index: 20, y: 0, line_id: "l3" },
+      reason: "Duplicate boundary title 'TECHNIQUE'",
+      candidate_alternatives: [],
+    },
+    {
+      boundary: { page_index: 20, y: 0, line_id: "l4" },
+      reason: "Chapter 'TECHNIQUE' spans only 0 page(s) in a 21-page document",
+      candidate_alternatives: [],
+    },
+  ]);
+
+  assert.equal(notes.length, 2);
+  assert.equal(notes[0]?.pageNumber, 1);
+  assert.equal(notes[0]?.label, 'Check heading "PROMPT ENGINEERING: VOLUME"');
+  assert.equal(notes[1]?.pageNumber, 21);
+  assert.equal(notes[1]?.label, 'Duplicate title "TECHNIQUE"');
+});
