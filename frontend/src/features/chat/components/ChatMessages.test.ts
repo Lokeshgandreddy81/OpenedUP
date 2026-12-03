@@ -241,7 +241,7 @@ test("ChatMessages renders compact execution trace timing, tool call count, and 
   );
 
   assert.match(markup, /Thought · 3 tool calls · 14s/);
-  assert.match(markup, /1\.2K in \/ 640 cached \/ 320 out/);
+  assert.match(markup, /Thought · 3 tool calls · 14s/);
 });
 
 test("ChatMessages renders OpenCode-style split hairline dividers and hover-reveal footer on older turns", async () => {

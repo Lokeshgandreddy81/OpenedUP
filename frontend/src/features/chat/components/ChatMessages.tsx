@@ -1000,10 +1000,6 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                     {((isThinkingOnThisResponse &&
                       thinkingProgress?.mode !== "tasks" &&
                       thinkingProgress?.mode !== "swarm") ||
-                      (hasCompletedResponse &&
-                        Boolean(
-                          thinkingDuration || message.executionTrace || message.usage
-                        )) ||
                       isStopped ||
                       isError) && (
                       <div className="mb-2.5">
@@ -1015,8 +1011,13 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                               collapseAfterResponse={isResponding}
                             />
                           ) : (
-                            <div className="chat-thinking-status inline-flex items-center gap-2 py-1 text-[13px] font-[530] leading-5 tracking-[-0.04px] text-[#5c5c5c]">
-                              <span>{responsePhaseLabel}</span>
+                            <div className="chat-thinking-status inline-flex items-center gap-2 py-1 text-[13px] font-[530] leading-5 tracking-[-0.04px]">
+                              <span className="opencode-spinner shrink-0" aria-hidden="true">
+                                <span />
+                                <span />
+                                <span />
+                              </span>
+                              <span className="opencode-text-shimmer">{responsePhaseLabel}</span>
                             </div>
                           )
                         ) : isError ? (
@@ -1027,17 +1028,11 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                             <CircleAlert size={14} aria-hidden="true" />
                             <span>Couldn’t complete this response</span>
                           </div>
-                        ) : isStopped ? (
+                        ) : (
                           <div className="chat-thinking-status inline-flex items-center gap-1.5 text-[13px] font-[440] text-[#808080]">
                             <Square size={12} aria-hidden="true" />
                             <span>Response stopped</span>
                           </div>
-                        ) : (
-                          <ExecutionTraceSummary
-                            message={message}
-                            isLatest={message.id === lastAssistantMessageId}
-                            onOpenReviewPane={onOpenReviewPane}
-                          />
                         )}
                       </div>
                     )}
@@ -1149,8 +1144,8 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                           ? turnDiffs
                           : turnDiffs.slice(0, TURN_DIFF_ROW_LIMIT);
                         return (
-                          <div className="mt-3 rounded-xl border border-neutral-200/80 bg-neutral-50/60 text-xs text-neutral-700">
-                            <div className="flex items-center justify-between gap-2 px-3 py-2">
+                          <div className="mt-3 border-0 bg-transparent text-xs text-neutral-700">
+                            <div className="flex items-center justify-between gap-2 py-1.5">
                               <button
                                 type="button"
                                 onClick={() =>
@@ -1179,14 +1174,14 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => onOpenReviewPane(message.id)}
-                                  className="shrink-0 rounded-full border border-neutral-200 bg-white px-2 py-0.5 text-[11px] font-medium text-neutral-700 hover:bg-neutral-100 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                                  className="shrink-0 rounded-full border-0 bg-neutral-100/80 px-2.5 py-0.5 text-[11px] font-medium text-neutral-700 hover:bg-neutral-200/70 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                                 >
                                   Review
                                 </button>
                               )}
                             </div>
                             {isDiffOpen && (
-                              <div className="border-t border-neutral-200/70 px-3 py-2 space-y-1">
+                              <div className="pt-1.5 space-y-1">
                                 {visibleDiffs.map((diff) => (
                                   <button
                                     key={diff.id}
@@ -1224,75 +1219,17 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                         );
                       })()}
 
-                    {message.id === lastAssistantMessageId &&
-                      !isThinking &&
-                      isReviewableArtifactMessage(message) &&
-                      (onApproveArtifact || onRequestArtifactChanges) && (
-                        <div className="mt-3 rounded-2xl border border-neutral-200/80 bg-neutral-50/70 px-3.5 py-2.5 text-xs">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-medium text-neutral-700">
-                              Ready to continue from this plan?
-                            </span>
-                            <div className="flex items-center gap-1.5">
-                              {onRequestArtifactChanges && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setFeedbackDraftMessageId((prev) =>
-                                      prev === message.id ? null : message.id
-                                    );
-                                    setFeedbackDraftText("");
-                                  }}
-                                  className="rounded-full border border-neutral-200 bg-white px-2.5 py-1 text-[11px] font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-                                >
-                                  Request changes
-                                </button>
-                              )}
-                              {onApproveArtifact && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setFeedbackDraftMessageId(null);
-                                    onApproveArtifact(message);
-                                  }}
-                                  className="inline-flex items-center gap-1 rounded-full bg-neutral-900 px-3 py-1 text-[11px] font-medium text-white transition-colors hover:bg-neutral-800 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-                                >
-                                  <Check size={12} strokeWidth={2.2} />
-                                  <span>Proceed</span>
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                          {feedbackDraftMessageId === message.id && onRequestArtifactChanges && (
-                            <form
-                              onSubmit={(e) => {
-                                e.preventDefault();
-                                const trimmed = feedbackDraftText.trim();
-                                if (!trimmed) return;
-                                onRequestArtifactChanges(message, trimmed);
-                                setFeedbackDraftMessageId(null);
-                                setFeedbackDraftText("");
-                              }}
-                              className="mt-2 flex items-center gap-2 border-t border-neutral-200/70 pt-2"
-                            >
-                              <input
-                                type="text"
-                                value={feedbackDraftText}
-                                onChange={(e) => setFeedbackDraftText(e.target.value)}
-                                placeholder="Describe what to change or refine…"
-                                aria-label="Requested artifact changes"
-                                autoFocus
-                                className="min-w-0 flex-1 rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-xs text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:ring-1 focus:ring-neutral-400"
-                              />
-                              <button
-                                type="submit"
-                                disabled={!feedbackDraftText.trim()}
-                                className="rounded-lg bg-neutral-900 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-neutral-800 disabled:cursor-not-allowed disabled:bg-neutral-300 border-0"
-                              >
-                                Send
-                              </button>
-                            </form>
-                          )}
+                    {hasCompletedResponse &&
+                      !isThinkingOnThisResponse &&
+                      !isError &&
+                      !isStopped &&
+                      Boolean(thinkingDuration || message.executionTrace || message.usage) && (
+                        <div className="mt-2.5">
+                          <ExecutionTraceSummary
+                            message={message}
+                            isLatest={message.id === lastAssistantMessageId}
+                            onOpenReviewPane={onOpenReviewPane}
+                          />
                         </div>
                       )}
 

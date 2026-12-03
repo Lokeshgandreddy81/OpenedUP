@@ -41,7 +41,18 @@ export function ThinkingProgressIndicator({
           aria-expanded={isExpanded}
           className="inline-flex min-w-0 items-center gap-2.5 rounded-full py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
         >
-          <span className="min-w-0 truncate text-[13px] font-medium leading-5 text-neutral-950">
+          {!collapseAfterResponse && (
+            <span className="opencode-spinner shrink-0" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </span>
+          )}
+          <span
+            className={`min-w-0 truncate text-[13px] font-[440] leading-5 tracking-[-0.04px] ${
+              collapseAfterResponse ? "text-[#808080]" : "opencode-text-shimmer"
+            }`}
+          >
             {collapseAfterResponse
               ? `Thought for ${elapsedSeconds.toFixed(1)}s`
               : statusLabel || "Thinking"}
@@ -49,7 +60,7 @@ export function ThinkingProgressIndicator({
           <span
             role="timer"
             aria-label={`Elapsed time ${Math.floor(displaySeconds / 60)} minutes ${displaySeconds % 60} seconds`}
-            className="shrink-0 font-mono text-xs tabular-nums text-neutral-400"
+            className="sr-only"
           >
             {elapsed}
           </span>
