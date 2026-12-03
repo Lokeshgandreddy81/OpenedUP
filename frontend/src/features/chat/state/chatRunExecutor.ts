@@ -207,6 +207,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
       content: "",
       timestamp: new Date().toISOString(),
       isStreaming: true,
+      model,
       ...(priorVersions && priorVersions.length > 0
         ? {
             versions: priorVersions,
@@ -982,6 +983,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
                 role: "assistant",
                 content: assistantMessage.content,
                 metadata: {
+                  model: assistantMessage.model ?? model,
                   thinkingTime: assistantMessage.thinkingTime,
                   actionChips: assistantMessage.actionChips,
                   ...(streamUsage ? { usage: streamUsage } : {}),

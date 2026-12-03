@@ -960,6 +960,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
               ? messages[messageIndex - 1]?.model
               : undefined;
             const showModelSwitchDivider =
+              messages[messageIndex - 1]?.role !== "user" &&
               Boolean(previousAssistantModel) &&
               Boolean(message.model) &&
               previousAssistantModel !== message.model;
