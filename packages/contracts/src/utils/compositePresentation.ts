@@ -83,6 +83,53 @@ function presentationHint(value: unknown): boolean {
   ].includes(normalized);
 }
 
+const COMPOSITE_BLOCK_KINDS = new Set([
+  ...SPECIALIZED_BLOCK_KINDS,
+  "diagram",
+  "steps",
+  "plan",
+  "comparison",
+  "questionnaire",
+]);
+
+function normalizeDiagramDirection(value: unknown): "LR" | "TB" {
+  const dir = typeof value === "string" ? value.trim().toUpperCase() : "";
+  return dir === "TB" || dir === "TD" ? "TB" : "LR";
+}
+
+function normalizeDiagramNodes(rawNodes: unknown): unknown {
+  if (!Array.isArray(rawNodes)) return rawNodes;
+  return rawNodes.map((entry) => {
+    const node = record(entry);
+    if (!node) return entry;
+    const title = text(node.title) ?? text(node.label) ?? text(node.name);
+    const detail =
+      text(node.detail) ?? text(node.description) ?? text(node.subtitle) ?? text(node.body);
+    return {
+      ...node,
+      ...(title ? { title } : {}),
+      ...(detail ? { detail } : {}),
+    };
+  });
+}
+
+function normalizeDiagramEdges(rawEdges: unknown): unknown {
+  if (!Array.isArray(rawEdges)) return rawEdges;
+  return rawEdges.map((entry) => {
+    const edge = record(entry);
+    if (!edge) return entry;
+    const from = text(edge.from) ?? text(edge.source);
+    const to = text(edge.to) ?? text(edge.target);
+    const label = text(edge.label) ?? text(edge.title) ?? text(edge.text);
+    return {
+      ...edge,
+      ...(from ? { from } : {}),
+      ...(to ? { to } : {}),
+      ...(label ? { label } : {}),
+    };
+  });
+}
+
 function normalizeBlocks(raw: RecordValue): unknown[] {
   const source = [raw.blocks, raw.slides, raw.sections, raw.panels, raw.cards].find(Array.isArray);
   if (Array.isArray(source)) {
@@ -105,7 +152,9 @@ function normalizeBlocks(raw: RecordValue): unknown[] {
           return {
             ...block,
             kind,
-            direction: block.direction === "TB" || block.direction === "TD" ? "TB" : "LR",
+            direction: normalizeDiagramDirection(block.direction),
+            nodes: normalizeDiagramNodes(block.nodes),
+            edges: normalizeDiagramEdges(block.edges),
           };
         }
         if (SPECIALIZED_BLOCK_KINDS.has(kind)) {
@@ -121,9 +170,9 @@ function normalizeBlocks(raw: RecordValue): unknown[] {
         return {
           kind: "diagram",
           title: text(block.title),
-          direction: block.direction === "TB" || block.direction === "TD" ? "TB" : "LR",
-          nodes: block.nodes,
-          edges: block.edges,
+          direction: normalizeDiagramDirection(block.direction),
+          nodes: normalizeDiagramNodes(block.nodes),
+          edges: normalizeDiagramEdges(block.edges),
         };
       }
       if (Array.isArray(block.steps)) {
@@ -155,9 +204,9 @@ function normalizeBlocks(raw: RecordValue): unknown[] {
       {
         kind: "diagram",
         title: text(raw.diagramTitle),
-        direction: raw.direction === "TB" || raw.direction === "TD" ? "TB" : "LR",
-        nodes: raw.nodes,
-        edges: raw.edges,
+        direction: normalizeDiagramDirection(raw.direction),
+        nodes: normalizeDiagramNodes(raw.nodes),
+        edges: normalizeDiagramEdges(raw.edges),
       },
     ];
   }
@@ -173,9 +222,11 @@ export function normalizeCompositePresentationInput(
   if (!raw) return undefined;
 
   const declaredType = typeof raw.type === "string" ? raw.type : undefined;
+  const rawKind = typeof raw.kind === "string" ? raw.kind : undefined;
   const hasExplicitBlocks = [raw.blocks, raw.slides, raw.sections, raw.panels, raw.cards].some(
     Array.isArray
   );
+  const isTopLevelSpecializedBlock = !hasExplicitBlocks && Boolean(rawKind && COMPOSITE_BLOCK_KINDS.has(rawKind));
   const hasNonCompositeVisualShape =
     Array.isArray(raw.series) ||
     Array.isArray(raw.processes) ||
@@ -188,7 +239,9 @@ export function normalizeCompositePresentationInput(
     typeof raw.expression === "string" ||
     Boolean(raw.ui && typeof raw.ui === "object");
   const hasPresentationShape =
-    hasExplicitBlocks || (Array.isArray(raw.nodes) && Array.isArray(raw.edges));
+    hasExplicitBlocks ||
+    isTopLevelSpecializedBlock ||
+    (Array.isArray(raw.nodes) && Array.isArray(raw.edges));
   if (hasNonCompositeVisualShape && !hasExplicitBlocks) {
     return undefined;
   }
@@ -196,12 +249,13 @@ export function normalizeCompositePresentationInput(
     return undefined;
   }
 
+  const blockSource = isTopLevelSpecializedBlock ? { ...raw, blocks: [raw] } : raw;
   const subtitle = text(raw.subtitle);
   return {
     type: "composite",
     title: text(raw.title ?? raw.name) ?? "Learning presentation",
     ...(subtitle ? { subtitle } : {}),
-    blocks: normalizeBlocks(raw),
+    blocks: normalizeBlocks(blockSource),
   };
 }
 

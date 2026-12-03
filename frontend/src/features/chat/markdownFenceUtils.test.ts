@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   collectMarkdownSectionHeadings,
   isMarkdownFenceClose,
+  isMarkdownFenceOpen,
   parseMarkdownFence,
 } from "./markdownFenceUtils.js";
 
@@ -31,7 +32,20 @@ test("section navigation ignores headings inside indented and long fences", () =
     "~~~text",
     "### Hidden tilde heading",
     "~~~",
+    "~~~~mermaid",
+    "# Hidden mermaid comment heading",
+    "~~~~",
   ]);
 
   assert.deepEqual(headings.map(({ text }) => text), ["Visible heading", "Also visible"]);
+});
+
+test("isMarkdownFenceOpen recognizes backtick and tilde visual fences and rejects invalid fences", () => {
+  assert.equal(isMarkdownFenceOpen("~~~mermaid"), true);
+  assert.equal(isMarkdownFenceOpen("  ~~~flowchart LR"), true);
+  assert.equal(isMarkdownFenceOpen("   ~~~sara-ui:chart"), true);
+  assert.equal(isMarkdownFenceOpen("```sequenceDiagram"), true);
+  assert.equal(isMarkdownFenceOpen("    ~~~mermaid"), false);
+  assert.equal(isMarkdownFenceOpen("```mermaid`bad"), false);
+  assert.equal(isMarkdownFenceOpen("Plain paragraph text"), false);
 });

@@ -35,6 +35,63 @@ export const SUPPORTED_MERMAID_HEADER_RE =
 const MERMAID_DANGEROUS_RE =
   /<\s*(?:script|foreignObject)\b|javascript\s*:|vbscript\s*:|\bon[a-z]{2,20}\s*=|data\s*:\s*text\/html/i;
 
+const MERMAID_WRAPPER_LANG_RE = /^(?:mermaid(?:[:_-][\w-]+)?|mermaidjs|mmd)$/i;
+const MERMAID_HEADER_LANG_RE =
+  /^(?:flowchart(?:-v2|-elk)?|graph|sequenceDiagram|classDiagram(?:-v2)?|stateDiagram(?:-v2)?|erDiagram|mindmap|timeline|gitGraph|quadrantChart|journey)$/i;
+const MERMAID_DIAGRAM_ALIAS_LANG_RE =
+  /^(?:diagram|sara-ui:diagram|sara-ui:flowchart|json:diagram|json:flowchart)$/i;
+const MERMAID_SYNTAX_RE = /(?:-->|---|==>|-\.->|<-->|\bsubgraph\b|\[|\(|\{)/;
+
+function extractMermaidMeaningfulLines(source: string): string[] {
+  const withoutDirectives = source.replace(/\r\n?/g, "\n").replace(/%%\{[\s\S]*?\}%%/g, "");
+  const rawLines = withoutDirectives.split("\n");
+  const meaningful: string[] = [];
+  let inDouble = false;
+
+  for (const rawLine of rawLines) {
+    let cutoff = rawLine.length;
+    for (let i = 0; i < rawLine.length; i += 1) {
+      const ch = rawLine[i]!;
+      if (ch === '"' && rawLine[i - 1] !== "\\") {
+        inDouble = !inDouble;
+      } else if (!inDouble && ch === "%" && rawLine[i + 1] === "%") {
+        cutoff = i;
+        break;
+      }
+    }
+    const cleaned = rawLine.slice(0, cutoff).trim();
+    if (cleaned.length > 0) {
+      meaningful.push(cleaned);
+    }
+  }
+
+  return meaningful;
+}
+
+function isMermaidBodyForAlias(body: string): boolean {
+  const stripped = extractMermaidMeaningfulLines(body).join("\n");
+  if (!stripped || stripped.startsWith("{") || stripped.startsWith("[")) {
+    return false;
+  }
+  return SUPPORTED_MERMAID_HEADER_RE.test(stripped);
+}
+
+function isUntaggedMermaidBody(body: string): boolean {
+  const check = validateMermaidSource(body);
+  if (!check.valid) return false;
+  if (check.diagramType === "flowchart" || check.diagramType === "graph") {
+    return MERMAID_SYNTAX_RE.test(body);
+  }
+  return true;
+}
+
+function resolveMermaidChartFromHeaderLang(rawLanguage: string, body: string): string {
+  const trimmedLang = rawLanguage.trim();
+  if (!trimmedLang) return body;
+  if (isMermaidBodyForAlias(body)) return body;
+  return body.trim().length > 0 ? `${trimmedLang}\n${body}` : trimmedLang;
+}
+
 /**
  * Validates Mermaid diagram syntax and structural semantics beyond non-empty text:
  * checks for a supported diagram header, at least one body statement, balanced
@@ -51,12 +108,8 @@ export function validateMermaidSource(source: string): MermaidValidationResult {
     issues.push("Mermaid diagram contains disallowed script or unsafe URL content.");
   }
 
-  // Strip optional %%{init:...}%% directives (single or multi-line) and %% comments when finding header
-  const meaningfulLines = trimmed
-    .replace(/%%\{[\s\S]*?\}%%/g, "")
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0 && !line.startsWith("%%"));
+  // Strip optional %%{init:...}%% directives (single or multi-line) and %% comments (including inline)
+  const meaningfulLines = extractMermaidMeaningfulLines(trimmed);
 
   if (meaningfulLines.length === 0) {
     return { valid: false, issues: ["Mermaid diagram contains only comments."] };
@@ -80,23 +133,21 @@ export function validateMermaidSource(source: string): MermaidValidationResult {
     let subgraphDepth = 0;
     for (const line of meaningfulLines.slice(1)) {
       if (/^subgraph\b/i.test(line)) subgraphDepth += 1;
-      else if (/^end\s*$/i.test(line)) subgraphDepth -= 1;
+      else if (/^end(?:\s+%%.*)?\s*;?\s*$/i.test(line)) subgraphDepth -= 1;
     }
     if (subgraphDepth !== 0) {
       issues.push("Mermaid flowchart has unbalanced subgraph/end blocks (possibly truncated).");
     }
   }
 
-  // Check balanced double quotes on each line (catches truncated labels)
-  for (const line of meaningfulLines) {
-    const unescapedQuotes = (line.match(/(?<!\\)"/g) ?? []).length;
-    if (unescapedQuotes % 2 !== 0) {
-      issues.push("Mermaid diagram has an unclosed quoted label (possibly truncated).");
-      break;
-    }
+  // Check balanced double quotes across non-comment diagram text so multi-line labels are allowed
+  const nonCommentText = meaningfulLines.join("\n");
+  const unescapedQuotes = (nonCommentText.match(/(?<!\\)"/g) ?? []).length;
+  if (unescapedQuotes % 2 !== 0) {
+    issues.push("Mermaid diagram has an unclosed quoted label (possibly truncated).");
   }
 
-  // Check trailing dangling connector at end of diagram (common truncation artifact)
+  // Check trailing dangling connector at end of diagram (after stripping inline comments)
   const lastLine = meaningfulLines[meaningfulLines.length - 1] ?? "";
   if (/(?:-->|---|==>|-\.->|<-->|--\|[^|]*)\s*$/.test(lastLine)) {
     issues.push("Mermaid diagram ends with an incomplete edge (possibly truncated).");
@@ -143,9 +194,10 @@ function splitCompactMermaidStatements(source: string): string {
   return out.join("\n");
 }
 
-const MERMAID_LANG_ALIAS_RE = /^(?:mermaid(?::[\w-]+)?|mmd)$/i;
 const VISUAL_JSON_LANG_RE =
   /^(?:sara-ui(?::[\w-]+)?|json:[\w-]+|presentation|slides?|infographic|gantt|chart|pie|doughnut|donut|barchart|linechart|areachart|ripple|a2ui|openui)$/i;
+const VISUAL_BLOCK_KIND_RE =
+  /^(?:diagram|chart|steps|plan|comparison|questionnaire|decision_guide|project_health|assumption_test|intelligence_activity|dependency_explorer|risk_scenario|constraint_tracker|stakeholder_impact|plan_consistency|decision_brief)$/i;
 
 function longestBacktickRun(value: string): number {
   let max = 0;
@@ -155,16 +207,52 @@ function longestBacktickRun(value: string): number {
   return max;
 }
 
+function isResolvedVisualJsonForUntagged(parsed: unknown): boolean {
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return false;
+  if (!hasVisualJsonObjectStructure(parsed)) return false;
+  const resolution = resolveIntelligentUi(parsed);
+  if (resolution.status !== "ready") return false;
+  if (resolution.type === "mermaid") {
+    return validateMermaidSource((resolution.payload as MermaidPayload).chart).valid;
+  }
+  return true;
+}
+
+function insertMermaidHeaderLine(bodyLines: string[], headerLine: string): void {
+  let insertAt = 0;
+  let inInitBlock = false;
+  while (insertAt < bodyLines.length) {
+    const trimmed = (bodyLines[insertAt] ?? "").trim();
+    if (inInitBlock) {
+      insertAt += 1;
+      if (trimmed.includes("}%%")) inInitBlock = false;
+      continue;
+    }
+    if (!trimmed || trimmed.startsWith("%%")) {
+      if (trimmed.startsWith("%%{") && !trimmed.includes("}%%")) {
+        inInitBlock = true;
+      }
+      insertAt += 1;
+      continue;
+    }
+    break;
+  }
+  bodyLines.splice(insertAt, 0, headerLine);
+}
+
 /**
  * Normalizes provider fence formatting variations once at a shared boundary:
  * - 4+ backtick fences wrapping visual blocks (preserving safe outer length when body contains backticks)
+ * - tilde fences (~~~+) wrapping visual blocks (preserving non-visual tilde fences intact)
  * - indented fences (up to 3 leading spaces; leaves 4+-space indented Markdown code untouched)
  * - info-string metadata after the language (e.g. ```mermaid title="Auth Flow")
  * - compact single-line Mermaid fences (```mermaid flowchart LR; A-->B ```)
  * - multi-line Mermaid with header on the fence line (```mermaid flowchart TD\nA-->B\n```)
  * - compact single-line sara-ui / visual JSON fences (```sara-ui:chart {...} ```)
- * - Mermaid language aliases (mmd, mermaid:flowchart -> mermaid)
- * - CommonMark closing fence rule (closing fence >= opener ticks, nothing else on line)
+ * - Mermaid language aliases (mmd, mermaidjs, mermaid:*, mermaid-*, mermaid_*, flowchart, graph, sequenceDiagram, etc.)
+ * - diagram/sara-ui:diagram/sara-ui:flowchart/json:diagram/json:flowchart containing Mermaid syntax
+ * - untagged fences containing valid Mermaid syntax
+ * - CommonMark closing fence rule (closing fence >= opener ticks/tildes, matching marker character, nothing else on line)
  */
 export function normalizeVisualFences(content: string): string {
   const text = content.replace(/\r\n?/g, "\n");
@@ -182,9 +270,11 @@ export function normalizeVisualFences(content: string): string {
       continue;
     }
 
-    // 1. Compact single-line Mermaid fence: ```mermaid flowchart LR; A-->B```
+    // 1. Compact single-line Mermaid wrapper fence: ```mermaid flowchart LR; A-->B``` (or ~~~...~~~)
     const compactMermaid =
-      /^ {0,3}(`{3,})\s*(?:mermaid(?::[\w-]+)?|mmd)[ \t]+([^\n]+?)\1\s*$/i.exec(line);
+      /^ {0,3}(`{3,}|~{3,})[ \t]*(?:mermaid(?:[:_-][\w-]+)?|mermaidjs|mmd)[ \t]+([^\n]+?)\1\s*$/i.exec(
+        line
+      );
     if (compactMermaid) {
       const body = splitCompactMermaidStatements((compactMermaid[2] ?? "").trim());
       const outTicks = "`".repeat(Math.max(3, longestBacktickRun(body) + 1));
@@ -195,9 +285,27 @@ export function normalizeVisualFences(content: string): string {
       continue;
     }
 
-    // 2. Compact single-line visual JSON fence: ```sara-ui:chart {...}```
+    // 1b. Compact single-line Mermaid header fence: ```flowchart LR; A-->B``` (or ~~~...~~~)
+    const compactHeaderMermaid =
+      /^ {0,3}(`{3,}|~{3,})[ \t]*(flowchart(?:-v2|-elk)?|graph|sequenceDiagram|classDiagram(?:-v2)?|stateDiagram(?:-v2)?|erDiagram|mindmap|timeline|gitGraph|quadrantChart|journey)\b([^\n]*?)\1\s*$/i.exec(
+        line
+      );
+    if (compactHeaderMermaid) {
+      const combined = `${compactHeaderMermaid[2] ?? ""}${compactHeaderMermaid[3] ?? ""}`.trim();
+      if (!(compactHeaderMermaid[2]?.toLowerCase() === "timeline" && /^[\s]*[{[]/.test(compactHeaderMermaid[3] ?? ""))) {
+        const body = splitCompactMermaidStatements(combined);
+        const outTicks = "`".repeat(Math.max(3, longestBacktickRun(body) + 1));
+        output.push(`${outTicks}mermaid`);
+        output.push(body);
+        output.push(outTicks);
+        i += 1;
+        continue;
+      }
+    }
+
+    // 2. Compact single-line visual JSON fence: ```sara-ui:chart {...}``` (or ~~~...~~~)
     const compactJson =
-      /^ {0,3}(`{3,})\s*(sara-ui(?::[\w-]+)?|json(?::[\w-]+)?|presentation|slides?|infographic|chart|gantt|pie|doughnut|donut|barchart|linechart|areachart|ripple)[ \t]+(\{[^\n]*\}|\[[^\n]*\])\s*\1\s*$/i.exec(
+      /^ {0,3}(`{3,}|~{3,})[ \t]*(sara-ui(?::[\w-]+)?|json(?::[\w-]+)?|presentation|slides?|infographic|chart|gantt|pie|doughnut|donut|barchart|linechart|areachart|ripple)[ \t]+(\{[^\n]*\}|\[[^\n]*\])\s*\1\s*$/i.exec(
         line
       );
     if (compactJson) {
@@ -211,38 +319,49 @@ export function normalizeVisualFences(content: string): string {
       continue;
     }
 
-    // 3. Multi-line visual fence (supports info-string metadata & header-on-fence-line Mermaid)
-    const openMatch = /^ {0,3}(`{3,})\s*([^\s`]+)(?:[ \t]+([^\n`]*))?$/.exec(line);
+    // 3. Multi-line fence (supports backticks and tildes, info-string metadata, header aliases, and untagged visual blocks)
+    const openMatch = /^ {0,3}(`{3,}|~{3,})[ \t]*([^\n]*)$/.exec(line);
     if (openMatch) {
-      const ticks = openMatch[1] ?? "```";
-      const rawLang = (openMatch[2] ?? "").trim();
-      const trailingInfo = (openMatch[3] ?? "").trim();
-      const isMermaidAlias = MERMAID_LANG_ALIAS_RE.test(rawLang);
-      const isVisualJson = VISUAL_JSON_LANG_RE.test(rawLang) || /^json$/i.test(rawLang);
+      const marker = openMatch[1] ?? "```";
+      const markerChar = marker[0] ?? "`";
+      const rawInfo = openMatch[2] ?? "";
+      if (markerChar === "`" && rawInfo.includes("`")) {
+        output.push(line);
+        i += 1;
+        continue;
+      }
 
-      if (isMermaidAlias || isVisualJson) {
-        const normalizedLang = isMermaidAlias ? "mermaid" : rawLang;
-        const closeRe = new RegExp(`^ {0,3}\`{${ticks.length},}\\s*$`);
-        const inlineCloseRe = new RegExp(`^(.*\\S)\\s*\`{${ticks.length},}\\s*$`);
+      const trimmedInfo = rawInfo.trim();
+      const infoParts = trimmedInfo ? trimmedInfo.split(/[ \t]+/) : [];
+      const rawLang = infoParts[0] ?? "";
+      const trailingInfo = trimmedInfo.slice(rawLang.length).trim();
+
+      const closeChar = markerChar === "`" ? "`" : "~";
+      const closeRe = new RegExp(`^ {0,3}${closeChar}{${marker.length},}\\s*$`);
+      const inlineCloseRe = new RegExp(`^(.*\\S)\\s*${closeChar}{${marker.length},}\\s*$`);
+
+      const isMermaidWrapper = MERMAID_WRAPPER_LANG_RE.test(rawLang);
+      const isMermaidHeader = MERMAID_HEADER_LANG_RE.test(rawLang);
+      const isDiagramAlias = MERMAID_DIAGRAM_ALIAS_LANG_RE.test(rawLang);
+      const isVisualJson = VISUAL_JSON_LANG_RE.test(rawLang) || /^json$/i.test(rawLang);
+      const isUntagged = rawLang === "";
+
+      if (isMermaidWrapper || isMermaidHeader || isDiagramAlias || isVisualJson || isUntagged) {
         const bodyLines: string[] = [];
         let closed = false;
-
-        // If Mermaid diagram header was placed on the fence line (e.g. ```mermaid flowchart TD),
-        // move it onto the first line of the body. Ignore non-header metadata like title="Auth Flow".
-        if (isMermaidAlias && trailingInfo && SUPPORTED_MERMAID_HEADER_RE.test(trailingInfo)) {
-          bodyLines.push(trailingInfo);
-        }
+        let closeLine = "";
 
         i += 1;
         while (i < lines.length) {
           const cur = lines[i] ?? "";
           if (closeRe.test(cur)) {
             closed = true;
+            closeLine = cur;
             i += 1;
             break;
           }
-          // Only allow inline closing backticks on Mermaid lines (never inside JSON strings)
-          if (isMermaidAlias && inlineCloseRe.test(cur)) {
+          // Only allow inline closing marker on Mermaid lines (never inside JSON strings or untagged text)
+          if ((isMermaidWrapper || isMermaidHeader) && inlineCloseRe.test(cur)) {
             const m = inlineCloseRe.exec(cur);
             if (m?.[1]) bodyLines.push(m[1]);
             closed = true;
@@ -253,24 +372,93 @@ export function normalizeVisualFences(content: string): string {
           i += 1;
         }
 
-        const bodyText = bodyLines.join("\n");
-        const neededTicks = Math.max(3, longestBacktickRun(bodyText) + 1);
-        const outTicks = "`".repeat(neededTicks);
-        output.push(`${outTicks}${normalizedLang}`);
+        const rawBodyText = bodyLines.join("\n");
+        let normalizeAsMermaid = false;
+        let normalizeAsJsonLang: string | null = null;
+        const finalBodyLines = [...bodyLines];
+
+        if (isMermaidWrapper) {
+          normalizeAsMermaid = true;
+          if (
+            trailingInfo &&
+            SUPPORTED_MERMAID_HEADER_RE.test(trailingInfo) &&
+            !isMermaidBodyForAlias(rawBodyText)
+          ) {
+            insertMermaidHeaderLine(finalBodyLines, trailingInfo);
+          }
+        } else if (isMermaidHeader) {
+          if (
+            rawLang.toLowerCase() === "timeline" &&
+            (rawBodyText.trim().startsWith("{") || rawBodyText.trim().startsWith("["))
+          ) {
+            // Leave JSON inside a timeline fence untouched
+          } else {
+            normalizeAsMermaid = true;
+            if (!isMermaidBodyForAlias(rawBodyText)) {
+              const headerLine = trailingInfo ? `${rawLang} ${trailingInfo}` : rawLang;
+              insertMermaidHeaderLine(finalBodyLines, headerLine);
+            }
+          }
+        } else if (isDiagramAlias) {
+          if (isMermaidBodyForAlias(rawBodyText)) {
+            normalizeAsMermaid = true;
+          } else if (VISUAL_JSON_LANG_RE.test(rawLang)) {
+            normalizeAsJsonLang = rawLang;
+          }
+        } else if (isVisualJson) {
+          if (rawLang.toLowerCase() === "json" && markerChar === "~") {
+            const parsed = tryParseJsonLoose(rawBodyText);
+            const isVisual =
+              (parsed &&
+                typeof parsed === "object" &&
+                (Array.isArray(parsed) || hasVisualJsonObjectStructure(parsed))) ||
+              (!closed && Boolean(inferBrokenVisualTypeFromJson(rawBodyText)));
+            if (isVisual) {
+              normalizeAsJsonLang = rawLang;
+            }
+          } else {
+            normalizeAsJsonLang = rawLang;
+          }
+        } else if (isUntagged) {
+          if (isUntaggedMermaidBody(rawBodyText)) {
+            normalizeAsMermaid = true;
+          } else if (markerChar === "~") {
+            const trimmedBody = rawBodyText.trim();
+            if (trimmedBody.startsWith("{") || trimmedBody.startsWith("[")) {
+              const parsed = tryParseJsonLoose(rawBodyText);
+              if (isResolvedVisualJsonForUntagged(parsed)) {
+                normalizeAsJsonLang = "";
+              }
+            }
+          }
+        }
+
+        if (normalizeAsMermaid || normalizeAsJsonLang !== null) {
+          const normalizedLang = normalizeAsMermaid ? "mermaid" : normalizeAsJsonLang!;
+          const bodyText = finalBodyLines.join("\n");
+          const neededTicks = Math.max(3, longestBacktickRun(bodyText) + 1);
+          const outTicks = "`".repeat(neededTicks);
+          output.push(`${outTicks}${normalizedLang}`);
+          if (finalBodyLines.length > 0) output.push(...finalBodyLines);
+          if (closed) output.push(outTicks);
+          continue;
+        }
+
+        // Non-visual block: preserve original opening, body, and closing line intact
+        output.push(line);
         if (bodyLines.length > 0) output.push(...bodyLines);
-        if (closed) output.push(outTicks);
+        if (closed) output.push(closeLine);
         continue;
       }
 
       // Non-visual fenced code block: consume until matching closing fence without rewriting inner examples
-      const nonVisualCloseRe = new RegExp(`^ {0,3}\`{${ticks.length},}\\s*$`);
       output.push(line);
       i += 1;
       while (i < lines.length) {
         const cur = lines[i] ?? "";
         output.push(cur);
         i += 1;
-        if (nonVisualCloseRe.test(cur)) break;
+        if (closeRe.test(cur)) break;
       }
       continue;
     }
@@ -283,7 +471,8 @@ export function normalizeVisualFences(content: string): string {
 }
 
 /**
- * Deterministically extracts all fenced code blocks (closed and unclosed).
+ * Deterministically extracts all fenced code blocks (closed and unclosed),
+ * supporting both backtick (```+) and tilde (~~~+) CommonMark fences.
  */
 export function extractFencedBlocks(content: string): ExtractedFence[] {
   const normalized = content.replace(/\r\n?/g, "\n");
@@ -294,17 +483,26 @@ export function extractFencedBlocks(content: string): ExtractedFence[] {
   let i = 0;
   while (i < lines.length) {
     const line = lines[i] ?? "";
-    const openMatch = /^ {0,3}(`{3,})\s*([^\n`]*)$/.exec(line);
+    const openMatch = /^ {0,3}(`{3,}|~{3,})[ \t]*([^\n]*)$/.exec(line);
     if (!openMatch) {
       offset += line.length + 1;
       i += 1;
       continue;
     }
 
+    const marker = openMatch[1] ?? "```";
+    const markerChar = marker[0] ?? "`";
+    const info = openMatch[2] ?? "";
+    if (markerChar === "`" && info.includes("`")) {
+      offset += line.length + 1;
+      i += 1;
+      continue;
+    }
+
     const startIndex = offset;
-    const ticks = openMatch[1] ?? "```";
-    const language = (openMatch[2] ?? "").trim();
-    const closeRe = new RegExp(`^\\s*\`{${ticks.length},}\\s*$`);
+    const language = info.trim();
+    const closeChar = markerChar === "`" ? "`" : "~";
+    const closeRe = new RegExp(`^ {0,3}${closeChar}{${marker.length},}\\s*$`);
     offset += line.length + 1;
     i += 1;
 
@@ -485,6 +683,52 @@ function inferBrokenVisualTypeFromJson(code: string): string | undefined {
   return undefined;
 }
 
+function unwrapVisualJsonRecord(parsed: unknown): Record<string, unknown> | null {
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+  let current = parsed as Record<string, unknown>;
+  for (let depth = 0; depth < 3; depth += 1) {
+    const nested = current.visualization ?? current.data;
+    if (!nested || typeof nested !== "object" || Array.isArray(nested)) break;
+    current = { ...current, ...(nested as Record<string, unknown>) };
+  }
+  return current;
+}
+
+function hasVisualJsonObjectStructure(parsed: unknown): boolean {
+  const raw = unwrapVisualJsonRecord(parsed);
+  if (!raw) return false;
+  return (
+    (typeof raw.type === "string" &&
+      /chart|gantt|array|lifecycle|pipeline|comparison|table|mermaid|diagram|composite|presentation|ripple/i.test(
+        raw.type
+      )) ||
+    (typeof raw.kind === "string" && VISUAL_BLOCK_KIND_RE.test(raw.kind)) ||
+    (typeof raw.expression === "string" && typeof raw.resultLabel === "string") ||
+    (raw.version === "1.0" &&
+      raw.ui !== null &&
+      typeof raw.ui === "object" &&
+      (raw.ui as Record<string, unknown>).type === "SaraCalculator") ||
+    (Array.isArray(raw.array) && Array.isArray(raw.steps)) ||
+    Array.isArray(raw.processes) ||
+    Array.isArray(raw.timeline) ||
+    Array.isArray(raw.states) ||
+    Array.isArray(raw.stages) ||
+    ((Array.isArray(raw.columns) || Array.isArray(raw.headers)) && Array.isArray(raw.rows)) ||
+    Array.isArray(raw.series) ||
+    Array.isArray(raw.blocks) ||
+    Array.isArray(raw.slides) ||
+    Array.isArray(raw.sections) ||
+    Array.isArray(raw.panels) ||
+    Array.isArray(raw.cards) ||
+    (Array.isArray(raw.nodes) && Array.isArray(raw.edges)) ||
+    (Array.isArray(raw.options) && Array.isArray(raw.questions)) ||
+    (typeof raw.question === "string" && Array.isArray(raw.choices)) ||
+    typeof raw.chart === "string" ||
+    typeof raw.diagram === "string" ||
+    typeof raw.code === "string"
+  );
+}
+
 function tryParseJsonLoose(raw: string): unknown | null {
   try {
     return JSON.parse(raw);
@@ -511,10 +755,30 @@ export function classifyVisualFence(
   code: string,
   isClosed = true
 ): VisualFenceClassification {
-  const normLang = rawLanguage.trim().split(/\s+/, 1)[0]?.toLowerCase() ?? "";
+  const trimmedLang = rawLanguage.trim();
+  const normLang = trimmedLang.split(/\s+/, 1)[0]?.toLowerCase() ?? "";
   const isTruncated = !isClosed;
 
-  if (normLang === "mermaid" || normLang === "mmd" || normLang.startsWith("mermaid:")) {
+  if (MERMAID_WRAPPER_LANG_RE.test(normLang)) {
+    return { kind: "mermaid", chart: code, isTruncated };
+  }
+
+  if (MERMAID_HEADER_LANG_RE.test(normLang)) {
+    const trimmedCode = code.trim();
+    if (!(normLang === "timeline" && (trimmedCode.startsWith("{") || trimmedCode.startsWith("[")))) {
+      return {
+        kind: "mermaid",
+        chart: resolveMermaidChartFromHeaderLang(trimmedLang, code),
+        isTruncated,
+      };
+    }
+  }
+
+  if (MERMAID_DIAGRAM_ALIAS_LANG_RE.test(normLang) && isMermaidBodyForAlias(code)) {
+    return { kind: "mermaid", chart: code, isTruncated };
+  }
+
+  if (normLang === "" && isUntaggedMermaidBody(code)) {
     return { kind: "mermaid", chart: code, isTruncated };
   }
 
@@ -580,27 +844,7 @@ export function classifyVisualFence(
     }
     const parsed = tryParseJsonLoose(code);
     if (parsed && typeof parsed === "object") {
-      const raw = (Array.isArray(parsed) ? {} : parsed) as Record<string, unknown>;
-      const hasVisualStructure =
-        Array.isArray(parsed) ||
-        (typeof raw.type === "string" &&
-          /chart|gantt|array|lifecycle|pipeline|comparison|table|mermaid|diagram|composite|presentation|ripple/i.test(
-            raw.type
-          )) ||
-        (typeof raw.expression === "string" && typeof raw.resultLabel === "string") ||
-        (raw.version === "1.0" &&
-          raw.ui !== null &&
-          typeof raw.ui === "object" &&
-          (raw.ui as Record<string, unknown>).type === "SaraCalculator") ||
-        (Array.isArray(raw.array) && Array.isArray(raw.steps)) ||
-        Array.isArray(raw.processes) ||
-        Array.isArray(raw.states) ||
-        Array.isArray(raw.stages) ||
-        (Array.isArray(raw.columns) && Array.isArray(raw.rows)) ||
-        Array.isArray(raw.series) ||
-        Array.isArray(raw.blocks) ||
-        typeof raw.chart === "string";
-      if (hasVisualStructure) {
+      if (Array.isArray(parsed) || hasVisualJsonObjectStructure(parsed)) {
         return { kind: "intelligent-ui", payload: parsed, isTruncated: false };
       }
     } else {
@@ -608,6 +852,13 @@ export function classifyVisualFence(
       if (likelyType) {
         return { kind: "intelligent-ui", payload: null, fenceType: likelyType, isTruncated: false };
       }
+    }
+  }
+
+  if (normLang === "" && !isTruncated && (code.trim().startsWith("{") || code.trim().startsWith("["))) {
+    const parsed = tryParseJsonLoose(code);
+    if (isResolvedVisualJsonForUntagged(parsed)) {
+      return { kind: "intelligent-ui", payload: parsed, isTruncated: false };
     }
   }
 
@@ -662,6 +913,9 @@ function validateStructuredVisualObject(
   return { valid: true, type: resolution.type, issues: [] };
 }
 
+const VISUAL_JSON_KEY_FALLBACK_RE =
+  /"(?:type|chartType|series|blocks|processes|states|stages|nodes|edges|slides|sections|panels|cards|expression|resultLabel|inputs|criteria|cells|columns|rows|array|items|chart|diagram|timeline|headers|ui|options|questions|choices)"\s*:/;
+
 /**
  * Validates an entire assistant response against the requested visual intent.
  * Separates syntax/schema validation from semantic validation and catches
@@ -695,11 +949,28 @@ export function validateVisualResponse(
     const isLineVisualDsl =
       lang === "a2ui" || lang === "sara-ui:a2ui" || lang === "openui" || lang === "sara-ui:openui";
     const isVisualJson = !isLineVisualDsl && VISUAL_JSON_LANG_RE.test(lang);
-    const isJsonWithVisual =
-      lang === "json" &&
-      /"(?:type|chartType|series|blocks|processes|states|stages|nodes|expression|resultLabel|inputs|criteria|cells|columns|rows|array|items|chart|timeline|headers|ui)"\s*:/.test(
-        fence.body
-      );
+    const isJsonWithVisual = (() => {
+      if (lang === "json") {
+        if (!fence.isClosed) {
+          return (
+            Boolean(inferBrokenVisualTypeFromJson(fence.body)) ||
+            VISUAL_JSON_KEY_FALLBACK_RE.test(fence.body)
+          );
+        }
+        const parsed = tryParseJsonLoose(fence.body);
+        if (parsed && typeof parsed === "object") {
+          return Array.isArray(parsed) || hasVisualJsonObjectStructure(parsed);
+        }
+        return (
+          Boolean(inferBrokenVisualTypeFromJson(fence.body)) ||
+          VISUAL_JSON_KEY_FALLBACK_RE.test(fence.body)
+        );
+      }
+      if (lang === "" && fence.isClosed) {
+        return classifyVisualFence(fence.language, fence.body, fence.isClosed).kind === "intelligent-ui";
+      }
+      return false;
+    })();
 
     if (!isMermaid && !isLineVisualDsl && !isVisualJson && !isJsonWithVisual) {
       continue;

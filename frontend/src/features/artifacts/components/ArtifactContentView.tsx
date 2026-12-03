@@ -22,6 +22,11 @@ import {
   type DiagramPreview,
 } from "../../chat/components/intelligent-ui/DiagramPreviewContext";
 import { DiagramPreviewTools } from "../../chat/components/intelligent-ui/DiagramPreviewTools";
+import {
+  isMarkdownFenceClose,
+  isMarkdownFenceOpen,
+  parseMarkdownFence,
+} from "../../chat/markdownFenceUtils";
 
 interface ArtifactContentViewProps {
   category: "Code" | "Documents";
@@ -440,14 +445,12 @@ const MarkdownDocument: React.FC<{ content: string }> = ({ content }) => {
       index += 1;
       continue;
     }
-    const fence = line.match(/^ {0,3}(`{3,})\s*([^\n`]*)$/);
-    if (fence) {
+    const fenceOpen = parseMarkdownFence(line);
+    if (fenceOpen) {
       const codeLines: string[] = [];
-      const fenceTicks = fence[1] ?? "```";
-      const rawLanguage = (fence[2] ?? "").trim();
-      const closeRe = new RegExp(`^\\s*\`{${fenceTicks.length},}\\s*$`);
+      const rawLanguage = fenceOpen.info.trim();
       index += 1;
-      while (index < lines.length && !closeRe.test(lines[index] ?? "")) {
+      while (index < lines.length && !isMarkdownFenceClose(lines[index] ?? "", fenceOpen)) {
         codeLines.push(lines[index] ?? "");
         index += 1;
       }
@@ -597,7 +600,8 @@ const MarkdownDocument: React.FC<{ content: string }> = ({ content }) => {
     while (
       index < lines.length &&
       (lines[index] ?? "").trim() &&
-      !/^(#{1,6}\s|\s*```|\s*(?:[-*+]\s+|\d+[.)]\s+)|>\s?)/.test(lines[index] ?? "")
+      !isMarkdownFenceOpen(lines[index] ?? "") &&
+      !/^(#{1,6}\s|\s*(?:[-*+]\s+|\d+[.)]\s+)|>\s?)/.test(lines[index] ?? "")
     ) {
       paragraph.push(lines[index] ?? "");
       index += 1;

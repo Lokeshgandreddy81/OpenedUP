@@ -169,25 +169,234 @@ const RESERVED_FLOWCHART_IDS = new Set([
   "rl",
 ]);
 
+const FLOWCHART_HEADER_RE = /(?:^|\n|%%\}\s*)\s*(?:graph|flowchart)\b/i;
+
+const NODE_ID_RE = /^[A-Za-z](?:[A-Za-z0-9_]|-(?=[A-Za-z0-9_])|\.(?=[A-Za-z0-9_]))*/;
+
+const SHAPE_OPENERS: ReadonlyArray<{ open: string; closes: readonly string[] }> = [
+  { open: "[[", closes: ["]]"] },
+  { open: "[(", closes: [")]"] },
+  { open: "([", closes: ["])"] },
+  { open: "[/", closes: ["/]", "\\]"] },
+  { open: "[\\", closes: ["\\]", "/]"] },
+  { open: "(((", closes: [")))"] },
+  { open: "((", closes: ["))"] },
+  { open: "{{", closes: ["}}"] },
+  { open: "[", closes: ["]"] },
+  { open: "(", closes: [")"] },
+  { open: "{", closes: ["}"] },
+  { open: ">", closes: ["]"] },
+];
+
+function findUnescapedQuoteEnd(line: string, startIndex: number, quoteChar: string): number {
+  for (let i = startIndex; i < line.length; i += 1) {
+    if (line[i] === "\\") {
+      i += 1;
+      continue;
+    }
+    if (line[i] === quoteChar) return i;
+  }
+  return -1;
+}
+
+function skipHorizontalWs(line: string, index: number): number {
+  let i = index;
+  while (i < line.length && (line[i] === " " || line[i] === "\t")) {
+    i += 1;
+  }
+  return i;
+}
+
+function parseV11NodePropsAt(
+  line: string,
+  openPos: number
+): { label: string; nextPos: number } | null {
+  if (!line.startsWith("@{", openPos)) return null;
+  let braceDepth = 1;
+  let i = openPos + 2;
+  while (i < line.length && braceDepth > 0) {
+    const ch = line[i];
+    if (ch === '"' || ch === "'") {
+      const endQuote = findUnescapedQuoteEnd(line, i + 1, ch);
+      if (endQuote === -1) return null;
+      i = endQuote + 1;
+      continue;
+    }
+    if (ch === "{") braceDepth += 1;
+    else if (ch === "}") braceDepth -= 1;
+    i += 1;
+  }
+  if (braceDepth !== 0) return null;
+
+  const inner = line.slice(openPos + 2, i - 1);
+  const labelMatch =
+    /(?:^|,)\s*label\s*:\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|([^,}\n]+))/.exec(inner);
+  const rawLabel = labelMatch?.[1] ?? labelMatch?.[2] ?? labelMatch?.[3] ?? "";
+  return { label: rawLabel, nextPos: i };
+}
+
+function tryMatchShapeOpener(
+  line: string,
+  openPos: number,
+  open: string,
+  closes: readonly string[]
+): { label: string; nextPos: number; open: string; close: string; quoted: boolean } | null {
+  const contentStart = openPos + open.length;
+
+  // Quoted label: optional whitespace, "...", optional whitespace, closing delimiter
+  const quoteStart = skipHorizontalWs(line, contentStart);
+  if (line[quoteStart] === '"') {
+    const quoteEnd = findUnescapedQuoteEnd(line, quoteStart + 1, '"');
+    if (quoteEnd !== -1) {
+      const afterQuote = skipHorizontalWs(line, quoteEnd + 1);
+      for (const close of closes) {
+        if (line.startsWith(close, afterQuote)) {
+          return {
+            label: line.slice(quoteStart + 1, quoteEnd),
+            nextPos: afterQuote + close.length,
+            open,
+            close,
+            quoted: true,
+          };
+        }
+      }
+    }
+  }
+
+  // Unquoted label: scan with balanced inner (), [], {} so nested delimiters,
+  // apostrophes, and > / < comparisons inside labels parse cleanly.
+  let parenDepth = 0;
+  let bracketDepth = 0;
+  let braceDepth = 0;
+  for (let i = contentStart; i < line.length; i += 1) {
+    if (parenDepth === 0 && bracketDepth === 0 && braceDepth === 0) {
+      for (const close of closes) {
+        if (line.startsWith(close, i)) {
+          return {
+            label: line.slice(contentStart, i),
+            nextPos: i + close.length,
+            open,
+            close,
+            quoted: false,
+          };
+        }
+      }
+    }
+    const ch = line[i];
+    if (ch === "(") parenDepth += 1;
+    else if (ch === ")" && parenDepth > 0) parenDepth -= 1;
+    else if (ch === "[") bracketDepth += 1;
+    else if (ch === "]" && bracketDepth > 0) bracketDepth -= 1;
+    else if (ch === "{") braceDepth += 1;
+    else if (ch === "}" && braceDepth > 0) braceDepth -= 1;
+  }
+
+  return null;
+}
+
+function parseNodeShapeAt(
+  line: string,
+  openPos: number
+): { label: string; nextPos: number; open?: string; close?: string; quoted?: boolean } | null {
+  const v11 = parseV11NodePropsAt(line, openPos);
+  if (v11) return v11;
+
+  for (const spec of SHAPE_OPENERS) {
+    if (!line.startsWith(spec.open, openPos)) continue;
+    const matched = tryMatchShapeOpener(line, openPos, spec.open, spec.closes);
+    if (matched) return matched;
+  }
+  return null;
+}
+
+const INLINE_EDGE_TEXT_RE =
+  /^(?:--(?:\s+(?:"(?:\\.|[^"\\])*"|[^;\n]*?)\s+|(?=["'])(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'))(?:--+>|--+)|-\.\s+(?:"(?:\\.|[^"\\])*"|[^;\n]*?)\s+\.-+>?|==\s+(?:"(?:\\.|[^"\\])*"|[^;\n]*?)\s+==+>?)/;
+
+const ARROW_RE =
+  /^(?:<--+>|<==+>|<-+\.+->|-->|---|==+>|===|-\.+->|-\.-|--[ox]|[ox]--+[ox]?|<--|<==|~~+)/;
+
+function scanFlowchartLine(line: string, add: (id: string, label: string) => void): void {
+  let pos = 0;
+  while (pos < line.length) {
+    pos = skipHorizontalWs(line, pos);
+    if (pos >= line.length) break;
+    if (line.startsWith("%%", pos)) break;
+
+    if (line[pos] === "|") {
+      const pipeEnd = line.indexOf("|", pos + 1);
+      if (pipeEnd !== -1) {
+        pos = pipeEnd + 1;
+        continue;
+      }
+    }
+
+    const rest = line.slice(pos);
+    const inlineEdgeMatch = INLINE_EDGE_TEXT_RE.exec(rest);
+    if (inlineEdgeMatch) {
+      pos += inlineEdgeMatch[0].length;
+      continue;
+    }
+
+    const arrowMatch = ARROW_RE.exec(rest);
+    if (arrowMatch) {
+      pos += arrowMatch[0].length;
+      continue;
+    }
+
+    const classAttachMatch = /^:::[A-Za-z0-9_-]+/.exec(rest);
+    if (classAttachMatch) {
+      pos += classAttachMatch[0].length;
+      continue;
+    }
+
+    const idMatch = NODE_ID_RE.exec(rest);
+    if (idMatch) {
+      const id = idMatch[0];
+      pos += id.length;
+      const afterWs = skipHorizontalWs(line, pos);
+      const shaped = parseNodeShapeAt(line, afterWs);
+      if (shaped) {
+        add(id, shaped.label);
+        pos = shaped.nextPos;
+      } else {
+        add(id, id);
+      }
+      continue;
+    }
+
+    pos += 1;
+  }
+}
+
 /**
- * Extracts flowchart node IDs and labels accurately across quoted shapes with
- * nested brackets/parentheses (e.g. Check{"Is [v2] (valid)?"}), decision diamonds,
- * cylinders, and subgraph bodies, while excluding subgraph IDs and directives.
+ * Extracts flowchart node IDs and labels accurately across quoted/unquoted shapes,
+ * nested brackets/parentheses (e.g. Check{"Is [v2] (valid)?"}, B[Parse (JSON)]),
+ * apostrophes, comparisons, v11 @{ label: "..." } syntax, and subgraph bodies,
+ * while excluding subgraph IDs and directives.
  */
 export function extractFlowchartNodes(source: string): Map<string, string> {
-  const lines = source.replace(/\r\n?/g, "\n").split("\n");
+  const withoutDirectives = source
+    .replace(/\r\n?/g, "\n")
+    .replace(/^[ \t]*%%\{[\s\S]*?\}%%/gm, "");
+  const lines = withoutDirectives.split("\n");
   const subgraphIds = new Set<string>();
   const bodyLines: string[] = [];
 
   for (const line of lines) {
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith("%%")) continue;
-    const sgMatch = /^subgraph\s+([A-Za-z][A-Za-z0-9_.-]*)/i.exec(trimmed);
-    if (sgMatch?.[1]) {
-      subgraphIds.add(sgMatch[1]);
+    if (/^subgraph\b/i.test(trimmed)) {
+      const sgIdMatch = /^subgraph\s+([A-Za-z][A-Za-z0-9_.-]*)\s*(?:\[|;|%%|$)/i.exec(trimmed);
+      if (sgIdMatch?.[1]) {
+        subgraphIds.add(sgIdMatch[1]);
+      }
       continue;
     }
-    if (/^(?:flowchart|graph|direction|end|style|classDef|class|linkStyle|click)\b/i.test(trimmed)) {
+    if (
+      /^(?:flowchart|graph|direction|end|style|classDef|class|linkStyle|click|accTitle|accDescr)\b/i.test(
+        trimmed
+      )
+    ) {
       continue;
     }
     bodyLines.push(trimmed);
@@ -210,34 +419,100 @@ export function extractFlowchartNodes(source: string): Map<string, string> {
     }
   };
 
-  // Match quoted labels with nested brackets/parentheses/braces and escaped quotes first
-  const quotedShapeRe =
-    /(?:^|[\s;>\-&|])([A-Za-z][A-Za-z0-9_.-]*)\s*(?:\[\[|\[\(|\(\[|\[\/|\[\\|\(\(|\{\{|\[|\(|\{|>)\s*"((?:\\.|[^"\\])*)"\s*(?:\/\]|\\\]|\]\]|\)\]|\]\)|\)\)|\}\}|\]|\)|\})/g;
-  // Match unquoted shapes (no nested closing bracket)
-  const unquotedShapeRe =
-    /(?:^|[\s;>\-&|])([A-Za-z][A-Za-z0-9_.-]*)\s*(?:\[\[|\[\(|\(\[|\[\/|\[\\|\(\(|\{\{|\[|\(|\{|>)\s*([^"'\]})>\n]+?)\s*(?:\/\]|\\\]|\]\]|\)\]|\]\)|\)\)|\}\}|\]|\)|\})/g;
-  // Match bare node IDs on either side of an arrow
-  const bareArrowRe =
-    /(?:^|[\s;])([A-Za-z][A-Za-z0-9_.-]*)(?:\s*(?:\[\[|\[\(|\(\[|\[\/|\[\\|\(\(|\{\{|\[|\(|\{|>)\s*(?:"[^"]*"|[^\]})>\n]+?)\s*(?:\/\]|\\\]|\]\]|\)\]|\]\)|\)\)|\}\}|\]|\)|\}))?\s*(?:-->|---|==>|-\.->|<-->|--[ox]|[ox]--|<--|<==)\s*(?:\|[^|\n]*\|\s*|["'][^"'\n]*["']\s*)?([A-Za-z][A-Za-z0-9_.-]*)/g;
-
   for (const line of bodyLines) {
-    let match: RegExpExecArray | null;
-    quotedShapeRe.lastIndex = 0;
-    while ((match = quotedShapeRe.exec(line)) !== null) {
-      add(match[1]!, match[2]!);
-    }
-    unquotedShapeRe.lastIndex = 0;
-    while ((match = unquotedShapeRe.exec(line)) !== null) {
-      add(match[1]!, match[2]!);
-    }
-    bareArrowRe.lastIndex = 0;
-    while ((match = bareArrowRe.exec(line)) !== null) {
-      add(match[1]!, match[1]!);
-      add(match[2]!, match[2]!);
-    }
+    scanFlowchartLine(line, add);
   }
 
   return nodes;
+}
+
+export function quoteFlowchartLabelsFallback(rawChart: string): string {
+  const chart = rawChart.replace(/\r\n?/g, "\n");
+  if (!FLOWCHART_HEADER_RE.test(chart)) return rawChart;
+
+  return chart
+    .split("\n")
+    .map((line) => {
+      const trimmed = line.trim();
+      if (
+        !trimmed ||
+        trimmed.startsWith("%%") ||
+        /^(?:flowchart|graph|direction|subgraph|end|style|classDef|class|linkStyle|click|accTitle|accDescr)\b/i.test(
+          trimmed
+        )
+      ) {
+        return line;
+      }
+
+      let out = "";
+      let pos = 0;
+      while (pos < line.length) {
+        if (line.startsWith("%%", pos)) {
+          out += line.slice(pos);
+          break;
+        }
+        if (line[pos] === " " || line[pos] === "\t") {
+          out += line[pos];
+          pos += 1;
+          continue;
+        }
+        if (line[pos] === "|") {
+          const pipeEnd = line.indexOf("|", pos + 1);
+          if (pipeEnd !== -1) {
+            out += line.slice(pos, pipeEnd + 1);
+            pos = pipeEnd + 1;
+            continue;
+          }
+        }
+        const rest = line.slice(pos);
+        const inlineEdgeMatch = INLINE_EDGE_TEXT_RE.exec(rest);
+        if (inlineEdgeMatch) {
+          out += inlineEdgeMatch[0];
+          pos += inlineEdgeMatch[0].length;
+          continue;
+        }
+        const arrowMatch = ARROW_RE.exec(rest);
+        if (arrowMatch) {
+          out += arrowMatch[0];
+          pos += arrowMatch[0].length;
+          continue;
+        }
+        const classAttachMatch = /^:::[A-Za-z0-9_-]+/.exec(rest);
+        if (classAttachMatch) {
+          out += classAttachMatch[0];
+          pos += classAttachMatch[0].length;
+          continue;
+        }
+        const idMatch = NODE_ID_RE.exec(rest);
+        if (idMatch) {
+          const id = idMatch[0];
+          out += id;
+          pos += id.length;
+          const afterWs = skipHorizontalWs(line, pos);
+          const shaped = parseNodeShapeAt(line, afterWs);
+          if (shaped) {
+            out += line.slice(pos, afterWs);
+            if (shaped.open && shaped.close && !shaped.quoted) {
+              const label = shaped.label.trim();
+              if (/[()[\]{}<>':;/\\&#=]/.test(label)) {
+                const escaped = label.replace(/"/g, "#quot;");
+                out += `${shaped.open}"${escaped}"${shaped.close}`;
+              } else {
+                out += line.slice(afterWs, shaped.nextPos);
+              }
+            } else {
+              out += line.slice(afterWs, shaped.nextPos);
+            }
+            pos = shaped.nextPos;
+          }
+          continue;
+        }
+        out += line[pos];
+        pos += 1;
+      }
+      return out;
+    })
+    .join("\n");
 }
 
 export function beautifyMermaidChart(rawChart: string): string {
@@ -245,7 +520,7 @@ export function beautifyMermaidChart(rawChart: string): string {
 
   // Only inject Sara dark node styles on flowcharts/graphs; leave classDiagram,
   // stateDiagram-v2, erDiagram, sequenceDiagram, mindmap, gitGraph with native readable colors.
-  if (!/(?:^|\n)\s*(?:graph|flowchart)\b/i.test(chart)) {
+  if (!FLOWCHART_HEADER_RE.test(chart)) {
     return chart;
   }
 
@@ -312,11 +587,71 @@ export function isRenderedSvgCollapsed(rect: { width: number; height: number }):
 }
 
 /**
+ * Extracts normalized visible label strings from rendered SVG.
+ * Groups consecutive <text>/<tspan> elements inside the same `.node` or `.label`
+ * `<g>` container so wrapped multi-line labels are validated as one node label,
+ * while keeping distinct nodes separate.
+ */
+function extractRenderedSvgLabels(svg: string): string[] {
+  const labels: string[] = [];
+  let activeGroupParts: string[] | null = null;
+  let activeGroupDepth = 0;
+
+  const tokenRe = /<g\b([^>]*)>|<\/g>|<text\b[^>]*>([\s\S]*?)<\/text>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = tokenRe.exec(svg)) !== null) {
+    const token = match[0];
+    if (token.startsWith("</g") || token.startsWith("</G")) {
+      if (activeGroupParts !== null) {
+        activeGroupDepth -= 1;
+        if (activeGroupDepth === 0) {
+          const combined = normalizeForLabelMatch(activeGroupParts.join(" "));
+          if (combined) labels.push(combined);
+          activeGroupParts = null;
+        }
+      }
+      continue;
+    }
+
+    if (match[2] !== undefined) {
+      if (activeGroupParts !== null) {
+        activeGroupParts.push(match[2]);
+      } else {
+        const normalized = normalizeForLabelMatch(match[2]);
+        if (normalized) labels.push(normalized);
+      }
+      continue;
+    }
+
+    // <g ...> opening tag
+    if (/\/\s*>$/.test(token)) continue;
+    if (activeGroupParts !== null) {
+      activeGroupDepth += 1;
+      continue;
+    }
+    const attrs = match[1] ?? "";
+    const classMatch = /\bclass\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attrs);
+    const classes = (classMatch?.[1] ?? classMatch?.[2] ?? "").trim().split(/\s+/);
+    if (classes.includes("node") || classes.includes("label")) {
+      activeGroupParts = [];
+      activeGroupDepth = 1;
+    }
+  }
+
+  if (activeGroupParts !== null && activeGroupParts.length > 0) {
+    const combined = normalizeForLabelMatch(activeGroupParts.join(" "));
+    if (combined) labels.push(combined);
+  }
+
+  return labels;
+}
+
+/**
  * Validates the actual rendered Mermaid SVG output:
  * 1. Confirms a valid <svg> element with positive viewBox dimensions.
  * 2. Rejects Mermaid's built-in syntax-error / bomb SVG ("Syntax error in text", error-icon/error-text).
  * 3. Confirms visible text labels exist and, for flowcharts with >= 2 declared nodes,
- *    verifies that at least `minLabelCoverage` (default 50%) of expected node labels appear in the SVG.
+ *    verifies that at least `minLabelCoverage` (default 80%) of expected node labels appear in the SVG.
  */
 export function validateRenderedMermaidSvg(
   svg: string,
@@ -336,16 +671,13 @@ export function validateRenderedMermaidSvg(
     return { valid: false, reason: "Rendered SVG has an invalid or zero-size viewBox." };
   }
 
-  // Extract visible text from SVG text/tspan/HTML label nodes
-  const textMatches = [...svg.matchAll(/<text\b[^>]*>([\s\S]*?)<\/text>/gi)]
-    .map((m) => normalizeForLabelMatch(m[1] ?? ""))
-    .filter((value) => value.length > 0);
+  const textMatches = extractRenderedSvgLabels(svg);
   if (textMatches.length === 0 && source.trim().length > 0) {
     return { valid: false, reason: "Rendered diagram SVG contains no visible text labels." };
   }
 
   // For flowcharts/graphs, compare rendered text against expected node labels
-  if (/(?:^|\n)\s*(?:graph|flowchart)\b/i.test(source)) {
+  if (FLOWCHART_HEADER_RE.test(source)) {
     const expectedNodes = extractFlowchartNodes(source);
     if (expectedNodes.size >= 2) {
       const expectedLabels = [...expectedNodes.values()]

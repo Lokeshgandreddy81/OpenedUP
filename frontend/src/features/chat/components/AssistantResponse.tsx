@@ -17,6 +17,12 @@ import type { InteractiveUiMessageScope } from "./intelligent-ui/interactiveUiSt
 import { SpeechPlaybackControl } from "./SpeechPlaybackControl";
 import { ComparisonWorkspaceSkeleton } from "../comparison-workspace/ComparisonWorkspace";
 import { usePacedText } from "./pacedText";
+import {
+  collectMarkdownSectionHeadings,
+  isMarkdownFenceClose,
+  isMarkdownFenceOpen,
+  parseMarkdownFence,
+} from "../markdownFenceUtils";
 
 interface AssistantResponseProps {
   content: string;
@@ -154,7 +160,7 @@ function MarkdownBlocks({
   // 4+ backticks, indented visual fences, aliases) at the shared contract boundary.
   const normalizedContent = normalizeVisualFences(content);
   const lines = normalizedContent.replace(/\r\n/g, "\n").split("\n");
-  const sectionHeadings = collectSectionHeadings(lines);
+  const sectionHeadings = collectMarkdownSectionHeadings(lines);
   const sectionIds = new Map(
     sectionHeadings.map((heading) => [
       heading.line,
@@ -172,15 +178,13 @@ function MarkdownBlocks({
       continue;
     }
 
-    const fenceOpenMatch = /^ {0,3}(`{3,})(.*)$/.exec(line);
-    if (fenceOpenMatch) {
+    const fenceOpen = parseMarkdownFence(line);
+    if (fenceOpen) {
       const startIndex = index;
-      const fenceTicks = fenceOpenMatch[1] ?? "```";
-      const language = (fenceOpenMatch[2] ?? "").trim();
-      const closeFenceRe = new RegExp(`^\\s*\`{${fenceTicks.length},}\\s*$`);
+      const language = fenceOpen.info.trim();
       index += 1;
       const code: string[] = [];
-      while (index < lines.length && !closeFenceRe.test(lines[index] ?? "")) {
+      while (index < lines.length && !isMarkdownFenceClose(lines[index] ?? "", fenceOpen)) {
         code.push(lines[index] ?? "");
         index += 1;
       }
@@ -687,31 +691,31 @@ function MarkdownBlocks({
   );
 }
 
-function collectSectionHeadings(lines: string[]): Array<{ line: number; text: string }> {
-  const headings: Array<{ line: number; text: string }> = [];
-  let activeFenceTicks = 0;
+const STREAMING_DIAGRAM_LANGUAGES = new Set([
+  "mermaid",
+  "mmd",
+  "flowchart",
+  "flowchart-v2",
+  "flowchart-elk",
+  "graph",
+  "diagram",
+  "sequencediagram",
+  "classdiagram",
+  "classdiagram-v2",
+  "statediagram",
+  "statediagram-v2",
+  "erdiagram",
+  "mindmap",
+  "timeline",
+  "gitgraph",
+  "quadrantchart",
+  "journey",
+  "sara-ui:diagram",
+  "sara-ui:flowchart",
+]);
 
-  lines.forEach((line, index) => {
-    const trimmed = line.trim();
-    const tickMatch = /^(`{3,})/.exec(trimmed);
-    if (tickMatch) {
-      const tickCount = tickMatch[1]!.length;
-      if (activeFenceTicks === 0) {
-        activeFenceTicks = tickCount;
-        return;
-      }
-      if (tickCount >= activeFenceTicks && trimmed === tickMatch[1]) {
-        activeFenceTicks = 0;
-        return;
-      }
-    }
-    if (activeFenceTicks > 0) return;
-
-    const match = /^(#{1,3})\s+(.+)$/.exec(line);
-    if (match?.[2]) headings.push({ line: index, text: match[2] });
-  });
-
-  return headings;
+function isStreamingDiagramLanguage(normalizedLang: string): boolean {
+  return STREAMING_DIAGRAM_LANGUAGES.has(normalizedLang) || normalizedLang.startsWith("mermaid:");
 }
 
 function StreamingVisualSkeleton({
@@ -721,7 +725,7 @@ function StreamingVisualSkeleton({
   rawLanguage: string;
   repairStatus: string | null;
 }) {
-  const normalizedLang = rawLanguage.trim().toLowerCase();
+  const normalizedLang = rawLanguage.trim().split(/\s+/, 1)[0]?.toLowerCase() ?? "";
   if (normalizedLang === "sara-ui:table" && !repairStatus) {
     return <ComparisonWorkspaceSkeleton />;
   }
@@ -755,6 +759,8 @@ function StreamingVisualSkeleton({
       normalizedLang === "sara-ui:a2ui" ||
       normalizedLang === "openui" ||
       normalizedLang === "sara-ui:diagram" ||
+      normalizedLang === "sara-ui:flowchart" ||
+      normalizedLang === "diagram" ||
       normalizedLang === "sara-ui:questionnaire" ||
       normalizedLang === "sara-ui:calculator" ||
       normalizedLang === "sara-ui:ripple" ||
@@ -767,6 +773,8 @@ function StreamingVisualSkeleton({
       "sara-ui:a2ui": "Preparing visual presentation",
       openui: "Preparing visual presentation",
       "sara-ui:diagram": "Preparing diagram",
+      "sara-ui:flowchart": "Preparing diagram",
+      diagram: "Preparing diagram",
       "sara-ui:questionnaire": "Preparing clarifying questions",
       "sara-ui:calculator": "Preparing interactive calculator",
       "sara-ui:ripple": "Preparing interactive calculator",
@@ -777,7 +785,7 @@ function StreamingVisualSkeleton({
         testId="intelligent-ui-skeleton"
         ariaLabel={labelByKind[normalizedLang] ?? "Preparing visual"}
         statusText={labelByKind[normalizedLang] ?? "Preparing visual…"}
-        badgeLabel={normalizedLang === "sara-ui:diagram" ? "Diagram" : "Visual"}
+        badgeLabel={isStreamingDiagramLanguage(normalizedLang) ? "Diagram" : "Visual"}
       />
     );
   }
@@ -785,7 +793,7 @@ function StreamingVisualSkeleton({
   return (
     <DiagramRenderingState
       statusText={repairStatus || "Preparing visual…"}
-      badgeLabel={normalizedLang === "mermaid" ? "Diagram" : "Visual"}
+      badgeLabel={isStreamingDiagramLanguage(normalizedLang) ? "Diagram" : "Visual"}
     />
   );
 }
@@ -1288,7 +1296,7 @@ function renderMixedMarkdownLists(
 function startsBlock(lines: string[], index: number): boolean {
   const line = lines[index] ?? "";
   return (
-    line.startsWith("```") ||
+    isMarkdownFenceOpen(line) ||
     /^\s*(\$\$|\\\[)/.test(line) ||
     /^#{1,6}\s/.test(line) ||
     /^\s*[-*+]\s+/.test(line) ||

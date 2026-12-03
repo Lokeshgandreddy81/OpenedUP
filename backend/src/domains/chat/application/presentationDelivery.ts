@@ -1,5 +1,6 @@
 import {
   canonicalizeCompositePresentationFences,
+  classifyVisualFence,
   extractFencedBlocks,
   normalizeVisualFences,
   resolveIntelligentUi,
@@ -60,29 +61,21 @@ export interface VisualRepairContext {
   signal: AbortSignal;
 }
 
-const VISUAL_FENCE_LANG_RE =
-  /^(?:mermaid(?::[\w-]+)?|mmd|sara-ui(?::[\w-]+)?|json:[\w-]+|presentation|slides?|infographic|gantt|chart|pie|doughnut|donut|barchart|linechart|areachart|ripple|a2ui|openui)$/i;
-
 function isFenceValidVisual(language: string, body: string): boolean {
-  const lang = language.trim().toLowerCase();
-  if (lang === "mermaid" || lang === "mmd" || lang.startsWith("mermaid:") || (lang === "gantt" && /^\s*gantt\b/i.test(body))) {
-    return validateMermaidSource(body).valid;
+  const classification = classifyVisualFence(language, body, true);
+  if (classification.kind === "mermaid") {
+    return validateMermaidSource(classification.chart).valid;
   }
-  if (lang === "a2ui" || lang === "sara-ui:a2ui" || lang === "openui" || lang === "sara-ui:openui") {
-    const resolution = resolveIntelligentUi(body, language);
-    return resolution.status === "ready";
-  }
-  try {
-    const parsed = JSON.parse(body.replace(/,\s*([\]}])/g, "$1").trim());
-    const resolution = resolveIntelligentUi(parsed, language);
+  if (classification.kind === "intelligent-ui") {
+    if (classification.payload === null) return false;
+    const resolution = resolveIntelligentUi(classification.payload, classification.fenceType ?? language);
     if (resolution.status !== "ready") return false;
     if (resolution.type === "mermaid") {
       return validateMermaidSource((resolution.payload as { chart: string }).chart).valid;
     }
     return true;
-  } catch {
-    return false;
   }
+  return false;
 }
 
 function recoverTrailingProseFromUnclosedFence(body: string): string {
@@ -105,7 +98,7 @@ function recoverTrailingProseFromUnclosedFence(body: string): string {
 }
 
 function stripBrokenVisualFences(draft: string): string {
-  const normalized = draft.replace(/\r\n?/g, "\n");
+  const normalized = normalizeVisualFences(draft);
   const fences = extractFencedBlocks(normalized);
   if (fences.length === 0) return normalized.trim();
 
@@ -113,15 +106,8 @@ function stripBrokenVisualFences(draft: string): string {
   const segments: string[] = [];
 
   for (const fence of fences) {
-    const lang = fence.language.trim().toLowerCase();
-    const isVisualFence =
-      VISUAL_FENCE_LANG_RE.test(lang) ||
-      (lang === "json" &&
-        /"(?:type|chartType|series|blocks|processes|states|stages|nodes|expression|resultLabel|inputs|criteria|cells)"\s*:/.test(
-          fence.body
-        ));
-
-    if (!isVisualFence) continue;
+    const classification = classifyVisualFence(fence.language, fence.body, fence.isClosed);
+    if (classification.kind === "code") continue;
     if (fence.isClosed && isFenceValidVisual(fence.language, fence.body)) {
       continue;
     }

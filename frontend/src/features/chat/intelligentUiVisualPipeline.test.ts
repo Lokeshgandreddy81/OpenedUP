@@ -1879,3 +1879,138 @@ test("AssistantResponse renders explicit dependency links and preserves prose wh
   assert.match(malformedMarkup, /Context after the dependency map\./);
   assert.match(malformedMarkup, /This visual needs a data correction before it can be shown\./);
 });
+
+test("AssistantResponse and ArtifactContentView render flowchart aliases, tilde fences, untagged visuals, and JSON node-edge diagrams instead of raw source code", async () => {
+  registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith("katex/dist/katex.min.css")) {
+        return { format: "module", source: "export default {};", shortCircuit: true };
+      }
+      return nextLoad(url, context);
+    },
+  });
+  const { AssistantResponse } = await import("./components/AssistantResponse.js");
+  const { ArtifactContentView } = await import("../artifacts/components/ArtifactContentView.js");
+  const { getArtifactFileInfo, isRenderableMarkup } = await import(
+    "../artifacts/utils/artifactFormats.js"
+  );
+
+  // 1. Flowchart alias fence (```flowchart LR without explicit ```mermaid)
+  const flowchartFenceMarkup = renderToStaticMarkup(
+    createElement(AssistantResponse, {
+      isStreaming: false,
+      content: "```flowchart LR\nA[User's Request] --> B[Parse (JSON)]\n```",
+    })
+  );
+  assert.match(flowchartFenceMarkup, /Rendering diagram\.\.\./);
+  assert.doesNotMatch(flowchartFenceMarkup, /<pre\b/);
+
+  // 2. Tilde-fenced Mermaid & Intelligent UI blocks
+  const tildeMermaidMarkup = renderToStaticMarkup(
+    createElement(AssistantResponse, {
+      isStreaming: false,
+      content: "~~~mermaid\nflowchart TD\n  Start --> Done\n~~~",
+    })
+  );
+  assert.match(tildeMermaidMarkup, /Rendering diagram\.\.\./);
+  assert.doesNotMatch(tildeMermaidMarkup, /~~~mermaid/);
+
+  const tildeChartMarkup = renderToStaticMarkup(
+    createElement(AssistantResponse, {
+      isStreaming: false,
+      content:
+        '~~~sara-ui:chart\n{"type":"chart","chartType":"bar","title":"Hits","xAxisLabels":["A"],"series":[{"label":"Count","values":[5]}]}\n~~~',
+    })
+  );
+  assert.match(tildeChartMarkup, /Hits/);
+  assert.doesNotMatch(tildeChartMarkup, /~~~sara-ui:chart/);
+
+  // 3. Untagged fence containing Mermaid flowchart & standalone JSON {nodes, edges} with label/source/target aliases
+  const untaggedMermaidMarkup = renderToStaticMarkup(
+    createElement(AssistantResponse, {
+      isStreaming: false,
+      content: "```\nflowchart LR\n  Client --> Server\n```",
+    })
+  );
+  assert.match(untaggedMermaidMarkup, /Rendering diagram\.\.\./);
+  assert.doesNotMatch(untaggedMermaidMarkup, /<pre\b/);
+
+  const jsonNodeEdgeMarkup = renderToStaticMarkup(
+    createElement(AssistantResponse, {
+      isStreaming: false,
+      content: [
+        "```json",
+        JSON.stringify({
+          title: "Auth Flow",
+          nodes: [
+            { id: "c", label: "Client", description: "Browser" },
+            { id: "s", label: "Server", description: "API" },
+          ],
+          edges: [{ source: "c", target: "s", text: "HTTPS" }],
+        }),
+        "```",
+      ].join("\n"),
+    })
+  );
+  assert.match(jsonNodeEdgeMarkup, /Auth Flow/);
+  assert.match(jsonNodeEdgeMarkup, /data-presentation-block="diagram"/);
+  assert.doesNotMatch(jsonNodeEdgeMarkup, /This visual needs a data correction/);
+
+  // 4. Streaming open flowchart/diagram fence uses Diagram badge skeleton
+  const openFlowchartStream = renderToStaticMarkup(
+    createElement(AssistantResponse, {
+      isStreaming: true,
+      content: "```flowchart LR\nA --> B",
+    })
+  );
+  assert.match(openFlowchartStream, /Diagram/);
+
+  // 5. ArtifactContentView parity for tilde-fenced Documents and JSON diagram Code artifacts
+  const docArtifactMarkup = renderToStaticMarkup(
+    createElement(ArtifactContentView, {
+      category: "Documents",
+      language: "markdown",
+      content: "# Architecture\n\n~~~flowchart\nflowchart LR\n  A --> B\n~~~",
+    })
+  );
+  assert.match(docArtifactMarkup, /Rendering diagram\.\.\./);
+  assert.doesNotMatch(docArtifactMarkup, /~~~flowchart/);
+
+  const nodeEdgeJson = JSON.stringify({
+    diagramTitle: "Pipeline",
+    nodes: [
+      { id: "a", label: "Build" },
+      { id: "b", label: "Deploy" },
+    ],
+    edges: [{ source: "a", target: "b" }],
+  });
+  assert.equal(isRenderableMarkup("Code", "json", nodeEdgeJson), true);
+  assert.equal(getArtifactFileInfo("flow.mmd")?.language, "mermaid");
+});
+
+test("extractFlowchartNodes and validateRenderedMermaidSvg handle apostrophes, comparisons, nested parens, v11 props, and grouped multi-text labels", async () => {
+  const { extractFlowchartNodes, validateRenderedMermaidSvg } = await import(
+    "./components/intelligent-ui/mermaidTheme"
+  );
+
+  const trickyFlow = `flowchart LR
+  A[User's Request] --> B[Parse (JSON) Payload]
+  B --> C{Count > 0}
+  C -->|Yes| D@{ shape: rect, label: "Save Record" }`;
+
+  const extracted = extractFlowchartNodes(trickyFlow);
+  assert.equal(extracted.get("A"), "User's Request");
+  assert.equal(extracted.get("B"), "Parse (JSON) Payload");
+  assert.equal(extracted.get("C"), "Count > 0");
+  assert.equal(extracted.get("D"), "Save Record");
+
+  // Wrapped multi-<text> inside one <g class="node"> group should match cleanly
+  const groupedSvg = `<svg viewBox="0 0 800 300">
+    <g class="node"><text>User's</text><text>Request</text></g>
+    <g class="node"><text>Parse (JSON) Payload</text></g>
+    <g class="node"><text>Count &gt; 0</text></g>
+    <g class="node"><text>Save Record</text></g>
+  </svg>`;
+  const check = validateRenderedMermaidSvg(groupedSvg, trickyFlow, { minLabelCoverage: 1.0 });
+  assert.equal(check.valid, true, `Expected valid grouped SVG, got: ${check.reason}`);
+});

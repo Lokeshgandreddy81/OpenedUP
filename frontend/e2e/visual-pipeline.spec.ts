@@ -163,7 +163,7 @@ test.describe("Sara Visual Pipeline E2E (Chromium + WebKit)", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/visual-pipeline-preview.html");
     const renderedDiagrams = page.locator(".diagram-render-reveal svg");
-    await expect(renderedDiagrams).toHaveCount(5);
+    await expect(renderedDiagrams).toHaveCount(7);
     await expect(renderedDiagrams.first()).toBeVisible();
   });
 
@@ -260,5 +260,37 @@ test.describe("Sara Visual Pipeline E2E (Chromium + WebKit)", () => {
     );
     await expect(tools).toBeVisible();
     await expect(tools).toContainText("3 components");
+  });
+
+  test("renders flowchart fence alias with htmlLabels init, apostrophes, and nested parens", async ({
+    page,
+  }) => {
+    const section = page.getByTestId("case-flowchart-alias");
+    const audit = await auditRenderedSvg(section);
+
+    expect(audit.svgWidth).toBeGreaterThan(100);
+    expect(audit.svgHeight).toBeGreaterThan(60);
+    const corpus = audit.visibleTexts.join(" ").replace(/\s+/g, "").toLowerCase();
+    expect(corpus).toContain("user'srequest");
+    expect(corpus).toContain("parse(json)");
+    expect(corpus).toContain("saverecord");
+    await expect(section.getByText("This diagram could not be displayed.")).toHaveCount(0);
+  });
+
+  test("renders tilde-fenced Mermaid diagram and JSON node-edge alias diagram", async ({
+    page,
+  }) => {
+    const tildeSection = page.getByTestId("case-tilde-mermaid");
+    const tildeAudit = await auditRenderedSvg(tildeSection);
+    expect(tildeAudit.svgWidth).toBeGreaterThan(100);
+    expect(tildeAudit.visibleTexts.join(" ").toLowerCase()).toContain("client app");
+
+    const jsonDiagramSection = page.getByTestId("case-json-diagram-alias");
+    await expect(jsonDiagramSection.getByText("Alias JSON Flowchart")).toBeVisible();
+    await expect(jsonDiagramSection.getByText("User Input")).toBeVisible();
+    await expect(jsonDiagramSection.getByText("Saved State")).toBeVisible();
+    await expect(
+      jsonDiagramSection.getByText("This visual needs a data correction before it can be shown.")
+    ).toHaveCount(0);
   });
 });

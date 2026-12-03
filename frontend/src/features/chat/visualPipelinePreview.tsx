@@ -109,6 +109,31 @@ flowchart LR
 
 const UNSAFE_HTML_ARTIFACT = `<section style="padding:12px"><h2>Sanitized HTML Preview</h2><p>Static content renders safely.</p><script>document.body.dataset.xssExecuted='true'</script><img src="x" onerror="document.body.dataset.onerrorExecuted='true'" /></section>`;
 
+const FLOWCHART_ALIAS_WITH_INIT_AND_APOSTROPHES = `\`\`\`flowchart LR
+%%{init: {'flowchart': {'htmlLabels': true}}}%%
+  A[User's Request] --> B[Parse (JSON)]
+  B --> C{Count > 0}
+  C -->|Yes| D[Save Record]
+\`\`\``;
+
+const TILDE_MERMAID_RESPONSE = `~~~mermaid
+flowchart LR
+  Client["Client App"] --> Cache["Redis Cache"]
+~~~`;
+
+const JSON_DIAGRAM_ALIAS_RESPONSE = `\`\`\`json
+{
+  "title": "Alias JSON Flowchart",
+  "nodes": [
+    { "id": "start", "label": "User Input", "description": "Form submit" },
+    { "id": "end", "label": "Saved State", "description": "Persisted" }
+  ],
+  "edges": [
+    { "source": "start", "target": "end", "text": "validate" }
+  ]
+}
+\`\`\``;
+
 const VisualPipelinePreview: React.FC = () => (
   <main className="mx-auto max-w-4xl space-y-8 bg-white px-4 py-6 text-neutral-900 sm:px-8">
     <header className="border-b border-neutral-200 pb-4">
@@ -174,6 +199,27 @@ const VisualPipelinePreview: React.FC = () => (
         6. Sanitized Static HTML Artifact Preview
       </h2>
       <ArtifactContentView category="Code" content={UNSAFE_HTML_ARTIFACT} language="html" />
+    </section>
+
+    <section data-testid="case-flowchart-alias" className="rounded-2xl border border-neutral-200 p-4">
+      <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
+        7. Flowchart Fence Alias with init(htmlLabels) &amp; Apostrophes
+      </h2>
+      <AssistantResponse content={FLOWCHART_ALIAS_WITH_INIT_AND_APOSTROPHES} isStreaming={false} />
+    </section>
+
+    <section data-testid="case-tilde-mermaid" className="rounded-2xl border border-neutral-200 p-4">
+      <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
+        8. Tilde-Fenced Mermaid Flowchart
+      </h2>
+      <AssistantResponse content={TILDE_MERMAID_RESPONSE} isStreaming={false} />
+    </section>
+
+    <section data-testid="case-json-diagram-alias" className="rounded-2xl border border-neutral-200 p-4">
+      <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
+        9. JSON Diagram with label/source/target Aliases
+      </h2>
+      <AssistantResponse content={JSON_DIAGRAM_ALIAS_RESPONSE} isStreaming={false} />
     </section>
   </main>
 );

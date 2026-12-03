@@ -844,3 +844,248 @@ test("regression: SVG CSS scoping, multi-line Mermaid init, negated visual reque
   ].join("\n");
   assert.equal(validateVisualResponse("Compare risk scenario", snakeCaseRiskScenario).status, "valid");
 });
+
+test("Mermaid fence aliases, diagram headers, tilde fences, and untagged fences normalize and classify accurately", () => {
+  // Wrapper aliases
+  for (const lang of ["mermaidjs", "mermaid-flowchart", "mermaid_sequence", "mermaid:v2", "mmd"]) {
+    const fenced = `\`\`\`${lang}\nsequenceDiagram\n  Alice->>Bob: Hello\n\`\`\``;
+    const norm = normalizeVisualFences(fenced);
+    assert.equal(norm, "```mermaid\nsequenceDiagram\n  Alice->>Bob: Hello\n```");
+    assert.equal(classifyVisualFence(lang, "sequenceDiagram\n  Alice->>Bob: Hello").kind, "mermaid");
+  }
+
+  // Header-as-fence-language without header in body -> prepends header
+  const headerAliases: Array<{ fenceLang: string; body: string; expectedHeader: string }> = [
+    { fenceLang: "flowchart LR", body: "  A[Start] --> B[End]", expectedHeader: "flowchart LR" },
+    { fenceLang: "flowchart-v2 TD", body: "  A --> B", expectedHeader: "flowchart-v2 TD" },
+    { fenceLang: "flowchart-elk LR", body: "  A --> B", expectedHeader: "flowchart-elk LR" },
+    { fenceLang: "graph TD", body: "  A --> B", expectedHeader: "graph TD" },
+    { fenceLang: "sequenceDiagram", body: "  User->>API: Call", expectedHeader: "sequenceDiagram" },
+    { fenceLang: "classDiagram-v2", body: "  class Order", expectedHeader: "classDiagram-v2" },
+    { fenceLang: "stateDiagram-v2", body: "  [*] --> Idle", expectedHeader: "stateDiagram-v2" },
+    { fenceLang: "erDiagram", body: "  USER ||--o{ ORDER : places", expectedHeader: "erDiagram" },
+    { fenceLang: "mindmap", body: "  root((Core))\n    Leaf", expectedHeader: "mindmap" },
+    { fenceLang: "timeline", body: "  2024 : Launch\n  2025 : Scale", expectedHeader: "timeline" },
+    { fenceLang: "gitGraph", body: "  commit\n  branch main", expectedHeader: "gitGraph" },
+    { fenceLang: "quadrantChart", body: "  title Matrix\n  x-axis Low --> High", expectedHeader: "quadrantChart" },
+    { fenceLang: "journey", body: "  title Day\n  section AM\n    Coffee: 5: Me", expectedHeader: "journey" },
+  ];
+
+  for (const tc of headerAliases) {
+    const fenced = `\`\`\`${tc.fenceLang}\n${tc.body}\n\`\`\``;
+    const norm = normalizeVisualFences(fenced);
+    assert.equal(norm, `\`\`\`mermaid\n${tc.expectedHeader}\n${tc.body}\n\`\`\``, `normalize failed for ${tc.fenceLang}`);
+    assert.equal(normalizeVisualFences(norm), norm, `idempotency failed for ${tc.fenceLang}`);
+
+    const directClassified = classifyVisualFence(tc.fenceLang, tc.body, true);
+    assert.equal(directClassified.kind, "mermaid");
+    if (directClassified.kind === "mermaid") {
+      assert.ok(directClassified.chart.startsWith(`${tc.expectedHeader}\n`));
+    }
+    assert.equal(validateVisualResponse("Draw a diagram", fenced).status, "valid");
+  }
+
+  // Header-as-fence-language when body already starts with header -> no duplication
+  const noDup = normalizeVisualFences("```flowchart\nflowchart TD\n  A --> B\n```");
+  assert.equal(noDup, "```mermaid\nflowchart TD\n  A --> B\n```");
+
+  // Compact single-line header fence
+  const compactHeader = normalizeVisualFences("```flowchart LR; A[In] --> B[Out]```");
+  assert.equal(compactHeader, "```mermaid\nflowchart LR\nA[In] --> B[Out]\n```");
+
+  // diagram / sara-ui:diagram / sara-ui:flowchart / json:diagram / json:flowchart with Mermaid vs JSON
+  for (const lang of ["diagram", "sara-ui:diagram", "sara-ui:flowchart", "json:diagram", "json:flowchart"]) {
+    const mermaidBody = '%%{init: {"theme": "base"}}%%\n%% leading comment\nflowchart LR\n  A --> B';
+    const norm = normalizeVisualFences(`\`\`\`${lang}\n${mermaidBody}\n\`\`\``);
+    assert.equal(norm, `\`\`\`mermaid\n${mermaidBody}\n\`\`\``);
+    assert.equal(classifyVisualFence(lang, mermaidBody).kind, "mermaid");
+  }
+
+  const jsonDiagramBody = JSON.stringify({
+    nodes: [{ id: "a", label: "Client" }, { id: "b", label: "Server" }],
+    edges: [{ source: "a", target: "b", text: "HTTP" }],
+  });
+  assert.equal(classifyVisualFence("sara-ui:diagram", jsonDiagramBody).kind, "intelligent-ui");
+  assert.equal(classifyVisualFence("json:diagram", jsonDiagramBody).kind, "intelligent-ui");
+
+  // Untagged Mermaid vs plain prose starting with "Graph"
+  const untaggedMermaid = "```\nflowchart LR\n  A[Client] --> B[Server]\n```";
+  assert.equal(normalizeVisualFences(untaggedMermaid), "```mermaid\nflowchart LR\n  A[Client] --> B[Server]\n```");
+  assert.equal(classifyVisualFence("", "sequenceDiagram\n  A->>B: Hi").kind, "mermaid");
+
+  const proseWithGraph = "```\nGraph algorithms are foundational.\nBreadth-first search explores level by level.\n```";
+  assert.equal(normalizeVisualFences(proseWithGraph), proseWithGraph);
+  assert.equal(
+    classifyVisualFence("", "Graph algorithms are foundational.\nBreadth-first search explores level by level.").kind,
+    "code"
+  );
+
+  // Tilde fences: CommonMark extraction + normalizing visual tilde fences + preserving non-visual tilde fences
+  const mixedTildes = [
+    "~~~~mermaid",
+    "flowchart TD",
+    "~~~",
+    "  A[Start] --> B[End]",
+    "~~~~",
+    "",
+    "~~~python",
+    "print('hello')",
+    "~~~",
+    "",
+    "~~~json",
+    '{"name": "plain-config", "port": 3000}',
+    "~~~",
+    "",
+    "~~~flowchart LR",
+    "  X[One] --> Y[Two]",
+    "~~~",
+  ].join("\n");
+
+  const extractedBefore = extractFencedBlocks(mixedTildes);
+  assert.equal(extractedBefore.length, 4);
+  assert.equal(extractedBefore[0]?.isClosed, true);
+  assert.equal(extractedBefore[0]?.language, "mermaid");
+  assert.match(extractedBefore[0]?.body ?? "", /~~~/);
+  assert.equal(extractedBefore[1]?.language, "python");
+  assert.equal(extractedBefore[2]?.language, "json");
+  assert.equal(extractedBefore[3]?.language, "flowchart LR");
+
+  const normMixed = normalizeVisualFences(mixedTildes);
+  assert.match(normMixed, /^```mermaid\nflowchart TD\n~~~\n  A\[Start\] --> B\[End\]\n```/m);
+  assert.match(normMixed, /~~~python\nprint\('hello'\)\n~~~/);
+  assert.match(normMixed, /~~~json\n\{"name": "plain-config", "port": 3000\}\n~~~/);
+  assert.match(normMixed, /```mermaid\nflowchart LR\n  X\[One\] --> Y\[Two\]\n```/);
+  assert.equal(normalizeVisualFences(normMixed), normMixed);
+
+  // Unclosed tilde fence detection
+  const unclosedTilde = "~~~sara-ui:chart\n{\"type\":\"chart\"";
+  const unclosedBlocks = extractFencedBlocks(unclosedTilde);
+  assert.equal(unclosedBlocks.length, 1);
+  assert.equal(unclosedBlocks[0]?.isClosed, false);
+});
+
+test("JSON visual classification supports expanded structures and untagged visual JSON without hijacking plain JSON", () => {
+  const visualPayloads: Array<{ name: string; request: string; obj: Record<string, unknown> }> = [
+    {
+      name: "standalone nodes/edges",
+      request: "Draw a diagram of auth",
+      obj: {
+        nodes: [{ id: "u", label: "User" }, { id: "s", label: "Server" }],
+        edges: [{ source: "u", target: "s", text: "POST /login" }],
+      },
+    },
+    {
+      name: "slides array",
+      request: "Create a presentation on caching",
+      obj: {
+        title: "Caching",
+        slides: [{ heading: "L1", content: "In-memory cache." }],
+      },
+    },
+    {
+      name: "headers + rows",
+      request: "Compare SQL and NoSQL in a table",
+      obj: {
+        title: "SQL vs NoSQL",
+        headers: ["Database", "Model"],
+        rows: [["Postgres", "Relational"], ["MongoDB", "Document"]],
+      },
+    },
+    {
+      name: "timeline gantt",
+      request: "Draw a gantt chart",
+      obj: {
+        title: "CPU Schedule",
+        timeline: [{ id: "P1", start: 0, end: 3, duration: 3 }],
+      },
+    },
+    {
+      name: "top-level kind=risk_scenario",
+      request: "Visualize supplier risk",
+      obj: {
+        kind: "risk_scenario",
+        title: "Supplier delay",
+        risk: { title: "Late shipment", basis: "Port congestion", likelihood: "medium" },
+        baseline: { finish_date: "2026-06-30" },
+        scenarios: [{ id: "delay-14", title: "14-day delay", delay_calendar_days: 14, budget_delta: 2000 }],
+      },
+    },
+    {
+      name: "top-level kind=questionnaire",
+      request: "Show a visual questionnaire",
+      obj: {
+        kind: "questionnaire",
+        question: "Preferred deployment?",
+        choices: ["Vercel", "Self-hosted"],
+      },
+    },
+  ];
+
+  for (const tc of visualPayloads) {
+    const rawJson = JSON.stringify(tc.obj);
+    assert.equal(classifyVisualFence("json", rawJson, true).kind, "intelligent-ui", `${tc.name} (json)`);
+    assert.equal(classifyVisualFence("", rawJson, true).kind, "intelligent-ui", `${tc.name} (untagged)`);
+    assert.equal(validateVisualResponse(tc.request, `\`\`\`json\n${rawJson}\n\`\`\``).status, "valid", `${tc.name} validate json`);
+    assert.equal(validateVisualResponse(tc.request, `\`\`\`\n${rawJson}\n\`\`\``).status, "valid", `${tc.name} validate untagged`);
+  }
+
+  // diagram/code fields in json fence
+  assert.equal(
+    classifyVisualFence("json", JSON.stringify({ diagram: "flowchart LR\n  A --> B" }), true).kind,
+    "intelligent-ui"
+  );
+  assert.equal(
+    classifyVisualFence("json", JSON.stringify({ code: "sequenceDiagram\n  A->>B: Ping" }), true).kind,
+    "intelligent-ui"
+  );
+  // options + questions & question + choices in json fence
+  assert.equal(
+    classifyVisualFence("json", JSON.stringify({ options: [{ id: "a" }], questions: [{ id: "q1" }] }), true).kind,
+    "intelligent-ui"
+  );
+  assert.equal(
+    classifyVisualFence("json", JSON.stringify({ question: "Pick?", choices: ["A", "B"] }), true).kind,
+    "intelligent-ui"
+  );
+
+  // Non-visual JSON in untagged fence must stay "code"
+  assert.equal(classifyVisualFence("", '{"name":"app","version":"1.0.0"}', true).kind, "code");
+  assert.equal(classifyVisualFence("", '{"code":"NOT_FOUND","status":404}', true).kind, "code");
+  assert.equal(classifyVisualFence("", "[1, 2, 3]", true).kind, "code");
+  assert.equal(validateVisualResponse("Explain error codes", '```\n{"code":"NOT_FOUND"}\n```').status, "not_visual");
+});
+
+test("validateMermaidSource handles inline comments, multi-line quoted labels, and end-with-comment subgraphs", () => {
+  const validWithCommentsAndMultiline = [
+    "flowchart TD",
+    "  subgraph Backend %% service tier",
+    '    A["Line 1',
+    '    Line 2 (100%%)"] --> B["Done"] %% edge note',
+    "  end %% close backend",
+  ].join("\n");
+  assert.equal(validateMermaidSource(validWithCommentsAndMultiline).valid, true);
+
+  const danglingBeforeComment = [
+    "flowchart LR",
+    "  A --> B",
+    "  B --> %% truncated here",
+  ].join("\n");
+  const danglingRes = validateMermaidSource(danglingBeforeComment);
+  assert.equal(danglingRes.valid, false);
+  assert.ok(danglingRes.issues.some((i) => /incomplete edge/i.test(i)));
+
+  const unclosedMultilineQuote = [
+    "flowchart TD",
+    '  A["Line 1',
+    "  Line 2 without closing quote] --> B[End]",
+  ].join("\n");
+  const unclosedRes = validateMermaidSource(unclosedMultilineQuote);
+  assert.equal(unclosedRes.valid, false);
+  assert.ok(unclosedRes.issues.some((i) => /unclosed quoted label/i.test(i)));
+
+  const commentWithQuote = [
+    "flowchart LR",
+    '  A["Safe"] --> B["Also Safe"] %% ignore "unmatched quote in comment',
+  ].join("\n");
+  assert.equal(validateMermaidSource(commentWithQuote).valid, true);
+});

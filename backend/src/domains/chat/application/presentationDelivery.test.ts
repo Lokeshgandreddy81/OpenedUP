@@ -438,3 +438,31 @@ test("validates valid openui with zero repair calls and strips broken openui on 
   assert.doesNotMatch(fallback, /@Run\(mutation\)/);
   assert.match(fallback, /Visual could not be rendered/i);
 });
+
+test("accepts flowchart fence alias without repair and strips broken flowchart alias fence on fallback", async () => {
+  const validAlias = "Overview:\n\n```flowchart LR\n  A[Start] --> B[Done]\n```";
+  let repairCalls = 0;
+  const accepted = await finalizePresentationResponse(
+    "Draw a flowchart from start to done.",
+    validAlias,
+    async () => {
+      repairCalls += 1;
+      return "";
+    }
+  );
+  assert.equal(repairCalls, 0);
+  assert.match(accepted, /```mermaid\nflowchart LR/);
+
+  const brokenAlias = "Overview:\n\n~~~flowchart\nflowchart TD\n  A -->\n~~~";
+  const fallback = await finalizePresentationResponse(
+    "Draw a flowchart from start to done.",
+    brokenAlias,
+    async () => {
+      throw new Error("repair failed");
+    },
+    { maxRepairAttempts: 1 }
+  );
+  assert.match(fallback, /Overview:/);
+  assert.doesNotMatch(fallback, /A -->/);
+  assert.match(fallback, /Visual could not be rendered/i);
+});

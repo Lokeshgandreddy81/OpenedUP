@@ -8,6 +8,7 @@ import {
   MERMAID_THEME_CSS,
   beautifyMermaidChart,
   isRenderedSvgCollapsed,
+  quoteFlowchartLabelsFallback,
   validateRenderedMermaidSvg,
 } from "./mermaidTheme";
 import { computeMermaidMinWidth, parseMermaidViewBox } from "./mermaidSizing";
@@ -156,6 +157,31 @@ function makeResponsiveSvg(svg: string, maxHeight: number | null): string {
 
 
 
+function rewriteInitHtmlLabels(source: string): string {
+  return source.replace(/%%\{[\s\S]*?\}%%/g, (directive) => {
+    if (!/^%%\{\s*init\b/i.test(directive)) return directive;
+    return directive.replace(/(["']?)htmlLabels\1(\s*:\s*)true\b/gi, "$1htmlLabels$1$2false");
+  });
+}
+
+function stripMermaidInitDirectives(source: string): string {
+  return source.replace(/%%\{\s*init\b[\s\S]*?\}%%\s*\n?/gi, "").trim();
+}
+
+async function tryRenderAndValidate(
+  diagramSource: string,
+  validationSource: string,
+  renderId: string
+) {
+  const result = await mermaid.render(renderId, diagramSource);
+  const sanitizedSvg = makeResponsiveSvg(result.svg, null);
+  const check = validateRenderedMermaidSvg(sanitizedSvg, validationSource);
+  if (!check.valid) {
+    throw new Error(check.reason || "Rendered diagram SVG failed visibility validation.");
+  }
+  return { ...result, svg: sanitizedSvg };
+}
+
 async function renderPreviewSvg(source: string, renderPrefix: string): Promise<string> {
   const renderId = `${renderPrefix}_preview_edit_${Date.now()}`;
   const { svg } = await renderMermaidSource(source, renderId);
@@ -163,30 +189,59 @@ async function renderPreviewSvg(source: string, renderPrefix: string): Promise<s
 }
 
 async function renderMermaidSource(source: string, renderId: string) {
-  const rawSource = formatMermaidSource(source);
-  const precheck = validateMermaidSource(rawSource);
+  const formattedSource = formatMermaidSource(source);
+  const precheck = validateMermaidSource(formattedSource);
   if (!precheck.valid && precheck.issues.some((i) => /disallowed script|unsafe URL/i.test(i))) {
     throw new Error(precheck.issues[0]);
   }
+  const rawSource = rewriteInitHtmlLabels(formattedSource);
   const styledSource = beautifyMermaidChart(rawSource);
+
+  let lastError: unknown;
   try {
-    const styledResult = await mermaid.render(renderId, styledSource);
-    const sanitizedSvg = makeResponsiveSvg(styledResult.svg, null);
-    const check = validateRenderedMermaidSvg(sanitizedSvg, rawSource);
-    if (check.valid) return { ...styledResult, svg: sanitizedSvg };
-    if (styledSource === rawSource) throw new Error(check.reason || "Invalid rendered SVG.");
+    return await tryRenderAndValidate(styledSource, rawSource, renderId);
   } catch (styledError) {
     // Styling is an enhancement. If our rewrite or style injection is rejected,
     // retry the original diagram so valid model output still renders.
-    if (styledSource === rawSource) throw styledError;
+    lastError = styledError;
   }
-  const rawResult = await mermaid.render(`${renderId}_raw`, rawSource);
-  const sanitizedSvg = makeResponsiveSvg(rawResult.svg, null);
-  const rawCheck = validateRenderedMermaidSvg(sanitizedSvg, rawSource);
-  if (!rawCheck.valid) {
-    throw new Error(rawCheck.reason || "Rendered diagram SVG failed visibility validation.");
+
+  if (styledSource !== rawSource) {
+    try {
+      return await tryRenderAndValidate(rawSource, rawSource, `${renderId}_raw`);
+    } catch (rawError) {
+      lastError = rawError;
+    }
   }
-  return { ...rawResult, svg: sanitizedSvg };
+
+  const strippedSource = stripMermaidInitDirectives(rawSource);
+  if (strippedSource && strippedSource !== rawSource) {
+    try {
+      return await tryRenderAndValidate(strippedSource, strippedSource, `${renderId}_noinit`);
+    } catch (strippedError) {
+      lastError = strippedError;
+    }
+  }
+
+  const baseForFallback = strippedSource || rawSource;
+  const quotedSource = quoteFlowchartLabelsFallback(baseForFallback);
+  if (quotedSource && quotedSource !== baseForFallback) {
+    const styledQuoted = beautifyMermaidChart(quotedSource);
+    try {
+      return await tryRenderAndValidate(styledQuoted, quotedSource, `${renderId}_quoted_styled`);
+    } catch (quotedStyledErr) {
+      lastError = quotedStyledErr;
+    }
+    if (styledQuoted !== quotedSource) {
+      try {
+        return await tryRenderAndValidate(quotedSource, quotedSource, `${renderId}_quoted`);
+      } catch (quotedErr) {
+        lastError = quotedErr;
+      }
+    }
+  }
+
+  throw lastError instanceof Error ? lastError : new Error(String(lastError));
 }
 
 export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
@@ -212,6 +267,8 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
     if (isStreaming || isPreviewActive || !svgHtml || renderError) return;
     const container = svgContainerRef.current;
     if (!container) return;
+    // Skip collapse detection when mounted inside a hidden container/tab (display: none)
+    if (container.getBoundingClientRect().width <= 0) return;
     const svgEl = container.querySelector("svg");
     if (!svgEl) return;
     const rect = svgEl.getBoundingClientRect();
