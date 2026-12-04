@@ -26,13 +26,10 @@ import {
   CornerDownRight,
   Trash2,
   MoreHorizontal,
-  GitBranch,
   Lock,
-  MoveRight,
   Route,
   Sparkles,
   Minimize2,
-  ClipboardList,
 } from "lucide-react";
 import type { SandboxPolicyMode } from "../state/permissionGate";
 import {
@@ -219,42 +216,28 @@ const NO_EFFORT_OPTIONS: EffortOption[] = [];
 const SWARM_MODE_OPTIONS: ReadonlyArray<{
   mode: SwarmMode;
   label: string;
-  description: string;
 }> = [
   {
     mode: "auto",
     label: "Auto",
-    description: "Sara decides direct vs swarm",
   },
   {
     mode: "swarm",
     label: "Swarm",
-    description: "Parallel specialist agents",
   },
   {
     mode: "off",
     label: "Direct",
-    description: "Single direct response",
   },
   {
     mode: "plan",
     label: "Plan",
-    description: "Read-only planning before acting",
   },
 ];
 
 function renderSwarmModeIcon(mode: SwarmMode, size = 13, className = "shrink-0") {
-  const props = { size, strokeWidth: 1.85, className, "aria-hidden": true as const };
-  switch (mode) {
-    case "auto":
-      return <Lock {...props} />;
-    case "swarm":
-      return <GitBranch {...props} />;
-    case "off":
-      return <MoveRight {...props} />;
-    case "plan":
-      return <ClipboardList {...props} />;
-  }
+  if (mode !== "auto") return null;
+  return <Lock size={size} strokeWidth={1.85} className={className} aria-hidden="true" />;
 }
 
 function getEffortOptions(provider: string, modelId: AiModelId): EffortOption[] {
@@ -2007,8 +1990,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                     data-testid="chat-swarm-mode-trigger"
                     aria-haspopup="menu"
                     aria-expanded={isSwarmMenuOpen}
-                    aria-label={`Routing mode: ${activeSwarmOption.label}. ${activeSwarmOption.description}`}
-                    title={`${activeSwarmOption.label} — ${activeSwarmOption.description}`}
+                    aria-label={`Routing mode: ${activeSwarmOption.label}`}
+                    title={activeSwarmOption.label}
                     onClick={(e) => {
                       e.stopPropagation();
                       if (isSwarmMenuOpen) {
@@ -2076,17 +2059,19 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                             }`}
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
-                              {renderSwarmModeIcon(
-                                option.mode,
-                                15,
-                                isActive ? "shrink-0 text-neutral-900" : "shrink-0 text-neutral-500"
+                              {option.mode === "auto" ? (
+                                <Lock
+                                  size={15}
+                                  strokeWidth={1.85}
+                                  className="shrink-0 text-neutral-900"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <span className="w-[15px] shrink-0" aria-hidden="true" />
                               )}
                               <div className="min-w-0">
                                 <div className="truncate text-[12px] font-medium text-neutral-900">
                                   {option.label}
-                                </div>
-                                <div className="truncate text-[11px] font-normal text-neutral-500">
-                                  {option.description}
                                 </div>
                               </div>
                             </div>

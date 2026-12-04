@@ -509,7 +509,7 @@ test("todowrite inside processChatStream emits plan/task progress events without
   assert.doesNotMatch(result.content, /<sara_plan>|<sara_task>/);
 });
 
-test("skill_agents register into SubagentTypeRegistry, appear in invoke_subagent schema, execute, and receive live steering via send_message", async (t) => {
+test("skill specialists stay context-only and receive live steering via send_message", async (t) => {
   const db = getChatDatabase();
   const skillRepo = new SkillRepository(db);
   setSkillRepository(skillRepo);
@@ -529,9 +529,10 @@ test("skill_agents register into SubagentTypeRegistry, appear in invoke_subagent
   await skillRepo.saveSkillAgents(skill.id, [
     {
       name: "Auth Auditor",
-      description: "Inspects auth checks in read-only mode",
+      description: "Reviews supplied auth context in context-only mode",
       tools: ["Read"],
-      systemPrompt: "SKILL_AGENT_AUDIT_PROMPT: Inspect auth.ts carefully.",
+      systemPrompt:
+        "SKILL_AGENT_AUDIT_PROMPT: Review supplied context and state when files are unavailable.",
     },
   ]);
   await skillRepo.setConversationSkills(conv.id, [skill.id], userId);
@@ -574,7 +575,9 @@ test("skill_agents register into SubagentTypeRegistry, appear in invoke_subagent
         ]);
       }
       childTurn2MessagesText = JSON.stringify(msgs);
-      return anthropicSseTextTurn("Audited auth.ts and verified JWT expiry checks.");
+      return anthropicSseTextTurn(
+        "I could not inspect auth.ts because workspace access is unavailable. I recorded the follow-up and reviewed only supplied context."
+      );
     }
 
     leadTurn += 1;
@@ -591,7 +594,7 @@ test("skill_agents register into SubagentTypeRegistry, appear in invoke_subagent
           input: {
             TypeName: "auth-auditor",
             Role: "Auth Reviewer",
-            Prompt: "Inspect auth.ts for token checks.",
+            Prompt: "Check whether auth.ts contents are supplied; otherwise state that limitation.",
           },
         },
       ]);
@@ -627,7 +630,9 @@ test("skill_agents register into SubagentTypeRegistry, appear in invoke_subagent
       return anthropicSseTextTurn("Waiting for Auth Reviewer...");
     }
 
-    return anthropicSseTextTurn("Completed skill agent audit with live steering.");
+    return anthropicSseTextTurn(
+      "Completed the context-only skill agent follow-up; code inspection was unavailable."
+    );
   });
 
   const result = await processChatStream(
@@ -635,7 +640,7 @@ test("skill_agents register into SubagentTypeRegistry, appear in invoke_subagent
       model: "claude-sonnet-5.5",
       conversationId: conv.id,
       swarmMode: "off",
-      messages: [{ role: "user", content: "Audit auth.ts using the skill agent." }],
+      messages: [{ role: "user", content: "Review auth.ts using the context-only skill agent." }],
     },
     {
       userId,
@@ -645,14 +650,18 @@ test("skill_agents register into SubagentTypeRegistry, appear in invoke_subagent
     () => undefined
   );
 
-  assert.match(invokeDescription, /auth-auditor: Inspects auth checks in read-only mode/);
+  assert.match(
+    invokeDescription,
+    /auth-auditor: Reviews supplied auth context in context-only mode/
+  );
   assert.equal(sendMessageResult.delivered, true);
   assert.equal(sendMessageResult.status, "steered");
   assert.equal(sendMessageResult.typeName, "auth-auditor");
   assert.match(childTurn2MessagesText, /\[Mid-turn steering from user\]:/);
   assert.match(childTurn2MessagesText, /Also verify JWT expiry window\./);
-  assert.match(childTurn2MessagesText, /checkJwt = true/);
-  assert.match(result.content, /Completed skill agent audit with live steering\./);
+  assert.match(childTurn2MessagesText, /read_file.*unavailable to specialists/s);
+  assert.doesNotMatch(childTurn2MessagesText, /checkJwt = true/);
+  assert.match(result.content, /code inspection was unavailable/);
 });
 
 test("run_workflow inside processChatStream executes llm() via runWorkflowLlm and generateMultiProviderChat", async (t) => {

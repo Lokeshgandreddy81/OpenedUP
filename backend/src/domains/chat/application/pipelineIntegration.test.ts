@@ -487,7 +487,19 @@ test("Plan mode hides write and orchestration tools and rejects a provider's att
     assert.deepEqual(mcpRequests, []);
     assert.ok(advertisedTools.includes("Read"));
     assert.ok(advertisedTools.includes("Glob"));
-    assert.ok(!advertisedTools.some((name) => ["Write", "Edit", "Bash", "SendUserFile", "todowrite", "invoke_subagent", "Subagent"].includes(name)));
+    assert.ok(
+      !advertisedTools.some((name) =>
+        [
+          "Write",
+          "Edit",
+          "Bash",
+          "SendUserFile",
+          "todowrite",
+          "invoke_subagent",
+          "Subagent",
+        ].includes(name)
+      )
+    );
     assert.match(returnedToolResult, /Blocked in Plan mode \(read-only\)/);
     assert.equal(await fs.readFile(targetPath, "utf8"), "original");
   } finally {
@@ -723,7 +735,7 @@ test("interactive permissionMode 'ask' allows orchestration tools, suspends Writ
   }
 });
 
-test("dynamicLeadOrchestrator derives dynamic budgetLimits so specialists exceed 3-step limit when budgetClock allows", async () => {
+test("dynamicLeadOrchestrator budget limits allow sequential coordination steps without workspace tools", async () => {
   assert.deepEqual(deriveSpecialistBudgetLimits(60_000), {
     maxToolSteps: 8,
     maxToolCallsTotal: 16,
@@ -739,6 +751,7 @@ test("dynamicLeadOrchestrator derives dynamic budgetLimits so specialists exceed
   assert.equal(SWARM_TOOL_SESSION_LIMITS.maxToolSteps, 3);
 
   const readFilesSeen: string[] = [];
+  let coordinationEventsSeen = 0;
   const observedBudgetLimits: Array<{ maxToolSteps?: number; maxToolCallsTotal?: number }> = [];
   const workspaceTool: SwarmToolDefinition = {
     name: "read_file",
@@ -762,16 +775,19 @@ test("dynamicLeadOrchestrator derives dynamic budgetLimits so specialists exceed
       const isSpecialist = params.systemPrompt.includes("specialist, titled");
       if (isSpecialist) {
         specialistTurn += 1;
-        // Perform 6 sequential read_file tool steps (> old maxToolSteps = 3, > maxToolCallsTotal = 5)
+        // Perform 6 sequential board updates (> old maxToolSteps = 3, > maxToolCallsTotal = 5).
         if (specialistTurn <= 6) {
           return {
             text: "",
             stopReason: "tool_use",
             toolCalls: [
               {
-                id: `spec-read-${specialistTurn}`,
-                name: "read_file",
-                input: { path: `src/mod-${specialistTurn}.ts` },
+                id: `spec-note-${specialistTurn}`,
+                name: "post_note",
+                input: {
+                  topic: `Review ${specialistTurn}`,
+                  content: `Coordination update ${specialistTurn}`,
+                },
               },
             ],
             usage: { inputTokens: 15, outputTokens: 8, totalTokens: 23 },
@@ -782,11 +798,11 @@ test("dynamicLeadOrchestrator derives dynamic budgetLimits so specialists exceed
             confidence: "high",
             hasBlockingGap: false,
             axisPosition: null,
-            headline: "Inspected all 6 workspace modules.",
-            conclusion: "Completed 6 tool steps within expanded dynamic budget.",
+            headline: "Posted all 6 coordination updates.",
+            conclusion: "Completed six coordination steps within the expanded dynamic budget.",
             keyPoints: [
               {
-                claim: "All 6 modules were inspected directly.",
+                claim: "All six coordination updates were posted.",
                 basis: "tool_evidence",
                 confidence: "high",
                 evidenceRefs: ["ev_s0_1", "ev_s0_6"],
@@ -811,9 +827,9 @@ test("dynamicLeadOrchestrator derives dynamic budgetLimits so specialists exceed
               id: "lead-spawn-1",
               name: "spawn_agent",
               input: {
-                title: "Deep Inspector",
+                title: "Coordination Reviewer",
                 archetype: "analyst",
-                objective: "Read all 6 workspace files sequentially.",
+                objective: "Post six sequential coordination updates.",
                 useWorkspaceTools: true,
               },
             },
@@ -830,7 +846,7 @@ test("dynamicLeadOrchestrator derives dynamic budgetLimits so specialists exceed
         };
       }
       return {
-        text: "All 6 modules inspected and synthesized.",
+        text: "All six coordination updates were received and synthesized.",
         stopReason: "end_turn",
         toolCalls: [],
         usage: { inputTokens: 30, outputTokens: 12, totalTokens: 42 },
@@ -846,11 +862,11 @@ test("dynamicLeadOrchestrator derives dynamic budgetLimits so specialists exceed
     adapter,
     payload: {
       model: "claude-sonnet-5.5",
-      messages: [{ role: "user", content: "Inspect 6 modules sequentially." }],
+      messages: [{ role: "user", content: "Post six coordination updates sequentially." }],
     },
     baseParams: { modelId: "claude-sonnet-5.5" },
     systemInstruction: "Be thorough.",
-    goal: "Inspect 6 workspace files.",
+    goal: "Post six coordination updates.",
     swarmId: "swarm-m6a-budget",
     signal: new AbortController().signal,
     budgetClock,
@@ -881,7 +897,16 @@ test("dynamicLeadOrchestrator derives dynamic budgetLimits so specialists exceed
         remainingBudgetMs: request.remainingBudgetMs,
         ...(request.budgetLimits ? { budgetLimits: request.budgetLimits } : {}),
         ...(request.onModelCall ? { onModelCall: request.onModelCall } : {}),
-        ...(request.onToolEvent ? { onToolEvent: request.onToolEvent } : {}),
+        ...(request.onToolEvent
+          ? {
+              onToolEvent: (event) => {
+                if (event.toolName === "post_note" && event.status === "completed") {
+                  coordinationEventsSeen += 1;
+                }
+                request.onToolEvent?.(event);
+              },
+            }
+          : {}),
         ...(request.onWrapUp ? { onWrapUp: request.onWrapUp } : {}),
       });
     },
@@ -889,7 +914,7 @@ test("dynamicLeadOrchestrator derives dynamic budgetLimits so specialists exceed
       throw new Error("generateChat not expected");
     },
     generateChatStream: async (_params, onDelta) => {
-      const text = "All 6 modules inspected and synthesized.";
+      const text = "All six coordination updates were received and synthesized.";
       onDelta(text);
       return { text, modelUsed: "claude-sonnet-5.5", providerUsed: "anthropic" };
     },
@@ -897,16 +922,11 @@ test("dynamicLeadOrchestrator derives dynamic budgetLimits so specialists exceed
   });
 
   assert.deepEqual(observedBudgetLimits, [{ maxToolSteps: 8, maxToolCallsTotal: 16 }]);
-  assert.deepEqual(readFilesSeen, [
-    "src/mod-1.ts",
-    "src/mod-2.ts",
-    "src/mod-3.ts",
-    "src/mod-4.ts",
-    "src/mod-5.ts",
-    "src/mod-6.ts",
-  ]);
+  assert.deepEqual(readFilesSeen, []);
+  assert.equal(specialistTurn, 7);
+  assert.equal(coordinationEventsSeen, 6);
   assert.equal(telemetry.tools.forcedWrapUpSlots ?? 0, 0);
-  assert.equal(result.text, "All 6 modules inspected and synthesized.");
+  assert.equal(result.text, "All six coordination updates were received and synthesized.");
 });
 
 test("subagentExecutor forwards subagentPersistence and runToolLoop tool events to SubagentRunRepository on :memory: DB", async () => {
